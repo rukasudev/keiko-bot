@@ -156,8 +156,10 @@ objects in it are typed `Any`.
 | `prefixed_message` | `MessageSent` | On a message that starts with the server's prefix; returns `True` when it answered; the first that answers or fails stops the rest. |
 | `message_edited` | `MessageEdited(guild_id, channel_id, payload, client)` | On every edited message. |
 | `guild_joined` | `GuildJoined(guild_id, guild)` | When a server adds Keiko, after the join is recorded. |
+| `reaction_changed` | `ReactionChanged(guild_id, channel_id, message_id, user_id, emoji, added, guild, member)` | On every reaction a member adds to (`added`, with the `member`) or takes from (no member, as Discord reports it) a server's message, raw, so a message Keiko holds in no cache counts too; Keiko's own reactions and direct messages reach none (the `guild_reactions` intent, `gateway_intents` in `app/bot.py`; a role menu of reactions, step 52 round 9). |
+| `ready` | `BotReady(guilds)`, `guild(guild_id)` the server of an id Keiko is in | Once per process, when Keiko is ready, after the servers joined while it was down are recorded (`Events.commands_ready`, from `on_ready`): what a command does once with every server in hand (no command declares one today: reaction roles' redraw of the menus release/v1 posted left in step 52 round 11, since production never posted one). |
 | `persistent_views` | none | On ready: the views Keiko keeps listening to after a restart. |
-| `dynamic_items` | none | At startup: the `DynamicItem` classes Keiko routes by custom id alone, on any message (the report's status buttons on the ticket and the Answer button of its author's DM, the role buttons of a reaction roles menu). discord.py hands a dynamic item's exception to its own log and to nobody else, so its callback answers its own failures (`ReportStatusButton.on_error`, `ReportAnswerButton.on_error`: the error log and the generic error, privately). |
+| `dynamic_items` | none | At startup: the `DynamicItem` classes Keiko routes by custom id alone, on any message (the report's status buttons on the ticket and the Answer button of its author's DM, Escolher meus cargos of a reaction roles menu and the member's own select of one). discord.py hands a dynamic item's exception to its own log and to nobody else, so its callback answers its own failures (`ReportStatusButton.on_error`, `ReportAnswerButton.on_error`: the error log and the generic error, privately). |
 
 Reminder handlers take a `Reminder(id, title, notes)`; webhook handlers take a
 `WebhookEvent(name, subject, payload)` and return a `WebhookReply(status, body)`.
@@ -211,7 +213,7 @@ subgroups again from the registry without importing their modules again.
 command's key, so a failing hook is logged and the next one still runs:
 `member_joined`, `message_sent` (reads the prefix as the part `prefix` first, and a
 prefix it cannot read skips the prefix hooks),
-`message_edited`, `guild_joined`. `persistent_views()` gathers the views;
+`message_edited`, `guild_joined`, `reaction_changed`, `bot_ready`. `persistent_views()` gathers the views;
 `dynamic_items()` gathers the routed items, which `registered_items()` (`app/bot.py`)
 registers in `setup_hook`;
 `reminder(fired)`, `webhook(event)` and `schedules(kind, due)` hand one item (or one
@@ -268,7 +270,7 @@ reader, `app/core/tokens.py`:
 | `${ref.support_footer}` | a shared text of `app/forms/vocabulary.yml`; a field written only as `${ref.x}` takes that text in both locales, and inside a text it writes the text of that locale |
 | `${prefix}ping` | braces also mark where a name ends, to glue text |
 | `$$` | a literal dollar |
-| `{user}` | braces alone stay the admin's own variables in the messages admins write (welcome, birthdays, notifications), filled by `fill_placeholders` as before |
+| `{user}` | braces alone stay the admin's own variables in the messages admins write (welcome, birthdays, notifications), filled by `fill_placeholders` as before, each under its English name and its Portuguese one (`{usuario}`; `ADMIN_ALIASES` in `app/core/tokens.py`) |
 
 The kinds are closed (`answer`, `plural`, `context`, `ref`), and `$name` or `${name}`
 is always a fact. A `$` before anything else (`R$ 5`, `$5`) is text.
@@ -397,7 +399,7 @@ per language code, and `commands.yml` the shared `responses`
 (`commands.responses.admin_only`, `cooldown`, `help`, the lifecycle answers `enabled`,
 `paused`, `unpaused` and `disabled` (a pause and an unpause draw the panel again and
 send theirs beside it, gone after a few seconds), `mention_removed`, the member pickers `edit_member`, `search_member`, `remove_member`, and the
-`remove`, `delete` and `discard` questions) and `records` (`commands.records.history`,
+`remove` and `delete` questions) and `records` (`commands.records.history`,
 a feature's History, and `commands.records.changes`, every change of a server, both
 one numbered field per change named by what changed, the change's feature first on
 the server's list (`change_label` in `app/core/manager.py`, the name /setup gives
@@ -406,7 +408,8 @@ it), and valued by `lines.by`, who and when as a Discord timestamp), and
 YouTube lives, Kick): `stream_status` (`app/core/lives.py`) passes
 `global.facts.live_status` (`online` or `offline`) and `$duration` (how long the live
 ran, empty while unknown), and the block's `overrides` pick "🔴 Live encerrada", with
-"⌛️ Duração: $duration" once it is known, over the default "🟢 Ao vivo". Every
+"⌛️ Duração: $duration" once it is known, over the default "🟢 Ao vivo";
+`lives.with_status` writes it as the notice's footer alone, with no "• ". Every
 copy file is read against its schema at load, and `i18n.block(key, Model)` returns a
 typed block (or raises when no copy file writes it). `description` names a block's
 body of text (an embed's, a list's, a card's, a slash command's or a button's caption),
@@ -421,12 +424,12 @@ that writes no footer, as every form step does.
 | `command.slash` | `Slash` | the `Translator` (`app/translator.py`) | the app commands' names, captions and parameters |
 | `command.setup` | `SetupRow` | `command_text(command, "command.setup.label")` | the row on /setup and the greeting |
 | `command.stats` | `Stats` | `send_feature_stats`, `figure_lines`, `health_line` | the statistics embed and the recent-activity line (`command.stats.delivered.one`, `command.stats.delivered.other`) |
-| `command.panel` | `Panel` | `GenericCogFeature` (`panel_info`, `panel_info_copy`) and the feature's own panel | `command.panel.info`, `.pages`, `.rows`, `.authors` |
+| `command.panel` | `Panel` | `GenericCogFeature` (`panel_info`, `panel_info_copy`, `panel_actions`) and the feature's own panel | `command.panel.info`, `.pages`, `.rows`, `.actions` |
 | `ui.cards.<name>` | `Card` | `card_copy`, then `card_header`, `card_row`, `card_footer` | a Components V2 card |
-| `ui.texts.<name>` | `CopyText`, or one level of table | the command's own code | what no primitive draws |
+| `ui.texts.<name>` | `CopyText`, a `StateText`, or one level of table | the command's own code, `state_text` for a `StateText` | what no primitive draws |
 | `ui.records.<name>` | `Records` | `RecordsBrowser(copy=...)` | a browsable list, its empty state and its member filter |
 | `ui.responses.<name>` | `Response` | `response_embed`, `response_card` (a question with `card: true`), `block_texts` (the form engine) | an answer, a confirmation question, an aside's result |
-| `ui.errors.<name>` | `ErrorBlock` | `response_error_embed`, `error_message`, a form's `error:` | a red error embed, or the plain line of a form |
+| `ui.errors.<name>` | `ErrorBlock` | `response_error_embed`, `error_message`, a form's `error:` | a red error embed, or, when the block writes `refusal: field`, the plain line a form tells under its screen |
 | `ui.buttons.<name>` | `ButtonCopy` | `panel_asides`, `panel_button`, the command's views | a button's label and its Help caption (`description`) |
 | `ui.announcement` | `Announcement` | `announcement_embed` and the command | `fields`, `samples`, `defaults` of what it posts in a channel |
 
@@ -451,7 +454,11 @@ that writes no footer, as every form step does.
   footer the copy decides as the closing `-# • ` line. The adapter draws a question an
   aside asks first this way when its block writes `card: true`, with
   `ConfirmActionCard` (`app/ui/confirm_action.py`) holding Confirm, the See all and
-  Cancel in a row below the card; `info` is refused on a block without `card`.
+  Cancel in a row below the card; `info` is refused on a block without `card`. A
+  question that asks now or later writes `answers: {now, later}`, its two buttons a
+  blue now and a grey later in place of the green Confirm and the red Cancel (auto
+  roles' "Dar os cargos para quem já está no servidor hoje?", **Sim** or **Depois**,
+  the `FollowUp` its setup's save leaves naming that block as its `question`).
 - `response_error_embed("<key>.ui.errors.<name>", locale, facts=...)` and, on the forms'
   plain path, `error_message("<key>.ui.errors.<name>", args, locale)` both take the
   `ErrorBlock` key, never its `.message` leaf (a short name is a block of
@@ -472,7 +479,10 @@ that writes no footer, as every form step does.
   `Records` block (/help) reads it through `i18n.resolved_texts(key, facts, locale)`,
   overrides chosen alike.
 - A feature's panel: `GenericCogFeature.panel_asides = {"<aside>": "<emoji>"}` draws one
-  panel button per aside from `ui.buttons.<aside>` (`ButtonCopy`, label and caption);
+  row of the panel's Ações category per aside: its name and what it does from
+  `command.panel.actions.<aside>` (`PanelAction`, `title` and `description`, the line in
+  the first person), its button beside them from `ui.buttons.<aside>` (`ButtonCopy`,
+  label and caption);
   `panel_button(aside, emoji, locale, copy="buttons.preview")` reads a shared button
   block instead. `panel_info` and `panel_info_title` read `command.panel.info` of the `Panel`
   block on every panel, and `panel_info_copy(locale, facts)` gives the title and
@@ -481,16 +491,25 @@ that writes no footer, as every form step does.
   `fills_panel_info = True`, and the generic panel leaves the paragraph to it (default
   roles, StreamElements).
 - `announcement_embed(title, message, footer, image, copy="<key>.ui.announcement",
-  locale=..., fields=..., url=..., colour=..., thumbnail=...)` posts what a command
-  announces: each of `fields` is an inline field labelled by `fields.<name>` of the
-  `Announcement` block, left out while its value is empty; its `samples` and
-  `defaults` (an admin template, braces allowed) are read by the command. A live
-  notice's footer is not a command's: it is `commands.live_notice`, above. What a live
-  notice sends is `app/core/lives.py` too: each command declares its `LiveNotices`
-  (its key, the item key that is also its messages' variable for the account, the
-  live's link with `{name}` for the account and the link's variable) and keeps only
-  its embed and its preview's embed; `one_message` fills one of a notice's messages
-  and `send_preview` sends the preview of the card.
+  locale=..., fields=..., url=..., colour=..., thumbnail=..., author=...,
+  author_url=...)` posts what a command announces: `author` names the account it is
+  about above the title, each of `fields` is an inline field labelled by
+  `fields.<name>` of the `Announcement` block, left out while its value is empty; its
+  `samples` and `defaults` (an admin template, braces allowed) are read by the
+  command. A live notice's footer is not a command's: it is `commands.live_notice`,
+  above. What a live notice sends is `app/core/lives.py` too: each command declares
+  its `LiveNotices` (its key, the item key that is also its messages' variable for
+  the account, the platform, the live's link with `{name}` for the account and the
+  link's variable) and keeps only its embed and its preview's embed; `one_message`
+  fills one of a notice's messages and `send_preview` sends the preview of the card.
+  A notice of a streaming platform (the three lives and the YouTube videos) is posted
+  through a `PlatformLink` (`app/ui/embed.py`): its `post` sends the embed in the
+  platform's colour with a link button under it, labelled by the command's
+  `ui.buttons.watch` ("Assistir na Kick") and wearing the application emoji named
+  after the platform once one is uploaded to the bot's application (`app/core/app_emojis.py`, `docs/releasing.md`), and,
+  where the channel lets Keiko attach files, the platform's logo
+  (`app/assets/platforms/<platform>.png`) beside the account, sent along as a file;
+  `MessagePreviewView(..., link=)` draws the same button and logo on the preview.
 - Statistics: `figure_lines(key, [Figure(name, emoji, value), ...], locale)` draws each
   figure as `emoji **label:** value` with the label from `command.stats.figures.<name>`
   of the `Stats` block, or `command.stats.empty` alone while there is no figure; a
@@ -511,6 +530,11 @@ that writes no footer, as every form step does.
   one by one.
 - `ui.texts` holds the texts no primitive draws, read by the command's own code: a
   plain chat line, a badge, or one level of table keyed by a closed vocabulary in code.
+  A text there that changes with the state is a `StateText` (`app/core/i18n.py`): its
+  `text` and its `overrides`, read through `state_text("<key>.ui.texts.<name>", locale,
+  facts)`, which gives the words the facts choose with their `$name`s filled (the
+  birthdays' badge of who wrote a message, `reminders_birthday.ui.texts.author`; the
+  line under a reaction roles member's reply, `reaction_roles.ui.texts.reply`).
 
 ## Overrides and facts
 
@@ -520,7 +544,8 @@ block keeps its default fields and an `overrides` list; each item is a `when` ru
 `not_in`, `matches`, `present`, `count`, `all`, `any`, `not`) and the fields it
 replaces. The first item whose rule holds wins and replaces only the fields it writes;
 when none holds, the block draws its defaults. A `Response` (and each of its
-`fields`), a `Card`, a `Records` list and a `PanelInfo` take `overrides`, and a form's
+`fields`), a `Card` (and each of its `rows`), a `Records` list, a `PanelInfo` and a
+`StateText` of `ui.texts` take `overrides`, and a form's
 steps and groups take the same list for their title and description. Templates
 repeated or shown together (a History line, the link check's exemption and link lines)
 stay `lines`, filled one by one by the code; a block with no `lines` of its own keeps

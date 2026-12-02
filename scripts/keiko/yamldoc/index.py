@@ -52,6 +52,7 @@ GROUPS: tuple[Group, ...] = (
             "agent-guide.md",
             "commands.md",
             "keiko-writing-style.md",
+            "design-system.md",
             "form-scenario-testing.md",
             "migrations.md",
             "releasing.md",

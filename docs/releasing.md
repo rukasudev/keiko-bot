@@ -123,6 +123,38 @@ them (`AppConfig.get_ssm_configs`).
   private. On the way in they travel encrypted, because the callback is built from
   `WEBHOOK_URL`, which is https: Twitch EventSub already refuses any other callback.
 
+## The platforms' emojis and logos
+
+The live notices of Kick, Twitch and YouTube, and the YouTube video notices, name the
+account beside the platform's logo and end with a link button, "Assistir na Kick"
+("Watch on Kick"). The logos ship with the image (`app/assets/platforms/`). The button,
+and the title of the notification and StreamElements commands on their setup screens
+and their panel, wear the platform's application emoji once it is uploaded to the
+bot's own Discord application; until then the button has none and the titles keep
+their own emoji. Upload them once per Discord application:
+
+1. In the Developer Portal (discord.com/developers/applications), open the
+   application, then Emojis, and upload four images named exactly `kick`, `twitch`,
+   `youtube` and `streamelements`. The logos of `app/assets/platforms/` fit as they
+   are (PNG, 128×128, under Discord's 256 KiB), StreamElements' included.
+2. Restart the bot: at startup it asks Discord for its application's emojis
+   (`Client.fetch_application_emojis`, `app/core/app_emojis.py`) and keeps them by
+   name. No setting holds an id, so nothing else changes.
+3. An application emoji belongs to its application: Keiko and Keiko Canary each read
+   their own, so upload the four images to each. A name left out leaves only that
+   button or title with its fallback; a Discord that refuses the list at startup
+   leaves every one with its fallback until the next restart.
+
+Where each logo comes from, and the brand rule it follows (the logos are drawn
+unchanged, scaled with their proportions and centred on a transparent 128×128 square,
+with the margin Discord's round crop of an author icon needs):
+
+| File | Source | Rule followed |
+| --- | --- | --- |
+| `kick.png` | Kick's "K" symbol, `kick-logo-k.svg` from static.kick.com, in its green `#53FC18` on Kick's black, as Kick's app icon | Kick's developer terms: the marks only attribute Kick's offerings as the source (3.1), never modified or covered (D.1) |
+| `twitch.png` | the Glitch, `twitch-glitch-purple.svg` from Wikimedia Commons, Twitch's purple `#9146FF` with its white inside | Twitch's brand guidelines and developer agreement: the asset unaltered in colour and shape, used only to attribute Twitch as the source |
+| `youtube.png` | the YouTube icon, `youtube-icon-2024.svg` from Wikimedia Commons, red `#FF0033` with the white triangle | YouTube API branding guidelines: the icon attributes YouTube content in an app that gathers several sources; colours unchanged, never stretched, and "YouTube" never in the app's name. Not met: the icon should be at least 20 px tall on screen, and Discord draws an author icon in a 24 px circle, where the wider-than-tall icon is about 14 px tall |
+
 ## Backup and restore
 
 Every day at 01:00 UTC the bot posts a backup of its own databases on the logs

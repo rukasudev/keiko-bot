@@ -65,6 +65,9 @@ form.yml/PanelGroupSpec.collapsed:
 form.yml/PanelGroupSpec.order:
   en-us: Where the heading sorts among the panel's headings, lowest first.
   pt-br: A posição do título entre os títulos do painel, do menor para o maior.
+form.yml/PanelGroupSpec.plain_lines:
+  en-us: "Draws the rows under the heading with no emoji each, a value beside its label, so the heading's own emoji leads the block (a summary of counts over a list)."
+  pt-br: "Desenha as linhas abaixo do título sem emoji, cada valor ao lado do rótulo, para o emoji do próprio título liderar o bloco (um resumo de contagens sobre uma lista)."
 form.yml/IntroStep:
   en-us: 'The first screen: what the feature does, then Confirm.'
   pt-br: 'A primeira tela: o que a funcionalidade faz, depois Confirmar.'
@@ -92,12 +95,20 @@ form.yml/IntroStep.emoji:
 form.yml/IntroStep.panel:
   en-us: How the intro reads on the panel; the step's description when left out.
   pt-br: Como a intro aparece no painel; a descrição da etapa quando omitido.
+form.yml/IntroStep.thumbnail:
+  en-us: The picture of Keiko beside the title of every screen of the setup, one of her pictures
+    by name.
+  pt-br: A imagem do Keiko ao lado do título de toda tela do setup, uma das imagens dele pelo
+    nome.
+form.yml/IntroStep.media:
+  en-us: "A picture or GIF of the feature at work, drawn under the intro's description and sent with the intro's message as its attachment: a file under `app/assets/`, or the name its locale files share (`intros/x.gif` for `intros/x.pt-br.gif` and `intros/x.en-us.gif`), the session's locale picked and Portuguese when that locale has none."
+  pt-br: "Uma imagem ou GIF da funcionalidade em ação, desenhada abaixo da descrição da intro e enviada com a mensagem da intro como anexo: um arquivo em `app/assets/`, ou o nome que os arquivos de cada idioma compartilham (`intros/x.gif` para `intros/x.pt-br.gif` e `intros/x.en-us.gif`), o do idioma da sessão escolhido e o em português quando esse idioma não tem o seu."
 form.yml/TextStep:
-  en-us: A modal with one text input, checked before it is answered.
-  pt-br: Um modal com um campo de texto, validado antes de virar resposta.
+  en-us: A card of one item whose button opens a modal with one text input.
+  pt-br: Um card de um item cujo botão abre um modal com um campo de texto.
 form.yml/TextStep.type:
-  en-us: Draws a modal with one text input, checked before it is answered.
-  pt-br: Desenha um modal com um campo de texto, validado antes de virar resposta.
+  en-us: Draws a card of one item whose button opens a modal with one text input, checked before it is answered.
+  pt-br: Desenha um card de um item cujo botão abre um modal com um campo de texto, validado antes de virar resposta.
 form.yml/TextStep.key:
   en-us: The answer key the step produces, unique among the form's top-level steps.
   pt-br: A chave de resposta que a etapa produz, única entre as etapas de primeiro nível do
@@ -141,8 +152,8 @@ form.yml/TextStep.overrides:
     item que escreve uma descrição, e todo item antes dele, cita só respostas anteriores, e
     um item depois pode citar a resposta da própria etapa.
 form.yml/TextStep.label:
-  en-us: The label of the input, the step title when left out.
-  pt-br: O rótulo do campo; o título da etapa quando omitido.
+  en-us: The label of the item and of the input, the step title when left out.
+  pt-br: O rótulo do item e do campo; o título da etapa quando omitido.
 form.yml/TextStep.placeholder:
   en-us: The grey hint inside the empty input.
   pt-br: A dica cinza dentro do campo vazio.
@@ -164,15 +175,27 @@ form.yml/TextStep.format:
   en-us: How summaries format the answer, such as a link shown as code.
   pt-br: Como os resumos formatam a resposta, por exemplo um link mostrado como código.
 form.yml/TextStep.image:
-  en-us: The lookup answer whose picture the review draws under the step's line, such as the
-    avatar of the account the lookup found.
-  pt-br: A resposta da busca cuja imagem a revisão desenha abaixo da linha da etapa, como
-    o avatar da conta que a busca encontrou.
+  en-us: 'The lookup answer that holds the picture of the step''s value, such as the avatar
+    of the account the lookup found: the step, the review and the panel draw it beside the
+    value and its `about` lines, the button on a row under them; while the picture is unknown
+    nothing changes.'
+  pt-br: 'A resposta de busca que guarda a imagem do valor da etapa, como o avatar da conta
+    que a busca encontrou: a etapa, a revisão e o painel a desenham ao lado do valor e das
+    suas linhas `about`, com o botão numa linha abaixo delas; enquanto a imagem não é conhecida,
+    nada muda.'
+form.yml/TextStep.button:
+  en-us: The button beside the step's value on its card, which opens the input; Edit when
+    left out.
+  pt-br: O botão ao lado do valor da etapa no seu card, que abre o campo; Editar quando
+    omitido.
 form.yml/TextStep.lookup_answers:
   en-us: Keeps values the validator's lookup found as answers a later description, line or
     picture reads.
   pt-br: Guarda valores que a busca do validador encontrou como respostas que uma descrição,
     linha ou imagem posterior lê.
+form.yml/TextStep.subtitle:
+  en-us: "Draws the step's title, its emoji after it, and its description as a subtitle under the setup frame; left out, the description reads under the item's label."
+  pt-br: "Desenha o título da etapa, com o emoji depois dele, e a descrição como subtítulo abaixo da moldura do setup; se ausente, a descrição aparece abaixo do rótulo do item."
 form.yml/SingleChoiceStep:
   en-us: Buttons to pick one option from.
   pt-br: Botões para escolher uma opção.
@@ -225,11 +248,8 @@ form.yml/SingleChoiceStep.options:
   en-us: One button per option.
   pt-br: Um botão por opção.
 form.yml/SingleChoiceStep.required:
-  en-us: Refuses Confirm while nothing is chosen.
-  pt-br: Recusa o Confirmar enquanto nada foi escolhido.
-form.yml/SingleChoiceStep.auto_confirm:
-  en-us: A press answers at once, with no Confirm button.
-  pt-br: Um clique já responde, sem botão Confirmar.
+  en-us: Refuses Next while nothing is chosen.
+  pt-br: Recusa o Avançar enquanto nada foi escolhido.
 form.yml/SingleChoiceStep.format:
   en-us: How summaries format the answer; the chosen option's label when left out.
   pt-br: Como os resumos formatam a resposta; o rótulo da opção escolhida quando omitido.
@@ -244,15 +264,11 @@ form.yml/CardStep.key:
   pt-br: A chave de resposta que a etapa produz, única entre as etapas de primeiro nível do
     form.
 form.yml/CardStep.title:
-  en-us: The card's heading on its screen, its summary rows and the pickers; a top-level card
-    left without one reads the intro's, a card inside a list writes it.
-  pt-br: O título do card na tela dele, nas linhas de resumo e nos seletores; um card de primeiro
-    nível sem título usa o da intro, e um card dentro de uma lista precisa escrever o seu.
+  en-us: "The card's heading on its summary rows and the pickers, and its subtitle with `subtitle`; a top-level card left without one reads the intro's, a card inside a list writes it."
+  pt-br: "O título do card nas linhas de resumo e nos seletores, e o subtítulo dele com `subtitle`; um card de primeiro nível sem título usa o da intro, e um card dentro de uma lista precisa escrever o seu."
 form.yml/CardStep.description:
-  en-us: The body under the title, with `${answer.<key>}`, `${plural.<key>|<one>|<many>}`
-    and `${context.<name>}` tokens.
-  pt-br: O corpo abaixo do título, com os tokens `${answer.<key>}`, `${plural.<key>|<one>|<many>}`
-    e `${context.<name>}`.
+  en-us: "The line under the card's subtitle, written only with `subtitle`."
+  pt-br: "A linha abaixo do subtítulo do card, escrita só com `subtitle`."
 form.yml/CardStep.footer:
   en-us: The footer of the step's screen; the shared footer when left out, none when `null`.
   pt-br: O rodapé da tela da etapa; o rodapé compartilhado quando omitido, nenhum quando `null`.
@@ -283,9 +299,6 @@ form.yml/CardStep.overrides:
     uma etapa escrita conforme o modo ativo; vence o primeiro item cuja regra vale, então um
     item que escreve uma descrição, e todo item antes dele, cita só respostas anteriores, e
     um item depois pode citar a resposta da própria etapa.
-form.yml/CardStep.header:
-  en-us: The card's title and the picture of Keiko beside it.
-  pt-br: O título do card e a imagem do Keiko ao lado.
 form.yml/CardStep.edit:
   en-us: 'What one Edit opens on the panel and the review: the whole card, or only the section
     of each line (`field`, refused inside a list).'
@@ -298,8 +311,12 @@ form.yml/CardStep.preview:
     de uma lista num card de item; o objeto, para uma prévia que espera chaves ou preenche
     tokens.'
 form.yml/CardStep.required:
-  en-us: Keys that refuse Done while they are empty.
-  pt-br: Chaves que recusam o Avançar enquanto estiverem vazias.
+  en-us: Keys that refuse the card's Next while they are empty (a list the card draws by
+    the list's key), each marked with an asterisk while it is empty and drawn on the
+    essentials page.
+  pt-br: Chaves que recusam o Avançar do card enquanto estiverem vazias (uma lista que o
+    card desenha, pela chave da lista), cada uma marcada com um asterisco enquanto estiver
+    vazia e desenhada na página das essenciais.
 form.yml/CardStep.transform:
   en-us: Writes a value derived from the card's state on Done and seeds its parts back on
     an edit, such as a date from a day and a month.
@@ -317,6 +334,15 @@ form.yml/CardStep.sections:
 form.yml/CardStep.defaults:
   en-us: Seeds the card's state with these values while nothing is answered or saved.
   pt-br: Preenche o estado do card com estes valores enquanto nada foi respondido ou salvo.
+form.yml/CardStep.default_overrides:
+  en-us: "Defaults that follow the card's state: the first item whose rule holds seeds its defaults in place of the card's own, and a change that makes another default win replaces a key still holding the default it had, never a value the admin wrote (a menu's text per kind)."
+  pt-br: "Padrões que seguem o estado do card: o primeiro item cuja regra vale preenche os seus padrões no lugar dos do card, e uma mudança que faz outro padrão vencer troca uma chave que ainda guarda o padrão que tinha, nunca um valor que o admin escreveu (o texto de um menu por tipo)."
+form.yml/CardStep.optionals_page:
+  en-us: "Draws the sections that can stay empty (none of their keys required or seeded) on a page of their own after Next, the essentials first; left out, every section is on the card."
+  pt-br: "Desenha as seções que podem ficar vazias (nenhuma chave delas obrigatória ou pré-preenchida) numa página própria depois do Avançar, as essenciais primeiro; se ausente, todas as seções ficam no card."
+form.yml/CardStep.subtitle:
+  en-us: "Draws the card's title, its emoji after it, and its description as a subtitle under the setup frame, for a card that is one group among several (general settings with an optionals page after them); left out, the card draws only its items."
+  pt-br: "Desenha o título do card, com o emoji depois dele, e a descrição como subtítulo abaixo da moldura do setup, para um card que é um grupo entre vários (as configurações gerais com uma página de opcionais depois delas); se ausente, o card desenha só os itens."
 form.yml/ListStep:
   en-us: A list of items, each built by a child session over `steps`.
   pt-br: Uma lista de itens, cada um montado por uma sessão filha sobre `steps`.
@@ -429,6 +455,13 @@ form.yml/ReviewStep.info:
   en-us: A closing note above the footer, such as how members add their own items.
   pt-br: Uma nota de fechamento acima do rodapé, como explicar que os membros cadastram os
     próprios itens.
+form.yml/ReviewStep.overrides:
+  en-us: Closing notes that replace `info` while a rule over the form's answers holds, for
+    a note true only in one setting (how members add their own items, only while they may);
+    the first item whose rule holds wins.
+  pt-br: Notas de fechamento que substituem `info` enquanto uma regra sobre as respostas do
+    form vale, para uma nota verdadeira só em uma configuração (como os membros cadastram os
+    próprios itens, só enquanto podem); vence o primeiro item cuja regra vale.
 form.yml/ReviewStep.lines:
   en-us: Lines read from answers the document never keeps, such as what a lookup found.
   pt-br: Linhas lidas de respostas que o documento nunca guarda, como o que uma busca encontrou.
@@ -457,6 +490,15 @@ form.yml/Screen.title:
 form.yml/Screen.description:
   en-us: The intro under the screen's title; none when left out.
   pt-br: A introdução abaixo do título da tela; nenhuma quando omitida.
+form.yml/InfoOverride:
+  en-us: A review's closing note that replaces its own while the rule holds.
+  pt-br: A nota de fechamento de um resumo que substitui a própria enquanto a regra vale.
+form.yml/InfoOverride.when:
+  en-us: The rule under which this item's fields replace the block's.
+  pt-br: A regra sob a qual os campos deste item substituem os do bloco.
+form.yml/InfoOverride.info:
+  en-us: The note shown while the rule holds.
+  pt-br: A nota mostrada enquanto a regra vale.
 form.yml/TextOverride:
   en-us: Texts that replace the default ones while the rule holds; the first item whose rule
     holds wins and replaces only the texts it writes.
@@ -477,6 +519,17 @@ form.yml/ButtonSpec:
 form.yml/ButtonSpec.label:
   en-us: The text on the button.
   pt-br: O texto no botão.
+form.yml/GroupButton:
+  en-us: The button that opens a group from the panel.
+  pt-br: O botão que abre um grupo a partir do painel.
+form.yml/GroupButton.label:
+  en-us: The text on the button.
+  pt-br: O texto no botão.
+form.yml/GroupButton.beside:
+  en-us: The `groups` entry whose heading the button sits beside on the panel; on the
+    panel's last row when left out.
+  pt-br: A entrada de `groups` ao lado de cujo título o botão fica no painel; na última
+    linha do painel quando omitido.
 form.yml/IntroPanel:
   en-us: How the intro reads on the panel.
   pt-br: Como a intro aparece no painel.
@@ -559,15 +612,6 @@ form.yml/Option.description:
     as modes that need a sentence each.
   pt-br: Uma linha abaixo da opção no select e na tela da seção, para opções como modos que
     precisam de uma frase cada.
-form.yml/Header:
-  en-us: 'The card header: its title and the picture of Keiko beside it.'
-  pt-br: 'O cabeçalho do card: o título e a imagem do Keiko ao lado.'
-form.yml/Header.title:
-  en-us: The header title, after the card's emoji; the card's title when left out.
-  pt-br: O título do cabeçalho, depois do emoji do card; o título do card quando omitido.
-form.yml/Header.thumbnail:
-  en-us: The picture of Keiko drawn beside the header; none when left out.
-  pt-br: A imagem do Keiko desenhada ao lado do cabeçalho; nenhuma quando omitida.
 form.yml/CardPreview:
   en-us: The Preview of a card that waits on keys or fills tokens.
   pt-br: O Pré-visualizar de um card que espera chaves ou preenche tokens.
@@ -595,6 +639,47 @@ form.yml/Required.any:
     is enough.
   pt-br: Recusa enquanto todas estas chaves visíveis estiverem vazias, para configurações
     em que qualquer uma basta.
+form.yml/RequiredOverride:
+  en-us: The keys a card requires instead of its own while a rule over its state holds.
+  pt-br: As chaves que um card exige no lugar das suas enquanto uma regra sobre o seu estado
+    vale.
+form.yml/RequiredOverride.all:
+  en-us: Refuses while one of these keys is shown and empty.
+  pt-br: Recusa enquanto uma destas chaves estiver visível e vazia.
+form.yml/RequiredOverride.any:
+  en-us: Refuses while every one of these shown keys is empty, for settings any one of which
+    is enough.
+  pt-br: Recusa enquanto todas estas chaves visíveis estiverem vazias, para configurações
+    em que qualquer uma basta.
+form.yml/RequiredOverride.when:
+  en-us: The rule under which this item's fields replace the block's.
+  pt-br: A regra sob a qual os campos deste item substituem os do bloco.
+form.yml/DefaultsOverride:
+  en-us: The defaults a card seeds instead of its own while a rule over its state holds.
+  pt-br: Os padrões que um card preenche no lugar dos seus enquanto uma regra sobre o seu estado vale.
+form.yml/DefaultsOverride.defaults:
+  en-us: The defaults that replace the card's own while the rule holds.
+  pt-br: Os padrões que substituem os do card enquanto a regra vale.
+form.yml/DefaultsOverride.when:
+  en-us: The rule under which this item's fields replace the block's.
+  pt-br: A regra sob a qual os campos deste item substituem os do bloco.
+form.yml/CardRequired:
+  en-us: The keys a card requires, and the keys it requires instead under a rule.
+  pt-br: As chaves que um card exige, e as que ele exige no lugar delas sob uma regra.
+form.yml/CardRequired.all:
+  en-us: Refuses while one of these keys is shown and empty.
+  pt-br: Recusa enquanto uma destas chaves estiver visível e vazia.
+form.yml/CardRequired.any:
+  en-us: Refuses while every one of these shown keys is empty, for settings any one of which
+    is enough.
+  pt-br: Recusa enquanto todas estas chaves visíveis estiverem vazias, para configurações
+    em que qualquer uma basta.
+form.yml/CardRequired.overrides:
+  en-us: Keys that replace the card's `all` and `any` while a rule over its state holds, for
+    a setting required only in one mode; the first item whose rule holds wins.
+  pt-br: Chaves que substituem o `all` e o `any` do card enquanto uma regra sobre o seu
+    estado vale, para uma configuração exigida só em um modo; vence o primeiro item cuja
+    regra vale.
 form.yml/CardField:
   en-us: A persisted key of a card and how summaries show it.
   pt-br: Uma chave salva de um card e como os resumos a mostram.
@@ -612,9 +697,6 @@ form.yml/CardField.emoji:
     writes.
   pt-br: O emoji da linha da chave quando nenhuma seção é dona dela, para um valor que uma
     transformação grava.
-form.yml/CardField.description:
-  en-us: The line the intro lists for this setting.
-  pt-br: A linha que a intro lista para esta configuração.
 form.yml/CardField.format:
   en-us: How summaries format the value; the format of the section or select that owns the
     key when left out.
@@ -653,6 +735,12 @@ form.yml/ItemsSpec.name:
     own answers; its `unique.key` value when left out.
   pt-br: Como um item aparece no painel, no resumo e no card dele, escrito com as respostas do
     próprio item; o valor do `unique.key` quando não é declarado.
+form.yml/ItemsSpec.label:
+  en-us: What the items are called together, the subtitle over them on the screen of a collapsed
+    group titled like the list, its counter beside it in brackets; the list's title when left out.
+  pt-br: Como os itens se chamam juntos, o subtítulo sobre eles na tela de um grupo recolhido com
+    o mesmo título da lista, com o contador ao lado entre parênteses; o título da lista quando não
+    é declarado.
 form.yml/Search:
   en-us: How an admin finds an item of a list by its member.
   pt-br: Como um admin acha um item de uma lista pelo membro.
@@ -719,9 +807,14 @@ form.yml/TitleContentSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/TitleContentSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/TitleContentSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -766,9 +859,14 @@ form.yml/FileUploadSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/FileUploadSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/FileUploadSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -812,9 +910,14 @@ form.yml/ChannelSelectSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/ChannelSelectSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/ChannelSelectSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -830,6 +933,19 @@ form.yml/ChannelSelectSection.screen:
     left out.
   pt-br: O título e a introdução da tela própria da seção; o rótulo dela e nenhuma introdução
     quando omitido.
+form.yml/UniqueTexts:
+  en-us: Refuses a text another value of the same section already wears, its blank included.
+  pt-br: Recusa um texto que outro valor da mesma seção já usa, o padrão dele incluído.
+form.yml/UniqueTexts.error:
+  en-us: The error block a text worn twice is refused with, `$typed` the text and `$picked` the value
+    it was typed for.
+  pt-br: O bloco de erro com que um texto usado duas vezes é recusado, `$typed` o texto e `$picked` o
+    valor para o qual foi digitado.
+form.yml/UniqueTexts.normalize:
+  en-us: 'Compares the texts through a registered normalizer, so two texts it reads alike are one (`emoji`:
+    a server''s emoji by its id).'
+  pt-br: 'Compara os textos por um normalizador registrado, então dois textos que ele lê iguais são um
+    só (`emoji`: um emoji do servidor pelo id dele).'
 form.yml/UserSelectSection:
   en-us: One member chosen on a native member select, the member's picture under it.
   pt-br: Um membro escolhido num select nativo de membros, com a foto dele embaixo.
@@ -852,9 +968,14 @@ form.yml/UserSelectSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/UserSelectSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/UserSelectSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -871,9 +992,8 @@ form.yml/UserSelectSection.screen:
   pt-br: O título e a introdução da tela própria da seção; o rótulo dela e nenhuma introdução
     quando omitido.
 form.yml/UserSelectSection.avatar:
-  en-us: Draws the picked member's avatar under the select, for an item that is about a member.
-  pt-br: Desenha o avatar do membro escolhido abaixo do select, para um item que é sobre um
-    membro.
+  en-us: "Marks the picked member as pictured, for an item that is about a member: their avatar is found before the screen is drawn; a step draws no picture above the member select."
+  pt-br: "Marca o membro escolhido como retratado, para um item que é sobre um membro: o avatar dele é buscado antes de a tela ser desenhada; uma etapa não desenha imagem acima do select de membro."
 form.yml/ValueSelectSection:
   en-us: One value chosen on a select of declared options.
   pt-br: Um valor escolhido num select de opções declaradas.
@@ -896,9 +1016,14 @@ form.yml/ValueSelectSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/ValueSelectSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/ValueSelectSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -949,9 +1074,14 @@ form.yml/ButtonOptionsSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/ButtonOptionsSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/ButtonOptionsSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -997,9 +1127,14 @@ form.yml/BooleanToggleSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/BooleanToggleSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/BooleanToggleSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -1032,9 +1167,14 @@ form.yml/ModalInputSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/ModalInputSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/ModalInputSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -1087,9 +1227,14 @@ form.yml/MultiSelectSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/MultiSelectSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/MultiSelectSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -1138,9 +1283,14 @@ form.yml/SelectsSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/SelectsSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/SelectsSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -1181,9 +1331,14 @@ form.yml/ListSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/ListSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/ListSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -1221,9 +1376,14 @@ form.yml/GroupSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/GroupSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/GroupSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -1250,6 +1410,9 @@ form.yml/GroupSection.sections:
 form.yml/GroupSection.collapsed:
   en-us: 'Draws on the card only one line per section it holds, a list by its items'' names one per line, beside its button: no heading and no description.'
   pt-br: 'Desenha no card só uma linha por seção que ele guarda, uma lista pelos nomes dos itens, um por linha, ao lado do botão: sem título e sem descrição.'
+form.yml/GroupSection.group:
+  en-us: 'The `groups` entry the review and the panel list the sections it holds under while the group is shown, so they read in the heading the card draws them in; left out, they stay with the card''s other rows.'
+  pt-br: 'A entrada de `groups` sob a qual a revisão e o painel listam as seções que o grupo guarda enquanto ele aparece, para que leiam no mesmo título em que o card as desenha; sem ela, ficam com as outras linhas do card.'
 form.yml/DesignSection:
   en-us: One design chosen on a gallery of previews.
   pt-br: Um design escolhido numa galeria de prévias.
@@ -1272,9 +1435,14 @@ form.yml/DesignSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
 form.yml/DesignSection.image:
-  en-us: Draws the picture held by that state key or lookup answer under the section's lines.
-  pt-br: Desenha, abaixo das linhas da seção, a imagem guardada nessa chave de estado ou resposta
-    de busca.
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
 form.yml/DesignSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
     is never required.
@@ -1298,6 +1466,11 @@ form.yml/DesignSection.background:
     it changes.
   pt-br: A resposta sobre a qual as prévias dos designs são desenhadas; as prévias são redesenhadas
     quando ela muda.
+form.yml/DesignSection.paints:
+  en-us: The answers the design previews paint on the picture, such as its title; the previews
+    are drawn again when one changes.
+  pt-br: As respostas que as prévias dos designs pintam sobre a imagem, como o título; as prévias
+    são redesenhadas quando uma delas muda.
 form.yml/Unique:
   en-us: The item key two items of a list may not share.
   pt-br: A chave do item que dois itens de uma lista não podem repetir.
@@ -1374,16 +1547,16 @@ form.yml/InputsModal.inputs:
   en-us: The modal's inputs, five at most.
   pt-br: Os campos do modal, no máximo cinco.
 form.yml/InputsModal.select:
-  en-us: 'A select of declared options under the inputs, which the submit must answer, its value written to its own key (the unit of a time typed as a number).'
-  pt-br: 'Um seletor de opções declaradas embaixo dos campos, que o envio precisa responder, com o valor gravado na própria chave (a unidade de um tempo digitado como número).'
+  en-us: 'A select of declared options above the inputs, which the submit must answer, its value written to its own key (the unit of a time, chosen before its number is typed).'
+  pt-br: 'Um seletor de opções declaradas acima dos campos, que o envio precisa responder, com o valor gravado na própria chave (a unidade de um tempo, escolhida antes de digitar o número).'
 form.yml/InputsModal.upload:
   en-us: An optional image under the inputs, its url written to the section's `keys.image`;
     a submit with no file keeps the saved image.
   pt-br: Uma imagem opcional embaixo dos campos, com a url gravada no `keys.image` da seção;
     um envio sem arquivo mantém a imagem salva.
 form.yml/ModalSelect:
-  en-us: 'A select of declared options a `modal_input` section''s modal draws under its inputs.'
-  pt-br: 'Um seletor de opções declaradas que o modal de uma seção `modal_input` desenha embaixo dos campos.'
+  en-us: 'A select of declared options a `modal_input` section''s modal draws above its inputs.'
+  pt-br: 'Um seletor de opções declaradas que o modal de uma seção `modal_input` desenha acima dos campos.'
 form.yml/ModalSelect.key:
   en-us: 'The state key the chosen option''s value is written to.'
   pt-br: 'A chave de estado onde o valor da opção escolhida é gravado.'
@@ -1684,11 +1857,9 @@ copy.yml/Panel.rows:
     the feature, not read from a step.
   pt-br: Um título de `PanelRow`, pela linha; só para um painel cujo documento é montado pela
     funcionalidade, e não lido de uma etapa.
-copy.yml/Panel.authors:
-  en-us: The label over the messages the screen of a found item shows, keyed by who wrote
-    them (the member, the server, Keiko).
-  pt-br: O rótulo acima das mensagens que a tela de um item encontrado mostra, por quem as
-    escreveu (o membro, o servidor, o Keiko).
+copy.yml/Panel.actions:
+  en-us: "Each operation of the feature's `panel_asides`, keyed by its aside: its name and what it does, which the panel's Actions draw beside its button."
+  pt-br: "Cada operação dos `panel_asides` da funcionalidade, pela ação: o nome dela e o que ela faz, que as Ações do painel desenham ao lado do botão."
 copy.yml/Announcement:
   en-us: 'What a command posts in a server channel through `announcement_embed`: the labels
     around the content, and Keiko''s own content where the admin wrote none.'
@@ -1735,6 +1906,9 @@ copy.yml/ErrorBlock.title:
 copy.yml/ErrorBlock.message:
   en-us: What went wrong and how to recover; `$name` marks a value the code fills.
   pt-br: O que deu errado e como resolver; `$name` marca um valor que o código preenche.
+copy.yml/ErrorBlock.refusal:
+  en-us: "How a form tells the error when it refuses what the admin did: `embed`, the red embed under 🚨; `field`, the message alone on a plain line under the screen, with no title, no red and no report line."
+  pt-br: "Como um form conta o erro quando recusa o que o admin fez: `embed`, o embed vermelho com 🚨; `field`, só a mensagem, numa linha simples embaixo da tela, sem título, sem vermelho e sem a linha de report."
 copy.yml/Response:
   en-us: "One embed Keiko answers with, drawn by `response_embed`: an answer, a `ConfirmActionView` question or the confirmation of a panel aside, which `card` draws as a Components V2 card through `response_card` instead."
   pt-br: "Um embed com que o Keiko responde, desenhado por `response_embed`: uma resposta, uma pergunta de `ConfirmActionView` ou a confirmação de uma ação do painel, que `card` desenha como um card Components V2 por `response_card` no lugar dele."
@@ -1780,6 +1954,9 @@ copy.yml/Response.fields:
     the code gives each.
   pt-br: Os campos empilhados abaixo do corpo, desenhados na ordem escrita, pelo valor que
     o código dá a cada um.
+copy.yml/Response.answers:
+  en-us: "The question's two buttons when it asks now or later, a blue now and a grey later in place of the green Confirm and the red Cancel (the question a setup's save asks); only a block with `card` writes it."
+  pt-br: "Os dois botões da pergunta quando ela pergunta se é agora ou depois, um agora azul e um depois cinza no lugar do Confirmar verde e do Cancelar vermelho (a pergunta que o salvamento de um setup faz); só um bloco com `card` escreve."
 copy.yml/Records:
   en-us: One browsable list, drawn by `RecordsBrowser(copy=...)` or a command's own `PaginationView`.
   pt-br: Uma lista navegável, desenhada por `RecordsBrowser(copy=...)` ou pelo `PaginationView`
@@ -1913,8 +2090,8 @@ copy.yml/PanelPages.title:
   en-us: Each page's title.
   pt-br: O título de cada página.
 copy.yml/PanelPages.description:
-  en-us: The line under each page's title.
-  pt-br: A linha abaixo do título de cada página.
+  en-us: The line under each page's title; none when left out.
+  pt-br: A linha abaixo do título de cada página; nenhuma quando omitida.
 copy.yml/PanelPages.empty:
   en-us: Drawn while the list has nothing to page.
   pt-br: Desenhado enquanto a lista não tem nada para paginar.
@@ -1927,8 +2104,10 @@ copy.yml/AnnouncementDefaults.title:
   pt-br: 'O título do anúncio, um modelo de admin: `{user}`, `{server}` e `{date}` são preenchidos
     como no que o admin escreve.'
 copy.yml/AnnouncementDefaults.description:
-  en-us: The announcement's body, an admin template like the title.
-  pt-br: O corpo do anúncio, um modelo de admin como o título.
+  en-us: The announcement's body, an admin template like the title; several bodies separated
+    by `;` are picked at random, one per post.
+  pt-br: O corpo do anúncio, um modelo do admin como o título; vários corpos separados por `;`
+    são sorteados, um por post.
 copy.yml/ResponseOverride:
   en-us: "What a response draws while a rule holds, in place of its own title, description or closing note."
   pt-br: "O que uma resposta desenha enquanto uma regra vale, no lugar do próprio título, descrição ou nota final."
@@ -2120,6 +2299,24 @@ copy.yml/Count.min:
 copy.yml/Count.max:
   en-us: The most values the rule accepts.
   pt-br: O máximo de valores que a regra aceita.
+copy.yml/PanelAction:
+  en-us: "One of the feature's operations on the panel's Actions, beside its button."
+  pt-br: "Uma das operações da funcionalidade nas Ações do painel, ao lado do botão dela."
+copy.yml/PanelAction.description:
+  en-us: "What the operation does, in the first person, in one line of subtext under its name."
+  pt-br: "O que a operação faz, em primeira pessoa, numa linha de letra pequena abaixo do nome."
+copy.yml/PanelAction.title:
+  en-us: "The operation's name, in bold, with no emoji: its button beside it carries the operation's."
+  pt-br: "O nome da operação, em negrito, sem emoji: o botão ao lado dele leva o emoji da operação."
+copy.yml/ResponseAnswers:
+  en-us: "The two buttons of a question that asks now or later, in place of Confirm and Cancel."
+  pt-br: "Os dois botões de uma pergunta que pergunta se é agora ou depois, no lugar do Confirmar e do Cancelar."
+copy.yml/ResponseAnswers.later:
+  en-us: "The grey button that leaves it for later."
+  pt-br: "O botão cinza que deixa para depois."
+copy.yml/ResponseAnswers.now:
+  en-us: "The blue button that runs it now."
+  pt-br: "O botão azul que faz agora."
 languages/buttons.yml:
   en-us: Every button the shared layers draw (the form steps, the manager panel, the cards),
     each its label and the caption the panel's Help lists, read under `buttons.<name>`.
@@ -2242,6 +2439,9 @@ languages/commands.yml/Response.fields:
     the code gives each.
   pt-br: Os campos empilhados abaixo do corpo, desenhados na ordem escrita, pelo valor que
     o código dá a cada um.
+languages/commands.yml/Response.answers:
+  en-us: "The question's two buttons when it asks now or later, a blue now and a grey later in place of the green Confirm and the red Cancel (the question a setup's save asks); only a block with `card` writes it."
+  pt-br: "Os dois botões da pergunta quando ela pergunta se é agora ou depois, um agora azul e um depois cinza no lugar do Confirmar verde e do Cancelar vermelho (a pergunta que o salvamento de um setup faz); só um bloco com `card` escreve."
 languages/commands.yml/Records:
   en-us: One browsable list, drawn by `RecordsBrowser(copy=...)` or a command's own `PaginationView`.
   pt-br: Uma lista navegável, desenhada por `RecordsBrowser(copy=...)` ou pelo `PaginationView`
@@ -2433,6 +2633,15 @@ languages/commands.yml/Count.min:
 languages/commands.yml/Count.max:
   en-us: The most values the rule accepts.
   pt-br: O máximo de valores que a regra aceita.
+languages/commands.yml/ResponseAnswers:
+  en-us: "The two buttons of a question that asks now or later, in place of Confirm and Cancel."
+  pt-br: "Os dois botões de uma pergunta que pergunta se é agora ou depois, no lugar do Confirmar e do Cancelar."
+languages/commands.yml/ResponseAnswers.later:
+  en-us: "The grey button that leaves it for later."
+  pt-br: "O botão cinza que deixa para depois."
+languages/commands.yml/ResponseAnswers.now:
+  en-us: "The blue button that runs it now."
+  pt-br: "O botão azul que faz agora."
 languages/errors.yml:
   en-us: Every error a shared layer names by its block (a validator, the form engine, the
     error handler), read under `errors.<name>`.
@@ -2449,6 +2658,9 @@ languages/errors.yml/ErrorBlock.title:
 languages/errors.yml/ErrorBlock.message:
   en-us: What went wrong and how to recover; `$name` marks a value the code fills.
   pt-br: O que deu errado e como resolver; `$name` marca um valor que o código preenche.
+languages/errors.yml/ErrorBlock.refusal:
+  en-us: "How a form tells the error when it refuses what the admin did: `embed`, the red embed under 🚨; `field`, the message alone on a plain line under the screen, with no title, no red and no report line."
+  pt-br: "Como um form conta o erro quando recusa o que o admin fez: `embed`, o embed vermelho com 🚨; `field`, só a mensagem, numa linha simples embaixo da tela, sem título, sem vermelho e sem a linha de report."
 languages/errors.yml/Text:
   en-us: One text in both locales Keiko speaks, the node every form and copy file writes.
   pt-br: Um texto nos dois idiomas que o Keiko fala, o nó que todo arquivo de form e de copy
@@ -2663,3 +2875,333 @@ catalog.yml/Lifetime.removed_props:
     for an `inc` path, whether it is set for any other.'
   pt-br: 'Dá o nome da prop do `guild.removed` que informa um caminho que este bloco grava:
     a contagem dele num caminho de `inc`, e se ele está preenchido em qualquer outro.'
+form.yml/MessagePart:
+  en-us: 'A text a message carries besides its body (its title, its footer): its key, Keiko''s
+    default and the input it is typed in.'
+  pt-br: 'Um texto que a mensagem leva além do corpo (o título, o rodapé): a chave, o padrão
+    do Keiko e o campo onde é digitado.'
+form.yml/MessagePart.default:
+  en-us: The copy text Keiko posts while the admin keeps the default.
+  pt-br: O texto de cópia que o Keiko posta enquanto o admin mantém o padrão.
+form.yml/MessagePart.modal:
+  en-us: The modal the text is typed in, titled for that text.
+  pt-br: O modal em que o texto é digitado, com o título desse texto.
+form.yml/MessagePart.description:
+  en-us: 'The line under the input''s label in the modal: what it accepts, such as the variables
+    a message fills.'
+  pt-br: 'A linha abaixo do rótulo do campo no modal: o que ele aceita, como as variáveis que
+    uma mensagem preenche.'
+form.yml/MessagePart.key:
+  en-us: The state key the text is written to.
+  pt-br: A chave de estado onde o texto é gravado.
+form.yml/MessagePart.label:
+  en-us: The input's label on the modal.
+  pt-br: O rótulo do campo no modal.
+form.yml/MessagePart.max_length:
+  en-us: The most characters the input accepts.
+  pt-br: O máximo de caracteres que o campo aceita.
+form.yml/MessagePart.multiline:
+  en-us: Draws a paragraph input instead of a one-line one.
+  pt-br: Desenha um campo de parágrafo em vez de um de uma linha.
+form.yml/MessagePart.normalize:
+  en-us: The registered normalizer the typed value goes through before it is checked and kept.
+  pt-br: O normalizador registrado pelo qual o valor digitado passa antes de ser validado e
+    guardado.
+form.yml/MessagePart.placeholder:
+  en-us: The grey hint inside the empty input.
+  pt-br: A dica cinza dentro do campo vazio.
+form.yml/MessagePart.required:
+  en-us: Refuses the modal while it is empty.
+  pt-br: Recusa o modal enquanto o campo estiver vazio.
+form.yml/MessagesModal:
+  en-us: 'The modal a `messages` section opens for one message: its one input.'
+  pt-br: 'O modal que uma seção `messages` abre para uma mensagem: o seu único campo.'
+form.yml/MessagesModal.input:
+  en-us: The input one message is typed in, the message itself while it is edited.
+  pt-br: O campo onde uma mensagem é digitada, já com a mensagem quando ela é editada.
+form.yml/MessagesModal.title:
+  en-us: The modal's title, after the section's emoji.
+  pt-br: O título do modal, depois do emoji da seção.
+form.yml/MessagesSection:
+  en-us: Keiko's default message or the admin's own, a few, picked at random.
+  pt-br: A mensagem padrão do Keiko ou as do próprio admin, algumas, sorteadas.
+form.yml/MessagesSection.appears_in:
+  en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`, for
+    what a first setup offers once), or only once something is (`panel`).'
+  pt-br: 'Onde o card desenha a seção: sempre, só enquanto nada foi salvo (`setup`, para o que
+    o primeiro setup oferece uma vez só), ou só depois que algo foi salvo (`panel`).'
+form.yml/MessagesSection.button:
+  en-us: The button that opens the section, Edit when left out.
+  pt-br: O botão que abre a seção; Editar quando omitido.
+form.yml/MessagesSection.default:
+  en-us: The copy text Keiko posts while the admin keeps the default, and the first message
+    of a customization.
+  pt-br: O texto de cópia que o Keiko posta enquanto o admin mantém o padrão, e a primeira mensagem
+    de uma personalização.
+form.yml/MessagesSection.description:
+  en-us: Lines under the heading while the card is edited.
+  pt-br: Linhas abaixo do título enquanto o card é editado.
+form.yml/MessagesSection.emoji:
+  en-us: Leads the section's heading and lines.
+  pt-br: Vem antes do título e das linhas da seção.
+form.yml/MessagesSection.footer:
+  en-us: The footer the messages share, drawn under them and edited on their screen.
+  pt-br: O rodapé que as mensagens compartilham, desenhado abaixo delas e editado na tela delas.
+form.yml/MessagesSection.image:
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the
+    account a lookup found): drawn beside the value and its `about` lines, the section''s
+    button on a row under them; while the picture is unknown the button sits beside the value
+    and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a
+    conta que a busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com
+    o botão da seção numa linha abaixo delas; enquanto a imagem não é conhecida, o botão fica
+    ao lado do valor e nenhuma imagem aparece.'
+form.yml/MessagesSection.key:
+  en-us: The section's id, unique in its card, named by groups and edits.
+  pt-br: O id da seção, único no card, citado por grupos e edições.
+form.yml/MessagesSection.keys:
+  en-us: The state keys the section writes.
+  pt-br: As chaves de estado que a seção grava.
+form.yml/MessagesSection.label:
+  en-us: The section's heading on the card.
+  pt-br: O título da seção no card.
+form.yml/MessagesSection.max:
+  en-us: The most messages the admin writes; Add is off once they are all written. At one, with
+    no title or footer, the message reads quoted like any typed text and its button opens its
+    modal at once, with no screen.
+  pt-br: O máximo de mensagens que o admin escreve; o Adicionar desliga quando todas estão escritas.
+    Com uma, sem título nem rodapé, a mensagem aparece em citação como qualquer texto digitado e
+    o botão dela abre o modal na hora, sem tela própria.
+form.yml/MessagesSection.modal:
+  en-us: The modal one message is typed in, from its Edit or from Add.
+  pt-br: O modal onde uma mensagem é digitada, pelo Editar dela ou pelo Adicionar.
+form.yml/MessagesSection.offers_none:
+  en-us: 'Adds a third choice to the select, Nenhuma, under which Keiko sends no message: the
+    card draws no message and no button, and the review and the panel read Nenhuma.'
+  pt-br: 'Acrescenta uma terceira opção ao select, Nenhuma, com a qual o Keiko não manda
+    mensagem: o card não desenha mensagem nem botão, e o resumo e o painel mostram Nenhuma.'
+form.yml/MessagesSection.screen:
+  en-us: The title and the intro of the section's own screen; its label and no intro when left
+    out.
+  pt-br: O título e a introdução da tela própria da seção; o rótulo dela e nenhuma introdução
+    quando omitido.
+form.yml/MessagesSection.title:
+  en-us: The title the messages share, drawn above them and edited on their screen.
+  pt-br: O título que as mensagens compartilham, desenhado acima delas e editado na tela delas.
+form.yml/MessagesSection.type:
+  en-us: Draws Keiko's default message or the admin's own, picked on a select, and the button
+    that opens the admin's messages on a screen of their own, each typed in a modal.
+  pt-br: Desenha a mensagem padrão do Keiko ou as do admin, escolhidas num select, e o botão
+    que abre as mensagens do admin numa tela própria, cada uma digitada num modal.
+form.yml/MessagesSection.when:
+  en-us: Shows the section only while the rule over the card's state holds; a hidden section
+    is never required.
+  pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
+    nunca é obrigatória.
+form.yml/TextField.description:
+  en-us: 'The line under the input''s label in the modal: what it accepts, such as the variables
+    a message fills.'
+  pt-br: 'A linha abaixo do rótulo do campo no modal: o que ele aceita, como as variáveis que
+    uma mensagem preenche.'
+copy.yml/Announcement.message:
+  en-us: Keiko's own message, posted above the announcement while the admin keeps the default
+    (a live or a video notice), an admin template filled like what the admin writes.
+  pt-br: A mensagem do próprio Keiko, postada acima do anúncio enquanto o admin mantém o padrão
+    (um aviso de live ou de vídeo), um modelo do admin preenchido como o que o admin escreve.
+copy.yml/AnnouncementDefaults.footer:
+  en-us: The announcement's footer, an admin template like the title.
+  pt-br: O rodapé do anúncio, um modelo do admin como o título.
+form.yml/About:
+  en-us: 'The lines a pictured value reads beside its picture: the answer that holds the
+    page the account lives on, drawn as a link over a line asking to check the picture.'
+  pt-br: 'As linhas que um valor com imagem mostra ao lado dela: a resposta que guarda a
+    página onde a conta fica, desenhada como link acima de uma linha que pede para conferir
+    a imagem.'
+form.yml/About.link:
+  en-us: 'The state key or lookup answer that holds the account''s page, drawn as a link under the value, over a line that asks to check the picture.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a página da conta, desenhada como link abaixo do valor, acima de uma linha que pede para conferir a imagem.'
+form.yml/BooleanToggleSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/ButtonOptionsSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/ChannelSelectSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/DesignSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/FileUploadSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/GroupSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/ListSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/MessagesSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/ModalInputSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/MultiSelectSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/SelectsSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/TextStep.about:
+  en-us: 'The link a pictured value reads beside its picture, over a line that asks to check the picture.'
+  pt-br: 'O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.'
+form.yml/TitleContentSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/UserSelectSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+form.yml/ValueSelectSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+copy.yml/CardRow.overrides:
+  en-us: The body drawn while a rule on the facts the code passes holds, the first item whose
+    rule holds winning.
+  pt-br: O corpo desenhado enquanto uma regra sobre os fatos que o código passa vale; o primeiro
+    item cuja regra vale vence.
+copy.yml/CardRowOverride:
+  en-us: What a card row draws while a rule holds, in place of its own body.
+  pt-br: O que uma linha de card desenha enquanto uma regra vale, no lugar do próprio corpo.
+copy.yml/CardRowOverride.description:
+  en-us: The body drawn while the rule holds; absent keeps the row's.
+  pt-br: O corpo desenhado enquanto a regra vale; se ausente, mantém o da linha.
+copy.yml/CardRowOverride.when:
+  en-us: The rule under which this item's fields replace the block's.
+  pt-br: A regra sob a qual os campos deste item substituem os do bloco.
+copy.yml/StateText:
+  en-us: 'A text no primitive draws that changes with the state: its words, and the words
+    a rule on the facts the code passes puts in their place.'
+  pt-br: 'Um texto que nenhum primitivo desenha e que muda com o estado: as palavras dele, e
+    as palavras que uma regra sobre os fatos que o código passa põe no lugar delas.'
+copy.yml/StateText.text:
+  en-us: The words read while no rule holds; `$name` marks a value the code fills ($roles).
+  pt-br: As palavras lidas enquanto nenhuma regra vale; `$name` marca um valor que o código
+    preenche ($roles).
+copy.yml/StateText.overrides:
+  en-us: The words read while a rule on the facts the code passes holds, the first item whose
+    rule holds winning.
+  pt-br: As palavras lidas enquanto uma regra sobre os fatos que o código passa vale; o
+    primeiro item cuja regra vale vence.
+copy.yml/StateTextOverride:
+  en-us: What a state text reads while a rule holds, in place of its own words.
+  pt-br: O que um texto de estado lê enquanto uma regra vale, no lugar das próprias palavras.
+copy.yml/StateTextOverride.text:
+  en-us: The words read while the rule holds; absent keeps the text's.
+  pt-br: As palavras lidas enquanto a regra vale; se ausente, mantém as do texto.
+copy.yml/StateTextOverride.when:
+  en-us: The rule under which this item's fields replace the block's.
+  pt-br: A regra sob a qual os campos deste item substituem os do bloco.
+form.yml/IntroStep.app_emoji:
+  en-us: The name of the bot's own application emoji that stands for the command's emoji on
+    its setup screens and its panel once it is uploaded, such as a platform's logo; the title's
+    own emoji until then.
+  pt-br: O nome do emoji de aplicação do próprio bot que substitui o emoji do comando nas
+    telas do setup e no painel depois de enviado, como o logo de uma plataforma; o emoji do
+    próprio título até lá.
+form.yml/ValueTextsModal:
+  en-us: 'The modal a `value_texts` section opens: one input per value, a line above them, and the check
+    each typed text goes through.'
+  pt-br: 'O modal que uma seção `value_texts` abre: um campo por valor, uma linha acima deles, e a checagem
+    por que passa cada texto digitado.'
+form.yml/ValueTextsModal.input:
+  en-us: 'The input each value''s text is typed in: its label leads with the value''s text now and names
+    the value with `$picked` (a role as `@Valorant`), cut to Discord''s length with an ellipsis, and it
+    opens on that text; an empty submit leaves the value on its blank.'
+  pt-br: 'O campo onde o texto de cada valor é digitado: o rótulo começa com o texto que o valor tem agora
+    e nomeia o valor com `$picked` (um cargo como `@Valorant`), cortado no tamanho do Discord com reticências,
+    e ele abre com esse texto; enviar vazio deixa o valor no padrão.'
+form.yml/ValueTextsModal.note:
+  en-us: A line at the top of the modal, drawn only while every fact it names is known (`$server_emoji`,
+    one of the server's own emojis Keiko can use, by its name); in the first input's description when
+    the modal has no room left for it.
+  pt-br: Uma linha no topo do modal, desenhada só enquanto todo fato que ela cita é conhecido (`$server_emoji`,
+    um dos emojis do próprio servidor que o Keiko consegue usar, pelo nome); na descrição do primeiro
+    campo quando o modal não tem mais espaço para ela.
+form.yml/ValueTextsModal.title:
+  en-us: The modal's title, after the section's emoji.
+  pt-br: O título do modal, depois do emoji da seção.
+form.yml/ValueTextsModal.validation:
+  en-us: Runs a registered validator over each typed text on submit, `$typed` and `$picked` naming the
+    text and the value in its error; the value it keeps (a server's emoji typed by its name kept as the
+    emoji) is saved.
+  pt-br: Roda um validador registrado em cada texto digitado ao enviar, `$typed` e `$picked` nomeando
+    o texto e o valor no erro; o valor que ele guarda (um emoji do servidor digitado pelo nome guardado
+    como o emoji) é o que se salva.
+form.yml/ValueTextsSection:
+  en-us: One optional text per value another section of the card picked (an emoji per role), typed in
+    one modal of a field per value.
+  pt-br: Um texto opcional por valor que outra seção do card escolheu (um emoji por cargo), digitado num
+    modal só, com um campo por valor.
+form.yml/ValueTextsSection.about:
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir
+    a imagem.
+form.yml/ValueTextsSection.appears_in:
+  en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`, for what a first
+    setup offers once), or only once something is (`panel`).'
+  pt-br: 'Onde o card desenha a seção: sempre, só enquanto nada foi salvo (`setup`, para o que o primeiro
+    setup oferece uma vez só), ou só depois que algo foi salvo (`panel`).'
+form.yml/ValueTextsSection.blank:
+  en-us: 'What a value with no text wears: nothing, or `keycap`, the number emoji of its place (1️⃣ to
+    🔟), never one a value already wears.'
+  pt-br: 'O que um valor sem texto usa: nada, ou `keycap`, o emoji do número da posição dele (1️⃣ a 🔟),
+    nunca um que outro valor já usa.'
+form.yml/ValueTextsSection.button:
+  en-us: The button that opens the section, Edit when left out.
+  pt-br: O botão que abre a seção; Editar quando omitido.
+form.yml/ValueTextsSection.description:
+  en-us: Lines under the heading while the card is edited.
+  pt-br: Linhas abaixo do título enquanto o card é editado.
+form.yml/ValueTextsSection.emoji:
+  en-us: Leads the section's heading and lines.
+  pt-br: Vem antes do título e das linhas da seção.
+form.yml/ValueTextsSection.image:
+  en-us: 'The state key or lookup answer that holds the picture of the section''s value (the account a
+    lookup found): drawn beside the value and its `about` lines, the section''s button on a row under
+    them; while the picture is unknown the button sits beside the value and no picture shows.'
+  pt-br: 'A chave de estado ou resposta de busca que guarda a imagem do valor da seção (a conta que a
+    busca encontrou): desenhada ao lado do valor e das suas linhas `about`, com o botão da seção numa
+    linha abaixo delas; enquanto a imagem não é conhecida, o botão fica ao lado do valor e nenhuma imagem
+    aparece.'
+form.yml/ValueTextsSection.key:
+  en-us: The section's id, unique in its card, named by groups and edits.
+  pt-br: O id da seção, único no card, citado por grupos e edições.
+form.yml/ValueTextsSection.keys:
+  en-us: The state keys the section writes.
+  pt-br: As chaves de estado que a seção grava.
+form.yml/ValueTextsSection.label:
+  en-us: The section's heading on the card.
+  pt-br: O título da seção no card.
+form.yml/ValueTextsSection.modal:
+  en-us: The modal the values' texts are typed in.
+  pt-br: O modal onde os textos dos valores são digitados.
+form.yml/ValueTextsSection.type:
+  en-us: Draws one quoted line per value the `values_of` key holds, its text before it, and the button
+    that opens one modal with an input per value; a card of more values than a modal holds gets a button
+    per modal, each naming the places it opens.
+  pt-br: Desenha uma linha citada por valor que a chave `values_of` guarda, com o texto dele antes, e
+    o botão que abre um modal com um campo por valor; um card com mais valores do que cabem num modal
+    ganha um botão por modal, cada um dizendo as posições que abre.
+form.yml/ValueTextsSection.unique:
+  en-us: Refuses a text another value already wears, its blank included.
+  pt-br: Recusa um texto que outro valor já usa, o padrão dele incluído.
+form.yml/ValueTextsSection.values_of:
+  en-us: 'The state key whose values each get a text: a select of the same card, its values read in its
+    format.'
+  pt-br: 'A chave de estado cujos valores ganham cada um um texto: um select do mesmo card, os valores
+    lidos no formato dele.'
+form.yml/ValueTextsSection.when:
+  en-us: Shows the section only while the rule over the card's state holds; a hidden section is never
+    required.
+  pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida nunca é obrigatória.

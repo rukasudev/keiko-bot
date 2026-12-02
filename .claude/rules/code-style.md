@@ -131,8 +131,9 @@ always "genuinely shared".
 `app/forms/`, `app/data/`, `app/migrations/`, the whole of `app/commands/`, the
 registry, the `when` grammar, the facts, dispatch, groups, copy loader, copy schema and
 calendar of `app/core/` (`commands.py`, `conditions.py`, `facts.py`, `dispatch.py`,
-`groups.py`, `i18n.py`, `copy_schema.py`, `calendar.py`, `tokens.py`), `app/decorators.py`, `app/types/cogs.py`, the pagination, embeds and
-records browser of `app/ui/` (`pagination.py`, `embed.py`, `records.py`),
+`groups.py`, `i18n.py`, `copy_schema.py`, `calendar.py`, `tokens.py`), `app/decorators.py`, `app/types/cogs.py`, the pagination, embeds,
+records browser and step strip of `app/ui/` (`pagination.py`, `embed.py`,
+`records.py`, `step_strip.py`),
 `tests/forms/` and `tests/core/`, and `ruff check --select F401,F821` over all of
 `app/`. `mypy --strict` checks the files listed in `pyproject.toml`: the same app
 modules, of `app/migrations/` its package, runner, helpers, Redis keys and CLI. A
@@ -435,3 +436,24 @@ the braces are text to the reader. Reason: one syntax to learn, every typo caugh
 before it ships, and no value ever read twice (`tests/core/test_tokens.py`,
 `tests/core/test_i18n.py`, `tests/forms/form/test_form_yaml.py`,
 `tests/test_admin_templates.py`).
+
+## 30. A blank line after a block that returns
+
+When a block ends in a `return` and more code follows it at the level the block
+returns to, a blank line separates them, so the early exit reads as a step of its
+own. A `return` that ends its function needs nothing after it, and an `elif`, `else`,
+`except` or `finally` that continues the same statement follows it directly. Refines
+rule 20.
+
+```python
+# WRONG
+if not member:
+    return None
+roles = member.roles
+
+# RIGHT
+if not member:
+    return None
+
+roles = member.roles
+```
