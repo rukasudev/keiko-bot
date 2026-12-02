@@ -1,0 +1,25 @@
+steps:
+  - type: intro
+    key: form
+    title: {en-us: "🧪 Fixture", pt-br: "🧪 Fixture"}
+    description: {en-us: intro, pt-br: intro}
+  - type: card
+    key: card
+    title: {en-us: Card, pt-br: Card}
+    description: {en-us: card, pt-br: card}
+    sections:
+      - type: value_texts
+        key: emojis
+        emoji: "✨"
+        label: {en-us: Emojis, pt-br: Emojis}
+        keys:
+          value: emojis
+        values_of: roles
+        modal:
+          title: {en-us: Emojis, pt-br: Emojis}
+          input:
+            label: {en-us: Emoji, pt-br: Emoji}
+  - type: review
+    key: confirm
+    title: {en-us: "ok?", pt-br: "ok?"}
+    description: {en-us: review, pt-br: review}

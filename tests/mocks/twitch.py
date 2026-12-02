@@ -103,7 +103,7 @@ class MockTwitchAPI:
             login=login.lower(),
             display_name=display_name or login.title(),
             profile_image_url=profile_image_url or f"https://static-cdn.jtvnw.net/user-default-pictures/{login}.jpg",
-            description=description or f"Mock user {login}"
+            description=f"Mock user {login}" if description is None else description
         )
         return self
 

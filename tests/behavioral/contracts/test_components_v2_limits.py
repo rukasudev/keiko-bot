@@ -10,8 +10,9 @@ limits here.
 import discord
 import pytest
 
+from tests.behavioral.flows import birthdays, block_links
+from tests.behavioral.golden.paths import all_paths
 from tests.behavioral.harness.locators import walk_items
-from tests.behavioral.flows import birthdays
 from tests.helpers.discord_limits import (
     assert_ids_are_unique,
     assert_within_limits,
@@ -329,12 +330,12 @@ async def test_an_auto_roles_panel_with_a_full_ladder_is_within_discord_limits(
 
 def test_the_auto_roles_card_ladder_screen_with_a_full_ladder_fits_its_estimate():
     """PR10 rounds 3 and 4: the card's ladder screen draws each of five time roles as a
-    block with its Edit and Remove, inside Discord's limits and within the compiler's
-    estimate."""
+    block with its Edit and Remove, inside the setup frame with its step strip,
+    inside Discord's limits and within the compiler's estimate."""
     from dataclasses import replace
 
     from app.forms.discord.views import layout_of
-    from app.forms.form.actions.action import Context
+    from app.forms.form.actions.action import Context, in_frame, setup_frame
     from app.forms.form.actions.configuration_card import render
     from app.forms.form.form_state import Answer, Origin, Setup, new_session
     from app.forms.form.form_yaml import DefinitionRegistry, ListStep, group_components
@@ -357,8 +358,11 @@ def test_the_auto_roles_card_ladder_screen_with_a_full_ladder_fits_its_estimate(
     context = Context(definition=definition, steps=definition.steps, locale="pt-br")
 
     shown = replace(session, opened_group=group.key)
+    frame = setup_frame(definition, shown, context, (2, 3))
     view = layout_of(
-        render(card, shown, context), lambda action, arg=None: "k:s:1:x", None
+        in_frame(render(card, shown, context), frame, "pt-br"),
+        lambda action, arg=None: "k:s:1:x",
+        None,
     )
     drawn = len(list(walk_items(view)))
     estimate = group_components(card, group, lists)
@@ -419,10 +423,12 @@ async def test_the_time_roles_question_with_every_role_full_fits_its_card(
         roles.FORM
     )
     await scenario.confirm()
+    await roles.choose_member_roles(scenario)
     for name, (time, _days) in zip(names, LONGEST_LADDER):
         await roles.add_rung(scenario, time, name)
-    await scenario.click("done")
+    await roles.finish_card(scenario)
     await scenario.confirm()
+    await scenario.cancel()
 
     question = scenario.current_message
     assert not question.embeds, "the question is a card"
@@ -471,10 +477,11 @@ async def test_the_block_links_card_with_a_full_list_is_within_discord_limits(
     the card that tells them after Voltar."""
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("customize:exceptions")
     for index in range(25):
         await scenario.click("customize:own_links")
-        await scenario.submit_modal({"Digite o link ou site": f"site{index}.com"})
+        await block_links.add_link(scenario, f"site{index}.com")
 
     assert len(scenario.answers["custom_links"]) == 25
     view = scenario.current_message.view
@@ -599,9 +606,10 @@ def test_every_card_with_its_controls_at_its_largest_fits_discord(
 ):
     """N4 (beta.2 round 2): every card draws its selects and buttons on itself;
     with its lists full, every optional part shown and a picture on each part
-    that takes one, it still fits Discord, within the compiler's estimate."""
+    that takes one, inside the setup frame with its step strip, it still fits
+    Discord, within the compiler's estimate."""
     from app.forms.discord.views import layout_of
-    from app.forms.form.actions.action import Context
+    from app.forms.form.actions.action import Context, in_frame, setup_frame
     from app.forms.form.actions.configuration_card import render
     from app.forms.form.form_state import Answer, Origin, Setup, new_session
     from app.forms.form.form_yaml import (
@@ -646,8 +654,11 @@ def test_every_card_with_its_controls_at_its_largest_fits_discord(
         member_pictures={"777": "https://cdn.example/member.png"},
     )
 
+    frame = setup_frame(definition, session, context, (2, 3))
     view = layout_of(
-        render(card, session, context), lambda action, arg=None: "k:s:1:x", None
+        in_frame(render(card, session, context), frame, locale),
+        lambda action, arg=None: "k:s:1:x",
+        None,
     )
     drawn = len(list(walk_items(view)))
     assert_within_limits(view, f"{form}.{card_key} {locale}")
@@ -667,11 +678,12 @@ def test_the_block_links_card_and_its_exceptions_screen_fit_in_each_mode(
 ):
     """Round 5 E: with every popular website on, channels and roles picked and
     twenty-five links of the longest kind, the card and the screen its
-    Configurar opens each fit Discord, within the compiler's estimates."""
+    Configurar opens each fit Discord inside the setup frame with its step strip,
+    within the compiler's estimates."""
     from dataclasses import replace
 
     from app.forms.discord.views import layout_of
-    from app.forms.form.actions.action import Context
+    from app.forms.form.actions.action import Context, in_frame, setup_frame
     from app.forms.form.actions.configuration_card import render
     from app.forms.form.form_state import Answer, Origin, Setup, new_session
     from app.forms.form.form_yaml import (
@@ -713,8 +725,11 @@ def test_the_block_links_card_and_its_exceptions_screen_fit_in_each_mode(
     }
 
     for name, (shown, estimate) in screens.items():
+        frame = setup_frame(definition, shown, context, (2, 4))
         view = layout_of(
-            render(card, shown, context), lambda action, arg=None: "k:s:1:x", None
+            in_frame(render(card, shown, context), frame, locale),
+            lambda action, arg=None: "k:s:1:x",
+            None,
         )
         drawn = len(list(walk_items(view)))
         assert_within_limits(view, f"block_links {name} in {mode}")
@@ -752,3 +767,60 @@ async def test_a_full_notification_panel_with_its_item_buttons_is_within_discord
     assert_within_limits(view, f"{form} panel with {most} items")
     assert_ids_are_unique(view, f"{form} panel with {most} items")
     await scenario.finish()
+
+
+async def test_the_test_doubles_refuse_a_message_that_repeats_a_custom_id():
+    """Discord refuses with 50035 a message whose components repeat a custom id, and
+    so do the harness and the mock channel, so no scenario or golden can draw one."""
+    from tests.behavioral.harness.message_store import MessageStore
+    from tests.mocks.discord import create_guild
+
+    view = discord.ui.View()
+    view.add_item(discord.ui.Button(label="Editar", custom_id="k:s:1:edit:card"))
+    view.add_item(discord.ui.Button(label="Editar", custom_id="k:s:1:edit:card"))
+
+    with pytest.raises(discord.HTTPException) as harness:
+        MessageStore().create([], view, True)
+    with pytest.raises(discord.HTTPException) as channel:
+        await create_guild().text_channels[0].send(view=view)
+
+    assert harness.value.code == channel.value.code == 50035
+
+
+def _texts_drawn(components):
+    for component in components:
+        if component["type"] == discord.ComponentType.text_display.value:
+            yield component.get("content") or ""
+        yield from _texts_drawn(component.get("components") or ())
+        if component.get("accessory"):
+            yield from _texts_drawn([component["accessory"]])
+
+
+RECORDED_PATHS = [
+    pytest.param(path, locale, id=f"{path.form}.{path.name}.{locale}")
+    for path in all_paths()
+    for locale in path.locales
+]
+
+
+@pytest.mark.parametrize("path,locale", RECORDED_PATHS)
+async def test_no_screen_of_any_recorded_path_draws_an_empty_text(
+    path, locale, scenario_factory, deps
+):
+    """Broke as: Bloqueio de Links' panel in "Bloquear alguns" drew a section whose
+    text was empty beside its Editar, where "### Links bloqueados" stood: the group's
+    heading repeated its only row, so the summary dropped it and drew nothing in its
+    place, and Discord refuses a text display with no content. Shared behaviour: the
+    blocks of every panel and review (`summary.panel_groups`). Consumer that exposed
+    it: block_links. Guaranteed: no message any recorded path draws, in any of its
+    locales, holds a text display without a word in it."""
+    scenario = await path.run(scenario_factory, deps, locale)
+    await scenario.finish()
+
+    empty = [
+        f"#{drawn.event['seq']} ({drawn.event.get('step')})"
+        for drawn in scenario.drawn
+        if any(not text.strip() for text in _texts_drawn(drawn.components))
+    ]
+
+    assert empty == [], f"{path.id} {locale} drew an empty text on {empty}"

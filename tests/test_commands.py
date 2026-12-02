@@ -270,6 +270,31 @@ def test_every_default_a_form_names_is_a_copy_block_in_both_locales():
     )
 
 
+def test_every_default_message_a_form_names_is_a_copy_text_in_both_locales():
+    """A messages section shows, and its command posts, Keiko's own message from the
+    copy text its `default` names while the admin keeps the default."""
+    import i18n
+
+    from app.forms.form.form_yaml import DiskSource, MessagesSection, registry
+
+    named = [
+        (form, section)
+        for form in DiskSource().list()
+        for section in _sections(registry.get(form).steps)
+        if isinstance(section, MessagesSection)
+    ]
+    missing = [
+        f"{form}: {section.key} names {section.default} ({locale})"
+        for form, section in named
+        for locale in LOCALES
+        if i18n.t(section.default, locale=locale) == section.default
+    ]
+    assert named, "no form writes a messages section: drop this check"
+    assert missing == [], "\n".join(
+        ["write the default in both locales of the command's copy.yml", *missing]
+    )
+
+
 def test_every_event_a_command_records_is_in_the_catalog():
     with open(CATALOG, encoding="utf-8") as handle:
         events = set(yaml.safe_load(handle)["events"])
@@ -524,10 +549,10 @@ def test_setup_lists_the_features_in_the_order_it_always_did():
         "default_roles",
         "reaction_roles",
         "block_links",
+        "reminders_birthday",
         "notifications_twitch",
         "notifications_kick",
         "notifications_youtube_video",
-        "reminders_birthday",
         "notifications_youtube_live",
         "stream_elements_commands",
     ]

@@ -131,11 +131,13 @@ async def default_roles(
     bot_roles: List[str] = None,
     rungs: Sequence[Tuple[Union[int, str], str]] = (),
     ladder_since: Optional[datetime] = None,
+    accumulate: Optional[bool] = None,
 ) -> dict:
     """
     Insere configuracao de default_roles no banco: the join roles, the rungs of the
     roles by time as `(time, role id)`, the time a span such as `P5M` or a number of
-    days, and since when each rung counts a member.
+    days, since when each rung counts a member, and, when given, whether a member
+    stacks every time role reached.
     """
     doc = {
         "guild_id": guild_id,
@@ -148,6 +150,8 @@ async def default_roles(
             "style": "composition",
             "values": [ladder_rung(time, role, ladder_since) for time, role in rungs],
         }
+    if accumulate is not None:
+        doc["role_ladder_accumulate"] = {"style": "boolean", "values": accumulate}
 
     seed_cog(db, "default_roles", doc)
 

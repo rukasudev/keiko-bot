@@ -1,32 +1,41 @@
 """Reaction roles: a list of up to three menus, each set up on one card (channel,
-message already filled, mode, roles) and posted in its channel, and what a member sees
-when clicking a posted menu: their own copy of it, or the reason it was refused.
+kind, message already filled, mode, roles, the emoji of each role of a menu of
+reactions) and posted in its channel, and what a member sees on a posted menu of each
+kind (their own select, a reaction): the menu's message to them, or the reason it was
+refused.
 """
-from tests.behavioral.flows.common import cancel_discard, cancel_keep, seed_document
+from tests.behavioral.flows.common import abandon, back_to_intro, seed_document
 from tests.behavioral.flows.reaction_roles import (
     COLOURS_MENU,
     FORM,
+    GAMES_MENU,
     PAUSED,
     add_menu,
-    click_menu,
-    click_role,
+    choose_emojis,
     edit_menu,
     menu_scenario,
     open_card,
+    open_menu,
     open_panel,
+    open_picker,
     pick_channel,
+    pick_kind,
+    pick_my_roles,
     pick_only_one,
     pick_roles,
     posted,
+    react_role,
     seed,
     seed_paused,
+    server_emoji,
     set_up_menu,
     type_message,
+    unreact_role,
 )
 from tests.behavioral.golden.paths import golden_book, golden_path
 from tests.behavioral.golden.paths.common import register_lifecycle
 
-golden_book(FORM, rendered=("form.panel", "form.review"))
+golden_book(FORM, rendered=("form.panel", "review"))
 
 
 @golden_path(FORM, "setup_happy", locales=("pt-br", "en-us"))
@@ -46,29 +55,55 @@ async def setup_only_one_with_its_own_message(scenario_factory, deps, locale):
     return scenario
 
 
-@golden_path(FORM, "setup_cancel_keep")
-async def setup_cancel_keep(scenario_factory, deps, locale):
+@golden_path(FORM, "setup_back_to_intro")
+async def setup_back_to_intro(scenario_factory, deps, locale):
     scenario = await open_card(scenario_factory, deps, locale)
     await pick_channel(scenario)
-    await cancel_keep(scenario, locale)
+    await back_to_intro(scenario)
     return scenario
 
 
-@golden_path(FORM, "setup_cancel_discard")
-async def setup_cancel_discard(scenario_factory, deps, locale):
+@golden_path(FORM, "setup_abandoned")
+async def setup_abandoned(scenario_factory, deps, locale):
     scenario = await open_card(scenario_factory, deps, locale)
     await pick_channel(scenario)
-    await cancel_discard(scenario, locale)
+    await abandon(scenario)
     return scenario
 
 
-@golden_path(FORM, "member_takes_and_drops_roles", locales=("pt-br", "en-us"))
-async def member_takes_and_drops_roles(scenario_factory, deps, locale):
+@golden_path(FORM, "setup_reactions_with_their_emojis", locales=("pt-br", "en-us"))
+async def setup_reactions_with_their_emojis(scenario_factory, deps, locale):
+    scenario = await open_card(scenario_factory, deps, locale)
+    server_emoji(scenario, "valorant")
+    await pick_channel(scenario)
+    await pick_kind(scenario, "reactions")
+    await pick_roles(scenario, "Gamer", "Artista")
+    await choose_emojis(scenario, {"Gamer": "🎮", "Artista": ":nada:"})
+    await choose_emojis(scenario, {"Gamer": "🎮", "Artista": "valorant"})
+    await scenario.click("done")
+    await scenario.confirm()
+    return scenario
+
+
+@golden_path(FORM, "member_picks_roles_on_their_select", locales=("pt-br", "en-us"))
+async def member_picks_roles_on_their_select(scenario_factory, deps, locale):
     scenario = await set_up_menu(scenario_factory, deps, locale)
     [menu] = posted(scenario)
-    await click_role(scenario, menu, "Gamer")
-    await click_role(scenario, scenario.current_message, "Artista")
-    await click_role(scenario, scenario.current_message, "Gamer")
+    await open_picker(scenario, menu)
+    await pick_my_roles(scenario, "Gamer", "Artista")
+    await pick_my_roles(scenario, "Artista")
+    return scenario
+
+
+@golden_path(FORM, "member_reacts_on_a_menu_of_only_one")
+async def member_reacts_on_a_menu_of_only_one(scenario_factory, deps, locale):
+    scenario = await set_up_menu(
+        scenario_factory, deps, locale, kind="reactions", only_one=True
+    )
+    [menu] = posted(scenario)
+    await react_role(scenario, menu, "Gamer")
+    await react_role(scenario, menu, "Artista")
+    await unreact_role(scenario, menu, "Artista")
     return scenario
 
 
@@ -76,7 +111,7 @@ async def member_takes_and_drops_roles(scenario_factory, deps, locale):
 async def member_refused_while_paused(scenario_factory, deps, locale):
     seed_document(deps, FORM, PAUSED)
     scenario = menu_scenario(scenario_factory, locale)
-    await click_menu(scenario, COLOURS_MENU, "Azul")
+    await open_menu(scenario, COLOURS_MENU)
     return scenario
 
 

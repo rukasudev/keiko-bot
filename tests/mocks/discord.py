@@ -19,6 +19,114 @@ from unittest.mock import AsyncMock, MagicMock
 import discord
 
 
+def _custom_ids(data, path):
+    if isinstance(data, dict):
+        if "custom_id" in data:
+            yield f"{path}.custom_id", data["custom_id"]
+        for key, value in data.items():
+            yield from _custom_ids(value, f"{path}.{key}")
+    elif isinstance(data, list):
+        for index, value in enumerate(data):
+            yield from _custom_ids(value, f"{path}.{index}")
+
+
+def refuse_duplicate_custom_ids(view) -> None:
+    """Discord refuses a message whose components repeat a custom id anywhere in
+    it, with 50035 naming both places; the send or the edit changes nothing."""
+    if view is None:
+        return
+
+    seen: Dict[str, str] = {}
+    for where, custom_id in _custom_ids(view.to_components(), "data.components"):
+        if custom_id in seen:
+            raise discord.HTTPException(
+                SimpleNamespace(status=400, reason="Bad Request"),
+                {"code": 50035, "message": "Invalid Form Body", "errors": {
+                    where: {"_errors": [{
+                        "code": "COMPONENT_CUSTOM_ID_DUPLICATED",
+                        "message": "Component custom id cannot be duplicated",
+                        "first": seen[custom_id],
+                    }]},
+                }},
+            )
+        seen[custom_id] = where
+
+
+def labelled_inputs_in_labels(modal) -> List[str]:
+    """Where `modal` holds a text input inside a Label that still carries a label of
+    its own, which Discord refuses: the Label names the input."""
+    return [
+        f"data.components.{index}.component.label"
+        for index, component in enumerate(modal.to_components())
+        if component.get("type") == discord.ComponentType.label.value
+        and component["component"].get("type") == discord.ComponentType.text_input.value
+        and component["component"].get("label") is not None
+    ]
+
+
+def refuse_labelled_inputs(modal) -> None:
+    """Discord refuses with 50035 a modal whose Label wraps a text input that carries
+    a label too; the modal never opens."""
+    refused = labelled_inputs_in_labels(modal)
+    if refused:
+        raise discord.HTTPException(
+            SimpleNamespace(status=400, reason="Bad Request"),
+            {"code": 50035, "message": "Invalid Form Body", "errors": {
+                refused[0]: {"_errors": [{
+                    "code": "COMPONENT_LABEL_INVALID",
+                    "message": "Cannot set label on a TextInput in a Label component",
+                }]},
+            }},
+        )
+
+
+def modal_limits_broken(modal) -> List[str]:
+    """Where `modal` breaks a limit Discord holds a modal to that discord.py lets
+    through (it refuses a sixth component itself): a label of at most 45 characters,
+    counted as Discord counts them (UTF-16), over a description of at most 100."""
+    broken = []
+    for index, component in enumerate(modal.to_components()):
+        if component.get("type") != discord.ComponentType.label.value:
+            continue
+        label = component.get("label") or ""
+        if len(label.encode("utf-16-le")) // 2 > 45:
+            broken.append(f"data.components.{index}.label")
+        if len(component.get("description") or "") > 100:
+            broken.append(f"data.components.{index}.description")
+    return broken
+
+
+def refuse_modals_over_limits(modal) -> None:
+    """Discord refuses with 50035 a modal over its limits; the modal never opens."""
+    broken = modal_limits_broken(modal)
+    if broken:
+        raise discord.HTTPException(
+            SimpleNamespace(status=400, reason="Bad Request"),
+            {"code": 50035, "message": "Invalid Form Body", "errors": {
+                broken[0]: {"_errors": [{
+                    "code": "BASE_TYPE_BAD_LENGTH",
+                    "message": "Must be 45 or fewer in length.",
+                }]},
+            }},
+        )
+
+
+@dataclass
+class MockEmoji:
+    """Mock de discord.Emoji: one of the server's own emojis, which Keiko can use
+    unless a role holds it or Discord turned it off (`usable`)."""
+    id: int
+    name: str
+    animated: bool = False
+    usable: bool = True
+
+    def is_usable(self) -> bool:
+        return self.usable
+
+    def __str__(self) -> str:
+        return f"<{'a' if self.animated else ''}:{self.name}:{self.id}>"
+
+
 @dataclass
 class MockRole:
     """Mock de discord.Role."""
@@ -73,6 +181,7 @@ class MockChannel:
                 {"code": 50013, "message": "Missing Permissions"},
             )
 
+        refuse_duplicate_custom_ids(view)
         message = MockMessage(
             id=1000 + len(self._sent_messages),
             content=content or "",
@@ -246,6 +355,7 @@ class MockGuild:
     owner_id: int = 313
     system_channel: Optional[MockChannel] = None
     self_role: Optional[MockRole] = None
+    emojis: List[MockEmoji] = field(default_factory=list)
 
     def __post_init__(self):
         self._icon_url = f"https://cdn.discordapp.com/icons/{self.id}/fake.png"
@@ -285,6 +395,10 @@ class MockGuild:
 
     def get_member(self, member_id: int) -> Optional[MockMember]:
         return next((m for m in self.members if m.id == member_id), None)
+
+    def get_emoji(self, emoji_id: int) -> Optional[MockEmoji]:
+        """One of the server's own emojis by its id, as discord.py's cache finds it."""
+        return next((emoji for emoji in self.emojis if emoji.id == emoji_id), None)
 
     async def fetch_member(self, member_id: int) -> MockMember:
         """The API's answer, never cached, as discord.Guild.fetch_member."""
@@ -358,6 +472,8 @@ class MockMessage:
     async def edit(self, **kwargs):
         if 'embed' in kwargs:
             self.embeds = [kwargs['embed']]
+        if 'view' in kwargs:
+            self.view = kwargs['view']
         await self._edit(**kwargs)
 
     async def reply(self, content=None, **kwargs):
@@ -424,6 +540,7 @@ class MockInteraction:
             })
 
         async def send_modal(modal):
+            refuse_labelled_inputs(modal)
             self._current_modal = modal
             self._responses.append({
                 "type": "send_modal",
@@ -643,3 +760,28 @@ def _keiko() -> Any:
         REMINDER_APPLICATION_ID="1",
         REMINDER_API_KEY="api-key",
     ))
+
+
+class FakeEmoji:
+    """One of the bot's application emojis as Discord lists it: its name, its id and
+    the text Discord writes it as."""
+
+    def __init__(self, name: str, emoji_id: int) -> None:
+        self.name = name
+        self.id = emoji_id
+
+    def __str__(self) -> str:
+        return f"<:{self.name}:{self.id}>"
+
+
+class FakeApplication:
+    """A client whose application holds `emojis`, or whose emoji list Discord refuses."""
+
+    def __init__(self, emojis=(), refused: bool = False) -> None:
+        self.emojis = list(emojis)
+        self.refused = refused
+
+    async def fetch_application_emojis(self):
+        if self.refused:
+            raise RuntimeError("Discord answered 503")
+        return self.emojis

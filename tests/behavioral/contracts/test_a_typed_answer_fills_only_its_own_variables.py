@@ -39,6 +39,7 @@ from app.commands.birthdays.service import find_birthdays_on
 from app.commands.block_links.service import check_message
 from app.commands.kick.service import LIVES as KICK_LIVES
 from app.commands.kick.service import live_of as kick_live_of
+from app.commands.reaction_roles.service import PickRolesButton, menus_of
 from app.commands.twitch.service import LIVES, live_of
 from app.commands.welcome.service import send_welcome_message
 from app.commands.youtube.service import VideoAnnouncement, deliver_video
@@ -51,15 +52,24 @@ from app.core.utils import ml, split_messages
 from app.forms.form.form_yaml import (
     CardStep,
     ListStep,
+    MessagesSection,
     ModalInputSection,
     TextStep,
     TitleContentSection,
     registry,
 )
 from app.forms.form.responses.validations import VALIDATORS
+from tests.behavioral.flows import roles
+from tests.behavioral.flows.common import panel_after_the_setup
 from tests.behavioral.harness import locators
+from tests.behavioral.harness.errors import LocatorError
 from tests.generators.birthdays import saved_birthday
-from tests.mocks.discord import create_guild, create_member, create_message
+from tests.mocks.discord import (
+    create_guild,
+    create_member,
+    create_message,
+    labelled_inputs_in_labels,
+)
 from tests.helpers.templates import filled_names
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("form_engine")]
@@ -101,6 +111,7 @@ VARIABLES: Mapping[tuple[str, str], frozenset[str]] = {
     ),
     ("notifications_youtube_live", "youtuber"): frozenset(),
     ("reaction_roles", "footer"): frozenset(),
+    ("reaction_roles", "reply"): frozenset({"user", "role"}),
     ("reaction_roles", "text"): frozenset(),
     ("reaction_roles", "title"): frozenset(),
     ("reminders_birthday", "custom_message_content"): frozenset(
@@ -139,6 +150,9 @@ class Typed:
     within: str | None
     filler: str | None = None
     fills: Mapping[str, str] = field(default_factory=dict)
+    entry: str | None = None
+    mode: str | None = None
+    group: str | None = None
 
     @property
     def name(self) -> str:
@@ -177,6 +191,7 @@ def _card_inputs(form: str, card: CardStep, within: str | None) -> Iterator[Type
         for section in card.sections
         if isinstance(section, ModalInputSection) and section.fills is not None
     }
+    holders = {held: group.key for group in card.sections for held in group.holds()}
     for section in card.sections:
         inputs: list[tuple[str, str | None]] = []
         if isinstance(section, TitleContentSection):
@@ -190,12 +205,36 @@ def _card_inputs(form: str, card: CardStep, within: str | None) -> Iterator[Type
                 (typed.key or section.keys.value or "", check.name if check else None)
                 for typed in section.modal.inputs
             ]
+        if isinstance(section, MessagesSection):
+            yield from _message_inputs(form, card, section, within, fillers)
         for position, (key, checked) in enumerate(inputs):
             filler, fills = fillers.get(key, (None, {}))
             yield Typed(
                 form, card.key, section.key, position, key, checked, within, filler,
-                fills,
+                fills, group=holders.get(section.key),
             )
+
+
+def _message_inputs(
+    form: str,
+    card: CardStep,
+    section: MessagesSection,
+    within: str | None,
+    fillers: Mapping[str, tuple[str, dict[str, str]]],
+) -> Iterator[Typed]:
+    """A messages section's texts, each typed in a modal of its own from the
+    section's screen: its title, its first message and its footer; one message is
+    typed in the modal its button opens, with no screen."""
+    parts = dict(section.parts())
+    entries = [(parts["title"].key, "title")] if "title" in parts else []
+    entries.append((section.keys.value or "", None if section.one_entry() else "0"))
+    entries += [(parts["footer"].key, "footer")] if "footer" in parts else []
+    for key, entry in entries:
+        filler, fills = fillers.get(key, (None, {}))
+        yield Typed(
+            form, card.key, section.key, 0, key, None, within, filler, fills,
+            entry, section.keys.mode,
+        )
 
 
 @dataclass(frozen=True)
@@ -229,6 +268,7 @@ SHAPES: Mapping[str | None, Shape] = {
     None: (_plain, True, True),
     "link_or_domain": (_linked, False, True),
     "registered_and_found": (_plain, True, False),
+    "registered_found_and_counted": (_plain, True, False),
     "date": (_plain, True, False),
     "time_span": (_plain, True, False),
 }
@@ -360,16 +400,32 @@ class Run:
         )
         self.seen[surface] = self.seen.get(surface, 0) + len(marked)
 
+    def typed_input(self) -> tuple[str, discord.ui.TextInput]:
+        """The label the admin reads over the pending modal's text input of `typed`,
+        and the input, counted among its text inputs (a select of the modal sits
+        above them)."""
+        fields = zip(
+            self.scenario.pending_modal_fields(), self.scenario.pending_modal_inputs()
+        )
+        inputs = [
+            (label, item)
+            for label, item in fields
+            if isinstance(item, discord.ui.TextInput)
+        ]
+        return inputs[self.typed.position]
+
     def modal_limit(self) -> int:
         """The most characters the pending modal's input of `typed` accepts."""
-        inputs = self.scenario.pending_modal_inputs()
-        return int(inputs[self.typed.position].max_length or 4000)
+        _label, item = self.typed_input()
+        return int(item.max_length or 4000)
 
     async def submit(self) -> None:
         """The probe typed in its input of the pending modal, the others kept."""
         assert self.probe is not None
-        label = self.scenario.pending_modal_fields()[self.typed.position]
+        label, _item = self.typed_input()
         await self.scenario.submit_modal({label: self.probe.text})
+        if self.typed.entry is not None:
+            await self.scenario.click("back")
 
     def saved(self) -> Mapping[str, Any]:
         """The document the form saved for this server."""
@@ -416,16 +472,33 @@ async def previews(run: Run, values: Mapping[str, Any]) -> None:
 
 
 async def open_section(run: Run, section: str | None = None) -> None:
-    """The modal of the card section that holds `typed`, or of `section`."""
-    chosen = run.typed.section if section is None else section
+    """The modal of the card section that holds `typed`, of `section`, or of the
+    text step `typed` is, opened from its card."""
+    chosen = run.typed.section or run.typed.key if section is None else section
+    if section is None and run.typed.mode is not None:
+        await run.scenario.select_option("custom", target=run.typed.mode)
+        await run.scenario.click(f"customize:{chosen}")
+        if run.typed.entry is not None:
+            await run.scenario.click(f"customize:{chosen}${run.typed.entry}")
+        return
+
+    if section is None and run.typed.group is not None:
+        try:
+            run.scenario.component(f"customize:{chosen}")
+        except LocatorError:
+            await run.scenario.click(f"customize:{run.typed.group}")
     await run.scenario.click(f"customize:{chosen}")
 
 
 async def reopened(run: Run, surface: str = "modal reopened") -> None:
-    """The field's modal opened again shows the probe, then is closed."""
+    """The field's modal opened again shows the probe, then is closed, and a
+    message's own screen, or the screen of the group holding it, left for its
+    card."""
     await open_section(run)
     run.check(surface)
     run.scenario.dismiss_modal()
+    if run.typed.entry is not None or run.typed.group is not None:
+        await run.scenario.click("back")
 
 
 async def lifecycle(run: Run) -> None:
@@ -460,6 +533,10 @@ class Journey:
         """The modal `run.typed` is typed in."""
         await open_section(run)
 
+    async def leave_card(self, run: Run) -> None:
+        """Next on the card the probe was typed on, to the screen after it."""
+        await run.scenario.click("done")
+
     def preview_values(self, run: Run) -> Mapping[str, Any]:
         """What the preview fills each variable of the field with."""
         return {}
@@ -480,11 +557,11 @@ class Journey:
         await reopened(run)
         if self.previewed:
             await previews(run, self.preview_values(run))
-        await scenario.click("done")
+        await self.leave_card(run)
         run.check("review", shown=False)
         await previews(run, self.preview_values(run))
         await scenario.confirm()
-        await scenario.finish()
+        await panel_after_the_setup(scenario)
         await self.panel(run)
         await previews(run, self.preview_values(run))
         saved(run)
@@ -505,17 +582,16 @@ class Journey:
 
 async def edited(run: Run, *opening: str) -> None:
     """The card `opening` reaches from the panel shows the probe, and so does the
-    modal of its section, then Cancel and Discard, back to the panel."""
+    modal of its section, then Back, to the panel."""
     scenario = run.scenario
     for target in opening:
         await scenario.click(target)
     run.check("panel edit")
     await reopened(run, "modal from the panel")
     card = scenario.current_message
-    await scenario.cancel()
-    await scenario.click(ml("buttons.discard.label", locale=LOCALE))
+    await scenario.go_back()
     await scenario.finish()
-    assert scenario.current_message is card, "Discard leaves the panel on the card"
+    assert scenario.current_message is card, "Back leaves the panel on the card"
     run.check("panel", shown=False)
 
 
@@ -549,9 +625,7 @@ class Welcome(Journey):
         run.check("welcome sent", self._values(run, "<@!4242>"), channel_texts(channel))
 
     async def edit(self, run: Run) -> None:
-        await run.scenario.click("section:welcome_config/messages")
-        run.check("modal from the panel")
-        run.scenario.dismiss_modal()
+        await edited(run, "section:welcome_config/messages")
 
 
 class Subscription(Journey):
@@ -559,6 +633,7 @@ class Subscription(Journey):
     account = ""
     account_key = ""
     link_name = ""
+    shown = ""
 
     def known(self, run: Run) -> None:
         """The account the card's lookup finds."""
@@ -578,7 +653,7 @@ class Subscription(Journey):
 
     async def _account(self, run: Run) -> None:
         scenario = run.scenario
-        await open_section(run, run.typed.filler)
+        await open_section(run, run.typed.filler or self.account_key)
         await scenario.submit_modal({scenario.pending_modal_fields()[0]: self.account})
         await scenario.finish()
 
@@ -597,7 +672,10 @@ class Subscription(Journey):
         run.check("card after the fill", texts=shown_texts(events[-1:]))
 
     def preview_values(self, run: Run) -> Mapping[str, Any]:
-        everything = {self.account_key: self.account, self.link_name: self.link()}
+        """The account as the notice calls it, its name on the platform when the
+        platform shows one, and the link."""
+        named = self.shown or self.account
+        everything = {self.account_key: named, self.link_name: self.link()}
         return {name: everything[name] for name in run.typed.supported}
 
     async def panel(self, run: Run) -> None:
@@ -664,6 +742,7 @@ class YouTube(Subscription):
     form = "notifications_youtube_video"
     account = "pewdiepie"
     account_key = "youtuber"
+    shown = "PewDiePie"
     link_name = "video_link"
 
     def known(self, run: Run) -> None:
@@ -688,7 +767,7 @@ class YouTube(Subscription):
         for _index in each_message(len(messages)):
             await deliver_video(announcement, document, notification)
         everything = {
-            "youtuber": self.account,
+            "youtuber": self.shown,
             "video_link": "https://www.youtube.com/watch?v=video-1",
         }
         values = {name: everything[name] for name in run.typed.supported}
@@ -700,6 +779,7 @@ class YouTubeLives(Subscription):
     form = "notifications_youtube_live"
     account = "pewdiepie"
     account_key = "youtuber"
+    shown = "PewDiePie"
     link_name = "stream_link"
 
     def known(self, run: Run) -> None:
@@ -722,7 +802,7 @@ class YouTubeLives(Subscription):
         for _index in each_message(len(messages)):
             await announce_live(YOUTUBE_LIVES, live_notice(live), document, notification)
         everything = {
-            "youtuber": self.account,
+            "youtuber": self.shown,
             "stream_link": "https://www.youtube.com/watch?v=live-1",
         }
         values = {name: everything[name] for name in run.typed.supported}
@@ -745,7 +825,7 @@ class Birthdays(Journey):
             return
         await scenario.click("done")
         await scenario.confirm()
-        await scenario.finish()
+        await panel_after_the_setup(scenario)
         await scenario.click("add")
         await scenario.select_option("Amiga", target="user")
         await scenario.select_option("05", target="month")
@@ -818,23 +898,33 @@ class BlockLinks(Journey):
         if run.typed.key != "link":
             await open_section(run)
             return
+
+        await run.scenario.click("done")
         await run.scenario.click("customize:exceptions")
         await run.scenario.click("customize:own_links")
+        await run.scenario.click("customize:link")
+
+    async def leave_card(self, run: Run) -> None:
+        await run.scenario.click("done")
+        await run.scenario.click("done")
 
     async def accepted(self, run: Run) -> None:
         if run.typed.key != "link":
             await super().accepted(run)
             return
         scenario = run.scenario
+        run.check("link card")
+        await scenario.click("done")
         run.check("how far the rule goes")
         await scenario.click("option:🌐 Every link from this website")
+        await scenario.click("done")
         run.check("exceptions screen")
         await scenario.go_back()
         run.check("card", shown=False)
         await scenario.click("done")
         run.check("review")
         await scenario.confirm()
-        await scenario.finish()
+        await panel_after_the_setup(scenario)
         run.check("panel")
         saved(run)
         await scenario.click("remove:custom_links")
@@ -883,7 +973,22 @@ class ReactionRoles(Journey):
             for item in message.view.walk_children()
             if isinstance(item, discord.ui.TextDisplay)
         ]
-        run.check("menu posted", texts=posted)
+        to_the_member = run.typed.key == "reply"
+        run.check("menu posted", texts=posted, shown=not to_the_member)
+        if not to_the_member:
+            return
+
+        [menu, *_others] = menus_of(run.saved())
+        click = PickRolesButton(menu.id).custom_id
+        seen = len(run.scenario.outputs)
+        await run.scenario.click_custom_id(click)
+        await run.scenario.select_option([menu.roles[0]])
+        replied = shown_texts(run.scenario.outputs[seen:])
+        run.cursor = len(run.scenario.outputs)
+        run.scenario.dismiss(run.scenario.live_messages[-1])
+        role = run.scenario.guild.get_role(int(menu.roles[0]))
+        values = {"user": run.scenario.user.mention, "role": role.mention}
+        run.check("member's reply", values, texts=replied)
 
 
 class AutoRoles(Journey):
@@ -892,6 +997,7 @@ class AutoRoles(Journey):
     async def card(self, run: Run) -> None:
         scenario = run.scenario
         await scenario.confirm()
+        await roles.choose_member_roles(scenario)
         await scenario.click("customize:ladder_screen")
         await scenario.click("add:role_ladder")
 
@@ -904,9 +1010,10 @@ class StreamElements(Journey):
 
     async def open(self, run: Run) -> None:
         await run.scenario.confirm()
+        await run.scenario.click("customize:streamer")
 
     async def refused(self, run: Run) -> None:
-        run.check("refusal")
+        run.check("refusal", shown=False)
         await run.scenario.click("customize:streamer")
         run.check("modal reopened")
         run.scenario.dismiss_modal()
@@ -936,6 +1043,12 @@ CASES = [
         if typed.fills
     ),
 ]
+MODALS = [
+    pytest.param(typed, id=f"{typed.form}.{typed.section or typed.step}.{typed.entry}")
+    for typed in {
+        (typed.form, typed.step, typed.section, typed.entry): typed for typed in TYPED
+    }.values()
+]
 
 
 @pytest.fixture(autouse=True)
@@ -954,6 +1067,31 @@ def test_every_typed_field_of_every_form_is_probed():
     assert {typed.form for typed in TYPED} <= set(JOURNEYS)
     assert {typed.validation for typed in TYPED} <= set(SHAPES)
     assert set(SHAPES) - {None} <= set(VALIDATORS)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("typed", MODALS)
+async def test_every_modal_a_form_opens_reaches_the_admin(scenario_factory, deps, typed):
+    """Broke as: on Cargos por Reação, "Mensagem para o usuário" in Personalizado
+    never opened its modal: Discord refused it with 50035, "Cannot set label on a
+    TextInput in a Label component". An input with a line under its label was put in
+    a Label and kept its own label too, so every messages field (the welcome's, the
+    live notices', the member's reply) failed the same way. Shared behaviour: the
+    modal every form opens (`FormModal`). Consumer that exposed it: reaction_roles.
+    Guaranteed: every modal a form opens reaches the admin, each input named once."""
+    guild = create_guild(id=71_000, name="Club")
+    scenario = await scenario_factory(locale=LOCALE, guild=guild).start_command(
+        typed.form
+    )
+    run = Run(scenario, deps, guild, typed)
+    journey = JOURNEYS[typed.form]
+
+    await journey.card(run)
+    await journey.open(run)
+
+    modal = scenario.pending_modal
+    assert modal is not None, f"{typed.name}: no modal opened\n{scenario.transcript}"
+    assert labelled_inputs_in_labels(modal) == [], typed.name
 
 
 def test_each_field_names_only_variables_its_command_fills():

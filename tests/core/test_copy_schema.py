@@ -18,7 +18,7 @@ from app.core.copy_schema import (
 )
 from app.core.facts import ContextEntry, FactSpec, GlobalCatalog
 from app.core.feature_health import Stats
-from app.core.i18n import Plural
+from app.core.i18n import Plural, StateText, StateTextOverride
 from app.core.utils import SetupRow
 from app.forms.features.feature import Panel, PanelInfo, PanelInfoOverride, PanelPages
 from app.forms.form.form_yaml import shared_vocabulary
@@ -50,6 +50,8 @@ MODELS: tuple[type[BaseModel], ...] = (
     ContextEntry,
     GlobalCatalog,
     Plural,
+    StateText,
+    StateTextOverride,
     Slash,
     SlashParam,
     SlashCommand,

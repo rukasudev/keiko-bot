@@ -59,9 +59,9 @@ async def test_the_setup_follows_the_channel_and_saves_what_the_notifier_reads(
     [item] = _items()
     assert item["youtuber"]["value"] == "pewdiepie"
     assert item["mention"]["_raw_value"] == "everyone"
-    assert item["notification_messages"]["value"] == (
-        "pewdiepie está ao vivo! {stream_link}"
-    ), "the channel is written in and the live link waits for the live"
+    assert item["notification_messages"]["value"] == [
+        "{youtuber} está ao vivo! {link_da_live}"
+    ], "Keiko's message keeps its variables, the sender fills each live's own"
     await scenario.finish()
 
 

@@ -22,6 +22,8 @@ import pytest
 from app.constants import Commands
 from app.core import members
 from app.core.utils import find_user
+from tests.behavioral.harness.copy_keys import copy_text
+from tests.helpers.components import card_texts
 from tests.mocks.discord import MockRole, create_guild, create_member, create_message
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("members")]
@@ -251,9 +253,8 @@ async def test_the_default_roles_counts_read_the_server_page_by_page(monkeypatch
     guild = _roles_server()
     document = {"default_roles": {"values": ["202"]}}
 
-    assert await default_roles.server_totals(guild) == (2, 2)
     assert await default_roles.count_roles_receivers(document, guild) == (1, 0)
-    assert guild.pages_fetched == 2 and [m.id for m in guild.members] == [1]
+    assert guild.pages_fetched == 1 and [m.id for m in guild.members] == [1]
 
 
 async def test_past_the_counted_bound_no_count_is_guessed(monkeypatch):
@@ -268,7 +269,6 @@ async def test_past_the_counted_bound_no_count_is_guessed(monkeypatch):
     guild = _roles_server()
     document = {"default_roles": {"values": ["202"]}}
 
-    assert await default_roles.server_totals(guild) == (None, None)
     assert await default_roles.count_roles_receivers(document, guild) == (None, 0)
     assert guild.pages_fetched == 0
 
@@ -277,8 +277,8 @@ async def test_past_the_counted_bound_no_count_is_guessed(monkeypatch):
 async def test_past_the_counted_bound_the_screens_say_more_than_the_bound(
     monkeypatch, locale, label
 ):
-    """The setup step and the Sync question show the bound as a floor, in the
-    admin's language, built from `DEFAULT_ROLES_COUNTED_MEMBERS_MAX`."""
+    """The Sync question shows the bound as a floor, in the admin's language, built
+    from `DEFAULT_ROLES_COUNTED_MEMBERS_MAX`."""
     from app.commands.roles import service
     from app.commands.roles import service as default_roles
 
@@ -291,10 +291,8 @@ async def test_past_the_counted_bound_the_screens_say_more_than_the_bound(
     document = {"default_roles": {"values": ["202"]}}
 
     asked = await default_roles._roles_of(document, locale, guild)
-    totals = await default_roles._server_totals(guild, locale)
 
     assert (asked["members_count"], asked["bots_count"]) == (label, "0")
-    assert totals == {"members_count": label, "bots_count": label}
     assert guild.pages_fetched == 0
 
 
@@ -331,7 +329,8 @@ async def test_the_sync_gives_the_roles_page_by_page_and_caches_nobody(
     assert member_role in ana._add_roles.await_args.args
     assert guild.pages_fetched == 1
     assert [m.id for m in guild.members] == [1], "the sync filled no cache"
-    assert "Membros: **1**" in message.edit.await_args.kwargs["embed"].description
+    synced = copy_text("default_roles.ui.responses.synced.description", "pt-br", members=1, bots=0)
+    assert synced in "\n".join(card_texts(message.edit.await_args.kwargs["view"]))
 
 
 async def test_a_joiner_gets_the_roles_without_any_request(deps, mock_cache, monkeypatch):

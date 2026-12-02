@@ -22,6 +22,7 @@ from app.commands.birthdays.service import (
     remove_birthday,
     save_birthday_config,
 )
+from app.constants import Style
 from app.core import trace as trace_service
 from app.core.servers import set_feature_enabled
 from app.core.utils import ml
@@ -39,7 +40,11 @@ from tests.behavioral.flows.birthdays import (
     type_day,
 )
 from tests.behavioral.flows.common import GUILD_ID, delete_feature, remove_item
+from tests.behavioral.harness.copy_keys import copy_text
+from app.core.tokens import templated
+from tests.behavioral.harness.locators import find_select
 from tests.generators.birthdays import last_celebrated_year, saved_birthday
+from tests.helpers.components import card_texts
 from tests.generators.events import lifecycle
 from tests.generators.moderations import recorded_server
 from tests.mocks.discord import create_guild, create_member
@@ -626,8 +631,8 @@ async def test_the_card_draws_and_starts_from_the_message_a_celebration_posts(
 
     posted = guilds.first.text_channels[0].get_last_embed()
     member = guilds.first.get_member(555)
-    assert title.replace("{user}", member.display_name) == posted.title
-    assert message.replace("{user}", member.mention) == posted.description
+    assert templated(title, {"user": member.display_name}) == posted.title
+    assert templated(message, {"user": member.mention}) == posted.description
     assert started == [title, message]
 
 
@@ -894,6 +899,128 @@ async def test_a_server_without_birthdays_refuses_with_its_reason(deps, closed_t
     assert any(
         "refused: reminders-birthdays-disabled" in line for line in trace_lines(trace)
     )
+
+
+def _answered(interaction):
+    sent = interaction.response.send_message.await_args or interaction.followup.send.await_args
+    return sent.kwargs
+
+
+def _answered_title(interaction):
+    answered = _answered(interaction)
+    if "view" in answered and isinstance(answered["view"], discord.ui.LayoutView):
+        return card_texts(answered["view"])[0].removeprefix("### ").split("\n", 1)[0]
+
+    return answered["embed"].title
+
+
+@pytest.mark.parametrize(
+    ("feature_on", "members_register", "answered"),
+    [
+        pytest.param(
+            False, True, "errors.disabled", id="birthdays_off_keeps_todays_message"
+        ),
+        pytest.param(
+            True, False, "errors.self_registration_off", id="self_sign_up_closed"
+        ),
+        pytest.param(True, True, "responses.personal", id="self_sign_up_open"),
+    ],
+)
+async def test_the_birthday_command_tells_a_closed_self_sign_up_apart(
+    birthday_command_on, feature_on, members_register, answered
+):
+    """The owner's mark (step 52 round 4, item 9): `/aniversário` stays in every
+    server, and a member of one whose admin turned "Permitir auto cadastro" off read
+    nothing that said why. Guaranteed: with Lembretes de Aniversário off the member
+    reads today's message, unchanged; with it on and self sign-up off, Keiko's
+    refusal that asks for an admin and saves nothing; with it on and self sign-up on,
+    the birthday is saved as before."""
+    await birthdays_service.save_birthday_config(
+        PERSONAL_GUILD_ID,
+        channel_id="99",
+        notification_time="14:00",
+        self_registration=members_register,
+    )
+    await set_feature_enabled(PERSONAL_GUILD_ID, "reminders_birthday", feature_on)
+    asked = personal_interaction()
+
+    await run_birthday_command(asked, 3, 14)
+
+    title = ml(f"reminders_birthday.ui.{answered}.title", "pt-br")
+    shown = _answered_title(asked)
+    assert shown in (title, f"🚨 {title}"), shown
+    saved = await find_birthday(PERSONAL_GUILD_ID, str(PERSONAL_USER_ID))
+    assert (saved is not None) == (answered == "responses.personal")
+
+
+async def test_the_closed_self_sign_up_refusal_is_a_card(birthday_command_on):
+    """Broke as: the owner's mark (step 52 round 5, v07): a member who used
+    `/aniversário` while self sign-up was off read Keiko's refusal as an embed,
+    its footer glued to the text. Then (2026-12-03) the owner read its 🎂 title on
+    Keiko's blue as a sign-up that worked. Shared behaviour: `response_error_card`.
+    Guaranteed: the refusal is a red Components V2 card, 🚨 before its title, its
+    text, a divider, then the footer."""
+    await birthdays_service.save_birthday_config(
+        PERSONAL_GUILD_ID, channel_id="99", notification_time="14:00",
+        self_registration=False,
+    )
+    await set_feature_enabled(PERSONAL_GUILD_ID, "reminders_birthday", True)
+    asked = personal_interaction()
+
+    await run_birthday_command(asked, 3, 14)
+
+    answered = _answered(asked)
+    assert "embed" not in answered
+    (card,) = answered["view"].children
+    assert isinstance(card, discord.ui.Container)
+    assert card.accent_colour == discord.Colour(int(Style.RED_COLOR, 16))
+    *_body, divider, footer = card.children
+    title = ml("reminders_birthday.ui.errors.self_registration_off.title", "pt-br")
+    assert card_texts(answered["view"])[0].startswith(f"### 🚨 {title}")
+    assert isinstance(divider, discord.ui.Separator)
+    assert footer.content.startswith("-# • ")
+
+
+SETTINGS = "reminders_birthday.form.steps.birthday_config.sections"
+SELF_SIGN_UP = {
+    "pt-br": (
+        ("Sim", "Cada membro pode cadastrar o próprio aniversário com /{command}."),
+        ("Não", "Só os admins cadastram os aniversários, pelo painel."),
+    ),
+    "en-us": (
+        ("Yes", "Each member can add their own birthday with /{command}."),
+        ("No", "Only the admins add the birthdays, on the panel."),
+    ),
+}
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_self_sign_up_select_reads_yes_or_no_over_its_explanation(
+    scenario_factory, locale
+):
+    """Broke as: the owner's mark (step 52 round 6, v02): each option of the
+    "Permitir autocadastro" select was its whole sentence, so the closed select cut
+    the chosen one ("Sim: cada membro pode cadastrar o próprio anive..."). Shared
+    behaviour: a value_select's options, each label over its description on the
+    card's select. Consumer that exposed it: reminders_birthday. Guaranteed: the
+    options read Sim and Não, each explained on the line under it (Sim naming
+    `/aniversário`), the closed select shows Sim whole, and the card quotes Sim."""
+    command = ml("reminders_birthday.command.slash.commands.personal.name", locale)
+    scenario = await scenario_factory(locale=locale).start(FORM)
+    await scenario.confirm()
+
+    select = find_select(scenario.current_message, "self_registration")
+
+    assert [(option.label, option.description) for option in select.options] == [
+        (label, explained.format(command=command))
+        for label, explained in SELF_SIGN_UP[locale]
+    ]
+    assert [option.label for option in select.options if option.default] == [
+        SELF_SIGN_UP[locale][0][0]
+    ]
+    field = copy_text(f"{SETTINGS}.self_registration.label", locale)
+    [line] = [text for text in card_texts(scenario.current_message.view) if field in text]
+    assert line.endswith(f"> {SELF_SIGN_UP[locale][0][0]}")
 
 
 async def test_replacing_a_birthday_is_its_own_traced_unit_of_work(

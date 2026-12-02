@@ -7,14 +7,19 @@ from pathlib import Path
 import pytest
 import yaml
 
+from app.constants import DiscordLimits
 from app.core import commands as command_registry
 from app.core.commands import RefusedFile, copy_files, form_files
 from app.core.conditions import Scope
+from app.forms.form.actions.action import Context
 from app.forms.form.actions.configuration_card import SECTION_KINDS
+from app.forms.form.components import FileInput
 from app.forms.form.form_yaml import (
+    CardStep,
     CompileError,
     DefinitionRegistry,
     DiskSource,
+    ListStep,
     Section,
     Text,
     Vocabulary,
@@ -65,6 +70,19 @@ REJECTED = [
     ("image_unknown.yml", "image: 'avatar' is no state key or lookup answer"),
     ("step_image_unknown.yml", "image: 'avatar' is no lookup answer of the step"),
     ("fills_into_unknown.yml", "fills: 'messages' is no state key of the card"),
+    ("paints_unknown.yml", "paints: 'banner_title' is no state key of the card"),
+    (
+        "value_texts_of_an_unknown_key.yml",
+        "values_of: 'roles' is no state key of the card",
+    ),
+    (
+        "default_override_unknown_key.yml",
+        "default_overrides: 'flavour' is no state key of the card",
+    ),
+    (
+        "default_override_without_a_default.yml",
+        "default_overrides: 'text' has no default of the card's own to replace",
+    ),
     ("step_override_unknown_key.yml", "'nao_existe' is not produced earlier"),
     ("unique_key_unknown.yml", "unique.key: 'nickname' is no item key"),
     ("search_without_a_member.yml", "unique.key is picked on a member select"),
@@ -128,6 +146,41 @@ REJECTED = [
     ("override_description_after_its_own_answer.yml", "'name' is not produced earlier"),
     ("single_choice_unique.yml", "unique: unknown field"),
 ]
+
+
+def _uploads(steps):
+    for step in steps:
+        if isinstance(step, ListStep):
+            yield from _uploads(step.steps)
+        elif isinstance(step, CardStep):
+            for index, section in enumerate(step.sections):
+                if section.uploads() or section.checked_uploads():
+                    yield step, index, section
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+def test_no_file_field_is_labelled_image_alone(locale):
+    """The owner's mark (step 52 round 4, C2): an admin did not know a GIF was taken
+    where every file field read "Imagem". Guaranteed: the file field of every modal
+    that takes one, in every form, and the card item of every image read
+    Imagem/GIF (Image/GIF)."""
+    registry = DefinitionRegistry()
+    labels = []
+    for form in FORMS:
+        definition = registry.get(form)
+        context = Context(definition=definition, locale=locale)
+        for card, index, section in _uploads(definition.steps):
+            modal, _changes = SECTION_KINDS[section.type].press(
+                section, card, index, {}, context
+            )
+            drawn = [item for item in modal.components if isinstance(item, FileInput)]
+            assert drawn, f"{form}.{card.key}.{section.key} draws no file field"
+            labels += [(form, section.key, item.label) for item in drawn]
+            if section.uploads():
+                labels.append((form, section.key, section.label.get(locale)))
+
+    assert labels, "no form takes a file"
+    assert [entry for entry in labels if "GIF" not in entry[2]] == []
 
 
 @pytest.mark.parametrize("form", FORMS)
@@ -286,8 +339,8 @@ TYPOS = [
     ),
     (
         "stream_elements_commands",
-        "${answer.streamer}",
-        "${answer.streamer",
+        "`${context.prefix}mouse`",
+        "`${context.prefixmouse`",
         "is never closed by a }",
     ),
     (
@@ -311,16 +364,18 @@ TYPOS = [
         "code, boolean, customized, month_day, time_span, host); did you mean :host?",
     ),
     (
-        "default_roles",
-        "${plural.default_roles|",
-        "${plural.default_role|",
-        "'default_role' is not produced earlier; did you mean ${plural.default_roles}?",
+        "stream_elements_commands",
+        "${answer.streamer}`",
+        "${answer.streamr}`",
+        "'streamr' is not produced earlier; did you mean ${answer.streamer}?",
     ),
     (
-        "default_roles",
-        "${context.members_count}",
-        "${context.members_cont}",
-        "did you mean ${context.members_count}?",
+        "reminders_birthday",
+        "${context.commands.reminders_birthday.personal}",
+        "${context.commands.reminders_birthday.persnal}",
+        "${context.commands.reminders_birthday.persnal}: commands has no "
+        "reminders_birthday.persnal; did you mean "
+        "${context.commands.reminders_birthday.personal}?",
     ),
     (
         "reminders_birthday",
@@ -329,16 +384,17 @@ TYPOS = [
         "$itme is no fact of app/core/global.yml; did you mean $item?",
     ),
     (
-        "block_links",
-        "$max",
-        "$maxx",
-        "$maxx is no fact of app/core/global.yml; did you mean ${max}x or $max?",
+        "reaction_roles",
+        "$feature",
+        "$featurex",
+        "$featurex is no fact of app/core/global.yml; did you mean ${feature}x or "
+        "$feature?",
     ),
     (
-        "block_links",
-        "$count",
-        "$counts",
-        "did you mean ${count}s or $count?",
+        "reaction_roles",
+        "$item",
+        "$itemz",
+        "did you mean ${item}z or $item?",
     ),
     (
         "notifications_twitch",
@@ -398,8 +454,16 @@ def test_a_selects_section_owns_the_key_of_every_select_it_holds():
 
 def test_the_card_estimate_counts_the_controls_each_section_draws_on_it():
     """N4: each select drawn on the card takes its row and its place, a yes or
-    no takes a row of two buttons, and a typed field keeps its row of buttons."""
-    from app.forms.form.form_yaml import CV2_MAX_COMPONENTS, card_components
+    no takes a row of two buttons, and a typed field keeps its row of buttons.
+    Step 52 round 9: a group counts on the card as what it draws there, its lines
+    and its button, and the sections it holds on its own screen, so a select fewer
+    in a group is a row and a place fewer on that screen only (Cargos por Reação's
+    menu, measured at 35 components, was refused as 47)."""
+    from app.forms.form.form_yaml import (
+        CV2_MAX_COMPONENTS,
+        card_components,
+        group_components,
+    )
 
     definition = compile_form("block_links", DiskSource().load("block_links"))
     card = definition.step("link_settings")
@@ -415,10 +479,17 @@ def test_the_card_estimate_counts_the_controls_each_section_draws_on_it():
     )
     kinds = {section.type: section.controls_drawn() for section in card.sections}
 
-    assert card_components(card) == card_components(narrower) + 4, (
-        "a select fewer is a row and a place fewer under each group holding it"
+    groups = [section for section in card.sections if section.holds()]
+    assert card_components(card) == card_components(narrower), (
+        "the groups holding the select draw only their lines and button on the card"
     )
+    assert [group_components(card, group) for group in groups] == [
+        group_components(narrower, group) + 2 for group in groups
+    ], "a select fewer is a row and a place fewer on each group's own screen"
     assert card_components(card) <= CV2_MAX_COMPONENTS
+    reaction_roles = compile_form("reaction_roles", DiskSource().load("reaction_roles"))
+    menu = reaction_roles.step("menus").steps[0]
+    assert card_components(menu) <= CV2_MAX_COMPONENTS
     assert kinds == {
         "button_options": 2,
         "group": 2,
@@ -448,7 +519,7 @@ def test_only_sections_that_keep_a_default_tell_whether_they_were_customized():
     keeping_a_default = {
         name for name, kind in SECTION_KINDS.items() if kind.custom is not None
     }
-    assert keeping_a_default == {"title_content", "file_upload"}
+    assert keeping_a_default == {"title_content", "file_upload", "messages"}
 
 
 def _text(word):
@@ -523,7 +594,7 @@ def test_the_review_reads_the_intro_title_and_the_standard_description():
 
     assert review.title == definition.steps[0].title
     assert review.description == shared_vocabulary().fallbacks.review_description
-    assert "`/${context.command}`" in review.description.get("en-us")
+    assert "**$feature**" in review.description.get("en-us")
 
 
 def test_a_card_of_the_form_reads_the_intro_title_and_a_list_card_writes_its_own():
@@ -585,11 +656,11 @@ def test_a_ref_reads_its_shared_text_wherever_a_text_is_allowed():
 
 
 def test_an_unknown_ref_in_a_list_names_the_item_step_and_the_field():
-    unknown = {**CHANNEL, "label": "${ref.nope}"}
+    unknown = {**CHANNEL, "label": "${ref.unknown}"}
     with pytest.raises(CompileError) as failure:
         _compiled(_list(_card(title=_text("Item"), sections=[unknown])))
     assert str(failure.value) == (
-        "fixture.card: sections[0].label: ${ref.nope} is no text of "
+        "fixture.card: sections[0].label: ${ref.unknown} is no text of "
         "app/forms/vocabulary.yml"
     )
 
@@ -610,6 +681,42 @@ def test_no_text_is_written_out_three_times_across_the_forms():
         text for form in FORMS for text in _texts(DiskSource().load(form))
     )
     assert [en for (en, _), count in written.items() if count >= 3] == []
+
+
+def _input_lines(value, inside=False):
+    if isinstance(value, list):
+        return [line for item in value for line in _input_lines(item, inside)]
+    if not isinstance(value, dict):
+        return []
+    line = value.get("description")
+    found = [
+        (locale, text)
+        for locale, text in (line.items() if isinstance(line, dict) else ())
+        if inside and isinstance(text, str)
+    ]
+    for key, item in value.items():
+        found += _input_lines(item, key in ("input", "inputs"))
+    return found
+
+
+def test_every_modal_inputs_line_fits_what_discord_shows():
+    """Broke as: with the Portuguese names of the variables (step 52 round 8), the
+    line under the welcome message's and the member reply's inputs passed Discord's
+    100 characters and the modal cut it ("Use {usuario} e {carg"). Shared behaviour:
+    the line a modal input writes under its label (`description`, cut by
+    `FormModal`). Consumer that exposed it: welcome_messages and reaction_roles.
+    Guaranteed: every input's line, in both locales, is shown whole."""
+    limit = DiscordLimits.MODAL_INPUT_DESCRIPTION
+    long = [
+        (form, locale, text)
+        for form in FORMS
+        for locale, text in _input_lines(
+            written_out(form, DiskSource().load(form), shared_vocabulary())
+        )
+        if len(text) > limit
+    ]
+
+    assert long == []
 
 
 def _yaml_only(text):
@@ -666,7 +773,7 @@ def test_a_form_yml_is_read_as_strictly_as_a_copy_yml(
     [
         ("welcome_messages", "confirm", "🎉 Welcome Messages"),
         ("welcome_messages", "welcome_config", "🎉 Welcome Messages"),
-        ("notifications_twitch", "channel", "Text Channel"),
+        ("notifications_twitch", "channel", "Channel"),
         ("stream_elements_commands", "streamer", "Streamer"),
     ],
 )
@@ -682,7 +789,9 @@ def test_the_written_out_form_holds_every_text_the_vocabulary_lends_it():
     raw = DiskSource().load("welcome_messages")
     steps = written_out("welcome_messages", raw)["steps"]
 
-    assert steps[-1]["title"] == steps[0]["title"] == steps[1]["title"]
+    assert steps[-1]["title"] == steps[0]["title"]
+    assert steps[1]["title"] == steps[0]["title"], "a card left without one reads it"
+    assert "title" not in raw["steps"][1]
     assert steps[-1]["description"]["en-us"].startswith("Here's a summary")
     assert {step["footer"]["en-us"] for step in steps} == {
         shared_vocabulary().fallbacks.footer.get("en-us")
@@ -721,24 +830,23 @@ def test_a_text_step_takes_no_required_since_its_input_always_is():
     definition = _compiled(NAME)
     session = new_session(("fixture", 1), Setup(), ORIGIN, ttl_seconds=60)
     context = modal.Context(definition=definition, locale="en-us")
-    drawn = modal.render(definition.step("name"), session, context)
+    drawn = modal.modal_screen(definition.step("name"), session, context)
     assert [field.required for field in drawn.components[0].inputs] == [True]
 
 
 def test_a_card_header_names_a_picture_of_keiko_that_exists():
     """Broke as: a header `thumbnail` naming no picture of Keiko compiled and drew
-    no thumbnail, in silence (`KeikoIcons.BY_NAME.get(name, "")`). Every card
-    header reads that map, so an unknown name is now refused at compile."""
+    no thumbnail, in silence (`KeikoIcons.BY_NAME.get(name, "")`). The picture now
+    sits beside the frame of every setup screen, read from the intro's `thumbnail`
+    (step 52 removed the card header), so an unknown name is refused at compile."""
     from app.constants import KeikoIcons
 
-    header = {"title": _text("Card"), "thumbnail": "IMAGE_01"}
+    pictured = {**INTRO, "thumbnail": "IMAGE_01"}
     with pytest.raises(CompileError, match="'default', 'nerd' or 'cake'"):
-        _compiled(_card(title=_text("Card"), header=header))
+        compile_form("fixture", {"steps": [pictured, _card(title=_text("C")), REVIEW]})
     for form in FORMS:
-        for step in compile_form(form, DiskSource().load(form)).steps:
-            header = getattr(step, "header", None)
-            if header is not None:
-                assert header.thumbnail in KeikoIcons.BY_NAME, (form, step.key)
+        intro = compile_form(form, DiskSource().load(form)).steps[0]
+        assert intro.thumbnail in KeikoIcons.BY_NAME, form
 
 
 def test_the_vocabulary_is_read_as_strictly_as_a_form_yml(tmp_path):
@@ -792,7 +900,7 @@ def test_the_vocabulary_names_only_what_the_catalogs_declare(
     assert refusal in str(failure.value)
 
 
-@pytest.mark.parametrize("form", ["default_roles", "block_links"])
+@pytest.mark.parametrize("form", ["block_links"])
 def test_a_press_on_a_single_choice_answers_the_value_it_names(form):
     """`unique: true` was written on both single choices and changed nothing: a
     button answers one value, kept as itself (proven equal with and without the

@@ -1,6 +1,7 @@
 """What every form's flow shares: the fixed server, seeding a saved configuration and
-its history, opening a command over it (from one admin or two at once), Cancel
-answered both ways and an item removed from its panel."""
+its history, opening a command over it (from one admin or two at once), the two
+ways out of a setup (Back to its intro, or the message left alone) and an item
+removed from its panel."""
 
 import copy
 import datetime
@@ -9,7 +10,6 @@ from types import SimpleNamespace
 from typing import Any, Callable, Dict
 
 from app.core.cogs import LIFECYCLE_ANALYTICS_EVENTS
-from app.core.utils import ml
 from app.data import data, wait
 from tests.generators.moderations import seed_cog
 from tests.mocks.discord import create_guild, create_member
@@ -18,16 +18,7 @@ GUILD_ID = "123456789"
 ADMIN_ID = "555"
 FIXED_EVENT_TIME = datetime.datetime(2026, 1, 1, 9, 30, 0, tzinfo=datetime.timezone.utc)
 UPLOADED_URL = "https://cdn.discordapp.com/attachments/999/1/custom-banner.png"
-
-
-def keep_label(locale: str) -> str:
-    """The Keep editing button of Cancel's question."""
-    return ml("buttons.keep.label", locale=locale)
-
-
-def discard_label(locale: str) -> str:
-    """The Discard button of Cancel's question."""
-    return ml("buttons.discard.label", locale=locale)
+KEPT_DEFAULT = {"value": "default", "title": "Mensagens de Notificação", "hidden": True}
 
 
 def seed_document(deps, form: str, document: Dict[str, Any]) -> None:
@@ -76,16 +67,25 @@ async def open_manager(scenario_factory, deps, locale: str, form: str,
     return await scenario_factory(locale=locale).start_command(form)
 
 
-async def cancel_keep(scenario, locale: str) -> None:
-    """Cancel, then keep editing."""
-    await scenario.cancel()
-    await scenario.click(keep_label(locale))
+async def panel_after_the_setup(scenario) -> None:
+    """The setup confirmed and its work done, the admin opens the command's panel,
+    as the activation's Abrir painel do comando does: on a message of its own (no
+    panel follows a setup by itself since step 52 round 4)."""
+    await scenario.finish()
+    await scenario.start_command(scenario.command_key)
 
 
-async def cancel_discard(scenario, locale: str) -> None:
-    """Cancel, then discard what was answered."""
-    await scenario.cancel()
-    await scenario.click(discard_label(locale))
+async def back_to_intro(scenario) -> None:
+    """Back on the setup's first step, to its intro, then Configurar again: the step
+    shows again with what was drafted on it forgotten."""
+    await scenario.go_back()
+    await scenario.configure()
+
+
+async def abandon(scenario) -> None:
+    """The setup has no Cancelar: the admin closes its message and walks away, and
+    its deadline passes."""
+    await scenario.leave()
 
 
 async def two_panels(scenario_factory, form: str, locale: str):
@@ -113,3 +113,16 @@ async def delete_feature(scenario) -> None:
     """Delete on the panel, confirmed: the feature and what it saved are gone."""
     await scenario.click("disable")
     await scenario.click("delete_all")
+
+
+async def write_message(scenario, mode_key: str, *texts: str) -> None:
+    """The messages turned to the admin's own on the card's select, their screen
+    opened, `texts` typed one modal each from the first message on (each past the
+    last adds one), and the card shown again."""
+    await scenario.select_option("custom", target=mode_key)
+    await scenario.click("customize:messages")
+    for entry, text in enumerate(texts):
+        await scenario.click(f"customize:messages${entry}")
+        first = scenario.pending_modal_fields()[0]
+        await scenario.submit_modal({first: text})
+    await scenario.click("back")

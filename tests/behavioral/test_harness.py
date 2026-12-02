@@ -28,7 +28,9 @@ from tests.behavioral.harness.errors import (
 )
 from tests.behavioral.harness.fake_interaction import FakeInteraction
 from tests.behavioral.harness.message_store import MessageStore
+from tests.behavioral.harness.normalizer import normalize_components
 from tests.behavioral.harness import copy_keys, golden, locators
+from tests.helpers.components import card_texts
 from tests.helpers.slash_tree import synced_tree
 from tests.mocks.discord import create_guild, create_member
 from types import SimpleNamespace
@@ -114,12 +116,77 @@ async def test_followup_requires_initial_response():
         await interaction.followup.send(content="too early")
 
 
-async def test_followup_send_returns_message_handle():
+async def test_followup_send_returns_the_message_only_when_it_waits_for_it():
+    """`Webhook.send` sends the message either way and answers None unless it was
+    called with `wait=True`, as discord.py does: code that reads the message it sent
+    must wait for it."""
     interaction = _interaction()
     await interaction.response.defer()
-    message = await interaction.followup.send(content="ok", ephemeral=True)
+
+    unwaited = await interaction.followup.send(content="first", ephemeral=True)
+    message = await interaction.followup.send(content="ok", ephemeral=True, wait=True)
+
+    assert unwaited is None
+    assert [sent.content for sent in interaction.store.messages.values()] == [
+        "first",
+        "ok",
+    ]
     assert message.id in interaction.store.messages
     assert message.ephemeral
+
+
+async def test_a_followup_given_an_earlier_token_edits_only_what_that_click_sent():
+    """Discord edits a followup message only through the token of the interaction
+    that sent it: a later click's webhook given the earlier token edits it, the
+    later click's own token does not."""
+    store = MessageStore()
+    first, later = _interaction(store), _interaction(store)
+    await first.response.defer()
+    await later.response.defer()
+    sent = await first.followup.send(content="one", ephemeral=True, wait=True)
+
+    with pytest.raises(discord.NotFound):
+        foreign = copy.copy(first.followup)
+        foreign.token = later.token
+        await foreign.edit_message(sent.id, content="lost")
+    earlier = copy.copy(later.followup)
+    earlier.token = first.token
+    await earlier.edit_message(sent.id, content="two")
+
+    assert first.token != later.token
+    assert store.messages[sent.id].content == "two"
+
+
+async def test_a_message_of_link_buttons_alone_leaves_the_focus_where_it_was():
+    """A link opens a page and never reaches the bot: a notice whose only buttons
+    are links is not what the admin acts on next, a message with a button is."""
+    interaction = _interaction()
+    await interaction.response.defer()
+    actionable = discord.ui.View()
+    actionable.add_item(discord.ui.Button(label="Editar", custom_id="edit"))
+    links = discord.ui.View()
+    links.add_item(discord.ui.Button(label="Abrir", url="https://kick.com/xqcow"))
+
+    panel = await interaction.followup.send(content="painel", view=actionable, wait=True)
+    await interaction.followup.send(content="aviso", view=links)
+
+    assert interaction.store.current is panel
+
+
+async def test_a_card_with_nothing_to_click_leaves_the_focus_where_it_was():
+    """A Components V2 card of text alone, such as Keiko's warning card, takes no
+    click: the admin goes on acting on the message with a button."""
+    interaction = _interaction()
+    await interaction.response.defer()
+    actionable = discord.ui.View()
+    actionable.add_item(discord.ui.Button(label="Editar", custom_id="edit"))
+    card = discord.ui.LayoutView()
+    card.add_item(discord.ui.Container(discord.ui.TextDisplay("## ⚠️ Aviso")))
+
+    panel = await interaction.followup.send(content="painel", view=actionable, wait=True)
+    await interaction.followup.send(view=card)
+
+    assert interaction.store.current is panel
 
 
 async def test_followup_send_refuses_delete_after_like_discord_py():
@@ -130,7 +197,7 @@ async def test_followup_send_refuses_delete_after_like_discord_py():
     with pytest.raises(TypeError):
         await interaction.followup.send(content="x", ephemeral=True, delete_after=10)
 
-    message = await interaction.followup.send(content="x", ephemeral=True)
+    message = await interaction.followup.send(content="x", ephemeral=True, wait=True)
     await message.delete(delay=10)
     assert interaction.store.events[-1]["delete_after"] == 10
     assert not message.deleted, "the clock never moves offline"
@@ -139,10 +206,47 @@ async def test_followup_send_refuses_delete_after_like_discord_py():
 async def test_editing_deleted_message_raises():
     interaction = _interaction()
     await interaction.response.defer()
-    message = await interaction.followup.send(content="x")
+    message = await interaction.followup.send(content="x", wait=True)
     await interaction.followup.delete_message(message.id)
     with pytest.raises(HarnessProtocolError):
         await interaction.followup.edit_message(message.id, content="y")
+
+
+async def test_editing_a_message_the_admin_dismissed_answers_unknown_message(
+    scenario_factory,
+):
+    """The bot is never told of a dismiss: its next edit gets Discord's 404, not a
+    harness error, since editing it is no mistake of the bot.
+
+    Broke as: the fake followup answered an edit of a dismissed message with a
+    HarnessProtocolError, so a setup the admin closed and walked away from crashed
+    at its expiry in a test, where Discord answers 10008 Unknown Message and the
+    adapter logs it and moves on."""
+    scenario = scenario_factory()
+    interaction = scenario.interaction()
+    await interaction.response.defer()
+    message = await interaction.followup.send(content="x", ephemeral=True, wait=True)
+
+    scenario.dismiss(message)
+
+    with pytest.raises(discord.NotFound):
+        await interaction.followup.edit_message(message.id, content="y")
+
+
+async def test_a_modal_with_a_label_over_45_characters_never_opens():
+    """Discord refuses with 50035 a modal whose label passes 45 characters, which
+    discord.py lets through (it already refuses a sixth component), so the double
+    refuses it too."""
+    interaction = _interaction()
+    modal = discord.ui.Modal(title="Emoji de cada cargo")
+    modal.add_item(discord.ui.Label(
+        text="1️⃣ Emoji do cargo @" + "x" * 40, component=discord.ui.TextInput()
+    ))
+
+    with pytest.raises(discord.HTTPException) as refused:
+        await interaction.response.send_modal(modal)
+
+    assert refused.value.code == 50035
 
 
 async def test_a_components_v2_message_refuses_embeds_and_content_like_discord():
@@ -152,7 +256,7 @@ async def test_a_components_v2_message_refuses_embeds_and_content_like_discord()
     await interaction.response.defer()
     layout = discord.ui.LayoutView()
     layout.add_item(discord.ui.TextDisplay("card"))
-    message = await interaction.followup.send(view=layout, ephemeral=True)
+    message = await interaction.followup.send(view=layout, ephemeral=True, wait=True)
 
     with pytest.raises(discord.HTTPException) as failure:
         await interaction.followup.edit_message(message.id, embed=discord.Embed(title="x"))
@@ -161,6 +265,88 @@ async def test_a_components_v2_message_refuses_embeds_and_content_like_discord()
 
     await interaction.followup.edit_message(message.id, view=None)
     assert message.registered_items == []
+
+
+def _pictured(name):
+    """A card that draws a picture from the message's file `name`."""
+    layout = discord.ui.LayoutView()
+    container = discord.ui.Container()
+    item = discord.MediaGalleryItem(f"attachment://{name}")
+    container.add_item(discord.ui.MediaGallery(item))
+    layout.add_item(container)
+    return layout
+
+
+def _file(name, data=b"png"):
+    from io import BytesIO
+
+    return discord.File(BytesIO(data), filename=name)
+
+
+async def test_a_message_carries_its_files_through_every_edit_like_discord():
+    """A message keeps the files it was sent with until an edit passes
+    `attachments`, which replaces them all, an empty list dropping every one; a
+    picture drawn from a file the message would not carry is refused (50035) and
+    the message is left as it was."""
+    interaction = _interaction()
+    await interaction.response.defer()
+    message = await interaction.followup.send(
+        view=_pictured("a.png"), files=[_file("a.png", b"first")], ephemeral=True,
+        wait=True,
+    )
+    store = interaction.store
+
+    await interaction.followup.edit_message(message.id, view=_pictured("a.png"))
+    kept = [attachment.filename for attachment in message.attachments]
+    await interaction.followup.edit_message(
+        message.id, view=_pictured("b.png"), attachments=[_file("b.png", b"second")]
+    )
+    with pytest.raises(discord.HTTPException) as refused:
+        await interaction.followup.edit_message(message.id, view=_pictured("a.png"))
+
+    assert kept == ["a.png"]
+    assert refused.value.code == 50035
+    assert [(a.filename, a.data) for a in message.attachments] == [("b.png", b"second")]
+    assert [drawn.files for drawn in store.drawn] == [
+        {"a.png": b"first"},
+        {"a.png": b"first"},
+        {"b.png": b"second"},
+    ]
+    with pytest.raises(discord.HTTPException):
+        await interaction.followup.send(view=_pictured("c.png"), ephemeral=True)
+    plain = discord.ui.LayoutView()
+    plain.add_item(discord.ui.TextDisplay("card"))
+    await interaction.followup.edit_message(message.id, view=plain, attachments=[])
+    assert message.attachments == []
+
+
+async def test_requests_keeps_every_call_and_the_files_it_uploaded():
+    """`requests` holds each call the bot made to Discord in order, refused ones
+    included, with the names of the files it uploaded: none for an edit that keeps
+    the message's files; a send answers with its message as the callback's
+    `resource`, as discord.py 2.7 does."""
+    interaction = _interaction()
+    answered = await interaction.response.send_message(
+        view=_pictured("a.png"), files=[_file("a.png")], ephemeral=True
+    )
+    message = answered.resource
+    await interaction.followup.edit_message(message.id, view=_pictured("a.png"))
+    await interaction.followup.edit_message(
+        message.id, view=_pictured("b.png"), attachments=[_file("b.png")]
+    )
+    interaction.store.refuse("followup.delete_message", RuntimeError("down"), times=1)
+    with pytest.raises(RuntimeError):
+        await interaction.followup.delete_message(message.id)
+    await interaction.original_response()
+
+    assert message is interaction.store.current
+    assert [tuple(request) for request in interaction.store.requests] == [
+        ("response.send_message", ("a.png",)),
+        ("followup.edit_message", ()),
+        ("followup.edit_message", ("b.png",)),
+        ("followup.delete_message", ()),
+        ("original_response", ()),
+    ]
 
 
 async def test_locale_is_writable_like_the_engine_does():
@@ -246,6 +432,39 @@ def _wrap_button(button):
     return view
 
 
+def test_an_option_target_finds_the_choose_button_beside_its_block():
+    """`option:<label>` clicks an option drawn as a block (its emoji and its name in
+    bold over its sentence, a Choose beside it) as it clicks an options-grid button
+    by label."""
+    view = discord.ui.LayoutView()
+    chosen = discord.ui.Button(label="Escolher", custom_id="pick_site")
+    other = discord.ui.Button(label="Escolher", custom_id="pick_link")
+    view.add_item(discord.ui.Container(
+        discord.ui.Section("🌐 **Todo o site**\nA regra vale para o site.", accessory=chosen),
+        discord.ui.Section("🔗 **Só o link**\nA regra vale só para o link.", accessory=other),
+    ))
+
+    found = locators.find_button(
+        view, "option:🌐 Todo o site", discord.Locale.brazil_portuguese
+    )
+
+    assert found is chosen
+
+
+def test_an_id_a_view_makes_its_own_is_found_and_recorded_by_its_name():
+    """A button whose id ends in its view's id (two copies of the view never share a
+    click) is clicked by the name before it, and the transcript shows that name
+    alone, so a run reads the same twice."""
+    view = discord.ui.LayoutView()
+    answer = discord.ui.Button(label="Sim", custom_id=f"card_confirm:{view.id}")
+    view.add_item(discord.ui.ActionRow(answer))
+
+    found = locators.find_button(view, "confirm", discord.Locale.brazil_portuguese)
+
+    assert found is answer
+    assert normalize_components(view)[0]["children"][0]["action"] == "card_confirm"
+
+
 async def test_unknown_target_lists_available_components():
     hits = []
     view = _ShadowedView(hits)
@@ -262,7 +481,6 @@ async def _mini_run(scenario_factory) -> FormScenario:
     await scenario.confirm()
     await scenario.select_option("Member", target="Cargos para membros")
     await scenario.click("done")
-    await scenario.click("pick:False")
     await scenario.confirm()
     return scenario
 
@@ -288,9 +506,57 @@ async def test_transcript_is_ordered_and_attached_to_failures(scenario_factory):
     assert 'start "default_roles"' in message
 
 
+async def test_drawn_keeps_every_message_as_discord_received_it(scenario_factory):
+    """`drawn` holds each message state the bot sent or edited, with what `outputs`
+    leaves out (custom ids, separators), and a later edit never changes it."""
+    scenario = await scenario_factory().start("block_links")
+    intro = scenario.drawn[0].components
+
+    await scenario.configure()
+
+    drawn = scenario.drawn
+    content = [
+        event["seq"]
+        for event in scenario.outputs
+        if event["actor"] == "bot" and "components" in event
+    ]
+    assert [screen.event["seq"] for screen in drawn] == content
+    assert drawn[0].components == intro, "copied when it was drawn"
+    assert drawn[0].components != drawn[-1].components
+    kinds = {component["type"] for component in intro[0]["components"]}
+    assert discord.ComponentType.separator.value in kinds
+    [row] = intro[1:]
+    assert all(button["custom_id"] for button in row["components"])
+
+
+async def test_configure_leaves_the_intro_for_the_first_step(scenario_factory):
+    scenario = await scenario_factory().start("block_links")
+
+    await scenario.configure()
+
+    scenario.expect_step("link_settings")
+    with pytest.raises(LocatorError):
+        await scenario.configure()
+
+
+async def test_leave_walks_away_from_a_setup_and_saves_nothing(scenario_factory):
+    scenario = await scenario_factory().start("block_links")
+    await scenario.configure()
+    session_id = scenario.session.id
+
+    await scenario.leave()
+
+    scenario.expect_status("expired", session_id)
+    assert scenario.outputs[-2]["kind"] == "dismiss"
+    scenario.expect_not_persisted(
+        "guild", "block_links", {"guild_id": str(scenario.guild.id)}
+    )
+
+
 async def test_modal_field_mismatch_lists_available_fields(scenario_factory):
     scenario = await scenario_factory().start("stream_elements_commands")
-    await scenario.confirm()             # -> modal step
+    await scenario.confirm()             # -> the streamer's card
+    await scenario.click("customize:streamer")
     scenario.expect_modal()
     with pytest.raises(LocatorError):
         await scenario.submit_modal({"campo-que-nao-existe": "x"})
@@ -341,7 +607,7 @@ def _texts(message):
 async def test_a_card_section_is_clicked_by_its_key_never_by_its_position(
     scenario_factory,
 ):
-    scenario = await block_links.open_card(scenario_factory, "pt-br")
+    scenario = await block_links.open_optionals(scenario_factory, "pt-br")
 
     await scenario.click("customize:exceptions")
     assert scenario.component("allowed_chats"), "the exceptions screen is on screen"
@@ -467,10 +733,10 @@ async def test_a_session_is_read_by_the_id_it_had_on_screen(scenario_factory):
     session_id = scenario.session.id
     scenario.expect_status("active")
 
-    await scenario.cancel()
+    await scenario.expire()
 
-    scenario.expect_status("cancelled", session_id)
-    with pytest.raises(ScenarioAssertionError, match="is 'cancelled', expected 'active'"):
+    scenario.expect_status("expired", session_id)
+    with pytest.raises(ScenarioAssertionError, match="is 'expired', expected 'active'"):
         scenario.expect_status("active", session_id)
     with pytest.raises(ScenarioAssertionError, match="never opened, or forgotten"):
         scenario.expect_status("active", "no-such-session")
@@ -478,8 +744,8 @@ async def test_a_session_is_read_by_the_id_it_had_on_screen(scenario_factory):
 
 async def test_a_sweep_forgets_the_sessions_that_ended(scenario_factory):
     scenario = await scenario_factory().start("block_links")
-    await scenario.cancel()
-    assert [session.status.value for session in scenario.sessions] == ["cancelled"]
+    await scenario.expire()
+    assert [session.status.value for session in scenario.sessions] == ["expired"]
 
     await scenario.sweep()
 
@@ -524,6 +790,98 @@ async def test_a_dynamic_item_is_recorded_and_clicked_as_the_button_it_wraps(
     assert scenario.outputs[-1]["target"] == "Gamer"
 
 
+async def test_a_select_keiko_routes_by_its_custom_id_gets_the_values_picked(
+    scenario_factory, monkeypatch
+):
+    """A select wrapped in a dynamic item is found by its placeholder and closed with
+    the values in the interaction, as Discord sends them to a message no view holds."""
+    import importlib
+
+    bot = importlib.import_module("app.bot")
+    seen = []
+
+    class Picked(discord.ui.DynamicItem[discord.ui.Select], template=r"picked:(?P<n>\d)"):
+        def __init__(self, number):
+            super().__init__(discord.ui.Select(
+                custom_id=f"picked:{number}", placeholder="Escolha",
+                options=[discord.SelectOption(label="A", value="a"),
+                         discord.SelectOption(label="B", value="b")],
+                max_values=2,
+            ))
+
+        @classmethod
+        async def from_custom_id(cls, interaction, item, match):
+            return cls(match["n"])
+
+        async def callback(self, interaction):
+            seen.append(interaction.data["values"])
+
+    monkeypatch.setattr(bot, "registered_items", lambda: (Picked,))
+    view = discord.ui.View(timeout=None)
+    view.add_item(Picked(1))
+    scenario = scenario_factory()
+    scenario.post(view)
+
+    await scenario.select_option(["a", "b"], target="Escolha")
+
+    assert seen == [["a", "b"]]
+    assert scenario.outputs[-1]["kind"] == "select"
+
+
+async def test_a_reaction_reaches_keiko_as_discord_reports_it(
+    scenario_factory, monkeypatch
+):
+    """`react` and `unreact` deliver the raw event through the shared listener, the
+    member on an added one only; a reaction Keiko then takes from a member reaches
+    it as Discord reports that removal, and Keiko's own reactions reach no hook."""
+    from app.core import dispatch
+
+    reported = []
+
+    async def reaction_changed(_work, context):
+        reported.append((context.emoji, context.added, context.member is not None))
+        if context.added and context.emoji == "1️⃣":
+            await message.remove_reaction("1️⃣", scenario.user)
+
+    monkeypatch.setattr(dispatch, "reaction_changed", reaction_changed)
+    scenario = scenario_factory()
+    message = scenario.post(discord.ui.View(timeout=None))
+
+    await scenario.react(message, "1️⃣")
+    await scenario.react(message, "2️⃣")
+    await scenario.unreact(message, "2️⃣")
+    await message.add_reaction("3️⃣")
+
+    assert reported == [
+        ("1️⃣", True, True), ("1️⃣", False, False),
+        ("2️⃣", True, True), ("2️⃣", False, False),
+    ]
+    assert [(reaction.emoji, reaction.me) for reaction in message.reactions] == [
+        ("3️⃣", True)
+    ]
+
+
+async def test_start_up_runs_each_commands_ready_hook_once_over_the_server(
+    scenario_factory, monkeypatch
+):
+    """`start_up` runs what each command does once Keiko's process is ready, through
+    the shared listener, with the scenario's server among the servers it is in."""
+    from app.core import dispatch
+
+    ready = []
+
+    async def bot_ready(_work, context):
+        ready.append([guild.id for guild in context.guilds])
+
+    monkeypatch.setattr(dispatch, "bot_ready", bot_ready)
+    scenario = scenario_factory()
+
+    await scenario.start_up()
+
+    assert ready == [[scenario.guild.id]]
+    assert scenario.outputs[-1]["kind"] == "start_up"
+
+
 async def test_the_expiry_loop_closes_what_nobody_touched_for_a_lifetime(
     scenario_factory,
 ):
@@ -533,7 +891,7 @@ async def test_the_expiry_loop_closes_what_nobody_touched_for_a_lifetime(
 
     assert scenario.held_sessions == []
     expired = ml("texts.notices.expired", locale="pt-br")
-    assert expired in scenario.current_message.embeds[0].description
+    assert expired in card_texts(scenario.current_message.view)
 
 
 async def test_later_moves_the_clock_of_what_runs_inside(scenario_factory):
@@ -600,6 +958,19 @@ async def test_the_mode_on_screen_is_read_from_the_session_and_refused_when_wron
     empty = scenario_factory()
     with pytest.raises(ScenarioAssertionError, match="none is on screen"):
         empty.expect_mode("setup")
+
+
+async def test_the_title_of_a_card_is_its_first_heading_and_refused_when_wrong(
+    scenario_factory,
+):
+    scenario = await scenario_factory().start("default_roles")
+    title = copy_keys.copy_text(
+        "texts.setup_frame.title", "pt-br", feature=ml("default_roles.command.setup.label", "pt-br")
+    )
+
+    scenario.expect_message(title_contains=title, components_v2=True)
+    with pytest.raises(ScenarioAssertionError, match="does not contain 'Bloquear'"):
+        scenario.expect_message(title_contains="Bloquear")
 
 
 async def test_a_command_opened_from_a_card_draws_over_that_card_with_what_it_passed(
@@ -829,7 +1200,8 @@ async def test_a_dismissed_message_leaves_the_screen_and_the_modal_inputs_are_re
     card = await twitch.open_card(scenario_factory, deps, "pt-br")
     await card.click("customize:streamer")
     inputs = card.pending_modal_inputs()
-    assert [field.label for field in inputs] == card.pending_modal_fields()
+    assert len(inputs) == len(card.pending_modal_fields())
+    assert all(card.pending_modal_fields())
     assert all(isinstance(field, discord.ui.TextInput) for field in inputs)
 
 

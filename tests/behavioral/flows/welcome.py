@@ -20,10 +20,11 @@ ENABLED = {
     "welcome_design": "server_blur",
     "welcome_messages_title": "Um novo membro chegou! 🎉",
     "welcome_messages": {
-        "style": "bullet",
+        "style": "code-block",
         "values": ["{user} bem-vindo ao {server}!", "Olha quem chegou! {user}"],
     },
     "welcome_messages_footer": "Divirta-se!",
+    "welcome_messages_mode": "default",
 }
 PAUSED = {**ENABLED, "enabled": False}
 
@@ -47,15 +48,21 @@ async def open_card(scenario_factory, locale):
     return scenario
 
 
-async def submit_messages(scenario, locale):
-    """The messages section opened and its title and footer typed."""
+async def open_title(scenario):
+    """The welcome's own texts picked, their screen opened and the title's modal."""
+    await scenario.select_option("custom", target="welcome_messages_mode")
     await scenario.click("customize:messages")
-    await scenario.submit_modal(
-        {
-            TITLE_FIELD[locale]: "Bem-vindo, {user}!",
-            FOOTER_FIELD[locale]: "Leia as regras :)",
-        }
-    )
+    await scenario.click("customize:messages$title")
+
+
+async def submit_messages(scenario, locale):
+    """The welcome's own texts picked, its title and footer typed, each in its own
+    modal, and the card shown again."""
+    await open_title(scenario)
+    await scenario.submit_modal({TITLE_FIELD[locale]: "Bem-vindo, {user}!"})
+    await scenario.click("customize:messages$footer")
+    await scenario.submit_modal({FOOTER_FIELD[locale]: "Leia as regras :)"})
+    await scenario.click("back")
 
 
 def seed(deps):

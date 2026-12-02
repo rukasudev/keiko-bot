@@ -145,7 +145,9 @@ def auto_inject_dependencies(deps):
         patch(
             'app.integrations.stream_elements.StreamElementsClient.get_chat_commands',
             staticmethod(lambda channel_id: [
-                {"enabled": True}, {"enabled": True}, {"enabled": False},
+                {"enabled": True, "command": "mouse"},
+                {"enabled": True, "command": "setup"},
+                {"enabled": False, "command": "off"},
             ]),
         ),
     ]
@@ -169,8 +171,12 @@ def auto_inject_dependencies(deps):
 @pytest.fixture(autouse=True)
 def _no_banner_rendering():
     """AUTOUSE: banners e exemplos passam pela rede; os testes recebem URLs fixas
-    e um PNG pronto. Quem precisa do desenho real restaura as funcoes."""
+    (a de um arquivo de app/assets leva o nome dele) e um PNG pronto, e nenhuma
+    figura das telas de setup sobe sozinha em segundo plano: a tela anexa o arquivo,
+    a menos que o teste guarde as figuras. Quem precisa do desenho real restaura as
+    funcoes."""
     from io import BytesIO
+    from pathlib import Path
     from unittest.mock import AsyncMock
 
     from tests.mocks.web import png
@@ -181,9 +187,11 @@ def _no_banner_rendering():
     ), patch(
         "app.commands.welcome.service.draw_banner",
         new=AsyncMock(side_effect=lambda *args, **kwargs: BytesIO(png())),
-    ), patch(
+    ), patch("app.core.images.shelve_later"), patch(
         "app.core.images.upload_asset",
-        new=AsyncMock(return_value="https://cdn.example.com/previews/welcome-example.gif"),
+        new=AsyncMock(
+            side_effect=lambda path: f"https://cdn.example.com/assets/{Path(path).name}"
+        ),
     ):
         yield
 
@@ -220,13 +228,17 @@ def birthday_today(monkeypatch):
 @pytest.fixture(autouse=True)
 def config_cache_isolation():
     """AUTOUSE: o que o cache lembrou e as quedas que viu nao passam de um teste ao outro."""
-    from app.core import cache, members
+    from app.core import app_emojis, cache, images, members
 
     cache.reset()
     members.reset()
+    app_emojis.keep(())
+    images.forget_shelved()
     yield
     cache.reset()
     members.reset()
+    app_emojis.keep(())
+    images.forget_shelved()
 
 
 @pytest.fixture

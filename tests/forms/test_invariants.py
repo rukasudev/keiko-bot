@@ -46,6 +46,7 @@ def happy_path_events():
         ev.Started("s"),
         ev.Answered("a", None, "form"),
         ev.Answered("b", None, "link_settings"),
+        ev.Answered("c", None, "link_settings"),
         ev.Answered("e", None, "confirm"),
         ev.CommitSucceeded("f", None, "setup"),
     ]
@@ -77,7 +78,8 @@ def test_i3_a_closed_session_rejects_every_state_changing_event():
     definition, session = fresh()
     closed = replay(definition, session, happy_path_events())[-1].session
     assert closed.status is Status.COMPLETED
-    for event in (ev.Answered("x", None, "confirm"), ev.Back("y"), ev.Cancel("z")):
+    changing = (ev.Answered("x", None, "confirm"), ev.Back("y"), ev.AddRequested("z"))
+    for event in changing:
         decision = decide(definition, closed, event)
         assert decision.rejected == "closed" and decision.session is closed
 

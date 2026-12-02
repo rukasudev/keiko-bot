@@ -23,7 +23,7 @@ import pytest
 
 from app.core.commands import copy_files, form_files, strict_yaml
 from app.core.facts import with_context, written_texts
-from app.core.tokens import did_you_mean, plain, tokens
+from app.core.tokens import admin_names, did_you_mean, plain, tokens
 from app.forms.form.form_yaml import (
     Vocabulary,
     shared_vocabulary,
@@ -62,6 +62,8 @@ def defaults(document: Any, where: str = "") -> Iterator[tuple[str, Any]]:
             path = f"{where}.{key}" if where else str(key)
             if key == "defaults" and isinstance(value, dict):
                 yield path, value
+            elif key == "message" and where.endswith("announcement"):
+                yield path, {key: value}
             else:
                 yield from defaults(value, path)
 
@@ -94,8 +96,9 @@ def problems(path: str, document: Any, filled: Set[str]) -> Iterator[Problem]:
         for found in BRACED.findall(plain(words))
     ]
     named += list(declared_names(document))
+    spelt = {written for given in filled for written in admin_names(given)}
     for where, name in named:
-        if name not in filled:
+        if name not in spelt:
             close = did_you_mean(name, filled)
             hint = f"; did you mean {{{close}}}?" if close else ""
             yield Problem(
@@ -209,21 +212,24 @@ def test_a_wrong_variable_in_a_template_keiko_writes_is_caught(
     assert any(message in problem for problem in found), found
 
 
-@pytest.mark.parametrize("folder", ["twitch", "kick"])
+@pytest.mark.parametrize("folder", ["twitch", "kick", "youtube_live"])
 def test_a_wrong_variable_in_the_shared_live_notice_is_caught_in_each_command(
     folder, tmp_path
 ):
     """Broke as: the check read each form as written and skipped its `${ref...}`, so
-    a `{streamr}` in the live notice Twitch and Kick both default to passed, and every
-    server that kept the default would have posted it as typed.
+    a `{streamr}` in the live notice Twitch and Kick both defaulted to passed, and
+    every server that kept the default would have posted it as typed.
 
-    Guaranteed: a wrong variable in a shared default fails in each command whose
-    form names it."""
+    Guaranteed: a wrong variable in a shared text of the live notice (the hint of a
+    message's input, which Twitch, Kick and YouTube lives all name) fails in each
+    command whose form names it."""
     source = VOCABULARY.read_text(encoding="utf-8")
-    written = "{streamer} is live!"
+    written = "come watch! {stream_link}"
     assert written in source
     typed = tmp_path / VOCABULARY.name
-    typed.write_text(source.replace(written, "{streamr} is live!", 1), encoding="utf-8")
+    typed.write_text(
+        source.replace(written, "come watch! {stream_lnk}", 1), encoding="utf-8"
+    )
 
     found = [
         str(problem)
@@ -233,7 +239,7 @@ def test_a_wrong_variable_in_the_shared_live_notice_is_caught_in_each_command(
     ]
 
     assert any(
-        "{streamr} is no variable the code fills here" in problem
-        and "did you mean {streamer}?" in problem
+        "{stream_lnk} is no variable the code fills here" in problem
+        and "did you mean {stream_link}?" in problem
         for problem in found
     ), found

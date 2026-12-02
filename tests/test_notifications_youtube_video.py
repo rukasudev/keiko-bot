@@ -29,6 +29,8 @@ from app.commands.youtube.service import (
     parse_streamer_message,
     send_notification_preview,
 )
+from app.core.utils import ml
+from tests.helpers.templates import spelt
 
 pytestmark = [pytest.mark.unit, pytest.mark.regression]
 
@@ -72,9 +74,37 @@ def test_a_capitalised_placeholder_is_printed_as_typed_and_the_link_still_added(
 def test_the_announcement_of_a_width_specifier_stays_small():
     notice = {"notification_messages": WIDTH}
 
-    message = compose_notification_message(notice, "pewdiepie", "video-1")
+    message = compose_notification_message(notice, "pewdiepie", "video-1", "en-us")
 
     assert message == f"{WIDTH}\n{LINK}"
+
+
+def test_a_notice_that_keeps_the_default_posts_keiko_s_message():
+    """Step 52 round 3: Padrão do Keiko posts Keiko's message, in the server's
+    language, with the video's link added."""
+    notice = {"notification_messages": [WIDTH], "notification_messages_mode": "default"}
+
+    message = compose_notification_message(notice, "pewdiepie", "video-1", "pt-br")
+
+    assert message == f"pewdiepie acabou de postar um novo vídeo!\n{LINK}"
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+def test_keiko_s_default_names_the_link_it_posts(locale):
+    """Broke as: the card showed Keiko's video message with no link while the notice
+    it posts carries one, the code adding it after the message (step 52 round 4,
+    Y-2; the live notices' default names its link).
+
+    Guaranteed: Keiko's default names `{video_link}` where the notice puts it, so the
+    card shows what Keiko posts, and the posted message is the one it was (the test
+    above)."""
+    default = ml("notifications_youtube_video.ui.announcement.message", locale)
+    notice = {"notification_messages_mode": "default"}
+
+    message = compose_notification_message(notice, "pewdiepie", "video-1", locale)
+
+    assert spelt("video_link", locale) in default
+    assert message.count(LINK) == 1 and message.endswith(f"\n{LINK}")
 
 
 async def test_the_preview_of_a_width_specifier_stays_small(deps, monkeypatch):
@@ -160,3 +190,79 @@ async def test_a_channel_saved_by_the_old_pause_still_gets_its_video_notice(deps
 
     assert len(first.text_channels[0]._sent_messages) == 1
     assert len(second.text_channels[0]._sent_messages) == 1
+
+
+@pytest.mark.behavioral
+async def test_a_video_notice_names_its_channel_beside_youtubes_logo_over_a_watch_button(
+    deps,
+):
+    """The video notice is YouTube's red, names the channel above the video's title
+    beside YouTube's own logo, sent along as a file, and ends with a link button that
+    opens the video."""
+    from pathlib import Path
+
+    from app.commands.youtube.service import VideoAnnouncement, announce_video
+    from app.constants import Commands, Style
+    from app.core.utils import ml
+    from tests.generators.moderations import recorded_server
+    from tests.mocks import create_guild
+
+    guild = create_guild(id=5001, channels=["videos"])
+    deps.bot.get_guild = lambda guild_id: guild if int(guild_id) == guild.id else None
+    recorded_server(deps.mongo_client, guild.id, language="en-us")
+    item = {
+        "youtuber": {"value": "pewdiepie"},
+        "channel": {"value": str(guild.text_channels[0].id)},
+        "notification_messages": {"value": "{youtuber} posted {video_link}"},
+    }
+
+    await announce_video(
+        VideoAnnouncement(
+            video={"id": "video-1", "snippet": {"title": "A new video"}},
+            channel={"title": "PewDiePie", "customUrl": "@pewdiepie"},
+            youtuber="pewdiepie",
+            followers=[{"guild_id": str(guild.id), "notifications": {"values": [item]}}],
+        )
+    )
+
+    [notice] = guild.text_channels[0].get_all_messages()
+    embed = notice.embeds[0]
+    [logo] = notice.attachments
+    assert notice.content.startswith("PewDiePie posted"), "the channel as YouTube shows it"
+    assert embed.colour.value == Commands.YOUTUBE_COLOR
+    assert (embed.author.name, embed.author.url, embed.author.icon_url) == (
+        "PewDiePie",
+        "https://www.youtube.com/@pewdiepie",
+        f"attachment://{logo.filename}",
+    )
+    assert Path(logo.fp.name) == Style.PLATFORM_LOGOS_ROOT / "youtube.png"
+    [button] = notice.view.children
+    watch = ml("notifications_youtube_video.ui.buttons.watch.label", "en-us")
+    assert (button.label, button.url) == (watch, LINK)
+
+
+CHANNEL = {"title": "PewDiePie", "customUrl": "@pewdiepie"}
+
+
+async def test_a_preview_names_the_channel_as_youtube_shows_it(deps, monkeypatch):
+    """Broke as: `{youtuber}` filled the channel's handle, "pewdiepie", while the
+    screen that explains it says it is the channel's name, "PewDiePie" on YouTube.
+    Shared behaviour: the video notice's message and its Preview
+    (`parse_streamer_message` over the channel `prepare_video_announcement` and the
+    Preview already read). Consumer that exposed it: notifications_youtube_video
+    (step 52 round 3 critic, M7). Guaranteed: the Preview fills `{youtuber}` with
+    the channel's name as YouTube shows it, the handle only when YouTube shows
+    none."""
+    channel = {"snippet": CHANNEL, "contentDetails": {}}
+    monkeypatch.setattr(deps.youtube, "get_channel_by_handle", lambda _name: channel)
+    interaction = MagicMock()
+    interaction.locale = "en-US"
+    interaction.followup.send = AsyncMock()
+
+    await send_notification_preview(interaction, [
+        {"key": "youtuber", "value": "pewdiepie"},
+        {"key": "notification_messages", "value": "{youtuber} posted"},
+    ])
+
+    content = interaction.followup.send.await_args.kwargs["content"]
+    assert content.startswith("PewDiePie posted")

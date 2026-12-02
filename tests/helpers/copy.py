@@ -59,8 +59,10 @@ command:
       empty: {en-us: No sample yet, pt-br: Nenhuma amostra ainda}
     rows:
       channel: {en-us: Channel, pt-br: Canal}
-    authors:
-      member: {en-us: Written by the member, pt-br: Escrita pelo membro}
+    actions:
+      sync:
+        title: {en-us: Sync samples, pt-br: Sincronizar amostras}
+        description: {en-us: I sync every sample., pt-br: Sincronizo cada amostra.}
 ui:
   cards:
     dashboard:
@@ -78,6 +80,11 @@ ui:
           placeholder: {en-us: Pick one, pt-br: Escolha um}
   texts:
     hint: {en-us: Try the prefix, pt-br: Tente o prefixo}
+    verdict:
+      text: {en-us: "I let $count samples through", pt-br: "Deixei $count amostras passarem"}
+      overrides:
+        - when: {key: sample.facts.blocked, is: true}
+          text: {en-us: I blocked the sample, pt-br: Bloqueei a amostra}
     states:
       active: {en-us: Active, pt-br: Ativo}
       paused: {en-us: Paused, pt-br: Pausado}

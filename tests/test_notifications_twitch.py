@@ -7,7 +7,6 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-import discord
 import pytest
 from dateutil import parser
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -19,6 +18,7 @@ from app.commands.twitch.service import (
     handle_send_streamer_notification,
     handle_send_streamer_offline_notification,
 )
+from app.constants import Commands
 from app.core import lives
 from app.core.lives import is_more_than_one_hour
 from app.core.utils import fill, ml
@@ -87,14 +87,15 @@ def field(name, locale="en-us"):
 
 
 def footer(status, locale="en-us", duration=None):
-    """The status line of a live notice, as the shared copy writes it."""
+    """The status line of a live notice, as the shared copy writes it, alone: a
+    posted live notice's footer carries no "• " before it."""
     if status == "online":
         line = copy_text("commands.live_notice.footer", locale)
     elif duration:
         line = copy_text("commands.live_notice.overrides.0.footer", locale, duration=duration)
     else:
         line = copy_text("commands.live_notice.overrides.1.footer", locale)
-    return f"• {line}"
+    return line
 
 
 def started_at(deps):
@@ -200,11 +201,33 @@ class TestTwitchMessageComposition:
 
         # Act
         result = lives.one_message(
-            LIVES, notice=notice, name=streamer, link=LIVES.link(streamer)
+            LIVES,
+            notice=notice,
+            name=streamer,
+            link=LIVES.link(streamer),
+            locale="pt-br",
         )
 
         # Assert
         assert result == "gaules esta ao vivo! https://www.twitch.tv/gaules"
+
+    def test_a_notice_that_keeps_the_default_posts_keiko_s_message(self):
+        """Step 52 round 3: Padrão do Keiko posts Keiko's message, in the server's
+        language, filled for the live, whatever text the notice still keeps."""
+        notice = {
+            "notification_messages": ["Bora!"],
+            "notification_messages_mode": "default",
+        }
+
+        result = lives.one_message(
+            LIVES,
+            notice=notice,
+            name="gaules",
+            link=LIVES.link("gaules"),
+            locale="en-us",
+        )
+
+        assert result == "gaules is live! https://www.twitch.tv/gaules"
 
     def test_compose_notification_message_adds_link_if_missing(self):
         """
@@ -280,7 +303,7 @@ class TestTwitchStreamEmbed:
         Verifica que o embed tem todos os campos necessarios.
 
         Input: Informacoes de stream e usuario
-        Output: Embed com titulo, game, streamer e thumbnail
+        Output: Embed com o streamer acima do titulo, game e thumbnail
         """
         # Arrange
         twitch.add_user("gaules", user_id="123")
@@ -295,17 +318,15 @@ class TestTwitchStreamEmbed:
         # Assert
         assert embed is not None
         assert embed.title == "Live Test!"
-        assert [(f.name, f.value) for f in embed.fields] == [
-            (field("game"), "CS2"),
-            (field("streamer"), "gaules"),
-        ]
+        assert embed.author.name == "Gaules"
+        assert [(f.name, f.value) for f in embed.fields] == [(field("game"), "CS2")]
 
     def test_embed_has_correct_color(self, twitch):
         """
-        Verifica que o embed tem cor roxa (Twitch).
+        Verifica que o embed tem o roxo da marca da Twitch.
 
         Input: Stream info valido
-        Output: Embed com cor roxa
+        Output: Embed com o roxo da Twitch
         """
         # Arrange
         twitch.add_user("streamer", user_id="123")
@@ -318,7 +339,7 @@ class TestTwitchStreamEmbed:
         embed = create_stream_notification_embed("streamer", stream_info, user_info)
 
         # Assert
-        assert embed.color == discord.Color.purple()
+        assert embed.color.value == Commands.TWITCH_COLOR
 
 
 @pytest.mark.behavioral
@@ -580,6 +601,38 @@ async def test_the_offline_edit_skips_a_server_keiko_left_and_reaches_the_next(
     assert [record for record in caplog.records if record.levelno >= logging.ERROR] == []
 
 
+@pytest.mark.behavioral
+@pytest.mark.regression
+@pytest.mark.shared_contract("fan_out")
+async def test_a_live_that_ends_takes_its_watch_button_off_the_notice(deps, servers):
+    """Broke as: a live notice kept its "Watch on Twitch" button after its status
+    turned to "Live ended", so the notice of a live already over still invited the
+    server to watch it (step 52 round 4, T-11, the Twitch, Kick and YouTube lives
+    alike).
+
+    Shared behaviour: the status edit of `app/core/lives.py`. Exposed by: the critic's
+    read of the ended notice's render.
+
+    Guaranteed: while the live is on, its notice carries the watch button; once it
+    ends, the same notice shows the ended status and no button, and a live that starts
+    again within the hour puts the button back on it.
+    """
+    follow(deps, servers.second.id, servers.second.text_channels[0].id)
+    await handle_send_streamer_notification("gaules")
+    [notice] = notices(servers.second)
+    assert notice.view is not None and notice.view.children
+
+    await handle_send_streamer_offline_notification("gaules")
+
+    assert footers(servers.second)[0].startswith(footer("offline", duration="2h"))
+    assert notice.view is None or not notice.view.children
+
+    await handle_send_streamer_notification("gaules")
+    assert notices(servers.second) == [notice]
+    assert footers(servers.second) == [footer("online")]
+    assert [button.url for button in notice.view.children] == [LIVES.link("gaules")]
+
+
 @pytest.mark.unit
 @pytest.mark.parametrize("locale", ["en-us", "pt-br"])
 def test_a_live_notice_names_its_fields_in_the_servers_language(twitch, locale):
@@ -599,10 +652,7 @@ def test_a_live_notice_names_its_fields_in_the_servers_language(twitch, locale):
         "gaules", twitch.get_stream_info("gaules"), twitch.get_user_info("gaules"), locale
     )
 
-    assert [name.name for name in embed.fields] == [
-        field("game", locale),
-        field("streamer", locale),
-    ]
+    assert [name.name for name in embed.fields] == [field("game", locale)]
 
 
 @pytest.mark.behavioral
@@ -639,8 +689,8 @@ async def test_a_live_without_a_category_announces_no_category_field(deps, serve
     its fields by hand and added every one whatever its value. Shared behaviour:
     `announcement_embed` (`app/ui/embed.py`), which leaves out a field whose value is
     empty. Consumer that exposed it: the Twitch live announcement. Guaranteed: such a
-    live is announced with the streamer field alone, and a live with a category keeps
-    both fields.
+    live is announced with no field (the streamer is named above the title), and a
+    live with a category keeps its category field.
     """
     follow(deps, servers.first.id, servers.first.text_channels[0].id)
     deps.twitch.set_stream_online(
@@ -651,4 +701,4 @@ async def test_a_live_without_a_category_announces_no_category_field(deps, serve
 
     [notice] = notices(servers.first)
     fields = [(shown.name, shown.value) for shown in notice.embeds[0].fields]
-    assert fields == [(field("streamer"), "gaules")]
+    assert fields == []

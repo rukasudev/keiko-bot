@@ -11,27 +11,37 @@ screens:
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: section
         children:
-        - {type: text, content: ':busts_in_silhouette: **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.set_up_counter: count=«2»; max=«3»⟩'}
+        - {type: text, content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«3»⟩'}
         - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
-      - type: text
-        content: |-
-          ### ⟨setup.ui.texts.categories.notifications⟩ #1
-          📺 **⟨vocabulary.texts.text_channel⟩:** <#100>
-          🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** gaules
-          📣 **⟨vocabulary.texts.mention⟩:** @everyone
-          💬 **⟨vocabulary.texts.notification_messages⟩:** ```• {streamer} está ao vivo! {stream_link}```
+      - type: section
+        children:
+        - type: text
+          content: |-
+            ### ⟨vocabulary.texts.notification⟩ #1
+            **⟨vocabulary.texts.channel⟩:** <#100>
+            **⟨vocabulary.texts.streamer⟩**
+            > gaules
+            **⟨vocabulary.texts.mention⟩:** @everyone
+            **⟨vocabulary.texts.notification_messages⟩**
+            > {streamer} está ao vivo! {stream_link}
+        - {type: thumbnail, media: gaules.jpg}
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
         - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
         - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
-      - type: text
-        content: |-
-          ### ⟨setup.ui.texts.categories.notifications⟩ #2
-          📺 **⟨vocabulary.texts.text_channel⟩:** <#102>
-          🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** cellbit
-          📣 **⟨vocabulary.texts.mention⟩:** @everyone
-          💬 **⟨vocabulary.texts.notification_messages⟩:** ```• {streamer} está ao vivo! {stream_link}```
+      - type: section
+        children:
+        - type: text
+          content: |-
+            ### ⟨vocabulary.texts.notification⟩ #2
+            **⟨vocabulary.texts.channel⟩:** <#102>
+            **⟨vocabulary.texts.streamer⟩**
+            > cellbit
+            **⟨vocabulary.texts.mention⟩:** @everyone
+            **⟨vocabulary.texts.notification_messages⟩**
+            > {streamer} está ao vivo! {stream_link}
+        - {type: thumbnail, media: cellbit.jpg}
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
@@ -50,23 +60,27 @@ screens:
       pt-br:
       - '## 📡 Twitch Lives'
       - Aviso no servidor quando estes streamers entram ao vivo.
-      - ':busts_in_silhouette: **Notificações:** 2 de 3 configurados'
+      - 🔔 **Notificações:** 2 de 3
       - Adicionar
       - |-
-        ### Notificações #1
-        📺 **Canal de Texto:** <#100>
-        🎮 **Streamer:** gaules
-        📣 **Mencionar:** @everyone
-        💬 **Mensagens de Notificação:** ```• {streamer} está ao vivo! {stream_link}```
+        ### Notificação #1
+        **Canal:** <#100>
+        **Streamer**
+        > gaules
+        **Mencionar:** @everyone
+        **Mensagens de notificação**
+        > {streamer} está ao vivo! {stream_link}
       - Editar
       - Pré-visualizar
       - Remover
       - |-
-        ### Notificações #2
-        📺 **Canal de Texto:** <#102>
-        🎮 **Streamer:** cellbit
-        📣 **Mencionar:** @everyone
-        💬 **Mensagens de Notificação:** ```• {streamer} está ao vivo! {stream_link}```
+        ### Notificação #2
+        **Canal:** <#102>
+        **Streamer**
+        > cellbit
+        **Mencionar:** @everyone
+        **Mensagens de notificação**
+        > {streamer} está ao vivo! {stream_link}
       - Editar
       - Pré-visualizar
       - Remover
@@ -81,52 +95,24 @@ screens:
     changes:
     - set components.0.children.0.children.0.content: '## ⟨notifications_twitch.form.steps.form.title⟩ (⟨texts.paused_suffix⟩)'
     - set components.1.children.0.label: ⟨buttons.unpause.label⟩
-  form.streamers_panel+continue:
-    from: form.streamers_panel
-    changes:
-    - set components.0.children.1.children.0.content: ':busts_in_silhouette: **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«3»⟩'
-    - set components.0.children.2.content: |-
-        ### ⟨setup.ui.texts.categories.notifications⟩ #1
-        📺 **⟨vocabulary.texts.text_channel⟩:** <#100>
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** gaules
-        📣 **⟨vocabulary.texts.mention⟩:** ⟨vocabulary.texts.mention_everyone⟩
-        💬 **⟨vocabulary.texts.notification_messages⟩:** ```• {streamer} entrou ao vivo: {stream_link}```
-    - drop components.0.children.3: null
-    - drop components.0.children.3: null
-    rendered:
-      en-us:
-      - '## 📡 Twitch Lives'
-      - I let the server know when these streamers go live.
-      - ':busts_in_silhouette: **Notifications:** 1 of 3 set up'
-      - Add
-      - |-
-        ### Notifications #1
-        📺 **Text Channel:** <#100>
-        🎮 **Streamer:** gaules
-        📣 **Mention:** @everyone
-        💬 **Notification Messages:** ```• {streamer} entrou ao vivo: {stream_link}```
-      - Edit
-      - Preview
-      - Remove
-      - -# • Use the `/report` command to tell me a bug
-      - Pause
-      - Disable
-      - History
-      - Statistics
-      - Help
   form.streamers_panel+done:
     from: form.streamers_panel
     changes:
-    - set components.0.children.1.children.0.content: ':busts_in_silhouette: **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.set_up_counter: count=«3»; max=«3»⟩'
+    - set components.0.children.1.children.0.content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«3»; max=«3»⟩'
     - set components.0.children.1.children.1.disabled: true
     - add components.0.children.6:
-        type: text
-        content: |-
-          ### ⟨setup.ui.texts.categories.notifications⟩ #3
-          📺 **⟨vocabulary.texts.text_channel⟩:** <#100>
-          🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** shroud
-          📣 **⟨vocabulary.texts.mention⟩:** @everyone
-          💬 **⟨vocabulary.texts.notification_messages⟩:** ```• {streamer} entrou ao vivo: {stream_link}```
+        type: section
+        children:
+        - type: text
+          content: |-
+            ### ⟨vocabulary.texts.notification⟩ #3
+            **⟨vocabulary.texts.channel⟩:** <#100>
+            **⟨vocabulary.texts.streamer⟩**
+            > shroud
+            **⟨vocabulary.texts.mention⟩:** @everyone
+            **⟨vocabulary.texts.notification_messages⟩**
+            > {streamer} entrou ao vivo: {stream_link}
+        - {type: thumbnail, media: shroud.jpg}
     - add components.0.children.7:
         type: actionrow
         children:
@@ -136,47 +122,453 @@ screens:
   form.streamers_panel+done@manager_edit_one_step:
     from: form.streamers_panel
     changes:
-    - set components.0.children.2.content: |-
-        ### ⟨setup.ui.texts.categories.notifications⟩ #1
-        📺 **⟨vocabulary.texts.text_channel⟩:** <#102>
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** gaules
-        📣 **⟨vocabulary.texts.mention⟩:** @everyone
-        💬 **⟨vocabulary.texts.notification_messages⟩:** ```• {streamer} entrou ao vivo: {stream_link}```
+    - set components.0.children.0.children.1.content: |-
+        ⟨vocabulary.texts.streamers_panel_description⟩
+
+        ⟨texts.panel_saved: setting=«⟨vocabulary.texts.notification⟩ #1»⟩
+    - set components.0.children.2.children.0.content: |-
+        ### ⟨vocabulary.texts.notification⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#102>
+        **⟨vocabulary.texts.streamer⟩**
+        > gaules
+        **⟨vocabulary.texts.mention⟩:** @everyone
+        **⟨vocabulary.texts.notification_messages⟩**
+        > {streamer} entrou ao vivo: {stream_link}
   form.streamers_panel+remove_items:
     from: form.streamers_panel
     changes:
-    - set components.0.children.1.children.0.content: ':busts_in_silhouette: **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«3»⟩'
-    - set components.0.children.2.content: |-
-        ### ⟨setup.ui.texts.categories.notifications⟩ #1
-        📺 **⟨vocabulary.texts.text_channel⟩:** <#102>
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** cellbit
-        📣 **⟨vocabulary.texts.mention⟩:** @everyone
-        💬 **⟨vocabulary.texts.notification_messages⟩:** ```• {streamer} está ao vivo! {stream_link}```
+    - set components.0.children.1.children.0.content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«3»⟩'
+    - set components.0.children.2.children.0.content: |-
+        ### ⟨vocabulary.texts.notification⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#102>
+        **⟨vocabulary.texts.streamer⟩**
+        > cellbit
+        **⟨vocabulary.texts.mention⟩:** @everyone
+        **⟨vocabulary.texts.notification_messages⟩**
+        > {streamer} está ao vivo! {stream_link}
+    - set components.0.children.2.children.1.media: cellbit.jpg
     - drop components.0.children.3: null
     - drop components.0.children.3: null
-  notification.streamer_card:
+  notification.editing:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## 📡 ⟨notifications_twitch.form.steps.notifications.steps.notification.title⟩'}
-        - {type: text, content: ⟨vocabulary.texts.streamer_card_description⟩}
+        - {type: text, content: '## 📡 ⟨vocabulary.texts.notification⟩ #1'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»⟩'}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: text
         content: |-
-          📺 **⟨vocabulary.texts.text_channel⟩**
-          > <#100>
+          📺 **⟨vocabulary.texts.channel⟩**
+          > <#102>
       - type: actionrow
         children:
         - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            🎮 **⟨vocabulary.texts.streamer⟩**
+            > gaules
+        - type: text
+          content: |-
+            -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+            -# ⟨texts.check_picture⟩
+        - {type: thumbnail, media: gaules.jpg}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
       - type: text
         content: |-
-          🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
+          📣 **⟨vocabulary.texts.mention⟩**
+          > @everyone
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨vocabulary.texts.mention_placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨vocabulary.texts.mention_none⟩, value: none, default: false}
+          - {label: '@everyone', value: everyone, default: true}
+          - {label: ⟨vocabulary.texts.mention_here⟩, value: here, default: false}
+          - {label: ⟨vocabulary.texts.mention_roles⟩, value: roles, default: false}
+      - type: text
+        content: |-
+          💬 **⟨vocabulary.texts.notification_messages⟩**
+          > ⟨notifications_twitch.ui.announcement.message⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨vocabulary.texts.notification_messages⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.badges.default⟩, value: default, default: true}
+          - {label: ⟨texts.badges.custom⟩, value: custom, default: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  notification.editing+add:
+    from: notification.editing
+    changes:
+    - set components.0.children.0.children.0.content: '## 📡 ⟨vocabulary.texts.notification⟩'
+    - set components.0.children.1.content: |-
+        📺 **⟨vocabulary.texts.channel⟩** ⟨texts.setup_frame.required_mark⟩
+        > ⟨texts.empty_value⟩
+    - set components.0.children.3.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩** ⟨texts.setup_frame.required_mark⟩
+        > ⟨texts.empty_value⟩
+    - drop components.0.children.3.children.1.content: null
+    - set components.0.children.3.children.1.type: button
+    - set components.0.children.3.children.1.label: ⟨vocabulary.texts.choose_streamer⟩
+    - set components.0.children.3.children.1.style: secondary
+    - set components.0.children.3.children.1.disabled: false
+    - drop components.0.children.3.children.2: null
+    - drop components.0.children.4: null
+  notification.editing+channel=general:
+    from: notification.editing
+    changes:
+    - set components.0.children.0.children.0.content: '## 📡 ⟨vocabulary.texts.notification⟩'
+    - set components.0.children.1.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.3.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩** ⟨texts.setup_frame.required_mark⟩
+        > ⟨texts.empty_value⟩
+    - drop components.0.children.3.children.1.content: null
+    - set components.0.children.3.children.1.type: button
+    - set components.0.children.3.children.1.label: ⟨vocabulary.texts.choose_streamer⟩
+    - set components.0.children.3.children.1.style: secondary
+    - set components.0.children.3.children.1.disabled: false
+    - drop components.0.children.3.children.2: null
+    - drop components.0.children.4: null
+  notification.editing+modal_submit:
+    from: notification.editing
+    changes:
+    - set components.0.children.0.children.0.content: '## 📡 ⟨vocabulary.texts.notification⟩'
+    - set components.0.children.1.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.2.children.0.disabled: true
+    - set components.0.children.3.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩** ⟨texts.setup_frame.required_mark⟩
+        > ⟨texts.empty_value⟩
+    - drop components.0.children.3.children.1.content: null
+    - set components.0.children.3.children.1.type: button
+    - set components.0.children.3.children.1.label: ⟨vocabulary.texts.choose_streamer⟩
+    - set components.0.children.3.children.1.style: secondary
+    - set components.0.children.3.children.1.disabled: true
+    - drop components.0.children.3.children.2: null
+    - drop components.0.children.4: null
+    - set components.0.children.5.children.0.disabled: true
+    - set components.0.children.7.children.0.disabled: true
+    - set components.1.children.0.disabled: true
+    - set components.1.children.1.disabled: true
+    - set components.1.children.2.disabled: true
+  notification.editing+modal_submit@manager_add_item:
+    from: notification.editing
+    changes:
+    - set components.0.children.0.children.0.content: '## 📡 ⟨vocabulary.texts.notification⟩'
+    - set components.0.children.1.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.3.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
+        > shroud
+    - set components.0.children.3.children.1.content: |-
+        -# [twitch.tv/shroud](https://www.twitch.tv/shroud)
+        -# ⟨texts.check_picture⟩
+    - set components.0.children.3.children.2.media: shroud.jpg
+  notification.editing+notification_messages_mode=custom:
+    from: notification.editing
+    changes:
+    - set components.0.children.0.children.0.content: '## 📡 ⟨vocabulary.texts.notification⟩'
+    - set components.0.children.1.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.3.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
+        > shroud
+    - set components.0.children.3.children.1.content: |-
+        -# [twitch.tv/shroud](https://www.twitch.tv/shroud)
+        -# ⟨texts.check_picture⟩
+    - set components.0.children.3.children.2.media: shroud.jpg
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+    - add components.0.children.9:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+  notification.editing+customize:messages:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 📡 ⟨vocabulary.texts.notification⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            ## Mensagens de notificação 💬
+            ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.screen.description⟩
+        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '**1.** ⟨notifications_twitch.ui.announcement.message⟩'}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  notification.editing+modal_submit@manager_add_item#2:
+    from: notification.editing+customize:messages
+    changes:
+    - set components.0.children.2.content: '**1.** {streamer} entrou ao vivo: {stream_link}'
+  notification.editing+back:
+    from: notification.editing
+    changes:
+    - set components.0.children.0.children.0.content: '## 📡 ⟨vocabulary.texts.notification⟩'
+    - set components.0.children.1.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.3.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
+        > shroud
+    - set components.0.children.3.children.1.content: |-
+        -# [twitch.tv/shroud](https://www.twitch.tv/shroud)
+        -# ⟨texts.check_picture⟩
+    - set components.0.children.3.children.2.media: shroud.jpg
+    - set components.0.children.7.content: |-
+        💬 **⟨vocabulary.texts.notification_messages⟩**
+        > {streamer} entrou ao vivo: {stream_link}
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+    - add components.0.children.9:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+  notification.editing+section:notifications$0:
+    from: notification.editing
+    changes:
+    - set components.0.children.1.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+  notification.editing+modal_submit@manager_edit_one_step:
+    from: notification.editing
+    changes:
+    - set components.0.children.2.children.0.disabled: true
+    - set components.0.children.4.children.0.disabled: true
+    - set components.0.children.6.children.0.disabled: true
+    - set components.0.children.8.children.0.disabled: true
+    - set components.1.children.0.disabled: true
+    - set components.1.children.1.disabled: true
+    - set components.1.children.2.disabled: true
+  notification.editing+notification_messages_mode=custom@manager_edit_one_step:
+    from: notification.editing
+    changes:
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+    - add components.0.children.9:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+  notification.editing+customize:messages@manager_edit_one_step:
+    from: notification.editing+customize:messages
+    changes:
+    - set components.0.children.0.children.0.content: '## 📡 ⟨vocabulary.texts.notification⟩ #1'
+  notification.editing+modal_submit@manager_edit_one_step#2:
+    from: notification.editing+customize:messages
+    changes:
+    - set components.0.children.0.children.0.content: '## 📡 ⟨vocabulary.texts.notification⟩ #1'
+    - set components.0.children.2.content: '**1.** {streamer} entrou ao vivo: {stream_link}'
+  notification.editing+back@manager_edit_one_step:
+    from: notification.editing
+    changes:
+    - set components.0.children.7.content: |-
+        💬 **⟨vocabulary.texts.notification_messages⟩**
+        > {streamer} entrou ao vivo: {stream_link}
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+    - add components.0.children.9:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+  streamer:
+    modal:
+      title: 🎮 ⟨vocabulary.texts.streamer⟩
+      fields:
+      - {label: ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.streamer.modal.inputs.streamer.label⟩, required: true, style: short, max_length: 30, default: ''}
+  streamer+customize:streamer:
+    from: streamer
+    changes:
+    - set modal.fields.0.default: gaules
+  streamer+customize:streamer@setup_validation_error_and_recover:
+    from: streamer
+    changes:
+    - set modal.fields.0.default: naoexiste
+  notification_message.texts:
+    modal:
+      title: 💬 ⟨vocabulary.texts.notification_message⟩
+      fields:
+      - {label: ⟨vocabulary.texts.message⟩, required: true, style: paragraph, max_length: 100, default: ⟨notifications_twitch.ui.announcement.message⟩}
+  delete:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.delete.title⟩'}
+        - {type: text, content: '⟨commands.responses.delete.description: feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.pause.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  disabled:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_twitch.command.slash.subgroup⟩ ⟨notifications_twitch.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  changes.history:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.records.changes.title⟩'}
+        - {type: text, content: '⟨commands.records.history.description: feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - type: text
+        content: |-
+          **1. ⟨commands.records.history.lines.edited⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767263400:f>»; user=«<@555>»⟩
+      - type: text
+        content: |-
+          **2. ⟨commands.records.history.lines.enabled⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  paused:
+    ephemeral: true
+    embed:
+      title: ⟨commands.responses.paused.title⟩
+      description: |-
+        ⟨commands.responses.paused.description: date=«<t:1767268800:f>»; feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 5216249
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  remove:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.remove.title⟩'}
+        - {type: text, content: '⟨commands.responses.remove.description: items=«- gaules»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  unpaused:
+    ephemeral: true
+    embed:
+      title: ⟨commands.responses.unpaused.title⟩
+      description: |-
+        ⟨commands.responses.unpaused.description: date=«<t:1767268800:f>»; feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 5216249
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  form:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 📡 ⟨texts.setup_frame.title: feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨notifications_twitch.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-1-of-3.png
+      - type: media
+        media:
+        - twitch.pt-br.gif
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«1»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.configure.label⟩, style: primary, disabled: false}
+    components_v2: true
+  form+start_command:
+    from: form
+    changes:
+    - set components.0.children.2.media.0: twitch.en-us.gif
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«1»⟩'
+  channel:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 📡 ⟨texts.setup_frame.title: feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨notifications_twitch.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: text
+        content: |-
+          📺 **⟨vocabulary.texts.channel⟩** ⟨texts.setup_frame.required_mark⟩
           > ⟨texts.empty_value⟩
       - type: actionrow
         children:
+        - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            🎮 **⟨vocabulary.texts.streamer⟩** ⟨texts.setup_frame.required_mark⟩
+            > ⟨texts.empty_value⟩
         - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
       - type: text
         content: |-
@@ -197,537 +589,437 @@ screens:
       - type: text
         content: |-
           💬 **⟨vocabulary.texts.notification_messages⟩**
-          ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-          ```• ⟨vocabulary.texts.streamer_live_message⟩```
+          > ⟨notifications_twitch.ui.announcement.message⟩
       - type: actionrow
         children:
-        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+        - type: select
+          placeholder: ⟨vocabulary.texts.notification_messages⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.badges.default⟩, value: default, default: true}
+          - {label: ⟨texts.badges.custom⟩, value: custom, default: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
-      - {type: button, label: ⟨buttons.done.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  notification.streamer_card+continue:
-    from: notification.streamer_card
+  channel+channel=general:
+    from: channel
     changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.text_channel⟩**
-        > ⟨texts.empty_value⟩
-  notification.streamer_card+modal_submit:
-    from: notification.streamer_card
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+  channel+modal_submit:
+    from: channel
     changes:
-    - set components.0.children.2.children.0.disabled: true
-    - set components.0.children.4.children.0.disabled: true
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.3.children.0.disabled: true
+    - set components.0.children.4.children.1.disabled: true
     - set components.0.children.6.children.0.disabled: true
     - set components.0.children.8.children.0.disabled: true
     - set components.1.children.0.disabled: true
     - set components.1.children.1.disabled: true
     - set components.1.children.2.disabled: true
-  notification.streamer_card+modal_submit@setup_back:
-    from: notification.streamer_card
+  channel+modal_submit@setup_back:
+    from: channel
     changes:
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
         > gaules
-    - add components.0.children.4: {type: media, count: 1}
-    - set components.0.children.8.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• ⟨vocabulary.texts.streamer_live_message: stream_link=«https://twitch.tv/gaules»; streamer=«gaules»⟩```
-  notification.streamer_card+modal_submit@setup_happy:
-    from: notification.streamer_card
+    - drop components.0.children.4.children.1.label: null
+    - drop components.0.children.4.children.1.style: null
+    - drop components.0.children.4.children.1.disabled: null
+    - set components.0.children.4.children.1.type: text
+    - set components.0.children.4.children.1.content: |-
+        -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.4.children.2: {type: thumbnail, media: gaules.jpg}
+    - add components.0.children.5:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+  channel+channel=announcements:
+    from: channel
     changes:
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
-        > gaules
-    - add components.0.children.4: {type: media, count: 1}
-    - set components.0.children.8.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• {streamer} entrou ao vivo: {stream_link}```
-  notification.streamer_card+add:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.text_channel⟩**
-        > ⟨texts.empty_value⟩
-    - set components.0.children.5.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.6.children.0.options.1.label: '@everyone'
-    - set components.0.children.7.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• {streamer} está ao vivo! {stream_link}```
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-  notification.streamer_card+channel=general:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.5.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.6.children.0.options.1.label: '@everyone'
-    - set components.0.children.7.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• {streamer} está ao vivo! {stream_link}```
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-  notification.streamer_card+modal_submit@manager_add_item:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.2.children.0.disabled: true
-    - set components.0.children.4.children.0.disabled: true
-    - set components.0.children.5.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.6.children.0.disabled: true
-    - set components.0.children.6.children.0.options.1.label: '@everyone'
-    - set components.0.children.7.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• {streamer} está ao vivo! {stream_link}```
-    - set components.0.children.8.children.0.disabled: true
-    - set components.1.children.0.disabled: true
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-    - set components.1.children.1.disabled: true
-    - set components.1.children.2.disabled: true
-  notification.streamer_card+modal_submit@manager_add_item#2:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
-        > shroud
-    - add components.0.children.4: {type: media, count: 1}
-    - set components.0.children.6.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.7.children.0.options.1.label: '@everyone'
-    - set components.0.children.8.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• ⟨vocabulary.texts.streamer_live_message: stream_link=«https://twitch.tv/shroud»; streamer=«shroud»⟩```
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-  notification.streamer_card+modal_submit@manager_add_item#3:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
-        > shroud
-    - add components.0.children.4: {type: media, count: 1}
-    - set components.0.children.6.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.7.children.0.options.1.label: '@everyone'
-    - set components.0.children.8.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• {streamer} entrou ao vivo: {stream_link}```
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-  notification.streamer_card+section:notifications$0:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
-        > gaules
-    - set components.0.children.5.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.6.children.0.options.1.label: '@everyone'
-    - set components.0.children.7.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• {streamer} está ao vivo! {stream_link}```
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-  notification.streamer_card+channel=announcements:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.text_channel⟩**
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
         > <#102>
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
+    - set components.0.children.4.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
         > gaules
-    - set components.0.children.5.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.6.children.0.options.1.label: '@everyone'
-    - set components.0.children.7.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• {streamer} está ao vivo! {stream_link}```
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-  notification.streamer_card+modal_submit@manager_edit_one_step:
-    from: notification.streamer_card
+    - drop components.0.children.4.children.1.label: null
+    - drop components.0.children.4.children.1.style: null
+    - drop components.0.children.4.children.1.disabled: null
+    - set components.0.children.4.children.1.type: text
+    - set components.0.children.4.children.1.content: |-
+        -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.4.children.2: {type: thumbnail, media: gaules.jpg}
+    - add components.0.children.5:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+  channel+modal_submit@setup_back#2:
+    from: channel
     changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.text_channel⟩**
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
         > <#102>
-    - set components.0.children.2.children.0.disabled: true
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
+    - set components.0.children.3.children.0.disabled: true
+    - set components.0.children.4.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
         > gaules
-    - set components.0.children.4.children.0.disabled: true
-    - set components.0.children.5.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.6.children.0.disabled: true
-    - set components.0.children.6.children.0.options.1.label: '@everyone'
-    - set components.0.children.7.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• {streamer} está ao vivo! {stream_link}```
-    - set components.0.children.8.children.0.disabled: true
-    - set components.1.children.0.disabled: true
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-    - set components.1.children.1.disabled: true
-    - set components.1.children.2.disabled: true
-  notification.streamer_card+modal_submit@manager_edit_one_step#2:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.text_channel⟩**
-        > <#102>
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
-        > gaules
-    - add components.0.children.4: {type: media, count: 1}
-    - set components.0.children.6.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.7.children.0.options.1.label: '@everyone'
-    - set components.0.children.8.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• gaules está ao vivo! https://twitch.tv/gaules```
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-  notification.streamer_card+modal_submit@manager_edit_one_step#3:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.text_channel⟩**
-        > <#102>
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
-        > gaules
-    - add components.0.children.4: {type: media, count: 1}
-    - set components.0.children.6.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > @everyone
-    - set components.0.children.7.children.0.options.1.label: '@everyone'
-    - set components.0.children.8.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• {streamer} entrou ao vivo: {stream_link}```
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-  notification.streamer_card+channel=announcements@setup_back:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.text_channel⟩**
-        > <#102>
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
-        > gaules
-    - add components.0.children.4: {type: media, count: 1}
-    - set components.0.children.8.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• ⟨vocabulary.texts.streamer_live_message: stream_link=«https://twitch.tv/gaules»; streamer=«gaules»⟩```
-  notification.streamer_card+modal_submit@setup_back#2:
-    from: notification.streamer_card
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.text_channel⟩**
-        > <#102>
-    - set components.0.children.2.children.0.disabled: true
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
-        > gaules
-    - drop components.0.children.4.children: null
-    - set components.0.children.4.type: media
-    - set components.0.children.4.count: 1
+    - drop components.0.children.4.children.1.label: null
+    - drop components.0.children.4.children.1.style: null
+    - drop components.0.children.4.children.1.disabled: null
+    - set components.0.children.4.children.1.type: text
+    - set components.0.children.4.children.1.content: |-
+        -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.4.children.2: {type: thumbnail, media: gaules.jpg}
     - add components.0.children.5:
         type: actionrow
         children:
         - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: true}
     - set components.0.children.7.children.0.disabled: true
-    - set components.0.children.8.content: |-
-        💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• ⟨vocabulary.texts.streamer_live_message: stream_link=«https://twitch.tv/gaules»; streamer=«gaules»⟩```
     - set components.0.children.9.children.0.disabled: true
     - set components.1.children.0.disabled: true
     - set components.1.children.1.disabled: true
     - set components.1.children.2.disabled: true
-  notification.streamer_card+modal_submit@setup_back#3:
-    from: notification.streamer_card
+  channel+modal_submit@setup_back#3:
+    from: channel
     changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.text_channel⟩**
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
         > <#102>
-    - set components.0.children.3.content: |-
-        🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩**
+    - set components.0.children.4.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
         > cellbit
-    - add components.0.children.4: {type: media, count: 1}
+    - drop components.0.children.4.children.1.label: null
+    - drop components.0.children.4.children.1.style: null
+    - drop components.0.children.4.children.1.disabled: null
+    - set components.0.children.4.children.1.type: text
+    - set components.0.children.4.children.1.content: |-
+        -# [twitch.tv/cellbit](https://www.twitch.tv/cellbit)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.4.children.2: {type: thumbnail, media: cellbit.jpg}
+    - add components.0.children.5:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+  channel+continue:
+    from: channel
+    changes:
+    - set components.0.children.9.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+channel=general@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.9.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+modal_submit@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.3.children.0.disabled: true
+    - set components.0.children.4.children.1.disabled: true
+    - set components.0.children.6.children.0.disabled: true
+    - set components.0.children.8.children.0.disabled: true
+    - set components.0.children.9.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+    - set components.1.children.0.disabled: true
+    - set components.1.children.1.disabled: true
+    - set components.1.children.2.disabled: true
+  channel+modal_submit@setup_happy#2:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
+        > gaules
+    - drop components.0.children.4.children.1.label: null
+    - drop components.0.children.4.children.1.style: null
+    - drop components.0.children.4.children.1.disabled: null
+    - set components.0.children.4.children.1.type: text
+    - set components.0.children.4.children.1.content: |-
+        -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.4.children.2: {type: thumbnail, media: gaules.jpg}
+    - add components.0.children.5:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+    - set components.0.children.10.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+notification_messages_mode=custom:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
+        > gaules
+    - drop components.0.children.4.children.1.label: null
+    - drop components.0.children.4.children.1.style: null
+    - drop components.0.children.4.children.1.disabled: null
+    - set components.0.children.4.children.1.type: text
+    - set components.0.children.4.children.1.content: |-
+        -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.4.children.2: {type: thumbnail, media: gaules.jpg}
+    - add components.0.children.5:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+    - set components.0.children.9.children.0.options.0.default: false
+    - set components.0.children.9.children.0.options.1.default: true
+    - drop components.0.children.10.content: null
+    - set components.0.children.10.type: actionrow
+    - set components.0.children.10.children:
+      - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+    - add components.0.children.11: {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'}
+  channel+back:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
+        > gaules
+    - drop components.0.children.4.children.1.label: null
+    - drop components.0.children.4.children.1.style: null
+    - drop components.0.children.4.children.1.disabled: null
+    - set components.0.children.4.children.1.type: text
+    - set components.0.children.4.children.1.content: |-
+        -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.4.children.2: {type: thumbnail, media: gaules.jpg}
+    - add components.0.children.5:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
     - set components.0.children.8.content: |-
         💬 **⟨vocabulary.texts.notification_messages⟩**
-        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.description⟩
-        ```• cellbit está ao vivo! https://twitch.tv/cellbit```
-  notification.streamer_card+Descartar_tudo:
-    from: notification.streamer_card
+        > {streamer} entrou ao vivo: {stream_link}
+    - set components.0.children.9.children.0.options.0.default: false
+    - set components.0.children.9.children.0.options.1.default: true
+    - drop components.0.children.10.content: null
+    - set components.0.children.10.type: actionrow
+    - set components.0.children.10.children:
+      - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+    - add components.0.children.11: {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'}
+  channel+notification_messages_mode=custom@setup_happy:
+    from: channel
     changes:
-    - drop components.0.children.2: null
-    - drop components.0.children.3: null
-    - drop components.0.children.4: null
-    - drop components.0.children.5: null
-    - drop components.1: null
-  streamer:
-    modal:
-      title: 🎮 ⟨notifications_twitch.ui.announcement.fields.streamer⟩
-      fields:
-      - {label: ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.streamer.modal.inputs.streamer.label⟩, required: true, style: short, max_length: 30, default: ''}
-  streamer+customize:streamer:
-    from: streamer
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
+        > gaules
+    - drop components.0.children.4.children.1.label: null
+    - drop components.0.children.4.children.1.style: null
+    - drop components.0.children.4.children.1.disabled: null
+    - set components.0.children.4.children.1.type: text
+    - set components.0.children.4.children.1.content: |-
+        -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.4.children.2: {type: thumbnail, media: gaules.jpg}
+    - add components.0.children.5:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+    - set components.0.children.9.children.0.options.0.default: false
+    - set components.0.children.9.children.0.options.1.default: true
+    - add components.0.children.10:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+  channel+back@setup_happy:
+    from: channel
     changes:
-    - set modal.fields.0.default: gaules
-  streamer+customize:streamer@setup_validation_error_and_recover:
-    from: streamer
-    changes:
-    - set modal.fields.0.default: naoexiste
-  notification_messages.random_message_1:
-    modal:
-      title: 💬 ⟨vocabulary.texts.notification_messages⟩
-      fields:
-      - {label: ⟨vocabulary.texts.random_message_1⟩, required: true, style: paragraph, max_length: 100, default: '⟨vocabulary.texts.streamer_live_message: stream_link=«https://twitch.tv/gaules»; streamer=«gaules»⟩'}
-      - {label: ⟨vocabulary.texts.random_message_2⟩, required: false, style: paragraph, max_length: 100, default: ''}
-      - {label: ⟨vocabulary.texts.random_message_3⟩, required: false, style: paragraph, max_length: 100, default: ''}
-  notification_messages.random_message_1+customize:messages:
-    from: notification_messages.random_message_1
-    changes:
-    - set modal.fields.0.default: '⟨vocabulary.texts.streamer_live_message: stream_link=«https://twitch.tv/shroud»; streamer=«shroud»⟩'
-  notification_messages.random_message_1+customize:messages@manager_edit_one_step:
-    from: notification_messages.random_message_1
-    changes:
-    - set modal.fields.0.default: gaules está ao vivo! https://twitch.tv/gaules
-  delete:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.delete.title⟩
-      description: '⟨commands.responses.delete.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_twitch.command.slash.subgroup⟩ ⟨notifications_twitch.command.slash.name⟩»⟩'
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
-  disabled:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.disabled.title⟩
-      description: |-
-        ⟨commands.responses.disabled.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_twitch.command.slash.subgroup⟩ ⟨notifications_twitch.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.children.0.content: |-
+        🎮 **⟨vocabulary.texts.streamer⟩**
+        > gaules
+    - drop components.0.children.4.children.1.label: null
+    - drop components.0.children.4.children.1.style: null
+    - drop components.0.children.4.children.1.disabled: null
+    - set components.0.children.4.children.1.type: text
+    - set components.0.children.4.children.1.content: |-
+        -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.4.children.2: {type: thumbnail, media: gaules.jpg}
+    - add components.0.children.5:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+    - set components.0.children.8.content: |-
+        💬 **⟨vocabulary.texts.notification_messages⟩**
+        > {streamer} entrou ao vivo: {stream_link}
+    - set components.0.children.9.children.0.options.0.default: false
+    - set components.0.children.9.children.0.options.1.default: true
+    - add components.0.children.10:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
   screen:
-    ephemeral: true
-    components:
-    - {type: button, label: '|<', style: success, disabled: false}
-    - {type: button, label: <, style: primary, disabled: false}
-    - {type: button, label: '>', style: primary, disabled: false}
-    - {type: button, label: '>|', style: success, disabled: false}
-    components_v2: false
-  changes.history:
-    ephemeral: true
-    embed:
-      title: ⟨commands.records.changes.title⟩
-      description: '⟨commands.records.history.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_twitch.command.slash.subgroup⟩ ⟨notifications_twitch.command.slash.name⟩»⟩'
-      fields:
-      - {name: 1. ⟨commands.records.history.lines.edited⟩, value: '<@555> · <t:1767263400:f>', inline: false}
-      - {name: 2. ⟨commands.records.history.lines.enabled⟩, value: '<@555> · <t:1767259800:f>', inline: false}
-      footer: • ⟨texts.page⟩ 1 / 1
-      color: 5216249
-      thumbnail: KEIKO_NERD.png
-      image: null
-    components:
-    - {type: button, label: '|<', style: success, disabled: true}
-    - {type: button, label: <, style: primary, disabled: true}
-    - {type: button, label: '>', style: primary, disabled: true}
-    - {type: button, label: '>|', style: success, disabled: true}
-    components_v2: false
-  paused:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.paused.title⟩
-      description: |-
-        ⟨commands.responses.paused.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_twitch.command.slash.subgroup⟩ ⟨notifications_twitch.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
-  remove:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.remove.title⟩
-      description: '⟨commands.responses.remove.description: items=«- gaules»⟩'
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
-  unpaused:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.unpaused.title⟩
-      description: |-
-        ⟨commands.responses.unpaused.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_twitch.command.slash.subgroup⟩ ⟨notifications_twitch.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
-  form:
-    ephemeral: true
-    embed:
-      title: ⟨notifications_twitch.form.steps.form.title⟩
-      description: |-
-        ⟨notifications_twitch.form.steps.form.description⟩
-
-        :pencil: **⟨texts.settings_heading⟩**
-
-        :flying_disc: **⟨vocabulary.texts.text_channel⟩:** ⟨vocabulary.texts.live_channel_description⟩
-        :flying_disc: **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** ⟨notifications_twitch.form.steps.notifications.steps.notification.fields.streamer.description⟩
-        :flying_disc: **⟨vocabulary.texts.mention⟩:** ⟨vocabulary.texts.notification_mention_description⟩
-        :flying_disc: **⟨vocabulary.texts.roles_i_mention⟩:** ⟨vocabulary.texts.roles_i_mention_description⟩
-        :flying_disc: **⟨vocabulary.texts.notification_messages⟩:** ⟨vocabulary.texts.live_messages_description⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-    - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
-    components_v2: false
-  discard:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.discard.title⟩
-      description: ⟨commands.responses.discard.description⟩
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.keep.label⟩, style: secondary, disabled: false}
-    - {type: button, label: ⟨buttons.discard.label⟩, style: danger, disabled: false}
-    components_v2: false
-  form.review:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⟨notifications_twitch.form.steps.form.title⟩'}
-        - {type: text, content: '⟨vocabulary.fallbacks.review_description: command=«⟨texts.groups.notifications⟩ ⟨notifications_twitch.command.slash.subgroup⟩ ⟨notifications_twitch.command.slash.name⟩»⟩'}
-        - {type: thumbnail, media: KEIKO_BOLO.png}
+        - {type: text, content: '## 📡 ⟨texts.setup_frame.title: feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨notifications_twitch.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
       - type: section
         children:
-        - {type: text, content: ':busts_in_silhouette: **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«3»⟩'}
+        - type: text
+          content: |-
+            ## Notification messages 💬
+            ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.screen.description⟩
         - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
-      - type: text
-        content: |-
-          ### ⟨setup.ui.texts.categories.notifications⟩ #1
-          📺 **⟨vocabulary.texts.text_channel⟩:** <#100>
-          🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** gaules
-          📣 **⟨vocabulary.texts.mention⟩:** ⟨vocabulary.texts.mention_everyone⟩
-          💬 **⟨vocabulary.texts.notification_messages⟩:** ```• {streamer} entrou ao vivo: {stream_link}```
+      - {type: text, content: '**1.** ⟨notifications_twitch.ui.announcement.message⟩'}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  screen+modal_submit:
+    from: screen
+    changes:
+    - set components.0.children.3.content: '**1.** {streamer} entrou ao vivo: {stream_link}'
+  screen+customize:messages:
+    from: screen
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        ## Mensagens de notificação 💬
+        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.screen.description⟩
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'
+  screen+modal_submit@setup_happy:
+    from: screen
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        ## Mensagens de notificação 💬
+        ⟨notifications_twitch.form.steps.notifications.steps.notification.sections.messages.screen.description⟩
+    - set components.0.children.3.content: '**1.** {streamer} entrou ao vivo: {stream_link}'
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'
+  review:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨texts.setup_frame.review_title⟩'}
+        - {type: text, content: '⟨vocabulary.fallbacks.review_description: feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-3-of-3.png
+      - type: section
+        children:
+        - {type: text, content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«3»⟩'}
+        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            ### ⟨vocabulary.texts.notification⟩ #1
+            **⟨vocabulary.texts.channel⟩:** <#100>
+            **⟨vocabulary.texts.streamer⟩**
+            > gaules
+            **⟨vocabulary.texts.mention⟩:** ⟨vocabulary.texts.mention_everyone⟩
+            **⟨vocabulary.texts.notification_messages⟩**
+            > {streamer} entrou ao vivo: {stream_link}
+        - {type: thumbnail, media: gaules.jpg}
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
         - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«3»⟩'}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
     rendered:
       en-us:
-      - '## 📡 Twitch Lives'
-      - Here's a summary of your choices so far. All set for me to turn on the `/notifications twitch lives` command with the settings below? ✅
-      - ':busts_in_silhouette: **Notifications:** 1 of 3 set up'
+      - '## ✅ All set?'
+      - Here's a summary of your choices so far. All set for me to turn on the **Twitch Lives** feature with the settings below? 🐶
+      - 🔔 **Notifications:** 1 of 3
       - Add
       - |-
-        ### Notifications #1
-        📺 **Text Channel:** <#100>
-        🎮 **Streamer:** gaules
-        📣 **Mention:** @everyone
-        💬 **Notification Messages:** ```• {streamer} entrou ao vivo: {stream_link}```
+        ### Notification #1
+        **Channel:** <#100>
+        **Streamer**
+        > gaules
+        **Mention:** @everyone
+        **Notification messages**
+        > {streamer} entrou ao vivo: {stream_link}
       - Edit
       - Preview
-      - -# • Use the `/report` command to tell me a bug
+      - -# • Step 3 of 3 | Use the `/report` command to tell me a bug
       - Confirm
-      - Cancel
+      - Back
+  review+done:
+    from: review
+    changes:
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'
+    rendered:
       pt-br:
-      - '## 📡 Twitch Lives'
-      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar o comando `/notificações twitch lives` com as configurações abaixo? ✅
-      - ':busts_in_silhouette: **Notificações:** 1 de 3 configurados'
+      - '## ✅ Tudo certo?'
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Twitch Lives** com as configurações abaixo? 🐶
+      - 🔔 **Notificações:** 1 de 3
       - Adicionar
       - |-
-        ### Notificações #1
-        📺 **Canal de Texto:** <#100>
-        🎮 **Streamer:** gaules
-        📣 **Mencionar:** @everyone
-        💬 **Mensagens de Notificação:** ```• {streamer} entrou ao vivo: {stream_link}```
+        ### Notificação #1
+        **Canal:** <#100>
+        **Streamer**
+        > gaules
+        **Mencionar:** @everyone
+        **Mensagens de notificação**
+        > {streamer} entrou ao vivo: {stream_link}
       - Editar
       - Pré-visualizar
-      - -# • Use o comando `/reportar` para me contar um bug
+      - -# • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug
       - Confirmar
-      - Cancelar
+      - Voltar
   enabled:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.enabled.title⟩
-      description: |-
-        ⟨commands.responses.enabled.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_twitch.command.slash.subgroup⟩ ⟨notifications_twitch.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_twitch.command.slash.subgroup⟩ ⟨notifications_twitch.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨notifications_twitch.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.open_panel.label⟩, style: secondary, disabled: false}
+    components_v2: true
   streamer_not_found:
     ephemeral: true
     embed:
@@ -748,55 +1040,64 @@ flows:
   - start_command notifications_twitch "pt-br":
     - send M1 form.streamers_panel
   - click add:
-    - send M2 notification.streamer_card+add
+    - send M2 notification.editing+add
     - delete M1
   - select channel ["general"]:
-    - edit M2 notification.streamer_card+channel=general
+    - edit M2 notification.editing+channel=general
   - click customize:streamer:
     - modal streamer
   - 'modal_submit {"O nick do streamer na Twitch (com ou sem @)": "shroud"}':
-    - edit M2 notification.streamer_card+modal_submit@manager_add_item
-    - edit M2 notification.streamer_card+modal_submit@manager_add_item#2
+    - edit M2 notification.editing+modal_submit
+    - edit M2 notification.editing+modal_submit@manager_add_item
+  - select notification_messages_mode ["custom"]:
+    - edit M2 notification.editing+notification_messages_mode=custom
   - click customize:messages:
-    - modal notification_messages.random_message_1+customize:messages
-  - 'modal_submit {"Mensagem Aleatória #1": "{streamer} entrou ao vivo: {stream_link}"}':
-    - edit M2 notification.streamer_card+modal_submit@manager_add_item#3
+    - edit M2 notification.editing+customize:messages
+  - click customize:messages$0:
+    - modal notification_message.texts
+  - 'modal_submit {"Mensagem": "{streamer} entrou ao vivo: {stream_link}"}':
+    - edit M2 notification.editing+modal_submit@manager_add_item#2
+  - click back:
+    - edit M2 notification.editing+back
   - click done:
     - edit M2 form.streamers_panel+done
   manager_disable.pt-br:
   - start_command notifications_twitch "pt-br":
     - send M1 form.streamers_panel
   - click disable:
-    - send M2 delete
-    - delete M1
+    - edit M1 delete
   - click delete_all:
-    - send M3 disabled
-    - delete M2
+    - edit M1 disabled
   manager_edit_one_step.pt-br:
   - start_command notifications_twitch "pt-br":
     - send M1 form.streamers_panel
   - click section:notifications$0:
-    - send M2 notification.streamer_card+section:notifications$0
+    - send M2 notification.editing+section:notifications$0
     - delete M1
   - select channel ["announcements"]:
-    - edit M2 notification.streamer_card+channel=announcements
+    - edit M2 notification.editing
   - click customize:streamer:
     - modal streamer+customize:streamer
   - 'modal_submit {"O nick do streamer na Twitch (com ou sem @)": "gaules"}':
-    - edit M2 notification.streamer_card+modal_submit@manager_edit_one_step
-    - edit M2 notification.streamer_card+modal_submit@manager_edit_one_step#2
+    - edit M2 notification.editing+modal_submit@manager_edit_one_step
+    - edit M2 notification.editing
+  - select notification_messages_mode ["custom"]:
+    - edit M2 notification.editing+notification_messages_mode=custom@manager_edit_one_step
   - click customize:messages:
-    - modal notification_messages.random_message_1+customize:messages@manager_edit_one_step
-  - 'modal_submit {"Mensagem Aleatória #1": "{streamer} entrou ao vivo: {stream_link}"}':
-    - edit M2 notification.streamer_card+modal_submit@manager_edit_one_step#3
+    - edit M2 notification.editing+customize:messages@manager_edit_one_step
+  - click customize:messages$0:
+    - modal notification_message.texts
+  - 'modal_submit {"Mensagem": "{streamer} entrou ao vivo: {stream_link}"}':
+    - edit M2 notification.editing+modal_submit@manager_edit_one_step#2
+  - click back:
+    - edit M2 notification.editing+back@manager_edit_one_step
   - click done:
     - edit M2 form.streamers_panel+done@manager_edit_one_step
   manager_history.pt-br:
   - start_command notifications_twitch "pt-br":
     - send M1 form.streamers_panel
   - click history:
-    - send M2 screen
-    - edit M2 changes.history
+    - send M2 changes.history
   manager_pause.pt-br:
   - start_command notifications_twitch "pt-br":
     - send M1 form.streamers_panel
@@ -807,124 +1108,121 @@ flows:
   - start_command notifications_twitch "pt-br":
     - send M1 form.streamers_panel
   - click remove_this:notifications$0:
-    - send M2 remove
-    - delete M1
+    - edit M1 remove
   - click remove_items:
-    - send M3 form.streamers_panel+remove_items
-    - delete M2
+    - edit M1 form.streamers_panel+remove_items
   manager_unpause.pt-br:
   - start_command notifications_twitch "pt-br":
     - send M1 form.streamers_panel+pause
   - click unpause:
     - edit M1 form.streamers_panel
     - send M2 unpaused (delete_after 5)
+  setup_abandoned.pt-br:
+  - start_command notifications_twitch "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 channel
+  - select channel ["general"]:
+    - edit M1 channel+channel=general
+  - dismiss
+  - expire
   setup_back.pt-br:
   - start_command notifications_twitch "pt-br":
     - send M1 form
   - click continue:
-    - send M2 notification.streamer_card+continue
-    - delete M1
+    - edit M1 channel
   - select channel ["general"]:
-    - edit M2 notification.streamer_card
+    - edit M1 channel+channel=general
   - click customize:streamer:
     - modal streamer
   - 'modal_submit {"O nick do streamer na Twitch (com ou sem @)": "gaules"}':
-    - edit M2 notification.streamer_card+modal_submit
-    - edit M2 notification.streamer_card+modal_submit@setup_back
+    - edit M1 channel+modal_submit
+    - edit M1 channel+modal_submit@setup_back
   - select channel ["announcements"]:
-    - edit M2 notification.streamer_card+channel=announcements@setup_back
+    - edit M1 channel+channel=announcements
   - click customize:streamer:
     - modal streamer+customize:streamer
   - 'modal_submit {"O nick do streamer na Twitch (com ou sem @)": "cellbit"}':
-    - edit M2 notification.streamer_card+modal_submit@setup_back#2
-    - edit M2 notification.streamer_card+modal_submit@setup_back#3
-  setup_cancel_discard.pt-br:
+    - edit M1 channel+modal_submit@setup_back#2
+    - edit M1 channel+modal_submit@setup_back#3
+  setup_back_to_intro.pt-br:
   - start_command notifications_twitch "pt-br":
     - send M1 form
   - click continue:
-    - send M2 notification.streamer_card+continue
-    - delete M1
+    - edit M1 channel
   - select channel ["general"]:
-    - edit M2 notification.streamer_card
-  - click cancel:
-    - send M3 discard
-  - click Descartar tudo:
-    - edit M2 notification.streamer_card+Descartar_tudo
-    - delete M3
-  setup_cancel_keep.pt-br:
-  - start_command notifications_twitch "pt-br":
-    - send M1 form
-  - click continue:
-    - send M2 notification.streamer_card+continue
-    - delete M1
-  - select channel ["general"]:
-    - edit M2 notification.streamer_card
-  - click cancel:
-    - send M3 discard
-  - click Continuar configurando:
-    - delete M3
+    - edit M1 channel+channel=general
+  - click back:
+    - edit M1 form
+  - click configure:
+    - edit M1 channel
   setup_happy.en-us:
   - start_command notifications_twitch "en-us":
-    - send M1 form
+    - send M1 form+start_command
   - click continue:
-    - send M2 notification.streamer_card+continue
-    - delete M1
+    - edit M1 channel+continue
   - select channel ["general"]:
-    - edit M2 notification.streamer_card
+    - edit M1 channel+channel=general@setup_happy
   - click customize:streamer:
     - modal streamer
   - 'modal_submit {"Streamer''s Twitch nick (with or without @)": "gaules"}':
-    - edit M2 notification.streamer_card+modal_submit
-    - edit M2 notification.streamer_card+modal_submit@setup_back
+    - edit M1 channel+modal_submit@setup_happy
+    - edit M1 channel+modal_submit@setup_happy#2
+  - select notification_messages_mode ["custom"]:
+    - edit M1 channel+notification_messages_mode=custom
   - click customize:messages:
-    - modal notification_messages.random_message_1
-  - 'modal_submit {"Random Message #1": "{streamer} entrou ao vivo: {stream_link}"}':
-    - edit M2 notification.streamer_card+modal_submit@setup_happy
+    - edit M1 screen
+  - click customize:messages$0:
+    - modal notification_message.texts
+  - 'modal_submit {"Message": "{streamer} entrou ao vivo: {stream_link}"}':
+    - edit M1 screen+modal_submit
+  - click back:
+    - edit M1 channel+back
   - click done:
-    - edit M2 form.review
+    - edit M1 review
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.streamers_panel+continue
+    - edit M1 enabled
   setup_happy.pt-br:
   - start_command notifications_twitch "pt-br":
     - send M1 form
   - click continue:
-    - send M2 notification.streamer_card+continue
-    - delete M1
+    - edit M1 channel
   - select channel ["general"]:
-    - edit M2 notification.streamer_card
+    - edit M1 channel+channel=general
   - click customize:streamer:
     - modal streamer
   - 'modal_submit {"O nick do streamer na Twitch (com ou sem @)": "gaules"}':
-    - edit M2 notification.streamer_card+modal_submit
-    - edit M2 notification.streamer_card+modal_submit@setup_back
+    - edit M1 channel+modal_submit
+    - edit M1 channel+modal_submit@setup_back
+  - select notification_messages_mode ["custom"]:
+    - edit M1 channel+notification_messages_mode=custom@setup_happy
   - click customize:messages:
-    - modal notification_messages.random_message_1
-  - 'modal_submit {"Mensagem Aleatória #1": "{streamer} entrou ao vivo: {stream_link}"}':
-    - edit M2 notification.streamer_card+modal_submit@setup_happy
+    - edit M1 screen+customize:messages
+  - click customize:messages$0:
+    - modal notification_message.texts
+  - 'modal_submit {"Mensagem": "{streamer} entrou ao vivo: {stream_link}"}':
+    - edit M1 screen+modal_submit@setup_happy
+  - click back:
+    - edit M1 channel+back@setup_happy
   - click done:
-    - edit M2 form.review
+    - edit M1 review+done
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.streamers_panel+continue
+    - edit M1 enabled
   setup_validation_error_and_recover.pt-br:
   - start_command notifications_twitch "pt-br":
     - send M1 form
   - click continue:
-    - send M2 notification.streamer_card+continue
-    - delete M1
+    - edit M1 channel
   - select channel ["general"]:
-    - edit M2 notification.streamer_card
+    - edit M1 channel+channel=general
   - click customize:streamer:
     - modal streamer
   - 'modal_submit {"O nick do streamer na Twitch (com ou sem @)": "naoexiste"}':
-    - edit M2 notification.streamer_card+modal_submit
-    - edit M2 notification.streamer_card
-    - send M3 streamer_not_found (delete_after 10)
+    - edit M1 channel+modal_submit
+    - edit M1 channel+channel=general
+    - send M2 streamer_not_found (delete_after 10)
   - click customize:streamer:
     - modal streamer+customize:streamer@setup_validation_error_and_recover
   - 'modal_submit {"O nick do streamer na Twitch (com ou sem @)": "gaules"}':
-    - edit M2 notification.streamer_card+modal_submit
-    - edit M2 notification.streamer_card+modal_submit@setup_back
+    - edit M1 channel+modal_submit
+    - edit M1 channel+modal_submit@setup_back

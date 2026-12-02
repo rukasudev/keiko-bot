@@ -4,8 +4,9 @@ The names of each `facts(owner, ...)`, each command's `command_facts(...)` and e
 `fill(...)` are facts of their owner (the command whose folder the call is in, or
 `global` in a shared layer) or of the global catalog; and a primitive called on a
 literal block (`response_embed`, `response_error_embed`, `card_copy`,
-`block_texts`, `RecordsBrowser(copy=)`, `panel_info_copy`) is passed every fact the
-block reads, so a forgotten fact fails here and not in the one state that draws it.
+`card_row_text`, `state_text`, `block_texts`, `RecordsBrowser(copy=)`,
+`panel_info_copy`) is passed every fact the block reads, so a forgotten fact fails
+here and not in the one state that draws it.
 """
 
 import ast
@@ -30,9 +31,17 @@ KEYED = {
     "response_embed": 0,
     "response_error_embed": 0,
     "card_copy": 0,
+    "card_row_text": 0,
+    "state_text": 0,
     "block_texts": 0,
 }
-FACTS_AT = {"card_copy": 2, "block_texts": 1, "panel_info_copy": 1}
+FACTS_AT = {
+    "card_copy": 2,
+    "card_row_text": 2,
+    "state_text": 2,
+    "block_texts": 1,
+    "panel_info_copy": 1,
+}
 
 
 @dataclass(frozen=True)

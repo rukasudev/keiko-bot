@@ -59,17 +59,17 @@ LADDER_SCREENS = {"setup": "customize:ladder_screen", "panel": "edit:group:ladde
 
 
 async def submit_time(scenario, amount, unit="days"):
-    """The time role's time typed as `amount` and its `unit` chosen, in its modal."""
+    """The time role's `unit` chosen and its time typed as `amount`, in its modal."""
     await scenario.click("customize:time")
-    number, chosen = scenario.pending_modal_fields()
+    chosen, number = scenario.pending_modal_fields()
     await scenario.submit_modal({number: str(amount), chosen: unit})
 
 
 async def add_rung(scenario, time, role, where="setup"):
     """A time role of `time` (a number of days, or an amount and a unit) and `role`
     added with Add on the ladder's own screen, the same screen `where` it opens: the
-    card's Configurar in the setup, back on the card after; the panel's Edit, where
-    the screen stays."""
+    Configurar of the card in the setup, back on the card after; the panel's Edit,
+    where the screen stays."""
     amount, unit = time if isinstance(time, tuple) else (time, "days")
     await scenario.click(LADDER_SCREENS[where])
     await scenario.click("add:role_ladder")
@@ -78,6 +78,25 @@ async def add_rung(scenario, time, role, where="setup"):
     await scenario.click("done")
     if where == "setup":
         await scenario.click("back")
+
+
+async def choose_member_roles(scenario, role="Member"):
+    """`role` picked for the members on the card, the one setting it needs; the
+    bots' and the time roles wait on the same card, as on release/v1."""
+    await scenario.select_option(role, target="default_roles")
+
+
+async def finish_card(scenario):
+    """The card left with Next: the summary on screen; whether to give the roles now
+    is asked after Confirmar."""
+    await scenario.click("done")
+
+
+async def done_with_member_roles(scenario, role="Member"):
+    """The card finished with `role` for the members, the one setting it needs, its
+    other settings left as they are: the summary on screen."""
+    await choose_member_roles(scenario, role)
+    await finish_card(scenario)
 
 
 def seed_ladder_only(deps, enabled=True):
@@ -91,6 +110,7 @@ def daily_pass(scenario, guild):
     return scenario.get_persisted("keiko", "schedules", found)
 
 
-def seed_member_roles_only(deps):
-    """A document with only the members' join roles saved."""
-    seed_document(deps, FORM, {**ENABLED, "default_roles_bot": {"style": "role", "values": []}})
+def seed_bot_roles_only(deps):
+    """A document with only the bots' join roles saved, as a setup could save before
+    the members' roles were required."""
+    seed_document(deps, FORM, {**ENABLED, "default_roles": {"style": "role", "values": []}})

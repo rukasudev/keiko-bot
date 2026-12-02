@@ -32,6 +32,7 @@ from app.forms.features.feature import CommitContext
 from app.forms.form.form_state import Answer
 import json
 from app.core.utils import ml
+from tests.helpers.activation import card_lines
 from tests.behavioral.flows import block_links
 from tests.behavioral.flows import twitch
 from tests.behavioral.flows import youtube
@@ -142,9 +143,6 @@ async def test_a_cached_setting_lives_minutes_not_a_month(deps):
 LOCALE = "en-us"
 
 
-LINK_FIELD = "Type the link or website"
-
-
 ANSWER_FIELD = "Type my answer"
 
 
@@ -213,16 +211,14 @@ def _told_it_could_not_be_processed(scenario):
     title = ml("errors.generic.title", locale=LOCALE)
     return any(
         title in ((event.get("embed") or {}).get("title") or "")
+        or f"### 🚨 {title}" in card_lines(event.get("components") or [])
         for event in scenario.outputs
     )
 
 
 def _told_it_is_already_registered(scenario):
-    title = ml("errors.item_already_registered.title", locale=LOCALE)
-    return any(
-        title in ((event.get("embed") or {}).get("title") or "")
-        for event in scenario.outputs
-    )
+    told = ml("errors.item_already_registered.message", locale=LOCALE)
+    return any(event.get("content") == told for event in scenario.outputs)
 
 
 def _never_showed_a_copy_key(scenario):
@@ -277,7 +273,7 @@ async def _remove_link(screen, target):
 
 async def _add_link(screen, link):
     await screen.click("add:custom_links")
-    await screen.submit_modal({LINK_FIELD: link})
+    await block_links.add_link(screen, link, LOCALE)
 
 
 @pytest.mark.usefixtures("outside_dev")
@@ -469,7 +465,7 @@ async def test_a_link_edited_onto_a_link_already_listed_is_refused(
     await scenario.click("edit:group:exceptions")
 
     await scenario.click("edit:custom_links$1")
-    await scenario.submit_modal({LINK_FIELD: "meusite.com.br"})
+    await block_links.add_link(scenario, "meusite.com.br", LOCALE)
 
     assert _links(deps) == ["meusite.com.br", "docs.example.org"]
     assert _told_it_is_already_registered(scenario)
@@ -699,8 +695,9 @@ async def test_an_item_change_keeps_the_shape_the_previous_release_reads(
     """v0.9.0 reads `{style, values}` and items of `{value, title, style, hidden,
     _raw_value}` entries, and rebuilds the whole list on its own saves: a change
     may add no key it does not know, at any level, or a rollback would lose it.
-    The one addition is the notice's mention (PR8, data/0008): a rollback that
-    saves the list drops it, so that rollback restores the dump taken before."""
+    The additions are the notice's mention (PR8, data/0008) and whether its
+    messages keep Keiko's default (step 52 round 3, data/0010): a rollback that
+    saves the list drops them, so that rollback restores the dump taken before."""
     first, second = await twitch.two_panels(scenario_factory, deps, LOCALE)
     seeded = set(await _saved(deps, twitch.FORM))
 
@@ -716,7 +713,14 @@ async def test_an_item_change_keeps_the_shape_the_previous_release_reads(
     assert set(document["notifications"]) == {"style", "values"}
     assert document["notifications"]["style"] == "composition"
     assert [set(item) for item in document["notifications"]["values"]] == [
-        {"channel", "streamer", "notification_messages", "mention", "mention_roles"}
+        {
+            "channel",
+            "streamer",
+            "notification_messages",
+            "notification_messages_mode",
+            "mention",
+            "mention_roles",
+        }
     ] * 2
     assert all(
         set(entry) <= ENTRY_KEYS

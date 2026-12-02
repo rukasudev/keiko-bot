@@ -81,9 +81,10 @@ async def test_the_setup_subscribes_the_streamer_and_saves_what_the_notifier_rea
     [item] = _items()
     assert item["streamer"]["value"] == "xqcow"
     assert item["mention"]["_raw_value"] == "everyone"
-    assert item["notification_messages"]["value"] == (
-        "xqcow está ao vivo! https://kick.com/xqcow"
-    ), "the streamer and its live link are written in"
+    assert item["notification_messages"]["value"] == [
+        "{streamer} está ao vivo! {link_da_live}"
+    ], "Keiko's message keeps its variables, the sender fills each live's own"
+    assert item["notification_messages_mode"]["value"] == "default"
     await scenario.finish()
 
 

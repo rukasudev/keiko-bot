@@ -58,10 +58,10 @@ CHANGES = (
     ),
     Change(
         "title_case",
-        'The block links title reads "Bloquear links"',
+        'The link blocking title reads "Bloqueio de links"',
         "app/commands/block_links/form.yml",
-        'pt-br: ":no_entry_sign: Bloquear Links"',
-        'pt-br: ":no_entry_sign: Bloquear links"',
+        "pt-br: 🚫 Bloqueio de Links\n",
+        "pt-br: 🚫 Bloqueio de links\n",
     ),
     Change(
         "red_to_grey",

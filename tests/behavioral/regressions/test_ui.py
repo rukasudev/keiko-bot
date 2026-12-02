@@ -1,6 +1,7 @@
 """Keiko's shared screen parts (`app/ui`): the grey Back every screen draws, the
 closing line an embed ends with, and the preview a notice or a welcome opens.
 """
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -16,7 +17,7 @@ from app.ui.buttons import BackButton
 from app.ui.embed import standard_footer
 from app.ui.message_preview import MessagePreviewView
 from tests.behavioral.flows import block_links, roles
-from tests.behavioral.harness.locators import walk_items
+from tests.behavioral.harness.locators import find_button, walk_items
 from tests.generators.moderations import recorded_server
 from tests.mocks.database import fake_store
 from tests.mocks.discord import MockInteraction, create_member
@@ -88,6 +89,45 @@ async def test_the_voltar_of_the_settings_screen_is_grey(deps, locale):
     _assert_grey(await settings_screen(GUILD_ID), locale, "settings screen")
 
 
+def _brazil(view_or_items):
+    return next(
+        option
+        for item in view_or_items
+        if isinstance(item, discord.ui.Select)
+        for option in item.options
+        if option.value == "America/Sao_Paulo"
+    )
+
+
+async def test_a_time_zone_flag_is_the_options_picture_never_its_text(
+    deps, scenario_factory
+):
+    """Broke as (step 52 round 4, C5): the time zones read "BR Brasil (UTC-3)" on
+    Windows, which draws a flag written in text as its two letters. Shared
+    behaviour: every select option built from a text (`select_option`,
+    `app/ui/select.py`), on the form's selects and on the server settings. Consumer
+    that exposed it: reminders_birthday (Lembretes) and /setup's settings.
+    Guaranteed: an option whose text starts with an emoji carries it in the
+    option's emoji field, which Discord draws as a picture, and its label keeps
+    only the words."""
+    from app.commands.setup.service import settings_screen
+    from app.core import cache
+
+    recorded_server(fake_store(), GUILD_ID, language="pt-br")
+    cache.reset()
+    on_settings = _brazil(walk_items(await settings_screen(GUILD_ID)))
+    scenario = await scenario_factory(locale="pt-br").start("reminders_birthday")
+    await scenario.confirm()
+    on_the_card = _brazil(walk_items(scenario.current_message.view))
+    written = ml("setup.ui.texts.timezones.brazil", "pt-br")
+
+    for option in (on_settings, on_the_card):
+        assert option.emoji is not None, f"{option.label!r} carries no picture"
+        assert f"{option.emoji} {option.label}" == written
+        assert str(option.emoji) not in option.label
+    await scenario.finish()
+
+
 @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
 def test_the_voltar_of_the_help_is_grey(locale):
     view = discord.ui.View()
@@ -107,7 +147,7 @@ async def test_the_back_of_a_form_step_is_grey(scenario_factory, locale):
 
 
 async def test_the_back_of_a_card_picker_is_grey(scenario_factory):
-    scenario = await block_links.open_card(scenario_factory, "pt-br")
+    scenario = await block_links.open_optionals(scenario_factory, "pt-br")
     await scenario.click("customize:exceptions")
 
     _assert_grey(scenario.current_message.view, "pt-br", "block links exceptions")
@@ -284,7 +324,9 @@ async def test_a_preview_with_nothing_written_still_says_something():
 
 async def test_the_twitch_preview_carries_the_embed_the_notification_sends(deps):
     """Lucas: the preview should be the very embed the server gets, not the
-    text alone. The live's own title and category fill it when there is one."""
+    text alone. The live's own title and category fill it when there is one,
+    the streamer sits above it beside Twitch's logo, sent along, and the
+    notice's own Watch button is under it."""
     from app.commands.twitch.service import send_notification_preview
 
     deps.twitch.add_user("gaules", user_id="111")
@@ -299,11 +341,20 @@ async def test_the_twitch_preview_carries_the_embed_the_notification_sends(deps)
         ],
     )
 
-    embed = interaction.followup.send.await_args.kwargs["embed"]
+    sent = interaction.followup.send.await_args.kwargs
+    embed = sent["embed"]
     assert embed.title == "Bom dia!"
-    assert [field.value for field in embed.fields] == ["CS2", "gaules"]
+    assert [field.value for field in embed.fields] == ["CS2"]
     assert embed.thumbnail.url, "the streamer picture belongs on the embed"
-    assert embed.description == "Descrição da live aqui", "tw-7: never the channel bio"
+    assert embed.description is None, "tw-7: never the channel bio"
+    assert embed.author.name == "Gaules"
+    assert embed.author.icon_url == f"attachment://{sent['file'].filename}"
+    assert [(item.label, item.url) for item in sent["view"].children] == [
+        (
+            ml("notifications_twitch.ui.buttons.watch.label", "pt-br"),
+            "https://www.twitch.tv/gaules",
+        )
+    ]
 
 
 async def test_the_twitch_preview_shows_an_example_when_nobody_is_live(deps):
@@ -333,14 +384,14 @@ async def test_the_twitch_preview_shows_an_example_when_nobody_is_live(deps):
     )
     assert embed.title == example
     assert embed.image.url == "https://static-cdn.jtvnw.net/vod/1280x720.jpg"
-    assert embed.description == "Descrição da live aqui"
 
 
 async def test_the_youtube_preview_carries_the_embed_the_notification_sends(
     deps, monkeypatch
 ):
-    """The channel is the real one, with its latest upload's picture; the video
-    lines show an example, since the next video does not exist yet (yt-3).
+    """The channel is the real one, named above the title, with its latest
+    upload's picture; the video lines show an example, since the next video does
+    not exist yet (yt-3).
 
     The answers are written here in the shape the real client returns: the
     channel with its snippet and uploads playlist, then the newest playlist
@@ -383,7 +434,7 @@ async def test_the_youtube_preview_carries_the_embed_the_notification_sends(
     )
     assert embed.title == example
     assert embed.thumbnail.url == "https://yt3.ggpht.com/avatar.jpg"
-    assert embed.description == "O canal de testes"
+    assert embed.author.name == "Canal de Teste"
     assert embed.image.url == "https://i.ytimg.com/vi/abc/hq.jpg"
     assert [field.value for field in embed.fields] == ["Descrição do vídeo aqui"]
     assert asked == ["pewdiepie", "UU1"], "one channel call and one playlist call"
@@ -396,3 +447,66 @@ async def test_a_preview_with_several_messages_carries_the_next_button():
 
     kwargs = interaction.followup.send.await_args.kwargs
     assert isinstance(kwargs["view"], MessagePreviewView)
+
+
+async def test_a_late_question_answers_only_the_clicks_on_its_own_card():
+    """Broke as (PR #72 review, by reading discord.py 2.7.1's `ViewStore`): a
+    question sent late, as a followup without its message, is stored under no
+    message id, and every question card gave its buttons the same two custom ids. Two
+    questions open at once shared one dispatch slot: a Sim on the first server's
+    question ran the last server's handler, and a question answered took the buttons
+    of every other one with it ("This interaction failed").
+
+    Shared behaviour: `ConfirmActionCard` (`app/ui/confirm_action.py`), drawn by
+    `question_card` for the questions a setup's save leaves and for an aside that asks
+    first. Consumer that exposed it: the join roles' sync question.
+
+    Guaranteed: a click on a question reaches the card it was made on, and a question
+    answered leaves the buttons of every other open question working.
+    """
+    from discord.ui.view import ViewStore
+
+    from app.forms.discord.callbacks import question_card
+
+    answers: asyncio.Queue = asyncio.Queue()
+    values = {
+        "members": "<@&1>",
+        "bots": "<@&2>",
+        "members_count": "3",
+        "bots_count": "1",
+        "gives_bots": True,
+    }
+
+    def question(server):
+        async def now(_interaction):
+            answers.put_nowait((server, "now"))
+
+        async def later(_interaction):
+            answers.put_nowait((server, "later"))
+
+        return question_card(
+            "default_roles.ui.responses.sync_confirm", "pt-br", values, (), now, later
+        )
+
+    servers = ("first", "second", "third")
+    cards = {server: question(server) for server in servers}
+    store = ViewStore(SimpleNamespace())
+    for card in cards.values():
+        store.add_view(card, None)
+
+    async def click(server, target):
+        button = find_button(cards[server], target, "pt-br")
+        clicked = SimpleNamespace(
+            message=SimpleNamespace(id=servers.index(server) + 1),
+            data={"custom_id": button.custom_id, "component_type": button.type.value},
+            locale=None,
+        )
+        store.dispatch_view(button.type.value, button.custom_id, clicked)
+        return await asyncio.wait_for(answers.get(), timeout=1)
+
+    try:
+        assert await click("first", "confirm") == ("first", "now")
+        assert await click("second", "cancel") == ("second", "later")
+    finally:
+        for card in cards.values():
+            card.stop()

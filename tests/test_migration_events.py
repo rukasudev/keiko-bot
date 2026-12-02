@@ -240,6 +240,11 @@ def test_a_failure_analytics_already_holds_is_recognised_by_command_and_time():
     assert not MIGRATION.is_recorded(failure, [other, later])
 
 
+# Events the catalog no longer declares, whose rows the migration still moved where
+# the catalog then named: `setup.discard_recovered` left with Cancelar (step 52).
+RETIRED = {"setup.discard_recovered": "interactions"}
+
+
 def test_the_files_mappings_agree_with_the_catalog_and_the_constants():
     """A migration file holds literals only, so this is what keeps them true; a blocked
     link comes from its own rows and a change of Keiko's settings was never kept."""
@@ -247,7 +252,11 @@ def test_the_files_mappings_agree_with_the_catalog_and_the_constants():
     lifecycle = set(LIFECYCLE_ANALYTICS_EVENTS.values())
 
     assert MIGRATION.LIFECYCLE == LIFECYCLE_ANALYTICS_EVENTS
+    assert not RETIRED.keys() & catalog.keys(), "a retired event is declared again"
     for name, collection in MIGRATION.COLLECTIONS.items():
+        if name in RETIRED:
+            assert collection == RETIRED[name], name
+            continue
         expected = "audit" if name in lifecycle else catalog[name].collection
         assert collection == expected, name
     documented = {name for name, declaration in catalog.items()

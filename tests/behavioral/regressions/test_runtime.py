@@ -453,3 +453,33 @@ async def test_a_prefix_that_could_not_be_read_answers_nothing(
 
     assert message._reply.await_count == 0, "no Pong and no streamer's command"
     assert message.channel.get_all_messages() == []
+
+
+async def test_the_setup_pictures_go_up_once_in_the_background_after_ready(monkeypatch):
+    """Once the bot is ready it uploads, in the background and once per process, every
+    picture the setup screens draw, a few messages of up to ten files: ready never
+    waits on them."""
+    from app.core import images
+    from app.core.events import Events
+    from app.forms.discord.views import setup_pictures
+
+    sent, released = [], asyncio.Event()
+
+    async def upload_files(assets):
+        sent.append(len(assets))
+        await released.wait()
+        return [f"https://cdn.example.com/kept/{asset.filename}" for asset in assets]
+
+    monkeypatch.setattr(images, "upload_files", upload_files)
+    events = Events(_bot())
+
+    events.keep_setup_pictures()
+    events.keep_setup_pictures()
+    await _settled()
+    waited = events.pictures.done()
+    released.set()
+    await events.pictures
+
+    assert not waited
+    assert sum(sent) > len(setup_pictures()) and max(sent) <= 10
+    assert images.shelved(setup_pictures()[0].key).endswith(setup_pictures()[0].filename)

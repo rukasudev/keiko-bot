@@ -7,8 +7,9 @@ from the panel on a card that picks the member, shows their picture and greets t
 refuses a day the month does not have and a member left out, keeps the member fixed
 when a birthday is edited, takes the day in a two-digit modal, and saves an uploaded
 picture as its permanent URL while refusing a file the announcement could not draw;
-the saved documents keep the shape the reminders read, and the birthday message
-arrives with a party reaction.
+the saved documents keep the shape the reminders read, self sign-up stays open
+unless the admin closes it, and the birthday message arrives with a party
+reaction.
 
 Everything runs the real YAML, engine, services and data layer; only the Discord
 transport and Mongo/Redis are fakes.
@@ -24,6 +25,7 @@ from tests.behavioral.flows import birthdays
 from tests.behavioral.flows.birthdays import complete_member_card, type_day
 from tests.behavioral.flows.common import UPLOADED_URL, dump_channel
 from tests.behavioral.harness.copy_keys import copy_text
+from app.core.tokens import templated
 from tests.generators.birthdays import saved_birthday
 from tests.mocks.discord import create_member
 
@@ -129,6 +131,67 @@ async def test_the_setup_saves_the_settings_and_no_birthday(scenario_factory):
     scenario.expect_not_persisted("guild", "members", {"guild_id": guild_id})
 
 
+@pytest.mark.parametrize(("picked", "saved"), [(None, True), ("no", False)])
+async def test_self_sign_up_is_open_unless_the_admin_closes_it(
+    scenario_factory, picked, saved
+):
+    """The owner's mark (step 52 round 4, item 9): the settings card asks whether
+    each member adds their own birthday, Sim until the admin picks Não, and the
+    setup saves the choice."""
+    scenario = await scenario_factory(locale="pt-br").start(birthdays.FORM)
+    await scenario.confirm()
+    assert scenario.card_state.get("self_registration") == "yes"
+    if picked:
+        await scenario.select_option(picked, target="self_registration")
+
+    await birthdays.complete_settings_card(scenario)
+    await scenario.confirm()
+
+    scenario.expect_persisted(
+        "guild",
+        birthdays.FORM,
+        {"guild_id": str(scenario.guild.id)},
+        {"self_registration": saved},
+    )
+
+
+@pytest.mark.parametrize(("picked", "offered"), [("yes", True), ("no", False)])
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_no_screen_offers_the_birthday_command_while_self_sign_up_is_closed(
+    scenario_factory, picked, offered, locale
+):
+    """The owner's mark (step 52 round 4, item 9): with "Permitir auto cadastro" on
+    Não the review still told the admin each member adds their own birthday with
+    `/aniversário`. Guaranteed: every screen of the setup and the panel it opens
+    names the command only while self sign-up is open, and the review still does
+    then; the select's Sim, the choice that opens it, names it always, on the line
+    under it (round 6)."""
+    named = f"/{ml('reminders_birthday.command.slash.commands.personal.name', locale)}"
+    scenario = await scenario_factory(locale=locale).start(birthdays.FORM)
+    shown = [scenario.rendered_summary]
+    await scenario.confirm()
+    await scenario.select_option(picked, target="self_registration")
+    shown.append(scenario.rendered_summary)
+
+    await birthdays.complete_settings_card(scenario)
+    review = scenario.rendered_summary
+    await scenario.confirm()
+    shown += [review, *(_message_texts(message) for message in scenario.live_messages)]
+
+    assert (named in review) is offered
+    assert [text for text in shown if named in text] == ([review] if offered else [])
+
+
+def _message_texts(message):
+    embeds = [f"{embed.title}\n{embed.description}" for embed in message.embeds or []]
+    drawn = [
+        item.content
+        for item in (message.view.walk_children() if message.view else [])
+        if isinstance(item, discord.ui.TextDisplay)
+    ]
+    return "\n".join([*embeds, *drawn])
+
+
 async def test_editing_card_value_before_done_keeps_last_choice(scenario_factory):
     """A value picked again, the same one or another, leaves the last choice on the
     card: the one the setup saves."""
@@ -181,17 +244,13 @@ async def test_the_settings_are_chosen_right_on_the_card(scenario_factory):
     await scenario.finish()
 
 
-async def test_cancel_discards_and_persists_nothing(scenario_factory):
+async def test_a_setup_left_alone_persists_nothing(scenario_factory):
     scenario = await scenario_factory(locale="pt-br").start(birthdays.FORM)
     await scenario.confirm()
     scenario.expect_message(components_v2=True)
     await scenario.select_option("general", target="channel")
 
-    await scenario.cancel()
-    scenario.expect_message(
-        title_contains=ml("commands.responses.discard.title", locale="pt-br")
-    )
-    await scenario.click(ml("buttons.discard.label", locale="pt-br"))
+    await scenario.leave()
 
     guild_id = str(scenario.guild.id)
     scenario.expect_not_persisted("guild", birthdays.FORM, {"guild_id": guild_id})
@@ -239,12 +298,15 @@ async def test_invalid_day_shows_error_and_recovers(scenario_factory):
     await scenario.finish()
 
 
-async def test_the_member_is_chosen_on_the_card_with_their_picture_under_it(
+async def test_the_member_is_chosen_on_the_card_with_no_picture_over_the_select(
     scenario_factory, deps
 ):
-    """B3 (beta.2 round 3): Adicionar opens the member's card at once, the
-    member select is a section of it, and once a member is picked their
-    picture is drawn under the select; the saved birthday keeps its shape."""
+    """B3 (beta.2 round 3): Adicionar opens the member's card at once and the
+    member select is a section of it. Step 52 round 2 drew the picked member's
+    picture small beside the member's label, which left a hole above the select
+    (the owner's round 2 marks, t20 and t26: a picture beside a short label leaves
+    an odd space): a step draws no person's picture, the select right under the
+    label; the saved birthday keeps its shape."""
     scenario = await _panel_of(scenario_factory, deps)
     await scenario.click("add")
     scenario.expect_step("birthday_member_config")
@@ -256,14 +318,18 @@ async def test_the_member_is_chosen_on_the_card_with_their_picture_under_it(
         index for index, item in enumerate(drawn) if isinstance(item, discord.ui.UserSelect)
     )
     assert [value.id for value in drawn[select].default_values] == [777]
-    assert isinstance(drawn[select + 1], discord.ui.MediaGallery), drawn
-    assert drawn[select + 1].items[0].media.url == (
-        "https://cdn.discordapp.com/avatars/777/fake.png"
-    )
+    pictured = [
+        item.accessory.media.url
+        for item in drawn[:select]
+        if isinstance(item, discord.ui.Section)
+        and isinstance(item.accessory, discord.ui.Thumbnail)
+    ]
+    assert "https://cdn.discordapp.com/avatars/777/fake.png" not in pictured, drawn
+    assert not any(isinstance(item, discord.ui.MediaGallery) for item in drawn[:select])
     assert scenario.card_state["user"] == "777"
     greeting = copy_text("reminders_birthday.ui.announcement.defaults.title", "pt-br")
     assert any(
-        greeting.replace("{user}", "<@777>") in (getattr(item, "content", "") or "")
+        templated(greeting, {"user": "<@777>"}) in (getattr(item, "content", "") or "")
         for item in drawn
     ), "the message on the card greets the member just picked"
 
@@ -290,8 +356,9 @@ async def test_editing_a_member_keeps_the_member_fixed_on_the_card(
 ):
     """B3 (round 3): Editar of a member a search found opens the card the Add
     opens, but the member a birthday belongs to cannot change there: the
-    section reads them as a line with their picture, with no member select, and
-    Confirmar saves the birthday over the same member and draws the panel again."""
+    section reads them as a line, with no member select and no picture (a step
+    draws none since step 52 round 3), and Confirmar saves the birthday over the
+    same member and draws the panel again."""
     scenario = await _panel_of(scenario_factory, deps, members=("555", "777"))
     await scenario.click("search")
     await scenario.select_option("Amiga")
@@ -307,7 +374,7 @@ async def test_editing_a_member_keeps_the_member_fixed_on_the_card(
         for index, item in enumerate(drawn)
         if (getattr(item, "content", None) or "").endswith(member_line)
     )
-    assert isinstance(drawn[line + 1], discord.ui.MediaGallery)
+    assert isinstance(drawn[line], discord.ui.TextDisplay)
     assert len(drawn) + 4 <= 40, "the card and its buttons below fit Discord"
 
     await type_day(scenario, "30")
@@ -430,3 +497,32 @@ async def test_the_birthday_message_arrives_with_a_party_reaction(deps, monkeypa
     sent = channel.get_last_message()
     assert sent.embeds, "the birthday message is an embed"
     assert sent.reactions == ["🎉"]
+
+
+async def test_a_member_another_admin_added_meanwhile_is_not_added_twice(
+    scenario_factory, deps
+):
+    """Two panels open on the same server: one adds Amiga's birthday, then the other,
+    drawn before it, adds her too. The second Add saves nothing, the first birthday
+    stays as it was, and that panel says she is already on the list."""
+    await birthdays.seed_config(deps)
+    guild = birthdays.birthday_guild()
+    first = await scenario_factory(locale="pt-br", guild=guild).start_command(
+        birthdays.FORM
+    )
+    other = await scenario_factory(
+        locale="pt-br", guild=guild, user=create_member(guild, id=556, name="Helper")
+    ).start_command(birthdays.FORM)
+
+    for panel, month in ((other, "02"), (first, "03")):
+        await panel.click("add")
+        await panel.select_option("Amiga", target="user")
+        await panel.select_option(month, target="month")
+        await type_day(panel, "20", "pt-br")
+        await panel.click("done")
+
+    saved = [item for item in await find_birthdays_by_guild(birthdays.GUILD_ID)]
+    assert [item["date"] for item in saved if item["user_id"] == "777"] == ["02-20"]
+    first.expect_error(ml("errors.item_already_registered.message", "pt-br"))
+    await first.finish()
+    await other.finish()

@@ -66,8 +66,9 @@ class FakeGoogle:
             ]
         elif "forHandle" in query:
             handle = f"@{query['forHandle']}".lower()
+            snipped = "snippet" in query.get("part", "").split(",")
             items = [
-                {"id": channel_id}
+                {"id": channel_id, **({"snippet": snippet} if snipped else {})}
                 for channel_id, snippet in self.channels.items()
                 if snippet["customUrl"] == handle
             ]

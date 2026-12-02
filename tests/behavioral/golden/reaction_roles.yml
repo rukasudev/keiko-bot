@@ -11,26 +11,38 @@ screens:
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: section
         children:
-        - {type: text, content: '🏷️ **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.set_up_counter: count=«2»; max=«3»⟩'}
+        - {type: text, content: '📋 **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«3»⟩'}
         - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
       - type: text
         content: |-
-          ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-          📺 **⟨vocabulary.texts.channel⟩:** <#103>
-          💬 **⟨vocabulary.texts.message_content⟩:** 🏷️ Escolha seus cargos
-          🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ✅ Vários cargos
-          🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&210>, <@&211>
+          ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+          **⟨vocabulary.texts.channel⟩:** <#103>
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** Menu de seleção
+          **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** Vários cargos
+          **⟨vocabulary.texts.menu_content⟩**
+          > **⟨vocabulary.texts.title⟩:** 🏷️ Escolha seus cargos
+          > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Clique em **Escolher meus cargos** para pegar ou largar um cargo!
+          > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** Nenhuma
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+          > Parabéns, {user}! Você recebeu o cargo {role}! 🐶
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
         - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
       - type: text
         content: |-
-          ### ⟨reaction_roles.form.steps.menus.title⟩ #2
-          📺 **⟨vocabulary.texts.channel⟩:** <#104>
-          💬 **⟨vocabulary.texts.message_content⟩:** 🎨 Escolha sua cor
-          🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** 🎯 Só um
-          🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&213>, <@&214>
+          ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #2
+          **⟨vocabulary.texts.channel⟩:** <#104>
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** Menu de seleção
+          **⟨vocabulary.texts.roles⟩:** <@&213>, <@&214>
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** Só um
+          **⟨vocabulary.texts.menu_content⟩**
+          > **⟨vocabulary.texts.title⟩:** 🎨 Escolha sua cor
+          > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Uma cor por membro!
+          > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** Nenhuma
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+          > Parabéns, {user}! Você recebeu o cargo {role}! 🐶
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
@@ -47,23 +59,35 @@ screens:
     rendered:
       pt-br:
       - '## 🏷️ Cargos por Reação'
-      - Mantenho estes menus publicados, e cada clique num botão dá ou tira o cargo dele.
-      - 🏷️ **Menus:** 2 de 3 configurados
+      - Mantenho estes menus publicados, e dou ou tiro cada cargo que um membro escolhe neles.
+      - 📋 **Menus:** 2 de 3
       - Adicionar
       - |-
-        ### Menus #1
-        📺 **Canal:** <#103>
-        💬 **Conteúdo da mensagem:** 🏷️ Escolha seus cargos
-        🔢 **Modo:** ✅ Vários cargos
-        🎭 **Cargos:** <@&210>, <@&211>
+        ### Menu #1
+        **Canal:** <#103>
+        **Tipo do menu:** Menu de seleção
+        **Cargos:** <@&210>, <@&211>
+        **Modo:** Vários cargos
+        **Conteúdo do menu**
+        > **Título:** 🏷️ Escolha seus cargos
+        > **Descrição:** Clique em **Escolher meus cargos** para pegar ou largar um cargo!
+        > **Imagem lateral do menu:** Nenhuma
+        **Mensagem para o membro**
+        > Parabéns, {user}! Você recebeu o cargo {role}! 🐶
       - Editar
       - Remover
       - |-
-        ### Menus #2
-        📺 **Canal:** <#104>
-        💬 **Conteúdo da mensagem:** 🎨 Escolha sua cor
-        🔢 **Modo:** 🎯 Só um
-        🎭 **Cargos:** <@&213>, <@&214>
+        ### Menu #2
+        **Canal:** <#104>
+        **Tipo do menu:** Menu de seleção
+        **Cargos:** <@&213>, <@&214>
+        **Modo:** Só um
+        **Conteúdo do menu**
+        > **Título:** 🎨 Escolha sua cor
+        > **Descrição:** Uma cor por membro!
+        > **Imagem lateral do menu:** Nenhuma
+        **Mensagem para o membro**
+        > Parabéns, {user}! Você recebeu o cargo {role}! 🐶
       - Editar
       - Remover
       - -# • Use o comando `/reportar` para me contar um bug
@@ -77,144 +101,98 @@ screens:
     changes:
     - set components.0.children.0.children.0.content: '## ⟨reaction_roles.form.steps.form.title⟩ (⟨texts.paused_suffix⟩)'
     - set components.1.children.0.label: ⟨buttons.unpause.label⟩
-  form.panel+continue:
-    from: form.panel
-    changes:
-    - set components.0.children.1.children.0.content: '🏷️ **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«3»⟩'
-    - set components.0.children.2.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-        📺 **⟨vocabulary.texts.channel⟩:** <#103>
-        💬 **⟨vocabulary.texts.message_content⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&210>, <@&211>
-    - drop components.0.children.3: null
-    - drop components.0.children.3: null
-    rendered:
-      en-us:
-      - '## 🏷️ Reaction Roles'
-      - I keep these menus posted, and each click on a button gives or takes its role.
-      - 🏷️ **Menus:** 1 of 3 set up
-      - Add
-      - |-
-        ### Menus #1
-        📺 **Channel:** <#103>
-        💬 **Message content:** 🏷️ Pick your roles
-        🔢 **Mode:** ✅ Several roles
-        🎭 **Roles:** <@&210>, <@&211>
-      - Edit
-      - Remove
-      - -# • Use the `/report` command to tell me a bug
-      - Pause
-      - Disable
-      - History
-      - Statistics
-      - Help
-  form.panel+continue@setup_happy:
-    from: form.panel
-    changes:
-    - set components.0.children.1.children.0.content: '🏷️ **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«3»⟩'
-    - set components.0.children.2.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-        📺 **⟨vocabulary.texts.channel⟩:** <#100>
-        💬 **⟨vocabulary.texts.message_content⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&210>, <@&211>
-    - drop components.0.children.3: null
-    - drop components.0.children.3: null
   form.panel+start_command:
     from: form.panel
     changes:
     - set components.0.children.2.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-        📺 **⟨vocabulary.texts.channel⟩:** <#103>
-        💬 **⟨vocabulary.texts.message_content⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&210>, <@&211>
-    - set components.0.children.4.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #2
-        📺 **⟨vocabulary.texts.channel⟩:** <#104>
-        💬 **⟨vocabulary.texts.message_content⟩:** 🎨 Escolha sua cor
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** 🎯 ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label (no emoji)⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&213>, <@&214>
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#103>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** Menu de seleção
+        **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** Vários cargos
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** 🏷️ ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Clique em **⟨reaction_roles.ui.buttons.pick_roles.label⟩** para pegar ou largar um cargo!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** Nenhuma
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+        > Parabéns, {user}! Você recebeu o cargo {role}! 🐶
   form.panel+done:
     from: form.panel
     changes:
-    - set components.0.children.1.children.0.content: '🏷️ **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.set_up_counter: count=«3»; max=«3»⟩'
+    - set components.0.children.1.children.0.content: '📋 **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.counter: count=«3»; max=«3»⟩'
     - set components.0.children.1.children.1.disabled: true
     - set components.0.children.2.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-        📺 **⟨vocabulary.texts.channel⟩:** <#103>
-        💬 **⟨vocabulary.texts.message_content⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&210>, <@&211>
-    - set components.0.children.4.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #2
-        📺 **⟨vocabulary.texts.channel⟩:** <#104>
-        💬 **⟨vocabulary.texts.message_content⟩:** 🎨 Escolha sua cor
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** 🎯 ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label (no emoji)⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&213>, <@&214>
-    - add components.0.children.5:
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#103>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** Menu de seleção
+        **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** Vários cargos
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** 🏷️ ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Clique em **⟨reaction_roles.ui.buttons.pick_roles.label⟩** para pegar ou largar um cargo!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** Nenhuma
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+        > Parabéns, {user}! Você recebeu o cargo {role}! 🐶
+    - add components.0.children.6:
+        type: text
+        content: |-
+          ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #3
+          **⟨vocabulary.texts.channel⟩:** <#103>
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** Menu de seleção
+          **⟨vocabulary.texts.roles⟩:** <@&212>
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** Vários cargos
+          **⟨vocabulary.texts.menu_content⟩**
+          > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+          > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Clique em **⟨reaction_roles.ui.buttons.pick_roles.label⟩** para pegar ou largar um cargo!
+          > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+          > ⟨reaction_roles.ui.announcement.message⟩
+    - add components.0.children.7:
         type: actionrow
         children:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
         - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
-    - add components.0.children.6:
-        type: text
-        content: |-
-          ### ⟨reaction_roles.form.steps.menus.title⟩ #3
-          📺 **⟨vocabulary.texts.channel⟩:** <#103>
-          💬 **⟨vocabulary.texts.message_content⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-          🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-          🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&212>
   form.panel+start_command@manager_edit_one_step:
     from: form.panel
     changes:
     - set components.0.children.2.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-        📺 **⟨vocabulary.texts.channel⟩:** <#103>
-        💬 **⟨vocabulary.texts.message_content⟩:** 🏷️ Escolha seus cargos
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&210>, <@&211>
-    - set components.0.children.4.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #2
-        📺 **⟨vocabulary.texts.channel⟩:** <#104>
-        💬 **⟨vocabulary.texts.message_content⟩:** 🎨 Escolha sua cor
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** 🎯 ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label (no emoji)⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&213>, <@&214>
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#103>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** Menu de seleção
+        **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** Vários cargos
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** 🏷️ Escolha seus cargos
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Clique em **⟨reaction_roles.ui.buttons.pick_roles.label⟩** para pegar ou largar um cargo!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** Nenhuma
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+        > Parabéns, {user}! Você recebeu o cargo {role}! 🐶
   form.panel+done@manager_edit_one_step:
     from: form.panel
     changes:
+    - set components.0.children.0.children.1.content: |-
+        ⟨reaction_roles.form.steps.form.panel.description⟩
+
+        ⟨texts.panel_saved: setting=«⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1»⟩
     - set components.0.children.2.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-        📺 **⟨vocabulary.texts.channel⟩:** <#103>
-        💬 **⟨vocabulary.texts.message_content⟩:** 🎮 Jogos
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&210>, <@&211>
-    - set components.0.children.4.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #2
-        📺 **⟨vocabulary.texts.channel⟩:** <#104>
-        💬 **⟨vocabulary.texts.message_content⟩:** 🎨 Escolha sua cor
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** 🎯 ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label (no emoji)⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&213>, <@&214>
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#103>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** Menu de seleção
+        **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** Vários cargos
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** 🎮 Jogos
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Escolha seus jogos!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** Nenhuma
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+        > Parabéns, {user}! Você recebeu o cargo {role}! 🐶
   form.panel+remove_items:
     from: form.panel
     changes:
-    - set components.0.children.1.children.0.content: '🏷️ **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«3»⟩'
+    - set components.0.children.1.children.0.content: '📋 **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«3»⟩'
     - drop components.0.children.4: null
     - drop components.0.children.4: null
-  form.panel+continue@setup_only_one_with_its_own_message:
-    from: form.panel
-    changes:
-    - set components.0.children.1.children.0.content: '🏷️ **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«3»⟩'
-    - set components.0.children.2.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-        📺 **⟨vocabulary.texts.channel⟩:** <#104>
-        💬 **⟨vocabulary.texts.message_content⟩:** 🎨 Escolha sua cor
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&213>, <@&214>
-    - drop components.0.children.3: null
-    - drop components.0.children.3: null
-  menu:
+  menu.editing:
     ephemeral: true
     components:
     - type: container
@@ -222,28 +200,40 @@ screens:
       - type: section
         children:
         - {type: text, content: '## 🏷️ ⟨reaction_roles.form.steps.menus.steps.menu.title⟩'}
-        - {type: text, content: ⟨reaction_roles.form.steps.menus.steps.menu.description⟩}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»⟩'}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: text
         content: |-
-          📺 **⟨vocabulary.texts.channel⟩**
+          📺 **⟨vocabulary.texts.channel⟩** ⟨texts.setup_frame.required_mark⟩
           > ⟨texts.empty_value⟩
       - type: actionrow
         children:
         - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
       - type: text
         content: |-
-          💬 **⟨vocabulary.texts.message_content⟩**
-          > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-          ⟨reaction_roles.form.steps.menus.steps.menu.defaults.text⟩
+          🧩 **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩**
+          > Menu de seleção
       - type: actionrow
         children:
-        - {type: button, label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.message.button.label⟩, style: secondary, disabled: false}
+        - type: select
+          placeholder: ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: Menu de seleção, value: select, default: true}
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩, value: reactions, default: false}
+      - type: text
+        content: |-
+          🎭 **⟨vocabulary.texts.roles⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨reaction_roles.ui.texts.picker.placeholder⟩, min: 1, max: 10, disabled: false}
       - type: text
         content: |-
           🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
-          ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.description⟩
-          > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+          > Vários cargos
       - type: actionrow
         children:
         - type: select
@@ -252,281 +242,183 @@ screens:
           max: 1
           disabled: false
           options:
-          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩, value: several, default: true}
-          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩, value: one, default: false}
+          - {label: Vários cargos, value: several, default: true}
+          - {label: Só um, value: one, default: false}
       - type: text
         content: |-
-          🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩**
-          > ⟨texts.empty_value⟩
+          💬 **⟨vocabulary.texts.menu_content⟩**
+          > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+          > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Clique em **⟨reaction_roles.ui.buttons.pick_roles.label⟩** para pegar ou largar um cargo!
+          > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
       - type: actionrow
         children:
-        - {type: role_select, placeholder: ⟨vocabulary.texts.roles_placeholder⟩, min: 1, max: 10, disabled: false}
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          💌 **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+          > ⟨reaction_roles.ui.announcement.message⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.badges.default⟩, value: default, default: true}
+          - {label: ⟨texts.badges.custom⟩, value: custom, default: false}
+          - {label: Nenhuma, value: none, default: false}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
-      - {type: button, label: ⟨buttons.done.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  menu+channel=cargos:
-    from: menu
+  menu.editing+channel=cargos:
+    from: menu.editing
     changes:
     - set components.0.children.1.content: |-
         📺 **⟨vocabulary.texts.channel⟩**
         > <#103>
-  menu+roles=Gamer,Artista:
-    from: menu
+  menu.editing+roles=Leitor:
+    from: menu.editing
     changes:
     - set components.0.children.1.content: |-
         📺 **⟨vocabulary.texts.channel⟩**
         > <#103>
-    - set components.0.children.7.content: |-
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩**
-        > <@&210>, <@&211>
-  menu+channel=general:
-    from: menu
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#100>
-  menu+roles=Gamer,Artista@setup_happy:
-    from: menu
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#100>
-    - set components.0.children.7.content: |-
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩**
-        > <@&210>, <@&211>
-  menu+add:
-    from: menu
-    changes:
-    - set components.0.children.3.content: |-
-        💬 **⟨vocabulary.texts.message_content⟩**
-        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-        Clique nos botões para pegar ou largar um cargo!
     - set components.0.children.5.content: |-
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
-        ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.description⟩
-        > ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.0.label: ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.1.label: 🎯 ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label (no emoji)⟩
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  menu+channel=cargos@manager_add_item:
-    from: menu
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#103>
-    - set components.0.children.3.content: |-
-        💬 **⟨vocabulary.texts.message_content⟩**
-        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-        Clique nos botões para pegar ou largar um cargo!
-    - set components.0.children.5.content: |-
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
-        ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.description⟩
-        > ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.0.label: ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.1.label: 🎯 ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label (no emoji)⟩
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  menu+roles=Leitor:
-    from: menu
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#103>
-    - set components.0.children.3.content: |-
-        💬 **⟨vocabulary.texts.message_content⟩**
-        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-        Clique nos botões para pegar ou largar um cargo!
-    - set components.0.children.5.content: |-
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
-        ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.description⟩
-        > ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.0.label: ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.1.label: 🎯 ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label (no emoji)⟩
-    - set components.0.children.7.content: |-
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩**
+        🎭 **⟨vocabulary.texts.roles⟩**
         > <@&212>
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  menu+section:menus$0:
-    from: menu
+  menu.editing+section:menus$0:
+    from: menu.editing
     changes:
+    - set components.0.children.0.children.0.content: '## 🏷️ ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1'
     - set components.0.children.1.content: |-
         📺 **⟨vocabulary.texts.channel⟩**
         > <#103>
-    - set components.0.children.3.content: |-
-        💬 **⟨vocabulary.texts.message_content⟩**
+    - set components.0.children.5.content: |-
+        🎭 **⟨vocabulary.texts.roles⟩**
+        > <@&210>, <@&211>
+    - set components.0.children.9.content: |-
+        💬 **⟨vocabulary.texts.menu_content⟩**
         > **⟨vocabulary.texts.title⟩:** 🏷️ Escolha seus cargos
-        Clique nos botões para pegar ou largar um cargo!
-    - set components.0.children.5.content: |-
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
-        ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.description⟩
-        > ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.0.label: ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.1.label: 🎯 ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label (no emoji)⟩
-    - set components.0.children.7.content: |-
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩**
-        > <@&210>, <@&211>
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  menu+modal_submit:
-    from: menu
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Clique em **⟨reaction_roles.ui.buttons.pick_roles.label⟩** para pegar ou largar um cargo!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** Nenhuma
+  menu.editing+customize:content:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🏷️ ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: '## Conteúdo do menu 💬'}
+      - type: text
+        content: |-
+          🔤 **⟨reaction_roles.form.steps.menus.steps.menu.sections.message.label⟩**
+          > **⟨vocabulary.texts.title⟩:** 🏷️ Escolha seus cargos
+          > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Clique em **⟨reaction_roles.ui.buttons.pick_roles.label⟩** para pegar ou largar um cargo!
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          🖼️ **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩**
+          > Nenhuma
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩, value: server, default: false}
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.custom.label⟩, value: custom, default: false}
+          - {label: Nenhuma, value: none, default: true}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  menu.editing+modal_submit:
+    from: menu.editing+customize:content
     changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#103>
-    - set components.0.children.3.content: |-
-        💬 **⟨vocabulary.texts.message_content⟩**
+    - set components.0.children.2.content: |-
+        🔤 **⟨reaction_roles.form.steps.menus.steps.menu.sections.message.label⟩**
         > **⟨vocabulary.texts.title⟩:** 🎮 Jogos
-        Escolha seus jogos!
-    - set components.0.children.5.content: |-
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
-        ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.description⟩
-        > ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.0.label: ✅ ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label (no emoji)⟩
-    - set components.0.children.6.children.0.options.1.label: 🎯 ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label (no emoji)⟩
-    - set components.0.children.7.content: |-
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩**
-        > <@&210>, <@&211>
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  menu+Descartar_tudo:
-    from: menu
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Escolha seus jogos!
+  menu.editing+back:
+    from: menu.editing
     changes:
+    - set components.0.children.0.children.0.content: '## 🏷️ ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1'
     - set components.0.children.1.content: |-
         📺 **⟨vocabulary.texts.channel⟩**
         > <#103>
-    - drop components.0.children.2: null
-    - drop components.0.children.3: null
-    - drop components.0.children.4: null
-    - drop components.0.children.5: null
-    - drop components.1: null
-  menu+channel=cores:
-    from: menu
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#104>
-  menu+modal_submit@setup_only_one_with_its_own_message:
-    from: menu
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#104>
-    - set components.0.children.3.content: |-
-        💬 **⟨vocabulary.texts.message_content⟩**
-        > **⟨vocabulary.texts.title⟩:** 🎨 Escolha sua cor
-        Uma cor por membro!
-  menu+mode=one:
-    from: menu
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#104>
-    - set components.0.children.3.content: |-
-        💬 **⟨vocabulary.texts.message_content⟩**
-        > **⟨vocabulary.texts.title⟩:** 🎨 Escolha sua cor
-        Uma cor por membro!
     - set components.0.children.5.content: |-
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
-        ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.description⟩
-        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩
-    - set components.0.children.6.children.0.options.0.default: false
-    - set components.0.children.6.children.0.options.1.default: true
-  menu+roles=Azul,Verde:
-    from: menu
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#104>
-    - set components.0.children.3.content: |-
-        💬 **⟨vocabulary.texts.message_content⟩**
-        > **⟨vocabulary.texts.title⟩:** 🎨 Escolha sua cor
-        Uma cor por membro!
-    - set components.0.children.5.content: |-
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
-        ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.description⟩
-        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩
-    - set components.0.children.6.children.0.options.0.default: false
-    - set components.0.children.6.children.0.options.1.default: true
-    - set components.0.children.7.content: |-
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩**
-        > <@&213>, <@&214>
-  defaults:
+        🎭 **⟨vocabulary.texts.roles⟩**
+        > <@&210>, <@&211>
+    - set components.0.children.9.content: |-
+        💬 **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** 🎮 Jogos
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Escolha seus jogos!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** Nenhuma
+  defaults.pick_roles:
     ephemeral: false
     components:
     - type: container
       children:
-      - {type: text, content: '## ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩'}
-      - {type: text, content: ⟨reaction_roles.form.steps.menus.steps.menu.defaults.text⟩}
+      - type: section
+        children:
+        - {type: text, content: '## ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩'}
+        - {type: text, content: Clique em **⟨reaction_roles.ui.buttons.pick_roles.label⟩** para pegar ou largar um cargo!}
+        - {type: thumbnail, media: fake.png}
     - type: actionrow
       children:
-      - {type: button, label: Gamer, style: secondary, disabled: false}
-      - {type: button, label: Artista, style: secondary, disabled: false}
+      - {type: button, label: ⟨reaction_roles.ui.buttons.pick_roles.label⟩, style: secondary, disabled: false}
     components_v2: true
-  defaults+click_after_restart:
-    from: defaults
-    changes:
-    - set ephemeral: true
-    - set components.1.children.0.style: primary
-  defaults+click_after_restart@member_takes_and_drops_roles:
-    from: defaults
-    changes:
-    - set ephemeral: true
-    - set components.1.children.0.style: primary
-    - set components.1.children.1.style: primary
-  defaults+click_after_restart@member_takes_and_drops_roles#2:
-    from: defaults
-    changes:
-    - set ephemeral: true
-    - set components.1.children.1.style: primary
-  defaults+done:
-    from: defaults
-    changes:
-    - set components.0.children.1.content: Clique nos botões para pegar ou largar um cargo!
-    - set components.1.children.0.label: Leitor
-    - drop components.1.children.1: null
   delete:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.delete.title⟩
-      description: '⟨commands.responses.delete.description: command_name=«⟨texts.groups.moderations⟩ ⟨reaction_roles.command.slash.subgroup⟩ ⟨reaction_roles.command.slash.name⟩»⟩'
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
     components:
-    - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.delete.title⟩'}
+        - {type: text, content: '⟨commands.responses.delete.description: feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.pause.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
   disabled:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.disabled.title⟩
-      description: |-
-        ⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨reaction_roles.command.slash.subgroup⟩ ⟨reaction_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
-  message_content.texts:
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨reaction_roles.command.slash.subgroup⟩ ⟨reaction_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  menu_content.texts:
     modal:
-      title: 💬 ⟨vocabulary.texts.message_content⟩
+      title: 🔤 ⟨vocabulary.texts.menu_content⟩
       fields:
       - {label: ⟨vocabulary.texts.title⟩, required: true, style: short, max_length: 50, default: 🏷️ Escolha seus cargos}
-      - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.message.modal.inputs.text.label⟩, required: true, style: paragraph, max_length: 100, default: Clique nos botões para pegar ou largar um cargo!}
+      - {label: ⟨notifications_youtube_video.ui.announcement.fields.description⟩, required: true, style: paragraph, max_length: 100, default: Clique em **⟨reaction_roles.ui.buttons.pick_roles.label⟩** para pegar ou largar um cargo!}
       - {label: ⟨vocabulary.texts.footer⟩, required: false, style: short, max_length: 100, default: ''}
       - type: fileupload
-  message_content.texts+customize:message:
-    from: message_content.texts
+  menu_content.texts+customize:message:
+    from: menu_content.texts
     changes:
     - set modal.fields.0.default: ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
     - set modal.fields.1.default: ⟨reaction_roles.form.steps.menus.steps.menu.defaults.text⟩
-  screen:
+  pick_roles:
     ephemeral: false
     components:
     - type: container
@@ -535,44 +427,28 @@ screens:
       - {type: text, content: Escolha seus jogos!}
     - type: actionrow
       children:
-      - {type: button, label: Gamer, style: secondary, disabled: false}
-      - {type: button, label: Artista, style: secondary, disabled: false}
+      - {type: button, label: ⟨reaction_roles.ui.buttons.pick_roles.label⟩, style: secondary, disabled: false}
     components_v2: true
-  screen+continue:
-    from: screen
-    changes:
-    - set components.0.children.0.content: '## 🎨 Escolha sua cor'
-    - set components.0.children.1.content: Uma cor por membro!
-    - set components.1.children.0.label: Azul
-    - set components.1.children.1.label: Verde
-  screen.message:
-    ephemeral: true
-  screen.message+history:
-    ephemeral: true
-    components:
-    - {type: button, label: '|<', style: success, disabled: false}
-    - {type: button, label: <, style: primary, disabled: false}
-    - {type: button, label: '>', style: primary, disabled: false}
-    - {type: button, label: '>|', style: success, disabled: false}
-    components_v2: false
   changes.history:
     ephemeral: true
-    embed:
-      title: ⟨commands.records.changes.title⟩
-      description: '⟨commands.records.history.description: command_name=«⟨texts.groups.moderations⟩ ⟨reaction_roles.command.slash.subgroup⟩ ⟨reaction_roles.command.slash.name⟩»⟩'
-      fields:
-      - {name: 1. ⟨commands.records.history.lines.edited⟩, value: '<@555> · <t:1767263400:f>', inline: false}
-      - {name: 2. ⟨commands.records.history.lines.enabled⟩, value: '<@555> · <t:1767259800:f>', inline: false}
-      footer: • ⟨texts.page⟩ 1 / 1
-      color: 5216249
-      thumbnail: KEIKO_NERD.png
-      image: null
     components:
-    - {type: button, label: '|<', style: success, disabled: true}
-    - {type: button, label: <, style: primary, disabled: true}
-    - {type: button, label: '>', style: primary, disabled: true}
-    - {type: button, label: '>|', style: success, disabled: true}
-    components_v2: false
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.records.changes.title⟩'}
+        - {type: text, content: '⟨commands.records.history.description: feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - type: text
+        content: |-
+          **1. ⟨commands.records.history.lines.edited⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767263400:f>»; user=«<@555>»⟩
+      - type: text
+        content: |-
+          **2. ⟨commands.records.history.lines.enabled⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
   paused:
     ephemeral: true
     embed:
@@ -593,7 +469,7 @@ screens:
     embed:
       title: ⟨commands.responses.paused.title⟩
       description: |-
-        ⟨commands.responses.paused.description: command_name=«⟨texts.groups.moderations⟩ ⟨reaction_roles.command.slash.subgroup⟩ ⟨reaction_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+        ⟨commands.responses.paused.description: date=«<t:1767268800:f>»; feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
 
         -# ⟨vocabulary.fallbacks.footer⟩
       fields: []
@@ -605,24 +481,26 @@ screens:
     components_v2: false
   remove:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.remove.title⟩
-      description: '⟨commands.responses.remove.description: items=«- ⟨reaction_roles.form.steps.menus.title⟩ #2»⟩'
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
     components:
-    - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.remove.title⟩'}
+        - {type: text, content: '⟨commands.responses.remove.description: items=«- ⟨reaction_roles.form.steps.menus.title⟩ #2»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
   unpaused:
     ephemeral: true
     embed:
       title: ⟨commands.responses.unpaused.title⟩
       description: |-
-        ⟨commands.responses.unpaused.description: command_name=«⟨texts.groups.moderations⟩ ⟨reaction_roles.command.slash.subgroup⟩ ⟨reaction_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+        ⟨commands.responses.unpaused.description: date=«<t:1767268800:f>»; feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
 
         -# ⟨vocabulary.fallbacks.footer⟩
       fields: []
@@ -634,178 +512,872 @@ screens:
     components_v2: false
   form:
     ephemeral: true
-    embed:
-      title: ⟨reaction_roles.form.steps.form.title⟩
-      description: |-
-        ⟨reaction_roles.form.steps.form.description⟩
-
-        :pencil: **⟨texts.settings_heading⟩**
-
-        :flying_disc: **⟨vocabulary.texts.channel⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.fields.channel.description⟩
-        :flying_disc: **⟨vocabulary.texts.message_content⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.fields.title.description⟩
-        :flying_disc: **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.fields.mode.description⟩
-        :flying_disc: **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.fields.roles.description⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
     components:
-    - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-    - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
-    components_v2: false
-  form.review:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🏷️ ⟨texts.setup_frame.title: feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨reaction_roles.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-1-of-3.png
+      - type: media
+        media:
+        - reaction_roles.pt-br.gif
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«1»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.configure.label⟩, style: primary, disabled: false}
+    components_v2: true
+  form+start_command:
+    from: form
+    changes:
+    - set components.0.children.2.media.0: reaction_roles.en-us.gif
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«1»⟩'
+  channel:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⟨reaction_roles.form.steps.form.title⟩'}
-        - {type: text, content: '⟨vocabulary.fallbacks.review_description: command=«⟨texts.groups.moderations⟩ ⟨reaction_roles.command.slash.subgroup⟩ ⟨reaction_roles.command.slash.name⟩»⟩'}
-        - {type: thumbnail, media: KEIKO_BOLO.png}
-      - type: section
-        children:
-        - {type: text, content: '🏷️ **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«3»⟩'}
-        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
+        - {type: text, content: '## 🏷️ ⟨texts.setup_frame.title: feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨reaction_roles.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
       - type: text
         content: |-
-          ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-          📺 **⟨vocabulary.texts.channel⟩:** <#103>
-          💬 **⟨vocabulary.texts.message_content⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-          🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
-          🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&210>, <@&211>
+          📺 **⟨vocabulary.texts.channel⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
+      - type: text
+        content: |-
+          🧩 **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩**
+          > ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.select.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.select.label⟩, value: select, default: true}
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩, value: reactions, default: false}
+      - type: text
+        content: |-
+          🎭 **⟨vocabulary.texts.roles⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨reaction_roles.ui.texts.picker.placeholder⟩, min: 1, max: 10, disabled: false}
+      - type: text
+        content: |-
+          🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
+          > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩, value: several, default: true}
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩, value: one, default: false}
+      - type: text
+        content: |-
+          💬 **⟨vocabulary.texts.menu_content⟩**
+          > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+          > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.text⟩
+          > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+      - type: text
+        content: |-
+          💌 **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+          > ⟨reaction_roles.ui.announcement.message⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.badges.default⟩, value: default, default: true}
+          - {label: ⟨texts.badges.custom⟩, value: custom, default: false}
+          - {label: ⟨texts.badges.none⟩, value: none, default: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  channel+channel=cargos:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#103>
+  channel+continue:
+    from: channel
+    changes:
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+roles=Gamer,Artista:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#103>
+    - set components.0.children.4.content: |-
+        🧩 **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩**
+        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩
+    - set components.0.children.5.children.0.options.0.default: false
+    - set components.0.children.5.children.0.options.1.default: true
+    - set components.0.children.6.content: |-
+        🎭 **⟨vocabulary.texts.roles⟩**
+        > <@&210>, <@&211>
+    - add components.0.children.8:
+        type: text
+        content: |-
+          ✨ **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+          > 1️⃣ <@&210>
+          > 2️⃣ <@&211>
+    - add components.0.children.9:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.button.label⟩, style: secondary, disabled: false}
+    - set components.0.children.12.content: |-
+        💬 **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.default_overrides.0.defaults.text⟩
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+    - drop components.0.children.14: null
+    - drop components.0.children.14: null
+  channel+channel=cargos@member_picks_roles_on_their_select:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#103>
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+kind=reactions:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#103>
+    - set components.0.children.4.content: |-
+        🧩 **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩**
+        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩
+    - set components.0.children.5.children.0.options.0.default: false
+    - set components.0.children.5.children.0.options.1.default: true
+    - add components.0.children.8:
+        type: text
+        content: |-
+          ✨ **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+          > ⟨texts.empty_value⟩
+    - add components.0.children.9:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.button.label⟩, style: secondary, disabled: true}
+    - set components.0.children.12.content: |-
+        💬 **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.default_overrides.0.defaults.text⟩
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+    - drop components.0.children.14: null
+    - drop components.0.children.14: null
+  channel+roles=Gamer,Artista@setup_reactions_with_their_emojis:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#103>
+    - set components.0.children.4.content: |-
+        🧩 **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩**
+        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩
+    - set components.0.children.5.children.0.options.0.default: false
+    - set components.0.children.5.children.0.options.1.default: true
+    - set components.0.children.6.content: |-
+        🎭 **⟨vocabulary.texts.roles⟩**
+        > <@&210>, <@&211>
+    - add components.0.children.8:
+        type: text
+        content: |-
+          ✨ **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+          > 1️⃣ <@&210>
+          > 2️⃣ <@&211>
+    - add components.0.children.9:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.button.label⟩, style: secondary, disabled: false}
+    - set components.0.children.12.content: |-
+        💬 **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.default_overrides.0.defaults.text⟩
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+    - drop components.0.children.15: null
+    - drop components.0.children.15: null
+  channel+roles=Gamer,Artista@member_picks_roles_on_their_select:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#103>
+    - set components.0.children.6.content: |-
+        🎭 **⟨vocabulary.texts.roles⟩**
+        > <@&210>, <@&211>
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+roles=Gamer,Artista@member_picks_roles_on_their_select#2:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#103>
+    - set components.0.children.6.content: |-
+        🎭 **⟨vocabulary.texts.roles⟩**
+        > <@&210>, <@&211>
+  channel+mode=one:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🏷️ ⟨texts.setup_frame.title: feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨reaction_roles.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: text
+        content: |-
+          📺 **⟨vocabulary.texts.channel⟩**
+          > <#103>
+      - type: actionrow
+        children:
+        - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
+      - type: text
+        content: |-
+          🧩 **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩**
+          > ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.select.label⟩, value: select, default: false}
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩, value: reactions, default: true}
+      - type: text
+        content: |-
+          🎭 **⟨vocabulary.texts.roles⟩**
+          > <@&210>, <@&211>
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨reaction_roles.ui.texts.picker.placeholder⟩, min: 1, max: 10, disabled: false}
+      - type: text
+        content: |-
+          ✨ **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+          > 1️⃣ <@&210>
+          > 2️⃣ <@&211>
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.button.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
+          > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩, value: several, default: false}
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩, value: one, default: true}
+      - type: text
+        content: |-
+          💬 **⟨vocabulary.texts.menu_content⟩**
+          > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+          > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.default_overrides.0.defaults.text⟩
+          > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  channel+channel=general:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+roles=Gamer,Artista@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.6.content: |-
+        🎭 **⟨vocabulary.texts.roles⟩**
+        > <@&210>, <@&211>
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+channel=general@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+  channel+roles=Gamer,Artista@setup_happy#2:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.6.content: |-
+        🎭 **⟨vocabulary.texts.roles⟩**
+        > <@&210>, <@&211>
+  channel+channel=cores:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#104>
+  channel+back:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#104>
+    - set components.0.children.10.content: |-
+        💬 **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** 🎨 Escolha sua cor
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Uma cor por membro!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+  channel+mode=one@setup_only_one_with_its_own_message:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#104>
+    - set components.0.children.8.content: |-
+        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
+        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩
+    - set components.0.children.9.children.0.options.0.default: false
+    - set components.0.children.9.children.0.options.1.default: true
+    - set components.0.children.10.content: |-
+        💬 **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** 🎨 Escolha sua cor
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Uma cor por membro!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+  channel+roles=Azul,Verde:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#104>
+    - set components.0.children.6.content: |-
+        🎭 **⟨vocabulary.texts.roles⟩**
+        > <@&213>, <@&214>
+    - set components.0.children.8.content: |-
+        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
+        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩
+    - set components.0.children.9.children.0.options.0.default: false
+    - set components.0.children.9.children.0.options.1.default: true
+    - set components.0.children.10.content: |-
+        💬 **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** 🎨 Escolha sua cor
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Uma cor por membro!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+  channel+kind=reactions@setup_reactions_with_their_emojis:
+    from: channel+mode=one
+    changes:
+    - set components.0.children.6.content: |-
+        🎭 **⟨vocabulary.texts.roles⟩** ⟨texts.setup_frame.required_mark⟩
+        > ⟨texts.empty_value⟩
+    - set components.0.children.8.content: |-
+        ✨ **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+        > ⟨texts.empty_value⟩
+    - set components.0.children.9.children.0.disabled: true
+    - set components.0.children.10.content: |-
+        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
+        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+    - set components.0.children.11.children.0.options.0.default: true
+    - set components.0.children.11.children.0.options.1.default: false
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+modal_submit:
+    from: channel+mode=one
+    changes:
+    - set components.0.children.8.content: |-
+        ✨ **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+        > 🎮 <@&210>
+        > <:valorant:900000000000000001> <@&211>
+    - set components.0.children.10.content: |-
+        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
+        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+    - set components.0.children.11.children.0.options.0.default: true
+    - set components.0.children.11.children.0.options.1.default: false
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+modal_submit@setup_reactions_with_their_emojis:
+    from: channel+mode=one
+    changes:
+    - set components.0.children.8.content: |-
+        ✨ **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+        > 🎮 <@&210>
+        > <:valorant:900000000000000001> <@&211>
+    - set components.0.children.10.content: |-
+        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩**
+        > ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+    - set components.0.children.11.children.0.options.0.default: true
+    - set components.0.children.11.children.0.options.1.default: false
+  review:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨texts.setup_frame.review_title⟩'}
+        - {type: text, content: '⟨vocabulary.fallbacks.review_description: feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-3-of-3.png
+      - type: section
+        children:
+        - {type: text, content: '📋 **⟨reaction_roles.form.steps.menus.title⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«3»⟩'}
+        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+          **⟨vocabulary.texts.channel⟩:** <#103>
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.select.label⟩
+          **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+          **⟨vocabulary.texts.menu_content⟩**
+          > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+          > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.text⟩
+          > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+          **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+          > ⟨reaction_roles.ui.announcement.message⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«3»⟩'}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
     rendered:
       en-us:
-      - '## 🏷️ Reaction Roles'
-      - Here's a summary of your choices so far. All set for me to turn on the `/moderations roles reaction` command with the settings below? ✅
-      - 🏷️ **Menus:** 1 of 3 set up
+      - '## ✅ All set?'
+      - Here's a summary of your choices so far. All set for me to turn on the **Reaction Roles** feature with the settings below? 🐶
+      - 📋 **Menus:** 1 of 3
       - Add
       - |-
-        ### Menus #1
-        📺 **Channel:** <#103>
-        💬 **Message content:** 🏷️ Pick your roles
-        🔢 **Mode:** ✅ Several roles
-        🎭 **Roles:** <@&210>, <@&211>
+        ### Menu #1
+        **Channel:** <#103>
+        **Menu type:** Select menu
+        **Roles:** <@&210>, <@&211>
+        **Mode:** Several roles
+        **Menu content**
+        > **Title:** Pick your roles
+        > **Description:** Click **Choose my roles** to take or drop a role!
+        > **Menu side image:** Server picture
+        **Message to the member**
+        > Congrats, {user}! You got the {role} role! 🐶
       - Edit
-      - -# • Use the `/report` command to tell me a bug
+      - -# • Step 3 of 3 | Use the `/report` command to tell me a bug
       - Confirm
-      - Cancel
+      - Back
+  review+done:
+    from: review
+    changes:
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'
+    rendered:
       pt-br:
-      - '## 🏷️ Cargos por Reação'
-      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar o comando `/moderações cargos reação` com as configurações abaixo? ✅
-      - 🏷️ **Menus:** 1 de 3 configurados
+      - '## ✅ Tudo certo?'
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Cargos por Reação** com as configurações abaixo? 🐶
+      - 📋 **Menus:** 1 de 3
       - Adicionar
       - |-
-        ### Menus #1
-        📺 **Canal:** <#103>
-        💬 **Conteúdo da mensagem:** 🏷️ Escolha seus cargos
-        🔢 **Modo:** ✅ Vários cargos
-        🎭 **Cargos:** <@&210>, <@&211>
+        ### Menu #1
+        **Canal:** <#103>
+        **Tipo do menu:** Menu de seleção
+        **Cargos:** <@&210>, <@&211>
+        **Modo:** Vários cargos
+        **Conteúdo do menu**
+        > **Título:** Escolha seus cargos
+        > **Descrição:** Clique em **Escolher meus cargos** para pegar ou largar um cargo!
+        > **Imagem lateral do menu:** Foto do servidor
+        **Mensagem para o membro**
+        > Parabéns, {usuario}! Você recebeu o cargo {cargo}! 🐶
       - Editar
-      - -# • Use o comando `/reportar` para me contar um bug
+      - -# • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug
       - Confirmar
-      - Cancelar
-  form.review+done:
-    from: form.review
+      - Voltar
+  review+done@member_reacts_on_a_menu_of_only_one:
+    from: review
     changes:
-    - set components.0.children.2.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-        📺 **⟨vocabulary.texts.channel⟩:** <#100>
-        💬 **⟨vocabulary.texts.message_content⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&210>, <@&211>
-  form.review+done@setup_only_one_with_its_own_message:
-    from: form.review
+    - set components.0.children.3.content: |-
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#103>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩
+        **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+        > 1️⃣ <@&210>
+        > 2️⃣ <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.default_overrides.0.defaults.text⟩
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'
+  review+done@setup_happy:
+    from: review
     changes:
-    - set components.0.children.2.content: |-
-        ### ⟨reaction_roles.form.steps.menus.title⟩ #1
-        📺 **⟨vocabulary.texts.channel⟩:** <#104>
-        💬 **⟨vocabulary.texts.message_content⟩:** 🎨 Escolha sua cor
-        🔢 **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩
-        🎭 **⟨reaction_roles.form.steps.menus.steps.menu.sections.roles.label⟩:** <@&213>, <@&214>
+    - set components.0.children.3.content: |-
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#100>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.select.label⟩
+        **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.text⟩
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+        > ⟨reaction_roles.ui.announcement.message⟩
+  review+done@setup_happy#2:
+    from: review
+    changes:
+    - set components.0.children.3.content: |-
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#100>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.select.label⟩
+        **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.text⟩
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+        > ⟨reaction_roles.ui.announcement.message⟩
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'
+  review+done@setup_only_one_with_its_own_message:
+    from: review
+    changes:
+    - set components.0.children.3.content: |-
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#104>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.select.label⟩
+        **⟨vocabulary.texts.roles⟩:** <@&213>, <@&214>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.one.label⟩
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** 🎨 Escolha sua cor
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Uma cor por membro!
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.reply.label⟩**
+        > ⟨reaction_roles.ui.announcement.message⟩
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'
+  review+done@setup_reactions_with_their_emojis:
+    from: review
+    changes:
+    - set components.0.children.3.content: |-
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#103>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩
+        **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+        > 🎮 <@&210>
+        > <:valorant:900000000000000001> <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.default_overrides.0.defaults.text⟩
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+  review+done@setup_reactions_with_their_emojis#2:
+    from: review
+    changes:
+    - set components.0.children.3.content: |-
+        ### ⟨reaction_roles.form.steps.menus.steps.menu.title⟩ #1
+        **⟨vocabulary.texts.channel⟩:** <#103>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.kind.options.reactions.label⟩
+        **⟨vocabulary.texts.roles⟩:** <@&210>, <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩**
+        > 🎮 <@&210>
+        > <:valorant:900000000000000001> <@&211>
+        **⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.mode.options.several.label⟩
+        **⟨vocabulary.texts.menu_content⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.default_overrides.0.defaults.text⟩
+        > **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'
+  defaults:
+    ephemeral: false
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩'}
+        - {type: text, content: ⟨reaction_roles.form.steps.menus.steps.menu.defaults.text⟩}
+        - {type: thumbnail, media: fake.png}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨reaction_roles.ui.buttons.pick_roles.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  defaults+continue:
+    from: defaults
+    changes:
+    - set components.0.children.0.children.1.content: ⟨reaction_roles.form.steps.menus.steps.menu.default_overrides.0.defaults.text⟩
+    - add components.0.children.1:
+        type: text
+        content: |-
+          🎮 <@&210>
+          <:valorant:900000000000000001> <@&211>
+          -# ⟨reaction_roles.ui.texts.reactions⟩
+    - drop components.1: null
+  defaults+continue@member_reacts_on_a_menu_of_only_one:
+    ephemeral: false
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩'}
+        - {type: text, content: ⟨reaction_roles.form.steps.menus.steps.menu.default_overrides.0.defaults.text⟩}
+        - {type: text, content: -# ⟨reaction_roles.ui.texts.only_one⟩}
+        - {type: thumbnail, media: fake.png}
+      - type: text
+        content: |-
+          1️⃣ <@&210>
+          2️⃣ <@&211>
+          -# ⟨reaction_roles.ui.texts.reactions⟩
+    components_v2: true
   enabled:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.enabled.title⟩
-      description: |-
-        ⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨reaction_roles.command.slash.subgroup⟩ ⟨reaction_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
-  discard:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.discard.title⟩
-      description: ⟨commands.responses.discard.description⟩
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
     components:
-    - {type: button, label: ⟨buttons.keep.label⟩, style: secondary, disabled: false}
-    - {type: button, label: ⟨buttons.discard.label⟩, style: danger, disabled: false}
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨reaction_roles.command.slash.subgroup⟩ ⟨reaction_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.open_panel.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  open.picker:
+    ephemeral: true
+    content: ⟨reaction_roles.ui.texts.picker.open⟩
+    components:
+    - type: select
+      placeholder: ⟨reaction_roles.ui.texts.picker.placeholder⟩
+      min: 0
+      max: 2
+      disabled: false
+      options:
+      - {label: Gamer, value: '210', default: false}
+      - {label: Artista, value: '211', default: false}
     components_v2: false
+  announcement.picker:
+    ephemeral: true
+    content: |-
+      ⟨reaction_roles.ui.announcement.message: role=«<@&210>, <@&211>»; user=«<@555>»⟩
+      ⟨reaction_roles.ui.texts.reply.text: roles=«<@&210>, <@&211>»⟩
+    components:
+    - type: select
+      placeholder: ⟨reaction_roles.ui.texts.picker.placeholder⟩
+      min: 0
+      max: 2
+      disabled: false
+      options:
+      - {label: Gamer, value: '210', default: true}
+      - {label: Artista, value: '211', default: true}
+    components_v2: false
+  reply.picker:
+    ephemeral: true
+    content: '⟨reaction_roles.ui.texts.reply.text: roles=«<@&211>»⟩'
+    components:
+    - type: select
+      placeholder: ⟨reaction_roles.ui.texts.picker.placeholder⟩
+      min: 0
+      max: 2
+      disabled: false
+      options:
+      - {label: Gamer, value: '210', default: false}
+      - {label: Artista, value: '211', default: true}
+    components_v2: false
+  screen:
+    target: 🎮
+  screen+continue:
+    target: <:valorant:900000000000000001>
+  screen+continue@member_reacts_on_a_menu_of_only_one:
+    target: 1️⃣
+  screen+continue@member_reacts_on_a_menu_of_only_one#2:
+    target: 2️⃣
+  screen+react: {target: 1️⃣, values: '555'}
+  sections:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🏷️ ⟨texts.setup_frame.title: feature=«⟨reaction_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨reaction_roles.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - {type: text, content: '## Conteúdo do menu 💬'}
+      - type: text
+        content: |-
+          🔤 **⟨reaction_roles.form.steps.menus.steps.menu.sections.message.label⟩**
+          > **⟨vocabulary.texts.title⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.title⟩
+          > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** ⟨reaction_roles.form.steps.menus.steps.menu.defaults.text⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          🖼️ **⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.label⟩**
+          > ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.server.label⟩, value: server, default: true}
+          - {label: ⟨reaction_roles.form.steps.menus.steps.menu.sections.picture.options.custom.label⟩, value: custom, default: false}
+          - {label: ⟨texts.badges.none⟩, value: none, default: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  sections+modal_submit:
+    from: sections
+    changes:
+    - set components.0.children.3.content: |-
+        🔤 **⟨reaction_roles.form.steps.menus.steps.menu.sections.message.label⟩**
+        > **⟨vocabulary.texts.title⟩:** 🎨 Escolha sua cor
+        > **⟨notifications_youtube_video.ui.announcement.fields.description⟩:** Uma cor por membro!
+  only_one.pick_roles:
+    ephemeral: false
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎨 Escolha sua cor'}
+        - {type: text, content: Uma cor por membro!}
+        - {type: text, content: -# ⟨reaction_roles.ui.texts.only_one⟩}
+        - {type: thumbnail, media: fake.png}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨reaction_roles.ui.buttons.pick_roles.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  emojis.note:
+    modal:
+      title: ✨ ⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.label⟩
+      fields:
+      - {type: textdisplay, content: '⟨reaction_roles.form.steps.menus.steps.menu.sections.emojis.modal.note: server_emoji=«:valorant:»⟩'}
+      - {label: 1️⃣ Emoji for the role @Gamer, required: false, style: short, max_length: 64, default: 1️⃣}
+      - {label: 2️⃣ Emoji for the role @Artista, required: false, style: short, max_length: 64, default: 2️⃣}
+  emojis.note+customize:emojis:
+    from: emojis.note
+    changes:
+    - set modal.fields.1.default: 🎮
+    - set modal.fields.2.default: ':nada:'
+  emojis.note+customize:emojis@setup_reactions_with_their_emojis:
+    from: emojis.note
+    changes:
+    - set modal.fields.1.label: 1️⃣ Emoji do cargo @Gamer
+    - set modal.fields.2.label: 2️⃣ Emoji do cargo @Artista
+  emojis.note+customize:emojis@setup_reactions_with_their_emojis#2:
+    from: emojis.note
+    changes:
+    - set modal.fields.1.label: 1️⃣ Emoji do cargo @Gamer
+    - set modal.fields.1.default: 🎮
+    - set modal.fields.2.label: 2️⃣ Emoji do cargo @Artista
+    - set modal.fields.2.default: ':nada:'
+  emoji_not_found:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⚠️ ⟨reaction_roles.ui.errors.emoji_not_found.title⟩'}
+      - {type: text, content: '⟨reaction_roles.ui.errors.emoji_not_found.message: picked=«<@&211>»; typed=«:nada:»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
 flows:
   manager_add_item.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form.panel+start_command
   - click add:
-    - send M2 menu+add
+    - send M2 menu.editing
     - delete M1
   - select channel ["cargos"]:
-    - edit M2 menu+channel=cargos@manager_add_item
+    - edit M2 menu.editing+channel=cargos
   - select roles ["Leitor"]:
-    - edit M2 menu+roles=Leitor
+    - edit M2 menu.editing+roles=Leitor
   - click done:
-    - channel_send M3 defaults+done
+    - channel_send M3 defaults.pick_roles
     - edit M2 form.panel+done
   manager_disable.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form.panel
   - click disable:
-    - send M2 delete
-    - delete M1
+    - edit M1 delete
   - click delete_all:
-    - send M3 disabled
-    - delete M2
+    - edit M1 disabled
   manager_edit_one_step.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form.panel+start_command@manager_edit_one_step
   - click section:menus$0:
-    - send M2 menu+section:menus$0
+    - send M2 menu.editing+section:menus$0
     - delete M1
+  - click customize:content:
+    - edit M2 menu.editing+customize:content
   - click customize:message:
-    - modal message_content.texts
-  - 'modal_submit {"Título": "🎮 Jogos", "Texto": "Escolha seus jogos!", "Rodapé": ""}':
-    - edit M2 menu+modal_submit
+    - modal menu_content.texts
+  - 'modal_submit {"Título": "🎮 Jogos", "Descrição": "Escolha seus jogos!", "Rodapé": ""}':
+    - edit M2 menu.editing+modal_submit
+  - click back:
+    - edit M2 menu.editing+back
   - click done:
-    - channel_send M3 screen
+    - channel_send M3 pick_roles
     - edit M2 form.panel+done@manager_edit_one_step
   manager_history.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form.panel
   - click history:
-    - send M2 screen.message+history
-    - edit M2 changes.history
+    - send M2 changes.history
   manager_pause.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form.panel
@@ -816,150 +1388,206 @@ flows:
   - start_command reaction_roles "pt-br":
     - send M1 form.panel
   - click remove_this:menus$1:
-    - send M2 remove
-    - delete M1
+    - edit M1 remove
   - click remove_items:
-    - send M3 form.panel+remove_items
-    - delete M2
+    - edit M1 form.panel+remove_items
   manager_unpause.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form.panel+pause
   - click unpause:
     - edit M1 form.panel
     - send M2 unpaused (delete_after 5)
+  member_picks_roles_on_their_select.en-us:
+  - start_command reaction_roles "en-us":
+    - send M1 form+start_command
+  - click continue:
+    - edit M1 channel+continue
+  - select channel ["cargos"]:
+    - edit M1 channel+channel=cargos@member_picks_roles_on_their_select
+  - select roles ["Gamer", "Artista"]:
+    - edit M1 channel+roles=Gamer,Artista@member_picks_roles_on_their_select
+  - click done:
+    - edit M1 review
+  - click continue:
+    - channel_send M2 defaults
+    - edit M1 enabled
+  - click_after_restart Choose my roles:
+    - send M3 open.picker
+  - select Choose roles ["210", "211"]:
+    - edit M3 announcement.picker
+  - select Choose roles ["211"]:
+    - edit M3 reply.picker
+  member_picks_roles_on_their_select.pt-br:
+  - start_command reaction_roles "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 channel
+  - select channel ["cargos"]:
+    - edit M1 channel+channel=cargos
+  - select roles ["Gamer", "Artista"]:
+    - edit M1 channel+roles=Gamer,Artista@member_picks_roles_on_their_select#2
+  - click done:
+    - edit M1 review+done
+  - click continue:
+    - channel_send M2 defaults
+    - edit M1 enabled
+  - click_after_restart Escolher meus cargos:
+    - send M3 open.picker
+  - select Escolher cargos ["210", "211"]:
+    - edit M3 announcement.picker
+  - select Escolher cargos ["211"]:
+    - edit M3 reply.picker
+  member_reacts_on_a_menu_of_only_one.pt-br:
+  - start_command reaction_roles "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 channel
+  - select channel ["cargos"]:
+    - edit M1 channel+channel=cargos
+  - select kind ["reactions"]:
+    - edit M1 channel+kind=reactions
+  - select roles ["Gamer", "Artista"]:
+    - edit M1 channel+roles=Gamer,Artista
+  - select mode ["one"]:
+    - edit M1 channel+mode=one
+  - click done:
+    - edit M1 review+done@member_reacts_on_a_menu_of_only_one
+  - click continue:
+    - channel_send M2 defaults+continue@member_reacts_on_a_menu_of_only_one
+    - reaction_add M2 screen+continue@member_reacts_on_a_menu_of_only_one
+    - reaction_add M2 screen+continue@member_reacts_on_a_menu_of_only_one#2
+    - edit M1 enabled
+  - react 1️⃣
+  - react 2️⃣:
+    - reaction_remove M2 screen+react
+  - unreact 2️⃣
   member_refused_while_paused.en-us:
   - click_custom_id:
-    - defer screen.message (thinking true)
     - send M1 paused
   member_refused_while_paused.pt-br:
   - click_custom_id:
-    - defer screen.message (thinking true)
     - send M1 paused
-  member_takes_and_drops_roles.en-us:
-  - start_command reaction_roles "en-us":
-    - send M1 form
-  - click continue:
-    - send M2 menu
-    - delete M1
-  - select channel ["cargos"]:
-    - edit M2 menu+channel=cargos
-  - select roles ["Gamer", "Artista"]:
-    - edit M2 menu+roles=Gamer,Artista
-  - click done:
-    - edit M2 form.review
-  - click continue:
-    - channel_send M3 defaults
-    - send M4 enabled
-    - delete M2
-    - send M5 form.panel+continue
-  - click_after_restart Gamer:
-    - defer screen.message (thinking true)
-    - send M6 defaults+click_after_restart
-  - click_after_restart Artista:
-    - edit M6 defaults+click_after_restart@member_takes_and_drops_roles
-  - click_after_restart Gamer:
-    - edit M6 defaults+click_after_restart@member_takes_and_drops_roles#2
-  member_takes_and_drops_roles.pt-br:
+  setup_abandoned.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form
   - click continue:
-    - send M2 menu
-    - delete M1
+    - edit M1 channel
   - select channel ["cargos"]:
-    - edit M2 menu+channel=cargos
-  - select roles ["Gamer", "Artista"]:
-    - edit M2 menu+roles=Gamer,Artista
-  - click done:
-    - edit M2 form.review
-  - click continue:
-    - channel_send M3 defaults
-    - send M4 enabled
-    - delete M2
-    - send M5 form.panel+continue
-  - click_after_restart Gamer:
-    - defer screen.message (thinking true)
-    - send M6 defaults+click_after_restart
-  - click_after_restart Artista:
-    - edit M6 defaults+click_after_restart@member_takes_and_drops_roles
-  - click_after_restart Gamer:
-    - edit M6 defaults+click_after_restart@member_takes_and_drops_roles#2
-  setup_cancel_discard.pt-br:
+    - edit M1 channel+channel=cargos
+  - dismiss
+  - expire
+  setup_back_to_intro.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form
   - click continue:
-    - send M2 menu
-    - delete M1
+    - edit M1 channel
   - select channel ["cargos"]:
-    - edit M2 menu+channel=cargos
-  - click cancel:
-    - send M3 discard
-  - click Descartar tudo:
-    - edit M2 menu+Descartar_tudo
-    - delete M3
-  setup_cancel_keep.pt-br:
-  - start_command reaction_roles "pt-br":
-    - send M1 form
-  - click continue:
-    - send M2 menu
-    - delete M1
-  - select channel ["cargos"]:
-    - edit M2 menu+channel=cargos
-  - click cancel:
-    - send M3 discard
-  - click Continuar configurando:
-    - delete M3
+    - edit M1 channel+channel=cargos
+  - click back:
+    - edit M1 form
+  - click configure:
+    - edit M1 channel
   setup_happy.en-us:
   - start_command reaction_roles "en-us":
-    - send M1 form
+    - send M1 form+start_command
   - click continue:
-    - send M2 menu
-    - delete M1
+    - edit M1 channel+continue
   - select channel ["general"]:
-    - edit M2 menu+channel=general
+    - edit M1 channel+channel=general
   - select roles ["Gamer", "Artista"]:
-    - edit M2 menu+roles=Gamer,Artista@setup_happy
+    - edit M1 channel+roles=Gamer,Artista@setup_happy
   - click done:
-    - edit M2 form.review+done
+    - edit M1 review+done@setup_happy
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.panel+continue@setup_happy
+    - edit M1 enabled
   setup_happy.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form
   - click continue:
-    - send M2 menu
-    - delete M1
+    - edit M1 channel
   - select channel ["general"]:
-    - edit M2 menu+channel=general
+    - edit M1 channel+channel=general@setup_happy
   - select roles ["Gamer", "Artista"]:
-    - edit M2 menu+roles=Gamer,Artista@setup_happy
+    - edit M1 channel+roles=Gamer,Artista@setup_happy#2
   - click done:
-    - edit M2 form.review+done
+    - edit M1 review+done@setup_happy#2
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.panel+continue@setup_happy
+    - edit M1 enabled
   setup_only_one_with_its_own_message.pt-br:
   - start_command reaction_roles "pt-br":
     - send M1 form
   - click continue:
-    - send M2 menu
-    - delete M1
+    - edit M1 channel
   - select channel ["cores"]:
-    - edit M2 menu+channel=cores
+    - edit M1 channel+channel=cores
+  - click customize:content:
+    - edit M1 sections
   - click customize:message:
-    - modal message_content.texts+customize:message
-  - 'modal_submit {"Título": "🎨 Escolha sua cor", "Texto": "Uma cor por membro!", "Rodapé": ""}':
-    - edit M2 menu+modal_submit@setup_only_one_with_its_own_message
+    - modal menu_content.texts+customize:message
+  - 'modal_submit {"Título": "🎨 Escolha sua cor", "Descrição": "Uma cor por membro!", "Rodapé": ""}':
+    - edit M1 sections+modal_submit
+  - click back:
+    - edit M1 channel+back
   - select mode ["one"]:
-    - edit M2 menu+mode=one
+    - edit M1 channel+mode=one@setup_only_one_with_its_own_message
   - select roles ["Azul", "Verde"]:
-    - edit M2 menu+roles=Azul,Verde
+    - edit M1 channel+roles=Azul,Verde
   - click done:
-    - edit M2 form.review+done@setup_only_one_with_its_own_message
+    - edit M1 review+done@setup_only_one_with_its_own_message
   - click continue:
-    - channel_send M3 screen+continue
-    - send M4 enabled
-    - delete M2
-    - send M5 form.panel+continue@setup_only_one_with_its_own_message
+    - channel_send M2 only_one.pick_roles
+    - edit M1 enabled
+  setup_reactions_with_their_emojis.en-us:
+  - start_command reaction_roles "en-us":
+    - send M1 form+start_command
+  - click continue:
+    - edit M1 channel+continue
+  - select channel ["cargos"]:
+    - edit M1 channel+channel=cargos@member_picks_roles_on_their_select
+  - select kind ["reactions"]:
+    - edit M1 channel+kind=reactions@setup_reactions_with_their_emojis
+  - select roles ["Gamer", "Artista"]:
+    - edit M1 channel+roles=Gamer,Artista@setup_reactions_with_their_emojis
+  - click customize:emojis:
+    - modal emojis.note
+  - 'modal_submit {"@Gamer": "🎮", "@Artista": ":nada:"}':
+    - edit M1 channel+roles=Gamer,Artista@setup_reactions_with_their_emojis
+    - send M2 emoji_not_found (delete_after 10)
+  - click customize:emojis:
+    - modal emojis.note+customize:emojis
+  - 'modal_submit {"@Gamer": "🎮", "@Artista": "valorant"}':
+    - edit M1 channel+modal_submit
+  - click done:
+    - edit M1 review+done@setup_reactions_with_their_emojis
+  - click continue:
+    - channel_send M3 defaults+continue
+    - reaction_add M3 screen
+    - reaction_add M3 screen+continue
+    - edit M1 enabled
+  setup_reactions_with_their_emojis.pt-br:
+  - start_command reaction_roles "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 channel
+  - select channel ["cargos"]:
+    - edit M1 channel+channel=cargos
+  - select kind ["reactions"]:
+    - edit M1 channel+kind=reactions
+  - select roles ["Gamer", "Artista"]:
+    - edit M1 channel+roles=Gamer,Artista
+  - click customize:emojis:
+    - modal emojis.note+customize:emojis@setup_reactions_with_their_emojis
+  - 'modal_submit {"@Gamer": "🎮", "@Artista": ":nada:"}':
+    - edit M1 channel+roles=Gamer,Artista
+    - send M2 emoji_not_found (delete_after 10)
+  - click customize:emojis:
+    - modal emojis.note+customize:emojis@setup_reactions_with_their_emojis#2
+  - 'modal_submit {"@Gamer": "🎮", "@Artista": "valorant"}':
+    - edit M1 channel+modal_submit@setup_reactions_with_their_emojis
+  - click done:
+    - edit M1 review+done@setup_reactions_with_their_emojis#2
+  - click continue:
+    - channel_send M3 defaults+continue
+    - reaction_add M3 screen
+    - reaction_add M3 screen+continue
+    - edit M1 enabled

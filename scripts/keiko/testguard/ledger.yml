@@ -711,14 +711,16 @@ entries:
     said whether it was the type, the size or the pixels.
 - id: pb-094
   test: tests/behavioral/regressions/test_welcome.py::test_a_banner_drawn_before_the_title_is_written_reads_the_welcome_copy
-  guarantee: a banner drawn without the admin's title paints `ui.texts.banner_title` of the
-    welcome copy, in the admin's language, as the copy words it.
+  guarantee: a banner drawn without the admin's title paints Keiko's default title, `ui.announcement.defaults.title`
+    of the welcome copy (the title the card shows, D268), in the admin's language, as the
+    copy words it.
   broke: the design gallery an admin sees before writing a title drew "WELCOME", a word written
     in `app/commands/welcome/service.py`, so no copy file held it and no locale could word
     it.
 - id: pb-095
-  test: tests/behavioral/scenarios/test_card_flow.py::test_the_birthday_panel_lists_the_next_birthdays_as_bullets
-  guarantee: the birthday panel lists the next birthdays as bullets
+  test: tests/behavioral/scenarios/test_card_flow.py::test_the_birthday_panel_quotes_the_next_birthdays_under_their_title
+  guarantee: the birthday panel lists the next birthdays one per line, quoted under their
+    title
   broke: 'the counts block read "Próximos aniversários: 1. <@555>: 12 de maio" and "2. <@777>:
     12 de junho" on a bare next line, a numbered text glued to its label, while every other
     list of the panel is bullets under its title (P4). The next birthdays are a list of values,
@@ -737,18 +739,19 @@ entries:
     the welcome and the default roles never answered; and its golden paths shared the server
     settings memo, so `welcome_mess…
 - id: pb-098
-  test: tests/forms/actions/test_intro.py::test_the_intro_lists_every_field_of_the_cards_it_reads
-  guarantee: the intro lists every field of the cards it reads
+  test: tests/forms/actions/test_intro.py::test_the_intro_draws_no_settings_list_and_one_blue_configure
+  guarantee: the intro draws no settings list to leave a field out of, only the command's
+    title and what it does
   broke: welcome, Twitch and YouTube showed an empty settings list after their steps became
     one card, because a card field is only listed when it declares a description.
 - id: pb-099
-  test: tests/forms/actions/test_intro.py::test_the_intro_gives_each_setting_one_line
-  guarantee: the intro gives each setting one line
+  test: tests/forms/actions/test_intro.py::test_the_intro_draws_no_settings_list_and_one_blue_configure
+  guarantee: the intro draws no step description, only the command's title and what it does
   broke: default roles listed its whole step description, numbered lines included, under one
     setting of the first screen, because the intro read every non-card step's full description.
 - id: pb-100
-  test: tests/forms/actions/test_intro.py::test_a_setting_titled_as_a_question_takes_no_colon_after_it
-  guarantee: a setting titled as a question takes no colon after it
+  test: tests/forms/actions/test_intro.py::test_the_intro_draws_no_settings_list_and_one_blue_configure
+  guarantee: the intro titles no setting, so no question is followed by a colon
   broke: 'default roles'' intro read "Dar os cargos para quem já está no servidor?: Se você
     quiser…", the question mark followed by the colon every setting got; the review''s lines
     already drop it (`labelled`).'
@@ -967,8 +970,8 @@ entries:
     (review K1, item 8). It now asks in place, with Remover and Voltar, and Voltar goes back
     to the member.
 - id: pb-139
-  test: tests/forms/form/test_manager.py::test_an_add_button_on_the_review_always_carries_the_plus
-  guarantee: an add button on the review always carries the plus
+  test: tests/forms/form/test_manager.py::test_an_add_button_on_the_review_never_wears_the_edit_pencil
+  guarantee: an add button on the review never wears the edit pencil
   broke: 'the block links review drew the popular websites'' "Adicionar" with ✏️ while the
     custom links beside it drew "➕ Adicionar": the emoji came from the value being a list,
     so nothing chosen yet (or one site) read as an edit. An Add label carries ➕ whatever the
@@ -1084,8 +1087,8 @@ entries:
     a line of its own.'
 - id: pb-158
   test: tests/test_notifications_twitch.py::test_a_live_without_a_category_announces_no_category_field
-  guarantee: such a live is announced with the streamer field alone, and a live with a category
-    keeps both fields.
+  guarantee: such a live is announced with no field (the streamer is named above the title),
+    and a live with a category keeps its category field.
   broke: a live Twitch sent with no category (`game_name` missing, or empty) was announced
     with a "Game" / "Categoria" field reading "None", since the notice wrote its fields by
     hand and added every one whatever its value.
@@ -1332,9 +1335,9 @@ entries:
     the role of a rung whose days the admin raised past theirs kept it beside the new one,
     two ladder roles.
 - id: pb-194
-  test: tests/test_reaction_roles.py::test_quick_clicks_on_a_menu_each_see_what_the_one_before_did
-  guarantee: each click reads the member's roles again once the click before it ended, so
-    the roles the menu leaves are those of the clicks in order.
+  test: tests/test_reaction_roles.py::test_quick_changes_on_a_menu_each_see_what_the_one_before_did
+  guarantee: each change reads the member's roles again once the change before it ended,
+    so the roles the menu leaves are those of the changes in order.
   broke: 'a click read the member''s roles from the copy its own payload carried, so a second
     click sent before the first one''s change landed read the roles as they were before it:
     two quick clicks on an "only one" menu gave both roles, and a double click on a role gave
@@ -1342,8 +1345,8 @@ entries:
 - id: pb-195
   test: tests/behavioral/contracts/test_components_v2_limits.py::test_the_time_roles_question_with_every_role_full_fits_its_card
   guarantee: the question is a card within Discord's forty components and 4000 characters,
-    naming three roles of five members at most and how many more, with See all below it,
-    which opens the rest, each page within a field.
+    naming three roles of five members at most and how many more, with See all below it, which
+    opens the rest, each page within a field.
   broke: the question wrote up to ten lines and "and N more" for each of five time roles,
     with no regard to the embed, so five roles of eleven members who joined years ago passed
     Discord's 4096 characters (4398 in en-us); Discord refused the question after the save,
@@ -1357,8 +1360,526 @@ entries:
     under its ⚠️ title and no longer told the admin how to fix a role above Keiko's.
 - id: pb-197
   test: tests/test_reaction_roles.py::test_a_menu_whose_image_link_expired_shows_it_from_a_fresh_link
-  guarantee: a menu posted again and a member's own copy show the picture from a link that
-    has not expired.
+  guarantee: a menu posted again shows the picture from a link that has not expired (a click
+    sends no copy of the menu since step 52 round 5).
   broke: the menu kept the signed link of its picture in the dump channel and drew it as saved
     on every repost and every member's private copy, so once Discord's signature ran out (its
     `ex=` time, a day later) the menu showed a broken picture.
+- id: pb-198
+  test: tests/forms/discord/test_discord_adapter.py::test_a_panel_whose_headings_edit_one_part_draws_and_each_edit_opens_it
+  guarantee: a message never repeats a custom id, and every copy of a button still opens what
+    it says.
+  broke: 'the XP setup never reached its review and the panel never drew, Discord refusing
+    both with 50035 "Component custom id cannot be duplicated": three headings that each open
+    the same card drew three Edit buttons of one action, and the adapter gave all three the
+    same custom id.'
+- id: pb-199
+  test: tests/forms/discord/test_discord_adapter.py::test_a_click_after_expiry_finalizes_the_message_again
+  guarantee: a click on a card whose form expired leaves only Abrir de novo on it.
+  broke: a setup card that expired after Discord's token for it had died kept its buttons,
+    and the next click closed it with an embed, which Discord refuses on a Components V2 message
+    (50035), so the card never showed it had expired.
+- id: pb-200
+  test: tests/behavioral/test_harness.py::test_editing_a_message_the_admin_dismissed_answers_unknown_message
+  guarantee: 'The bot is never told of a dismiss: its next edit gets Discord''s 404, not a
+    harness error, since editing it is no mistake of the bot.'
+  broke: the fake followup answered an edit of a dismissed message with a HarnessProtocolError,
+    so a setup the admin closed and walked away from crashed at its expiry in a test, where
+    Discord answers 10008 Unknown Message and the adapter logs it and moves on.
+- id: pb-201
+  test: tests/forms/form/test_card_pages.py::test_the_compiler_counts_together_only_the_sections_that_show_together
+  guarantee: each page of a setup and the edit of a saved feature are counted under each combination
+    of the values the sections' rules read, and sections shown together beyond Discord's limit
+    are still refused.
+  broke: 'the 40-component estimate summed every section of a card, so Bloqueio de Links''
+    blocked links (Bloquear alguns) and its exceptions screen (Bloquear todos), which never
+    show together, counted 44 and the card was refused. Shared: `card_components` in `form_yaml.py`,
+    the compiler''s limit check of ever…'
+- id: pb-202
+  test: tests/behavioral/contracts/test_components_v2_limits.py::test_no_screen_of_any_recorded_path_draws_an_empty_text
+  guarantee: no message any recorded path draws, in any of its locales, holds a text display
+    without a word in it.
+  broke: 'Bloqueio de Links'' panel in "Bloquear alguns" drew a section whose text was empty
+    beside its Editar, where "### Links bloqueados" stood: the group''s heading repeated its
+    only row, so the summary dropped it and drew nothing in its place, and Discord refuses
+    a text display with no content.'
+- id: pb-203
+  test: tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_framed_screen_the_panel_opens_has_its_subtitle_and_the_report_line
+  guarantee: every screen a panel opens inside the setup frame closes with the report line,
+    and a `## ` heading under its frame writes its emoji after its text (since step 52 round
+    2 a card draws a subtitle only when its step declares one).
+  broke: the design gallery of Mensagens de Boas-Vindas, opened from the panel's Editar, drew
+    the frame with no subtitle and closed on its own scroll hint instead of the report line,
+    since the gallery was the one screen a section opens that was not built as that section's
+    screen.
+- id: pb-204
+  test: tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_draws_an_emoji_shortcode
+  guarantee: no text of a setup screen, of the panel or of a screen it opens holds a `:shortcode:`.
+  broke: 'the notices'' lists led their title with `:busts_in_silhouette:`, which a bot''s
+    message shows as typed, so the review and the panel read ":busts_in_silhouette: **Notificações:**"
+    on Discord (Twitch, YouTube, YouTube lives and Kick).'
+- id: pb-205
+  test: tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_card_draws_two_dividers_in_a_row
+  guarantee: a card never draws two dividers in a row.
+  broke: once the review drew no subtitle (step 52 round 2), the frame's divider and the divider
+    over its first block sat one under the other, on every review.
+- id: pb-206
+  test: tests/behavioral/contracts/test_server_timezone.py::test_the_birthday_card_shows_the_servers_zone
+  guarantee: the panel names the server's zone by the card's own option.
+  broke: the birthday panel's Configurações screen read the server's zone as its IANA name,
+    "America/Sao_Paulo", where the card that set it reads "🇧🇷 Brasil (UTC-3)".
+- id: pb-207
+  test: tests/forms/form/test_panel_cards.py::test_a_paused_panel_draws_the_same_blocks_as_a_running_one
+  guarantee: pausing changes the panel's title and its button, never its blocks.
+  broke: a card that leaves its title to the intro (welcome's and auto roles' since step 52
+    round 2) was headed "### <command title>" on the paused panel only, since the panel compared
+    the card's title to its own with " (Pausado)" after it.
+- id: pb-208
+  test: tests/behavioral/regressions/test_card.py::test_a_notice_keeps_the_variables_of_every_message_it_saves
+  guarantee: Keiko's message is saved as its template, like a message the admin types, and
+    the step, the Mensagens screen, the review and the panel show every message with its variables;
+    a streamer changed later leaves the messages alone.
+  broke: Personalizado started from Keiko's message with the streamer and the link written
+    in while a message the admin typed kept `{streamer}`, so every screen showed the messages
+    in two forms and the saved text held a name instead of the variable (step 52 round 3).
+- id: pb-209
+  test: tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_draws_an_emoji_twice
+  guarantee: no setup screen, panel or screen a panel opens draws the same emoji twice outside
+    its values and the previews of a message the server will post, a button repeated with
+    its label counted once.
+  broke: the panel of Bloqueio de Links drew the magnifier three times (an operation's name,
+    its button and the closing note's heading), auto roles' operation drew 🔄 on its name and
+    its button, the StreamElements streamer wore the command's 🎮, and a list's heading the
+    command's own emoji.
+- id: pb-210
+  test: tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_line_under_an_emoji_heading_wears_an_emoji
+  guarantee: a block whose heading carries an emoji draws the labels under it with none, so
+    each block wears one emoji, on its heading.
+  broke: Bloqueio de Links' Exceções, headed by its 🛡️, quoted its four settings each led
+    by an emoji of its own (#️⃣ 🏷️ 🔗 📌) on the optionals page, and its channels and roles
+    screen did the same under its 🔓.
+- id: pb-211
+  test: tests/behavioral/regressions/test_stream_elements.py::test_the_review_and_the_panel_name_the_loaded_commands_alike
+  guarantee: the review and the panel give the streamer's commands one name.
+  broke: the review counted the streamer's commands as "Comandos ativos" and the panel headed
+    the same count "Comandos carregados".
+- id: pb-212
+  test: tests/behavioral/scenarios/test_roles_flow.py::test_the_question_leaves_out_the_bots_when_they_get_no_role
+  guarantee: while the bots get no role, the question tells only what the members get.
+  broke: 'a setup that gave the bots no role asked "Dar os cargos para quem já está no servidor
+    hoje?" with an empty bots block under the members'' one ("Quantidade: 1", "Cargos a serem
+    atribuídos: Em branco").'
+- id: pb-213
+  test: tests/behavioral/scenarios/test_welcome_flow.py::test_each_welcome_text_opens_a_modal_titled_for_it_that_says_what_it_fills
+  guarantee: the title, a message and the footer each open a modal titled for what it edits,
+    the title types one line, and each field's line under its label says which variables it
+    fills and what each one is.
+  broke: the title's and the footer's modals were both titled "Mensagem de Boas-Vindas" like
+    a message's, the title typed in a paragraph box, the title and the footer said nothing
+    of the variables a member's welcome fills, and a message's line named {server} and {member_count}
+    with no meaning. Shared behavi…
+- id: pb-214
+  test: tests/forms/features/test_features.py::test_a_found_member_reads_its_message_as_the_card_draws_it
+  guarantee: the found member's message reads as the card draws it, its name, whose it is
+    under it, then its title in bold and its text, quoted, and the settings card, the member's
+    card and this screen give it one name.
+  broke: the screen a search opens listed the member's birthday message as two random messages,
+    its title and its text as bullets in a code block under "Mensagens de parabéns (padrão
+    do Keiko):", a third name for what the settings card calls "Mensagem padrão dos membros"
+    and the member's card "Mensagem".
+- id: pb-215
+  test: tests/forms/form/test_manager.py::test_a_part_edit_picker_opens_on_the_saved_value
+  guarantee: a select a part edit opens shows the saved value as its current choice.
+  broke: 'the welcome panel''s Editar beside the channel opened a channel select on its placeholder,
+    "Selecione um canal...", although #welcome was saved, while the card draws its select
+    on the saved channel.'
+- id: pb-216
+  test: tests/forms/form/test_panel_cards.py::test_every_card_reads_on_the_panel_in_the_order_it_draws_its_settings
+  guarantee: every card's settings, the top-level cards' and each list item's, read on the
+    review and the panel in the order the card draws its sections, whatever order they were
+    declared or saved in.
+  broke: a reaction roles menu read Canal, Cargos, Modo and Conteúdo da mensagem on its card,
+    and Canal, Conteúdo, Modo and Cargos on the review and the panel, which listed an item's
+    entries in the order its `fields` happened to be written.
+- id: pb-217
+  test: tests/forms/form/test_panel_cards.py::test_rows_a_feature_builds_read_in_the_order_its_card_draws_them
+  guarantee: the panel lists a feature's rows in the order the card draws their keys, whatever
+    order the feature built them in.
+  broke: the birthdays' Configurações screen listed the rows its feature builds as the feature
+    wrote them, Canal, Mencionar, Fuso horário, Horário, while the card draws Canal, Fuso
+    horário, Horário, Mencionar.
+- id: pb-218
+  test: tests/forms/form/test_panel_cards.py::test_a_typed_setting_has_one_name_on_its_step_its_review_and_its_panel
+  guarantee: a typed setting is called the same on its step, its review and its panel.
+  broke: 'the StreamElements streamer read "Username do streamer" on its step and its edit,
+    and "Streamer" on the review and the panel. Shared behaviour: a text step''s item label,
+    its `label` when written and its `title` otherwise (`text.py`), beside the summaries''
+    row, which reads its `title`.'
+- id: pb-219
+  test: tests/forms/form/test_panel_cards.py::test_a_default_or_custom_choice_reads_on_the_review_as_on_the_card
+  guarantee: Keiko's default and the admin's own read the same on the card, the review and
+    the panel.
+  broke: the birthdays' message read "Padrão do Keiko" on its card and "Padrão" on the review
+    and the panel.
+- id: pb-220
+  test: tests/forms/form/test_panel_cards.py::test_a_panel_lists_the_settings_a_card_group_holds_under_that_group
+  guarantee: in each mode, the review and the panel list under Exceções exactly what the card's
+    Exceções holds, in the card's order.
+  broke: Bloqueio de Links' card holds its allowed channels and roles inside Exceções, with
+    the allowed websites and links, while the review and the panel listed the channels and
+    the roles under Configurações Gerais.
+- id: pb-221
+  test: tests/forms/form/test_panel_cards.py::test_a_list_reads_with_the_emoji_of_the_card_section_that_draws_it
+  guarantee: each mode's list wears the emoji its card section wears, and the two lists wear
+    different ones.
+  broke: Bloqueio de Links drew 📌 beside its blocked links in "Bloquear alguns" and beside
+    its allowed custom links in "Bloquear todos", one emoji for two opposite lists.
+- id: pb-222
+  test: tests/forms/form/test_panel_cards.py::test_an_item_is_headed_by_one_item_and_counted_with_no_noun
+  guarantee: an item is headed by the name of one item, its card's title, never the list's,
+    and the count reads only its numbers.
+  broke: 'each item of a list was headed by the list''s own plural title and its number ("Menus
+    #1", "Notificações #1"), and the count beside the list read "1 de 2 configurados", a masculine
+    noun after a feminine list. Shared behaviour: an item''s heading (`item_heading` in `summary.py`)
+    and the lists'' `counte…'
+- id: pb-223
+  test: tests/test_notifications_youtube_live.py::test_a_live_preview_names_the_channel_as_youtube_shows_it
+  guarantee: the Preview names the channel as the notice will, its name as YouTube shows it.
+  broke: 'the Preview of a live notice filled `{youtuber}` with the handle, "pewdiepie", while
+    the notice the server gets reads the channel''s name. Shared behaviour: the live Preview
+    of `app/core/lives.py` (`send_preview`), which the Twitch, Kick and YouTube lives share.'
+- id: pb-224
+  test: tests/test_notifications_youtube_video.py::test_a_preview_names_the_channel_as_youtube_shows_it
+  guarantee: the Preview fills `{youtuber}` with the channel's name as YouTube shows it, the
+    handle only when YouTube shows none.
+  broke: '`{youtuber}` filled the channel''s handle, "pewdiepie", while the screen that explains
+    it says it is the channel''s name, "PewDiePie" on YouTube.'
+- id: pb-225
+  test: tests/behavioral/regressions/test_welcome.py::test_an_emoji_on_a_banner_is_drawn_in_colour_never_as_an_empty_box
+  guarantee: a character the banner's font cannot draw is drawn in colour by an emoji font
+    when the machine has one, and left out when it has none, never painted as the font's empty
+    box.
+  broke: the banner drew its title with Poppins, which holds no emoji, so every server on
+    Keiko's default title ("Um novo membro chegou! 🎉") got an empty box where the 🎉 should
+    be, and so did any emoji an admin typed.
+- id: pb-226
+  test: tests/behavioral/regressions/test_card.py::test_a_click_discord_never_received_leaves_the_step_the_admin_still_sees
+  guarantee: when no answer of a click reached Discord, the session stays at the screen the
+    admin still sees, and their next click on it is applied, not refused as out of date.
+  broke: '(step 52 round 4, the owner''s local test): a reaction roles menu''s modal was submitted
+    after Discord''s three seconds had gone, so its first answer got 10062 and the screen
+    never changed; the new revision was already stored, so the same submit sent again 86 s
+    later was refused as stale.'
+- id: pb-227
+  test: tests/behavioral/regressions/test_card.py::test_a_screen_discord_never_answers_gives_the_card_back_to_the_admin
+  guarantee: a Discord call that does not answer gives up after `ViewConstants.DISCORD_CALL_SECONDS`,
+    and the admin's next click on the same screen is applied.
+  broke: '(step 52 round 4, the owner''s XP test): a Render whose request to Discord never
+    got an answer waited for aiohttp''s own five minutes before its TimeoutError, holding
+    the session''s lock, so every click on the card waited behind it.'
+- id: pb-228
+  test: tests/behavioral/regressions/test_card.py::test_a_refused_role_leaves_the_select_empty_and_the_card_where_it_was
+  guarantee: after the warning, the select Discord receives is a new one with nothing picked,
+    and Avançar names the role as still missing.
+  broke: a pick of only a role Keiko cannot give drew the card again exactly as it was, the
+    role select under the same custom id, so Discord kept showing the refused role picked
+    under the warning, and the admin went on to Avançar believing it was chosen (step 52 round
+    4, B3, the time role's select). Shared…
+- id: pb-229
+  test: tests/behavioral/regressions/test_card.py::test_a_modal_with_an_image_is_answered_before_the_image_is_kept
+  guarantee: the card is held (its controls disabled) before the picture is sent again, and
+    once sent the card keeps it.
+  broke: '(step 52 round 4, C3): attaching a picture to a reaction-roles menu''s content answered
+    "Algo deu errado, tente novamente". The modal read the file and sent it again to the dump
+    channel before anything answered Discord, and a GIF of a few megabytes took longer than
+    the three seconds Discord gives a…'
+- id: pb-230
+  test: tests/behavioral/regressions/test_stream_elements.py::test_the_command_list_is_answered_before_stream_elements_is_asked
+  guarantee: the click is answered while StreamElements is still being asked, and the list
+    arrives once it answers.
+  broke: '(step 52 round 4, performance review): the panel''s Commands button asked StreamElements
+    for the list before it answered the click, and gave up the first answer to do so, so a
+    StreamElements slower than Discord''s three seconds lost the click with "Unknown interaction"
+    (10062).'
+- id: pb-231
+  test: tests/behavioral/regressions/test_stream_elements.py::test_a_typed_streamer_costs_one_twitch_request
+  guarantee: one Twitch request per streamer typed.
+  broke: '(step 52 round 4, performance review): the streamer modal asked Twitch''s `/users?login=`
+    twice, once for the id and once for the picture.'
+- id: pb-232
+  test: tests/behavioral/regressions/test_stream_elements.py::test_twitch_and_stream_elements_are_asked_at_once
+  guarantee: StreamElements is asked while Twitch has not answered yet.
+  broke: '(step 52 round 4, performance review): the streamer modal asked Twitch, then StreamElements,
+    one after the other (2.3 to 3.4 seconds measured).'
+- id: pb-233
+  test: tests/behavioral/regressions/test_ui.py::test_a_time_zone_flag_is_the_options_picture_never_its_text
+  guarantee: an option whose text starts with an emoji carries it in the option's emoji field,
+    which Discord draws as a picture, and its label keeps only the words.
+  broke: '(step 52 round 4, C5): the time zones read "BR Brasil (UTC-3)" on Windows, which
+    draws a flag written in text as its two letters. Shared behaviour: every select option
+    built from a text (`select_option`, `app/ui/select.py`), on the form''s selects and on
+    the server settings.'
+- id: pb-234
+  test: tests/behavioral/regressions/test_youtube.py::test_a_typed_youtuber_costs_one_youtube_request
+  guarantee: one request finds the channel and its picture.
+  broke: '(step 52 round 4, performance review): the youtuber modal asked YouTube for the
+    channel''s id, then again for its picture.'
+- id: pb-235
+  test: tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_heading_breaks_inside_a_hyphenated_word
+  guarantee: a hyphen inside a word of a `## ` heading is joined to the word after it by a
+    word joiner, so the line breaks before the whole word, never after its hyphen.
+  broke: the frame of Mensagens de Boas-Vindas read "Configurando Mensagens de Boas-" over
+    "Vindas" on eight screens, Discord breaking the line after the hyphen beside Keiko's picture.
+- id: pb-236
+  test: tests/behavioral/contracts/test_setup_dashboard.py::test_no_page_draws_an_emoji_twice
+  guarantee: no page of /configurar draws the same emoji twice, its texts and its buttons
+    alike.
+  broke: 'the Notificações page drew ▶️ on its YouTube Vídeos row and on its Próxima button,
+    the page turns wearing the arrows a feature also wears. Shared behaviour: the page turns
+    of `category_view`.'
+- id: pb-237
+  test: tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_a_view_of_the_settings_is_the_first_button_of_the_panel
+  guarantee: a view of the settings is not an operation (no Ações) and sits outside the card,
+    the first button of the panel's row, before Pausar, never inside the card.
+  broke: round 4 of step 52 moved Welcome's Pré-visualizar inside the card, on a row under
+    its messages, and the owner asked it back outside, as the first button of the panel's
+    row (round 5, v21).
+- id: pb-238
+  test: tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_every_change_names_the_feature_by_its_name
+  guarantee: the note a pause and an unpause leave, the history, the question Desativar asks
+    and the card the disable ends on each name the feature in bold by its own name, the one
+    /setup gives it.
+  broke: 'the activation, the pause, the unpause, the disable and the history named the feature
+    by its slash path in bold ("Ativei o comando **moderações bloquear links**"), while the
+    review had just said **Bloqueio de Links**. Shared behaviour: `commands.responses.{enabled,paused,unpaused,disabled,delete}`…'
+- id: pb-239
+  test: tests/behavioral/regressions/test_block_links.py::test_the_review_draws_each_exception_beside_its_own_button
+  guarantee: under the review's Exceções the channels and roles sit beside their Editar, the
+    popular websites beside an Adicionar, each its address in code (`youtube.com`), and the
+    custom links beside theirs, every line led by its emoji, as round 3 drew them; the panel
+    draws the same lines under Exceções beside one Editar, whose screen lights the websites
+    saved.
+  broke: round 4 of step 52 drew Exceções on the review as one block of plain lines beside
+    a single Editar, each website by its name, and the owner marked the review and the panel
+    worse than round 3's ("antes estava muito melhor").
+- id: pb-240
+  test: tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_a_history_of_one_page_has_no_arrows
+  guarantee: a history that fits one page has no arrow under it and closes on the plain report
+    line, as a /setup category of one page does.
+  broke: a history of one page drew its four arrows, all turned off, two of them green, and
+    closed on "· Página 1 / 1" (step 52 round 4, T-3).
+- id: pb-241
+  test: tests/behavioral/scenarios/test_reaction_roles_flow.py::test_a_typed_title_reads_as_typed_on_the_card_the_review_and_the_panel
+  guarantee: what the admin typed reads exactly as typed on the card, the review and the panel.
+  broke: 'a menu titled "🎮 Jogos" read "Título: 🎮 Jogos" on the card and "Conteúdo do menu:
+    Jogos" on the review and the panel, the emoji the admin typed taken off as if it were
+    an option''s (step 52 round 4, RS-3).'
+- id: pb-242
+  test: tests/behavioral/scenarios/test_roles_flow.py::test_the_time_roles_read_the_same_list_on_the_card_the_review_and_the_panel
+  guarantee: 'the card, the review and the panel list each time role in the words the question
+    after Confirmar uses, "@Veterano: mais de 30 dias", under the list''s title, and the time
+    roles'' own screen names each one the same; the review and the panel draw one Editar beside
+    the list, which opens that screen, and neither offers Adicionar or Remover beside it.'
+  broke: 'one time role read three ways (step 52 round 4, R-1 and R-8): the card listed "@Veterano
+    → 30 dias" beside Configurar, the review "1 de 5" beside Adicionar with the list under
+    it and a red Remover alone under that, and the panel "1 de 5" beside Editar with no list
+    at all.'
+- id: pb-243
+  test: tests/test_notifications_twitch.py::test_a_live_that_ends_takes_its_watch_button_off_the_notice
+  guarantee: while the live is on, its notice carries the watch button; once it ends, the
+    same notice shows the ended status and no button, and a live that starts again within
+    the hour puts the button back on it.
+  broke: a live notice kept its "Watch on Twitch" button after its status turned to "Live
+    ended", so the notice of a live already over still invited the server to watch it (step
+    52 round 4, T-11, the Twitch, Kick and YouTube lives alike).
+- id: pb-244
+  test: tests/test_notifications_youtube_video.py::test_keiko_s_default_names_the_link_it_posts
+  guarantee: Keiko's default names `{video_link}` where the notice puts it, so the card shows
+    what Keiko posts, and the posted message is the one it was (the test above).
+  broke: the card showed Keiko's video message with no link while the notice it posts carries
+    one, the code adding it after the message (step 52 round 4, Y-2; the live notices' default
+    names its link).
+- id: pb-245
+  test: tests/behavioral/regressions/test_block_links.py::test_a_block_of_settings_keeps_an_emoji_on_each_line_under_its_heading
+  guarantee: every label of a settings block reads with its emoji in front, on every setup
+    screen, the review and the panel.
+  broke: 'round 4 of step 52 took the emoji off every line under a heading, on the setup under
+    its subtitles, the review and the panel ("**Modo de bloqueio:** Bloquear todos"), and
+    the owner asked them back: the rule of no emoji under a heading holds only for blocks
+    that repeat (each menu, each notice, each…'
+- id: pb-246
+  test: tests/behavioral/regressions/test_block_links.py::test_the_popular_websites_read_by_name_on_the_setup_and_by_address_after
+  guarantee: the exceptions' screen quotes the websites picked by name on one line ("> YouTube,
+    Twitch"), and the review and the panel list each one by its address in code ("- `youtube.com`").
+  broke: round 4 of step 52 listed the popular websites as plain bullets by their names ("-
+    YouTube") on the setup, the review and the panel, and the owner asked the screens of round
+    3 back.
+- id: pb-247
+  test: tests/behavioral/regressions/test_stream_elements.py::test_the_no_commands_warning_reads_its_title_in_sentence_case
+  guarantee: in both languages the title starts with a capital and every word after it is
+    lowercase.
+  broke: the warning of a streamer with no active command read "Streamer Sem Comandos", every
+    word capitalized, while Keiko's other warnings read as a sentence ("Cargos que não consigo
+    dar").
+- id: pb-248
+  test: tests/behavioral/regressions/test_birthdays.py::test_the_closed_self_sign_up_refusal_is_a_card
+  guarantee: the refusal is a red Components V2 card, 🚨 before its title, its text, a divider,
+    then the footer.
+  broke: 'the owner''s mark (step 52 round 5, v07): a member who used `/aniversário` while
+    self sign-up was off read Keiko''s refusal as an embed, its footer glued to the text.
+    Then (2026-12-03) the owner read its 🎂 title on Keiko''s blue as a sign-up that worked.'
+- id: pb-249
+  test: tests/behavioral/regressions/test_card.py::test_a_role_a_bot_manages_is_refused_for_what_it_is
+  guarantee: a managed role reads the managed line, a role above Keiko the line about its
+    place, a lone role as a plain line and two or more as one bullet each, and only a role
+    above Keiko closes the warning with how to drag the **Keiko** role above it.
+  broke: 'the owner''s mark (step 52 round 5, v27): one refused role still read as a bullet
+    list of one, and the hint said "arraste o meu cargo" where the admin looks for the role
+    named **Keiko**.'
+- id: pb-250
+  test: tests/behavioral/regressions/test_card.py::test_a_pick_on_a_screen_a_group_opened_returns_to_that_group
+  guarantee: a pick on that screen draws the group's screen again, and one Voltar from there
+    goes back to the card.
+  broke: 'on the time roles'' screen of auto roles (step 52 round 5, v29), the Editar of the
+    new stacking choice opened its select on a screen of its own, and after the pick the time
+    roles'' screen came back, but the first Voltar drew that same screen again: the session
+    still waited on the closed select. Share…'
+- id: pb-251
+  test: tests/behavioral/regressions/test_welcome.py::test_the_step_preview_waits_for_the_picture_its_design_is_drawn_from
+  guarantee: while a custom design waits for its picture, Pré-visualizar draws nothing and
+    tells the admin to send the custom image first; once it is sent, the preview is drawn
+    from that picture, as the chosen design draws it.
+  broke: 'the owner''s mark (step 52 round 5, v12): on the setup''s step, Pré-visualizar with
+    a custom banner design and no picture sent yet previewed the server''s icon banner, a
+    design the admin had not chosen.'
+- id: pb-252
+  test: tests/behavioral/regressions/test_card.py::test_every_messages_screen_parts_its_variables_from_the_first_message
+  guarantee: on every messages screen a divider sits between the explanation of the variables
+    and the first message.
+  broke: 'on a notice''s Mensagens de Notificação screen the explanation of the variables
+    ran straight into the first message, "1. {streamer} abriu a live!", with no divider, so
+    the first message read as one more line of the explanation (the owner''s marks, step 52
+    round 4, v53, v60, v68, v78, v81: every notif…'
+- id: pb-253
+  test: tests/behavioral/regressions/test_birthdays.py::test_the_self_sign_up_select_reads_yes_or_no_over_its_explanation
+  guarantee: the options read Sim and Não, each explained on the line under it (Sim naming
+    `/aniversário`), the closed select shows Sim whole, and the card quotes Sim.
+  broke: 'the owner''s mark (step 52 round 6, v02): each option of the "Permitir autocadastro"
+    select was its whole sentence, so the closed select cut the chosen one ("Sim: cada membro
+    pode cadastrar o próprio anive..."). Shared behaviour: a value_select''s options, each
+    label over its description on the card''…'
+- id: pb-254
+  test: tests/behavioral/regressions/test_welcome.py::test_the_preview_that_waits_for_a_picture_answers_on_a_warning_card
+  guarantee: 'the refusal is Keiko''s warning card, alone on a message of its own: the yellow
+    accent, the error''s title under ⚠️, its message, a divider, then the report line; the
+    card on screen stays as it was.'
+  broke: 'the owner''s mark (step 52 round 6, n04): Pré-visualizar with a custom banner design
+    and no picture sent yet answered in a plain sentence, the one refusal of the setup that
+    was not a card.'
+- id: pb-255
+  test: tests/forms/form/test_manager.py::test_an_empty_list_keeps_add_beside_its_subtitle_on_the_screen_titled_like_it
+  guarantee: empty or filled, Add sits beside the list's subtitle with its count, a divider
+    above it, and an empty list reads the empty value on its own line under it, the same on
+    the setup and the panel.
+  broke: 'the owner''s mark (step 52 round 6, n01): with no time role yet, the time roles''
+    screen drew Adicionar beside "Em branco", while once one was added it stood alone above
+    the items.'
+- id: pb-256
+  test: tests/behavioral/scenarios/test_roles_flow.py::test_a_yes_to_the_roles_by_time_alone_says_they_were_given
+  guarantee: the activation says the roles by time were given, and never that the roles were
+    synced.
+  broke: with Depois on the join roles question and Sim on the roles by time, the activation
+    ended "Os cargos foram sincronizados também!", a sync that never ran, since both jobs
+    told the same clause.
+- id: pb-257
+  test: tests/forms/form/test_card_pages.py::test_a_key_required_in_one_mode_stays_essential_however_its_rule_is_written
+  guarantee: the list a mode requires stays on the essentials, whatever equivalent rule shows
+    it.
+  broke: 'a section counted as essential for a key one mode requires only when its own rule
+    was spelled exactly as the override''s, so `in: [some]` beside the override''s `is: some`
+    moved the blocked list to the optionals page while that mode still required it, and the
+    essentials'' Next refused a field it did n…'
+- id: pb-258
+  test: tests/forms/form/test_panel_cards.py::test_a_pictured_value_without_about_lines_shows_its_picture_alone
+  guarantee: the picture shows with no line beside it.
+  broke: a text step declaring `image` and no `about` compiled, then the review and the panel
+    raised while drawing its picture, unpacking the lines beside it by position from an empty
+    tuple.
+- id: pb-259
+  test: tests/forms/form/test_panel_cards.py::test_a_pictured_value_whose_page_was_not_found_keeps_the_check_in_subtext
+  guarantee: the check line reads in subtext, and a found page reads as its link above it.
+  broke: when the lookup found no page for the account, the line asking to check the picture
+    was read as the page's link and lost its subtext marker on the review and the panel.
+- id: pb-260
+  test: tests/behavioral/contracts/test_a_typed_answer_fills_only_its_own_variables.py::test_every_modal_a_form_opens_reaches_the_admin
+  guarantee: every modal a form opens reaches the admin, each input named once.
+  broke: 'on Cargos por Reação, "Mensagem para o usuário" in Personalizado never opened its
+    modal: Discord refused it with 50035, "Cannot set label on a TextInput in a Label component".
+    An input with a line under its label was put in a Label and kept its own label too, so
+    every messages field (the welcome''s,…'
+- id: pb-261
+  test: tests/behavioral/regressions/test_cache_and_data.py::test_a_setup_picture_keeps_its_link_across_a_restart
+  guarantee: after a restart, a picture whose link is still good is drawn from the same link
+    with no new upload, and a picture whose content changed goes up again.
+  broke: Lucas (step 52 round 8, item 6) saw the step strip appear late, now and then, when
+    the step changed. Keiko kept the links of its own uploaded pictures in the process only,
+    so every restart uploaded the strips and the intro GIFs again under new links, and Discord
+    resolved each new link the first tim…
+- id: pb-262
+  test: tests/forms/form/test_form_yaml.py::test_every_modal_inputs_line_fits_what_discord_shows
+  guarantee: every input's line, in both locales, is shown whole.
+  broke: with the Portuguese names of the variables (step 52 round 8), the line under the
+    welcome message's and the member reply's inputs passed Discord's 100 characters and the
+    modal cut it ("Use {usuario} e {carg").
+- id: pb-263
+  test: tests/test_entrypoint.py
+  guarantee: the imports at the top of `__main__.py` run in a fresh interpreter, in their
+    order, before any app is created.
+  broke: '`app.core.images` imported `app.core.cache` at module level, and `cache` binds `redis_client`
+    from `app`, which only `create_app()` defines; the entry point imports `images` before
+    it creates the app, so `python __main__.py` stopped with `ImportError: cannot import name
+    ''redis_client'' from ''app''` w…'
+- id: pb-264
+  test: tests/behavioral/regressions/test_ui.py::test_a_late_question_answers_only_the_clicks_on_its_own_card
+  guarantee: a click on a question reaches the card it was made on, and a question answered
+    leaves the buttons of every other open question working.
+  broke: '(PR #72 review, by reading discord.py 2.7.1''s `ViewStore`): a question sent late,
+    as a followup without its message, is stored under no message id, and every question card
+    gave its buttons the same two custom ids. Two questions open at once shared one dispatch
+    slot: a Sim on the first server''s ques…'
+- id: pb-265
+  test: tests/behavioral/regressions/test_stream_elements.py::test_a_twitch_outage_on_the_streamer_step_is_told_as_an_outage
+  guarantee: a Twitch that does not answer, or answers with an error, shows the generic error
+    and never "streamer not found", and once Twitch answers again the same name is found.
+  broke: '(PR #72 architecture review): StreamElements kept its own copy of the Twitch account
+    lookup, which read any Twitch failure as a streamer with no id, so during a Twitch outage
+    the admin was told the streamer does not exist, and the card kept that answer, so trying
+    again said the same.'
+- id: pb-266
+  test: tests/behavioral/regressions/test_stream_elements.py::test_ke_commands_still_lists_the_commands_while_twitch_is_down
+  guarantee: the list comes from StreamElements and still answers, only without the streamer's
+    picture.
+  broke: '(PR #72 architecture review): the chat list asked Twitch for the streamer''s picture
+    with a Twitch lookup of its own and let its failure end the reply, so a Twitch outage
+    left `ks!commands` unanswered.'
+- id: pb-267
+  test: tests/behavioral/scenarios/test_twitch_flow.py::test_a_twitch_outage_while_the_streamer_is_looked_up_shows_the_generic_error
+  guarantee: the card shows the generic error, as Kick's does, and nothing is subscribed.
+  broke: '(PR #72 architecture review): Twitch''s account lookup read a Twitch that did not
+    answer as a login with no account, so the card said the streamer does not exist.'
+- id: pb-268
+  test: tests/test_outside_calls.py::test_a_twitch_error_answer_is_raised_never_read_as_no_such_user
+  guarantee: an error answer raises, naming its status and never the token, and an answer
+    without the user is still None.
+  broke: '(PR #72 architecture review): Twitch''s users lookup read the `data` of whatever
+    Twitch answered, so an error answer, which carries none, came back as a login with no
+    account, and a setup told the admin the streamer does not exist.'
+- id: pb-269
+  test: tests/behavioral/regressions/test_card.py::test_a_message_sent_after_the_click_was_answered_stays_in_keikos_hands
+  guarantee: a pause's notice removes itself after `ViewConstants.ACTION_NOTICE_SECONDS`;
+    an edit opened from the panel takes the panel's place; the fake followup answers a send
+    with None unless it waits, as discord.py does.
+  broke: '(PR #72 review, by reading discord.py 2.7.1''s `Webhook.send`): every message sent
+    after the first answer went out through the followup webhook without `wait=True`, and
+    discord.py answers such a send with None, the message sent all the same. Keiko then read
+    the message it had sent: an edit opened fr…'

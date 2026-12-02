@@ -15,25 +15,27 @@ screens:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
       - type: section
         children:
-        - {type: text, content: '🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩:** ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩'}
+        - type: text
+          content: |-
+            📝 **⟨vocabulary.texts.title⟩**
+            > Um novo membro chegou! 🎉
+            💬 **⟨vocabulary.texts.messages⟩**
+            ```• {user} bem-vindo ao {server}!
+            • Olha quem chegou! {user}```
+            📄 **⟨vocabulary.texts.footer⟩**
+            > Divirta-se!
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
       - type: section
         children:
-        - type: text
-          content: |-
-            💬 **⟨vocabulary.texts.title⟩:** Um novo membro chegou! 🎉
-            💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩:**
-            ```• {user} bem-vindo ao {server}!
-            • Olha quem chegou! {user}```
-            💬 **⟨vocabulary.texts.footer⟩:** Divirta-se!
+        - {type: text, content: '🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩:** ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩'}
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
+      - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.pause.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.disable.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.history.label⟩, style: secondary, disabled: false}
-      - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.stats.label⟩, style: secondary, disabled: false}
     - type: actionrow
       children:
@@ -45,155 +47,84 @@ screens:
       - Dou boas-vindas a quem entra no servidor com a mensagem abaixo.
       - 📺 **Canal:** <#101>
       - Editar
-      - 🎨 **Design do banner:** Imagem do Servidor de fundo
-      - Editar
       - |-
-        💬 **Título:** Um novo membro chegou! 🎉
-        💬 **Mensagens:**
+        📝 **Título**
+        > Um novo membro chegou! 🎉
+        💬 **Mensagens**
         ```• {user} bem-vindo ao {server}!
         • Olha quem chegou! {user}```
-        💬 **Rodapé:** Divirta-se!
+        📄 **Rodapé**
+        > Divirta-se!
+      - Editar
+      - 🎨 **Design do banner:** Imagem do servidor de fundo
       - Editar
       - -# • Use o comando `/reportar` para me contar um bug
+      - Pré-visualizar
       - Pausar
       - Desativar
       - Histórico
-      - Pré-visualizar
       - Estatísticas
       - Ajuda
   form.panel+pause:
     from: form.panel
     changes:
     - set components.0.children.0.children.0.content: '## ⟨welcome_messages.form.steps.form.title⟩ (⟨texts.paused_suffix⟩)'
-    - add components.0.children.1: {type: text, content: '### ⟨welcome_messages.form.steps.form.title (no emoji)⟩'}
-    - set components.1.children.0.label: ⟨buttons.unpause.label⟩
-  form.panel+section:welcome_config_design:
-    from: form.panel
-    changes:
-    - set components.0.children.1.children.1.disabled: true
-    - set components.0.children.2.children.1.disabled: true
-    - set components.0.children.3.children.1.disabled: true
-    - set components.1.children.0.disabled: true
-    - set components.1.children.1.disabled: true
-    - set components.1.children.2.disabled: true
-    - set components.1.children.3.disabled: true
-    - set components.1.children.4.disabled: true
-    - set components.2.children.0.disabled: true
+    - set components.1.children.1.label: ⟨buttons.unpause.label⟩
   form.panel+announcements:
     from: form.panel
     changes:
-    - set components.0.children.1.children.0.content: 📺 **⟨vocabulary.texts.channel⟩:** <#102>
-  form.panel+continue:
-    from: form.panel
-    changes:
-    - set components.0.children.2.children.0.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩:**
-        ```• {user} bem-vindo ao {server}!
-        • Olha quem chegou! {user}
-        • {user} acabou de chegar!```
-        💬 **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        💬 **⟨vocabulary.texts.footer⟩:** Leia as regras :)
-    - set components.0.children.3.children.0.content: 🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩:** ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
-    - add components.0.children.4:
-        type: section
-        children:
-        - {type: text, content: '🖼️ **⟨vocabulary.texts.custom_image⟩:** https://cdn.discordapp.com/attachments/999/1/custom-banner.png'}
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-  form.panel+continue@setup_happy:
-    from: form.panel
-    changes:
-    - add components.0.children.2:
-        type: section
-        children:
-        - type: text
-          content: |-
-            💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩:**
-            ```• Welcome {user} to {server}!
-            • Look who just arrived! {user}
-            • {user} just arrived!```
-            💬 **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-            💬 **⟨vocabulary.texts.footer⟩:** Leia as regras :)
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-    - drop components.0.children.4: null
-    rendered:
-      en-us:
-      - '## 🎉 Welcome Messages'
-      - I welcome everyone who joins the server with the message below.
-      - 📺 **Channel:** <#101>
-      - Edit
-      - |-
-        💬 **Messages:**
-        ```• Welcome {user} to {server}!
-        • Look who just arrived! {user}
-        • {user} just arrived!```
-        💬 **Title:** Bem-vindo, {user}!
-        💬 **Footer:** Leia as regras :)
-      - Edit
-      - 🎨 **Banner design:** Server Image Background
-      - Edit
-      - -# • Use the `/report` command to tell me a bug
-      - Pause
-      - Disable
-      - History
-      - Preview
-      - Statistics
-      - Help
-  form.panel+continue@setup_happy#2:
-    from: form.panel
-    changes:
-    - add components.0.children.2:
-        type: section
-        children:
-        - type: text
-          content: |-
-            💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩:**
-            ```• {user} bem-vindo ao {server}!
-            • Olha quem chegou! {user}
-            • {user} acabou de chegar!```
-            💬 **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-            💬 **⟨vocabulary.texts.footer⟩:** Leia as regras :)
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-    - drop components.0.children.4: null
-  delete:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.delete.title⟩
-      description: '⟨commands.responses.delete.description: command_name=«⟨texts.groups.moderations⟩ ⟨welcome_messages.command.slash.subgroup⟩ ⟨welcome_messages.command.slash.name⟩»⟩'
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
-  disabled:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.disabled.title⟩
-      description: |-
-        ⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨welcome_messages.command.slash.subgroup⟩ ⟨welcome_messages.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+    - set components.0.children.0.children.1.content: |-
+        ⟨welcome_messages.form.steps.form.panel.description⟩
 
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
-  header.server_blur:
+        ⟨texts.panel_saved: setting=«⟨vocabulary.texts.channel⟩»⟩
+    - set components.0.children.1.children.0.content: 📺 **⟨vocabulary.texts.channel⟩:** <#102>
+  delete:
     ephemeral: true
     components:
     - type: container
       children:
-      - {type: text, content: ⟨texts.design_gallery.header⟩}
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.delete.title⟩'}
+        - {type: text, content: '⟨commands.responses.delete.description: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.pause.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  disabled:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨welcome_messages.command.slash.subgroup⟩ ⟨welcome_messages.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  design.editing:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎉 ⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: text
+        content: |-
+          ## Design do banner 🎨
+          ⟨texts.design_gallery.header⟩
       - type: text
         content: |-
           **⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩**
           ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.description⟩
-      - {type: media, count: 1}
+      - type: media
+        media:
+        - welcome-preview.png
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.select.label⟩, style: primary, disabled: false}
@@ -201,7 +132,9 @@ screens:
         content: |-
           **⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.label⟩**
           ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.description⟩
-      - {type: media, count: 1}
+      - type: media
+        media:
+        - welcome-preview.png
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.select.label⟩, style: primary, disabled: false}
@@ -209,24 +142,27 @@ screens:
         content: |-
           **⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩**
           ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.description⟩
-      - {type: media, count: 1}
+      - type: media
+        media:
+        - custom_only_preview.pt-br.gif
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.select.label⟩, style: primary, disabled: false}
       - {type: text, content: ⟨texts.design_gallery.footer⟩}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  form.welcome_config:
+  design.editing+design:custom_blur:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⟨welcome_messages.form.steps.form.title⟩'}
-        - {type: text, content: ⟨welcome_messages.form.steps.welcome_config.description⟩}
+        - {type: text, content: '## 🎉 ⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: text
         content: |-
@@ -238,19 +174,28 @@ screens:
       - type: text
         content: |-
           💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
-          > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_title⟩
-          > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_footer⟩
-          ```• {user} bem-vindo ao {server}!
-          • Olha quem chegou! {user}
-          • {user} acabou de chegar!```
+          > **⟨vocabulary.texts.title⟩:** Um novo membro chegou! 🎉
+          ```• {usuario} bem-vindo ao {servidor}!
+          • Olha quem chegou! {usuario}
+          • {usuario} acabou de chegar!```
+          > **⟨vocabulary.texts.footer⟩:** Divirta-se!
       - type: actionrow
         children:
-        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+        - type: select
+          placeholder: ⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.badges.default⟩, value: default, default: true}
+          - {label: ⟨texts.badges.custom⟩, value: custom, default: false}
       - type: text
         content: |-
           🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
-          > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩
-      - {type: media, count: 1}
+          > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.label⟩
+      - type: media
+        media:
+        - welcome-preview.png
       - type: actionrow
         children:
         - type: select
@@ -259,189 +204,39 @@ screens:
           max: 1
           disabled: false
           options:
-          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩, value: server_blur, default: true}
-          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.label⟩, value: custom_blur, default: false}
+          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩, value: server_blur, default: false}
+          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.label⟩, value: custom_blur, default: true}
           - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩, value: custom_only, default: false}
+      - type: text
+        content: |-
+          🖼️ **⟨vocabulary.texts.custom_image⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.upload_image⟩, style: secondary, disabled: false}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
-      - {type: button, label: ⟨buttons.done.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  form.welcome_config+continue:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > ⟨texts.empty_value⟩
-  form.welcome_config+design:custom_blur:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.3.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
-        > **⟨vocabulary.texts.title⟩:** Um novo membro chegou! 🎉
-        > **⟨vocabulary.texts.footer⟩:** Divirta-se!
-        ```• {user} bem-vindo ao {server}!
-        • Olha quem chegou! {user}```
-    - set components.0.children.5.content: |-
-        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
-        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.label⟩
-    - set components.0.children.7.children.0.options.0.default: false
-    - set components.0.children.7.children.0.options.1.default: true
-    - add components.0.children.8: {type: text, content: 🖼️ **⟨vocabulary.texts.custom_image⟩**}
-    - add components.0.children.9:
-        type: actionrow
-        children:
-        - {type: button, label: ⟨welcome_messages.form.steps.welcome_config.sections.image.button.label⟩, style: secondary, disabled: false}
-    - set components.1.children.1.label: ⟨buttons.confirm.label⟩
-  form.welcome_config+welcome_design=custom_blur:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.5.content: |-
-        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
-        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.label⟩
-    - set components.0.children.7.children.0.options.0.default: false
-    - set components.0.children.7.children.0.options.1.default: true
-    - add components.0.children.8: {type: text, content: 🖼️ **⟨vocabulary.texts.custom_image⟩**}
-    - add components.0.children.9:
-        type: actionrow
-        children:
-        - {type: button, label: ⟨welcome_messages.form.steps.welcome_config.sections.image.button.label⟩, style: secondary, disabled: false}
-  form.welcome_config+welcome_messages_channel=announcements:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#102>
-  form.welcome_config+Descartar_tudo:
-    from: form.welcome_config
-    changes:
-    - drop components.0.children.2: null
-    - drop components.0.children.3: null
-    - drop components.0.children.5: null
-    - drop components.1: null
-  form.welcome_config+welcome_design=custom_only:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.5.content: |-
-        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
-        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
-    - set components.0.children.7.children.0.options.0.default: false
-    - set components.0.children.7.children.0.options.2.default: true
-    - add components.0.children.8: {type: text, content: 🖼️ **⟨vocabulary.texts.custom_image⟩**}
-    - add components.0.children.9:
-        type: actionrow
-        children:
-        - {type: button, label: ⟨welcome_messages.form.steps.welcome_config.sections.image.button.label⟩, style: secondary, disabled: false}
-  form.welcome_config+modal_submit:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.2.children.0.disabled: true
-    - set components.0.children.4.children.0.disabled: true
-    - set components.0.children.5.content: |-
-        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
-        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
-    - set components.0.children.7.children.0.disabled: true
-    - set components.0.children.7.children.0.options.0.default: false
-    - set components.0.children.7.children.0.options.2.default: true
-    - add components.0.children.8: {type: text, content: 🖼️ **⟨vocabulary.texts.custom_image⟩**}
-    - add components.0.children.9:
-        type: actionrow
-        children:
-        - {type: button, label: ⟨welcome_messages.form.steps.welcome_config.sections.image.button.label⟩, style: secondary, disabled: true}
-    - set components.1.children.0.disabled: true
-    - set components.1.children.1.disabled: true
-    - set components.1.children.2.disabled: true
-  form.welcome_config+modal_submit@setup_custom_image:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.5.content: |-
-        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
-        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
-    - set components.0.children.7.children.0.options.0.default: false
-    - set components.0.children.7.children.0.options.2.default: true
-    - add components.0.children.8: {type: text, content: 🖼️ **⟨vocabulary.texts.custom_image⟩**}
-    - add components.0.children.9: {type: media, count: 1}
-    - add components.0.children.10:
-        type: actionrow
-        children:
-        - {type: button, label: ⟨welcome_messages.form.steps.welcome_config.sections.image.button.label⟩, style: secondary, disabled: false}
-  form.welcome_config+modal_submit@setup_custom_image#2:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.3.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
-        > **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        > **⟨vocabulary.texts.footer⟩:** Leia as regras :)
-        ```• {user} bem-vindo ao {server}!
-        • Olha quem chegou! {user}
-        • {user} acabou de chegar!```
-    - set components.0.children.5.content: |-
-        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
-        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
-    - set components.0.children.7.children.0.options.0.default: false
-    - set components.0.children.7.children.0.options.2.default: true
-    - add components.0.children.8: {type: text, content: 🖼️ **⟨vocabulary.texts.custom_image⟩**}
-    - add components.0.children.9: {type: media, count: 1}
-    - add components.0.children.10:
-        type: actionrow
-        children:
-        - {type: button, label: ⟨welcome_messages.form.steps.welcome_config.sections.image.button.label⟩, style: secondary, disabled: false}
-  form.welcome_config+continue@setup_happy:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > ⟨texts.empty_value⟩
-    - set components.0.children.3.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
-        > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_title⟩
-        > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_footer⟩
-        ```• Welcome {user} to {server}!
-        • Look who just arrived! {user}
-        • {user} just arrived!```
-  form.welcome_config+welcome_messages_channel=welcome:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.3.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
-        > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_title⟩
-        > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_footer⟩
-        ```• Welcome {user} to {server}!
-        • Look who just arrived! {user}
-        • {user} just arrived!```
-  form.welcome_config+modal_submit@setup_happy:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.3.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
-        > **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        > **⟨vocabulary.texts.footer⟩:** Leia as regras :)
-        ```• Welcome {user} to {server}!
-        • Look who just arrived! {user}
-        • {user} just arrived!```
-  form.welcome_config+modal_submit@setup_happy#2:
-    from: form.welcome_config
-    changes:
-    - set components.0.children.3.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
-        > **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        > **⟨vocabulary.texts.footer⟩:** Leia as regras :)
-        ```• {user} bem-vindo ao {server}!
-        • Olha quem chegou! {user}
-        • {user} acabou de chegar!```
   required_fields:
     ephemeral: true
     content: '⟨errors.required_fields.message: fields=«**⟨vocabulary.texts.custom_image⟩**»⟩'
     components: []
     components_v2: false
-  screen.channel:
+  channel.editing:
     ephemeral: true
     components:
     - type: container
       children:
-      - {type: text, content: '## 📺 ⟨welcome_messages.form.steps.welcome_config.sections.channel.screen.title⟩'}
+      - type: section
+        children:
+        - {type: text, content: '## 🎉 ⟨vocabulary.texts.channel⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: '## Onde devo dar boas-vindas aos novos membros? 📺'}
       - type: actionrow
         children:
         - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
@@ -450,38 +245,32 @@ screens:
       children:
       - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  screen:
-    ephemeral: true
-    components:
-    - {type: button, label: '|<', style: success, disabled: false}
-    - {type: button, label: <, style: primary, disabled: false}
-    - {type: button, label: '>', style: primary, disabled: false}
-    - {type: button, label: '>|', style: success, disabled: false}
-    components_v2: false
   changes.history:
     ephemeral: true
-    embed:
-      title: ⟨commands.records.changes.title⟩
-      description: '⟨commands.records.history.description: command_name=«⟨texts.groups.moderations⟩ ⟨welcome_messages.command.slash.subgroup⟩ ⟨welcome_messages.command.slash.name⟩»⟩'
-      fields:
-      - {name: 1. ⟨commands.records.history.lines.edited⟩, value: '<@555> · <t:1767263400:f>', inline: false}
-      - {name: 2. ⟨commands.records.history.lines.enabled⟩, value: '<@555> · <t:1767259800:f>', inline: false}
-      footer: • ⟨texts.page⟩ 1 / 1
-      color: 5216249
-      thumbnail: KEIKO_NERD.png
-      image: null
     components:
-    - {type: button, label: '|<', style: success, disabled: true}
-    - {type: button, label: <, style: primary, disabled: true}
-    - {type: button, label: '>', style: primary, disabled: true}
-    - {type: button, label: '>|', style: success, disabled: true}
-    components_v2: false
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.records.changes.title⟩'}
+        - {type: text, content: '⟨commands.records.history.description: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - type: text
+        content: |-
+          **1. ⟨commands.records.history.lines.edited⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767263400:f>»; user=«<@555>»⟩
+      - type: text
+        content: |-
+          **2. ⟨commands.records.history.lines.enabled⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
   paused:
     ephemeral: true
     embed:
       title: ⟨commands.responses.paused.title⟩
       description: |-
-        ⟨commands.responses.paused.description: command_name=«⟨texts.groups.moderations⟩ ⟨welcome_messages.command.slash.subgroup⟩ ⟨welcome_messages.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+        ⟨commands.responses.paused.description: date=«<t:1767268800:f>»; feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
 
         -# ⟨vocabulary.fallbacks.footer⟩
       fields: []
@@ -496,7 +285,7 @@ screens:
     embed:
       title: ⟨commands.responses.unpaused.title⟩
       description: |-
-        ⟨commands.responses.unpaused.description: command_name=«⟨texts.groups.moderations⟩ ⟨welcome_messages.command.slash.subgroup⟩ ⟨welcome_messages.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+        ⟨commands.responses.unpaused.description: date=«<t:1767268800:f>»; feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
 
         -# ⟨vocabulary.fallbacks.footer⟩
       fields: []
@@ -508,45 +297,396 @@ screens:
     components_v2: false
   form:
     ephemeral: true
-    embed:
-      title: ⟨welcome_messages.form.steps.form.title⟩
-      description: |-
-        ⟨welcome_messages.form.steps.form.description⟩
-
-        :pencil: **⟨texts.settings_heading⟩**
-
-        :flying_disc: **⟨vocabulary.texts.channel⟩:** ⟨welcome_messages.form.steps.welcome_config.fields.welcome_messages_channel.description⟩
-        :flying_disc: **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.form.steps.welcome_config.fields.welcome_messages_title.description⟩
-        :flying_disc: **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩:** ⟨welcome_messages.form.steps.welcome_config.fields.welcome_messages.description⟩
-        :flying_disc: **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.form.steps.welcome_config.fields.welcome_messages_footer.description⟩
-        :flying_disc: **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩:** ⟨welcome_messages.form.steps.welcome_config.fields.welcome_design.description⟩
-        :flying_disc: **⟨vocabulary.texts.custom_image⟩:** ⟨welcome_messages.form.steps.welcome_config.fields.welcome_custom_image.description⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
     components:
-    - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-    - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
-    components_v2: false
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎉 ⟨texts.setup_frame.title: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨welcome_messages.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-1-of-3.png
+      - type: media
+        media:
+        - welcome.pt-br.gif
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«1»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.configure.label⟩, style: primary, disabled: false}
+    components_v2: true
   form+continue:
     from: form
     changes:
-    - set components.0.disabled: true
-    - set components.1.disabled: true
-  form.review:
+    - set components.1.children.0.disabled: true
+  form+start_command:
+    from: form
+    changes:
+    - set components.0.children.2.media.0: welcome.en-us.gif
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«1»⟩'
+  form+continue@setup_happy:
+    from: form
+    changes:
+    - set components.0.children.2.media.0: welcome.en-us.gif
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«1»⟩'
+    - set components.1.children.0.disabled: true
+  channel:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⟨welcome_messages.form.steps.form.title⟩'}
-        - {type: text, content: '⟨vocabulary.fallbacks.review_description: command=«⟨texts.groups.moderations⟩ ⟨welcome_messages.command.slash.subgroup⟩ ⟨welcome_messages.command.slash.name⟩»⟩'}
-        - {type: thumbnail, media: KEIKO_BOLO.png}
+        - {type: text, content: '## 🎉 ⟨texts.setup_frame.title: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨welcome_messages.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: text
+        content: |-
+          📺 **⟨vocabulary.texts.channel⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
+      - type: text
+        content: |-
+          💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
+          > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
+          ```• {usuario} bem-vindo ao {servidor}!
+          • Olha quem chegou! {usuario}
+          • {usuario} acabou de chegar!```
+          > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.badges.default⟩, value: default, default: true}
+          - {label: ⟨texts.badges.custom⟩, value: custom, default: false}
+      - type: text
+        content: |-
+          🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
+          > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩
+      - type: media
+        media:
+        - welcome-preview.png
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨welcome_messages.form.steps.welcome_config.sections.design.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩, value: server_blur, default: true}
+          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.label⟩, value: custom_blur, default: false}
+          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩, value: custom_only, default: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  channel+welcome_messages_channel=welcome:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+  channel+welcome_design=custom_blur:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+    - set components.0.children.6.content: |-
+        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
+        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.label⟩
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+    - add components.0.children.9:
+        type: text
+        content: |-
+          🖼️ **⟨vocabulary.texts.custom_image⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+    - add components.0.children.10:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.upload_image⟩, style: secondary, disabled: false}
+  channel+welcome_messages_channel=announcements:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#102>
+  channel+welcome_design=custom_only:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+    - set components.0.children.6.content: |-
+        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
+        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
+    - set components.0.children.7.media.0: custom_only_preview.pt-br.gif
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.2.default: true
+    - add components.0.children.9:
+        type: text
+        content: |-
+          🖼️ **⟨vocabulary.texts.custom_image⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+    - add components.0.children.10:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.upload_image⟩, style: secondary, disabled: false}
+  channel+modal_submit:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+    - set components.0.children.3.children.0.disabled: true
+    - set components.0.children.5.children.0.disabled: true
+    - set components.0.children.6.content: |-
+        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
+        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
+    - set components.0.children.7.media.0: custom_only_preview.pt-br.gif
+    - set components.0.children.8.children.0.disabled: true
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.2.default: true
+    - add components.0.children.9:
+        type: text
+        content: |-
+          🖼️ **⟨vocabulary.texts.custom_image⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+    - add components.0.children.10:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.upload_image⟩, style: secondary, disabled: true}
+    - set components.1.children.0.disabled: true
+    - set components.1.children.1.disabled: true
+    - set components.1.children.2.disabled: true
+  channel+modal_submit@setup_custom_image:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+    - set components.0.children.6.content: |-
+        🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
+        > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
+    - set components.0.children.7.media.0: custom-banner.png
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.2.default: true
+    - add components.0.children.9: {type: text, content: 🖼️ **⟨vocabulary.texts.custom_image⟩**}
+    - add components.0.children.10:
+        type: media
+        media:
+        - custom-banner.png
+    - add components.0.children.11:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.upload_image⟩, style: secondary, disabled: false}
+  channel+welcome_messages_mode=custom:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎉 ⟨texts.setup_frame.title: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨welcome_messages.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: text
+        content: |-
+          📺 **⟨vocabulary.texts.channel⟩**
+          > <#101>
+      - type: actionrow
+        children:
+        - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
+      - type: text
+        content: |-
+          💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
+          > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
+          ```• {usuario} bem-vindo ao {servidor}!
+          • Olha quem chegou! {usuario}
+          • {usuario} acabou de chegar!```
+          > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.badges.default⟩, value: default, default: false}
+          - {label: ⟨texts.badges.custom⟩, value: custom, default: true}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩**
+          > ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
+      - type: media
+        media:
+        - custom-banner.png
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨welcome_messages.form.steps.welcome_config.sections.design.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩, value: server_blur, default: false}
+          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_blur.label⟩, value: custom_blur, default: false}
+          - {label: ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩, value: custom_only, default: true}
+      - {type: text, content: 🖼️ **⟨vocabulary.texts.custom_image⟩**}
+      - type: media
+        media:
+        - custom-banner.png
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.upload_image⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  channel+back:
+    from: channel+welcome_messages_mode=custom
+    changes:
+    - set components.0.children.4.content: |-
+        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
+        > **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
+        ```• {usuario} bem-vindo ao {servidor}!
+        • Olha quem chegou! {usuario}
+        • {usuario} acabou de chegar!```
+        > **⟨vocabulary.texts.footer⟩:** Leia as regras :)
+  channel+continue:
+    from: channel
+    changes:
+    - set components.0.children.4.content: |-
+        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
+        ```• Welcome {user} to {server}!
+        • Look who just arrived! {user}
+        • {user} just arrived!```
+        > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
+    - set components.0.children.9.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+welcome_messages_channel=welcome@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+    - set components.0.children.4.content: |-
+        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
+        ```• Welcome {user} to {server}!
+        • Look who just arrived! {user}
+        • {user} just arrived!```
+        > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
+    - set components.0.children.9.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+welcome_messages_mode=custom@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+    - set components.0.children.4.content: |-
+        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
+        > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
+        ```• Welcome {user} to {server}!
+        • Look who just arrived! {user}
+        • {user} just arrived!```
+        > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
+    - set components.0.children.5.children.0.options.0.default: false
+    - set components.0.children.5.children.0.options.1.default: true
+    - add components.0.children.6:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+    - set components.0.children.10.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+back@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+    - set components.0.children.4.content: |-
+        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
+        > **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
+        ```• Welcome {user} to {server}!
+        • Look who just arrived! {user}
+        • {user} just arrived!```
+        > **⟨vocabulary.texts.footer⟩:** Leia as regras :)
+    - set components.0.children.5.children.0.options.0.default: false
+    - set components.0.children.5.children.0.options.1.default: true
+    - add components.0.children.6:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+    - set components.0.children.10.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+welcome_messages_mode=custom@setup_happy#2:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+    - set components.0.children.5.children.0.options.0.default: false
+    - set components.0.children.5.children.0.options.1.default: true
+    - add components.0.children.6:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+  channel+back@setup_happy#2:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#101>
+    - set components.0.children.4.content: |-
+        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
+        > **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
+        ```• {usuario} bem-vindo ao {servidor}!
+        • Olha quem chegou! {usuario}
+        • {usuario} acabou de chegar!```
+        > **⟨vocabulary.texts.footer⟩:** Leia as regras :)
+    - set components.0.children.5.children.0.options.0.default: false
+    - set components.0.children.5.children.0.options.1.default: true
+    - add components.0.children.6:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.edit_messages⟩, style: secondary, disabled: false}
+  review:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨texts.setup_frame.review_title⟩'}
+        - {type: text, content: '⟨vocabulary.fallbacks.review_description: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-3-of-3.png
       - type: section
         children:
         - {type: text, content: '📺 **⟨vocabulary.texts.channel⟩:** <#102>'}
@@ -555,186 +695,329 @@ screens:
         children:
         - type: text
           content: |-
-            💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩:**
-            ```• {user} bem-vindo ao {server}!
-            • Olha quem chegou! {user}
-            • {user} acabou de chegar!```
-            💬 **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_title⟩
-            💬 **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_footer⟩
+            📝 **⟨vocabulary.texts.title⟩**
+            > ⟨welcome_messages.ui.announcement.defaults.title⟩
+            💬 **⟨vocabulary.texts.messages⟩**
+            ```• {usuario} bem-vindo ao {servidor}!
+            • Olha quem chegou! {usuario}
+            • {usuario} acabou de chegar!```
+            📄 **⟨vocabulary.texts.footer⟩**
+            > ⟨welcome_messages.ui.announcement.defaults.footer⟩
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
       - type: section
         children:
         - {type: text, content: '🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩:** ⟨welcome_messages.form.steps.welcome_config.sections.design.options.server_blur.label⟩'}
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
     rendered:
       pt-br:
-      - '## 🎉 Mensagens de Boas-Vindas'
-      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar o comando `/moderações mensagens boas-vindas` com as configurações abaixo? ✅
+      - '## ✅ Tudo certo?'
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Mensagens de Boas-Vindas** com as configurações abaixo? 🐶
       - 📺 **Canal:** <#102>
       - Editar
       - |-
-        💬 **Mensagens:**
-        ```• {user} bem-vindo ao {server}!
-        • Olha quem chegou! {user}
-        • {user} acabou de chegar!```
-        💬 **Título:** Um novo membro chegou! 🎉
-        💬 **Rodapé:** Divirta-se!
+        📝 **Título**
+        > Um novo membro chegou! 🎉
+        💬 **Mensagens**
+        ```• {usuario} bem-vindo ao {servidor}!
+        • Olha quem chegou! {usuario}
+        • {usuario} acabou de chegar!```
+        📄 **Rodapé**
+        > Divirta-se!
       - Editar
-      - 🎨 **Design do banner:** Imagem do Servidor de fundo
+      - 🎨 **Design do banner:** Imagem do servidor de fundo
       - Editar
-      - -# • Use o comando `/reportar` para me contar um bug
+      - -# • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug
       - Pré-visualizar
       - Confirmar
-      - Cancelar
-  form.review+done:
-    from: form.review
+      - Voltar
+  review+done:
+    from: review
     changes:
-    - set components.0.children.1.children.0.content: 📺 **⟨vocabulary.texts.channel⟩:** <#101>
-    - set components.0.children.2.children.0.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩:**
-        ```• {user} bem-vindo ao {server}!
-        • Olha quem chegou! {user}
-        • {user} acabou de chegar!```
-        💬 **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        💬 **⟨vocabulary.texts.footer⟩:** Leia as regras :)
-    - set components.0.children.3.children.0.content: 🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩:** ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
-    - add components.0.children.4:
+    - set components.0.children.2.children.0.content: 📺 **⟨vocabulary.texts.channel⟩:** <#101>
+    - set components.0.children.3.children.0.content: |-
+        📝 **⟨vocabulary.texts.title⟩**
+        > Bem-vindo, {user}!
+        💬 **⟨vocabulary.texts.messages⟩**
+        ```• {usuario} bem-vindo ao {servidor}!
+        • Olha quem chegou! {usuario}
+        • {usuario} acabou de chegar!```
+        📄 **⟨vocabulary.texts.footer⟩**
+        > Leia as regras :)
+    - set components.0.children.4.children.0.content: 🎨 **⟨welcome_messages.form.steps.welcome_config.sections.design.label⟩:** ⟨welcome_messages.form.steps.welcome_config.sections.design.options.custom_only.label⟩
+    - add components.0.children.5:
         type: section
         children:
-        - {type: text, content: '🖼️ **⟨vocabulary.texts.custom_image⟩:** https://cdn.discordapp.com/attachments/999/1/custom-banner.png'}
+        - {type: text, content: 🖼️ **⟨vocabulary.texts.custom_image⟩**}
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-  form.review+done@setup_happy:
-    from: form.review
+    - add components.0.children.6:
+        type: media
+        media:
+        - custom-banner.png
+  review+done@setup_happy:
+    from: review
     changes:
-    - set components.0.children.1.children.0.content: 📺 **⟨vocabulary.texts.channel⟩:** <#101>
-    - set components.0.children.2.children.0.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩:**
+    - set components.0.children.2.children.0.content: 📺 **⟨vocabulary.texts.channel⟩:** <#101>
+    - set components.0.children.3.children.0.content: |-
+        📝 **⟨vocabulary.texts.title⟩**
+        > Bem-vindo, {user}!
+        💬 **⟨vocabulary.texts.messages⟩**
         ```• Welcome {user} to {server}!
         • Look who just arrived! {user}
         • {user} just arrived!```
-        💬 **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        💬 **⟨vocabulary.texts.footer⟩:** Leia as regras :)
+        📄 **⟨vocabulary.texts.footer⟩**
+        > Leia as regras :)
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«3»⟩'
     rendered:
       en-us:
-      - '## 🎉 Welcome Messages'
-      - Here's a summary of your choices so far. All set for me to turn on the `/moderations welcome messages` command with the settings below? ✅
+      - '## ✅ All set?'
+      - Here's a summary of your choices so far. All set for me to turn on the **Welcome Messages** feature with the settings below? 🐶
       - 📺 **Channel:** <#101>
       - Edit
       - |-
-        💬 **Messages:**
+        📝 **Title**
+        > Bem-vindo, {user}!
+        💬 **Messages**
         ```• Welcome {user} to {server}!
         • Look who just arrived! {user}
         • {user} just arrived!```
-        💬 **Title:** Bem-vindo, {user}!
-        💬 **Footer:** Leia as regras :)
+        📄 **Footer**
+        > Leia as regras :)
       - Edit
-      - 🎨 **Banner design:** Server Image Background
+      - 🎨 **Banner design:** Server image background
       - Edit
-      - -# • Use the `/report` command to tell me a bug
+      - -# • Step 3 of 3 | Use the `/report` command to tell me a bug
       - Preview
       - Confirm
-      - Cancel
-  form.review+done@setup_happy#2:
-    from: form.review
+      - Back
+  review+done@setup_happy#2:
+    from: review
     changes:
-    - set components.0.children.1.children.0.content: 📺 **⟨vocabulary.texts.channel⟩:** <#101>
-    - set components.0.children.2.children.0.content: |-
-        💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩:**
-        ```• {user} bem-vindo ao {server}!
-        • Olha quem chegou! {user}
-        • {user} acabou de chegar!```
-        💬 **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        💬 **⟨vocabulary.texts.footer⟩:** Leia as regras :)
-  discard:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.discard.title⟩
-      description: ⟨commands.responses.discard.description⟩
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.keep.label⟩, style: secondary, disabled: false}
-    - {type: button, label: ⟨buttons.discard.label⟩, style: danger, disabled: false}
-    components_v2: false
+    - set components.0.children.2.children.0.content: 📺 **⟨vocabulary.texts.channel⟩:** <#101>
+    - set components.0.children.3.children.0.content: |-
+        📝 **⟨vocabulary.texts.title⟩**
+        > Bem-vindo, {user}!
+        💬 **⟨vocabulary.texts.messages⟩**
+        ```• {usuario} bem-vindo ao {servidor}!
+        • Olha quem chegou! {usuario}
+        • {usuario} acabou de chegar!```
+        📄 **⟨vocabulary.texts.footer⟩**
+        > Leia as regras :)
   image:
     modal:
       title: 🖼️ ⟨welcome_messages.form.steps.welcome_config.sections.image.modal.title⟩
       fields:
       - type: fileupload
-  form.texts:
-    modal:
-      title: 💬 ⟨welcome_messages.form.steps.form.title (no emoji)⟩
-      fields:
-      - {label: ⟨vocabulary.texts.title⟩, required: true, style: paragraph, max_length: 50, default: ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_title⟩}
-      - {label: ⟨vocabulary.texts.random_message_1⟩, required: true, style: paragraph, max_length: 100, default: '{user} bem-vindo ao {server}!'}
-      - {label: ⟨vocabulary.texts.random_message_2⟩, required: false, style: paragraph, max_length: 100, default: 'Olha quem chegou! {user}'}
-      - {label: ⟨vocabulary.texts.random_message_3⟩, required: false, style: paragraph, max_length: 100, default: '{user} acabou de chegar!'}
-      - {label: ⟨vocabulary.texts.footer⟩, required: false, style: paragraph, max_length: 50, default: ⟨welcome_messages.form.steps.welcome_config.defaults.welcome_messages_footer⟩}
-  form.texts+customize:messages:
-    from: form.texts
+  screen:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎉 ⟨texts.setup_frame.title: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨welcome_messages.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: text
+        content: |-
+          ## Mensagem de boas-vindas 💬
+          ⟨welcome_messages.form.steps.welcome_config.sections.messages.screen.description⟩
+      - type: text
+        content: |-
+          **⟨vocabulary.texts.title⟩**
+          > ⟨welcome_messages.ui.announcement.defaults.title⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: section
+        children:
+        - {type: text, content: '**⟨vocabulary.texts.messages⟩**'}
+        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: true}
+      - {type: text, content: '**1.** {usuario} bem-vindo ao {servidor}!'}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+      - {type: text, content: '**2.** Olha quem chegou! {usuario}'}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+      - {type: text, content: '**3.** {usuario} acabou de chegar!'}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+      - type: text
+        content: |-
+          **⟨vocabulary.texts.footer⟩**
+          > ⟨welcome_messages.ui.announcement.defaults.footer⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  screen+modal_submit:
+    from: screen
     changes:
-    - set modal.fields.1.default: Welcome {user} to {server}!
-    - set modal.fields.2.default: Look who just arrived! {user}
-    - set modal.fields.3.default: '{user} just arrived!'
+    - set components.0.children.3.content: |-
+        **⟨vocabulary.texts.title⟩**
+        > Bem-vindo, {user}!
+  screen+modal_submit@setup_custom_image:
+    from: screen
+    changes:
+    - set components.0.children.3.content: |-
+        **⟨vocabulary.texts.title⟩**
+        > Bem-vindo, {user}!
+    - set components.0.children.12.content: |-
+        **⟨vocabulary.texts.footer⟩**
+        > Leia as regras :)
+  screen+back:
+    from: screen
+    changes:
+    - set components.0.children.3.content: |-
+        **⟨vocabulary.texts.title⟩**
+        > Bem-vindo, {user}!
+    - set components.0.children.4.children.0.disabled: true
+    - set components.0.children.7.children.0.disabled: true
+    - set components.0.children.7.children.1.disabled: true
+    - set components.0.children.9.children.0.disabled: true
+    - set components.0.children.9.children.1.disabled: true
+    - set components.0.children.11.children.0.disabled: true
+    - set components.0.children.11.children.1.disabled: true
+    - set components.0.children.12.content: |-
+        **⟨vocabulary.texts.footer⟩**
+        > Leia as regras :)
+    - set components.0.children.13.children.0.disabled: true
+    - set components.1.children.0.disabled: true
+  screen+customize:messages:
+    from: screen
+    changes:
+    - set components.0.children.2.content: |-
+        ## Welcome message 💬
+        ⟨welcome_messages.form.steps.welcome_config.sections.messages.screen.description⟩
+    - set components.0.children.6.content: '**1.** Welcome {user} to {server}!'
+    - set components.0.children.8.content: '**2.** Look who just arrived! {user}'
+    - set components.0.children.10.content: '**3.** {user} just arrived!'
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  screen+modal_submit@setup_happy:
+    from: screen
+    changes:
+    - set components.0.children.2.content: |-
+        ## Welcome message 💬
+        ⟨welcome_messages.form.steps.welcome_config.sections.messages.screen.description⟩
+    - set components.0.children.3.content: |-
+        **⟨vocabulary.texts.title⟩**
+        > Bem-vindo, {user}!
+    - set components.0.children.6.content: '**1.** Welcome {user} to {server}!'
+    - set components.0.children.8.content: '**2.** Look who just arrived! {user}'
+    - set components.0.children.10.content: '**3.** {user} just arrived!'
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  screen+modal_submit@setup_happy#2:
+    from: screen
+    changes:
+    - set components.0.children.2.content: |-
+        ## Welcome message 💬
+        ⟨welcome_messages.form.steps.welcome_config.sections.messages.screen.description⟩
+    - set components.0.children.3.content: |-
+        **⟨vocabulary.texts.title⟩**
+        > Bem-vindo, {user}!
+    - set components.0.children.6.content: '**1.** Welcome {user} to {server}!'
+    - set components.0.children.8.content: '**2.** Look who just arrived! {user}'
+    - set components.0.children.10.content: '**3.** {user} just arrived!'
+    - set components.0.children.12.content: |-
+        **⟨vocabulary.texts.footer⟩**
+        > Leia as regras :)
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  screen+back@setup_happy:
+    from: screen
+    changes:
+    - set components.0.children.2.content: |-
+        ## Welcome message 💬
+        ⟨welcome_messages.form.steps.welcome_config.sections.messages.screen.description⟩
+    - set components.0.children.3.content: |-
+        **⟨vocabulary.texts.title⟩**
+        > Bem-vindo, {user}!
+    - set components.0.children.4.children.0.disabled: true
+    - set components.0.children.6.content: '**1.** Welcome {user} to {server}!'
+    - set components.0.children.7.children.0.disabled: true
+    - set components.0.children.7.children.1.disabled: true
+    - set components.0.children.8.content: '**2.** Look who just arrived! {user}'
+    - set components.0.children.9.children.0.disabled: true
+    - set components.0.children.9.children.1.disabled: true
+    - set components.0.children.10.content: '**3.** {user} just arrived!'
+    - set components.0.children.11.children.0.disabled: true
+    - set components.0.children.11.children.1.disabled: true
+    - set components.0.children.12.content: |-
+        **⟨vocabulary.texts.footer⟩**
+        > Leia as regras :)
+    - set components.0.children.13.children.0.disabled: true
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+    - set components.1.children.0.disabled: true
+  messages.texts:
+    modal:
+      title: 💬 ⟨welcome_messages.form.steps.welcome_config.sections.messages.title.modal.title⟩
+      fields:
+      - {label: ⟨vocabulary.texts.title⟩, required: true, style: short, max_length: 50, default: ⟨welcome_messages.ui.announcement.defaults.title⟩}
+  footer:
+    modal:
+      title: 💬 ⟨welcome_messages.form.steps.welcome_config.sections.messages.footer.modal.title⟩
+      fields:
+      - {label: ⟨vocabulary.texts.footer⟩, required: false, style: short, max_length: 50, default: ⟨welcome_messages.ui.announcement.defaults.footer⟩}
   enabled:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.enabled.title⟩
-      description: |-
-        ⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨welcome_messages.command.slash.subgroup⟩ ⟨welcome_messages.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨welcome_messages.command.slash.subgroup⟩ ⟨welcome_messages.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.open_panel.label⟩, style: secondary, disabled: false}
+    components_v2: true
 flows:
   manager_disable.pt-br:
   - start_command welcome_messages "pt-br":
     - send M1 form.panel
   - click disable:
-    - send M2 delete
-    - delete M1
+    - edit M1 delete
   - click delete_all:
-    - send M3 disabled
-    - delete M2
+    - edit M1 disabled
   manager_edit_design.pt-br:
   - start_command welcome_messages "pt-br":
     - send M1 form.panel
   - click section:welcome_config/design:
-    - edit M1 form.panel+section:welcome_config_design
-    - send M2 header.server_blur
+    - send M2 design.editing
     - delete M1
   - click design:custom_blur:
-    - edit M2 form.welcome_config+design:custom_blur
+    - edit M2 design.editing+design:custom_blur
     - send M3 required_fields (delete_after 10)
   manager_edit_one_step.pt-br:
   - start_command welcome_messages "pt-br":
     - send M1 form.panel
   - click section:welcome_config/channel:
-    - send M2 screen.channel
+    - send M2 channel.editing
     - delete M1
-  - select Selecione um canal... ["announcements"]:
+  - select Escolher canal ["announcements"]:
     - edit M2 form.panel+announcements
   manager_history.pt-br:
   - start_command welcome_messages "pt-br":
     - send M1 form.panel
   - click history:
-    - send M2 screen
-    - edit M2 changes.history
+    - send M2 changes.history
   manager_pause.pt-br:
   - start_command welcome_messages "pt-br":
     - send M1 form.panel
@@ -747,111 +1030,129 @@ flows:
   - click unpause:
     - edit M1 form.panel
     - send M2 unpaused (delete_after 5)
+  setup_abandoned.pt-br:
+  - start_command welcome_messages "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 form+continue
+    - edit M1 channel
+  - select welcome_messages_channel ["welcome"]:
+    - edit M1 channel+welcome_messages_channel=welcome
+  - dismiss
+  - expire
   setup_back.pt-br:
   - start_command welcome_messages "pt-br":
     - send M1 form
   - click continue:
     - edit M1 form+continue
-    - send M2 form.welcome_config+continue
-    - delete M1
+    - edit M1 channel
   - select welcome_messages_channel ["welcome"]:
-    - edit M2 form.welcome_config
+    - edit M1 channel+welcome_messages_channel=welcome
   - select welcome_design ["custom_blur"]:
-    - edit M2 form.welcome_config+welcome_design=custom_blur
+    - edit M1 channel+welcome_design=custom_blur
   - select welcome_design ["server_blur"]:
-    - edit M2 form.welcome_config
+    - edit M1 channel+welcome_messages_channel=welcome
   - select welcome_messages_channel ["announcements"]:
-    - edit M2 form.welcome_config+welcome_messages_channel=announcements
+    - edit M1 channel+welcome_messages_channel=announcements
   - click done:
-    - edit M2 form.review
-  setup_cancel_discard.pt-br:
+    - edit M1 review
+  setup_back_to_intro.pt-br:
   - start_command welcome_messages "pt-br":
     - send M1 form
   - click continue:
     - edit M1 form+continue
-    - send M2 form.welcome_config+continue
-    - delete M1
+    - edit M1 channel
   - select welcome_messages_channel ["welcome"]:
-    - edit M2 form.welcome_config
-  - click cancel:
-    - send M3 discard
-  - click Descartar tudo:
-    - edit M2 form.welcome_config+Descartar_tudo
-    - delete M3
-  setup_cancel_keep.pt-br:
-  - start_command welcome_messages "pt-br":
-    - send M1 form
-  - click continue:
-    - edit M1 form+continue
-    - send M2 form.welcome_config+continue
-    - delete M1
-  - select welcome_messages_channel ["welcome"]:
-    - edit M2 form.welcome_config
-  - click cancel:
-    - send M3 discard
-  - click Continuar configurando:
-    - delete M3
+    - edit M1 channel+welcome_messages_channel=welcome
+  - click back:
+    - edit M1 form
+  - click configure:
+    - edit M1 channel
   setup_custom_image.pt-br:
   - start_command welcome_messages "pt-br":
     - send M1 form
   - click continue:
     - edit M1 form+continue
-    - send M2 form.welcome_config+continue
-    - delete M1
+    - edit M1 channel
   - select welcome_messages_channel ["welcome"]:
-    - edit M2 form.welcome_config
+    - edit M1 channel+welcome_messages_channel=welcome
   - select welcome_design ["custom_only"]:
-    - edit M2 form.welcome_config+welcome_design=custom_only
+    - edit M1 channel+welcome_design=custom_only
   - click customize:image:
     - modal image
   - 'modal_submit {"file": "custom-banner.png"}':
-    - edit M2 form.welcome_config+modal_submit
-    - edit M2 form.welcome_config+modal_submit@setup_custom_image
+    - edit M1 channel+modal_submit
+    - edit M1 channel+modal_submit@setup_custom_image
+  - select welcome_messages_mode ["custom"]:
+    - edit M1 channel+welcome_messages_mode=custom
   - click customize:messages:
-    - modal form.texts
-  - 'modal_submit {"Título": "Bem-vindo, {user}!", "Rodapé": "Leia as regras :)"}':
-    - edit M2 form.welcome_config+modal_submit@setup_custom_image#2
+    - edit M1 screen
+  - click customize:messages$title:
+    - modal messages.texts
+  - 'modal_submit {"Título": "Bem-vindo, {user}!"}':
+    - edit M1 screen+modal_submit
+  - click customize:messages$footer:
+    - modal footer
+  - 'modal_submit {"Rodapé": "Leia as regras :)"}':
+    - edit M1 screen+modal_submit@setup_custom_image
+  - click back:
+    - edit M1 screen+back
+    - edit M1 channel+back
   - click done:
-    - edit M2 form.review+done
+    - edit M1 review+done
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.panel+continue
+    - edit M1 enabled
   setup_happy.en-us:
   - start_command welcome_messages "en-us":
-    - send M1 form
+    - send M1 form+start_command
   - click continue:
-    - edit M1 form+continue
-    - send M2 form.welcome_config+continue@setup_happy
-    - delete M1
+    - edit M1 form+continue@setup_happy
+    - edit M1 channel+continue
   - select welcome_messages_channel ["welcome"]:
-    - edit M2 form.welcome_config+welcome_messages_channel=welcome
+    - edit M1 channel+welcome_messages_channel=welcome@setup_happy
+  - select welcome_messages_mode ["custom"]:
+    - edit M1 channel+welcome_messages_mode=custom@setup_happy
   - click customize:messages:
-    - modal form.texts+customize:messages
-  - 'modal_submit {"Title": "Bem-vindo, {user}!", "Footer": "Leia as regras :)"}':
-    - edit M2 form.welcome_config+modal_submit@setup_happy
+    - edit M1 screen+customize:messages
+  - click customize:messages$title:
+    - modal messages.texts
+  - 'modal_submit {"Title": "Bem-vindo, {user}!"}':
+    - edit M1 screen+modal_submit@setup_happy
+  - click customize:messages$footer:
+    - modal footer
+  - 'modal_submit {"Footer": "Leia as regras :)"}':
+    - edit M1 screen+modal_submit@setup_happy#2
+  - click back:
+    - edit M1 screen+back@setup_happy
+    - edit M1 channel+back@setup_happy
   - click done:
-    - edit M2 form.review+done@setup_happy
+    - edit M1 review+done@setup_happy
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.panel+continue@setup_happy
+    - edit M1 enabled
   setup_happy.pt-br:
   - start_command welcome_messages "pt-br":
     - send M1 form
   - click continue:
     - edit M1 form+continue
-    - send M2 form.welcome_config+continue
-    - delete M1
+    - edit M1 channel
   - select welcome_messages_channel ["welcome"]:
-    - edit M2 form.welcome_config
+    - edit M1 channel+welcome_messages_channel=welcome
+  - select welcome_messages_mode ["custom"]:
+    - edit M1 channel+welcome_messages_mode=custom@setup_happy#2
   - click customize:messages:
-    - modal form.texts
-  - 'modal_submit {"Título": "Bem-vindo, {user}!", "Rodapé": "Leia as regras :)"}':
-    - edit M2 form.welcome_config+modal_submit@setup_happy#2
+    - edit M1 screen
+  - click customize:messages$title:
+    - modal messages.texts
+  - 'modal_submit {"Título": "Bem-vindo, {user}!"}':
+    - edit M1 screen+modal_submit
+  - click customize:messages$footer:
+    - modal footer
+  - 'modal_submit {"Rodapé": "Leia as regras :)"}':
+    - edit M1 screen+modal_submit@setup_custom_image
+  - click back:
+    - edit M1 screen+back
+    - edit M1 channel+back@setup_happy#2
   - click done:
-    - edit M2 form.review+done@setup_happy#2
+    - edit M1 review+done@setup_happy#2
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.panel+continue@setup_happy#2
+    - edit M1 enabled

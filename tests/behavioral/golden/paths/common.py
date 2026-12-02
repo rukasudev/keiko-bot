@@ -7,9 +7,14 @@ from tests.behavioral.flows.common import open_manager, seed_history
 from tests.behavioral.golden.paths import golden_path
 
 
+LIFECYCLE: dict[str, tuple[Callable[[Any], None], Callable[[Any], None]]] = {}
+
+
 def register_lifecycle(form: str, seed_enabled: Callable[[Any], None],
                        seed_paused: Callable[[Any], None]) -> None:
-    """Pause, resume, delete and history: the same clicks on every panel."""
+    """Pause, resume, delete and history: the same clicks on every panel; the form's
+    two seeds kept in `LIFECYCLE` for the contracts every panel keeps."""
+    LIFECYCLE[form] = (seed_enabled, seed_paused)
 
     @golden_path(form, "manager_pause")
     async def manager_pause(scenario_factory, deps, locale):

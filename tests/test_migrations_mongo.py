@@ -532,6 +532,7 @@ def test_a_production_shaped_database_moves_to_the_new_collections(client, versi
         "mention": "none",
         "mention_roles": [],
         "notification_time": "09:00",
+        "self_registration": True,
     }
 
     keiko = client.keiko.settings.find_one({"_id": "keiko"})["options"]

@@ -12,15 +12,19 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 from urllib.parse import urlparse
 
+import discord
 import pytest
 import requests
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
-from app.constants import Commands
+from app.constants import Commands, DBConfigs, Style
 from app.commands.welcome import service as welcome_messages
 from app.core import images
+from app.core.utils import ml
+from app.ui.embed import standard_footer
+from tests.helpers.components import card_texts
 from tests.mocks import create_member
-from tests.mocks.web import DISCORD_HOSTS, FakeWeb
+from tests.mocks.web import DISCORD_HOSTS, FakeWeb, png
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.regression]
 
@@ -32,6 +36,7 @@ DESIGNS = ["server_blur", "custom_blur", "custom_only"]
 DISCORD_EMBED_LIMIT_BYTES = 8 * 1024 * 1024
 EXPIRED = "https://cdn.discordapp.com/attachments/1/2/background.png?ex=69d5b0af&is=69d45f2f&hm=abc&"
 REFRESHED = "https://cdn.discordapp.com/attachments/1/2/background.png?ex=7fffffff&is=7ffe0000&hm=def&"
+GRAY_BACKGROUND = "https://cdn.discordapp.com/attachments/1/2/gray.png"
 
 
 @pytest.fixture
@@ -98,6 +103,36 @@ def _welcome(channel, design, custom_image=None):
     return config
 
 
+def _white_pixels(picture):
+    """Where `picture` is pure white, as (x, y) points."""
+    rgb = picture.convert("RGB")
+    data = rgb.tobytes()
+    return {
+        (index // 3 % rgb.width, index // 3 // rgb.width)
+        for index in range(0, len(data), 3)
+        if data[index:index + 3] == b"\xff\xff\xff"
+    }
+
+
+def _paints_an_empty_box(banner, font):
+    """Whether `banner` holds the white box `font` paints for a character it lacks."""
+    missing = DBConfigs.IMAGE_UNMAPPED_CHARACTER
+    box = Image.new("L", font.getbbox(missing)[2:])
+    ImageDraw.Draw(box).text((0, 0), missing, font=font, fill=255)
+    outline = sorted(_white_pixels(box))
+    first_x, first_y = outline[0]
+    white = _white_pixels(banner)
+    return any(
+        all((x + dx - first_x, y + dy - first_y) in white for dx, dy in outline)
+        for x, y in white
+    )
+
+
+def _holds_colour(banner):
+    """Whether any pixel of `banner` is coloured rather than a grey."""
+    return banner.convert("RGB").convert("HSV").getchannel("S").getextrema()[1] > 64
+
+
 @contextmanager
 def silent_server():
     """A host that accepts the connection and never says a word."""
@@ -155,7 +190,9 @@ async def test_the_custom_image_example_is_a_light_file_discord_serves_itself(
 
     assert urlparse(first["custom_only"]).hostname in DISCORD_HOSTS
     assert second["custom_only"] == first["custom_only"]
-    assert os.path.getsize("app/assets/welcome/custom_only_preview.gif") < DISCORD_EMBED_LIMIT_BYTES
+    for locale in ("pt-br", "en-us"):
+        example = f"app/assets/welcome/custom_only_preview.{locale}.gif"
+        assert os.path.getsize(example) < DISCORD_EMBED_LIMIT_BYTES
     gif_uploads = [
         call for call in dump_channel.send.await_args_list
         if str(getattr(call.kwargs.get("file"), "filename", "")).endswith(".gif")
@@ -363,16 +400,17 @@ async def test_a_banner_drawn_before_the_title_is_written_reads_the_welcome_copy
     file held it and no locale could word it. Shared behaviour: the banner
     drawing (`generate_design_previews`, `create_banner`, `draw_banner`).
     Consumer that exposed it: the welcome setup gallery
-    (`WelcomeMessagesFeature.previews`). Guaranteed: a banner drawn without the
-    admin's title paints `ui.texts.banner_title` of the welcome copy, in the
-    admin's language, as the copy words it.
+    (`WelcomeMessagesFeature.previews_for`). Guaranteed: a banner drawn without
+    the admin's title paints Keiko's default title, `ui.announcement.defaults.title`
+    of the welcome copy (the title the card shows, D268), in the admin's language,
+    as the copy words it.
     """
     import i18n as python_i18n
 
     from app.core import i18n
     from app.forms.features.feature import OpenContext
 
-    key = "welcome_messages.ui.texts.banner_title"
+    key = "welcome_messages.ui.announcement.defaults.title"
     written = i18n.keys(locale).get(key)
     painted = []
     paint = welcome_messages._paint_banner
@@ -385,8 +423,8 @@ async def test_a_banner_drawn_before_the_title_is_written_reads_the_welcome_copy
     python_i18n.add_translation(key, "Oi, gente", locale=locale)
     member = _newcomer(guild, 7013)
     try:
-        await welcome_messages.FEATURE.previews(
-            OpenContext(str(guild.id), str(member.id), locale, guild, member)
+        await welcome_messages.FEATURE.previews_for(
+            {}, OpenContext(str(guild.id), str(member.id), locale, guild, member)
         )
     finally:
         if written is None:
@@ -396,3 +434,126 @@ async def test_a_banner_drawn_before_the_title_is_written_reads_the_welcome_copy
 
     assert painted and set(painted) == {"OI, GENTE"}
     assert isinstance(written, str) and written, f"the welcome copy writes no {key}"
+
+
+@pytest.mark.parametrize("locale", ["en-us", "pt-br"])
+@pytest.mark.parametrize("emoji_font", ["installed", "missing"])
+async def test_an_emoji_on_a_banner_is_drawn_in_colour_never_as_an_empty_box(
+    deps, guild, channel, dump_channel, real_banners, web, mock_cache, monkeypatch,
+    locale, emoji_font,
+):
+    """Broke as: the banner drew its title with Poppins, which holds no emoji, so
+    every server on Keiko's default title ("Um novo membro chegou! 🎉") got an
+    empty box where the 🎉 should be, and so did any emoji an admin typed.
+    Shared behaviour: the text drawn on a picture (`emoji_text` in
+    `app/core/images.py`). Consumer that exposed it: every member joining a
+    server with welcome messages. Guaranteed: a character the banner's font
+    cannot draw is drawn in colour by an emoji font when the machine has one,
+    and left out when it has none, never painted as the font's empty box.
+    """
+    if emoji_font == "missing":
+        monkeypatch.setattr(DBConfigs, "IMAGE_EMOJI_FONTS", ())
+    installed = any(os.path.exists(path) for path, _size in DBConfigs.IMAGE_EMOJI_FONTS)
+    title = ml("welcome_messages.ui.announcement.defaults.title", locale)
+    member = _newcomer(guild, 7014)
+    web.serve(GRAY_BACKGROUND, png(color="gray"))
+    avatar = member.display_avatar.with_size(Commands.WELCOME_AVATAR_SIZE).url
+    web.serve(avatar, png(color="gray"))
+    mock_cache.return_value = {
+        **_welcome(channel, "custom_blur", GRAY_BACKGROUND),
+        "welcome_messages_title": title,
+    }
+
+    await welcome_messages.send_welcome_message(member)
+
+    banner = Image.open(BytesIO(_attached_banner(channel).fp.getvalue()))
+    font = ImageFont.truetype(
+        Commands.WELCOME_BANNER_FONT, Commands.WELCOME_BANNER_FONT_SIZE
+    )
+    assert not _paints_an_empty_box(banner, font), "a character drawn as a box"
+    assert _holds_colour(banner) == installed, "the emoji in colour iff a font has it"
+
+
+@pytest.mark.parametrize("design", ["custom_blur", "custom_only"])
+async def test_the_step_preview_waits_for_the_picture_its_design_is_drawn_from(
+    scenario_factory, deps, monkeypatch, design
+):
+    """Broke as: the owner's mark (step 52 round 5, v12): on the setup's step,
+    Pré-visualizar with a custom banner design and no picture sent yet previewed
+    the server's icon banner, a design the admin had not chosen. Shared behaviour:
+    the card's Preview aside and the `required` keys of its `preview`
+    (`preview_refusal`). Consumer that exposed it: welcome_messages. Guaranteed:
+    while a custom design waits for its picture, Pré-visualizar draws nothing and
+    tells the admin to send the custom image first; once it is sent, the preview
+    is drawn from that picture, as the chosen design draws it."""
+    from tests.behavioral.flows import common, welcome
+
+    backgrounds = []
+
+    async def banner(background, *_args, **_kwargs):
+        backgrounds.append(background)
+        return f"{welcome.PREVIEW_URL}?over={background}"
+
+    common.dump_channel(deps)
+    monkeypatch.setattr(welcome_messages, "create_banner", banner)
+    scenario = await welcome.open_card(scenario_factory, "pt-br")
+    await scenario.select_option(design, target="welcome_design")
+
+    seen, drawn = len(scenario.outputs), len(backgrounds)
+    await scenario.click("preview")
+    told = [
+        event for event in scenario.outputs[seen:]
+        if event["actor"] == "bot" and event["kind"] != "defer"
+    ]
+    needs = ml("welcome_messages.ui.errors.preview_needs_image.message", "pt-br")
+    assert [event.get("components_v2") for event in told] == [True]
+    assert needs in card_texts(scenario.live_messages[-1].view)
+    assert len(backgrounds) == drawn, "no banner drawn"
+
+    await scenario.click("customize:image")
+    await scenario.submit_file_upload(filename="custom-banner.png", content=b"\x89PNG-fake")
+    await scenario.click("preview")
+    (preview,) = scenario.live_messages[-1].embeds[:1]
+    assert common.UPLOADED_URL in preview.image.url
+    await scenario.finish()
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_preview_that_waits_for_a_picture_answers_on_a_warning_card(
+    scenario_factory, deps, locale
+):
+    """Broke as: the owner's mark (step 52 round 6, n04): Pré-visualizar with a
+    custom banner design and no picture sent yet answered in a plain sentence, the
+    one refusal of the setup that was not a card. Shared behaviour: the refusal of a
+    card's Preview (`preview_refusal`, the form's `Aside` handler, `ShowError` as the
+    adapter draws it). Consumer that exposed it: welcome_messages; the notices'
+    cards refuse the same way. Guaranteed: the refusal is Keiko's warning card, alone
+    on a message of its own: the yellow accent, the error's title under ⚠️, its
+    message, a divider, then the report line; the card on screen stays as it was."""
+    from tests.behavioral.flows import common, welcome
+
+    common.dump_channel(deps)
+    scenario = await welcome.open_card(scenario_factory, locale)
+    await scenario.select_option("custom_only", target="welcome_design")
+    card, seen = scenario.current_message, len(scenario.outputs)
+
+    await scenario.click("preview")
+
+    told = [
+        event for event in scenario.outputs[seen:]
+        if event["actor"] == "bot" and event["kind"] != "defer"
+    ]
+    assert len(told) == 1, scenario.transcript
+    assert told[0].get("components_v2") and "content" not in told[0], told
+    (frame,) = scenario.live_messages[-1].view.children
+    assert isinstance(frame, discord.ui.Container)
+    assert frame.accent_colour == discord.Colour(int(Style.WARNING_COLOR, 16))
+    *body, divider, footer = frame.children
+    error = "welcome_messages.ui.errors.preview_needs_image"
+    assert [item.content for item in body] == [
+        f"### ⚠️ {ml(f'{error}.title', locale)}",
+        ml(f"{error}.message", locale),
+    ]
+    assert isinstance(divider, discord.ui.Separator)
+    assert footer.content == f"-# {standard_footer(locale)}"
+    assert scenario.current_message is card, "the card stays as it was"

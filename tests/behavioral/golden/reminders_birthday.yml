@@ -9,24 +9,23 @@ screens:
         - {type: text, content: '## ⟨reminders_birthday.form.steps.form.title⟩'}
         - {type: text, content: ⟨reminders_birthday.form.steps.form.panel.description⟩}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
-      - type: text
-        content: |-
-          ### ⟨reminders_birthday.form.groups.summary.title⟩
-          🎉 **⟨reminders_birthday.command.stats.figures.total⟩:** 1
-          🎉 **⟨reminders_birthday.command.panel.rows.next⟩:**
-          - <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
       - type: section
         children:
         - type: text
           content: |-
-            ### ⟨reminders_birthday.command.panel.pages.title⟩
-            ⟨reminders_birthday.command.panel.pages.description⟩
-        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
-      - {type: text, content: '- <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩'}
+            ### ⟨reminders_birthday.form.groups.summary.title⟩
+            **⟨reminders_birthday.command.stats.figures.total⟩:** 1
+            **⟨reminders_birthday.command.panel.rows.next⟩**
+            > <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
+        - {type: button, label: ⟨texts.panel_actions.settings⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          ### ⟨reminders_birthday.command.panel.pages.title⟩
+          - <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.search.label⟩, style: secondary, disabled: false}
-        - {type: button, label: ⟨vocabulary.texts.configure⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
@@ -39,19 +38,18 @@ screens:
     rendered:
       pt-br:
       - '## 🎂 Lembretes de Aniversário'
-      - Comemoro o aniversário dos membros com as configurações abaixo.
+      - Comemoro o aniversário de cada membro da lista abaixo!
       - |-
-        ### Resumo dos Lembretes
-        🎉 **Total de aniversários:** 1
-        🎉 **Próximos aniversários:**
+        ### 📋 Resumo
+        **Total de aniversários:** 1
+        **Próximos aniversários**
+        > <@555>: 12 de maio
+      - Configurações
+      - |-
+        ### 🎈 Lista de aniversários
         - <@555>: 12 de maio
-      - |-
-        ### Aniversários
-        Listando abaixo todos os aniversários cadastrados, em ordem de data.
-      - Adicionar
-      - '- <@555>: 12 de maio'
       - Pesquisar
-      - Configurar
+      - Adicionar
       - -# • Use o comando `/reportar` para me contar um bug
       - Pausar
       - Desativar
@@ -61,53 +59,42 @@ screens:
   form.panel+start_command:
     from: form.panel
     changes:
-    - set components.0.children.1.content: |-
+    - set components.0.children.1.children.0.content: |-
         ### ⟨reminders_birthday.form.groups.summary.title⟩
-        🎉 **⟨reminders_birthday.command.stats.figures.total⟩:** 2
-        🎉 **⟨reminders_birthday.command.panel.rows.next⟩:**
-        - <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
-        - <@777>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩
-    - add components.0.children.4:
+        **⟨reminders_birthday.command.stats.figures.total⟩:** 2
+        **⟨reminders_birthday.command.panel.rows.next⟩**
+        > <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
+        > <@777>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩
+    - add components.0.children.3:
         type: actionrow
         children:
-        - {type: button, label: null, style: secondary, disabled: true}
-        - {type: button, label: null, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.previous_page.label⟩, style: secondary, disabled: true}
+        - {type: button, label: ⟨buttons.next_page.label⟩, style: secondary, disabled: false}
   form.panel+start_command@manager_empty_list:
     from: form.panel
     changes:
-    - set components.0.children.1.content: |-
+    - set components.0.children.1.children.0.content: |-
         ### ⟨reminders_birthday.form.groups.summary.title⟩
-        🎉 **⟨reminders_birthday.command.stats.figures.total⟩:** 0
-        🎉 **⟨reminders_birthday.command.panel.rows.next⟩:** ⟨texts.empty_value⟩
-    - set components.0.children.2.children.0.content: |-
+        **⟨reminders_birthday.command.stats.figures.total⟩:** 0
+        **⟨reminders_birthday.command.panel.rows.next⟩:** ⟨texts.empty_value⟩
+    - set components.0.children.2.content: |-
         ### ⟨reminders_birthday.command.panel.pages.title⟩
         ⟨reminders_birthday.command.panel.pages.empty⟩
-    - drop components.0.children.3.content: null
-    - set components.0.children.3.type: actionrow
-    - set components.0.children.3.children:
-      - {type: button, label: ⟨vocabulary.texts.configure⟩, style: secondary, disabled: false}
-    - drop components.0.children.4: null
-    - add components.1.children.0: {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-    - drop components.1.children.5: null
-    - add components.2:
-        type: actionrow
-        children:
-        - {type: button, label: ⟨buttons.help.label⟩, style: secondary, disabled: false}
+    - drop components.0.children.3.children.0: null
     rendered:
       en-us:
       - '## 🎂 Birthday Reminders'
-      - I celebrate the members' birthdays with the settings below.
+      - I celebrate the birthday of every member on the list below!
       - |-
-        ### Reminders Summary
-        🎉 **Total birthdays:** 0
-        🎉 **Next birthdays:** Empty
+        ### 📋 Summary
+        **Total birthdays:** 0
+        **Next birthdays:** Empty
+      - Settings
       - |-
-        ### Birthdays
-        I don't have any birthday written down yet. Use the **Add** button right next to this to include the first one!
+        ### 🎈 Birthday list
+        I don't have any birthdays written down yet! Click **Add** to include the first one.
       - Add
-      - Configure
       - -# • Use the `/report` command to tell me a bug
-      - Edit
       - Pause
       - Disable
       - History
@@ -121,57 +108,65 @@ screens:
   form.panel+done:
     from: form.panel
     changes:
-    - set components.0.children.1.content: |-
+    - set components.0.children.1.children.0.content: |-
         ### ⟨reminders_birthday.form.groups.summary.title⟩
-        🎉 **⟨reminders_birthday.command.stats.figures.total⟩:** 2
-        🎉 **⟨reminders_birthday.command.panel.rows.next⟩:**
+        **⟨reminders_birthday.command.stats.figures.total⟩:** 2
+        **⟨reminders_birthday.command.panel.rows.next⟩**
+        > <@777>: ⟨texts.date_label: day=«28»; month_lower=«⟨texts.months.february (lowercase)⟩»; month_name=«⟨texts.months.february⟩»⟩
+        > <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
+    - set components.0.children.2.content: |-
+        ### ⟨reminders_birthday.command.panel.pages.title⟩
         - <@777>: ⟨texts.date_label: day=«28»; month_lower=«⟨texts.months.february (lowercase)⟩»; month_name=«⟨texts.months.february⟩»⟩
-        - <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
-    - set components.0.children.3.content: '- <@777>: ⟨texts.date_label: day=«28»; month_lower=«⟨texts.months.february (lowercase)⟩»; month_name=«⟨texts.months.february⟩»⟩'
-    - add components.0.children.4:
+    - add components.0.children.3:
         type: actionrow
         children:
-        - {type: button, label: null, style: secondary, disabled: true}
-        - {type: button, label: null, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.previous_page.label⟩, style: secondary, disabled: true}
+        - {type: button, label: ⟨buttons.next_page.label⟩, style: secondary, disabled: false}
   form.panel+page:1:
     from: form.panel
     changes:
-    - set components.0.children.1.content: |-
+    - set components.0.children.1.children.0.content: |-
         ### ⟨reminders_birthday.form.groups.summary.title⟩
-        🎉 **⟨reminders_birthday.command.stats.figures.total⟩:** 2
-        🎉 **⟨reminders_birthday.command.panel.rows.next⟩:**
-        - <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
+        **⟨reminders_birthday.command.stats.figures.total⟩:** 2
+        **⟨reminders_birthday.command.panel.rows.next⟩**
+        > <@555>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
+        > <@777>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩
+    - set components.0.children.2.content: |-
+        ### ⟨reminders_birthday.command.panel.pages.title⟩
         - <@777>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩
-    - set components.0.children.3.content: '- <@777>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩'
-    - add components.0.children.4:
+    - add components.0.children.3:
         type: actionrow
         children:
-        - {type: button, label: null, style: secondary, disabled: false}
-        - {type: button, label: null, style: secondary, disabled: true}
+        - {type: button, label: ⟨buttons.previous_page.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.next_page.label⟩, style: secondary, disabled: true}
   form.panel+remove_items:
     from: form.panel
     changes:
-    - set components.0.children.1.content: |-
+    - set components.0.children.1.children.0.content: |-
         ### ⟨reminders_birthday.form.groups.summary.title⟩
-        🎉 **⟨reminders_birthday.command.stats.figures.total⟩:** 1
-        🎉 **⟨reminders_birthday.command.panel.rows.next⟩:**
+        **⟨reminders_birthday.command.stats.figures.total⟩:** 1
+        **⟨reminders_birthday.command.panel.rows.next⟩**
+        > <@777>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩
+    - set components.0.children.2.content: |-
+        ### ⟨reminders_birthday.command.panel.pages.title⟩
         - <@777>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩
-    - set components.0.children.3.content: '- <@777>: ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩'
-  header.birthday_member_config:
+  birthday_member_config.editing:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## 🎂 ⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.header.title⟩'}
-        - {type: text, content: ⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.description⟩}
+        - {type: text, content: '## 🎂 ⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.title⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»⟩'}
         - {type: thumbnail, media: KEIKO_BOLO.png}
-      - {type: text, content: 👤 **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.member.label⟩**}
+      - type: text
+        content: |-
+          👤 **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.member.label⟩**
+          > <@777>
       - type: actionrow
         children:
         - {type: user_select, placeholder: ⟨texts.placeholders.user⟩, min: 1, max: 1, disabled: false}
-      - {type: media, count: 1}
       - type: text
         content: |-
           📅 **⟨reminders_birthday.command.slash.params.month.description⟩**
@@ -196,22 +191,26 @@ screens:
           - {label: ⟨texts.months.october⟩, value: '10', default: false}
           - {label: ⟨texts.months.november⟩, value: '11', default: false}
           - {label: ⟨texts.months.december⟩, value: '12', default: false}
-      - type: text
-        content: |-
-          🗓️ **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.fields.date.label⟩**
-          > ⟨texts.empty_value⟩
-      - type: actionrow
+      - type: section
         children:
+        - type: text
+          content: |-
+            🗓️ **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.fields.date.label⟩** ⟨texts.setup_frame.required_mark⟩
+            > ⟨texts.empty_value⟩
         - {type: button, label: ⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.day.button.label⟩, style: secondary, disabled: false}
       - type: text
         content: |-
-          💬 **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.message.label⟩:** ⟨texts.badges.default⟩
+          💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩**
+          -# ⟨texts.badges.default⟩
           > **⟨reminders_birthday.ui.announcement.defaults.title: date=«»; server=«Test Server»; user=«<@777>»⟩**
           > ⟨reminders_birthday.ui.announcement.defaults.description: date=«»; server=«Test Server»; user=«<@777>»⟩
       - type: actionrow
         children:
         - {type: button, label: ⟨reminders_birthday.form.steps.birthday_config.sections.default_message.button.label⟩, style: secondary, disabled: false}
-      - {type: text, content: '🖼️ **⟨texts.file_upload⟩:** ⟨texts.badges.default⟩'}
+      - type: text
+        content: |-
+          🖼️ **⟨texts.file_upload⟩**
+          -# ⟨texts.badges.default⟩
       - type: actionrow
         children:
         - {type: button, label: ⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.image.button.label⟩, style: secondary, disabled: false}
@@ -220,53 +219,34 @@ screens:
       children:
       - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  header.birthday_member_config+add:
-    from: header.birthday_member_config
+  birthday_member_config.editing+add:
+    from: birthday_member_config.editing
     changes:
-    - drop components.0.children.3.count: null
-    - set components.0.children.3.type: text
-    - set components.0.children.3.content: |-
-        📅 **⟨reminders_birthday.command.slash.params.month.description⟩**
+    - set components.0.children.1.content: |-
+        👤 **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.member.label⟩** ⟨texts.setup_frame.required_mark⟩
         > ⟨texts.empty_value⟩
-    - drop components.0.children.4.content: null
-    - set components.0.children.4.type: actionrow
-    - set components.0.children.4.children:
-      - type: select
-        placeholder: ⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.month.placeholder⟩
-        min: 1
-        max: 1
-        disabled: false
-        options:
-        - {label: ⟨texts.months.january⟩, value: '01', default: false}
-        - {label: ⟨texts.months.february⟩, value: '02', default: false}
-        - {label: ⟨texts.months.march⟩, value: '03', default: false}
-        - {label: ⟨texts.months.april⟩, value: '04', default: false}
-        - {label: ⟨texts.months.may⟩, value: '05', default: false}
-        - {label: ⟨texts.months.june⟩, value: '06', default: false}
-        - {label: ⟨texts.months.july⟩, value: '07', default: false}
-        - {label: ⟨texts.months.august⟩, value: 08, default: false}
-        - {label: ⟨texts.months.september⟩, value: 09, default: false}
-        - {label: ⟨texts.months.october⟩, value: '10', default: false}
-        - {label: ⟨texts.months.november⟩, value: '11', default: false}
-        - {label: ⟨texts.months.december⟩, value: '12', default: false}
-    - drop components.0.children.5: null
-    - set components.0.children.7.content: |-
-        💬 **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.message.label⟩:** ⟨texts.badges.default⟩
+    - set components.0.children.3.content: |-
+        📅 **⟨reminders_birthday.command.slash.params.month.description⟩** ⟨texts.setup_frame.required_mark⟩
+        > ⟨texts.empty_value⟩
+    - set components.0.children.4.children.0.options.1.default: false
+    - set components.0.children.6.content: |-
+        💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩**
+        -# ⟨texts.badges.default⟩
         > **⟨reminders_birthday.ui.announcement.defaults.title: date=«»; server=«Test Server»; user=«»⟩**
         > ⟨reminders_birthday.ui.announcement.defaults.description: date=«»; server=«Test Server»; user=«»⟩
-  header.birthday_member_config+user=Amiga:
-    from: header.birthday_member_config
+  birthday_member_config.editing+user=Amiga:
+    from: birthday_member_config.editing
     changes:
-    - set components.0.children.4.content: |-
-        📅 **⟨reminders_birthday.command.slash.params.month.description⟩**
+    - set components.0.children.3.content: |-
+        📅 **⟨reminders_birthday.command.slash.params.month.description⟩** ⟨texts.setup_frame.required_mark⟩
         > ⟨texts.empty_value⟩
-    - set components.0.children.5.children.0.options.1.default: false
-  header.birthday_member_config+modal_submit:
-    from: header.birthday_member_config
+    - set components.0.children.4.children.0.options.1.default: false
+  birthday_member_config.editing+modal_submit:
+    from: birthday_member_config.editing
     changes:
-    - set components.0.children.6.content: |-
+    - set components.0.children.5.children.0.content: |-
         🗓️ **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.fields.date.label⟩**
         > 28
   day:
@@ -295,24 +275,215 @@ screens:
     components_v2: false
   delete:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.delete.title⟩
-      description: '⟨commands.responses.delete.description: command_name=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»⟩'
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
     components:
-    - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.delete.title⟩'}
+        - {type: text, content: '⟨commands.responses.delete.description: feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.pause.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
   disabled:
     ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  settings.channel:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⚙️ ⟨texts.panel_actions.settings⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            📺 **⟨reminders_birthday.command.panel.rows.channel⟩:** <#100>
+            🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩:** ⟨setup.ui.texts.timezones.brazil (no emoji)⟩
+            🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩:** 08:00
+            📣 **⟨vocabulary.texts.mention⟩:** ⟨vocabulary.texts.mention_none⟩
+            💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩:** ⟨texts.badges.default⟩
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  settings.channel+done:
+    from: settings.channel
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        📺 **⟨reminders_birthday.command.panel.rows.channel⟩:** <#100>
+        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩:** ⟨setup.ui.texts.timezones.brazil (no emoji)⟩
+        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩:** 10:00
+        📣 **⟨vocabulary.texts.mention⟩:** ⟨vocabulary.texts.mention_everyone⟩
+        💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩:** ⟨texts.badges.default⟩
+  settings.editing:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎂 ⟨texts.panel_actions.settings⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_BOLO.png}
+      - type: text
+        content: |-
+          📺 **⟨vocabulary.texts.channel⟩**
+          > <#100>
+      - type: actionrow
+        children:
+        - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
+      - type: text
+        content: |-
+          🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
+          > ⟨setup.ui.texts.timezones.brazil (no emoji)⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reminders_birthday.form.steps.birthday_config.sections.timezone.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨setup.ui.texts.timezones.brazil (no emoji)⟩, value: America/Sao_Paulo, default: true}
+          - {label: ⟨setup.ui.texts.timezones.argentina (no emoji)⟩, value: America/Argentina/Buenos_Aires, default: false}
+          - {label: ⟨setup.ui.texts.timezones.united_states (no emoji)⟩, value: America/New_York, default: false}
+          - {label: ⟨setup.ui.texts.timezones.portugal (no emoji)⟩, value: Europe/Lisbon, default: false}
+          - {label: ⟨setup.ui.texts.timezones.united_kingdom (no emoji)⟩, value: Europe/London, default: false}
+          - {label: ⟨setup.ui.texts.timezones.spain (no emoji)⟩, value: Europe/Madrid, default: false}
+          - {label: ⟨setup.ui.texts.timezones.germany (no emoji)⟩, value: Europe/Berlin, default: false}
+          - {label: ⟨setup.ui.texts.timezones.japan (no emoji)⟩, value: Asia/Tokyo, default: false}
+          - {label: ⟨setup.ui.texts.timezones.utc (no emoji)⟩, value: UTC, default: false}
+      - type: text
+        content: |-
+          🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
+          > 08:00
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: '08:00', value: '08:00', default: true}
+          - {label: '⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.options.10:00.label⟩', value: '10:00', default: false}
+          - {label: '⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.options.12:00.label⟩', value: '12:00', default: false}
+          - {label: '⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.options.14:00.label⟩', value: '14:00', default: false}
+          - {label: '⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.options.16:00.label⟩', value: '16:00', default: false}
+          - {label: '⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.options.18:00.label⟩', value: '18:00', default: false}
+          - {label: '⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.options.20:00.label⟩', value: '20:00', default: false}
+          - {label: '⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.options.22:00.label⟩', value: '22:00', default: false}
+      - type: text
+        content: |-
+          📣 **⟨vocabulary.texts.mention⟩**
+          > ⟨vocabulary.texts.mention_none⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨vocabulary.texts.mention_placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨vocabulary.texts.mention_none⟩, value: none, default: true}
+          - {label: ⟨vocabulary.texts.mention_everyone⟩, value: everyone, default: false}
+          - {label: ⟨vocabulary.texts.mention_here⟩, value: here, default: false}
+          - {label: ⟨vocabulary.texts.mention_roles⟩, value: roles, default: false}
+      - type: text
+        content: |-
+          ✍️ **⟨reminders_birthday.form.steps.birthday_config.sections.self_registration.label⟩**
+          > ⟨texts.boolean.yes⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reminders_birthday.form.steps.birthday_config.sections.self_registration.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.boolean.yes⟩, value: 'yes', default: true}
+          - {label: ⟨texts.boolean.no⟩, value: 'no', default: false}
+      - type: text
+        content: |-
+          💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩**
+          -# ⟨texts.badges.default⟩
+          > **⟨reminders_birthday.ui.announcement.defaults.title⟩**
+          > ⟨reminders_birthday.ui.announcement.defaults.description⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨reminders_birthday.form.steps.birthday_config.sections.default_message.button.label⟩, style: secondary, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  settings.editing+notification_time=10:00:
+    from: settings.editing
+    changes:
+    - set components.0.children.5.content: |-
+        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
+        > 10:00
+    - set components.0.children.6.children.0.options.0.default: false
+    - set components.0.children.6.children.0.options.1.label: '10:00'
+    - set components.0.children.6.children.0.options.1.default: true
+  settings.editing+mention=everyone:
+    from: settings.editing
+    changes:
+    - set components.0.children.5.content: |-
+        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
+        > 10:00
+    - set components.0.children.6.children.0.options.0.default: false
+    - set components.0.children.6.children.0.options.1.label: '10:00'
+    - set components.0.children.6.children.0.options.1.default: true
+    - set components.0.children.7.content: |-
+        📣 **⟨vocabulary.texts.mention⟩**
+        > ⟨vocabulary.texts.mention_everyone⟩
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+  changes.history:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.records.changes.title⟩'}
+        - {type: text, content: '⟨commands.records.history.description: feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - type: text
+        content: |-
+          **1. ⟨commands.records.history.lines.edited⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767263400:f>»; user=«<@555>»⟩
+      - type: text
+        content: |-
+          **2. ⟨commands.records.history.lines.enabled⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  paused:
+    ephemeral: true
     embed:
-      title: ⟨commands.responses.disabled.title⟩
+      title: ⟨commands.responses.paused.title⟩
       description: |-
-        ⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+        ⟨commands.responses.paused.description: date=«<t:1767268800:f>»; feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
 
         -# ⟨vocabulary.fallbacks.footer⟩
       fields: []
@@ -322,59 +493,141 @@ screens:
       image: null
     components: []
     components_v2: false
-  header.channel:
+  search_member:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⚙️ ⟨reminders_birthday.form.steps.birthday_config.header.title⟩'}
+        - {type: text, content: '## ⟨commands.responses.search_member.title⟩'}
+        - {type: text, content: ⟨commands.responses.search_member.description⟩}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
-      - type: section
+      - type: actionrow
         children:
-        - type: text
-          content: |-
-            📺 **⟨reminders_birthday.command.panel.rows.channel⟩:** <#100>
-            📣 **⟨vocabulary.texts.mention⟩:** ⟨vocabulary.texts.mention_none⟩
-            🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩:** America/Sao_Paulo
-            🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩:** 08:00
-            💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩:** ⟨texts.modes.default⟩
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - {type: user_select, placeholder: ⟨texts.placeholders.user⟩, min: 1, max: 1, disabled: false}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  header.channel+done:
-    from: header.channel
+  screen.date:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '## ⟨reminders_birthday.form.steps.reminders_birthday.search.screen.title: item=«<@555>»⟩'}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.fields.date.label⟩:** ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
+            **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩**
+            -# ⟨texts.badges.default⟩
+            > **⟨reminders_birthday.ui.announcement.defaults.title⟩**
+            > ⟨reminders_birthday.ui.announcement.defaults.description⟩
+            **⟨texts.file_upload⟩:** ⟨texts.badges.default⟩
+        - {type: thumbnail, media: fake.png}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  screen.date+Amiga:
+    from: screen.date
     changes:
+    - set components.0.children.0.content: '## ⟨reminders_birthday.form.steps.reminders_birthday.search.screen.title: item=«<@777>»⟩'
     - set components.0.children.1.children.0.content: |-
-        📺 **⟨reminders_birthday.command.panel.rows.channel⟩:** <#100>
-        📣 **⟨vocabulary.texts.mention⟩:** ⟨vocabulary.texts.mention_everyone⟩
-        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩:** America/Sao_Paulo
-        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩:** 10:00
-        💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩:** ⟨texts.modes.default⟩
-  header.birthday_config:
+        **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.fields.date.label⟩:** ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩
+        **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩**
+        -# ⟨texts.badges.default⟩
+        > **⟨reminders_birthday.ui.announcement.defaults.title⟩**
+        > ⟨reminders_birthday.ui.announcement.defaults.description⟩
+        **⟨texts.file_upload⟩:** ⟨texts.badges.default⟩
+  remove:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## 🎂 ⟨reminders_birthday.form.steps.birthday_config.header.title⟩'}
-        - {type: text, content: ⟨reminders_birthday.form.steps.birthday_config.description⟩}
+        - {type: text, content: '## ⟨commands.responses.remove.title⟩'}
+        - {type: text, content: '⟨commands.responses.remove.description: items=«- <@555>»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  unpaused:
+    ephemeral: true
+    embed:
+      title: ⟨commands.responses.unpaused.title⟩
+      description: |-
+        ⟨commands.responses.unpaused.description: date=«<t:1767268800:f>»; feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 5216249
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  form:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎂 ⟨texts.setup_frame.title: feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨reminders_birthday.form.steps.form.description⟩}
         - {type: thumbnail, media: KEIKO_BOLO.png}
+      - type: media
+        media:
+        - step-1-of-3.png
+      - type: media
+        media:
+        - birthdays.pt-br.gif
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«1»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.configure.label⟩, style: primary, disabled: false}
+    components_v2: true
+  form+start_command:
+    from: form
+    changes:
+    - set components.0.children.2.media.0: birthdays.en-us.gif
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«1»⟩'
+  channel:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎂 ⟨texts.setup_frame.title: feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨reminders_birthday.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_BOLO.png}
+      - type: media
+        media:
+        - step-2-of-3.png
       - type: text
         content: |-
-          📺 **⟨vocabulary.texts.channel⟩**
+          📺 **⟨vocabulary.texts.channel⟩** ⟨texts.setup_frame.required_mark⟩
           > ⟨texts.empty_value⟩
       - type: actionrow
         children:
         - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
       - type: text
         content: |-
-          🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
+          🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩** ⟨texts.setup_frame.required_mark⟩
           > ⟨texts.empty_value⟩
       - type: actionrow
         children:
@@ -384,15 +637,15 @@ screens:
           max: 1
           disabled: false
           options:
-          - {label: ⟨setup.ui.texts.timezones.brazil⟩, value: America/Sao_Paulo, default: false}
-          - {label: ⟨setup.ui.texts.timezones.argentina⟩, value: America/Argentina/Buenos_Aires, default: false}
-          - {label: ⟨setup.ui.texts.timezones.united_states⟩, value: America/New_York, default: false}
-          - {label: ⟨setup.ui.texts.timezones.portugal⟩, value: Europe/Lisbon, default: false}
-          - {label: ⟨setup.ui.texts.timezones.united_kingdom⟩, value: Europe/London, default: false}
-          - {label: ⟨setup.ui.texts.timezones.spain⟩, value: Europe/Madrid, default: false}
-          - {label: ⟨setup.ui.texts.timezones.germany⟩, value: Europe/Berlin, default: false}
-          - {label: ⟨setup.ui.texts.timezones.japan⟩, value: Asia/Tokyo, default: false}
-          - {label: ⟨setup.ui.texts.timezones.utc⟩, value: UTC, default: false}
+          - {label: ⟨setup.ui.texts.timezones.brazil (no emoji)⟩, value: America/Sao_Paulo, default: false}
+          - {label: ⟨setup.ui.texts.timezones.argentina (no emoji)⟩, value: America/Argentina/Buenos_Aires, default: false}
+          - {label: ⟨setup.ui.texts.timezones.united_states (no emoji)⟩, value: America/New_York, default: false}
+          - {label: ⟨setup.ui.texts.timezones.portugal (no emoji)⟩, value: Europe/Lisbon, default: false}
+          - {label: ⟨setup.ui.texts.timezones.united_kingdom (no emoji)⟩, value: Europe/London, default: false}
+          - {label: ⟨setup.ui.texts.timezones.spain (no emoji)⟩, value: Europe/Madrid, default: false}
+          - {label: ⟨setup.ui.texts.timezones.germany (no emoji)⟩, value: Europe/Berlin, default: false}
+          - {label: ⟨setup.ui.texts.timezones.japan (no emoji)⟩, value: Asia/Tokyo, default: false}
+          - {label: ⟨setup.ui.texts.timezones.utc (no emoji)⟩, value: UTC, default: false}
       - type: text
         content: |-
           🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
@@ -431,356 +684,189 @@ screens:
           - {label: ⟨vocabulary.texts.mention_roles⟩, value: roles, default: false}
       - type: text
         content: |-
-          💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩:** ⟨texts.badges.default⟩
+          ✍️ **⟨reminders_birthday.form.steps.birthday_config.sections.self_registration.label⟩**
+          > ⟨texts.boolean.yes⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨reminders_birthday.form.steps.birthday_config.sections.self_registration.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.boolean.yes⟩, value: 'yes', default: true}
+          - {label: ⟨texts.boolean.no⟩, value: 'no', default: false}
+      - type: text
+        content: |-
+          💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩**
+          -# ⟨texts.badges.default⟩
           > **⟨reminders_birthday.ui.announcement.defaults.title⟩**
           > ⟨reminders_birthday.ui.announcement.defaults.description⟩
       - type: actionrow
         children:
         - {type: button, label: ⟨reminders_birthday.form.steps.birthday_config.sections.default_message.button.label⟩, style: secondary, disabled: false}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
     - type: actionrow
       children:
-      - {type: button, label: ⟨buttons.done.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
-    components_v2: true
-  header.birthday_config+channel=general:
-    from: header.birthday_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#100>
-  header.birthday_config+timezone=America_Sao_Paulo:
-    from: header.birthday_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#100>
-    - set components.0.children.3.content: |-
-        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
-        > ⟨setup.ui.texts.timezones.brazil⟩
-    - set components.0.children.4.children.0.options.0.default: true
-  header.birthday_config+notification_time=08:00:
-    from: header.birthday_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#100>
-    - set components.0.children.3.content: |-
-        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
-        > ⟨setup.ui.texts.timezones.brazil⟩
-    - set components.0.children.4.children.0.options.0.default: true
-    - set components.0.children.5.content: |-
-        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
-        > 08:00
-    - set components.0.children.6.children.0.options.0.label: 08:00
-    - set components.0.children.6.children.0.options.0.default: true
-    - set components.0.children.6.children.0.options.1.default: false
-  header.birthday_config+section:birthday_config:
-    from: header.birthday_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#100>
-    - set components.0.children.3.content: |-
-        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
-        > ⟨setup.ui.texts.timezones.brazil⟩
-    - set components.0.children.4.children.0.options.0.default: true
-    - set components.0.children.5.content: |-
-        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
-        > 08:00
-    - set components.0.children.6.children.0.options.0.label: 08:00
-    - set components.0.children.6.children.0.options.0.default: true
-    - set components.0.children.6.children.0.options.1.default: false
-    - set components.0.children.7.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > ⟨vocabulary.texts.mention_none⟩
-    - set components.0.children.8.children.0.options.0.default: true
-    - set components.0.children.8.children.0.options.1.default: false
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  header.birthday_config+notification_time=10:00:
-    from: header.birthday_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#100>
-    - set components.0.children.3.content: |-
-        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
-        > ⟨setup.ui.texts.timezones.brazil⟩
-    - set components.0.children.4.children.0.options.0.default: true
-    - set components.0.children.5.content: |-
-        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
-        > 10:00
-    - set components.0.children.6.children.0.options.0.label: 08:00
-    - set components.0.children.6.children.0.options.1.label: '10:00'
-    - set components.0.children.7.content: |-
-        📣 **⟨vocabulary.texts.mention⟩**
-        > ⟨vocabulary.texts.mention_none⟩
-    - set components.0.children.8.children.0.options.0.default: true
-    - set components.0.children.8.children.0.options.1.default: false
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  header.birthday_config+mention=everyone:
-    from: header.birthday_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#100>
-    - set components.0.children.3.content: |-
-        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
-        > ⟨setup.ui.texts.timezones.brazil⟩
-    - set components.0.children.4.children.0.options.0.default: true
-    - set components.0.children.5.content: |-
-        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
-        > 10:00
-    - set components.0.children.6.children.0.options.0.label: 08:00
-    - set components.0.children.6.children.0.options.1.label: '10:00'
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  header.birthday_config+Descartar_tudo:
-    from: header.birthday_config
-    changes:
-    - set components.0.children.1.content: |-
-        📺 **⟨vocabulary.texts.channel⟩**
-        > <#100>
-    - drop components.0.children.2: null
-    - drop components.0.children.3: null
-    - drop components.0.children.4: null
-    - drop components.0.children.5: null
-    - drop components.0.children.6: null
-    - drop components.1: null
-  screen:
-    ephemeral: true
-    components:
-    - {type: button, label: '|<', style: success, disabled: false}
-    - {type: button, label: <, style: primary, disabled: false}
-    - {type: button, label: '>', style: primary, disabled: false}
-    - {type: button, label: '>|', style: success, disabled: false}
-    components_v2: false
-  changes.history:
-    ephemeral: true
-    embed:
-      title: ⟨commands.records.changes.title⟩
-      description: '⟨commands.records.history.description: command_name=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»⟩'
-      fields:
-      - {name: 1. ⟨commands.records.history.lines.edited⟩, value: '<@555> · <t:1767263400:f>', inline: false}
-      - {name: 2. ⟨commands.records.history.lines.enabled⟩, value: '<@555> · <t:1767259800:f>', inline: false}
-      footer: • ⟨texts.page⟩ 1 / 1
-      color: 5216249
-      thumbnail: KEIKO_NERD.png
-      image: null
-    components:
-    - {type: button, label: '|<', style: success, disabled: true}
-    - {type: button, label: <, style: primary, disabled: true}
-    - {type: button, label: '>', style: primary, disabled: true}
-    - {type: button, label: '>|', style: success, disabled: true}
-    components_v2: false
-  paused:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.paused.title⟩
-      description: |-
-        ⟨commands.responses.paused.description: command_name=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
-  search_member:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.search_member.title⟩
-      description: |-
-        ⟨commands.responses.search_member.description⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
-    components:
-    - {type: user_select, placeholder: ⟨texts.placeholders.user⟩, min: 1, max: 1, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
-  screen.date:
-    ephemeral: true
-    components:
-    - type: container
-      children:
-      - {type: text, content: '## ⟨reminders_birthday.form.steps.reminders_birthday.search.screen.title: item=«<@555>»⟩'}
-      - type: text
-        content: |-
-          📅 **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.fields.date.label⟩:** ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.may (lowercase)⟩»; month_name=«⟨texts.months.may⟩»⟩
-          💬 **⟨reminders_birthday.command.panel.authors.keiko⟩**
-          ```• ⟨reminders_birthday.ui.announcement.defaults.title⟩
-          • ⟨reminders_birthday.ui.announcement.defaults.description⟩```
-      - {type: media, count: 1}
-      - type: actionrow
-        children:
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-        - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
-    - type: actionrow
-      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
       - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  screen.date+Amiga:
-    from: screen.date
+  channel+channel=general:
+    from: channel
     changes:
-    - set components.0.children.0.content: '## ⟨reminders_birthday.form.steps.reminders_birthday.search.screen.title: item=«<@777>»⟩'
-    - set components.0.children.1.content: |-
-        📅 **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.fields.date.label⟩:** ⟨texts.date_label: day=«12»; month_lower=«⟨texts.months.june (lowercase)⟩»; month_name=«⟨texts.months.june⟩»⟩
-        💬 **⟨reminders_birthday.command.panel.authors.keiko⟩**
-        ```• ⟨reminders_birthday.ui.announcement.defaults.title⟩
-        • ⟨reminders_birthday.ui.announcement.defaults.description⟩```
-  remove:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.remove.title⟩
-      description: '⟨commands.responses.remove.description: items=«- <@555>»⟩'
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
-  unpaused:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.unpaused.title⟩
-      description: |-
-        ⟨commands.responses.unpaused.description: command_name=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
-  form:
-    ephemeral: true
-    embed:
-      title: ⟨reminders_birthday.form.steps.form.title⟩
-      description: |-
-        ⟨reminders_birthday.form.steps.form.description: command=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»⟩
-
-        :pencil: **⟨texts.settings_heading⟩**
-
-        :flying_disc: **⟨vocabulary.texts.channel⟩:** ⟨reminders_birthday.form.steps.birthday_config.fields.channel.description⟩
-        :flying_disc: **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩:** ⟨reminders_birthday.form.steps.birthday_config.fields.timezone.description⟩
-        :flying_disc: **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩:** ⟨reminders_birthday.form.steps.birthday_config.fields.notification_time.description⟩
-        :flying_disc: **⟨vocabulary.texts.mention⟩:** ⟨reminders_birthday.form.steps.birthday_config.fields.mention.description⟩
-        :flying_disc: **⟨vocabulary.texts.roles_i_mention⟩:** ⟨vocabulary.texts.roles_i_mention_description⟩
-        :flying_disc: **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩:** ⟨reminders_birthday.form.steps.birthday_config.fields.default_message_mode.description⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-    - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
-    components_v2: false
-  discard:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.discard.title⟩
-      description: ⟨commands.responses.discard.description⟩
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.keep.label⟩, style: secondary, disabled: false}
-    - {type: button, label: ⟨buttons.discard.label⟩, style: danger, disabled: false}
-    components_v2: false
-  form.review:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+  channel+timezone=America_Sao_Paulo:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.content: |-
+        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
+        > ⟨setup.ui.texts.timezones.brazil (no emoji)⟩
+    - set components.0.children.5.children.0.options.0.default: true
+  channel+notification_time=08:00:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.content: |-
+        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
+        > ⟨setup.ui.texts.timezones.brazil (no emoji)⟩
+    - set components.0.children.5.children.0.options.0.default: true
+    - set components.0.children.6.content: |-
+        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
+        > 08:00
+    - set components.0.children.7.children.0.options.0.label: 08:00
+    - set components.0.children.7.children.0.options.0.default: true
+    - set components.0.children.7.children.0.options.1.default: false
+  channel+continue:
+    from: channel
+    changes:
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+channel=general@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+timezone=America_Sao_Paulo@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.content: |-
+        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
+        > ⟨setup.ui.texts.timezones.brazil (no emoji)⟩
+    - set components.0.children.5.children.0.options.0.default: true
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  channel+notification_time=08:00@setup_happy:
+    from: channel
+    changes:
+    - set components.0.children.2.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#100>
+    - set components.0.children.4.content: |-
+        🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**
+        > ⟨setup.ui.texts.timezones.brazil (no emoji)⟩
+    - set components.0.children.5.children.0.options.0.default: true
+    - set components.0.children.6.content: |-
+        🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩**
+        > 08:00
+    - set components.0.children.7.children.0.options.0.label: 08:00
+    - set components.0.children.7.children.0.options.0.default: true
+    - set components.0.children.7.children.0.options.1.default: false
+    - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  review:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⟨reminders_birthday.form.steps.form.title⟩'}
-        - {type: text, content: '⟨vocabulary.fallbacks.review_description: command=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»⟩'}
+        - {type: text, content: '## ⟨texts.setup_frame.review_title⟩'}
+        - {type: text, content: '⟨vocabulary.fallbacks.review_description: feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»⟩'}
         - {type: thumbnail, media: KEIKO_BOLO.png}
+      - type: media
+        media:
+        - step-3-of-3.png
       - type: section
         children:
         - type: text
           content: |-
-            ### ⟨reminders_birthday.form.steps.birthday_config.header.title⟩
+            ### ⟨texts.panel_actions.settings⟩
             📺 **⟨vocabulary.texts.channel⟩:** <#100>
             🌎 **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩:** ⟨setup.ui.texts.timezones.brazil (no emoji)⟩
             🕒 **⟨reminders_birthday.form.steps.birthday_config.sections.notification_time.label⟩:** 08:00
             📣 **⟨vocabulary.texts.mention⟩:** ⟨vocabulary.texts.mention_everyone⟩
-            💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩:** ⟨texts.modes.default⟩
+            ✍️ **⟨reminders_birthday.form.steps.birthday_config.sections.self_registration.label⟩:** ⟨texts.boolean.yes⟩
+            💬 **⟨reminders_birthday.form.steps.birthday_config.sections.default_message.label⟩:** ⟨texts.badges.default⟩
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
       - {type: text, content: ⟨reminders_birthday.form.steps.confirm.info⟩}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
     rendered:
-      en-us:
-      - '## 🎂 Birthday Reminders'
-      - Here's a summary of your choices so far. All set for me to turn on the `/moderations birthdays reminders` command with the settings below? ✅
-      - |-
-        ### Reminder Settings
-        📺 **Channel:** <#100>
-        🌎 **Timezone:** Brazil (UTC-3)
-        🕒 **Notification time:** 08:00
-        📣 **Mention:** @everyone
-        💬 **Default member message:** Default
-      - Edit
-      - Once you confirm below, you can create the members' birthday reminders on the next screen. Or, if you prefer, each member can add their own birthday with `/birthday`!
-      - -# • Use the `/report` command to tell me a bug
-      - Preview
-      - Confirm
-      - Cancel
       pt-br:
-      - '## 🎂 Lembretes de Aniversário'
-      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar o comando `/moderações aniversários lembretes` com as configurações abaixo? ✅
+      - '## ✅ Tudo certo?'
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Lembretes de Aniversário** com as configurações abaixo? 🐶
       - |-
-        ### Configuração do Lembrete
+        ### Configurações
         📺 **Canal:** <#100>
         🌎 **Fuso horário:** Brasil (UTC-3)
         🕒 **Horário da notificação:** 08:00
         📣 **Mencionar:** @everyone
-        💬 **Mensagem padrão dos membros:** Padrão
+        ✍️ **Permitir autocadastro:** Sim
+        💬 **Mensagem de parabéns:** Padrão do Keiko
       - Editar
-      - Ao confirmar no botão abaixo, você poderá criar os lembretes de aniversário dos membros do servidor na tela seguinte. Se preferir, cada membro também pode cadastrar o próprio aniversário com `/aniversário`!
-      - -# • Use o comando `/reportar` para me contar um bug
+      - Depois de confirmar, você adiciona os aniversários pelo painel, ou cada membro adiciona o seu com `/aniversário`!
+      - -# • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug
       - Pré-visualizar
       - Confirmar
-      - Cancelar
+      - Voltar
+  review+done:
+    from: review
+    changes:
+    - set components.0.children.4.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«3»⟩'
+    rendered:
+      en-us:
+      - '## ✅ All set?'
+      - Here's a summary of your choices so far. All set for me to turn on the **Birthday Reminders** feature with the settings below? 🐶
+      - |-
+        ### Settings
+        📺 **Channel:** <#100>
+        🌎 **Timezone:** Brazil (UTC-3)
+        🕒 **Notification time:** 08:00
+        📣 **Mention:** @everyone
+        ✍️ **Allow self sign-up:** Yes
+        💬 **Birthday message:** Keiko's default
+      - Edit
+      - Once you confirm, you add the birthdays on the panel, or each member adds their own with `/birthday`!
+      - -# • Step 3 of 3 | Use the `/report` command to tell me a bug
+      - Preview
+      - Confirm
+      - Back
   enabled:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.enabled.title⟩
-      description: |-
-        ⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨reminders_birthday.command.slash.subgroup⟩ ⟨reminders_birthday.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨reminders_birthday.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.open_panel.label⟩, style: secondary, disabled: false}
+    components_v2: true
   required_fields:
     ephemeral: true
     content: '⟨errors.required_fields.message: fields=«**⟨vocabulary.texts.channel⟩** e **⟨reminders_birthday.form.steps.birthday_config.sections.timezone.label⟩**»⟩'
@@ -791,46 +877,44 @@ flows:
   - start_command reminders_birthday "pt-br":
     - send M1 form.panel
   - click add:
-    - send M2 header.birthday_member_config+add
+    - send M2 birthday_member_config.editing+add
     - delete M1
   - select user ["Amiga"]:
-    - edit M2 header.birthday_member_config+user=Amiga
+    - edit M2 birthday_member_config.editing+user=Amiga
   - select month ["02"]:
-    - edit M2 header.birthday_member_config
+    - edit M2 birthday_member_config.editing
   - click customize:day:
     - modal day
   - 'modal_submit {"Dia": "31"}':
-    - edit M2 header.birthday_member_config
+    - edit M2 birthday_member_config.editing
     - send M3 invalid_date (delete_after 10)
   - click customize:day:
     - modal day+customize:day
   - 'modal_submit {"Dia": "28"}':
-    - edit M2 header.birthday_member_config+modal_submit
+    - edit M2 birthday_member_config.editing+modal_submit
   - click done:
     - edit M2 form.panel+done
   manager_disable.pt-br:
   - start_command reminders_birthday "pt-br":
     - send M1 form.panel
   - click disable:
-    - send M2 delete
-    - delete M1
+    - edit M1 delete
   - click delete_all:
-    - send M3 disabled
-    - delete M2
+    - edit M1 disabled
   manager_edit_one_step.pt-br:
   - start_command reminders_birthday "pt-br":
     - send M1 form.panel
   - click edit:group:settings:
-    - edit M1 header.channel
+    - edit M1 settings.channel
   - click section:birthday_config:
-    - send M2 header.birthday_config+section:birthday_config
+    - send M2 settings.editing
     - delete M1
   - select notification_time ["10:00"]:
-    - edit M2 header.birthday_config+notification_time=10:00
+    - edit M2 settings.editing+notification_time=10:00
   - select mention ["everyone"]:
-    - edit M2 header.birthday_config+mention=everyone
+    - edit M2 settings.editing+mention=everyone
   - click done:
-    - edit M2 header.channel+done
+    - edit M2 settings.channel+done
   manager_empty_list.en-us:
   - start_command reminders_birthday "en-us":
     - send M1 form.panel+start_command@manager_empty_list
@@ -841,8 +925,7 @@ flows:
   - start_command reminders_birthday "pt-br":
     - send M1 form.panel
   - click history:
-    - send M2 screen
-    - edit M2 changes.history
+    - send M2 changes.history
   manager_month_pages.pt-br:
   - start_command reminders_birthday "pt-br":
     - send M1 form.panel+start_command
@@ -860,33 +943,27 @@ flows:
   - start_command reminders_birthday "pt-br":
     - send M1 form.panel+start_command
   - click search:
-    - send M2 search_member
-    - delete M1
-  - select Selecione um membro... ["Tester"]:
-    - send M3 screen.date
-    - delete M2
+    - edit M1 search_member
+  - select Escolher membro ["Tester"]:
+    - edit M1 screen.date
   - click remove_this:reminders_birthday$0:
-    - send M4 remove
-    - delete M3
+    - edit M1 remove
   - click remove_items:
-    - send M5 form.panel+remove_items
-    - delete M4
+    - edit M1 form.panel+remove_items
   manager_search.pt-br:
   - start_command reminders_birthday "pt-br":
     - send M1 form.panel+start_command
   - click search:
-    - send M2 search_member
-    - delete M1
-  - select Selecione um membro... ["Amiga"]:
-    - send M3 screen.date+Amiga
-    - delete M2
+    - edit M1 search_member
+  - select Escolher membro ["Amiga"]:
+    - edit M1 screen.date+Amiga
   - click back:
-    - edit M3 form.panel+start_command
+    - edit M1 form.panel+start_command
   manager_settings.pt-br:
   - start_command reminders_birthday "pt-br":
     - send M1 form.panel
   - click edit:group:settings:
-    - edit M1 header.channel
+    - edit M1 settings.channel
   - click back:
     - edit M1 form.panel
   manager_unpause.pt-br:
@@ -895,81 +972,69 @@ flows:
   - click unpause:
     - edit M1 form.panel
     - send M2 unpaused (delete_after 5)
-  setup_cancel_discard.pt-br:
+  setup_abandoned.pt-br:
   - start_command reminders_birthday "pt-br":
     - send M1 form
   - click continue:
-    - send M2 header.birthday_config
-    - delete M1
+    - edit M1 channel
   - select channel ["general"]:
-    - edit M2 header.birthday_config+channel=general
-  - click cancel:
-    - send M3 discard
-  - click Descartar tudo:
-    - edit M2 header.birthday_config+Descartar_tudo
-    - delete M3
-  setup_cancel_keep.pt-br:
+    - edit M1 channel+channel=general
+  - dismiss
+  - expire
+  setup_back_to_intro.pt-br:
   - start_command reminders_birthday "pt-br":
     - send M1 form
   - click continue:
-    - send M2 header.birthday_config
-    - delete M1
+    - edit M1 channel
   - select channel ["general"]:
-    - edit M2 header.birthday_config+channel=general
-  - click cancel:
-    - send M3 discard
-  - click Continuar configurando:
-    - delete M3
+    - edit M1 channel+channel=general
+  - click back:
+    - edit M1 form
+  - click configure:
+    - edit M1 channel
   setup_happy.en-us:
   - start_command reminders_birthday "en-us":
-    - send M1 form
+    - send M1 form+start_command
   - click continue:
-    - send M2 header.birthday_config
-    - delete M1
+    - edit M1 channel+continue
   - select channel ["general"]:
-    - edit M2 header.birthday_config+channel=general
+    - edit M1 channel+channel=general@setup_happy
   - select timezone ["America/Sao_Paulo"]:
-    - edit M2 header.birthday_config+timezone=America_Sao_Paulo
+    - edit M1 channel+timezone=America_Sao_Paulo@setup_happy
   - select notification_time ["08:00"]:
-    - edit M2 header.birthday_config+notification_time=08:00
+    - edit M1 channel+notification_time=08:00@setup_happy
   - click done:
-    - edit M2 form.review
+    - edit M1 review+done
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.panel+start_command@manager_empty_list
+    - edit M1 enabled
   setup_happy.pt-br:
   - start_command reminders_birthday "pt-br":
     - send M1 form
   - click continue:
-    - send M2 header.birthday_config
-    - delete M1
+    - edit M1 channel
   - select channel ["general"]:
-    - edit M2 header.birthday_config+channel=general
+    - edit M1 channel+channel=general
   - select timezone ["America/Sao_Paulo"]:
-    - edit M2 header.birthday_config+timezone=America_Sao_Paulo
+    - edit M1 channel+timezone=America_Sao_Paulo
   - select notification_time ["08:00"]:
-    - edit M2 header.birthday_config+notification_time=08:00
+    - edit M1 channel+notification_time=08:00
   - click done:
-    - edit M2 form.review
+    - edit M1 review
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.panel+start_command@manager_empty_list
+    - edit M1 enabled
   setup_validation_error_and_recover.pt-br:
   - start_command reminders_birthday "pt-br":
     - send M1 form
   - click continue:
-    - send M2 header.birthday_config
-    - delete M1
+    - edit M1 channel
   - click done:
-    - edit M2 header.birthday_config
-    - send M3 required_fields (delete_after 10)
+    - edit M1 channel
+    - send M2 required_fields (delete_after 10)
   - select channel ["general"]:
-    - edit M2 header.birthday_config+channel=general
+    - edit M1 channel+channel=general
   - select timezone ["America/Sao_Paulo"]:
-    - edit M2 header.birthday_config+timezone=America_Sao_Paulo
+    - edit M1 channel+timezone=America_Sao_Paulo
   - select notification_time ["08:00"]:
-    - edit M2 header.birthday_config+notification_time=08:00
+    - edit M1 channel+notification_time=08:00
   - click done:
-    - edit M2 form.review
+    - edit M1 review

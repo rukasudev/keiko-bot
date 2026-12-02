@@ -90,12 +90,91 @@ def test_a_refused_webhook_request_is_counted_by_route_and_status():
     ) == before + 1
 
 
+@pytest.mark.parametrize(
+    ("kind", "label"),
+    [
+        (discord.InteractionType.application_command, "command"),
+        (discord.InteractionType.component, "component"),
+        (discord.InteractionType.modal_submit, "modal"),
+        (None, "other"),
+    ],
+)
+def test_an_interaction_is_timed_from_its_creation_to_its_first_answer(kind, label):
+    """How much of Discord's three seconds an interaction had used when its first
+    answer came back, by what the person did: a slash command, a click or a
+    modal."""
+    from datetime import datetime, timedelta, timezone
+
+    bucket = "keiko_interaction_first_answer_age_seconds_bucket"
+    before = {le: sample(bucket, kind=label, le=le) for le in ("2.0", "3.0")}
+    created = datetime.now(timezone.utc) - timedelta(seconds=2.4)
+
+    metrics.record_first_answer(SimpleNamespace(type=kind, created_at=created))
+
+    assert sample(bucket, kind=label, le="2.0") == before["2.0"]
+    assert sample(bucket, kind=label, le="3.0") == before["3.0"] + 1
+
+
+def _request(method, path):
+    from yarl import URL
+
+    return SimpleNamespace(method=method, url=URL(f"https://discord.com/api/v10{path}"))
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "route"),
+    [
+        ("POST", "/interactions/12/tok/callback", "callback"),
+        ("GET", "/webhooks/34/tok/messages/@original", "original_get"),
+        ("POST", "/webhooks/34/tok", "followup_send"),
+        ("PATCH", "/webhooks/34/tok/messages/56", "followup_edit"),
+        ("PATCH", "/webhooks/34/tok/messages/@original", "followup_edit"),
+        ("DELETE", "/webhooks/34/tok/messages/56", "followup_delete"),
+        ("POST", "/channels/78/messages", "channel_send"),
+        ("POST", "/attachments/refresh-urls", "attachments_refresh"),
+        ("GET", "/guilds/90/members/12", "other"),
+    ],
+)
+def test_a_request_to_discord_is_named_by_its_route_never_its_ids(method, path, route):
+    assert metrics.discord_route(method, _request(method, path).url.path) == route
+
+
+def test_each_interaction_counts_the_requests_it_sent_to_discord_by_route():
+    """Every route is observed once per interaction, a route it never used as 0, so
+    `_sum / _count` reads requests per interaction; a request outside any
+    interaction is not counted."""
+    name = "keiko_interaction_discord_requests"
+    routes = ("callback", "followup_edit", "other")
+    before = {
+        route: (sample(f"{name}_sum", route=route), sample(f"{name}_count", route=route))
+        for route in routes
+    }
+
+    metrics.count_discord_request(_request("POST", "/interactions/1/t/callback"))
+    with metrics.counting_discord_requests():
+        metrics.count_discord_request(_request("POST", "/interactions/1/t/callback"))
+        metrics.count_discord_request(_request("PATCH", "/webhooks/2/t/messages/3"))
+        metrics.count_discord_request(_request("PATCH", "/webhooks/2/t/messages/3"))
+
+    after = {
+        route: (sample(f"{name}_sum", route=route), sample(f"{name}_count", route=route))
+        for route in routes
+    }
+    added = {
+        route: (after[route][0] - before[route][0], after[route][1] - before[route][1])
+        for route in routes
+    }
+    assert added == {"callback": (1, 1), "followup_edit": (2, 1), "other": (0, 1)}
+
+
 def test_no_metric_is_labelled_by_a_guild_or_a_user():
     every_metric = (
         metrics.INTERACTIONS,
         metrics.LOOP_LAG,
         metrics.BUILD_INFO,
         metrics.WEBHOOK_REFUSALS,
+        metrics.FIRST_ANSWER_AGE,
+        metrics.INTERACTION_REQUESTS,
     )
     for metric in every_metric:
         assert not {"guild_id", "user_id", "guild", "user"} & set(metric._labelnames)
@@ -135,6 +214,7 @@ async def test_each_structure_that_can_grow_is_a_series_of_its_own(deps):
     assert structures == {
         "form_sessions", "journeys", "settings_cache", "images", "analytics_queue",
         "debug_logs_queue", "discord_messages", "discord_members", "recent_members",
+        "looked_up_accounts",
     }
 
     watch_held_entries(SimpleNamespace())

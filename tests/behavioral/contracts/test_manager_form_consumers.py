@@ -38,7 +38,7 @@ CONSUMERS = [
             "default_roles": {"style": "role", "values": "201"},
             "default_roles_bot": {"style": "role", "values": ["202"]},
         },
-        ["Cargos para Membros", "<@&201>", "Cargos para Bots", "<@&202>"],
+        ["Cargos para membros", "<@&201>", "Cargos para bots", "<@&202>"],
         id="default_roles-nested-multi-select",
     ),
     pytest.param(
@@ -89,7 +89,7 @@ CONSUMERS = [
                 }],
             },
         },
-        ["<#100>", "🏷️ Escolha seus cargos", "<@&201>"],
+        ["<#100>", "Escolha seus cargos", "<@&201>"],
         id="reaction_roles-composition-with-item-state",
     ),
 ]

@@ -281,7 +281,9 @@ async def test_a_birthday_searched_and_edited_shows_the_members_picture(
     before the screen is drawn, from the API when no cache has it.
 
     The gateway cache is empty and the recent members keep nobody: each
-    screen finds the member it pictures before it is drawn.
+    screen finds the member it pictures before it is drawn, the second search
+    included. The member's card no longer pictures the member (step 52 round 3: a
+    step draws no person's picture), so the edit is no longer one of them.
     """
     monkeypatch.setattr(Commands, "MEMBERS_RECENT_SECONDS", 0)
     await birthdays.seed_config(deps, members=("777",))
@@ -295,8 +297,10 @@ async def test_a_birthday_searched_and_edited_shows_the_members_picture(
     await scenario.select_option(friend)
     assert friend.display_avatar.url in pictures(scenario), "the item the search found"
 
-    await scenario.click("edit:reminders_birthday$0")
-    assert friend.display_avatar.url in pictures(scenario), "the card of the edit"
+    await scenario.go_back()
+    await scenario.click("search")
+    await scenario.select_option(friend)
+    assert friend.display_avatar.url in pictures(scenario), "the item found again"
     await scenario.finish()
 
 
@@ -573,3 +577,129 @@ def test_a_birthday_picture_reaches_discord_as_its_url(guild):
     embed = build_celebration_embed(item, member, guild, {}, "pt-br")
 
     assert embed.image.url == url
+
+
+REAL_UPLOAD_ASSET = images.upload_asset
+
+
+async def test_a_picture_of_keikos_own_is_uploaded_once_however_many_screens_ask(
+    monkeypatch,
+):
+    """Two intros opened at once share one upload of their picture, a screen that
+    stops waiting leaves the upload running, and every later screen reads the same
+    link without uploading the file again."""
+    monkeypatch.setattr(images, "upload_asset", REAL_UPLOAD_ASSET)
+    released, uploads = asyncio.Event(), []
+
+    async def upload_files(assets):
+        uploads.extend(asset.source for asset in assets)
+        await released.wait()
+        return [f"https://cdn.discordapp.com/attachments/1/{len(uploads)}/intro.gif"]
+
+    monkeypatch.setattr(images, "upload_files", upload_files)
+    path = "app/assets/intros/block_links.pt-br.gif"
+
+    first = asyncio.ensure_future(images.upload_asset(path))
+    with pytest.raises(asyncio.TimeoutError):
+        await asyncio.wait_for(images.upload_asset(path), 0.01)
+    released.set()
+    links = {await first, await images.upload_asset(path)}
+
+    assert uploads == [path]
+    assert links == {"https://cdn.discordapp.com/attachments/1/1/intro.gif"}
+
+
+def _signed_link(name, seconds_left):
+    expiry = format(int(time.time() + seconds_left), "x")
+    return f"https://cdn.discordapp.com/attachments/1/2/{name}?ex={expiry}&is=0&hm=x&"
+
+
+async def test_the_setup_pictures_go_up_ten_to_a_message_and_only_once(monkeypatch):
+    """Keiko's own pictures are uploaded at most ten to a message, and a second
+    pass uploads none of the ones whose link it still keeps."""
+    sent = []
+
+    async def upload_files(assets):
+        sent.append([asset.filename for asset in assets])
+        return [_signed_link(asset.filename, 86400) for asset in assets]
+
+    monkeypatch.setattr(images, "upload_files", upload_files)
+    assets = [images.Asset(f"k{index}", f"step-{index}.png", b"png") for index in range(12)]
+
+    first = await images.shelve_all(assets)
+    again = await images.shelve_all(assets)
+
+    assert [len(batch) for batch in sent] == [10, 2]
+    assert (first, again) == (12, 0)
+    assert images.shelved("k11").startswith(
+        "https://cdn.discordapp.com/attachments/1/2/step-11.png?"
+    )
+
+
+@pytest.mark.parametrize(
+    ("seconds_left", "drawn", "signed_again"),
+    [(2 * 3600, True, False), (50 * 60, True, True), (20 * 60, False, True)],
+    ids=["fresh", "ending", "dying"],
+)
+async def test_a_kept_link_is_drawn_only_while_it_outlives_the_message(
+    monkeypatch, seconds_left, drawn, signed_again
+):
+    """A link Discord stops serving within the hour is signed again in the
+    background, and one that would die while a session's message still shows it is
+    not drawn at all: the screen sends the file instead."""
+    link = _signed_link("step-1-of-3.png", seconds_left)
+
+    async def upload_files(assets):
+        return [link for _asset in assets]
+
+    monkeypatch.setattr(images, "upload_files", upload_files)
+    await images.shelve_all([images.Asset("strip", "step-1-of-3.png", b"png")])
+    images.shelve_later.reset_mock()
+
+    assert (images.shelved("strip") == link) is drawn
+    assert images.shelve_later.called is signed_again
+
+
+async def _the_startup_pass(asset):
+    await images.shelve_all([asset])
+
+
+async def _a_screen_before_it(asset):
+    await images.shelve(asset)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [_the_startup_pass, _a_screen_before_it],
+    ids=["the_startup_pass", "a_screen_before_it"],
+)
+async def test_a_setup_picture_keeps_its_link_across_a_restart(monkeypatch, asked):
+    """Broke as: Lucas (step 52 round 8, item 6) saw the step strip appear late, now
+    and then, when the step changed. Keiko kept the links of its own uploaded
+    pictures in the process only, so every restart uploaded the strips and the intro
+    GIFs again under new links, and Discord resolved each new link the first time a
+    screen drew it, after the card itself. Shared behaviour: the shelf of Keiko's own
+    pictures (`app/core/images.py`), kept in Redis by the picture's content.
+    Consumer that exposed it: the step strip of every setup screen. Guaranteed:
+    after a restart, a picture whose link is still good is drawn from the same link
+    with no new upload, and a picture whose content changed goes up again."""
+    sent = []
+
+    async def upload_files(assets):
+        sent.extend(asset.filename for asset in assets)
+        return [_signed_link(f"{len(sent)}-{asset.filename}", 86400) for asset in assets]
+
+    monkeypatch.setattr(images, "upload_files", upload_files)
+    strip = images.Asset("strip", "step-1-of-3.png", b"the strip")
+    await images.shelve_all([strip])
+    link = images.shelved("strip")
+
+    images.forget_shelved()
+    await asked(strip)
+    kept = images.shelved("strip")
+    images.forget_shelved()
+    await asked(images.Asset("strip", "step-1-of-3.png", b"the strip, painted again"))
+
+    assert kept == link
+    assert sent == ["step-1-of-3.png", "step-1-of-3.png"]
+    assert images.shelved("strip") != link

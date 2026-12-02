@@ -51,6 +51,7 @@ from app.integrations.youtube.hub import (
     insert_renewal_reminder,
     renew_youtube_subscription,
 )
+from tests.helpers.components import shown_titles
 from tests.behavioral.flows.common import GUILD_ID, open_manager, remove_item
 from tests.behavioral.flows.youtube import (
     FORM,
@@ -292,7 +293,7 @@ async def test_a_signed_notice_announces_the_video(hub):
 
     assert response.status_code == 204
     assert [message.content for message in hub.channel.get_all_messages()] == [
-        f"pewdiepie posted: {VIDEO_LINK}"
+        f"PewDiePie posted: {VIDEO_LINK}"
     ]
 
 
@@ -897,6 +898,19 @@ async def test_a_data_api_error_is_raised_never_read_as_not_found(hub, lookup):
     assert API_KEY not in str(raised.value)
 
 
+async def test_a_typed_youtuber_costs_one_youtube_request(hub):
+    """Broke as (step 52 round 4, performance review): the youtuber modal asked
+    YouTube for the channel's id, then again for its picture. Shared behaviour:
+    `find_channel` (`app/integrations/youtube/hub.py`), the lookup of the video and
+    the live notices. Guaranteed: one request finds the channel and its picture."""
+    hub.google.reads.clear()
+
+    found = await youtube_hub.find_channel("pewdiepie")
+
+    assert found.id == PEWDIEPIE
+    assert hub.google.reads == ["channels"]
+
+
 async def test_a_channel_or_video_youtube_does_not_have_is_not_an_error(hub):
     assert hub.youtube.get_channel_id_from_username("nobody") is None
     assert hub.youtube.get_channel_info(STRANGER) is None
@@ -1276,7 +1290,7 @@ def unsubscribe_errors(caplog):
 
 def told_it_could_not_be_processed(scenario):
     title = ml("errors.generic.title", locale="en-us")
-    return any(title in (embed.title or "") for embed in scenario.current_message.embeds or [])
+    return any(title in shown for shown in shown_titles(scenario.current_message))
 
 
 @pytest.mark.parametrize("trouble", ["timeout", "data-api-error", "hub-503"])

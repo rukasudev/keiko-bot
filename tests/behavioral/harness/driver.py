@@ -33,9 +33,14 @@ from tests.behavioral.harness.errors import (
     LocatorError,
     ScenarioAssertionError,
 )
-from tests.behavioral.harness.fake_interaction import FakeInteraction
-from tests.behavioral.harness.message_store import FakeMessage, MessageStore
-from tests.behavioral.harness.normalizer import is_session_coded
+from tests.behavioral.harness.fake_interaction import BOT_USER, FakeInteraction
+from tests.behavioral.harness.message_store import (
+    Drawn,
+    FakeMessage,
+    MessageStore,
+    Request,
+)
+from tests.behavioral.harness.normalizer import is_session_coded, named_custom_id
 from tests.behavioral.harness.transcript import format_transcript
 
 _LOCALES = {
@@ -224,9 +229,10 @@ class FormScenario:
         message = on or self._require_message()
         button = self._component(message, target)
         custom_id = self._custom_id(button)
+        named = named_custom_id(button, custom_id)
         self.store.record("click", actor="user", message=message.id,
                           target=self._described(target),
-                          custom_id=None if is_session_coded(custom_id) else custom_id)
+                          custom_id=None if is_session_coded(named) else named)
         if interaction is None:
             interaction = self.interaction(on=message, target=button, at=at)
         await locators.dispatch_click(message.view, button, interaction)
@@ -237,6 +243,16 @@ class FormScenario:
         reaches the bot only through `click_after_restart`."""
         self.store.record("restart", actor="clock")
         RUNTIME.reset()
+
+    async def start_up(self) -> None:
+        """Keiko's process becomes ready on the scenario's server (a deploy, a
+        restart): what each command does once it is ready runs, through the shared
+        listener (`Events.commands_ready`, which `on_ready` runs once per process)."""
+        from app.core.events import Events
+
+        self.store.record("start_up", actor="clock")
+        bot = SimpleNamespace(user=BOT_USER, guilds=[self.guild])
+        await Events(bot).commands_ready()
 
     async def click_after_restart(
         self, target: Union[str, discord.ui.Item], *,
@@ -298,8 +314,16 @@ class FormScenario:
 
     async def select_option(self, values: Union[Any, Sequence[Any]], *,
                             target: Optional[str] = None) -> None:
+        """Pick `values` on the select `target` names on the current message, and
+        close it: its callback runs, or, for a select Keiko routes by its custom id
+        alone, the dynamic item it wraps, with the values in the interaction as
+        Discord sends them."""
         message = self._require_message()
         select = locators.find_select(message, target)
+        if isinstance(select, discord.ui.DynamicItem):
+            await self._select_routed(message, select, values, target)
+            return
+
         if select.view is None:
             raise LocatorError(
                 f"View interaction referencing unknown view for item {select!r}. "
@@ -315,6 +339,62 @@ class FormScenario:
                           target=target or select.placeholder,
                           values=[self._display_value(v) for v in resolved])
         await select.callback(self.interaction(on=message))
+
+    async def _select_routed(self, message: FakeMessage, dynamic, values, target) -> None:
+        picked = [str(value) for value in (values if isinstance(values, (list, tuple))
+                                           else [values])]
+        shown = dynamic.item
+        self.store.record("select", actor="user", message=message.id,
+                          target=target or shown.placeholder, values=picked)
+        interaction = self.interaction(on=message)
+        interaction.data = {"custom_id": shown.custom_id, "values": picked}
+        await _route(interaction, shown.custom_id, shown)
+
+    async def react(self, message: FakeMessage, emoji: str, *, member=None) -> None:
+        """`member` (the scenario's user by default) adds the reaction `emoji` to
+        `message`, as Discord tells Keiko: a raw reaction event the shared listener
+        runs (`Events.on_raw_reaction_add`); every reaction Keiko then takes from a
+        member reaches it next, as Discord reports that removal too."""
+        member = member or self.user
+        message.reacted(emoji, member.id)
+        self.store.record("react", actor="user", message=message.id, target=emoji)
+        await self._reaction(message, emoji, member, added=True)
+
+    async def unreact(self, message: FakeMessage, emoji: str, *, member=None) -> None:
+        """`member` (the scenario's user by default) takes their reaction `emoji`
+        back from `message`, delivered as `react` delivers one added
+        (`Events.on_raw_reaction_remove`, no member on the event, as on Discord)."""
+        member = member or self.user
+        message.unreacted(emoji, member.id)
+        self.store.record("unreact", actor="user", message=message.id, target=emoji)
+        await self._reaction(message, emoji, member, added=False)
+
+    async def _reaction(self, message: FakeMessage, emoji: str, member, *,
+                        added: bool) -> None:
+        from app.core.events import Events
+
+        guild = self.guild
+        bot = SimpleNamespace(
+            user=BOT_USER,
+            get_guild=lambda guild_id: guild if str(guild_id) == str(guild.id) else None,
+        )
+        payload = SimpleNamespace(
+            guild_id=guild.id, channel_id=message.channel.id, message_id=message.id,
+            user_id=member.id, emoji=discord.PartialEmoji.from_str(emoji),
+            member=member if added else None,
+        )
+        events = Events(bot)
+        if added:
+            await events.on_raw_reaction_add(payload)
+        else:
+            await events.on_raw_reaction_remove(payload)
+        while self.store.taken_reactions:
+            taken, taken_emoji, taken_from = self.store.taken_reactions.pop(0)
+            await events.on_raw_reaction_remove(SimpleNamespace(
+                guild_id=guild.id, channel_id=taken.channel.id, message_id=taken.id,
+                user_id=taken_from.id, emoji=discord.PartialEmoji.from_str(taken_emoji),
+                member=None,
+            ))
 
     async def submit_modal(self, fields: Dict[str, str], *, modal=None) -> None:
         """Submit the pending modal with `fields`, each named by its label
@@ -373,6 +453,7 @@ class FormScenario:
         nothing."""
         message = message or self._require_message()
         message.deleted = True
+        message.dismissed = True
         self.store.record("dismiss", actor="user", message=message.id)
 
     async def submit_file_upload(self, *, filename: str = "image.png",
@@ -399,11 +480,22 @@ class FormScenario:
     async def confirm(self) -> None:
         await self.click("continue")
 
+    async def configure(self) -> None:
+        """The admin leaves a setup's intro for its first step: the intro's one
+        button, Configurar."""
+        await self.click("configure")
+
     async def cancel(self) -> None:
         await self.click("cancel")
 
     async def go_back(self) -> None:
         await self.click("back")
+
+    async def leave(self) -> None:
+        """The admin walks away from a setup, the only way out of one: closes its
+        message and never clicks it again, so the session's deadline passes."""
+        self.dismiss()
+        await self.expire()
 
     async def expire(self) -> None:
         """The clock passes every open session's deadline with nobody clicking."""
@@ -500,10 +592,11 @@ class FormScenario:
                        components_v2: Optional[bool] = None) -> Dict[str, Any]:
         event = self._last_content_event()
         embed = event.get("embed") or {}
+        title = embed.get("title") or _card_title(event.get("components") or [])
         if kind is not None and _ANSWERED_AS.get(event["kind"], event["kind"]) != kind:
             self._fail(f"expected kind {kind!r}, last message event is {event['kind']!r}")
-        if title_contains is not None and title_contains not in (embed.get("title") or ""):
-            self._fail(f"title {embed.get('title')!r} does not contain {title_contains!r}")
+        if title_contains is not None and title_contains not in (title or ""):
+            self._fail(f"title {title!r} does not contain {title_contains!r}")
         if description_contains is not None and \
                 description_contains not in (embed.get("description") or ""):
             self._fail(
@@ -691,6 +784,20 @@ class FormScenario:
         return self.store.events
 
     @property
+    def drawn(self) -> List[Drawn]:
+        """Every message state the bot sent or edited, oldest first: its event of
+        `outputs` and its components as the payload Discord received, copied then
+        (custom ids and separators included, which `outputs` leaves out)."""
+        return list(self.store.drawn)
+
+    @property
+    def requests(self) -> List[Request]:
+        """Every call the bot made to Discord, oldest first, refused ones included: its
+        API, as `discord_refuses` names it, and the names of the files it uploaded (a
+        file an edit keeps is not uploaded)."""
+        return list(self.store.requests)
+
+    @property
     def transcript(self) -> str:
         return format_transcript(self.store.events)
 
@@ -821,13 +928,15 @@ class FormScenario:
 
     def _section_key(self, item) -> Optional[str]:
         """The key of the card section a section button opens or resets: the
-        section at that index of the card the button's session is on, or the
+        section at that index of the card the button's session is on, then `$`
+        and the entry for the button of one of its entries (`messages$0`), or the
         step itself for a refused modal step drawn as a one-field card."""
         from app.forms.form.form import steps_for
         from app.forms.form.form_yaml import CardStep, registry
 
         component = decode_component_id(getattr(item, "custom_id", None) or "")
-        if component is None or not (component.arg or "").isdigit():
+        named, _, entry = (component.arg or "").partition("$") if component else ("", "", "")
+        if component is None or not named.isdigit():
             return None
         session = RUNTIME.store.get(component.session_id)
         if session is None:
@@ -836,8 +945,13 @@ class FormScenario:
         steps = steps_for(definition, session.mode)
         step = next((s for s in steps if s.key == session.cursor), None)
         if isinstance(step, CardStep):
-            index = int(component.arg)
-            return step.sections[index].key if index < len(step.sections) else None
+            index = int(named)
+            if index >= len(step.sections):
+                return None
+
+            key = step.sections[index].key
+            return f"{key}${entry}" if entry else key
+
         return step.key if step is not None else None
 
     def _require_message(self) -> FakeMessage:
@@ -932,6 +1046,30 @@ class FormScenario:
 
     def _fail(self, message: str) -> None:
         raise ScenarioAssertionError(message, self.transcript)
+
+
+def _card_title(components: List[Dict[str, Any]]) -> Optional[str]:
+    """The title a Components V2 message shows: the `### ` heading a message's card
+    opens with, else its first `## ` heading."""
+    texts = list(_texts_in_order(components))
+    if texts and texts[0].startswith("### "):
+        return texts[0].removeprefix("### ").split("\n", 1)[0]
+
+    return next(
+        (
+            text.removeprefix("## ").split("\n", 1)[0]
+            for text in texts
+            if text.startswith("## ")
+        ),
+        None,
+    )
+
+
+def _texts_in_order(components: List[Dict[str, Any]]):
+    for component in components:
+        if component.get("type") == "text":
+            yield component.get("content") or ""
+        yield from _texts_in_order(component.get("children") or [])
 
 
 def fake_attachment(filename: str = "image.png", *,

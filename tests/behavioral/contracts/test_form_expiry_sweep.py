@@ -18,6 +18,7 @@ from app.constants import ViewConstants
 from app.forms.discord.views import ReopenButton
 from app.core import journey
 from app.core import trace as trace_service
+from tests.behavioral.harness import locators
 from tests.behavioral.harness.driver import FormScenario
 from tests.mocks.discord import create_guild, create_member
 
@@ -54,6 +55,15 @@ def stories():
     journey.set_publisher(None)
 
 
+def _controls(message):
+    """What a message still lets the admin click: its buttons and selects."""
+    return [
+        item
+        for item in locators.clickable_items(message)
+        if locators.codec_target(item)
+    ]
+
+
 def test_the_events_cog_sweeps_forms_on_a_loop():
     from app.core import events as events_module
 
@@ -65,7 +75,7 @@ async def test_one_pass_of_the_loop_runs_the_runtime_sweep(scenario):
 
     await scenario.expiry_loop_pass()
 
-    [reopen] = scenario.current_message.view.children
+    [reopen] = _controls(scenario.current_message)
     assert isinstance(reopen, ReopenButton), "the pass took the buttons off"
     assert scenario.held_sessions == [], "and forgot the form"
 
@@ -87,7 +97,7 @@ async def test_a_sweep_closes_an_abandoned_form_and_its_story_without_engine_mes
 
     await scenario.sweep()
 
-    [reopen] = scenario.current_message.view.children
+    [reopen] = _controls(scenario.current_message)
     assert isinstance(reopen, ReopenButton), "the buttons leave, but Abrir de novo"
     assert [story.result for story in stories.values()] == ["abandoned"]
     assert not [trace for trace in closed_traces if trace.is_noteworthy], (
