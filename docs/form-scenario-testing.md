@@ -44,9 +44,8 @@ opens from what is saved in the mock Mongo, exactly as in production.
 - `await scenario_factory(locale=...).start(command_key)` — nothing saved:
   the setup form.
 - `await ....start_manager(command_key, cog_data)` — seeds `cog_data` as the
-  guild's document (deep-copied, `guild_id` forced to the scenario's guild)
-  and marks the feature enabled in `moderations`, then opens the manager
-  panel.
+  guild's document (deep-copied, `guild_id` forced to the scenario's guild,
+  `enabled` true unless it says otherwise), then opens the manager panel.
 - `await ....start_command(command_key)` — opens the command with whatever
   the scenario seeded before; the platform routes to the setup form or to
   the manager. The golden paths use only this entry point.

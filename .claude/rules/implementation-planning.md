@@ -51,7 +51,7 @@ unsupported claims, and **no implementation-time estimates anywhere in the plan*
 ### 1. Relevant existing architecture
 Describe the current execution path for the affected feature using the actual classes,
 functions, files, and modules found in the repository (e.g. `app/commands/<x>/cog.py` →
-`manager(interaction)` in its `service.py` → `open_feature` (`app/forms/discord/callbacks.py`) → the registry
+`open_feature(interaction, key)` (`app/forms/discord/callbacks.py`) → the registry
 (`command_for`, `app/core/commands.py`) → the command's `form.yml` compiled by `app/forms/form/form_yaml.py`
 → `decide` (`app/forms/form/form.py`, `manager.py`) → the action in `app/forms/form/actions/`
 → `app/forms/form/responses/` → the command's `FeatureModule` (`FEATURE` in its `service.py`,

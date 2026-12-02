@@ -359,7 +359,7 @@ ephemeral message below the card, never inside it.
   ```text
   **Conteúdo do menu**
   > **Título:** Escolha seus cargos
-  > **Descrição:** Clique nos botões para pegar ou largar um cargo!
+  > **Descrição:** Clique em Escolher meus cargos para pegar ou largar um cargo!
   ```
 
 ### 3.7 Image upload: "Imagem/GIF"

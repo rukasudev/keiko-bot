@@ -43,8 +43,8 @@ refactor that keeps the guarantee never edits it. The layers are in
    `get_persisted`, `card_state`, `answers`, `outputs`, `drawn`, `sessions`,
    `held_sessions`, `live_messages`, `pending_modal_inputs`, `fill_tokens`, and the flows
    of `tests/behavioral/flows/` and the helpers of `tests/helpers/`.
-7. Never touch `scenario._mint`, `scenario.store`, `RUNTIME`, `_modal_inputs`,
-   `locators.dispatch_click`, `current_message.deleted = ...` or discord.py internals
+7. Never touch `scenario.store`, `RUNTIME`, `locators.dispatch_click`,
+   `current_message.deleted = ...` or discord.py internals
    (`__discord_ui_compiled_template__`, `DynamicItem.__subclasses__`). If a test needs one,
    add a public action to the harness first, in the same change, with its self-test in
    `tests/behavioral/test_harness.py` and its row in `docs/form-scenario-testing.md`, and
