@@ -19,7 +19,6 @@ import discord
 import pytest
 import requests
 
-from app.constants import KeikoIcons
 from app.core.commands import setup_features
 from app.core.utils import command_text, ml
 from app.data import data, wait

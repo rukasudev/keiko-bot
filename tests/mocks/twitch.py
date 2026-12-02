@@ -148,11 +148,6 @@ class MockTwitchAPI:
 
         return thumbnail.replace("%{width}", str(width)).replace("%{height}", str(height))
 
-    def set_stream_offline(self, login: str) -> "MockTwitchAPI":
-        """Define que um streamer esta offline."""
-        self._streams[login.lower()] = None
-        return self
-
     # Metodos que serao chamados pelo codigo de producao
     def get_user_id_from_login(self, login: str) -> Optional[str]:
         """Retorna ID do usuario ou None se nao existe."""
@@ -237,16 +232,6 @@ class MockTwitchAPI:
         return {"data": subs}
 
     # Assertions
-    def assert_user_checked(self, login: str):
-        """Verifica que get_user_info foi chamado para este login."""
-        assert login.lower() in [l.lower() for l in self.get_user_info_calls], \
-            f"get_user_info nao foi chamado para '{login}'. Chamados: {self.get_user_info_calls}"
-
-    def assert_stream_checked(self, login: str):
-        """Verifica que get_stream_info foi chamado."""
-        assert login.lower() in [l.lower() for l in self.get_stream_info_calls], \
-            f"get_stream_info nao foi chamado para '{login}'. Chamados: {self.get_stream_info_calls}"
-
     def assert_subscribed(self, user_id: str, event_type: str = None):
         """Verifica que uma subscription foi criada."""
         matching = [s for s in self.subscribe_calls if s["user_id"] == user_id]
@@ -254,14 +239,6 @@ class MockTwitchAPI:
             matching = [s for s in matching if s["type"] == event_type]
         assert len(matching) > 0, \
             f"Nenhuma subscription criada para user_id={user_id}, type={event_type}"
-
-    def assert_unsubscribed(self, subscription_id: str = None):
-        """Verifica que uma subscription foi removida."""
-        if subscription_id:
-            assert subscription_id in self.unsubscribe_calls, \
-                f"Subscription {subscription_id} nao foi removida"
-        else:
-            assert len(self.unsubscribe_calls) > 0, "Nenhuma subscription foi removida"
 
     def reset(self):
         """Reseta o estado do mock."""

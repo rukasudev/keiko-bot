@@ -23,9 +23,9 @@ _ALIASES = {
     "continue": ("buttons.confirm.label", ["card_confirm"]),
     "confirm": ("buttons.confirm.label", ["card_confirm"]),
     "configure": (None, []),
-    "cancel": ("buttons.cancel.label", ["card_cancel", "cancel_design"]),
-    "back": ("buttons.back.label", ["card_back", "picker_back", "back_design"]),
-    "done": (None, ["card_done"]),
+    "cancel": ("buttons.cancel.label", ["card_cancel"]),
+    "back": ("buttons.back.label", ["picker_back"]),
+    "done": (None, []),
     "edit": ("buttons.edit.label", []),
     "add": ("buttons.add.label", []),
     "remove": ("buttons.remove.label", []),
@@ -109,8 +109,6 @@ def _resolve_alias(target: str, locale) -> tuple:
     """Return (labels, custom_ids, codec targets) a target may match."""
     labels, custom_ids = [target], [target]
     parts = target.split(":", 1)
-    if parts[0] == "design" and len(parts) == 2:
-        return [], [f"design_{parts[1]}"], [target]
     if parts[0] == "option" and len(parts) == 2:
         return [parts[1]], [], []
     alias = _ALIASES.get(target.lower())
@@ -261,7 +259,6 @@ def find_select(surface: Any, target: Optional[str]) -> Any:
     """The select `target` names on `surface` (its YAML key, custom id or
     placeholder), or the one select on it; a select Keiko routes by its custom id
     alone is returned as its dynamic item."""
-    view = getattr(surface, "view", None) if hasattr(surface, "registered_items") else surface
     selects = [
         item for item in clickable_items(surface) if isinstance(wrapped(item), _SELECT_TYPES)
     ]
@@ -274,9 +271,6 @@ def find_select(surface: Any, target: Optional[str]) -> Any:
             f"{len(selects)} selects on screen, pass target= "
             f"(placeholders: {[wrapped(s).placeholder for s in selects]})"
         )
-    named = getattr(view, "selects", None)      # MultiSelectView: YAML key -> select
-    if isinstance(named, dict) and target in named:
-        return named[target]
     for select in selects:
         shown = wrapped(select)
         provided = getattr(shown, "_provided_custom_id", False)
@@ -296,10 +290,6 @@ def _has_custom_callback(item: Any) -> bool:
     if "callback" in item.__dict__:            # pattern 1 (shadowed) and 3 (decorator wrapper)
         return True
     return type(item).callback is not discord.ui.Item.callback   # pattern 2 (subclass)
-
-
-def _view_of(view_or_item: Any) -> Any:
-    return getattr(view_or_item, "view", None) or view_or_item
 
 
 async def dispatch_click(view: Any, button: discord.ui.Button, interaction) -> None:

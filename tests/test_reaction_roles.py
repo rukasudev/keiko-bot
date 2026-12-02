@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import discord
 import pytest
 
-from app.constants import DiscordLimits, Emojis, KeikoIcons, ViewConstants
+from app.constants import DiscordLimits, Emojis, ViewConstants
 from app.core.tokens import templated
 from tests.behavioral.flows import reaction_roles as flows
 from tests.behavioral.flows.common import (

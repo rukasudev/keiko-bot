@@ -8,7 +8,6 @@ from tests.behavioral.flows.common import abandon, back_to_intro, seed_document
 from tests.behavioral.flows.reaction_roles import (
     COLOURS_MENU,
     FORM,
-    GAMES_MENU,
     PAUSED,
     add_menu,
     choose_emojis,

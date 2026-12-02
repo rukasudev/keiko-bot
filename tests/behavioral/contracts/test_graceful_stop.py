@@ -50,7 +50,6 @@ import pytest
 import app.data as data_layer
 from app.constants import DBConfigs, Dependencies, LogTypes
 from app.data import data, wait
-from app.data import logs as logs_data
 from app.core import analytics, analytics_writer, debug_logs, threads
 from app.bot import DiscordBot
 from tests.generators.events import record_event

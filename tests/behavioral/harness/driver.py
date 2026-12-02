@@ -175,7 +175,8 @@ class FormScenario:
         self.store.step_provider = self._current_step_key
 
     def _seed_document(self, command_key: str, cog_data: Dict[str, Any]) -> None:
-        """What the old manager received as an argument, the platform reads from Mongo."""
+        """The saved document of `command_key` stored for the server, enabled unless it
+        says otherwise."""
         document = copy.deepcopy(cog_data)
         document["guild_id"] = str(self.guild.id)
         document.setdefault("enabled", True)

@@ -86,7 +86,6 @@ def test_missing_reminder_secrets_are_named_before_anything_opens(monkeypatch):
 
 @pytest.fixture
 def orphans(monkeypatch):
-    from app.data.guild import members as members_data
     from app.commands.birthdays.service import save_birthday_config
     from tests.generators.birthdays import saved_birthday
     from tests.generators.moderations import recorded_server

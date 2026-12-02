@@ -187,16 +187,6 @@ class MockYouTubeAPI:
         return response
 
     # Assertions
-    def assert_channel_checked(self, channel_id: str):
-        """Verifica que get_channel_info foi chamado."""
-        assert channel_id in self.get_channel_info_calls, \
-            f"get_channel_info nao foi chamado para '{channel_id}'"
-
-    def assert_video_checked(self, video_id: str):
-        """Verifica que get_video_info foi chamado."""
-        assert video_id in self.get_video_info_calls, \
-            f"get_video_info nao foi chamado para '{video_id}'"
-
     def assert_subscribed(self, channel_id: str):
         """Verifica que uma subscription foi criada."""
         assert channel_id in self.subscribe_calls, \

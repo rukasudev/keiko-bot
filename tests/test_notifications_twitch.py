@@ -21,7 +21,7 @@ from app.commands.twitch.service import (
 from app.constants import Commands
 from app.core import lives
 from app.core.lives import is_more_than_one_hour
-from app.core.utils import fill, ml
+from app.core.utils import ml
 from app.data import data
 from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server, seed_cog

@@ -108,15 +108,6 @@ class MockRedisClient:
         names = [keys] if isinstance(keys, str) else list(keys)
         return [self._data.get(key) for key in [*names, *more]]
 
-    def hincrby(self, name, key, amount=1):
-        fields = self._data.setdefault(name, {})
-        current = int(fields.get(key, 0))
-        fields[key] = str(current + amount)
-        return current + amount
-
-    def hgetall(self, name):
-        return dict(self._data.get(name) or {})
-
     def pipeline(self, transaction=True):
         return MockRedisPipeline(self)
 
@@ -181,9 +172,6 @@ class MockCursor:
                 key=lambda doc: (doc.get(key) is None, doc.get(key)),
                 reverse=key_direction == -1,
             )
-        return self
-
-    def batch_size(self, size):
         return self
 
     def limit(self, count):

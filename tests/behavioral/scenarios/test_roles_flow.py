@@ -10,7 +10,6 @@ activation once both are answered (step 52 round 4). The member roles are the on
 setting a setup needs; the bot roles and the time roles are optional.
 """
 
-import re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -31,7 +30,7 @@ from tests.behavioral.flows.common import (
     seed_document,
 )
 from tests.behavioral.harness.copy_keys import copy_text
-from tests.helpers.components import button_labels, card_texts
+from tests.helpers.components import card_texts
 from tests.generators import moderations
 from tests.mocks.discord import create_guild, create_member
 

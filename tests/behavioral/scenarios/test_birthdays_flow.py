@@ -420,7 +420,7 @@ async def test_the_day_is_typed_in_a_modal_of_two_digits(scenario_factory, deps)
 
 
 async def test_custom_image_upload_persists_permanent_url(scenario_factory, deps):
-    """The real FileUploadModal (ui.Label + ui.FileUpload): the attachment is read
+    """The real modal of the picture (ui.Label + ui.FileUpload): the attachment is read
     for real, re-uploaded to the dump channel, and the permanent URL it gets back
     lands in the card state and in the saved birthday."""
     dumped = dump_channel(deps)

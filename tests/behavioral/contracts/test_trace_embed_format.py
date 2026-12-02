@@ -10,7 +10,6 @@ of them with no event label at all, and the body was a wall of text between
 `────` rules. Two messages of the same kind looked like two different things.
 """
 import logging
-from datetime import datetime, timezone
 
 import pytest
 

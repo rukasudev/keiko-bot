@@ -22,8 +22,6 @@ from app.constants import ViewConstants
 from app.core.manager import change_label
 from app.core.utils import fill, ml
 from app.data import data
-from app.forms.features import feature_for
-from tests.helpers.activation import card_lines
 from tests.behavioral.flows import twitch
 from tests.behavioral.flows.birthdays import (
     birthday_guild,

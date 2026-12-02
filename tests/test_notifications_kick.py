@@ -28,7 +28,7 @@ from tests.mocks.discord import FakeEmoji
 from app.constants import Commands, Style
 from app.core import dispatch
 from app.core.commands import WebhookReply
-from app.core.utils import fill, ml
+from app.core.utils import ml
 from app.data import data
 from app.integrations.http import create_api
 from app.integrations.kick import KickAPIError, KickClient

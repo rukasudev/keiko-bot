@@ -21,9 +21,6 @@ import pytest
 from app.data import data, wait
 from app.constants import Commands, Commands as constants
 from app.constants import LogTypes as logconstants
-from app.data.analytics import lifetime
-from app.data import logs as logs_data
-from app.data.events import activity, interactions
 from app.migrations.runner import declared_structure
 from app.logger import CustomTimedRotatingFileHandler, LoggerHooks, StoredLogsHandler
 from app.core import debug_logs, logs_archive
@@ -47,7 +44,6 @@ from app.core.jobs import Analytics
 from app.core.utils import fill, ml
 from app.core import jobs as analytics_cog
 from tests.helpers.loop import (
-    blocking,
     blocking_rows,
     MIN_TICKS,
     slow,
