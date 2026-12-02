@@ -2501,14 +2501,6 @@ Step = Annotated[
     Field(discriminator="type"),
 ]
 
-STEP_TYPES: tuple[str, ...] = (
-    "intro",
-    "text",
-    "single_choice",
-    "card",
-    "list",
-    "review",
-)
 SILENT = ("intro", "review")
 
 
