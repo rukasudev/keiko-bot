@@ -28,7 +28,7 @@ SHAPES: dict[Kind, re.Pattern[str]] = {
     "plural": re.compile(
         r"(?P<name>[A-Za-z0-9_]+)\|(?P<one>[^|]*)\|(?P<many>.*)", re.DOTALL
     ),
-    "context": re.compile(r"(?P<name>[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)?)"),
+    "context": re.compile(r"(?P<name>[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){0,2})"),
     "ref": re.compile(r"(?P<name>[a-z][a-z0-9_]*)"),
 }
 SPELLINGS: dict[Kind, str] = {
@@ -39,6 +39,17 @@ SPELLINGS: dict[Kind, str] = {
 }
 OLD = re.compile(r"\{(context|answer|response|plural|ref):\s*([^}]*)\}")
 OLD_KINDS = {"response": "answer"}
+ADMIN_ALIASES: dict[str, str] = {
+    "user": "usuario",
+    "server": "servidor",
+    "member_count": "total_membros",
+    "role": "cargo",
+    "date": "data",
+    "stream_link": "link_da_live",
+    "video_link": "link_do_video",
+}
+"""The Portuguese name of each variable an admin's template fills, read like its
+English one in every language."""
 
 
 class TokenError(ValueError):
@@ -135,13 +146,26 @@ def finished(text: str) -> str:
     return "".join(piece for piece in found if isinstance(piece, str))
 
 
+def admin_names(name: str) -> tuple[str, ...]:
+    """Every name an admin's template may write the variable `name` with: its own,
+    then its Portuguese one when it has one."""
+    alias = ADMIN_ALIASES.get(name)
+    return (name, alias) if alias else (name,)
+
+
 def templated(template: str, values: Mapping[str, str]) -> str:
-    """An admin's template with each `{name}` of `values` filled in one pass, so a
-    value put in is never read again and every other brace or token stays typed."""
+    """An admin's template with each `{name}` of `values` filled in one pass, under
+    its English or its Portuguese name, so a value put in is never read again and
+    every other brace or token stays typed."""
     if not values:
         return template
-    names = "|".join(re.escape(name) for name in values)
-    return re.sub(r"\{(" + names + r")\}", lambda found: values[found[1]], template)
+    named = {
+        written: value
+        for name, value in values.items()
+        for written in admin_names(name)
+    }
+    names = "|".join(re.escape(name) for name in named)
+    return re.sub(r"\{(" + names + r")\}", lambda found: named[found[1]], template)
 
 
 def did_you_mean(name: str, known: Iterable[str]) -> str | None:

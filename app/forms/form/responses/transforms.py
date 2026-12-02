@@ -14,6 +14,7 @@ from app.core.calendar import (
     split_span,
     time_span,
 )
+from app.core.emoji import emoji_key
 from app.forms.form.responses.links import normalize_link
 
 
@@ -118,6 +119,7 @@ class Normalizer:
 
 NORMALIZERS: dict[str, Normalizer] = {
     "calendar_span": Normalizer(calendar_span),
+    "emoji": Normalizer(emoji_key),
     "handle": Normalizer(handle),
     "lowercase": Normalizer(lowercase),
     "without_group_mentions": Normalizer(without_group_mentions, "mention_removed"),

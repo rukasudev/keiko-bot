@@ -19,6 +19,10 @@ page:
   en-us: Page
   pt-br: Página
 
+page_footer:
+  en-us: • Page $page_number of $page_count | $closing
+  pt-br: • Página $page_number de $page_count | $closing
+
 and_more:
   en-us: and $count more
   pt-br: e mais $count
@@ -27,9 +31,9 @@ empty_value:
   en-us: Empty
   pt-br: Em branco
 
-settings_heading:
-  en-us: Settings
-  pt-br: Configurações
+check_picture:
+  en-us: Check the picture to make sure it's the right one
+  pt-br: Confira pela foto se é este mesmo
 
 server_settings:
   en-us: Server Settings
@@ -39,17 +43,17 @@ paused_suffix:
   en-us: Paused
   pt-br: Pausado
 
-selected:
-  en-us: Selected
-  pt-br: Selecionado
-
 file_upload:
-  en-us: Image
-  pt-br: Imagem
+  en-us: Image/GIF
+  pt-br: Imagem/GIF
 
 file_upload_optional:
-  en-us: Image (optional)
-  pt-br: Imagem (opcional)
+  en-us: Image/GIF (optional)
+  pt-br: Imagem/GIF (opcional)
+
+file_attached:
+  en-us: attached
+  pt-br: anexada
 
 preview_empty:
   en-us: I don't have any message written yet! Write one and I'll show you exactly how it arrives. 🐶
@@ -58,6 +62,49 @@ preview_empty:
 unknown_language:
   en-us: Unknown
   pt-br: Desconhecido
+
+panel_saved:
+  en-us: ✨ I changed **$setting** successfully! To see every change, click **History**!
+  pt-br: ✨ Alterei **$setting** com sucesso! Para ver todas as alterações, clique em **Histórico**!
+
+# open: a part of the frame every setup screen draws -> its text
+setup_frame:
+  title:
+    en-us: Setting up $feature
+    pt-br: Configurando $feature
+  step:
+    en-us: • Step $step_number of $step_count | $closing
+    pt-br: • Passo $step_number de $step_count | $closing
+  required_mark:
+    en-us: ' \*'
+    pt-br: ' \*'
+  optional_mark:
+    en-us: ' (optional)'
+    pt-br: ' (opcional)'
+  optionals_title:
+    en-us: Optional Settings 🔘
+    pt-br: Configurações Opcionais 🔘
+  optionals_description:
+    en-us: Click **Next** if you don't want to set them up.
+    pt-br: Clique em **Avançar** caso não queira configurá-las.
+  review_title:
+    en-us: ✅ All set?
+    pt-br: ✅ Tudo certo?
+  editing:
+    en-us: Editing from the **$feature** panel.
+    pt-br: Editando pelo painel de **$feature**.
+  value_places:
+    en-us: ($first to $last)
+    pt-br: ($first a $last)
+
+# open: a heading of a panel that draws Actions -> its text
+panel_actions:
+  title:
+    en-us: Actions
+    pt-br: Ações
+  settings:
+    en-us: Settings
+    pt-br: Configurações
 
 # open: a boolean value -> the word it reads as
 boolean:
@@ -68,32 +115,26 @@ boolean:
     en-us: "No"
     pt-br: Não
 
-# open: a default-or-custom mode -> the word it reads as
-modes:
-  default:
-    en-us: Default
-    pt-br: Padrão
-  custom:
-    en-us: Custom
-    pt-br: Personalizado
-
 # open: a default-or-custom mode -> the badge after a card section's heading
 badges:
   default:
-    en-us: 📌 Keiko's default
-    pt-br: 📌 Padrão do Keiko
+    en-us: Keiko's default
+    pt-br: Padrão do Keiko
   custom:
-    en-us: ✨ Custom
-    pt-br: ✨ Personalizado
+    en-us: Custom
+    pt-br: Personalizado
+  none:
+    en-us: None
+    pt-br: Nenhuma
 
 # open: what a select picks -> its placeholder
 placeholders:
   channel:
-    en-us: Select a channel...
-    pt-br: Selecione um canal...
+    en-us: Choose channel
+    pt-br: Escolher canal
   user:
-    en-us: Select a member...
-    pt-br: Selecione um membro...
+    en-us: Choose member
+    pt-br: Escolher membro
   edit:
     en-us: Select the settings you want to edit
     pt-br: Selecione as configurações que deseja editar
@@ -271,3 +312,7 @@ admin_logs:
   files_parts:
     en-us: I sent it in $files files, one per message.
     pt-br: Enviei em $files arquivos, um por mensagem.
+
+job_failed:
+  en-us: "I'm sorry, but I couldn't finish this task. Try again later, or tell me with `${context.commands.report}`!"
+  pt-br: "Sinto muito, mas não consegui terminar esta tarefa. Tente de novo mais tarde, ou me conte pelo `${context.commands.report}`!"

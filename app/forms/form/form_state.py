@@ -157,6 +157,8 @@ class FormSession:
     chosen: tuple[int, ...] = ()
     changes_saved: int = 0
     opened_group: str | None = None
+    on_optionals: bool = False
+    editing: str = ""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "answers", _frozen(self.answers))
@@ -193,6 +195,11 @@ class FormSession:
         """The session showing `refused` until its next change."""
         return self._next(refused=refused)
 
+    def renewed(self) -> FormSession:
+        """The same session at its next revision, so the screen drawn from it carries
+        new custom ids and Discord drops what a control showed on its own."""
+        return self._next(refused=self.refused)
+
     def with_answer(self, key: str, answer: Answer) -> FormSession:
         """The session with `key` answered, replacing any earlier answer."""
         answers = dict(self.answers)
@@ -213,15 +220,29 @@ class FormSession:
         return self._next(answers=answers)
 
     def at(self, cursor: str | None) -> FormSession:
-        """The session moved to `cursor`, active again, its group open on that step."""
-        group = self.opened_group if cursor == self.cursor else None
+        """The session moved to `cursor`, active again, its group and its page open
+        on that step."""
+        same = cursor == self.cursor
         return self._next(
-            cursor=cursor, status=Status.ACTIVE, awaiting=None, opened_group=group
+            cursor=cursor,
+            status=Status.ACTIVE,
+            awaiting=None,
+            opened_group=self.opened_group if same else None,
+            on_optionals=self.on_optionals and same,
         )
 
     def opening(self, group: str | None) -> FormSession:
         """The session showing the card's `group` on its own screen, or the card."""
         return self._next(status=Status.ACTIVE, awaiting=None, opened_group=group)
+
+    def paging(self, optionals: bool) -> FormSession:
+        """The session showing the card's optionals page, or its essentials."""
+        return self._next(
+            status=Status.ACTIVE,
+            awaiting=None,
+            opened_group=None,
+            on_optionals=optionals,
+        )
 
     def with_chosen(self, indexes: tuple[int, ...]) -> FormSession:
         """The session asking to confirm the removal of the items at `indexes`."""
@@ -235,7 +256,12 @@ class FormSession:
 
     def with_change_saved(self) -> FormSession:
         """The session that saved one more change; bookkeeping, no revision."""
-        return replace(self, changes_saved=self.changes_saved + 1)
+        return replace(self, changes_saved=self.changes_saved + 1, editing="")
+
+    def with_editing(self, name: str) -> FormSession:
+        """The session that opened the edit of `name`, the setting its panel names;
+        bookkeeping, no revision."""
+        return replace(self, editing=name)
 
     def remember(self, event_id: str) -> FormSession:
         """The session that has applied `event_id`; bookkeeping, no revision."""
@@ -346,6 +372,15 @@ class InMemorySessionStore:
         if current is not None and session.revision != current.revision:
             raise StaleWrite(f"{session.id}: {session.revision} != {current.revision}")
         self._sessions[session.id] = session
+
+    def restore(self, session: FormSession, replaced: FormSession) -> bool:
+        """Put `session` back while `replaced`, the decision taken over it, is still
+        the one kept; True when it did."""
+        if self._sessions.get(session.id) is not replaced:
+            return False
+
+        self._sessions[session.id] = session
+        return True
 
     def due(self, now: datetime | None = None) -> tuple[FormSession, ...]:
         """Open sessions past their deadline, untouched."""

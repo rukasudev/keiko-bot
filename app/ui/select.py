@@ -3,6 +3,7 @@ from typing import Any, Dict, List, Optional, TypeVar
 import discord
 
 from app.constants import DiscordLimits as limits
+from app.core.emoji import drawn_emoji
 from app.core.servers import interaction_language
 
 V = TypeVar("V", bound=discord.ui.View, covariant=True)
@@ -15,6 +16,25 @@ def _fit(text: Optional[str]) -> Optional[str]:
     if len(text) <= limits.SELECT_OPTION_TEXT:
         return text
     return f"{text[:limits.SELECT_OPTION_TEXT - 1]}…"
+
+
+def select_option(
+    label: str,
+    value: str,
+    description: Optional[str] = None,
+    default: bool = False,
+) -> discord.SelectOption:
+    """A select's option, its label's leading emoji in the option's emoji field, which
+    Discord draws as a picture on every system (a flag reads as two letters in a label
+    on Windows)."""
+    emoji, text = drawn_emoji(str(label or ""))
+    return discord.SelectOption(
+        label=_fit(text) or "-",
+        value=value,
+        description=_fit(description),
+        emoji=emoji or None,
+        default=default,
+    )
 
 
 class Select(discord.ui.Select[V]):
@@ -41,9 +61,7 @@ class Select(discord.ui.Select[V]):
             label, description = item, None
             if isinstance(item, dict):
                 label, description = item.get("label"), item.get("description")
-            option = discord.SelectOption(
-                label=_fit(label), value=key, description=_fit(description)
-            )
+            option = select_option(label, key, description)
             options.append(option)
 
         return options

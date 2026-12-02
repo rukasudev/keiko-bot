@@ -79,6 +79,7 @@ def watch_held_entries(bot: DiscordBot) -> None:
 
     counts = {
         "form_sessions": lambda: len(RUNTIME.store),
+        "looked_up_accounts": lambda: len(RUNTIME.accounts),
         "journeys": journey.open_count,
         "settings_cache": cache.held_entries,
         "images": lambda: images.download_image.cache_info().currsize,

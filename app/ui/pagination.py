@@ -1,6 +1,7 @@
-"""A paginated embed of fields, with arrows and a select that may follow the page."""
+"""A paginated embed of fields, with arrows and a select that may follow the page, and
+a Components V2 card drawn one page at a time with its arrows and controls under it."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Any, Optional
 
 import discord
@@ -10,7 +11,7 @@ from app.constants import KeikoIcons as icons_constants
 from app.constants import LogTypes as logconstants
 from app.constants import Style as constants
 from app.constants import ViewConstants as view_constants
-from app.core.utils import ml
+from app.core.utils import fill, ml
 from app.ui.select import Select
 
 
@@ -60,10 +61,20 @@ class PaginationView(discord.ui.View):
         super().__init__(timeout=view_constants.LONG_TIMEOUT_SECONDS)
 
     async def send(self, ephemeral: bool = False) -> None:
-        """Answer the interaction with the first page."""
+        """Answer the interaction with the first page, or follow it up with the page
+        once it was deferred."""
         self._follow_page()
+        answered = self._answered()
 
-        await self._answered().response.send_message(view=self, ephemeral=ephemeral)
+        if answered.response.is_done():
+            self.update_buttons()
+            embed = self.create_embed(self.get_current_page_data())
+            self.message = await answered.followup.send(
+                embed=embed, view=self, ephemeral=ephemeral, wait=True
+            )
+            return
+
+        await answered.response.send_message(view=self, ephemeral=ephemeral)
         await self.update_message(self.get_current_page_data())
 
     async def reply(self, message: discord.Message) -> None:
@@ -87,11 +98,9 @@ class PaginationView(discord.ui.View):
             self.embed.add_field(name=name, value=self.data[item], inline=False)
 
         locale = self.locale or self._answered().locale
-        footer = ml("texts.page", locale=locale)
+        closing = page_counter(self.current_page, len(self.separated_data), locale)
         self.embed.set_thumbnail(url=self.thumbnail)
-        self.embed.set_footer(
-            text=f"• {footer} {self.current_page} / {len(self.separated_data)}"
-        )
+        self.embed.set_footer(text=f"• {closing}")
         return self.embed
 
     def describe(self, title: str, description: str) -> discord.Embed:
@@ -200,6 +209,123 @@ class PaginationView(discord.ui.View):
         """Log what a page turn raised."""
         logger.error(
             f"PaginationView error: {type(error).__name__}: {error}",
+            interaction=interaction,
+            log_type=logconstants.COMMAND_ERROR_TYPE,
+            exc_info=True,
+        )
+
+
+def page_counter(page: int, pages: int, locale: Any) -> str:
+    """Which page of how many an embed's page is, in `locale` (`Página 1 / 2`)."""
+    return f"{ml('texts.page', locale=locale)} {page} / {pages}"
+
+
+def paged_footer(footer: str, page: int, pages: int, locale: Any) -> str:
+    """The closing line of a paged card, as /setup counts its pages: which page of
+    how many before `footer` (`• Página 1 de 2 | ...`), `footer` alone on one page."""
+    if pages <= 1:
+        return footer
+
+    return fill(
+        ml("texts.page_footer", locale=locale),
+        page_number=page,
+        page_count=pages,
+        closing=footer.removeprefix("• "),
+    )
+
+
+CardPage = tuple[discord.ui.Container[Any], Sequence[discord.File]]
+"""One page of a paged card: the card, and the files its message sends."""
+Pages = tuple[Callable[[int], Awaitable[CardPage]], int]
+"""What draws each page of a paged card, and how many pages there are."""
+
+
+class CardPages(discord.ui.LayoutView):
+    """A Components V2 card shown one page at a time: the page `draw` builds for each
+    number, from 1 to `pages`, the `controls` rows under it and, with more than one
+    page, the grey **Anterior** and **Próxima** last, in `locale`, each click answered
+    by drawing the page it asks for in place."""
+
+    def __init__(
+        self,
+        draw: Callable[[int], Awaitable[CardPage]],
+        pages: int,
+        controls: Sequence[discord.ui.ActionRow[Any]] = (),
+        locale: str = "",
+    ) -> None:
+        super().__init__(timeout=view_constants.LONG_TIMEOUT_SECONDS)
+        self.draw = draw
+        self.pages = max(pages, 1)
+        self.page = 1
+        self.controls = tuple(controls)
+        self.arrows: discord.ui.ActionRow[Any] = discord.ui.ActionRow()
+        for name, turn in (
+            ("previous_page", lambda: self.page - 1),
+            ("next_page", lambda: self.page + 1),
+        ):
+            label = ml(f"buttons.{name}.label", locale=locale)
+            self.arrows.add_item(self._arrow(label, turn))
+
+    async def opened(self) -> Sequence[discord.File]:
+        """Draw the first page on the view; the files its message sends."""
+        return await self._drawn()
+
+    async def turn_to(self, interaction: discord.Interaction, page: int) -> None:
+        """Show page `page`, kept between the first and the last, answering the click
+        `interaction` itself by editing its message, however long the card has been
+        open."""
+        self.page = min(max(page, 1), self.pages)
+        files = await self._drawn()
+        await interaction.response.edit_message(view=self, attachments=list(files))
+
+    async def start_over(
+        self,
+        interaction: discord.Interaction,
+        pages_of: Callable[[], Awaitable[Pages]],
+    ) -> None:
+        """Show the first page of what `pages_of` builds now (what draws each page,
+        and how many there are), answering the click `interaction` once it is built:
+        the controls asked for other records, which may take longer than a turn."""
+        await interaction.response.defer()
+        self.draw, pages = await pages_of()
+        self.pages = max(pages, 1)
+        self.page = 1
+        files = await self._drawn()
+        await interaction.edit_original_response(view=self, attachments=list(files))
+
+    async def _drawn(self) -> Sequence[discord.File]:
+        card, files = await self.draw(self.page)
+        back, forth = self.arrows.children
+        back.disabled = self.page <= 1  # type: ignore[attr-defined]
+        forth.disabled = self.page >= self.pages  # type: ignore[attr-defined]
+        self.clear_items()
+        self.add_item(card)
+        for control in self.controls:
+            self.add_item(control)
+        if self.pages > 1:
+            self.add_item(self.arrows)
+        return files
+
+    def _arrow(self, label: str, turn: Callable[[], int]) -> discord.ui.Button[Any]:
+        arrow: discord.ui.Button[Any] = discord.ui.Button(
+            label=label, style=discord.ButtonStyle.secondary
+        )
+
+        async def clicked(interaction: discord.Interaction) -> None:
+            await self.turn_to(interaction, turn())
+
+        arrow.callback = clicked  # type: ignore[method-assign]
+        return arrow
+
+    async def on_error(
+        self,
+        interaction: discord.Interaction,
+        error: Exception,
+        _item: discord.ui.Item[Any],
+    ) -> None:
+        """Log what a page turn raised."""
+        logger.error(
+            f"CardPages error: {type(error).__name__}: {error}",
             interaction=interaction,
             log_type=logconstants.COMMAND_ERROR_TYPE,
             exc_info=True,

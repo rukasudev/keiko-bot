@@ -22,7 +22,7 @@ from app.core.commands import (
 )
 from app.core.facts import filled
 from app.core.i18n import CopyBlock, CopyText
-from app.core.tokens import fact_names, plain, templated
+from app.core.tokens import admin_names, fact_names, plain, templated
 from app.exceptions import DestinationNotFound
 
 T = TypeVar("T")
@@ -403,25 +403,13 @@ def at_least(count: int, locale: str) -> str:
 def fill_placeholders(
     template: str, values: Dict[str, str], required: Optional[str] = None
 ) -> str:
-    """Fill each `{name}` of a user's template in one pass, adding `{required}` if missing."""
-    if required and f"{{{required}}}" not in template:
+    """Fill each `{name}` of a user's template in one pass, adding `{required}` if
+    missing under each of its names."""
+    if required and not any(
+        f"{{{name}}}" in template for name in admin_names(required)
+    ):
         template += f"\n{{{required}}}"
     return templated(template, values)
-
-
-def parse_command_event_description(
-    description: str,
-    event_date: datetime.datetime,
-    interaction: discord.Interaction,
-    cog_key: str,
-) -> str:
-    command_name = get_command_display_name(interaction.client, cog_key, interaction.locale)
-    return fill(
-        description,
-        command_name=command_name,
-        date=discord_time(event_date),
-        user=interaction.user.mention,
-    )
 
 
 def format_traceback_message(traceback: str) -> str:
@@ -544,6 +532,17 @@ def split_messages(stored: Any) -> List[str]:
     """The messages a saved value holds, as a list or `;`-joined, blanks left out."""
     entries = stored if isinstance(stored, (list, tuple)) else str(stored or "").split(";")
     return [str(entry).lstrip() for entry in entries if str(entry).strip()]
+
+
+def kept_messages(stored: Any, mode: Any, default: str) -> List[str]:
+    """The messages a sender picks from: none while the saved `mode` chose none,
+    Keiko's `default` while it keeps it or nothing is saved, the saved messages
+    otherwise."""
+    if mode == "none":
+        return []
+
+    written = split_messages(stored)
+    return [default] if mode == "default" or not written else written
 
 
 def values_of(

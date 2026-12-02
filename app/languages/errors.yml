@@ -1,104 +1,110 @@
 # open: the error a layer names -> its title and message
 generic:
   title:
-    en-us: Command Processing Error
-    pt-br: Erro ao Processar Comando
+    en-us: Command processing error
+    pt-br: Erro ao processar comando
   message:
     en-us: "I'm sorry, but I couldn't process your command correctly. Please try again later.\n\nIf you'd like, send me a report using the `${context.commands.report}` command, or reach out on my official server with the `${context.commands.support}` command 💌"
     pt-br: "Desculpe, mas não consegui processar seu comando corretamente. Por favor, tente novamente mais tarde.\n\nSe quiser, me envie um report com o comando `${context.commands.report}`, ou fale comigo no meu servidor oficial usando o comando `${context.commands.support}` 💌"
 
 command_required_interaction:
   title:
-    en-us: Interaction Required
-    pt-br: Interação Necessária
+    en-us: Interaction required
+    pt-br: Interação necessária
   message:
     en-us: Oops! Pick one of the options first, then try again!
     pt-br: Ops! Escolha uma das opções primeiro e tente de novo!
 
 streamer_not_found:
   title:
-    en-us: Streamer Not Found
-    pt-br: Streamer Não Encontrado
+    en-us: Streamer not found
+    pt-br: Streamer não encontrado
   message:
     en-us: I'm sorry, but I couldn't find the streamer you're looking for. Please check the name and try again.
     pt-br: Desculpe, mas não consegui encontrar o streamer que você está procurando. Por favor, verifique o nome e tente novamente.
 
 streamer_already_registered:
   title:
-    en-us: Streamer Already Registered
-    pt-br: Streamer Já Registrado
+    en-us: Streamer already set up
+    pt-br: Streamer já configurado
   message:
-    en-us: I'm sorry, but this streamer's live notifications are already set up on this server. Pick another streamer and try again!
-    pt-br: Sinto muito, mas a notificação das lives desse streamer já está configurada neste servidor. Escolha outro streamer e tente de novo!
+    en-us: This streamer is already on the list! To change anything about them, click **Back**, then **Edit** on their notification. 🐶
+    pt-br: Esse streamer já está na lista! Para mudar alguma coisa dele, clique em **Voltar** e depois em **Editar** na notificação dele. 🐶
+  refusal: field
 
 item_already_registered:
   title:
-    en-us: Item Already Registered
-    pt-br: Item Já Cadastrado
+    en-us: Item already set up
+    pt-br: Item já configurado
   message:
-    en-us: Oops! That item is already on my list! If you want to change something about it, just use the **Edit** button 🐶
-    pt-br: Opa! Esse item já está na minha lista! Se quiser mudar algo nele, é só usar o botão **Editar** 🐶
+    en-us: This item is already on the list! To change anything about it, click **Edit** next to it. 🐶
+    pt-br: Esse item já está na lista! Para mudar alguma coisa nele, clique em **Editar** ao lado dele. 🐶
+  refusal: field
 
 member_not_found:
   title:
-    en-us: Member Not Found
-    pt-br: Membro Não Encontrado
+    en-us: Member not found
+    pt-br: Membro não encontrado
   message:
     en-us: Oops! I don't have anything saved for that member yet. Pick someone who's already on the list!
     pt-br: Ops! Ainda não tenho nada salvo para esse membro. Escolha alguém que já esteja na lista!
+  refusal: field
 
 selection_required:
   title:
-    en-us: Selection Required
-    pt-br: Seleção Obrigatória
+    en-us: Selection required
+    pt-br: Seleção obrigatória
   message:
     en-us: Oops! Please pick an option before confirming :)
     pt-br: Ops! Selecione uma opção antes de confirmar :)
+  refusal: field
 
 fill_one_field:
   title:
-    en-us: Field Required
-    pt-br: Campo Obrigatório
+    en-us: Field required
+    pt-br: Campo obrigatório
   message:
     en-us: Oops! Please fill one of the fields before confirming :)
     pt-br: Ops! Preencha um dos campos antes de confirmar :)
+  refusal: field
 
 required_fields:
   title:
-    en-us: Fields Required
-    pt-br: Campos Obrigatórios
+    en-us: Fields required
+    pt-br: Campos obrigatórios
   message:
     en-us: "Oops! I still need you to set up $fields before we move on."
     pt-br: "Ops! Ainda preciso que você configure $fields antes de seguir."
+  refusal: field
 
 invalid_date:
   title:
-    en-us: Invalid Date
-    pt-br: Data Inválida
+    en-us: Date that doesn't exist
+    pt-br: Data que não existe
   message:
     en-us: Oops! That date doesn't exist. Pick a valid day for the selected month.
     pt-br: Ops! Essa data não existe. Escolha um dia válido para o mês selecionado.
 
 invalid_time_span:
   title:
-    en-us: Time Not Accepted
-    pt-br: Tempo Não Aceito
+    en-us: Time not accepted
+    pt-br: Tempo não aceito
   message:
     en-us: Oops! I can't count that time. Type a whole number from **$span_amount_min** to **$span_amount_max** and pick its unit, up to **$span_years_max years** in all, then try again!
     pt-br: Ops! Não consigo contar esse tempo. Digite um número inteiro de **$span_amount_min** a **$span_amount_max** e escolha a unidade, até **$span_years_max anos** no total, e tente de novo!
 
 link_not_recognized:
   title:
-    en-us: Link Not Recognized
-    pt-br: Link Não Reconhecido
+    en-us: Link not recognized
+    pt-br: Link não reconhecido
   message:
     en-us: Oops! I couldn't understand that link. Try something like `youtube.com` or `youtube.com/watch?v=abc123` and send it again!
     pt-br: Ops! Não consegui entender esse link. Tente algo como `youtube.com` ou `youtube.com/watch?v=abc123` e envie de novo!
 
 image_not_accepted:
   title:
-    en-us: Image Not Accepted
-    pt-br: Imagem Não Aceita
+    en-us: Image not accepted
+    pt-br: Imagem não aceita
   message:
     en-us: I'm sorry, but I can't use this file. Send a **PNG**, **JPG**, **GIF** or **WEBP** image of up to **10 MB** and at most **4096 x 4096 pixels**, then try again!
     pt-br: Sinto muito, mas não consigo usar esse arquivo. Envie uma imagem **PNG**, **JPG**, **GIF** ou **WEBP** de até **10 MB** e no máximo **4096 x 4096 pixels**, e tente de novo!

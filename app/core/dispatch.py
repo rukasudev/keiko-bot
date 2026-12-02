@@ -7,10 +7,12 @@ from dataclasses import replace
 from typing import Any
 
 from app.core.commands import (
+    BotReady,
     GuildJoined,
     MemberJoined,
     MessageEdited,
     MessageSent,
+    ReactionChanged,
     Reminder,
     WebhookEvent,
     WebhookReply,
@@ -20,6 +22,8 @@ from app.core.commands import (
     member_hooks,
     message_hooks,
     prefix_hooks,
+    reaction_hooks,
+    ready_hooks,
     reminder_handlers,
     schedule_handlers,
     view_hooks,
@@ -67,6 +71,19 @@ async def message_edited(work: GuildWork, context: MessageEdited) -> None:
 async def guild_joined(work: GuildWork, context: GuildJoined) -> None:
     """Run every hook of a server that added Keiko."""
     for key, hook in guild_join_hooks():
+        await work.run(key, hook(context))
+
+
+async def reaction_changed(work: GuildWork, context: ReactionChanged) -> None:
+    """Run every reaction hook on a reaction added to or taken from a message."""
+    for key, hook in reaction_hooks():
+        await work.run(key, hook(context))
+
+
+async def bot_ready(work: GuildWork, context: BotReady) -> None:
+    """Run every ready hook once Keiko's process is ready, one failing never stopping
+    the next."""
+    for key, hook in ready_hooks():
         await work.run(key, hook(context))
 
 

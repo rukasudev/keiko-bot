@@ -38,12 +38,13 @@ class ResumeChild(Effect):
 
 @dataclass(frozen=True)
 class ShowError(Effect):
-    """Tell the admin why the value was refused, on an ephemeral message."""
+    """Tell the admin why the value was refused, on an ephemeral message: a red
+    embed, the plain line its error block declares, or Keiko's warning card."""
 
     key: str
     args: Mapping[str, str] = field(default_factory=dict)
-    plain: bool = False
     delete_after: int | None = 10
+    warning: bool = False
 
 
 @dataclass(frozen=True)
@@ -69,18 +70,6 @@ class Announce(Effect):
 
 
 @dataclass(frozen=True)
-class Confirm(Effect):
-    """Ask the admin to keep or discard, on a message of its own."""
-
-    screen: Screen
-
-
-@dataclass(frozen=True)
-class Dismiss(Effect):
-    """Remove the message the interaction came from (a confirmation)."""
-
-
-@dataclass(frozen=True)
 class OpenChild(Effect):
     """Open `session` under the current one and start it."""
 
@@ -96,7 +85,6 @@ class ResumeParent(Effect):
     answers: Mapping[str, Any]
     index: int | None = None
     cancelled: bool = False
-    discarded: bool = False
 
 
 @dataclass(frozen=True)
@@ -114,11 +102,6 @@ class Finalize(Effect):
 
     kind: str
     screen: Screen | None = None
-
-
-@dataclass(frozen=True)
-class OpenPanel(Effect):
-    """Send the manager panel of what the setup just saved, below its activation."""
 
 
 @dataclass(frozen=True)

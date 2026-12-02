@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode, urlparse
 
@@ -29,6 +30,11 @@ def parse_link(text: str) -> ParsedLink:
     if path.endswith("/"):
         path = path[:-1]
     return ParsedLink(host=host, path=path, query=dict(parse_qsl(parsed.query)))
+
+
+def without_scheme(link: str) -> str:
+    """A link as written without its `http://` or `https://` and its `www.`."""
+    return re.sub(r"^https?://(www\.)?", "", link)
 
 
 def link_host(value: str) -> str:

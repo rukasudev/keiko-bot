@@ -70,6 +70,36 @@ class GuildJoined:
 
 
 @dataclass(frozen=True)
+class ReactionChanged:
+    """A reaction a member added to or took from a message of a server, as Discord
+    reports it: the message by its ids, the emoji as text, and the member who added
+    it (None when it was taken)."""
+
+    guild_id: str
+    channel_id: str
+    message_id: str
+    user_id: str
+    emoji: str
+    added: bool
+    guild: Any
+    member: Any
+
+
+@dataclass(frozen=True)
+class BotReady:
+    """Keiko ready once its process started: the servers it is in, as the gateway
+    holds them."""
+
+    guilds: tuple[Any, ...]
+
+    def guild(self, guild_id: Any) -> Any:
+        """The server of id `guild_id` Keiko is in, None when it is in none."""
+        return next(
+            (guild for guild in self.guilds if str(guild.id) == str(guild_id)), None
+        )
+
+
+@dataclass(frozen=True)
 class Reminder:
     """A reminder the reminders service fired back."""
 
@@ -100,6 +130,8 @@ MessageHook = Callable[[MessageSent], Awaitable[None]]
 PrefixHook = Callable[[MessageSent], Awaitable[bool]]
 EditHook = Callable[[MessageEdited], Awaitable[None]]
 GuildJoinHook = Callable[[GuildJoined], Awaitable[None]]
+ReactionHook = Callable[[ReactionChanged], Awaitable[None]]
+ReadyHook = Callable[[BotReady], Awaitable[None]]
 ViewsHook = Callable[[], Iterable[Any]]
 ItemsHook = Callable[[], Iterable[type[Any]]]
 ReminderHandler = Callable[[Reminder], None]
@@ -161,6 +193,8 @@ class Hooks:
     prefixed_message: PrefixHook | None = None
     message_edited: EditHook | None = None
     guild_joined: GuildJoinHook | None = None
+    reaction_changed: ReactionHook | None = None
+    ready: ReadyHook | None = None
     persistent_views: ViewsHook | None = None
     dynamic_items: ItemsHook | None = None
 
@@ -518,6 +552,25 @@ def guild_join_hooks() -> tuple[tuple[str, GuildJoinHook], ...]:
         (command.key, command.hooks.guild_joined)
         for command in commands()
         if command.hooks.guild_joined is not None
+    )
+
+
+def reaction_hooks() -> tuple[tuple[str, ReactionHook], ...]:
+    """The hooks a reaction added to or taken from a server's message reaches, in
+    the declared order."""
+    return tuple(
+        (command.key, command.hooks.reaction_changed)
+        for command in commands()
+        if command.hooks.reaction_changed is not None
+    )
+
+
+def ready_hooks() -> tuple[tuple[str, ReadyHook], ...]:
+    """The hooks Keiko runs once its process is ready, in the declared order."""
+    return tuple(
+        (command.key, command.hooks.ready)
+        for command in commands()
+        if command.hooks.ready is not None
     )
 
 

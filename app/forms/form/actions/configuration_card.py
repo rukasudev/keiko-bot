@@ -13,18 +13,21 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from app.constants import KeikoIcons
+from app.constants import DiscordLimits, Emojis
 from app.core.conditions import Scope, evaluate
-from app.core.tokens import templated
+from app.core.emoji import emoji_key, plain_emoji, without_leading_emoji
+from app.core.facts import filled
+from app.core.tokens import fact_names, templated
 from app.forms.form.actions import Refusal
 from app.forms.form.actions.action import (
     Context,
     apply_tokens,
-    back_button,
-    cancel_button,
+    block_labels,
+    card_buttons,
     design_gallery,
     footer_of,
     group_screen_of,
+    heading,
     other_items,
 )
 from app.forms.form.actions.selects import picked_ids, select_picker, stored_ids
@@ -56,7 +59,9 @@ from app.forms.form.form_yaml import (
     Extension,
     FileUploadSection,
     ListStep,
+    MessagesSection,
     ModalInputSection,
+    ModalSpec,
     MultiSelectSection,
     Option,
     PreviewContext,
@@ -64,20 +69,30 @@ from app.forms.form.form_yaml import (
     Section,
     SelectsSection,
     Text,
+    TextField,
     TitleContentSection,
     UserSelectSection,
     ValueSelectSection,
+    ValueTextsSection,
+    marked_optional,
+    one_line_keys,
+    option_value,
+    optional_sections,
     owned_keys,
+    review_of,
 )
+from app.forms.form.profiles import Pictured, profile, unpictured_page
 from app.forms.form.responses.responses import document_values
 from app.forms.form.responses.styles import (
     empty_value,
     format_boolean,
     format_value,
+    quoted,
     stored_style,
 )
 from app.forms.form.responses.summary import (
     PanelRow,
+    chosen_texts,
     group_list,
     icons,
     item_entries,
@@ -86,9 +101,16 @@ from app.forms.form.responses.summary import (
     list_bullets,
     list_remover,
     option_label,
+    repeats_its_title,
+    row_line,
+    row_value,
     step_title,
+    texted_values,
+    texts_style,
     titled_items,
-    without_leading_emoji,
+    typed_lines,
+    worn_lines,
+    worn_texts,
 )
 from app.forms.form.responses.transforms import Transform, normalizer, transform
 from app.forms.form.responses.transforms import told as normalizer_notices
@@ -115,6 +137,16 @@ Custom = Callable[[Any, Mapping[str, Any]], bool]
 Listed = tuple["ListStep | None", list[dict[str, Any]]]
 Control = Picker | OptionSelect | Choice
 Controls = Callable[[Any, CardStep, Mapping[str, Any], Context], tuple[Control, ...]]
+Seed = Callable[[Any, CardStep, Mapping[str, Any], str], Changes]
+OwnScreen = Callable[
+    [Any, CardStep, int, Mapping[str, Any], FormSession, Context], Screen
+]
+EntryPress = Callable[
+    [Any, CardStep, int, str, Mapping[str, Any], Context], "Screen | None"
+]
+OwnButtons = Callable[
+    [Any, CardStep, int, Mapping[str, Any], Context], tuple[Button, ...]
+]
 
 
 def _localized(value: Any, locale: str) -> Any:
@@ -149,15 +181,20 @@ def _seed_state(
 def initial_state(
     card: CardStep, session: FormSession, context: Context
 ) -> dict[str, Any]:
-    """The card state before any change: prior answers, the document, defaults."""
+    """The card state before any change: prior answers, the document, defaults, a
+    default that follows the state as that state picks it."""
     state = _seed_state(card, session, context)
+    seeded = {key for key in card.defaults if state.get(key) is None}
     for key, value in card.defaults.items():
-        if state.get(key) is None:
+        if key in seeded:
             state[key] = _localized(value, context.locale)
     for section in card.sections:
         for select in section.picks():
             if state.get(select.key) is None:
                 state[select.key] = stored_ids(())
+        seed = SECTION_KINDS[section.type].seed
+        if seed is not None:
+            state.update(seed(section, card, state, context.locale))
         mode = section.keys.mode
         if not mode or state.get(mode) in ("default", "custom"):
             continue
@@ -171,15 +208,31 @@ def initial_state(
             if key
         ]
         state[mode] = "custom" if any(state.get(key) for key in payload) else "default"
+    for key in seeded & set(card.following_defaults()):
+        state[key] = _localized(card.default_of(key, Scope(state)), context.locale)
     return state
 
 
+def _defaults_moved(
+    card: CardStep, before: Mapping[str, Any], changes: Mapping[str, Any], locale: str
+) -> Changes:
+    after = {**before, **changes}
+    moved: dict[str, Any] = {}
+    for key in card.following_defaults():
+        was = _localized(card.default_of(key, Scope(before)), locale)
+        now = _localized(card.default_of(key, Scope(after)), locale)
+        if key not in changes and was != now and before.get(key) == was:
+            moved[key] = now
+    return moved
+
+
 def state_of(card: CardStep, session: FormSession, context: Context) -> dict[str, Any]:
-    """The current draft, or the initial state when nothing was changed yet."""
+    """The current draft, or the initial state when nothing was changed yet, with
+    the items of every list the card draws, which its sections' rules may read."""
     draft = session.answers.get(card.key)
     if draft is not None and draft.parts:
-        return dict(draft.parts)
-    return initial_state(card, session, context)
+        return with_lists(card, dict(draft.parts), session)
+    return with_lists(card, initial_state(card, session, context), session)
 
 
 def pictured_members(
@@ -214,29 +267,88 @@ def held_keys(card: CardStep, state: Mapping[str, Any], context: Context) -> set
     }
 
 
+def opens_screen(section: Section) -> bool:
+    """True when the section's button opens a screen of its own that stays open
+    across its changes: a group's, or the entries of a messages section that holds
+    more than one."""
+    if section.holds():
+        return True
+
+    return SECTION_KINDS[section.type].screen is not None and not section.one_entry()
+
+
 def opened_group(
     card: CardStep, state: Mapping[str, Any], session: FormSession, context: Context
 ) -> Section | None:
-    """The visible group whose screen the session shows, None on the card."""
+    """The visible section whose own screen the session shows, None on the card."""
     return next(
         (
             section
             for section in card.sections
             if section.key == session.opened_group
-            and section.holds()
+            and opens_screen(section)
             and visible(section, state, context)
         ),
         None,
     )
 
 
+def _drawn_keys(section: Section) -> set[str]:
+    return {*owned_keys(section), section.adds_to()} - {""}
+
+
 def hidden_keys(card: CardStep, state: Mapping[str, Any], context: Context) -> set[str]:
-    """State keys owned only by sections hidden for this state."""
-    keys: set[str] = set()
+    """State keys, and lists the card draws, that only sections hidden for this state
+    hold."""
+    hidden: set[str] = set()
+    shown: set[str] = set()
     for section in card.sections:
-        if not visible(section, state, context):
-            keys.update(owned_keys(section))
-    return keys
+        drawn = shown if visible(section, state, context) else hidden
+        drawn.update(_drawn_keys(section))
+    return hidden - shown
+
+
+def required_now(card: CardStep, state: Mapping[str, Any]) -> Required:
+    """The keys the card requires for this state, an override's when its rule holds."""
+    return card.required.now(Scope(state))
+
+
+def with_lists(
+    card: CardStep, state: Mapping[str, Any], session: FormSession
+) -> dict[str, Any]:
+    """The card's state and the items of every list a section of it draws, by the
+    list's key, the values its `required` reads."""
+    lists = {section.adds_to() for section in card.sections} - {""}
+    return {**state, **{key: session.raw(key) for key in lists}}
+
+
+def optionals_of(card: CardStep, context: Context) -> frozenset[str]:
+    """The sections a setup draws on the card's optionals page, none once the
+    feature is saved, since an edit shows the whole card."""
+    if context.document:
+        return frozenset()
+
+    return optional_sections(card, review_of(context.definition, card))
+
+
+def _paged(
+    card: CardStep, state: Mapping[str, Any], context: Context, keys: Collection[str]
+) -> list[str]:
+    held = held_keys(card, state, context)
+    return [
+        section.key
+        for section in card.sections
+        if section.key in keys
+        and section.key not in held
+        and visible(section, state, context)
+    ]
+
+
+def has_optionals(card: CardStep, session: FormSession, context: Context) -> bool:
+    """True when the card's optionals page draws a section now, so Next on its
+    essentials opens it."""
+    state = state_of(card, session, context)
+    return bool(_paged(card, state, context, optionals_of(card, context)))
 
 
 def is_custom(section: Section, state: Mapping[str, Any]) -> bool:
@@ -278,15 +390,14 @@ def _section_view(
     custom = SECTION_KINDS[section.type].custom
     described = section.description.get(locale) if section.description else ""
     description = apply_tokens(described, session, context, state).rstrip()
+    portrait = SECTION_KINDS[section.type].portrait
+    media = None if portrait else media
 
-    if section.image and not media:
-        found = state.get(section.image) or session.raw(section.image)
-        media = str(found) if found else None
-    if custom is not None and section.keys.mode:
+    if custom is not None and section.keys.mode and not _picks_its_mode(section):
         customized = custom(section, state)
         shown = "custom" if customized else "default"
         badge = text(f"texts.badges.{shown}", locale)
-        heading = f"{section.emoji} **{label}:** {badge}"
+        titled = f"{section.emoji} **{label}**\n-# {badge}"
         buttons: tuple[Button, ...]
 
         if customized:
@@ -297,23 +408,87 @@ def _section_view(
         else:
             buttons = (Button(customize, f"section:{index}"),)
         return SectionView(
-            index, section.key, heading, lines, buttons, media, description
+            index, section.key, titled, lines, buttons, media, description
         )
+
+    mark = _required_mark(section, card, state, session, context) or _optional_mark(
+        section, card, context
+    )
+    own = SECTION_KINDS[section.type].buttons
+    if own is not None:
+        heading = f"{section.emoji} **{label}**{mark}"
+        drawn = own(section, card, index, state, context)
+        return SectionView(
+            index, section.key, heading, lines, drawn, media, description
+        )
+
     if section.adds_to():
-        return _list_view(index, section, state, session, context, lines, description)
+        return _list_view(
+            index, section, state, session, context, lines, description, mark
+        )
+
     edit_label = customize or text("buttons.edit.label", locale)
     if section.collapsed_on_card():
         collapsed = _collapsed_lines(section, state, card, session, context)
         button = Button(edit_label, f"section:{index}")
         return SectionView(index, section.key, "\n".join(collapsed), (), (button,))
+
+    pictured = Pictured(section.image, section.about, section.looked_up())
+    value = state.get(section.keys.value or "")
+    found = profile(pictured, value, state, context.accounts, locale)
+    page = () if found else unpictured_page(pictured, value, state, context.accounts)
     return SectionView(
         index,
         section.key,
-        f"{section.emoji} **{label}**",
-        lines,
+        f"{section.emoji} **{label}**{mark}",
+        (*lines, *page),
         (Button(edit_label, f"section:{index}"),),
         media,
         description,
+        beside=found is None and _one_typed_value(section),
+        thumbnail=found.picture if found else "",
+        about=found.lines if found else (),
+    )
+
+
+def _picks_its_mode(section: Section) -> bool:
+    return SECTION_KINDS[section.type].controls is not None
+
+
+def _one_typed_value(section: Section) -> bool:
+    return len(section.inputs()) == 1
+
+
+def _optional_view(
+    index: int,
+    section: Section,
+    state: Mapping[str, Any],
+    card: CardStep,
+    session: FormSession,
+    context: Context,
+) -> SectionView:
+    view = _section_view(index, section, state, card, session, context)
+    if section.adds_to():
+        return view
+
+    label = text("buttons.configure.label", context.locale)
+    configure = (Button(label, f"section:{index}"),)
+    if not section.holds():
+        return replace(view, buttons=configure)
+
+    held = [
+        shown
+        for shown in card.sections
+        if shown.key in section.holds() and visible(shown, state, context)
+    ]
+    lines = (
+        preview(held[0], state, card, session, context)[0]
+        if len(held) == 1
+        else _group_preview(section, state, card, session, context)[0]
+    )
+    titled = f"{section.emoji} **{section.label.get(context.locale)}**"
+    return SectionView(
+        index, section.key, titled, lines, configure, None, view.description
     )
 
 
@@ -344,6 +519,7 @@ def _list_view(
     context: Context,
     lines: tuple[str, ...],
     description: str,
+    mark: str,
 ) -> SectionView:
     locale = context.locale
     composition, items = _listed(section, session, context)
@@ -351,8 +527,8 @@ def _list_view(
     title = step_title(composition, locale, Scope(state))
     add = list_adder(composition, len(items), f"section:{index}", locale)
     buttons = (add, *list_remover(composition, len(items), locale))
-    heading = f"{section.emoji} **{title}**"
-    return SectionView(index, section.key, heading, lines, buttons, None, description)
+    titled = f"{section.emoji} **{title}**{mark}"
+    return SectionView(index, section.key, titled, lines, buttons, None, description)
 
 
 def _list_preview(
@@ -412,12 +588,63 @@ def _collapsed_lines(
     session: FormSession,
     context: Context,
 ) -> tuple[str, ...]:
-    return tuple(
-        line.removeprefix("> ")
+    shown = [
+        held
         for held in card.sections
         if held.key in group.holds() and visible(held, state, context)
-        for line in _held_lines(held, state, card, session, context, listed=True)
+    ]
+    if not shown:
+        return ()
+
+    first, *rest = shown
+    mark = _optional_mark(first, card, context)
+    lines = _labelled_lines(first, state, card, session, context, mark)
+    return (
+        *lines,
+        *(
+            line
+            for held in rest
+            for line in _held_lines(held, state, card, session, context)
+        ),
     )
+
+
+def _optional_mark(section: Section, card: CardStep, context: Context) -> str:
+    if section.key not in marked_optional(card, review_of(context.definition, card)):
+        return ""
+
+    return text("texts.setup_frame.optional_mark", context.locale)
+
+
+def _labelled_lines(
+    section: Section,
+    state: Mapping[str, Any],
+    card: CardStep,
+    session: FormSession,
+    context: Context,
+    mark: str = "",
+) -> tuple[str, ...]:
+    locale = context.locale
+    if section.picks():
+        return tuple(
+            line
+            for select in section.picks()
+            for line in (
+                f"{select.emoji or section.emoji} **{select.label.get(locale)}**{mark}",
+                quoted(_formatted(state.get(select.key), select.value_style(), locale)),
+            )
+        )
+
+    if section.adds_to():
+        composition, items = _listed(section, session, context)
+        assert composition is not None
+        title = step_title(composition, locale, Scope(state))
+        empty = (quoted(empty_value(locale)),)
+        shown = list_bullets(composition, items, locale) if items else empty
+        return (f"{section.emoji} **{title}**{mark}", *shown)
+
+    lines, _ = preview(section, state, card, session, context)
+    return (f"{section.emoji} **{section.label.get(locale)}**{mark}", *lines)
 
 
 def _held_lines(
@@ -426,44 +653,61 @@ def _held_lines(
     card: CardStep,
     session: FormSession,
     context: Context,
-    listed: bool = False,
 ) -> tuple[str, ...]:
     locale = context.locale
     if section.picks():
         return tuple(
-            f"> {select.emoji or section.emoji} **{select.label.get(locale)}:** "
+            f"> **{select.label.get(locale)}:** "
             f"{_formatted(state.get(select.key), select.value_style(), locale)}"
             for select in section.picks()
         )
+
     if section.adds_to():
         composition, items = _listed(section, session, context)
         assert composition is not None
         title = step_title(composition, locale, Scope(state))
-        heading = f"> {section.emoji} **{title}:**"
-        if listed and items:
-            return (heading, *list_bullets(composition, items, locale))
         names = ", ".join(
             item_name(composition, item, index, locale, styled=True)
             for index, item in enumerate(items)
         )
-        return (f"{heading} {names or empty_value(locale)}",)
-    lines, _ = preview(section, state, card, session, context)
+        return (f"> **{title}:** {names or empty_value(locale)}",)
+
+    if section.typed_at_once():
+        return typed_lines(section, state, locale)
+
+    lines, picture = preview(section, state, card, session, context)
     value = " ".join(line.removeprefix("> ") for line in lines)
-    return (f"> {section.emoji} **{section.label.get(locale)}:** {value}",)
+    if not value:
+        value = text("texts.file_attached", locale) if picture else empty_value(locale)
+    return (f"> **{section.label.get(locale)}:** {value}",)
 
 
 def _header(card: CardStep, session: FormSession, context: Context) -> CardHeader:
-    locale = context.locale
-    header = card.header
+    if not card.subtitle:
+        return CardHeader("", "")
 
-    if header is None:
-        return CardHeader(card.title.get(locale), card.description.get(locale))
-    title = f"{card.emoji or ''} {card.header_title().get(locale)}".strip()
+    locale = context.locale
+    described = card.description.get(locale) if card.description else ""
     return CardHeader(
-        title=title,
-        description=card.description.get(locale),
-        thumbnail=KeikoIcons.BY_NAME[header.thumbnail] if header.thumbnail else "",
+        title=heading(card.title.get(locale), card.emoji),
+        description=apply_tokens(described, session, context).rstrip(),
     )
+
+
+def _required_mark(
+    section: Section,
+    card: CardStep,
+    state: Mapping[str, Any],
+    session: FormSession,
+    context: Context,
+) -> str:
+    hidden = hidden_keys(card, state, context)
+    values = with_lists(card, state, session)
+    missing, alternatives = unfilled(required_now(card, state), values, hidden)
+    if _drawn_keys(section).isdisjoint({*missing, *alternatives}):
+        return ""
+
+    return text("texts.setup_frame.required_mark", context.locale)
 
 
 def _names_the_item(section: Section, context: Context) -> bool:
@@ -490,7 +734,11 @@ def _with_controls(
     controls = SECTION_KINDS[section.type].controls
     if controls is None:
         return view
-    return replace(view, buttons=(), controls=controls(section, card, state, context))
+
+    customized = bool(section.keys.mode) and is_custom(section, state)
+    kept = view.buttons if customized else ()
+    drawn = controls(section, card, state, context)
+    return replace(view, buttons=kept, controls=drawn)
 
 
 def _drawn(
@@ -524,17 +772,19 @@ def _group_screen(
     described = group.own_screen_description() or group.description
     description = described.get(locale) if described else ""
     title = _screen_title(group, locale)
+    shown = _screen_heading(group, locale)
     intro = apply_tokens(description, session, context, state).rstrip()
 
     if group.collapsed_on_card():
         blocks = _collapsed_blocks(card, group, title, state, session, context)
-        return group_screen_of(title, intro, blocks, locale, footer_of(card, locale))
+        return group_screen_of(shown, intro, blocks, locale, footer_of(card, locale))
+
     sections = tuple(
         replace(view, heading="") if view.heading.replace("**", "") == title else view
         for view in _drawn(card, group.holds(), state, session, context)
     )
     return Screen(
-        components=(Card(card.key, CardHeader(title, intro), sections),),
+        components=(Card(card.key, CardHeader(shown, intro), sections),),
         buttons=(Button(text("buttons.back.label", locale), "picker_back"),),
         flavour="components_v2",
         layout_footer=footer_of(card, locale),
@@ -551,22 +801,65 @@ def _collapsed_blocks(
 ) -> list[PanelGroup]:
     locale = context.locale
     named = without_leading_emoji(title)
-    blocks: list[PanelGroup] = []
+    held = [
+        (index, section)
+        for index, section in enumerate(card.sections)
+        if section.key in group.holds() and visible(section, state, context)
+    ]
+    rows = [
+        _list_row(section, state, session, context)
+        for _index, section in held
+        if section.adds_to()
+    ]
+    led = any(repeats_its_title(row, named) for row in rows)
+    settings: list[PanelGroup] = []
 
-    for index, section in enumerate(card.sections):
-        if section.key not in group.holds() or not visible(section, state, context):
-            continue
+    for index, section in held:
         if section.adds_to():
-            row = _list_row(section, state, session, context)
-            blocks += group_list(row, locale, named, collapsed=True, setup=True)
             continue
-        lines = tuple(
-            line.removeprefix("> ")
-            for line in _held_lines(section, state, card, session, context)
+        key = section.keys.value or ""
+        if section.picks_one_option():
+            line = setting_heading(_field_title(section, card, locale))
+            select = setting_select(card, section, state.get(key), locale)
+            settings.append(PanelGroup(None, "", (line,), select=select, joined=True))
+            continue
+        lines = _row_line(section, state, card, locale, led) or _labelled_lines(
+            section, state, card, session, context
         )
         part = PanelPart(section.key, lines, action=f"section:{index}")
-        blocks.append(PanelGroup(None, "", (), (part,)))
-    return blocks
+        settings.append(PanelGroup(None, "", (), (part,)))
+    listed = [block for row in rows for block in group_list(row, locale, named, True)]
+    return [*settings, *listed]
+
+
+def _field_title(section: Section, card: CardStep, locale: str) -> str:
+    key = section.keys.value
+    field = next((field for field in card.fields if field.key == key), None)
+    return (card.label_of(field) if field else section.label).get(locale)
+
+
+def _row_line(
+    section: Section,
+    state: Mapping[str, Any],
+    card: CardStep,
+    locale: str,
+    plain: bool,
+) -> tuple[str, ...]:
+    key = section.keys.value
+    field = next((field for field in card.fields if field.key == key), None)
+    if key is None or field is None:
+        return ()
+
+    row = PanelRow(
+        key=key,
+        title=card.label_of(field).get(locale),
+        value=state.get(key),
+        style=card.style_of(field),
+        icon=field.emoji or section.emoji,
+        group_plain=plain,
+        quoted=key in one_line_keys((card,)),
+    )
+    return (row_line(row, *row_value(row, locale)),)
 
 
 def _list_row(
@@ -586,37 +879,47 @@ def _list_row(
 
 
 def render(step: Any, session: FormSession, context: Context) -> Screen:
-    """The card with its visible sections and buttons, or the group it opened."""
+    """The card's essentials or its optionals page, with Next and Back below, or the
+    group it opened; a card that saves reads Confirm, after its Preview."""
     card: CardStep = step
     locale = context.locale
     state = state_of(card, session, context)
     group = opened_group(card, state, session, context)
 
+    if group is not None and not group.holds():
+        index = card.sections.index(group)
+        own = SECTION_KINDS[group.type].screen
+        assert own is not None
+        return own(group, card, index, state, session, context)
+
     if group is not None:
         return _group_screen(card, group, state, session, context)
-    held = held_keys(card, state, context)
-    keys = [section.key for section in card.sections if section.key not in held]
-    sections = _drawn(card, keys, state, session, context)
-    buttons: list[Button] = []
 
-    if card.previewed():
-        buttons.append(
-            Button(
-                text("buttons.preview.label", locale),
-                "aside:preview",
-                "secondary",
-                "👁️",
-                description=text("buttons.preview.description", locale),
-            )
+    optional = optionals_of(card, context)
+    paged = _paged(card, state, context, optional)
+    optionals = session.on_optionals and bool(paged)
+    if optionals:
+        header = CardHeader(
+            text("texts.setup_frame.optionals_title", locale),
+            text("texts.setup_frame.optionals_description", locale),
         )
-    done = "confirm" if context.done_saves else "done"
-    buttons.append(Button(text(f"buttons.{done}.label", locale), "done", "success"))
-    if context.can_go_back:
-        buttons.append(back_button(locale))
-    buttons.append(cancel_button(locale))
+        sections = tuple(
+            _optional_view(index, section, state, card, session, context)
+            for index, section in enumerate(card.sections)
+            if section.key in paged
+        )
+    else:
+        header = _header(card, session, context)
+        held = held_keys(card, state, context)
+        keys = [
+            section.key
+            for section in card.sections
+            if section.key not in held and section.key not in optional
+        ]
+        sections = _drawn(card, keys, state, session, context)
     return Screen(
-        components=(Card(card.key, _header(card, session, context), sections),),
-        buttons=tuple(buttons),
+        components=(Card(card.key, header, sections),),
+        buttons=card_buttons(context, card.previewed(), back=optionals),
         flavour="components_v2",
         layout_footer=footer_of(card, locale),
     )
@@ -636,6 +939,25 @@ def open_section(
     if screen is not None and refused is not None and refused.inputs:
         screen = _typed_again(screen, refused)
     return screen, changes
+
+
+def open_entry(
+    card: CardStep, index: int, entry: str, session: FormSession, context: Context
+) -> Screen | None:
+    """The modal one entry of a section opens, a new one past the last; None when
+    the section has no such entry or no room for another."""
+    section = card.sections[index]
+    press = SECTION_KINDS[section.type].entry
+    if press is None:
+        return None
+
+    state = state_of(card, session, context)
+    screen = press(section, card, index, entry, state, context)
+    refused = session.refused_on(f"section:{index}${entry}")
+
+    if screen is not None and refused is not None and refused.inputs:
+        screen = _typed_again(screen, refused)
+    return screen
 
 
 def _typed_again(screen: Screen, refused: Refused) -> Screen:
@@ -691,8 +1013,14 @@ def apply_change(
     )
 
     if isinstance(change, Refusal):
-        return change if change.target else replace(change, target=f"section:{index}")
-    return {**change, **_derived(card, section, {**state, **change})}
+        entry = payload.get("entry") if isinstance(payload, Mapping) else None
+        target = f"section:{index}${entry}" if entry else f"section:{index}"
+        return change if change.target else replace(change, target=target)
+
+    seed = SECTION_KINDS[section.type].seed
+    changed = {**state, **change}
+    seeded = seed(section, card, changed, context.locale) if seed else {}
+    return {**change, **seeded, **_derived(card, section, {**changed, **seeded})}
 
 
 def _derived(card: CardStep, section: Section, state: Mapping[str, Any]) -> Changes:
@@ -739,10 +1067,25 @@ def apply_drafts(
     return applied
 
 
-def reset_section(card: CardStep, index: int) -> Changes:
-    """The state a section goes back to on Reset."""
+def reset_section(
+    card: CardStep,
+    index: int,
+    session: FormSession,
+    context: Context,
+    entry: str | None = None,
+) -> Changes | Refusal:
+    """The state a section goes back to on Reset, or without the `entry` it lost."""
     section = card.sections[index]
-    return SECTION_KINDS[section.type].reset(section)
+    if entry is not None:
+        return apply_change(card, index, {"removed": entry}, session, context)
+
+    kind = SECTION_KINDS[section.type]
+    reset = kind.reset(section)
+    if kind.seed is None:
+        return reset
+
+    state = {**state_of(card, session, context), **reset}
+    return {**reset, **kind.seed(section, card, state, context.locale)}
 
 
 def draft(
@@ -751,9 +1094,12 @@ def draft(
     session: FormSession,
     context: Context,
 ) -> Answer:
-    """The card draft with `changes` applied."""
+    """The card draft with `changes` applied, and a default that follows the state
+    moved where the key still holds the default it had."""
     state = state_of(card, session, context)
+    moved = _defaults_moved(card, state, changes, context.locale)
     state.update(changes)
+    state.update(moved)
     return Answer(None, state)
 
 
@@ -786,21 +1132,26 @@ def parse(
     card: CardStep = step
     state = dict(state_of(card, session, context))
     hidden = hidden_keys(card, state, context)
-    missing, alternatives = unfilled(card.required, state, hidden)
+    values = with_lists(card, state, session)
+    missing, alternatives = unfilled(required_now(card, state), values, hidden)
 
     if alternatives:
-        return Refusal(
-            "fill_one_field", plain=True, target=card.key, missing=alternatives
-        )
+        return Refusal("fill_one_field", target=card.key, missing=alternatives)
     if missing:
         labels = required_labels(card, context.locale)
+        labels.update(
+            {
+                section.adds_to(): section.label.get(context.locale)
+                for section in card.sections
+                if section.adds_to() and visible(section, state, context)
+            }
+        )
         joined = joined_labels(
             [labels.get(key, key) for key in missing], context.locale
         )
         return Refusal(
             "required_fields",
             {"fields": joined},
-            plain=True,
             target=card.key,
             missing=tuple(missing),
         )
@@ -825,7 +1176,8 @@ def preview_refusal(
     hidden = hidden_keys(card, state, context)
     if not any(unfilled(preview.required, state, hidden)):
         return None
-    return Refusal(preview.error, plain=True)
+
+    return Refusal(preview.error)
 
 
 def unfilled(
@@ -852,13 +1204,21 @@ def _value_preview(
     session: FormSession,
     context: Context,
 ) -> Lines:
-    value = state.get(section.keys.value or "")
-    return ((f"> {_formatted(value, section.value_style(), context.locale)}",), None)
+    shown = _formatted(
+        state.get(section.keys.value or ""), section.value_style(), context.locale
+    )
+    if shown.startswith("\n```"):
+        return ((shown.lstrip("\n"),), None)
+
+    return ((quoted(shown.lstrip("\n")),), None)
 
 
 @dataclass(frozen=True)
 class SectionKind:
-    """What a section type contributes: lines, press, change, reset, card controls."""
+    """What a section type contributes: lines, press, change, reset, card controls,
+    whether the picture its lines show is a person's, drawn small beside them, the
+    state it starts from, the screen of its own entries, the modal of one, and the
+    buttons it draws under its lines in place of its one Edit."""
 
     press: Press
     change: Change
@@ -866,6 +1226,11 @@ class SectionKind:
     reset: Reset = _cleared
     custom: Custom | None = None
     controls: Controls | None = None
+    portrait: bool = False
+    seed: Seed | None = None
+    screen: OwnScreen | None = None
+    entry: EntryPress | None = None
+    buttons: OwnButtons | None = None
 
 
 def _screen_title(section: Section, locale: str) -> str:
@@ -876,6 +1241,14 @@ def _screen_title(section: Section, locale: str) -> str:
     return f"{section.emoji} {title}".strip()
 
 
+def _screen_heading(section: Section, locale: str) -> str:
+    own = section.own_screen_title()
+    title = own.get(locale) if own else section.label.get(locale)
+    if section.emoji:
+        title = title.strip().removeprefix(section.emoji).strip()
+    return heading(title, section.emoji)
+
+
 def _picker_screen(
     card: CardStep,
     section: Section,
@@ -884,7 +1257,7 @@ def _picker_screen(
     buttons: Sequence[Button] = (),
 ) -> Screen:
     return Screen(
-        title=_screen_title(section, locale),
+        title=_screen_heading(section, locale),
         description=_localized(section.own_screen_description(), locale) or "",
         components=tuple(components),
         buttons=(*buttons, Button(text("buttons.back.label", locale), "picker_back")),
@@ -908,8 +1281,8 @@ def _options(
     )
 
 
-def _modal_title(section: Section, locale: str) -> str:
-    modal = section.opened_modal()
+def _modal_title(section: Section, locale: str, modal: ModalSpec | None = None) -> str:
+    modal = modal or section.opened_modal()
     title = modal.title.get(locale) if modal else section.label.get(locale)
     if not section.emoji or title.lstrip().startswith(section.emoji):
         return title
@@ -935,7 +1308,7 @@ def _title_content_preview(
     if title:
         lines.append(f"> **{templated(title, variables)}**")
     if content:
-        lines.append(f"> {templated(content, variables)}")
+        lines.append(quoted(templated(content, variables)))
     return (tuple(lines), None)
 
 
@@ -1056,7 +1429,13 @@ def _image_preview(
     context: Context,
 ) -> Lines:
     url = state.get(section.keys.image or "") if is_custom(section, state) else None
-    return ((), str(url) if url else None)
+    if url:
+        return ((), str(url))
+
+    if section.keys.mode:
+        return ((), None)
+
+    return ((f"> {empty_value(context.locale)}",), None)
 
 
 def _image_modal(
@@ -1138,7 +1517,8 @@ def _channel_picker(
     state: Mapping[str, Any],
     context: Context,
 ) -> tuple[Screen | None, Changes | None]:
-    picker = _channel_select(section, card, context.locale)
+    selected = picked_ids(state.get(section.keys.value or ""))
+    picker = _channel_select(section, card, context.locale, selected)
     return _picker_screen(card, section, context.locale, (picker,)), None
 
 
@@ -1175,7 +1555,8 @@ def _member_picker(
     state: Mapping[str, Any],
     context: Context,
 ) -> tuple[Screen | None, Changes | None]:
-    picker = _member_select(section, card, context.locale)
+    selected = picked_ids(state.get(section.keys.value or ""))
+    picker = _member_select(section, card, context.locale, selected)
     return _picker_screen(card, section, context.locale, (picker,)), None
 
 
@@ -1212,10 +1593,12 @@ def _member_preview(
     session: FormSession,
     context: Context,
 ) -> Lines:
+    lines, _ = _value_preview(section, state, card, session, context)
     member = state.get(section.keys.value or "")
     if not section.avatar or member in EMPTY:
-        return ((), None)
-    return ((), context.member_pictures.get(str(member)) or None)
+        return (lines, None)
+
+    return (lines, context.member_pictures.get(str(member)) or None)
 
 
 def _placeholder(section: Section, locale: str) -> str:
@@ -1231,16 +1614,27 @@ def _options_select(
     state: Mapping[str, Any],
     context: Context,
 ) -> tuple[Control, ...]:
-    locale = context.locale
     key = section.keys.value or ""
-    current = [str(state.get(key))] if state.get(key) not in EMPTY else []
-    select = OptionSelect(
+    return (setting_select(card, section, state.get(key), context.locale),)
+
+
+def setting_select(
+    card: CardStep, section: Section, value: Any, locale: str
+) -> OptionSelect:
+    """The select a setting picked among the section's declared options is drawn on,
+    on `value`: on its card and, under its label, on a collapsed group's screen."""
+    current = [str(value)] if value not in EMPTY else []
+    return OptionSelect(
         card.key,
         _placeholder(section, locale),
         _options(section.choices(), current, locale),
-        slot=key,
+        slot=section.keys.value or "",
     )
-    return (select,)
+
+
+def setting_heading(title: str) -> str:
+    """The label a setting reads over its select on a collapsed group's screen."""
+    return f"**{title}**"
 
 
 def _picked(
@@ -1263,7 +1657,7 @@ def _option_preview(
 ) -> Lines:
     locale = context.locale
     value = state.get(section.keys.value or "")
-    label = option_label(section.options, value, locale)
+    label = without_leading_emoji(option_label(section.options, value, locale) or "")
     return ((f"> {label or _formatted(value, section.value_style(), locale)}",), None)
 
 
@@ -1275,13 +1669,15 @@ def _value_picker(
     context: Context,
 ) -> tuple[Screen | None, Changes | None]:
     locale = context.locale
+    key = section.keys.value or ""
+    current = [str(state.get(key))] if state.get(key) not in EMPTY else []
     single = OptionSelect(
         card.key,
         _screen_title(section, locale),
-        _options(section.options, (), locale),
+        _options(section.options, current, locale),
         1,
         1,
-        slot=section.keys.value or "",
+        slot=key,
     )
     return _picker_screen(card, section, locale, (single,)), None
 
@@ -1295,14 +1691,7 @@ def _value_change(
 ) -> Changes:
     key = section.keys.value or ""
     picked = payload[0] if isinstance(payload, (list, tuple)) else payload
-    value = next(
-        (
-            option.value
-            for option in section.options
-            if str(option.value) == str(picked)
-        ),
-        picked,
-    )
+    value = option_value(section.options, picked)
     changes: dict[str, Any] = {key: value}
 
     if str(state.get(key)) != str(value):
@@ -1334,8 +1723,10 @@ def _option_buttons(
     context: Context,
 ) -> tuple[Screen | None, Changes | None]:
     locale = context.locale
-    chosen = str(state.get(section.keys.value or ""))
-    described = all(option.description for option in section.options)
+    current = str(state.get(section.keys.value or ""))
+    choose, chosen = block_labels(
+        all(option.description for option in section.options), locale
+    )
     choice = Choice(
         card.key,
         tuple(
@@ -1343,12 +1734,13 @@ def _option_buttons(
                 option.label.get(locale),
                 str(position),
                 option.style or "secondary",
-                str(option.value) == chosen,
+                str(option.value) == current,
                 option.description.get(locale) if option.description else "",
             )
             for position, option in enumerate(section.options)
         ),
-        button_label=text("buttons.choose.label", locale) if described else "",
+        button_label=choose,
+        chosen_label=chosen,
     )
     return _picker_screen(card, section, locale, (choice,)), None
 
@@ -1376,6 +1768,13 @@ def _values_preview(
     session: FormSession,
     context: Context,
 ) -> Lines:
+    shown = ", ".join(_chosen_labels(section, state, context.locale))
+    return ((f"> {shown or empty_value(context.locale)}",), None)
+
+
+def _chosen_labels(
+    section: Section, state: Mapping[str, Any], locale: str
+) -> list[str]:
     value = state.get(section.keys.value or "")
     chosen = [
         str(value)
@@ -1383,13 +1782,11 @@ def _values_preview(
             value if isinstance(value, (list, tuple)) else [value] if value else []
         )
     ]
-    labels = [
-        option.label.get(context.locale)
-        for option in section.options
+    return [
+        option.label.get(locale)
+        for option in section.choices()
         if str(option.value) in chosen
     ]
-    shown = ", ".join(labels) if labels else empty_value(context.locale)
-    return ((f"> {shown}",), None)
 
 
 def _values_picker(
@@ -1514,16 +1911,8 @@ def _fields_preview(
 ) -> Lines:
     if len(section.modal.inputs) <= 1:
         return _value_preview(section, state, card, session, context)
-    lines = [
-        f"> **{field.label.get(context.locale)}:** {state.get(field.key)}"
-        for field in section.modal.inputs
-        if field.key
-        and field.key != section.keys.value
-        and state.get(field.key) not in EMPTY
-    ]
-    value = state.get(section.keys.value or "")
-    lines.append(_formatted(value, section.value_style(), context.locale).strip())
-    return (tuple(lines), None)
+
+    return (typed_lines(section, state, context.locale), None)
 
 
 def _fields_modal(
@@ -1547,6 +1936,7 @@ def _fields_modal(
             position += 1
         default = str(saved) if saved not in EMPTY else None
         placeholder = field.placeholder.get(locale) if field.placeholder else None
+        described = field.description.get(locale) if field.description else ""
         inputs.append(
             Input(
                 field.label.get(locale),
@@ -1556,11 +1946,10 @@ def _fields_modal(
                 field.required,
                 field.max_length,
                 field.multiline,
+                described,
             )
         )
-    components: tuple[TextInputs | SelectInput | FileInput, ...] = (
-        TextInputs(card.key, tuple(inputs), slot=section.key),
-    )
+    components: tuple[TextInputs | SelectInput | FileInput, ...] = ()
     chosen = section.modal.select
 
     if chosen is not None:
@@ -1587,6 +1976,7 @@ def _fields_modal(
                 slot=section.key,
             ),
         )
+    components += (TextInputs(card.key, tuple(inputs), slot=section.key),)
     upload = section.modal.upload
 
     if upload is not None:
@@ -1655,7 +2045,9 @@ def _fields_change(
             ),
         )
         if error:
-            return Refusal(error, check.facts, inputs=retyped)
+            typed_value = str(changes.get(key) or "")
+            return Refusal(error, {**check.facts, "typed": typed_value}, inputs=retyped)
+
     image = _modal_image(section, payload)
 
     if isinstance(image, Refusal):
@@ -1747,8 +2139,7 @@ def _selects_preview(
     if len(section.selects) == 1:
         return ((f"> {shown[section.selects[0].key]}",), None)
     lines = tuple(
-        f"> {select.emoji or section.emoji} **{select.label.get(locale)}:** "
-        f"{shown[select.key]}"
+        f"> **{select.label.get(locale)}:** {shown[select.key]}"
         for select in section.selects
     )
     return (lines, None)
@@ -1778,7 +2169,7 @@ def _selects_controls(
             select,
             state.get(select.key),
             context.locale,
-            required=select.key in card.required.all,
+            required=select.key in required_now(card, state).all,
         )
         for select in section.selects
     )
@@ -1833,8 +2224,8 @@ def _gallery(
     context: Context,
 ) -> tuple[Screen | None, Changes | None]:
     gallery = design_gallery(card.key, section.options, context)
-    back = Button(text("buttons.back.label", context.locale), "picker_back")
-    return Screen(components=(gallery,), buttons=(back,), flavour="components_v2"), None
+    screen = _picker_screen(card, section, context.locale, (gallery,))
+    return replace(screen, description=screen.description or gallery.header), None
 
 
 def _design_change(
@@ -1847,6 +2238,532 @@ def _design_change(
     design = str(payload[0] if isinstance(payload, (list, tuple)) else payload)
     known = {candidate.value for candidate in section.options}
     return {section.keys.value or "": design} if design in known else {}
+
+
+def _written(value: Any) -> list[str]:
+    return [part for part in _parts(value) if part.strip()]
+
+
+def _default_messages(section: MessagesSection, locale: str) -> list[str]:
+    return _written(text(section.default, locale))
+
+
+def _messages_seed(
+    section: MessagesSection, card: CardStep, state: Mapping[str, Any], locale: str
+) -> Changes:
+    value, mode = section.keys.value or "", section.keys.mode or ""
+    written = _written(state.get(value))
+    seeded: dict[str, Any] = {}
+    if state.get(mode) not in section.modes():
+        seeded[mode] = "custom" if written else "default"
+    if state.get(mode) == "none":
+        return seeded
+
+    if not written:
+        seeded[value] = _default_messages(section, locale)
+    for _name, part in section.parts():
+        if state.get(part.key) in EMPTY:
+            seeded[part.key] = text(part.default, locale)
+    return seeded
+
+
+def _messages_custom(section: MessagesSection, state: Mapping[str, Any]) -> bool:
+    return state.get(section.keys.mode or "") == "custom"
+
+
+def _messages_mode(section: MessagesSection, state: Mapping[str, Any]) -> str:
+    mode = state.get(section.keys.mode or "")
+    return str(mode) if mode in section.modes() else "default"
+
+
+def _shown_messages(
+    section: MessagesSection, state: Mapping[str, Any], locale: str
+) -> dict[str, Any]:
+    if _messages_mode(section, state) != "default":
+        return dict(state)
+
+    shown = dict(state)
+    shown[section.keys.value or ""] = _default_messages(section, locale)
+    for _name, part in section.parts():
+        shown[part.key] = text(part.default, locale)
+    return shown
+
+
+def _messages_preview(
+    section: MessagesSection,
+    state: Mapping[str, Any],
+    card: CardStep,
+    session: FormSession,
+    context: Context,
+) -> Lines:
+    locale = context.locale
+    mode = _messages_mode(section, state)
+    if mode == "none":
+        return ((), None)
+
+    shown = _shown_messages(section, state, locale)
+    messages = _written(shown.get(section.keys.value or ""))
+    if section.one_entry():
+        return ((quoted(messages[0] if messages else empty_value(locale)),), None)
+
+    block = _formatted(messages, section.value_style(), locale).strip()
+    lines = [block if block.startswith(("```", "> ")) else quoted(block)]
+    for name, part in section.parts():
+        written = shown.get(part.key)
+        if written in EMPTY:
+            continue
+        line = f"> **{part.label.get(locale)}:** {written}"
+        lines.insert(0 if name == "title" else len(lines), line)
+    return (tuple(lines), None)
+
+
+def _mode_select(
+    section: MessagesSection,
+    card: CardStep,
+    state: Mapping[str, Any],
+    context: Context,
+) -> tuple[Control, ...]:
+    locale = context.locale
+    current = _messages_mode(section, state)
+    options = tuple(
+        ChoiceOption(
+            text(f"texts.badges.{mode}", locale), mode, selected=mode == current
+        )
+        for mode in section.modes()
+    )
+    placeholder = section.label.get(locale)
+    return (OptionSelect(card.key, placeholder, options, slot=section.keys.mode),)
+
+
+def _messages_change(
+    section: MessagesSection,
+    payload: Any,
+    state: Mapping[str, Any],
+    session: FormSession,
+    context: Context,
+) -> Changes:
+    value, mode = section.keys.value or "", section.keys.mode or ""
+    sent = payload if isinstance(payload, Mapping) else {}
+    written = _written(state.get(value))
+
+    if mode in sent:
+        picked = sent[mode]
+        chosen = str(picked[0] if isinstance(picked, (list, tuple)) else picked)
+        if chosen not in section.modes() or chosen == state.get(mode):
+            return {}
+
+        cleared = {part.key: None for _name, part in section.parts()}
+        return {mode: chosen, value: None, **cleared}
+
+    removed = str(sent.get("removed") or "")
+    if removed:
+        position = int(removed) if removed.isdigit() else len(written)
+        if len(written) <= 1 or position >= len(written):
+            return {}
+
+        return {value: written[:position] + written[position + 1 :]}
+
+    return _message_typed(section, sent, written)
+
+
+def _message_typed(
+    section: MessagesSection, sent: Mapping[str, Any], written: list[str]
+) -> Changes:
+    typed = list(sent.get("inputs") or [""])
+    entry = str(sent.get("entry") or ("0" if section.one_entry() else ""))
+    parts = dict(section.parts())
+    field = parts.get(entry) or section.modal.input
+    declared = field.normalize
+    normalize = normalizer(declared.name if declared else None)
+    message = str(typed[0])
+    message = (normalize.apply(message) if normalize else message).strip()
+    custom = {section.keys.mode or "": "custom"}
+
+    if entry in parts:
+        return {parts[entry].key: message or None, **custom}
+
+    if not message or not entry.isdigit() or int(entry) > len(written):
+        return {}
+
+    position = int(entry)
+    if position == len(written) and len(written) >= section.max:
+        return {}
+
+    messages = [*written[:position], message, *written[position + 1 :]]
+    return {section.keys.value or "": messages, **custom}
+
+
+def _messages_press(
+    section: MessagesSection,
+    card: CardStep,
+    index: int,
+    state: Mapping[str, Any],
+    context: Context,
+) -> tuple[Screen | None, Changes | None]:
+    if not section.one_entry():
+        return None, {}
+
+    return _message_modal(section, card, index, "0", state, context), None
+
+
+def _messages_reset(section: MessagesSection) -> Changes:
+    cleared = {part.key: None for _name, part in section.parts()}
+    return {
+        section.keys.mode or "": "default",
+        section.keys.value or "": None,
+        **cleared,
+    }
+
+
+def _part_block(
+    section: MessagesSection,
+    index: int,
+    name: str,
+    state: Mapping[str, Any],
+    locale: str,
+) -> PanelGroup:
+    part = dict(section.parts())[name]
+    written = state.get(part.key)
+    shown = (
+        quoted(str(written)) if written not in EMPTY else quoted(empty_value(locale))
+    )
+    edit = text("buttons.edit.label", locale)
+    action = Button(edit, f"section:{index}${name}", emoji="✏️")
+    named = part.label.get(locale)
+    return PanelGroup(None, named, (f"**{named}**", shown), actions=(action,))
+
+
+def _message_blocks(
+    section: MessagesSection, index: int, written: list[str], locale: str, apart: bool
+) -> list[PanelGroup]:
+    blocks = []
+    for number, message in enumerate(written):
+        edit = text("buttons.edit.label", locale)
+        actions = [Button(edit, f"section:{index}${number}", emoji="✏️")]
+        if len(written) > 1:
+            remove = text("buttons.remove.label", locale)
+            actions.append(Button(remove, f"reset:{index}${number}", "danger", "🗑️"))
+        line = f"**{number + 1}.** {message}"
+        first = apart and number == 0
+        blocks.append(
+            PanelGroup(None, "", (line,), actions=tuple(actions), apart=first)
+        )
+    return blocks
+
+
+def _messages_screen(
+    section: MessagesSection,
+    card: CardStep,
+    index: int,
+    state: Mapping[str, Any],
+    session: FormSession,
+    context: Context,
+) -> Screen:
+    locale = context.locale
+    written = _written(state.get(section.keys.value or ""))
+    described = section.own_screen_description()
+    intro = described.get(locale) if described else ""
+    lines = [f"## {_screen_heading(section, locale)}"]
+    lines += [apply_tokens(intro, session, context, state).rstrip()] if intro else []
+    add = Button(
+        text("buttons.add.label", locale),
+        f"section:{index}${len(written)}",
+        emoji=Emojis.ADD_EMOJI,
+        disabled=len(written) >= section.max,
+    )
+    parts = dict(section.parts())
+
+    def adder(shown: tuple[str, ...]) -> PanelGroup:
+        part = PanelPart(
+            section.key,
+            shown,
+            add.label,
+            add.action,
+            Emojis.ADD_EMOJI,
+            disabled=add.disabled,
+        )
+        return PanelGroup(None, "", (), (part,))
+
+    if not parts:
+        blocks = [adder(tuple(lines))]
+    else:
+        heading = (f"**{_messages_name(section, card).get(locale)}**",)
+        blocks = [PanelGroup(None, "", tuple(lines))]
+        blocks += [_part_block(section, index, "title", state, locale)] * (
+            "title" in parts
+        )
+        blocks.append(adder(heading))
+    blocks += _message_blocks(section, index, written, locale, not parts)
+    if "footer" in parts:
+        blocks.append(_part_block(section, index, "footer", state, locale))
+    return group_screen_of("", "", blocks, locale, footer_of(card, locale))
+
+
+def _messages_name(section: MessagesSection, card: CardStep) -> Text:
+    field = next(
+        (field for field in card.fields if field.key == section.keys.value), None
+    )
+    return card.label_of(field) if field is not None else section.label
+
+
+def _message_modal(
+    section: MessagesSection,
+    card: CardStep,
+    index: int,
+    entry: str,
+    state: Mapping[str, Any],
+    context: Context,
+) -> Screen | None:
+    locale = context.locale
+    written = _written(state.get(section.keys.value or ""))
+    parts = dict(section.parts())
+    modal: ModalSpec = section.modal
+    if entry in parts:
+        field: TextField = parts[entry]
+        modal = parts[entry].modal
+        saved = state.get(parts[entry].key)
+        saved = str(saved) if saved not in EMPTY else None
+    elif entry.isdigit() and int(entry) <= len(written) and int(entry) < section.max:
+        field = section.modal.input
+        saved = written[int(entry)] if int(entry) < len(written) else None
+    else:
+        return None
+
+    hint = field.placeholder.get(locale) if field.placeholder else None
+    typed = Input(
+        field.label.get(locale),
+        None,
+        hint or saved,
+        saved,
+        field.required,
+        field.max_length,
+        field.multiline,
+        field.description.get(locale) if field.description else "",
+    )
+    return Screen(
+        modal_title=_modal_title(section, locale, modal),
+        components=(TextInputs(card.key, (typed,), slot=section.key),),
+        flavour="modal",
+    )
+
+
+def _own_blank(section: ValueTextsSection, place: int) -> str:
+    blanks = section.blanks()
+    return blanks[place] if place < len(blanks) else ""
+
+
+def _modal_pages(values: Sequence[str]) -> list[list[str]]:
+    size = DiscordLimits.MODAL_INPUTS
+    return [list(values[start : start + size]) for start in range(0, len(values), size)]
+
+
+def _texts_preview(
+    section: ValueTextsSection,
+    state: Mapping[str, Any],
+    card: CardStep,
+    session: FormSession,
+    context: Context,
+) -> Lines:
+    lines = worn_lines(section, card, state, context.locale)
+    if not lines:
+        return ((quoted(empty_value(context.locale)),), None)
+
+    return (tuple(quoted(line) for line in lines), None)
+
+
+def _texts_buttons(
+    section: ValueTextsSection,
+    card: CardStep,
+    index: int,
+    state: Mapping[str, Any],
+    context: Context,
+) -> tuple[Button, ...]:
+    locale = context.locale
+    pressed = section.pressed_label()
+    label = pressed.get(locale) if pressed else text("buttons.edit.label", locale)
+    values = texted_values(section, state)
+    pages = _modal_pages(values)
+    if len(pages) <= 1:
+        return (Button(label, f"section:{index}", disabled=not values),)
+
+    size = DiscordLimits.MODAL_INPUTS
+    places = text("texts.setup_frame.value_places", locale)
+    buttons = []
+    for page, chunk in enumerate(pages):
+        first, last = page * size + 1, page * size + len(chunk)
+        named = filled(places, {"first": first, "last": last})
+        action = f"section:{index}${page}" if page else f"section:{index}"
+        buttons.append(Button(f"{label} {named}", action))
+    return tuple(buttons)
+
+
+def _texts_press(
+    section: ValueTextsSection,
+    card: CardStep,
+    index: int,
+    state: Mapping[str, Any],
+    context: Context,
+) -> tuple[Screen | None, Changes | None]:
+    screen = _texts_modal(section, card, index, "0", state, context)
+    return (screen, None) if screen is not None else (None, {})
+
+
+def _texts_modal(
+    section: ValueTextsSection,
+    card: CardStep,
+    _index: int,
+    entry: str,
+    state: Mapping[str, Any],
+    context: Context,
+) -> Screen | None:
+    values = texted_values(section, state)
+    pages = _modal_pages(values)
+    page = int(entry) if entry.isdigit() else len(pages)
+    if page >= len(pages):
+        return None
+
+    locale = context.locale
+    field = section.modal.input
+    worn = worn_texts(section, values, chosen_texts(section, state))
+    style = texts_style(card, section.texts_for())
+    note = _texts_note(section, context)
+    room = len(pages[page]) < DiscordLimits.MODAL_INPUTS
+    described = field.description.get(locale) if field.description else ""
+    hint = field.placeholder.get(locale) if field.placeholder else None
+    inputs = []
+    for position, value in enumerate(pages[page]):
+        shown = plain_emoji(worn[value], context.server_emojis)
+        named = filled(
+            field.label.get(locale), {"picked": _plain(value, style, context)}
+        )
+        inputs.append(
+            Input(
+                _fitted(f"{shown} {named}".strip(), DiscordLimits.MODAL_INPUT_LABEL),
+                None,
+                hint,
+                shown or None,
+                field.required,
+                field.max_length,
+                field.multiline,
+                note if note and not room and position == 0 else described,
+            )
+        )
+    return Screen(
+        modal_title=_modal_title(section, locale),
+        description=note if room else "",
+        components=(TextInputs(card.key, tuple(inputs), slot=section.key),),
+        flavour="modal",
+    )
+
+
+def _texts_note(section: ValueTextsSection, context: Context) -> str:
+    note = section.modal.note
+    usable = [emoji for emoji in context.server_emojis if emoji.usable]
+    known = (
+        {"server_emoji": f":{min(usable, key=lambda emoji: len(emoji.name)).name}:"}
+        if usable
+        else {}
+    )
+    written = note.get(context.locale) if note else ""
+    if not written or any(name not in known for name in fact_names(written)):
+        return ""
+
+    return filled(written, known)
+
+
+def _plain(value: str, style: str | None, context: Context) -> str:
+    name = context.names.get(value, value)
+    if style == "role":
+        return f"@{name}"
+    if style == "channel":
+        return f"#{name}"
+    return name
+
+
+def _fitted(label: str, limit: int) -> str:
+    if len(label.encode("utf-16-le")) // 2 <= limit:
+        return label
+
+    cut = label
+    while len(f"{cut}…".encode("utf-16-le")) // 2 > limit:
+        cut = cut[:-1]
+    return f"{cut.rstrip()}…"
+
+
+def _texts_change(
+    section: ValueTextsSection,
+    payload: Any,
+    state: Mapping[str, Any],
+    _session: FormSession,
+    context: Context,
+) -> Changes | Refusal:
+    values = texted_values(section, state)
+    sent = payload if isinstance(payload, Mapping) else {}
+    entry = str(sent.get("entry") or "0")
+    pages = _modal_pages(values)
+    page = int(entry) if entry.isdigit() and int(entry) < len(pages) else 0
+    typed = tuple(str(value or "") for value in sent.get("inputs") or ())
+    chosen = {
+        value: worn
+        for value, worn in chosen_texts(section, state).items()
+        if value in values
+    }
+    style = texts_style(_card_of(section, context), section.texts_for())
+    names = {value: format_value(value, style, context.locale) for value in values}
+    field = section.modal.input
+    normalize = normalizer(field.normalize.name if field.normalize else None)
+    declared = section.modal.validation
+    check = validator(declared.name) if declared else None
+    checked = ValidationContext(
+        answers=state,
+        params=declared.params if declared else {},
+        server_emojis=context.server_emojis,
+    )
+
+    for position, value in enumerate(pages[page] if pages else []):
+        raw = typed[position].strip() if position < len(typed) else ""
+        written = normalize.apply(raw) if normalize and raw else raw
+        error = check.check(written, checked) if check and written else None
+        if error:
+            facts = {"typed": written, "picked": names[value]}
+            return Refusal(error, facts, inputs=typed, warning=True)
+
+        kept = str(check.kept(written, checked)) if check and written else written
+        blank = _own_blank(section, values.index(value))
+        if not kept or (blank and emoji_key(kept) == emoji_key(blank)):
+            chosen.pop(value, None)
+        else:
+            chosen[value] = kept
+
+    twice = _worn_twice(section, values, chosen)
+    if twice is not None and section.unique is not None:
+        shown = plain_emoji(chosen[twice], context.server_emojis)
+        facts = {"typed": shown, "picked": names[twice]}
+        return Refusal(section.unique.error, facts, inputs=typed, warning=True)
+
+    return {section.keys.value or "": chosen or None}
+
+
+def _card_of(section: ValueTextsSection, context: Context) -> CardStep | None:
+    cards = [step for step in context.steps if isinstance(step, CardStep)]
+    return next((card for card in cards if section in card.sections), None)
+
+
+def _worn_twice(
+    section: ValueTextsSection, values: Sequence[str], chosen: Mapping[str, str]
+) -> str | None:
+    rule = section.unique.normalize if section.unique else None
+    compare = normalizer(rule.name if rule else None)
+    seen: dict[str, str] = {}
+    for place, value in enumerate(values):
+        worn = chosen.get(value) or _own_blank(section, place)
+        if not worn:
+            continue
+        key = compare.apply(worn) if compare else worn
+        if key in seen:
+            return value if value in chosen else seen[key]
+        seen[key] = value
+    return None
 
 
 SECTION_KINDS: dict[str, SectionKind] = {
@@ -1862,7 +2779,11 @@ SECTION_KINDS: dict[str, SectionKind] = {
     ),
     "channel_select": SectionKind(_channel_picker, _picked, controls=_channel_controls),
     "user_select": SectionKind(
-        _member_picker, _picked, _member_preview, controls=_member_controls
+        _member_picker,
+        _picked,
+        _member_preview,
+        controls=_member_controls,
+        portrait=True,
     ),
     "value_select": SectionKind(
         _value_picker, _value_change, _option_preview, controls=_options_select
@@ -1888,5 +2809,23 @@ SECTION_KINDS: dict[str, SectionKind] = {
     "group": SectionKind(_opened_by_the_form, _unchanged, _group_preview),
     "design_select": SectionKind(
         _gallery, _design_change, _design_preview, controls=_options_select
+    ),
+    "messages": SectionKind(
+        _messages_press,
+        _messages_change,
+        _messages_preview,
+        _messages_reset,
+        _messages_custom,
+        controls=_mode_select,
+        seed=_messages_seed,
+        screen=_messages_screen,
+        entry=_message_modal,
+    ),
+    "value_texts": SectionKind(
+        _texts_press,
+        _texts_change,
+        _texts_preview,
+        entry=_texts_modal,
+        buttons=_texts_buttons,
     ),
 }

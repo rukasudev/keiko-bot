@@ -1,4 +1,6 @@
+import asyncio
 from datetime import datetime
+from typing import Optional
 
 import discord
 from discord.ext import commands, tasks
@@ -11,10 +13,12 @@ from app.data import data
 from app.core import analytics, analytics_reports, dispatch, members, trace
 from app.core.cogs import features_on
 from app.core.commands import (
+    BotReady,
     GuildJoined,
     MemberJoined,
     MessageEdited,
     MessageSent,
+    ReactionChanged,
     commands as declared_commands,
 )
 from app.core.servers import (
@@ -37,6 +41,8 @@ from app.types.cogs import Cog
 class Events(Cog, name="events"):
     def __init__(self, bot: DiscordBot) -> None:
         self.bot = bot
+        self.pictures: Optional[asyncio.Future[None]] = None
+        self.started = False
         super().__init__()
 
     async def cog_load(self) -> None:
@@ -79,6 +85,7 @@ class Events(Cog, name="events"):
             self.bot.add_view(view)
 
         self.bot.ready_time = datetime.now()
+        self.keep_setup_pictures()
 
         ready_message = (
             f"\n---------------------------------------------------\n"
@@ -99,6 +106,26 @@ class Events(Cog, name="events"):
 
         async with trace.listener("on_ready", None) as ready:
             await ready.run("record", self._record_offline_joins())
+        await self.commands_ready()
+
+    async def commands_ready(self) -> None:
+        """Run, once per process, what each command does once Keiko is ready."""
+        if self.started:
+            return
+
+        self.started = True
+        async with trace.listener("on_ready", None) as ready:
+            await dispatch.bot_ready(ready, BotReady(tuple(self.bot.guilds)))
+
+    def keep_setup_pictures(self) -> None:
+        """Upload, once per process and in the background, the pictures the setup
+        screens draw by link."""
+        from app.forms.discord.callbacks import keep_setup_pictures
+
+        if self.pictures is None:
+            self.pictures = asyncio.ensure_future(
+                trace.run_traced(keep_setup_pictures(), "setup pictures", quiet=True)
+            )
 
     async def _record_offline_joins(self) -> None:
         guilds = {str(guild.id): guild for guild in self.bot.guilds}
@@ -152,6 +179,39 @@ class Events(Cog, name="events"):
             await dispatch.message_edited(
                 checked,
                 MessageEdited(guild_id, str(payload.channel_id), payload, self.bot),
+            )
+
+    @commands.Cog.listener()
+    async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent):
+        await self._reacted("on_raw_reaction_add", payload, True)
+
+    @commands.Cog.listener()
+    async def on_raw_reaction_remove(self, payload: discord.RawReactionActionEvent):
+        await self._reacted("on_raw_reaction_remove", payload, False)
+
+    async def _reacted(
+        self, flow: str, payload: discord.RawReactionActionEvent, added: bool
+    ) -> None:
+        guild = self.bot.get_guild(payload.guild_id) if payload.guild_id else None
+        keiko = self.bot.user
+        if guild is None or keiko is None or payload.user_id == keiko.id:
+            return
+
+        async with trace.listener(
+            flow, payload.guild_id, user_id=payload.user_id, channel_id=payload.channel_id
+        ) as checked:
+            await dispatch.reaction_changed(
+                checked,
+                ReactionChanged(
+                    str(payload.guild_id),
+                    str(payload.channel_id),
+                    str(payload.message_id),
+                    str(payload.user_id),
+                    str(payload.emoji),
+                    added,
+                    guild,
+                    payload.member,
+                ),
             )
 
     @commands.Cog.listener()

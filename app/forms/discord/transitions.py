@@ -10,38 +10,34 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 
 import discord
 
 from app import logger
-from app.constants import DiscordLimits, Style
+from app.constants import DiscordLimits
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
+from app.core import images, metrics
 from app.core.commands import GLOBAL
 from app.core.facts import facts
-from app.core.utils import (
-    discord_time,
-    get_command_display_name,
-    parse_command_event_description,
-)
+from app.core.manager import change_label
+from app.core.utils import discord_time, get_command_display_name
 from app.forms.discord import views
+from app.forms.features.feature import JobDone
 from app.forms.form.components import Screen
-from app.forms.form.copy import error_message, text
+from app.forms.form.copy import block_texts, error_message, text
 from app.forms.form.effects import (
     Ack,
     Announce,
     Commit,
-    Confirm,
-    Dismiss,
     Effect,
     Finalize,
     Notice,
     OpenChild,
     OpenModal,
-    OpenPanel,
     Render,
     ResumeChild,
     ResumeParent,
@@ -53,13 +49,17 @@ from app.forms.form.effects import (
 from app.forms.form.form_state import FormSession
 from app.ui.embed import (
     base_embed,
+    is_field_refusal,
+    message_card,
     response_embed,
+    response_error_card,
     response_error_embed,
     standard_footer,
-    with_footer,
 )
 
 EDITS = ("edit", "edit_item")
+HANDED_BACK = ("enabled", "disabled")
+DRAWS = (Render, OpenModal, Ack, Finalize, ShowError, Warn, Notice, Announce)
 
 
 @dataclass(frozen=True)
@@ -89,6 +89,7 @@ class Answering:
             if self.interaction.response.is_done():
                 return False
             await answer()
+            metrics.record_first_answer(self.interaction)
             return True
 
     def start_clock(self) -> None:
@@ -132,6 +133,35 @@ class Answering:
         return ("deferred", None) if deferred else ("in_time", None)
 
 
+@dataclass(frozen=True)
+class Closing:
+    """The card a session closed on, its button under it, drawn again as the work
+    its save asked for ends: what each job did at the end of its sentence, and the
+    line of each one that failed above its footer."""
+
+    title: str
+    description: str
+    footer: str
+    opener: Any = None
+    done: Callable[[str], str] | None = None
+
+    def view(
+        self, clauses: Sequence[str] = (), notes: Sequence[str] = ()
+    ) -> discord.ui.LayoutView:
+        """The card, its sentence ending with `clauses`, `notes` above its footer,
+        and its button."""
+        view = discord.ui.LayoutView(timeout=None)
+        described = (
+            self.done(" ".join(clauses))
+            if clauses and self.done is not None
+            else self.description
+        )
+        view.add_item(message_card(self.title, described, self.footer, notes=notes))
+        if self.opener is not None:
+            view.add_item(discord.ui.ActionRow(self.opener))
+        return view
+
+
 @dataclass
 class Surface:
     """The message a session draws on, and how it was sent."""
@@ -141,10 +171,14 @@ class Surface:
     is_layout: bool = False
     view: Any = None
     embed: discord.Embed | None = None
-    confirmation_id: int | None = None
     replace_next: bool = False
     webhook: discord.Webhook | None = None
     touched_at: float | None = None
+    files: tuple[images.Asset, ...] = ()
+    closing: Closing | None = None
+    closing_id: int | None = None
+    clauses: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()
 
 
 @dataclass
@@ -171,7 +205,8 @@ CommitRunner = Callable[
     [discord.Interaction, str, Mapping[str, Any], FormSession], Awaitable[None]
 ]
 Continue = Callable[[discord.Interaction, FormSession, Any], Awaitable[None]]
-Ending = Callable[[], Awaitable[discord.ui.LayoutView]]
+Ending = Callable[[str], Awaitable[discord.ui.LayoutView]]
+Back = Callable[[], Awaitable[discord.ui.LayoutView]]
 
 
 @dataclass
@@ -189,7 +224,7 @@ class Executor:
     continue_with: Continue
     answering: Answering
     ending: Ending | None = None
-    back: Ending | None = None
+    back: Back | None = None
     outcomes: list[Outcome] = field(default_factory=list)
 
     async def run(self, effects: tuple[Effect, ...]) -> None:
@@ -197,11 +232,6 @@ class Executor:
         self.surface.webhook = self.interaction.followup
         self.surface.touched_at = time.monotonic()
         ordered = sorted(effects, key=lambda effect: not isinstance(effect, OpenModal))
-        if self.ending is not None and any(
-            isinstance(effect, OpenPanel) for effect in ordered
-        ):
-            ordered = [effect for effect in ordered if not isinstance(effect, Finalize)]
-
         for effect in ordered:
             name = type(effect).__name__
             started = time.monotonic()
@@ -219,16 +249,16 @@ class Executor:
                 raise
 
     async def _execute(self, effect: Effect) -> None:
-        if isinstance(effect, OpenPanel) and self.ending is not None:
-            await self.hand_back(await self.ending())
-        elif isinstance(effect, ReturnToOpener):
-            await self.return_to_opener()
-        elif isinstance(effect, (OpenChild, OpenPanel, ResumeParent, ResumeChild)):
+        if isinstance(effect, ReturnToOpener):
+            await _bounded(self.return_to_opener())
+        elif isinstance(effect, (OpenChild, ResumeParent, ResumeChild)):
             await self.continue_with(self.interaction, self.session, effect)
         elif isinstance(effect, Commit):
             if effect.kind in EDITS and not effect.quiet:
-                await self.answering.first(
-                    lambda: self.response.defer(thinking=True, ephemeral=True)
+                await _bounded(
+                    self.answering.first(
+                        lambda: self.response.defer(thinking=True, ephemeral=True)
+                    )
                 )
             await self.commit(
                 self.interaction, effect.kind, effect.payload, self.session
@@ -236,17 +266,13 @@ class Executor:
         elif isinstance(effect, RunAside):
             await self.aside(self.interaction, effect.name, self.session, effect.target)
         else:
-            await self._draw(effect)
+            await _bounded(self._draw(effect))
 
     async def _draw(self, effect: Effect) -> None:
         if isinstance(effect, Render):
             await self.render(effect.screen)
         elif isinstance(effect, OpenModal):
             await self.open_modal(effect)
-        elif isinstance(effect, Confirm):
-            await self.confirm(effect.screen)
-        elif isinstance(effect, Dismiss):
-            await self.dismiss()
         elif isinstance(effect, Finalize):
             await self.finalize(effect.kind)
         elif isinstance(effect, Ack):
@@ -286,13 +312,19 @@ class Executor:
         return message is not None and message.id == self.surface.message_id
 
     async def _send(self, **payload: Any) -> Any:
-        if await self.answering.first(
-            lambda: self.response.send_message(ephemeral=True, **payload)
-        ):
-            return await self.interaction.original_response()
+        answered: list[Any] = []
+
+        async def send() -> None:
+            answered.append(await self.response.send_message(ephemeral=True, **payload))
+
+        if await self.answering.first(send):
+            sent = getattr(answered[0], "resource", None)
+            return (
+                sent if sent is not None else await self.interaction.original_response()
+            )
 
         delete_after = payload.pop("delete_after", None)
-        message = await self.followup.send(ephemeral=True, **payload)
+        message = await self.followup.send(ephemeral=True, wait=True, **payload)
         if delete_after is not None:
             await message.delete(delay=delete_after)
         return message
@@ -321,7 +353,7 @@ class Executor:
         """Send the new screen, then remove the one it replaces."""
         old = self.surface.message_id
         await self.ack()
-        message = await self.followup.send(ephemeral=True, **payload)
+        message = await self.followup.send(ephemeral=True, wait=True, **payload)
         self._own(message)
         await self._delete(old)
 
@@ -329,36 +361,53 @@ class Executor:
         self.surface.message = message
         self.surface.message_id = message.id
 
-    def _payload(self, screen: Screen) -> dict[str, Any]:
+    def _payload(
+        self, screen: Screen, links: Mapping[str, str] | None = None
+    ) -> dict[str, Any]:
         if screen.is_layout:
-            return {"view": views.layout_of(screen, self._ids(), self.dispatcher)}
+            view = views.layout_of(screen, self._ids(), self.dispatcher, links)
+            return {"view": view}
+
         return {
             "embed": views.embed_of(screen),
             "view": views.view_of(screen, self._ids(), self.dispatcher),
         }
 
     async def render(self, screen: Screen) -> None:
-        """First send, then edit in place, and replace when the flavour changes."""
-        payload = self._payload(screen)
+        """First send, then edit in place, and replace when the flavour changes; the
+        frame's pictures are drawn from the links Keiko keeps uploaded, a picture it
+        keeps none for is a file of the message, uploaded by a new message and by an
+        edit only when the message does not carry it already, an empty list dropping
+        the ones the last screen sent."""
+        links = _links(screen)
+        payload = self._payload(screen, links)
+        files = views.attached_files(screen, links) if screen.is_layout else ()
+        uploads = [attached.file() for attached in files]
         if self.surface.message_id is None:
-            self._own(await self._send(**payload))
+            self._own(await self._send(**payload, **_sent(uploads)))
         elif screen.is_layout != self.surface.is_layout or self.surface.replace_next:
-            await self._replace(**payload)
+            await self._replace(**payload, **_sent(uploads))
         else:
+            if files != self.surface.files:
+                payload["attachments"] = uploads
             await self._edit(**payload)
 
         self.surface.view, self.surface.embed = payload["view"], payload.get("embed")
         self.surface.is_layout = screen.is_layout
+        self.surface.files = files
         self.surface.replace_next = False
 
     async def hand_back(self, view: discord.ui.LayoutView) -> None:
-        """Give the message back to whoever opened the session, drawn with `view`."""
+        """Give the message back to whoever opened the session, drawn with `view`,
+        without the files the setup's screens sent."""
         if self.surface.is_layout and self.surface.message_id is not None:
-            await self._edit(view=view)
+            dropped: dict[str, Any] = {"attachments": []} if self.surface.files else {}
+            await self._edit(view=view, **dropped)
         else:
             await self._replace(view=view)
         self.surface.view, self.surface.embed = None, None
         self.surface.is_layout = True
+        self.surface.files = ()
 
     async def return_to_opener(self) -> None:
         """Draw what the opener's `back` returns on the session's message."""
@@ -376,12 +425,20 @@ class Executor:
             )
 
     async def show_error(self, effect: ShowError) -> None:
-        """An ephemeral error, as an embed or a plain sentence."""
+        """An ephemeral error: a warning card, the plain line of an error block that
+        declares a field refusal, or a red embed."""
         payload: dict[str, Any]
-        if effect.plain:
+        told = facts(GLOBAL, **effect.args)
+        if effect.warning:
+            card = response_error_card(
+                effect.key, self.locale, facts=told, warning=True
+            )
+            view = discord.ui.LayoutView(timeout=None)
+            view.add_item(card)
+            payload = {"view": view}
+        elif is_field_refusal(effect.key):
             payload = {"content": error_message(effect.key, effect.args, self.locale)}
         else:
-            told = facts(GLOBAL, **effect.args)
             payload = {
                 "embed": response_error_embed(effect.key, self.locale, facts=told)
             }
@@ -412,65 +469,47 @@ class Executor:
                 command_name=get_command_display_name(
                     interaction.client, self.key, interaction.locale
                 ),
+                feature=change_label(self.key, self.locale),
                 date=discord_time(interaction.created_at),
                 user=interaction.user.mention,
             ),
         )
         await self._send(embed=embed, delete_after=view_constants.ACTION_NOTICE_SECONDS)
 
-    async def confirm(self, screen: Screen) -> None:
-        """The keep-or-discard question, on a message of its own."""
-        await self.ack()
-        view = views.view_of(screen, self._ids(), self.dispatcher)
-        message = await self.followup.send(
-            embed=views.embed_of(screen), view=view, ephemeral=True
-        )
-        self.surface.confirmation_id = message.id
-
-    async def dismiss(self) -> None:
-        """Remove the confirmation the interaction came from."""
-        await self.ack()
-        await self.interaction.delete_original_response()
-        self.surface.confirmation_id = None
-
     async def _strip_controls(self) -> None:
         if self.surface.is_layout and self.surface.view is not None:
-            await self._edit(view=views.finalized_layout(self.surface.view))
+            finalized = views.finalized_layout(self.surface.view)
+            await self._edit(view=finalized)
         else:
             await self._edit(view=None)
         self.surface.view = None
 
-    def _event_copy(self, kind: str) -> tuple[str, str]:
-        title = text(f"commands.responses.{kind}.title", self.locale)
-        description = text(f"commands.responses.{kind}.description", self.locale)
-        message = self.interaction.message
+    def _event_copy(self, kind: str) -> Callable[[str], Mapping[str, str]]:
+        interaction = self.interaction
+        message = interaction.message
         when = (
             (message.edited_at or message.created_at)
             if message is not None
             else discord.utils.utcnow()
         )
-
-        return (
-            parse_command_event_description(title, when, self.interaction, self.key),
-            parse_command_event_description(
-                description, when, self.interaction, self.key
+        values = facts(
+            GLOBAL,
+            command_name=get_command_display_name(
+                interaction.client, self.key, interaction.locale
             ),
+            feature=change_label(self.key, self.locale),
+            date=discord_time(when),
+            user=interaction.user.mention,
         )
 
-    def _fresh_embed(self) -> discord.Embed:
-        return discord.Embed(color=int(Style.BACKGROUND_COLOR, base=16))
+        def worded(done: str) -> Mapping[str, str]:
+            told = {**values, **facts(GLOBAL, jobs_done=done)}
+            return block_texts(f"commands.responses.{kind}", told, self.locale)
 
-    def _closed(self, embed: discord.Embed) -> discord.Embed:
-        """The same embed with the report line as its last subtext line."""
-        return with_footer(embed, standard_footer(self.locale))
+        return worded
 
     async def finalize(self, kind: str) -> None:
         """The final state of the session, controls gone."""
-        if kind == "discarded":
-            await self._strip_controls()
-            if self.surface.confirmation_id is not None:
-                await self.interaction.delete_original_response()
-            return
         if kind in ("expired", "closed"):
             await self._close_with(kind)
             return
@@ -479,32 +518,47 @@ class Executor:
             return
         if kind in ("error", "duplicate"):
             error_key = "item_already_registered" if kind == "duplicate" else "generic"
-            await self._final(
-                response_error_embed(error_key, self.locale),
-                replace=self.surface.is_layout,
-            )
+            view = discord.ui.LayoutView(timeout=None)
+            view.add_item(response_error_card(error_key, self.locale))
+            await self._final(view)
             return
-        await self._final(*self._final_embed(kind))
 
-    def _final_embed(self, kind: str) -> tuple[discord.Embed, bool]:
-        title, description = self._event_copy(kind)
-        if kind == "enabled":
-            embed = self.surface.embed or self._fresh_embed()
-            embed.clear_fields()
-            embed.title, embed.description = title, description
+        worded = self._event_copy(kind)
+        copy = worded("")
+        label = text("buttons.open_panel.label", self.locale)
+        opener = (
+            views.panel_button(self.key, self._ids(), label)
+            if kind == "enabled" and self.ending is None
+            else None
+        )
+        closing = Closing(
+            copy["title"],
+            copy["description"],
+            standard_footer(self.locale),
+            opener,
+            lambda done: worded(done)["description"],
+        )
+        if self.ending is not None and kind in HANDED_BACK:
+            await self.hand_back(await self.ending(kind))
+            told = await self._send(view=closing.view())
+            self.surface.closing, self.surface.closing_id = closing, told.id
+            return
+        await self._final(closing.view())
+        self.surface.closing = closing
+        self.surface.closing_id = self.surface.message_id
 
-            return self._closed(embed), self.surface.is_layout
-        embed = self._fresh_embed()
-        embed.title, embed.description = title, description
-        return self._closed(embed), True
-
-    async def _final(self, embed: discord.Embed, replace: bool) -> None:
-        if replace or self.surface.message_id is None:
-            await self._replace(embed=embed)
+    async def _final(self, view: discord.ui.LayoutView) -> None:
+        surface = self.surface
+        if surface.message_id is None or not surface.is_layout or surface.replace_next:
+            await self._replace(view=view)
         else:
-            await self._edit(embed=embed, view=None)
-        self.surface.is_layout = False
-        self.surface.view, self.surface.embed = None, embed
+            await self._edit(
+                view=view, **({"attachments": []} if surface.files else {})
+            )
+        surface.is_layout = True
+        surface.view, surface.embed = None, None
+        surface.files = ()
+        surface.replace_next = False
 
     async def _close_with(self, key: str) -> None:
         reopen = self.key if key == "expired" else None
@@ -527,6 +581,51 @@ async def hold(surface: Surface, answering: Answering) -> None:
         answering.held = Hold(view, items)
         return
     views.enable(items)
+
+
+async def tell_done(surface: Surface, interaction: Any, done: JobDone) -> None:
+    """Tell what a piece of work the setup's save asked for did on the card the
+    session closed on, edited in place: its clause once at the end of the card's
+    sentence, its failure on a line of its own; a message of its own when the
+    session closed on none."""
+    closing = surface.closing
+    if closing is None or surface.closing_id is None:
+        await interaction.followup.send(
+            content=done.failure or done.clause, ephemeral=True
+        )
+        return
+
+    if done.clause and done.clause not in surface.clauses:
+        surface.clauses = (*surface.clauses, done.clause)
+    if done.failure:
+        surface.notes = (*surface.notes, done.failure)
+    await interaction.followup.edit_message(
+        surface.closing_id, view=closing.view(surface.clauses, surface.notes)
+    )
+
+
+async def draw_over(surface: Surface, answering: Answering, view: Any) -> None:
+    """Draw `view`, a screen the session does not decide (a question its save left),
+    over the session's message, without the files that message carried."""
+    interaction = answering.interaction
+    message, drawn_on = interaction.message, surface.message_id
+    dropped: dict[str, Any] = {"attachments": []} if surface.files else {}
+    on_it = message is not None and message.id == drawn_on
+
+    if drawn_on is None:
+        await answering.first(interaction.response.defer)
+        sent = await interaction.followup.send(view=view, ephemeral=True, wait=True)
+        surface.message, surface.message_id = sent, sent.id
+    elif not (
+        on_it
+        and await answering.first(
+            lambda: interaction.response.edit_message(view=view, **dropped)
+        )
+    ):
+        await answering.first(interaction.response.defer)
+        await interaction.followup.edit_message(drawn_on, view=view, **dropped)
+    surface.view, surface.embed = view, None
+    surface.is_layout, surface.files = True, ()
 
 
 async def release(surface: Surface, answering: Answering) -> None:
@@ -582,6 +681,15 @@ def closed_payload(
     return {"embed": embed, "view": view_with_button}
 
 
+def draws_only(effects: tuple[Effect, ...]) -> bool:
+    """Whether running `effects` changes nothing but what the admin is shown."""
+    return all(isinstance(effect, DRAWS) for effect in effects)
+
+
+def _sent(uploads: list[discord.File]) -> dict[str, Any]:
+    return {"files": uploads} if uploads else {}
+
+
 def message_surface(message: Any) -> Surface:
     """What a message draws, read back from Discord for a session no longer held."""
     layout = bool(message.flags.components_v2)
@@ -598,7 +706,6 @@ async def expire_surface(
         return
     age = time.monotonic() - (surface.touched_at or 0.0)
     if surface.webhook is None or age >= DiscordLimits.INTERACTION_TOKEN_SECONDS:
-        surface.view = None
         return
     try:
         payload = closed_payload(surface, "expired", locale, feature, ids)
@@ -609,6 +716,24 @@ async def expire_surface(
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
     surface.view = None
+
+
+def _links(screen: Screen) -> dict[str, str]:
+    if not screen.is_layout:
+        return {}
+
+    links: dict[str, str] = {}
+    for picture in views.framed_pictures(screen):
+        link = images.shelved(picture.key)
+        if link:
+            links[picture.key] = link
+        else:
+            images.shelve_later(picture)
+    return links
+
+
+async def _bounded(calls: Awaitable[Any]) -> Any:
+    return await asyncio.wait_for(calls, view_constants.DISCORD_CALL_SECONDS)
 
 
 def _ms(started: float) -> int:

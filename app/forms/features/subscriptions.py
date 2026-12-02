@@ -29,10 +29,32 @@ Subscribe = Callable[[Any, Mapping[str, Any]], Awaitable[None]]
 
 @dataclass(frozen=True)
 class Account:
-    """The account an external service keeps behind a typed name, and its picture."""
+    """The account an external service keeps behind a typed name: its id, its
+    picture and the page it lives on."""
 
     id: str | None
     picture: str
+    link: str = ""
+
+
+async def account_answer(
+    external: str,
+    find_account: Callable[[str], Awaitable[Account]],
+    value: str,
+    id_key: str,
+) -> Mapping[str, Any]:
+    """The account `find_account` finds behind `value` as a lookup answers it, its id
+    under `id_key`, or unavailable when `external` does not answer."""
+    try:
+        account = await find_account(value)
+    except Exception as error:
+        logger.warn(
+            f"{external} lookup of **{value}** failed: {type(error).__name__}: {error}",
+            log_type=logconstants.COMMAND_WARN_TYPE,
+        )
+        return {"unavailable": True}
+
+    return {id_key: account.id, "profile_image": account.picture, "link": account.link}
 
 
 class SubscriptionFeature(GenericCogFeature):
@@ -92,21 +114,11 @@ class SubscriptionFeature(GenericCogFeature):
         does not answer is marked unavailable, for the form's generic error."""
         if self.external not in lookup.services:
             return {}
-        try:
-            account = await self.find_account(lookup.value)
-        except Exception as error:
-            logger.warn(
-                f"{self.external} lookup of **{lookup.value}** failed: "
-                f"{type(error).__name__}: {error}",
-                log_type=logconstants.COMMAND_WARN_TYPE,
-            )
-            return {self.external: {"unavailable": True}}
-        return {
-            self.external: {
-                self.lookup_result: account.id,
-                "profile_image": account.picture,
-            }
-        }
+
+        answer = await account_answer(
+            self.external, self.find_account, lookup.value, self.lookup_result
+        )
+        return {self.external: answer}
 
     def _gated(self) -> bool:
         return app_module.bot.config.is_dev()

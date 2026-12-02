@@ -42,18 +42,30 @@ class Drafted(Event):
 
 @dataclass(frozen=True)
 class SectionOpened(Event):
-    """A card section's button was pressed."""
+    """A card section's button was pressed, or the button of one of its entries:
+    `entry` names it, a message by its position or a part by its name."""
 
     step_key: str = ""
     index: int = 0
+    entry: str | None = None
+
+
+def section_of(target: str) -> tuple[int, str | None]:
+    """The section index and the entry a target names: `3`, `3$1`, `3$title`, or
+    either after `section:`; the entry is None for the section itself."""
+    named = target.rpartition(":")[2]
+    index, _, entry = named.partition("$")
+    number = int(index) if index.isdigit() else 0
+    return number, entry or None
 
 
 @dataclass(frozen=True)
 class SectionReset(Event):
-    """A card section went back to its default."""
+    """A card section went back to its default, or lost the entry `entry` names."""
 
     step_key: str = ""
     index: int = 0
+    entry: str | None = None
 
 
 @dataclass(frozen=True)
@@ -66,21 +78,6 @@ class PickerClosed(Event):
 @dataclass(frozen=True)
 class Back(Event):
     """The previous step was asked for."""
-
-
-@dataclass(frozen=True)
-class Cancel(Event):
-    """Cancel was pressed; the discard confirmation follows."""
-
-
-@dataclass(frozen=True)
-class KeepEditing(Event):
-    """The admin chose to keep the setup after Cancel."""
-
-
-@dataclass(frozen=True)
-class DiscardConfirmed(Event):
-    """The admin chose to discard the setup after Cancel."""
 
 
 @dataclass(frozen=True)
@@ -158,7 +155,6 @@ class ChildFinished(Event):
     answers: Mapping[str, Any] = field(default_factory=dict)
     index: int | None = None
     cancelled: bool = False
-    discarded: bool = False
 
 
 @dataclass(frozen=True)

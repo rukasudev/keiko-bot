@@ -103,6 +103,33 @@ class Plural(CopyBlock):
         return self.one if count == 1 else self.other
 
 
+class StateTextOverride(Override):
+    """What a state text reads while a rule holds, in place of its own words."""
+
+    text: CopyText | None = Field(
+        None,
+        description="The words read while the rule holds; absent keeps the text's.",
+        json_schema_extra={"role": "copy"},
+    )
+
+
+class StateText(CopyBlock):
+    """A text no primitive draws that changes with the state: its words, and the
+    words a rule on the facts the code passes puts in their place."""
+
+    text: CopyText = Field(
+        description="The words read while no rule holds; `$name` marks a value the "
+        "code fills ($roles).",
+        json_schema_extra={"role": "copy"},
+    )
+    overrides: tuple[StateTextOverride, ...] = Field(
+        min_length=1,
+        description="The words read while a rule on the facts the code passes holds, "
+        "the first item whose rule holds winning.",
+        json_schema_extra={"role": "conditions"},
+    )
+
+
 def locales() -> list[str]:
     """The locales the copy exists in, as the files name them."""
     return [locale.lower() for locale in supported_locales]
@@ -308,12 +335,19 @@ def resolved_texts(key: str, given: Facts | None, locale: str) -> dict[str, str]
     }
 
 
+def state_text(key: str, locale: str, given: Facts) -> str:
+    """The words of the state text under `key` in `locale`, with the override `given`
+    chooses and its `$name`s filled."""
+    found, values = resolved(key, StateText, given)
+    return filled(found.text.get(locale), values)
+
+
 def needs(node: BaseModel, owner: str) -> list[str]:
     """The address of every fact a block reads: the key of each rule of its overrides
     and each `$name` of its texts, its `lines` and `rows` left to the code that fills
     them one by one."""
     names = {*fact_specs(owner), *global_catalog().facts}
-    found = [leaf.key for _path, rule in _rules(node) for leaf in leaves(rule)]
+    found = [leaf.key for _path, rule in _own_rules(node) for leaf in leaves(rule)]
     for _path, text in _texts(node, skipped=("lines", "rows")):
         for words in (text.en_us, text.pt_br):
             found += [
@@ -413,8 +447,8 @@ def _texts(node: Any, skipped: tuple[str, ...] = ()) -> Iterator[tuple[str, Text
             yield path, found
 
 
-def _rules(node: Any) -> Iterator[tuple[str, When]]:
-    for path, found in _nodes(node, "", ("facts", "when")):
+def _rules(node: Any, skipped: tuple[str, ...] = ()) -> Iterator[tuple[str, When]]:
+    for path, found in _nodes(node, "", ("facts", "when", *skipped)):
         if isinstance(found, Override):
             yield path, found.when
 
@@ -525,3 +559,7 @@ def _name(path: Path) -> str:
     return str(
         path.relative_to(APP.parent) if path.is_relative_to(APP.parent) else path
     )
+
+
+def _own_rules(node: Any) -> Iterator[tuple[str, When]]:
+    return _rules(node, ("lines", "rows"))

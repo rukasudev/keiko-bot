@@ -32,7 +32,7 @@ from app.forms.form.copy import normalize_locale, text
 from app.forms.form.form_state import Answer
 from app.forms.form.form_yaml import FormDefinition, ListStep, registry
 from app.forms.form.lookups import Lookup
-from app.forms.form.manager import PanelExtras
+from app.forms.form.manager import Operation, PanelExtras
 from app.forms.form.responses.responses import (
     document_answers,
     item_values,
@@ -87,6 +87,22 @@ class PanelInfo(CopyBlock):
     )
 
 
+class PanelAction(CopyBlock):
+    """One of the feature's operations on the panel's Actions, beside its button."""
+
+    title: CopyText = Field(
+        description="The operation's name, in bold, with no emoji: its button "
+        "beside it carries the operation's.",
+        examples=[{"en-us": "Sync roles", "pt-br": "Sincronizar cargos"}],
+        json_schema_extra={"role": "copy"},
+    )
+    description: CopyText = Field(
+        description="What the operation does, in the first person, in one line of "
+        "subtext under its name.",
+        json_schema_extra={"role": "copy"},
+    )
+
+
 class PanelPages(CopyBlock):
     """The pages a panel turns through over a long list, each a `PanelPage`."""
 
@@ -94,8 +110,9 @@ class PanelPages(CopyBlock):
         description="Each page's title.",
         json_schema_extra={"role": "copy"},
     )
-    description: CopyText = Field(
-        description="The line under each page's title.",
+    description: CopyText | None = Field(
+        None,
+        description="The line under each page's title; none when left out.",
         json_schema_extra={"role": "copy"},
     )
     empty: CopyText = Field(
@@ -125,10 +142,11 @@ class Panel(CopyBlock):
         "document is built by the feature, not read from a step.",
         json_schema_extra={"role": "copy"},
     )
-    authors: Open[CopyText] = Field(
+    actions: Open[PanelAction] = Field(
         default_factory=dict,
-        description="The label over the messages the screen of a found item shows, "
-        "keyed by who wrote them (the member, the server, Keiko).",
+        description="Each operation of the feature's `panel_asides`, keyed by its "
+        "aside: its name and what it does, which the panel's Actions draw beside its "
+        "button.",
         json_schema_extra={"role": "copy"},
     )
 
@@ -173,38 +191,54 @@ class CommitContext:
 
 @dataclass(frozen=True)
 class FollowUp:
-    """A question asked right after a save: one aside's confirmation, with the values
-    its text reads, about the item `target` names (`key$index`) when given, and the
-    See all that opens what its text cuts short, `see_all` called with the click."""
+    """A question asked right after a save: one aside's confirmation, or the
+    response `question` in its place, with the values its text reads, about the
+    item `target` names (`key$index`) when given, and the See all that opens what its
+    text cuts short, `see_all` called with the click."""
 
     aside: str
     values: Mapping[str, str | bool] = field(default_factory=dict)
     target: str = ""
     see_all: Callable[[Any], Awaitable[None]] | None = None
+    question: str = ""
 
 
 @dataclass(frozen=True)
 class CommitResult:
-    """What a commit wrote, so a failure midway can say what did happen."""
+    """What a commit wrote, so a failure midway can say what did happen, and the
+    questions the save leaves, asked in order below what it drew."""
 
     written: tuple[str, ...] = ()
     external: tuple[str, ...] = ()
     document: Mapping[str, Any] | None = None
-    asks: FollowUp | None = None
+    asks: tuple[FollowUp, ...] = ()
+
+
+@dataclass(frozen=True)
+class JobDone:
+    """What a job a setup's yes asked for did: the clause the activation's sentence
+    ends with, or the line under it that says it failed and how to try again."""
+
+    clause: str = ""
+    failure: str = ""
 
 
 AsideHandler = Callable[[Any, Sequence[Mapping[str, Any]]], Awaitable[None]]
+AsideJob = Callable[[Any, Sequence[Mapping[str, Any]]], Awaitable[JobDone]]
 
 
 Result = TypeVar("Result")
 
 
-ConfirmValues = Callable[[Mapping[str, Any], str, Any], Awaitable[Mapping[str, str]]]
+ConfirmValues = Callable[
+    [Mapping[str, Any], str, Any], Awaitable[Mapping[str, str | bool]]
+]
 
 
 @dataclass(frozen=True)
 class AsideAction:
-    """A read-only side action of the panel or the review."""
+    """A read-only side action of the panel or the review, and the `job` it runs
+    when a setup's question is answered yes, which says what it did."""
 
     handler: AsideHandler
     defer: bool = False
@@ -212,6 +246,7 @@ class AsideAction:
     cooldown: int | None = None
     confirm: str | None = None
     confirm_values: ConfirmValues | None = None
+    job: AsideJob | None = None
 
 
 class FeatureModule(Protocol):
@@ -231,6 +266,10 @@ class FeatureModule(Protocol):
         self, values: Mapping[str, Any], context: OpenContext
     ) -> Mapping[str, str]:
         """The design previews drawn again for the answers on the screen."""
+
+    def pictures(self) -> tuple[str, ...]:
+        """The files of this repository its screens draw by link, uploaded once at
+        startup."""
 
     def to_document(self, answers: Mapping[str, Answer], locale: str) -> dict[str, Any]:
         """The document the answers persist as."""
@@ -313,13 +352,15 @@ class GenericCogFeature:
                 info=self.panel_info(context),
                 info_title=self.panel_info_title(context),
                 extra_buttons=self.extra_buttons(context),
+                actions=self.panel_actions(context),
                 enabled=enabled,
             ),
         )
 
     panel_asides: ClassVar[Mapping[str, str]] = {}
-    """The asides the panel offers a button for, each with its emoji; the button's
-    copy is `ui.buttons.<aside>` of the feature's copy."""
+    """The operations the panel's Actions draw, each an aside with its emoji; the
+    button's copy is `ui.buttons.<aside>` of the feature's copy, its name and what it
+    does `command.panel.actions.<aside>`."""
 
     fills_panel_info: ClassVar[bool] = False
     """Whether the feature draws `command.panel.info` itself, with the facts it reads;
@@ -335,9 +376,19 @@ class GenericCogFeature:
         return "" if self.fills_panel_info else self.panel_info_copy(context.locale)[0]
 
     def extra_buttons(self, context: OpenContext) -> tuple[Any, ...]:
-        """One panel button per aside of `panel_asides`, none by default."""
+        """The views of the settings the panel's row draws after History, such as a
+        preview of what they post; none by default."""
+        return ()
+
+    def panel_actions(self, context: OpenContext) -> tuple[Operation, ...]:
+        """One operation per aside of `panel_asides`, for the panel's Actions."""
+        locale = context.locale
         return tuple(
-            self.panel_button(aside, emoji, context.locale)
+            Operation(
+                text(f"{self.key}.command.panel.actions.{aside}.title", locale),
+                text(f"{self.key}.command.panel.actions.{aside}.description", locale),
+                self.panel_button(aside, emoji, locale),
+            )
             for aside, emoji in self.panel_asides.items()
         )
 
@@ -380,6 +431,10 @@ class GenericCogFeature:
     ) -> Mapping[str, str]:
         """Nothing to draw again by default."""
         return {}
+
+    def pictures(self) -> tuple[str, ...]:
+        """No file of its own by default."""
+        return ()
 
     def to_document(self, answers: Mapping[str, Answer], locale: str) -> dict[str, Any]:
         """The document the answers persist as."""

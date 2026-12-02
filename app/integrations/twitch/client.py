@@ -15,6 +15,7 @@ MESSAGE_TYPE_CHALLENGE = 'webhook_callback_verification'
 MESSAGE_TYPE_REVOCATION = 'revocation'
 TWITCH_API_URL = 'https://api.twitch.tv/helix'
 TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
+TWITCH_PAGE_URL = 'https://www.twitch.tv/{name}'
 
 class TwitchClient:
     def __init__(self, bot):
@@ -77,12 +78,17 @@ class TwitchClient:
 
     @check_auth_token
     def get_user_info(self, login: str) -> dict:
+        """The Twitch user behind a login, None when Twitch has no such user; raises
+        when Twitch does not answer or answers with an error."""
         request_url = f"{TWITCH_API_URL}/users?login={login}"
         headers = {
             'Client-ID': self.bot.config.TWITCH_CLIENT_ID,
             'Authorization': f'Bearer {self.token}'
         }
         response = http_get("twitch", request_url, headers=headers)
+        if not response.ok:
+            raise requests.HTTPError(f"Twitch's users answered {response.status_code}")
+
         data = response.json().get("data")
         return data[0] if data else None
 

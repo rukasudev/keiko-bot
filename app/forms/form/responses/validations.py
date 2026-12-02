@@ -21,6 +21,7 @@ from app.core.calendar import (
     span_parts,
     time_span,
 )
+from app.core.emoji import ServerEmoji, found_emoji
 from app.forms.form.responses.links import parse_link
 
 
@@ -43,6 +44,7 @@ class ValidationContext:
     external: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     params: Mapping[str, str] = field(default_factory=dict)
     upload: Upload | None = None
+    server_emojis: tuple[ServerEmoji, ...] = ()
 
 
 def uploaded(reported: Any) -> Upload | None:
@@ -63,18 +65,31 @@ Check = Callable[[Any, ValidationContext], "str | None"]
 
 @dataclass(frozen=True)
 class Validator:
-    """A named check, the context it needs prefetched, the params it takes and the
-    facts its error reads."""
+    """A named check, the context it needs prefetched, the params it takes, the
+    facts its error reads, and the value it keeps in place of what was typed (a
+    server's emoji typed by its name kept as the emoji), the typed value itself when
+    it keeps none."""
 
     name: str
     needs: tuple[str, ...]
     check: Check
     params: tuple[str, ...] = ()
     facts: Mapping[str, str] = field(default_factory=dict)
+    keeps: Callable[[Any, ValidationContext], Any] | None = None
+
+    def kept(self, value: Any, context: ValidationContext) -> Any:
+        """The value a passed check keeps for `value`."""
+        return self.keeps(value, context) if self.keeps else value
 
     def needed(self, params: Mapping[str, str]) -> tuple[str, ...]:
-        """The needs once a declaration's `params` fill their `{param}` names."""
-        return tuple(need.format_map(params) for need in self.needs)
+        """The needs once a declaration's `params` fill their `{param}` names, an
+        external need naming its service alone when a param names a field of it."""
+        return tuple(_service_of(need.format_map(params)) for need in self.needs)
+
+
+def _service_of(need: str) -> str:
+    kind, joint, named = need.partition(":")
+    return f"{kind}{joint}{named.partition('.')[0]}" if joint else need
 
 
 def _registered(items: Sequence[Mapping[str, Any]], key: str, value: str) -> bool:
@@ -98,6 +113,16 @@ def _registered_and_found(value: Any, context: ValidationContext) -> str | None:
     if found.get(params["id"]) is None:
         return f"{params['error']}_not_found"
     return None
+
+
+def _registered_found_and_counted(value: Any, context: ValidationContext) -> str | None:
+    refused = _registered_and_found(value, context)
+    if refused is not None:
+        return refused
+
+    service, _, counted = context.params["count"].partition(".")
+    found = context.external.get(service, {}).get(counted)
+    return context.params["empty"] if found == 0 else None
 
 
 def _named(prefix: str, outcome: str) -> str:
@@ -153,12 +178,27 @@ def _image(_value: Any, context: ValidationContext) -> str | None:
     return None if fits else "image_not_accepted"
 
 
+def _emoji(value: Any, context: ValidationContext) -> str | None:
+    problem = found_emoji(str(value or ""), context.server_emojis).problem
+    return _named(context.params["error"], problem) if problem else None
+
+
+def _emoji_kept(value: Any, context: ValidationContext) -> str:
+    return found_emoji(str(value or ""), context.server_emojis).text
+
+
 VALIDATORS: dict[str, Validator] = {
     "registered_and_found": Validator(
         "registered_and_found",
         ("external:{service}", "items"),
         _registered_and_found,
         ("item", "service", "id", "error"),
+    ),
+    "registered_found_and_counted": Validator(
+        "registered_found_and_counted",
+        ("external:{service}", "items", "external:{count}"),
+        _registered_found_and_counted,
+        ("item", "service", "id", "error", "count", "empty"),
     ),
     "link_or_domain": Validator("link_or_domain", (), _link_or_domain),
     "date": Validator("date", ("answers",), _date, ("month",)),
@@ -174,6 +214,9 @@ VALIDATORS: dict[str, Validator] = {
         },
     ),
     "image": Validator("image", ("upload",), _image),
+    "emoji": Validator(
+        "emoji", ("server_emojis",), _emoji, ("error",), keeps=_emoji_kept
+    ),
 }
 
 

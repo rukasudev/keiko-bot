@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from functools import cache
+from itertools import product
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol, TypeVar, Union, get_args
 
@@ -12,11 +14,12 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    PrivateAttr,
     ValidationError,
     model_validator,
 )
 
-from app.constants import DiscordLimits, ViewConstants
+from app.constants import DiscordLimits, Emojis, FormConstants, ViewConstants
 from app.core.commands import Open, command_for, commands, form_file, strict_yaml
 from app.core.commands import Text as Text
 from app.core.conditions import (
@@ -25,6 +28,7 @@ from app.core.conditions import (
     Scalar,
     Scope,
     When,
+    evaluate,
     leaves,
     same_value,
     winner,
@@ -179,6 +183,18 @@ class ButtonSpec(Node):
     )
 
 
+class GroupButton(ButtonSpec):
+    """The button that opens a group from the panel."""
+
+    beside: str | None = Field(
+        None,
+        description="The `groups` entry whose heading the button sits beside on the "
+        "panel; on the panel's last row when left out.",
+        examples=["summary"],
+        json_schema_extra={"role": "visual"},
+    )
+
+
 class Screen(Node):
     """The texts of a screen of its own: its title and the intro under it."""
 
@@ -227,7 +243,7 @@ class PanelGroupSpec(Node):
         "on the panel's last row, for settings that stay out of a list's way.",
         json_schema_extra={"role": "visual"},
     )
-    button: ButtonSpec | None = Field(
+    button: GroupButton | None = Field(
         None,
         description="The button that opens the group, with `opens: button`.",
         json_schema_extra={"role": "structure"},
@@ -242,6 +258,13 @@ class PanelGroupSpec(Node):
     order: int = Field(
         0,
         description="Where the heading sorts among the panel's headings, lowest first.",
+        json_schema_extra={"role": "visual"},
+    )
+    plain_lines: bool = Field(
+        False,
+        description="Draws the rows under the heading with no emoji each, a value "
+        "beside its label, so the heading's own emoji leads the block (a summary of "
+        "counts over a list).",
         json_schema_extra={"role": "visual"},
     )
 
@@ -323,6 +346,12 @@ class TextField(Node):
     placeholder: Text | None = Field(
         None,
         description="The grey hint inside the empty input.",
+        json_schema_extra={"role": "copy"},
+    )
+    description: Text | None = Field(
+        None,
+        description="The line under the input's label in the modal: what it "
+        "accepts, such as the variables a message fills.",
         json_schema_extra={"role": "copy"},
     )
     max_length: int = Field(
@@ -427,22 +456,6 @@ class ReviewLine(Node):
 Thumbnail = Literal["default", "nerd", "cake"]
 
 
-class Header(Node):
-    """The card header: its title and the picture of Keiko beside it."""
-
-    title: Text | None = Field(
-        None,
-        description="The header title, after the card's emoji; the card's title when "
-        "left out.",
-        json_schema_extra={"role": "copy"},
-    )
-    thumbnail: Thumbnail | None = Field(
-        None,
-        description="The picture of Keiko drawn beside the header; none when left out.",
-        json_schema_extra={"role": "visual"},
-    )
-
-
 class CardField(Node):
     """A persisted key of a card and how summaries show it."""
 
@@ -462,11 +475,6 @@ class CardField(Node):
         description="The emoji of the key's line when no section owns the key, for a "
         "value a transform writes.",
         json_schema_extra={"role": "visual"},
-    )
-    description: Text | None = Field(
-        None,
-        description="The line the intro lists for this setting.",
-        json_schema_extra={"role": "copy"},
     )
     format: ValueFormat | None = Field(
         None,
@@ -629,7 +637,7 @@ class ModalUpload(Node):
 
 
 class ModalSelect(Node):
-    """A select of declared options a `modal_input` section's modal draws under its
+    """A select of declared options a `modal_input` section's modal draws above its
     inputs."""
 
     key: str = Field(
@@ -668,9 +676,9 @@ class InputsModal(ModalSpec):
     )
     select: ModalSelect | None = Field(
         None,
-        description="A select of declared options under the inputs, which the "
-        "submit must answer, its value written to its own key (the unit of a time "
-        "typed as a number).",
+        description="A select of declared options above the inputs, which the "
+        "submit must answer, its value written to its own key (the unit of a time, "
+        "chosen before its number is typed).",
         json_schema_extra={"role": "structure"},
     )
     upload: ModalUpload | None = Field(
@@ -699,6 +707,22 @@ class Fills(Node):
         required=True,
         role="behavior",
     )
+
+
+class About(Node):
+    """The lines a pictured value reads beside its picture: the answer that holds the
+    page the account lives on, drawn as a link over a line asking to check the
+    picture."""
+
+    link: str = Field(
+        description="The state key or lookup answer that holds the account's page, "
+        "drawn as a link under the value, over a line that asks to check the picture.",
+        json_schema_extra={"role": "data"},
+    )
+
+    def keys(self) -> tuple[str, ...]:
+        """The answer keys the lines read."""
+        return (self.link,)
 
 
 class SectionBase(Node):
@@ -731,8 +755,16 @@ class SectionBase(Node):
     )
     image: str = Field(
         "",
-        description="Draws the picture held by that state key or lookup answer under "
-        "the section's lines.",
+        description="The state key or lookup answer that holds the picture of the "
+        "section's value (the account a lookup found): drawn beside the value and its "
+        "`about` lines, the section's button on a row under them; while the picture "
+        "is unknown the button sits beside the value and no picture shows.",
+        json_schema_extra={"role": "visual"},
+    )
+    about: About | None = Field(
+        None,
+        description="The link a pictured value reads beside its picture, over a line "
+        "that asks to check the picture.",
         json_schema_extra={"role": "visual"},
     )
     when: When | None = Field(
@@ -756,6 +788,11 @@ class SectionBase(Node):
     def holds_several(self) -> bool:
         """True when the section keeps several of its choices at once."""
         return False
+
+    def picks_one_option(self) -> bool:
+        """True when the section keeps one of its declared choices, picked on a
+        select."""
+        return bool(self.choices()) and not self.holds_several()
 
     def adds_to(self) -> str:
         """The list the section adds an item to, none for most sections."""
@@ -806,6 +843,10 @@ class SectionBase(Node):
         """The answer the design previews are drawn over, when the section says."""
         return ""
 
+    def painted(self) -> tuple[str, ...]:
+        """The answers the design previews paint, none for any other section."""
+        return ()
+
     def looked_up(self) -> Mapping[str, str]:
         """The values of the section's lookup it keeps as answers."""
         return {}
@@ -816,6 +857,16 @@ class SectionBase(Node):
 
     def picks(self) -> tuple[Select, ...]:
         """The native selects the section's picker holds, none for most sections."""
+        return ()
+
+    def texts_for(self) -> str:
+        """The state key whose values each get a text of the section, none for most
+        sections."""
+        return ""
+
+    def blanks(self) -> tuple[str, ...]:
+        """What each value with no text of the section wears, by its place; none for
+        most sections."""
         return ()
 
     def controls_drawn(self) -> int:
@@ -833,6 +884,11 @@ class SectionBase(Node):
     def holds(self) -> tuple[str, ...]:
         """The keys of the card's sections it draws on its own screen, none mostly."""
         return ()
+
+    def panel_group(self) -> str | None:
+        """The `groups` entry the review and the panel list the sections it holds
+        under, None for a section that holds none."""
+        return None
 
     def collapsed_on_card(self) -> bool:
         """True when the card draws only the line of each section the group holds."""
@@ -857,6 +913,40 @@ class SectionBase(Node):
     def own_screen_description(self) -> Text | None:
         """The intro of the section's own screen, None for none."""
         return None
+
+    def keeps_a_default(self) -> bool:
+        """True when the section shows a value of its own while nothing is seeded, so
+        it is never empty."""
+        return False
+
+    def screen_components(self) -> int:
+        """How many components a screen of the section's own entries takes, none for
+        a section without one."""
+        return 0
+
+    def one_entry(self) -> bool:
+        """True when the section's entries are one, typed in its modal straight from
+        its button, with no screen of their own."""
+        return False
+
+    def modes(self) -> tuple[str, ...]:
+        """The choices of the section's mode select, none for a section without one."""
+        return ()
+
+    def typed_at_once(self) -> tuple[TextField, ...]:
+        """The keyed inputs one modal of the section types together, whose lines the
+        review and the panel read as the card does; none for most sections."""
+        return ()
+
+    def typed_on_one_line(self) -> tuple[str, ...]:
+        """The keys a modal of one input of one line types, which the review and the
+        panel read quoted under their label as the card does; none for most
+        sections."""
+        return ()
+
+    def written_keys(self) -> tuple[str, ...]:
+        """Every key the section writes, in the order its rows read."""
+        return self.keys.written()
 
     def drawn(self, saved: bool) -> bool:
         """True when the section belongs on a card whose answers are `saved` or not."""
@@ -942,6 +1032,10 @@ class TitleContentSection(PressedSection):
         """The modal's normalizer, over the title and over the body."""
         return (self.modal.normalize, self.modal.normalize)
 
+    def keeps_a_default(self) -> bool:
+        """The default title and body show until they are customized."""
+        return True
+
 
 class FileUploadSection(PressedSection):
     """An image, default or uploaded."""
@@ -973,6 +1067,10 @@ class FileUploadSection(PressedSection):
         """An image section uploads its file."""
         return True
 
+    def keeps_a_default(self) -> bool:
+        """True when a `mode` keeps the default image until one is uploaded."""
+        return bool(self.keys.mode)
+
 
 class ChannelSelectSection(ScreenSection):
     """One channel chosen on a native select."""
@@ -1000,8 +1098,9 @@ class UserSelectSection(ScreenSection):
     )
     avatar: bool = Field(
         False,
-        description="Draws the picked member's avatar under the select, for an item "
-        "that is about a member.",
+        description="Marks the picked member as pictured, for an item that is about a "
+        "member: their avatar is found before the screen is drawn; a step draws no "
+        "picture above the member select.",
         json_schema_extra={"role": "visual"},
     )
 
@@ -1090,6 +1189,10 @@ class BooleanToggleSection(SectionBase):
         """A yes or no reads as one."""
         return "boolean"
 
+    def keeps_a_default(self) -> bool:
+        """A yes or no is never empty: it reads no until it is switched on."""
+        return True
+
 
 class ModalInputSection(PressedSection):
     """One text typed into a modal."""
@@ -1135,6 +1238,20 @@ class ModalInputSection(PressedSection):
         """The validator of the image the modal takes, when it takes one."""
         upload = self.modal.upload
         return (upload.validation,) if upload else ()
+
+    def typed_at_once(self) -> tuple[TextField, ...]:
+        """The keyed inputs of a modal of several inputs."""
+        inputs = self.modal.inputs
+        return tuple(field for field in inputs if field.key) if len(inputs) > 1 else ()
+
+    def typed_on_one_line(self) -> tuple[str, ...]:
+        """The key of a modal of one input of one line and nothing else, when the
+        section declares no format of its own."""
+        modal = self.modal
+        if self.format or modal.components() != 1 or modal.inputs[0].multiline:
+            return ()
+
+        return (modal.inputs[0].key or self.keys.value or "",)
 
     def inputs(self) -> tuple[TextField, ...]:
         """The modal's inputs."""
@@ -1269,10 +1386,22 @@ class GroupSection(PressedSection, ScreenSection):
         "description.",
         json_schema_extra={"role": "visual"},
     )
+    group: str | None = Field(
+        None,
+        description="The `groups` entry the review and the panel list the sections "
+        "it holds under while the group is shown, so they read in the heading the "
+        "card draws them in; left out, they stay with the card's other rows.",
+        examples=["exceptions"],
+        json_schema_extra={"role": "structure"},
+    )
 
     def holds(self) -> tuple[str, ...]:
         """The keys of the sections its screen draws."""
         return self.sections
+
+    def panel_group(self) -> str | None:
+        """The `groups` entry the review and the panel list its sections under."""
+        return self.group
 
     def collapsed_on_card(self) -> bool:
         """True when the card draws only the line of each section the group holds."""
@@ -1294,6 +1423,12 @@ class DesignSection(PlaceheldSection):
         "",
         description="The answer the design previews are drawn over; the previews are "
         "drawn again when it changes.",
+        json_schema_extra={"role": "behavior"},
+    )
+    paints: tuple[str, ...] = Field(
+        (),
+        description="The answers the design previews paint on the picture, such as "
+        "its title; the previews are drawn again when one changes.",
         json_schema_extra={"role": "behavior"},
     )
 
@@ -1318,6 +1453,292 @@ class DesignSection(PlaceheldSection):
         """The answer the previews are drawn over."""
         return self.background
 
+    def painted(self) -> tuple[str, ...]:
+        """The answers the previews paint on the picture."""
+        return self.paints
+
+
+class MessagePart(TextField):
+    """A text a message carries besides its body (its title, its footer): its key,
+    Keiko's default and the input it is typed in."""
+
+    key: str = Field(
+        description="The state key the text is written to.",
+        json_schema_extra={"role": "data"},
+    )
+    default: str = Field(
+        description="The copy text Keiko posts while the admin keeps the default.",
+        examples=["<command>.ui.announcement.defaults.title"],
+        json_schema_extra={"role": "copy"},
+    )
+    modal: ModalSpec = Field(
+        description="The modal the text is typed in, titled for that text.",
+        json_schema_extra={"role": "structure"},
+    )
+
+
+class MessagesModal(ModalSpec):
+    """The modal a `messages` section opens for one message: its one input."""
+
+    input: TextField = Field(
+        description="The input one message is typed in, the message itself while it "
+        "is edited.",
+        json_schema_extra={"role": "structure"},
+    )
+
+    @model_validator(mode="after")
+    def _writes_the_messages(self) -> MessagesModal:
+        if self.input.key is not None:
+            raise ValueError("a message's input writes the messages, never a key")
+        return self
+
+
+class MessagesSection(PressedSection, ScreenSection):
+    """Keiko's default message or the admin's own, a few, picked at random."""
+
+    type: Literal["messages"] = Field(
+        description="Draws Keiko's default message or the admin's own, picked on a "
+        "select, and the button that opens the admin's messages on a screen of their "
+        "own, each typed in a modal.",
+        json_schema_extra={"role": "identity"},
+    )
+    default: str = Field(
+        description="The copy text Keiko posts while the admin keeps the default, "
+        "and the first message of a customization.",
+        examples=["<command>.ui.announcement.message"],
+        json_schema_extra={"role": "copy"},
+    )
+    max: int = Field(
+        ge=1,
+        description="The most messages the admin writes; Add is off once they are "
+        "all written. At one, with no title or footer, the message reads quoted like "
+        "any typed text and its button opens its modal at once, with no screen.",
+        json_schema_extra={"role": "behavior"},
+    )
+    offers_none: bool = Field(
+        False,
+        description="Adds a third choice to the select, Nenhuma, under which Keiko "
+        "sends no message: the card draws no message and no button, and the review "
+        "and the panel read Nenhuma.",
+        json_schema_extra={"role": "behavior"},
+    )
+    modal: MessagesModal = Field(
+        description="The modal one message is typed in, from its Edit or from Add.",
+        json_schema_extra={"role": "structure"},
+    )
+    title: MessagePart | None = Field(
+        None,
+        description="The title the messages share, drawn above them and edited on "
+        "their screen.",
+        json_schema_extra={"role": "structure"},
+    )
+    footer: MessagePart | None = Field(
+        None,
+        description="The footer the messages share, drawn under them and edited on "
+        "their screen.",
+        json_schema_extra={"role": "structure"},
+    )
+
+    @model_validator(mode="after")
+    def _keeps_its_messages_and_its_mode(self) -> MessagesSection:
+        if not self.keys.value or not self.keys.mode:
+            raise ValueError("a messages section writes `keys.value` and `keys.mode`")
+        return self
+
+    def parts(self) -> tuple[tuple[str, MessagePart], ...]:
+        """The texts the messages carry besides their bodies, by name, in order."""
+        named = (("title", self.title), ("footer", self.footer))
+        return tuple((name, part) for name, part in named if part is not None)
+
+    def modes(self) -> tuple[str, ...]:
+        """The choices of the section's select: Keiko's, the admin's, and none when
+        it offers it."""
+        return (
+            ("default", "custom", "none") if self.offers_none else ("default", "custom")
+        )
+
+    def one_entry(self) -> bool:
+        """True for one message and no title or footer."""
+        return self.max == 1 and not self.parts()
+
+    def typed_on_one_line(self) -> tuple[str, ...]:
+        """The title and the footer the messages share, each typed in a modal of its
+        own."""
+        return tuple(part.key for _name, part in self.parts() if not part.multiline)
+
+    def opened_modal(self) -> MessagesModal:
+        """The modal one message is typed in."""
+        return self.modal
+
+    def inputs(self) -> tuple[TextField, ...]:
+        """The input of the title, of a message and of the footer, in that order."""
+        title = (self.title,) if self.title else ()
+        footer = (self.footer,) if self.footer else ()
+        return (*title, self.modal.input, *footer)
+
+    def modal_components(self) -> int:
+        """Each modal holds one input: the title, a message or the footer."""
+        return 1
+
+    def written_keys(self) -> tuple[str, ...]:
+        """The title, the messages, the footer and the mode, the order rows read."""
+        title = (self.title.key,) if self.title else ()
+        footer = (self.footer.key,) if self.footer else ()
+        return (*title, self.keys.value or "", *footer, self.keys.mode or "")
+
+    def normalizers(self) -> tuple[Extension | None, ...]:
+        """The normalizer of the message's input."""
+        return (self.modal.input.normalize,)
+
+    def controls_drawn(self) -> int:
+        """The mode select and its row, and the button and its row."""
+        return 4
+
+    def value_style(self) -> str:
+        """The messages read as one code block of their lines, one message as a
+        quote."""
+        return "quote" if self.one_entry() else "code-block"
+
+    def keeps_a_default(self) -> bool:
+        """Keiko's message shows until the admin writes their own."""
+        return True
+
+    def screen_components(self) -> int:
+        """The frame, the heading with Add, each message with Edit and Remove, each
+        part with Edit, the footer and the buttons below; none for one message."""
+        if self.one_entry():
+            return 0
+
+        parts = len(self.parts())
+        headed = 3 if parts else 0
+        return 1 + 4 + 1 + 3 + headed + 4 * self.max + 3 * parts + 2 + 3
+
+
+class ValueTextsModal(ModalSpec):
+    """The modal a `value_texts` section opens: one input per value, a line above
+    them, and the check each typed text goes through."""
+
+    note: Text | None = Field(
+        None,
+        description="A line at the top of the modal, drawn only while every fact it "
+        "names is known (`$server_emoji`, one of the server's own emojis Keiko can "
+        "use, by its name); in the first input's description when the modal has no "
+        "room left for it.",
+        json_schema_extra={"role": "copy"},
+    )
+    input: TextField = Field(
+        description="The input each value's text is typed in: its label leads with "
+        "the value's text now and names the value with `$picked` (a role as "
+        "`@Valorant`), cut to Discord's length with an ellipsis, and it opens on that "
+        "text; an empty submit leaves the value on its blank.",
+        json_schema_extra={"role": "structure"},
+    )
+    validation: Extension | None = Field(
+        None,
+        description="Runs a registered validator over each typed text on submit, "
+        "`$typed` and `$picked` naming the text and the value in its error; the value "
+        "it keeps (a server's emoji typed by its name kept as the emoji) is saved.",
+        json_schema_extra={"role": "behavior"},
+    )
+
+    @model_validator(mode="after")
+    def _writes_the_value_s_text(self) -> ValueTextsModal:
+        if self.input.key is not None:
+            raise ValueError("a value's input writes the value's text, never a key")
+        return self
+
+
+class UniqueTexts(Node):
+    """Refuses a text another value of the same section already wears, its blank
+    included."""
+
+    error: str = Field(
+        description="The error block a text worn twice is refused with, `$typed` the "
+        "text and `$picked` the value it was typed for.",
+        examples=["<command>.ui.errors.<name>"],
+        json_schema_extra={"role": "copy"},
+    )
+    normalize: Extension | None = Field(
+        None,
+        description="Compares the texts through a registered normalizer, so two "
+        "texts it reads alike are one (`emoji`: a server's emoji by its id).",
+        json_schema_extra={"role": "behavior"},
+    )
+
+
+class ValueTextsSection(PressedSection):
+    """One optional text per value another section of the card picked (an emoji per
+    role), typed in one modal of a field per value."""
+
+    type: Literal["value_texts"] = Field(
+        description="Draws one quoted line per value the `values_of` key holds, its "
+        "text before it, and the button that opens one modal with an input per "
+        "value; a card of more values than a modal holds gets a button per modal, "
+        "each naming the places it opens.",
+        json_schema_extra={"role": "identity"},
+    )
+    values_of: str = Field(
+        description="The state key whose values each get a text: a select of the same "
+        "card, its values read in its format.",
+        json_schema_extra={"role": "data"},
+    )
+    blank: Literal["empty", "keycap"] = Field(
+        "empty",
+        description="What a value with no text wears: nothing, or `keycap`, the "
+        "number emoji of its place (1️⃣ to 🔟), never one a value already wears.",
+        json_schema_extra={"role": "visual"},
+    )
+    unique: UniqueTexts | None = Field(
+        None,
+        description="Refuses a text another value already wears, its blank included.",
+        json_schema_extra={"role": "behavior"},
+    )
+    modal: ValueTextsModal = Field(
+        description="The modal the values' texts are typed in.",
+        json_schema_extra={"role": "structure"},
+    )
+
+    @model_validator(mode="after")
+    def _keeps_its_texts(self) -> ValueTextsSection:
+        if not self.keys.value:
+            raise ValueError("a value_texts section writes `keys.value`")
+        return self
+
+    def opened_modal(self) -> ValueTextsModal:
+        """The modal the values' texts are typed in."""
+        return self.modal
+
+    def texts_for(self) -> str:
+        """The state key whose values each get a text."""
+        return self.values_of
+
+    def blanks(self) -> tuple[str, ...]:
+        """The keycaps by place for `keycap`, none for `empty`."""
+        return Emojis.KEYCAPS if self.blank == "keycap" else ()
+
+    def keeps_a_default(self) -> bool:
+        """A value with no text wears its keycap, so the section is never empty."""
+        return self.blank == "keycap"
+
+    def inputs(self) -> tuple[TextField, ...]:
+        """The input each value's text is typed in."""
+        return (self.modal.input,)
+
+    def modal_components(self) -> int:
+        """A modal holds as many values as Discord lets one modal hold."""
+        return DiscordLimits.MODAL_INPUTS
+
+    def checked_by(self) -> Extension | None:
+        """The validator each typed text runs on submit."""
+        return self.modal.validation
+
+    def normalizers(self) -> tuple[Extension | None, ...]:
+        """The normalizer of the input, then the one texts are compared through."""
+        return (
+            self.modal.input.normalize,
+            self.unique.normalize if self.unique else None,
+        )
+
 
 Section = Annotated[
     Union[
@@ -1334,6 +1755,8 @@ Section = Annotated[
         ListSection,
         GroupSection,
         DesignSection,
+        MessagesSection,
+        ValueTextsSection,
     ],
     Field(discriminator="type"),
 ]
@@ -1437,18 +1860,81 @@ class IntroStep(StepBase):
         "left out.",
         json_schema_extra={"role": "structure"},
     )
+    thumbnail: Thumbnail = Field(
+        "default",
+        description="The picture of Keiko beside the title of every screen of the "
+        "setup, one of her pictures by name.",
+        examples=["cake"],
+        json_schema_extra={"role": "visual"},
+    )
+    app_emoji: str = Field(
+        "",
+        description="The name of the bot's own application emoji that stands for the "
+        "command's emoji on its setup screens and its panel once it is uploaded, such "
+        "as a platform's logo; the title's own emoji until then.",
+        examples=["platform_logo"],
+        json_schema_extra={"role": "visual"},
+    )
+    media: str | None = Field(
+        None,
+        description="A picture or GIF of the feature at work, drawn under the intro's "
+        "description and sent with the intro's message as its attachment: a file "
+        "under `app/assets/`, or the name its locale files share (`intros/x.gif` "
+        "for `intros/x.pt-br.gif` and `intros/x.en-us.gif`), the session's locale "
+        "picked and Portuguese when that locale has none.",
+        examples=["intros/feature_at_work.gif"],
+        json_schema_extra={"role": "visual"},
+    )
+    _media_files: dict[str, Path] = PrivateAttr(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _media_inside_the_assets(self) -> IntroStep:
+        if self.media is None:
+            return self
+
+        root = FormConstants.ASSETS_ROOT.resolve()
+        named = FormConstants.ASSETS_ROOT / self.media
+        found: dict[str, Path] = {
+            locale: in_locale(named, locale) for locale in LOCALES
+        }
+        for path in found.values():
+            if not path.resolve().is_relative_to(root) or not path.is_file():
+                raise ValueError(f"media {self.media!r} is no file under app/assets")
+        self._media_files = found
+        return self
+
+    def media_path(self, locale: str) -> Path | None:
+        """The file of the intro's picture or GIF in `locale`, Portuguese's when that
+        locale has none, None when the intro declares none."""
+        if self.media is None:
+            return None
+
+        fallback = self._media_files[FormConstants.MEDIA_FALLBACK_LOCALE]
+        return self._media_files.get(str(locale).lower(), fallback)
+
+
+def in_locale(named: Path, locale: str) -> Path:
+    """The file `named` stands for in `locale`, Portuguese's when it has none."""
+    for spoken in (locale, FormConstants.MEDIA_FALLBACK_LOCALE):
+        found = named.with_name(f"{named.stem}.{spoken}{named.suffix}")
+        if found.is_file():
+            return found
+
+    return named
 
 
 class TextStep(ContentStep):
-    """A modal with one text input, checked before it is answered."""
+    """A card of one item whose button opens a modal with one text input."""
 
     type: Literal["text"] = Field(
-        description="Draws a modal with one text input, checked before it is answered.",
+        description="Draws a card of one item whose button opens a modal with one "
+        "text input, checked before it is answered.",
         json_schema_extra={"role": "identity"},
     )
     label: Text | None = Field(
         None,
-        description="The label of the input, the step title when left out.",
+        description="The label of the item and of the input, the step title when "
+        "left out.",
         json_schema_extra={"role": "copy"},
     )
     placeholder: Text | None = Field(
@@ -1485,8 +1971,29 @@ class TextStep(ContentStep):
     )
     image: str = Field(
         "",
-        description="The lookup answer whose picture the review draws under the step's "
-        "line, such as the avatar of the account the lookup found.",
+        description="The lookup answer that holds the picture of the step's value, "
+        "such as the avatar of the account the lookup found: the step, the review "
+        "and the panel draw it beside the value and its `about` lines, the button on "
+        "a row under them; while the picture is unknown nothing changes.",
+        json_schema_extra={"role": "visual"},
+    )
+    about: About | None = Field(
+        None,
+        description="The link a pictured value reads beside its picture, over a line "
+        "that asks to check the picture.",
+        json_schema_extra={"role": "visual"},
+    )
+    button: ButtonSpec | None = Field(
+        None,
+        description="The button beside the step's value on its card, which opens the "
+        "input; Edit when left out.",
+        json_schema_extra={"role": "structure"},
+    )
+    subtitle: bool = Field(
+        False,
+        description="Draws the step's title, its emoji after it, and its description "
+        "as a subtitle under the setup frame; left out, the description reads under "
+        "the item's label.",
         json_schema_extra={"role": "visual"},
     )
     lookup_answers: Open[str] = _open(
@@ -1515,12 +2022,7 @@ class SingleChoiceStep(ContentStep):
     )
     required: bool = Field(
         False,
-        description="Refuses Confirm while nothing is chosen.",
-        json_schema_extra={"role": "behavior"},
-    )
-    auto_confirm: bool = Field(
-        False,
-        description="A press answers at once, with no Confirm button.",
+        description="Refuses Next while nothing is chosen.",
         json_schema_extra={"role": "behavior"},
     )
     format: ValueFormat | None = Field(
@@ -1537,7 +2039,7 @@ class SingleChoiceStep(ContentStep):
 
 def owned_keys(section: Section) -> tuple[str, ...]:
     """The state keys a section writes, its modal's keyed inputs and its selects."""
-    keys = list(section.keys.written())
+    keys = list(section.written_keys())
     keys += [select.key for select in section.picks() if select.key not in keys]
     keys += [
         field.key for field in section.inputs() if field.key and field.key not in keys
@@ -1566,6 +2068,64 @@ class Required(Node):
     def named(self) -> tuple[str, ...]:
         """Every key the rule names, `all` first."""
         return (*self.all, *self.any)
+
+
+class RequiredOverride(Override):
+    """The keys a card requires instead of its own while a rule over its state
+    holds."""
+
+    all: tuple[str, ...] = Field(
+        (),
+        description="Refuses while one of these keys is shown and empty.",
+        json_schema_extra={"role": "behavior"},
+    )
+    any: tuple[str, ...] = Field(
+        (),
+        description="Refuses while every one of these shown keys is empty, for "
+        "settings any one of which is enough.",
+        json_schema_extra={"role": "behavior"},
+    )
+
+    def named(self) -> tuple[str, ...]:
+        """Every key the item names, `all` first."""
+        return (*self.all, *self.any)
+
+
+class DefaultsOverride(Override):
+    """The defaults a card seeds instead of its own while a rule over its state
+    holds."""
+
+    defaults: Open[Scalar | Text] = _open(
+        "state keys of the card -> a value or a text",
+        "The defaults that replace the card's own while the rule holds.",
+        role="behavior",
+        required=True,
+    )
+
+
+class CardRequired(Required):
+    """The keys a card requires, and the keys it requires instead under a rule."""
+
+    overrides: tuple[RequiredOverride, ...] = Field(
+        (),
+        description="Keys that replace the card's `all` and `any` while a rule over "
+        "its state holds, for a setting required only in one mode; the first item "
+        "whose rule holds wins.",
+        json_schema_extra={"role": "conditions"},
+    )
+
+    def named(self) -> tuple[str, ...]:
+        """Every key the rule and its overrides name, `all` first, each once."""
+        keys = list(super().named())
+        for item in self.overrides:
+            keys += [key for key in item.named() if key not in keys]
+        return tuple(keys)
+
+    def now(self, scope: Scope) -> Required:
+        """The keys required in `scope`: the first override whose rule holds, or the
+        card's own."""
+        held = winner(self.overrides, scope) or self
+        return Required(all=held.all, any=held.any)
 
 
 class CardPreview(Node):
@@ -1611,15 +2171,30 @@ class CardStep(ContentStep):
         json_schema_extra={"role": "identity"},
     )
     title: Text = _filled(
-        "The card's heading on its screen, its summary rows and the pickers; a "
-        "top-level card left without one reads the intro's, a card inside a list "
-        "writes it.",
+        "The card's heading on its summary rows and the pickers, and its subtitle "
+        "with `subtitle`; a top-level card left without one reads the intro's, a card "
+        "inside a list writes it.",
         role="copy",
     )
-    header: Header | None = Field(
+    description: Text | None = Field(  # type: ignore[assignment]
         None,
-        description="The card's title and the picture of Keiko beside it.",
+        description="The line under the card's subtitle, written only with `subtitle`.",
+        json_schema_extra={"role": "copy"},
+    )
+    subtitle: bool = Field(
+        False,
+        description="Draws the card's title, its emoji after it, and its description "
+        "as a subtitle under the setup frame, for a card that is one group among "
+        "several (general settings with an optionals page after them); left out, the "
+        "card draws only its items.",
         json_schema_extra={"role": "visual"},
+    )
+    optionals_page: bool = Field(
+        False,
+        description="Draws the sections that can stay empty (none of their keys "
+        "required or seeded) on a page of their own after Next, the essentials "
+        "first; left out, every section is on the card.",
+        json_schema_extra={"role": "structure"},
     )
     edit: Literal["card", "field"] = Field(
         "card",
@@ -1634,9 +2209,11 @@ class CardStep(ContentStep):
         "fills tokens.",
         json_schema_extra={"role": "visual"},
     )
-    required: Required = Field(
-        default_factory=Required,
-        description="Keys that refuse Done while they are empty.",
+    required: CardRequired = Field(
+        default_factory=CardRequired,
+        description="Keys that refuse the card's Next while they are empty (a list the "
+        "card draws by the list's key), each marked with an asterisk while it is empty "
+        "and drawn on the essentials page.",
         json_schema_extra={"role": "behavior"},
     )
     transform: Extension | None = Field(
@@ -1664,6 +2241,14 @@ class CardStep(ContentStep):
         "Seeds the card's state with these values while nothing is answered or saved.",
         role="behavior",
     )
+    default_overrides: tuple[DefaultsOverride, ...] = Field(
+        (),
+        description="Defaults that follow the card's state: the first item whose rule "
+        "holds seeds its defaults in place of the card's own, and a change that makes "
+        "another default win replaces a key still holding the default it had, never "
+        "a value the admin wrote (a menu's text per kind).",
+        json_schema_extra={"role": "behavior"},
+    )
 
     @model_validator(mode="after")
     def _titled(self) -> CardStep:
@@ -1684,6 +2269,24 @@ class CardStep(ContentStep):
         spec = self.preview_spec()
         return spec.tokens if spec else {}
 
+    def default_of(self, key: str, scope: Scope) -> Scalar | Text | None:
+        """The default the card seeds `key` with over the state `scope` reads: the
+        first override whose rule holds and writes the key, else the card's own."""
+        chosen = next(
+            (
+                item.defaults[key]
+                for item in self.default_overrides
+                if key in item.defaults and evaluate(item.when, scope)
+            ),
+            None,
+        )
+        return chosen if chosen is not None else self.defaults.get(key)
+
+    def following_defaults(self) -> tuple[str, ...]:
+        """The keys whose default follows the card's state."""
+        written = [key for item in self.default_overrides for key in item.defaults]
+        return tuple(dict.fromkeys(written))
+
     def state_keys(self) -> tuple[str, ...]:
         """Every state key the sections own, in declaration order."""
         keys: list[str] = []
@@ -1692,6 +2295,22 @@ class CardStep(ContentStep):
                 if key not in keys:
                     keys.append(key)
         return tuple(keys)
+
+    def drawn_keys(self) -> tuple[str, ...]:
+        """Every key the card holds in the order it draws them: each section's keys,
+        the value its transform derives right after the first of its parts, then a
+        field no section owns."""
+        keys = list(self.state_keys())
+        rule = TRANSFORMS.get(self.transform.name) if self.transform else None
+        parts = (
+            [keys.index(part) for part in rule.part_keys if part in keys]
+            if rule
+            else []
+        )
+
+        if rule is not None and parts and rule.value_key not in keys:
+            keys.insert(min(parts) + 1, rule.value_key)
+        return (*keys, *(field.key for field in self.fields if field.key not in keys))
 
     def _owners(self) -> dict[str, tuple[Text, str | None]]:
         owners: dict[str, tuple[Text, str | None]] = {}
@@ -1728,10 +2347,6 @@ class CardStep(ContentStep):
             for field in self.fields
             if field.label is None and field.key not in owners
         )
-
-    def header_title(self) -> Text:
-        """The header's title, or the card's own."""
-        return self.header.title if self.header and self.header.title else self.title
 
 
 class Unique(Node):
@@ -1795,6 +2410,14 @@ class ItemsSpec(Node):
         ],
         json_schema_extra={"role": "copy"},
     )
+    label: Text | None = Field(
+        None,
+        description="What the items are called together, the subtitle over them on "
+        "the screen of a collapsed group titled like the list, its counter beside it "
+        "in brackets; the list's title when left out.",
+        examples=[{"en-us": "Roles", "pt-br": "Cargos"}],
+        json_schema_extra={"role": "copy"},
+    )
 
     def unique_key(self) -> str | None:
         """The item key two items may not share, None when items may repeat."""
@@ -1829,6 +2452,15 @@ class Search(Node):
         return self.screen.title if self.screen else None
 
 
+class InfoOverride(Override):
+    """A review's closing note that replaces its own while the rule holds."""
+
+    info: Text = Field(
+        description="The note shown while the rule holds.",
+        json_schema_extra={"role": "copy"},
+    )
+
+
 class ReviewStep(StepBase):
     """The last screen: the summary and the final Confirm."""
 
@@ -1857,6 +2489,13 @@ class ReviewStep(StepBase):
         "own items.",
         json_schema_extra={"role": "copy"},
     )
+    overrides: tuple[InfoOverride, ...] = Field(
+        (),
+        description="Closing notes that replace `info` while a rule over the form's "
+        "answers holds, for a note true only in one setting (how members add their "
+        "own items, only while they may); the first item whose rule holds wins.",
+        json_schema_extra={"role": "conditions"},
+    )
     lines: tuple[ReviewLine, ...] = Field(
         (),
         description="Lines read from answers the document never keeps, such as what a "
@@ -1877,6 +2516,11 @@ class ReviewStep(StepBase):
         if self.title is None or self.description is None:
             raise ValueError("a review reads its title from an intro")
         return self
+
+    def info_in(self, scope: Scope | None) -> Text | None:
+        """The closing note the first override whose rule holds writes, else `info`."""
+        chosen = winner(self.overrides, scope)
+        return chosen.info if chosen is not None else self.info
 
 
 class ListStep(ContentStep):
@@ -1948,6 +2592,21 @@ STEP_TYPES: tuple[str, ...] = (
 SILENT = ("intro", "review")
 
 
+def one_line_keys(steps: Sequence[Step]) -> frozenset[str]:
+    """The keys an admin types on one line in a modal of one input, with no format of
+    their own: the review and the panel read each quoted under its label, as the card
+    draws it."""
+    keys: set[str] = set()
+    for step in steps:
+        if isinstance(step, TextStep) and step.format is None:
+            keys.add(step.key)
+        if isinstance(step, CardStep):
+            formatted = {field.key for field in step.fields if field.format}
+            typed = {key for one in step.sections for key in one.typed_on_one_line()}
+            keys |= typed - formatted
+    return frozenset(keys - {""})
+
+
 def listed_on_cards(steps: Sequence[Step]) -> frozenset[str]:
     """The lists a card among `steps` draws and adds to, which a setup never walks."""
     return frozenset(
@@ -1957,6 +2616,127 @@ def listed_on_cards(steps: Sequence[Step]) -> frozenset[str]:
         for section in step.sections
         if section.adds_to()
     )
+
+
+def _essential(section: Section, card: CardStep, required: set[str]) -> bool:
+    keys = {*owned_keys(section), section.adds_to()} - {""}
+    conditional = {
+        key
+        for item in card.required.overrides
+        if _shown_while(section, item.when, card)
+        for key in item.named()
+    }
+    seeded = keys & set(card.defaults)
+    return bool(keys & (required | conditional) or seeded) or section.keeps_a_default()
+
+
+def _shown_while(section: Section, rule: When, card: CardStep) -> bool:
+    if section.when is None:
+        return True
+
+    return any(
+        scope is None or (evaluate(section.when, scope) and evaluate(rule, scope))
+        for scope in _branches(card, (rule,))
+    )
+
+
+def optional_sections(card: CardStep, review: Required | None = None) -> frozenset[str]:
+    """The keys of the card's sections a setup draws on its optionals page, after the
+    essentials (`can_stay_empty`); none for a card that keeps every section on
+    itself."""
+    return can_stay_empty(card, review) if card.optionals_page else frozenset()
+
+
+def marked_optional(card: CardStep, review: Required | None = None) -> frozenset[str]:
+    """The keys of the card's sections that read "(optional)" after their label: the
+    ones that can stay empty on a card with no optionals page to gather them."""
+    return frozenset() if card.optionals_page else can_stay_empty(card, review)
+
+
+def marked_optional_keys(definition: FormDefinition) -> frozenset[str]:
+    """The keys the review reads "(optional)" after: the ones each of the form's
+    own cards marks on itself (`marked_optional`), its sections' keys and the lists
+    they draw."""
+    keys: set[str] = set()
+    for step in definition.steps:
+        if not isinstance(step, CardStep):
+            continue
+        marked = marked_optional(step, review_of(definition, step))
+        for section in step.sections:
+            if section.key in marked:
+                keys.update(owned_keys(section))
+                keys.update({section.adds_to()} - {""})
+    return frozenset(keys)
+
+
+def can_stay_empty(card: CardStep, review: Required | None = None) -> frozenset[str]:
+    """The keys of the card's sections that can stay empty: none of their keys
+    required (by the card, one of its overrides or the `review`) or seeded, with no
+    default of their own and no rule of an essential section reading them; a group
+    when every section it holds is one."""
+    required = {*card.required.all, *card.required.any}
+    required |= set(review.named()) if review is not None else set()
+    owners: dict[str, list[str]] = {}
+    for section in card.sections:
+        for key in owned_keys(section):
+            owners.setdefault(key, []).append(section.key)
+    essential = {
+        section.key for section in card.sections if _essential(section, card, required)
+    }
+    grown = True
+    while grown:
+        before = len(essential)
+        for section in card.sections:
+            if section.key not in essential and essential & set(section.holds()):
+                essential.add(section.key)
+            if section.key in essential:
+                essential.update(
+                    owner
+                    for leaf in leaves(section.when)
+                    for owner in owners.get(leaf.key, ())
+                )
+        grown = len(essential) > before
+    return frozenset(
+        section.key for section in card.sections if section.key not in essential
+    )
+
+
+@dataclass(frozen=True)
+class Placement:
+    """The keys of a card's sections a setup draws on its essentials, and on its
+    optionals page, each in the card's order."""
+
+    essentials: tuple[str, ...]
+    optionals: tuple[str, ...]
+
+
+def placement(definition: FormDefinition) -> dict[str, Placement]:
+    """Where a setup draws the sections of every card of the form, a list's item
+    cards included, by the card's key."""
+    placed: dict[str, Placement] = {}
+    for step in _walk(definition.steps):
+        if not isinstance(step, CardStep):
+            continue
+        optional = optional_sections(step, review_of(definition, step))
+        keys = [section.key for section in step.sections]
+        placed[step.key] = Placement(
+            tuple(key for key in keys if key not in optional),
+            tuple(key for key in keys if key in optional),
+        )
+    return placed
+
+
+def review_of(definition: FormDefinition, card: CardStep) -> Required | None:
+    """The review's `required` when `card` is one of the form's own steps, which
+    the review checks across them; None for a card inside a list."""
+    review = definition.steps[-1] if definition.steps else None
+    if not isinstance(review, ReviewStep):
+        return None
+
+    if not any(step is card for step in definition.steps):
+        return None
+
+    return review.required
 
 
 class FormFile(Node):
@@ -1985,15 +2765,17 @@ class FormDefinition(FormFile):
 
     key: str = Field(description="The form key, the command folder of its form.yml.")
 
-    def background(self) -> str:
-        """The answer the design previews are drawn over, when one is declared."""
+    def drawn_from(self) -> tuple[str, ...]:
+        """The answers the design previews are drawn from, the picture they are drawn
+        over first, when a gallery declares them."""
         for step in self.steps:
             if not isinstance(step, CardStep):
                 continue
             for section in step.sections:
-                if section.drawn_over():
-                    return section.drawn_over()
-        return ""
+                drawn = (section.drawn_over(), *section.painted())
+                if any(drawn):
+                    return tuple(key for key in drawn if key)
+        return ()
 
     def designs(self) -> tuple[Design, ...]:
         """Every design a gallery of this form offers, in declaration order."""
@@ -2216,8 +2998,7 @@ def produced_keys(step: Step) -> tuple[str, ...]:
     if isinstance(step, TextStep):
         keys += list(step.lookup_answers)
     if isinstance(step, CardStep):
-        keys += [key for key in step.state_keys() if key not in keys]
-        keys += [field.key for field in step.fields if field.key not in keys]
+        keys += [key for key in step.drawn_keys() if key not in keys]
     return tuple(keys)
 
 
@@ -2232,6 +3013,15 @@ def options_for(steps: Sequence[Step], key: str) -> tuple[Option, ...] | None:
                 if choices and section.keys.value == key:
                     return choices
     return None
+
+
+def option_value(options: Sequence[Option], picked: Any) -> Any:
+    """The declared value of the option a select reported as `picked`, a number or a
+    yes or no kept as such, or `picked` itself when no option names it."""
+    return next(
+        (option.value for option in options if str(option.value) == str(picked)),
+        picked,
+    )
 
 
 def _check_leaf(
@@ -2287,6 +3077,9 @@ def _check_scope(
                 definition, step.steps, list(outer) + [(tuple(produced), steps)]
             )
         if isinstance(step, ReviewStep):
+            for item in step.overrides:
+                for leaf in leaves(item.when):
+                    _check_leaf(definition.key, step.key, leaf, scopes)
             for key in step.required.named():
                 if key not in produced:
                     raise CompileError(
@@ -2408,7 +3201,53 @@ def _group_members(steps: Sequence[Step]) -> list[tuple[str, str]]:
             found.append((step.key, named))
         if isinstance(step, CardStep):
             found += [(step.key, field.group) for field in step.fields if field.group]
+            found += [
+                (step.key, held)
+                for section in step.sections
+                if (held := section.panel_group())
+            ]
     return found
+
+
+def card_screens_of(
+    steps: Sequence[Step], group: str
+) -> tuple[tuple[CardStep, Section], ...]:
+    """Each card and its `group` section whose own screen draws what the root heading
+    `group` lists, a list of that heading included, in the cards' order."""
+    named = {step.key for step in steps if panel_group_of(step) == group}
+    found: list[tuple[CardStep, Section]] = []
+    for step in steps:
+        if not isinstance(step, CardStep):
+            continue
+        for holder in step.sections:
+            drawn = any(
+                section.adds_to() in named
+                for section in step.sections
+                if section.key in holder.holds()
+            )
+            if holder.holds() and (holder.panel_group() == group or drawn):
+                found.append((step, holder))
+    return tuple(found)
+
+
+def held_in_groups(steps: Sequence[Step]) -> tuple[tuple[str, str, When | None], ...]:
+    """Each key a card `group` section holds, the `groups` entry it names and the
+    rule that shows it: a section's keys and the list a `list` section draws."""
+    found: list[tuple[str, str, When | None]] = []
+    for step in steps:
+        if not isinstance(step, CardStep):
+            continue
+        for group in step.sections:
+            named = group.panel_group()
+            if named is None:
+                continue
+            for section in step.sections:
+                if section.key not in group.holds():
+                    continue
+                drawn = section.adds_to()
+                keys = (*owned_keys(section), *((drawn,) if drawn else ()))
+                found += [(key, named, group.when) for key in keys]
+    return tuple(found)
 
 
 def _check_panel_groups(definition: FormDefinition) -> None:
@@ -2435,6 +3274,14 @@ def _check_panel_groups(definition: FormDefinition) -> None:
         for item in group.overrides:
             for leaf in leaves(item.when):
                 _check_leaf(form, None, leaf, [(produced, definition.steps)])
+        beside = group.button.beside if group.button else None
+        if beside is not None and (beside == group_key or beside not in groups):
+            raise CompileError(
+                form,
+                None,
+                f"groups.{group_key}.button.beside",
+                f"{beside!r} is no other entry of groups",
+            )
 
 
 def _check_modal(definition: FormDefinition, card: CardStep, section: Section) -> None:
@@ -2486,25 +3333,30 @@ def _check_lists(definition: FormDefinition, card: CardStep) -> None:
 def _check_card(definition: FormDefinition, card: CardStep) -> None:
     _check_lists(definition, card)
     state_keys = set(card.state_keys())
+    drawn = {section.adds_to() for section in card.sections} - {""}
     for section in card.sections:
         _check_modal(definition, card, section)
     for section in card.sections:
         for leaf in leaves(section.when):
-            if leaf.key not in state_keys:
+            if leaf.key not in state_keys | drawn:
                 raise CompileError(
                     definition.key, card.key, "when", f"{leaf.key!r} unknown"
                 )
     _check_groups(definition, card)
+    _check_placement(definition, card)
     known = state_keys | {field.key for field in card.fields}
+    drawn = {section.adds_to() for section in card.sections} - {""}
     spec = card.preview_spec()
-    for name, keys in (
-        ("required", card.required.named()),
-        ("preview.required", spec.required.named() if spec else ()),
-        ("defaults", tuple(card.defaults)),
+    for name, keys, allowed in (
+        ("required", card.required.named(), known | drawn),
+        ("preview.required", spec.required.named() if spec else (), known),
+        ("defaults", tuple(card.defaults), known),
     ):
         for key in keys:
-            if key not in known:
+            if key not in allowed:
                 raise CompileError(definition.key, card.key, name, f"{key!r} unknown")
+    _check_overrides(definition, card, state_keys)
+    _check_default_overrides(definition, card, state_keys)
     for key in card.unlabelled():
         raise CompileError(
             definition.key,
@@ -2533,6 +3385,56 @@ def _check_groups(definition: FormDefinition, card: CardStep) -> None:
                 )
 
 
+def _check_overrides(
+    definition: FormDefinition, card: CardStep, state_keys: set[str]
+) -> None:
+    for item in card.required.overrides:
+        for leaf in leaves(item.when):
+            if leaf.key not in state_keys:
+                raise CompileError(
+                    definition.key,
+                    card.key,
+                    "required.overrides",
+                    f"{leaf.key!r} is no state key of the card",
+                )
+
+
+def _check_default_overrides(
+    definition: FormDefinition, card: CardStep, state_keys: set[str]
+) -> None:
+    for item in card.default_overrides:
+        for leaf in leaves(item.when):
+            if leaf.key not in state_keys:
+                raise CompileError(
+                    definition.key,
+                    card.key,
+                    "default_overrides",
+                    f"{leaf.key!r} is no state key of the card",
+                )
+        for key in item.defaults:
+            if key not in card.defaults:
+                raise CompileError(
+                    definition.key,
+                    card.key,
+                    "default_overrides",
+                    f"{key!r} has no default of the card's own to replace",
+                )
+
+
+def _check_placement(definition: FormDefinition, card: CardStep) -> None:
+    optional = optional_sections(card, review_of(definition, card))
+    for group in card.sections:
+        pages = {key in optional for key in (group.key, *group.holds())}
+        if group.holds() and len(pages) > 1:
+            raise CompileError(
+                definition.key,
+                card.key,
+                "sections",
+                f"{group.key!r} holds sections of the essentials and of the "
+                "optionals page",
+            )
+
+
 def _check_section_keys(
     definition: FormDefinition, card: CardStep, state_keys: set[str]
 ) -> None:
@@ -2545,6 +3447,15 @@ def _check_section_keys(
                 "image",
                 f"{section.image!r} is no state key or lookup answer of the card",
             )
+        about = section.about.keys() if section.about else ()
+        unknown = [key for key in about if key not in state_keys | looked_up]
+        if unknown or (about and not section.image):
+            raise CompileError(
+                definition.key,
+                card.key,
+                "about",
+                f"{unknown or about!r} needs a picture and lookup answers of the card",
+            )
         fills = section.filled()
         if fills is not None and fills.into not in state_keys:
             raise CompileError(
@@ -2553,6 +3464,22 @@ def _check_section_keys(
                 "fills",
                 f"{fills.into!r} is no state key of the card",
             )
+        texted = section.texts_for()
+        if texted and texted not in state_keys:
+            raise CompileError(
+                definition.key,
+                card.key,
+                "values_of",
+                f"{texted!r} is no state key of the card",
+            )
+        for painted in section.painted():
+            if painted not in state_keys:
+                raise CompileError(
+                    definition.key,
+                    card.key,
+                    "paints",
+                    f"{painted!r} is no state key of the card",
+                )
 
 
 def _walk(steps: Sequence[Step]) -> list[Step]:
@@ -2597,6 +3524,15 @@ def _check_lookup_answers(definition: FormDefinition) -> None:
                 step.key,
                 "image",
                 f"{step.image!r} is no lookup answer of the step",
+            )
+        about = step.about.keys() if step.about else ()
+        unknown = [key for key in about if key not in step.lookup_answers]
+        if unknown or (about and not step.image):
+            raise CompileError(
+                definition.key,
+                step.key,
+                "about",
+                f"{unknown or about!r} needs a picture and lookup answers of the step",
             )
 
 
@@ -2749,19 +3685,57 @@ def _held_components(card: CardStep, group: Section) -> int:
     )
 
 
-def card_components(card: CardStep, back: bool = True) -> int:
-    """How many components the card can take on Discord, each group at its most."""
-    frame = 1 + 4 + 1 + 1
-    held = {key for group in card.sections for key in group.holds()}
-    sections = 0
+def _branches(card: CardStep, rules: Sequence[When] = ()) -> list[Scope | None]:
+    keys = sorted(
+        {leaf.key for section in card.sections for leaf in leaves(section.when)}
+        | {leaf.key for rule in rules for leaf in leaves(rule)}
+    )
+    choices: list[list[Any]] = []
+    for key in keys:
+        options = options_for([card], key)
+        if not options:
+            return [None]
 
-    for section in card.sections:
-        if section.key in held:
-            continue
-        drawn = _section_components(section)
-        if section.holds():
-            drawn = max(drawn, _held_components(card, section))
-        sections += drawn
+        values: list[Any] = [option.value for option in options]
+        choices.append(values if key in card.defaults else [*values, None])
+    combinations = list(product(*choices))
+    if len(combinations) > FormConstants.CARD_BRANCHES_MAX:
+        return [None]
+
+    return [Scope(dict(zip(keys, combination))) for combination in combinations]
+
+
+def _shown(card: CardStep, saved: bool, scope: Scope | None) -> list[Section]:
+    return [
+        section
+        for section in card.sections
+        if section.drawn(saved) and (scope is None or evaluate(section.when, scope))
+    ]
+
+
+def _page_components(page: Sequence[Section]) -> int:
+    held = {key for group in page for key in group.holds()}
+    return sum(
+        _section_components(section) for section in page if section.key not in held
+    )
+
+
+def card_components(card: CardStep, back: bool = True) -> int:
+    """How many components the card can take on Discord: the largest of the screens
+    it draws (each page of a setup and the whole card of an edit) under each
+    combination of the values its sections' rules read, so sections that never show
+    together are never counted together, a group as the lines and the button it
+    draws there (its own screen is counted by `group_components`); the frame counts
+    its head, its step strip, its divider and its footer."""
+    frame = 1 + 4 + 1 + 1 + 1
+    optional = optional_sections(card)
+    pages: list[list[Section]] = []
+    for scope in _branches(card):
+        setup = _shown(card, False, scope)
+        pages.append([section for section in setup if section.key not in optional])
+        pages.append([section for section in setup if section.key in optional])
+        pages.append(_shown(card, True, scope))
+    sections = max(_page_components(page) for page in pages)
     buttons = 2 + int(back) + int(card.previewed())
     rows = -(-buttons // DiscordLimits.BUTTONS_PER_ROW)
     return frame + sections + rows + buttons
@@ -2779,17 +3753,20 @@ def _panel_block_components(listed: ListStep | None) -> int:
 def group_components(
     card: CardStep, group: Section, lists: Mapping[str, ListStep] | None = None
 ) -> int:
-    """How many components a group's own screen can take: its sections and Back, or
-    the panel's blocks on a collapsed group's, a list of `lists` one block per item
-    at its most."""
+    """How many components a group's own screen can take: the frame (its head, its
+    step strip, its divider, its subtitle and its footer) and Back, around its
+    sections, or around the panel's blocks and their closing divider on a collapsed
+    group's, a list of `lists` one block per item at its most."""
+    frame = 1 + 4 + 1 + 1 + 1 + 1
     if not group.collapsed_on_card():
-        return 1 + 2 + 1 + 1 + _held_components(card, group) + 2
+        return frame + _held_components(card, group) + 2
+
     drawn = sum(
         _panel_block_components((lists or {}).get(section.adds_to()))
         for section in card.sections
         if section.key in group.holds()
     )
-    return 1 + 4 + 1 + 1 + drawn + 2
+    return frame + drawn + 1 + 2
 
 
 def cards_with_back(steps: Sequence[Step]) -> Iterator[tuple[CardStep, bool]]:
@@ -2836,6 +3813,11 @@ def _check_limits(definition: FormDefinition) -> None:
             (f"{group.key}.sections", group_components(step, group, lists))
             for group in step.sections
             if group.holds()
+        ]
+        screens += [
+            (f"{section.key}.max", section.screen_components())
+            for section in step.sections
+            if section.screen_components()
         ]
         for field, estimate in screens:
             if estimate > CV2_MAX_COMPONENTS:

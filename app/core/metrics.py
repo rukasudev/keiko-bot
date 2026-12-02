@@ -5,9 +5,12 @@ Prometheus, never product analytics (docs/analytics.md). Every label is a closed
 vocabulary, and no label is ever a guild or a user id.
 """
 import math
+import re
 import time
 from contextlib import contextmanager
-from typing import Callable, Iterator, Literal, Optional
+from contextvars import ContextVar
+from datetime import datetime, timezone
+from typing import Any, Callable, Dict, Iterator, Literal, Optional
 
 import discord
 from prometheus_client import Counter, Gauge, Histogram
@@ -40,6 +43,31 @@ DEPENDENCY_LATENCY = Histogram(
     buckets=Dependencies.LATENCY_BUCKETS,
 )
 
+FIRST_ANSWER_AGE = Histogram(
+    "keiko_interaction_first_answer_age_seconds",
+    "How old an interaction was when its first answer came back from Discord",
+    ["kind"],
+    buckets=Dependencies.FIRST_ANSWER_AGE_BUCKETS,
+)
+INTERACTION_REQUESTS = Histogram(
+    "keiko_interaction_discord_requests",
+    "Requests one interaction sent to Discord, by route",
+    ["route"],
+    buckets=Dependencies.INTERACTION_REQUESTS_BUCKETS,
+)
+INTERACTION_KINDS = {
+    discord.InteractionType.application_command: "command",
+    discord.InteractionType.component: "component",
+    discord.InteractionType.modal_submit: "modal",
+}
+DISCORD_ROUTES = tuple(
+    (route, method, re.compile(pattern))
+    for route, method, pattern in Dependencies.DISCORD_ROUTES
+)
+_requests: ContextVar[Optional[Dict[str, int]]] = ContextVar(
+    "interaction_requests", default=None
+)
+
 HELD_ENTRIES = Gauge(
     "keiko_held_entries",
     "Entries each in-process structure that can grow holds, read at every scrape",
@@ -59,6 +87,52 @@ def discord_error_code(error: Optional[BaseException]) -> str:
     if isinstance(error, discord.HTTPException) and error.code:
         return str(error.code)
     return ""
+
+
+def record_first_answer(interaction: Any) -> None:
+    """Count how old `interaction` was when its first answer came back, by its kind
+    (`command`, `component`, `modal` or `other`)."""
+    kind = INTERACTION_KINDS.get(getattr(interaction, "type", None), "other")
+    created: Optional[datetime] = getattr(interaction, "created_at", None)
+    if created is None:
+        return
+
+    age = (datetime.now(timezone.utc) - created).total_seconds()
+    FIRST_ANSWER_AGE.labels(kind=kind).observe(max(0.0, age))
+
+
+@contextmanager
+def counting_discord_requests() -> Iterator[Dict[str, int]]:
+    """Count the requests sent to Discord inside the block, one interaction's, by
+    route; each route is observed once when it ends, a route it never used as 0."""
+    counted: Dict[str, int] = {}
+    token = _requests.set(counted)
+    try:
+        yield counted
+    finally:
+        _requests.reset(token)
+        for route in (*(route for route, _method, _path in DISCORD_ROUTES), "other"):
+            INTERACTION_REQUESTS.labels(route=route).observe(counted.get(route, 0))
+
+
+def count_discord_request(request: Any) -> None:
+    """Count one request discord.py is sending, when an interaction is counting."""
+    counted = _requests.get()
+    if counted is None:
+        return
+
+    route = discord_route(str(request.method), request.url.path)
+    counted[route] = counted.get(route, 0) + 1
+
+
+def discord_route(method: str, path: str) -> str:
+    """The route of a request to Discord's API, from `Dependencies.DISCORD_ROUTES`,
+    or `other`."""
+    for route, wanted, pattern in DISCORD_ROUTES:
+        if method.upper() == wanted and pattern.search(path):
+            return route
+
+    return "other"
 
 
 def record_loop_lag(seconds_late: float) -> None:

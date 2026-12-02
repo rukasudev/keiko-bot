@@ -21,8 +21,16 @@ from app.core.facts import Facts
 from app.core.i18n import CopyBlock, CopyText
 from app.core.utils import fill, ml, parse_locale
 from app.ui.buttons import GenericButton
-from app.ui.embed import base_embed
-from app.ui.pagination import PaginationView
+from app.ui.embed import (
+    base_embed,
+    card_footer,
+    card_frame,
+    card_header,
+    card_row,
+    standard_footer,
+)
+from app.ui.pagination import CardPage, CardPages, PaginationView, paged_footer
+from app.ui.select import select_option
 
 
 class RecordsDetail(CopyBlock):
@@ -198,8 +206,9 @@ class RecordsBrowser:
     async def send(
         self, interaction: discord.Interaction, user_id: Optional[str] = None
     ) -> None:
-        """The list, or its empty state, as the answer to `interaction`: only the
-        records of the member `user_id` when given."""
+        """The list, or its empty state, as the answer to `interaction`, or as its
+        followup once it was deferred: only the records of the member `user_id` when
+        given."""
         await self._listed(interaction, user_id)
 
     async def _listed(
@@ -211,8 +220,15 @@ class RecordsBrowser:
         if not records:
             empty = self._empty_copy(shown, filtered=bool(chosen))
             if empty:
+                embed = base_embed(shown.title, empty)
+                if interaction.response.is_done():
+                    await interaction.followup.send(
+                        embed=embed, ephemeral=self.ephemeral
+                    )
+                    return
+
                 await interaction.response.send_message(
-                    embed=base_embed(shown.title, empty), ephemeral=self.ephemeral
+                    embed=embed, ephemeral=self.ephemeral
                 )
                 return
 
@@ -227,6 +243,34 @@ class RecordsBrowser:
         if shown.filter:
             view.add_item(self._filter_button(shown.filter, filtered=bool(chosen)))
         await view.send(ephemeral=self.ephemeral)
+
+    async def send_card(self, interaction: discord.Interaction) -> None:
+        """The list as a card shown a page at a time, `sep` records to a page under
+        its title and description beside Keiko's picture, the arrows under it, as the
+        answer to `interaction`; its empty state alone on the card when nothing is
+        found."""
+        shown = self._shown(interaction.locale)
+        records = await self.fetch(interaction, None)
+        fields = list(self.to_fields(records, interaction).items()) if records else []
+        pages = max(1, -(-len(fields) // self.sep))
+        locale = parse_locale(self.locale or interaction.locale)
+
+        async def draw(page: int) -> CardPage:
+            card = card_frame()
+            card_header(card, shown.title, shown.description, icons.IMAGE_02)
+            listed = fields[(page - 1) * self.sep : page * self.sep]
+            if not listed and shown.empty:
+                card_row(card, shown.empty)
+            for index, (name, value) in enumerate(listed):
+                shown_name = f"**{name}**\n" if self.named else ""
+                card_row(card, f"{shown_name}{value}", separated=index == 0)
+            closing = paged_footer(standard_footer(locale), page, pages, locale)
+            card_footer(card, closing)
+            return card, ()
+
+        view = CardPages(draw, pages, locale=locale)
+        await view.opened()
+        await interaction.response.send_message(view=view, ephemeral=self.ephemeral)
 
     async def reply(
         self,
@@ -375,13 +419,12 @@ class FilterPicker(discord.ui.View):
 
 
 def _option_select(options: Sequence[str], placeholder: str) -> discord.ui.Select[Any]:
-    text = DiscordLimits.SELECT_OPTION_TEXT
     return discord.ui.Select(
         options=[
-            discord.SelectOption(label=label[:text], value=str(position))
+            select_option(label, str(position))
             for position, label in enumerate(options[: DiscordLimits.SELECT_OPTIONS])
         ],
-        placeholder=placeholder[:text],
+        placeholder=placeholder[: DiscordLimits.SELECT_OPTION_TEXT],
         min_values=0,
         max_values=1,
     )

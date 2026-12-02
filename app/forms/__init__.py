@@ -2,6 +2,7 @@
 
 from app.forms.discord.callbacks import open_feature, run_feature_command
 from app.forms.discord.transitions import Ending
+from app.forms.form.responses.links import without_scheme
 from app.forms.form.responses.responses import (
     document_values,
     item_values,
@@ -17,4 +18,5 @@ __all__ = [
     "list_values",
     "open_feature",
     "run_feature_command",
+    "without_scheme",
 ]

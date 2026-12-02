@@ -39,7 +39,6 @@ TERMINAL = (
     "setup.completed",
     "setup.discarded",
     "setup.abandoned",
-    "setup.discard_recovered",
 )
 
 
