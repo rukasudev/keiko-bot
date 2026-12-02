@@ -5,51 +5,27 @@ steps:
       en-us: 👩‍🎓 Auto Roles
       pt-br: 👩‍🎓 Cargos Automáticos
     description:
-      en-us: Enabling this feature allows me to automatically give roles to new members when they join your server, and new roles as they spend time in it!
-      pt-br: Ativar esta função faz com que eu dê cargos automaticamente para quem entrar no seu servidor, e novos cargos conforme o tempo de cada um nele!
+      en-us: I automatically give roles to whoever joins the server, and new roles as they spend time in it!
+      pt-br: Eu dou cargos automaticamente para quem entra no servidor, e novos cargos conforme o tempo de cada um nele!
     panel:
       description:
         en-us: I give these roles automatically to everyone who joins the server, and each time role once a member reaches its time in the server.
         pt-br: Dou estes cargos automaticamente para quem entra no servidor, e cada cargo por tempo quando o membro completa o tempo dele no servidor.
+    media: intros/roles.gif
 
   - type: card
     key: default_roles_config
-    title:
-      en-us: Auto Roles
-      pt-br: Cargos Automáticos
-    description:
-      en-us: Choose the roles I'll give automatically to whoever joins the server, and the roles by time in the server.
-      pt-br: Escolha os cargos que eu vou dar automaticamente para quem entrar no servidor, e os cargos por tempo no servidor.
     emoji: 👩‍🎓
-    header:
-      thumbnail: default
     edit: field
+    required:
+      all: [default_roles]
     fields:
-      - key: default_roles_bot
-        description:
-          en-us: The roles I give to every bot that joins.
-          pt-br: Os cargos que eu dou para cada bot que entrar.
       - key: default_roles
-        description:
-          en-us: The roles I give to every person that joins.
-          pt-br: Os cargos que eu dou para cada pessoa que entrar.
+      - key: default_roles_bot
+      - key: role_ladder_accumulate
+        format: boolean
+        group: ladder
     sections:
-      - type: selects
-        key: default_roles_bot
-        emoji: 🤖
-        label: ${ref.roles_for_bots}
-        screen:
-          description:
-            en-us: I give these roles to every bot that joins the server.
-            pt-br: Eu dou estes cargos para cada bot que entrar no servidor.
-        selects:
-          - type: assignable_roles
-            key: default_roles_bot
-            emoji: 🤖
-            label: ${ref.roles_for_bots}
-            placeholder:
-              en-us: Roles for bots
-              pt-br: Cargos para bots
       - type: selects
         key: default_roles
         emoji: 👥
@@ -63,9 +39,21 @@ steps:
             key: default_roles
             emoji: 👥
             label: ${ref.roles_for_members}
-            placeholder:
-              en-us: Roles for members
-              pt-br: Cargos para membros
+            placeholder: ${ref.roles_for_members}
+      - type: selects
+        key: default_roles_bot
+        emoji: 🤖
+        label: ${ref.roles_for_bots}
+        screen:
+          description:
+            en-us: I give these roles to every bot that joins the server.
+            pt-br: Eu dou estes cargos para cada bot que entrar no servidor.
+        selects:
+          - type: assignable_roles
+            key: default_roles_bot
+            emoji: 🤖
+            label: ${ref.roles_for_bots}
+            placeholder: ${ref.roles_for_bots}
       - type: group
         key: ladder_screen
         emoji: ⏳
@@ -73,11 +61,11 @@ steps:
         appears_in: setup
         screen:
           description:
-            en-us: When a member reaches the time of a time role, I give them that role and take the time roles that come before it, so each member keeps only the highest one. You can add them later too!
-            pt-br: Quando um membro completa o tempo de um cargo por tempo, eu dou esse cargo e tiro os cargos por tempo que vêm antes dele, então cada membro fica só com o maior. Você pode adicionar depois também!
+            en-us: I give a role for each milestone of a member's time in the server. You can add them later!
+            pt-br: Eu dou um cargo para cada marco de tempo de um membro no servidor. Você pode adicionar depois!
         button:
           label: ${ref.configure}
-        sections: [ladder]
+        sections: [ladder, ladder_accumulate]
         collapsed: true
       - type: list
         key: ladder
@@ -85,6 +73,35 @@ steps:
         label: ${ref.roles_by_time}
         appears_in: setup
         list: role_ladder
+      - type: value_select
+        key: ladder_accumulate
+        emoji: 📚
+        label:
+          en-us: Stack the roles by time
+          pt-br: Acumular cargos por tempo
+        keys:
+          value: role_ladder_accumulate
+        when:
+          key: role_ladder
+          count:
+            min: 1
+        placeholder:
+          en-us: Choose whether they stack
+          pt-br: Escolher se acumulam
+        options:
+          - label: ${ref.yes}
+            value: true
+            description:
+              en-us: Each member keeps every time role they reach.
+              pt-br: Cada membro fica com todos os cargos por tempo que alcançar.
+          - label: ${ref.no}
+            value: false
+            description:
+              en-us: Each member keeps only the highest, and I take the ones before.
+              pt-br: Cada membro fica só com o maior, e eu tiro os de antes.
+    # open: state keys of the card -> a value or a text
+    defaults:
+      role_ladder_accumulate: false
 
   - type: list
     key: role_ladder
@@ -100,35 +117,25 @@ steps:
         normalize:
           name: calendar_span
       name:
-        en-us: ${answer.role:role} → ${answer.time:time_span}
-        pt-br: ${answer.role:role} → ${answer.time:time_span}
-    counter: ${ref.set_up_counter}
+        en-us: "${answer.role:role}: more than ${answer.time:time_span}"
+        pt-br: "${answer.role:role}: mais de ${answer.time:time_span}"
+      label: ${ref.roles}
+    counter: ${ref.counter}
     group: ladder
     steps:
       - type: card
         key: rung
         title:
-          en-us: Time Role
+          en-us: Time role
           pt-br: Cargo por tempo
-        description:
-          en-us: Choose how long a member must be in the server, and the role I give them once they get there.
-          pt-br: Escolha há quanto tempo o membro precisa estar no servidor, e o cargo que eu dou para ele quando completar esse tempo.
         emoji: ⏳
-        header:
-          thumbnail: default
         required:
           all: [time, role]
         transform:
           name: time_span
         fields:
           - key: time
-            description:
-              en-us: How long a member must be in the server to get this role.
-              pt-br: Há quanto tempo o membro precisa estar no servidor para ganhar este cargo.
           - key: role
-            description:
-              en-us: The role I give, taking the time roles that come before it.
-              pt-br: O cargo que eu dou, tirando os cargos por tempo que vêm antes dele.
         sections:
           - type: modal_input
             key: time
@@ -208,41 +215,12 @@ steps:
                   en-us: Choose the role
                   pt-br: Escolher o cargo
                 max: 1
-
-  - type: single_choice
-    key: sync_existing
-    title:
-      en-us: Give the roles to everyone already in the server today?
-      pt-br: Dar os cargos para quem já está no servidor hoje?
-    description:
-      en-us: "These current members will get the roles:\n\n👥 **Members**\n- How many: **${context.members_count}**\n- ${plural.default_roles|Role to give these members|Roles to give these members}: ${answer.default_roles:role|Empty}\n\n🤖 **Bots**\n- How many: **${context.bots_count}**\n- ${plural.default_roles_bot|Role to give these bots|Roles to give these bots}: ${answer.default_roles_bot:role|Empty}"
-      pt-br: "Os seguintes membros atuais irão receber os cargos:\n\n👥 **Membros**\n- Quantidade: **${context.members_count}**\n- ${plural.default_roles|Cargo a ser atribuído a esses membros|Cargos a serem atribuídos a esses membros}: ${answer.default_roles:role|Em branco}\n\n🤖 **Bots**\n- Quantidade: **${context.bots_count}**\n- ${plural.default_roles_bot|Cargo a ser atribuído a esses bots|Cargos a serem atribuídos a esses bots}: ${answer.default_roles_bot:role|Em branco}"
-    emoji: 🔄
-    hidden: true
-    when:
-      any:
-        - key: default_roles
-          present: true
-        - key: default_roles_bot
-          present: true
-    options:
-      - label:
-          en-us: "Yes"
-          pt-br: Sim
-        value: true
-        style: primary
-      - label:
-          en-us: "No"
-          pt-br: Não
-        value: false
-        style: secondary
-    required: true
-    auto_confirm: true
+        # open: state keys of the card -> a value or a text
+        defaults:
+          unit: weeks
 
   - type: review
     key: confirm
-    required:
-      any: [default_roles, default_roles_bot, role_ladder]
 
 # open: group ids -> a panel group
 groups:
@@ -251,7 +229,7 @@ groups:
     emoji: ⏳
     screen:
       description:
-        en-us: When a member reaches the time of a time role, I give them that role and take the time roles that come before it, so each member keeps only the highest one.
-        pt-br: Quando um membro completa o tempo de um cargo por tempo, eu dou esse cargo e tiro os cargos por tempo que vêm antes dele, então cada membro fica só com o maior.
+        en-us: I give a role for each milestone of a member's time in the server.
+        pt-br: Eu dou um cargo para cada marco de tempo de um membro no servidor.
     opens: screen
     collapsed: true

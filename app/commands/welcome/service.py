@@ -14,11 +14,12 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from app import logger
 from app.constants import Commands as constants
+from app.constants import FormConstants, Style
 from app.constants import LogTypes as logconstants
-from app.constants import Style
 from app.constants import ViewConstants as view_constants
 from app.core import analytics, cache, images, members
 from app.core.commands import MemberJoined
+from app.core.servers import server_language
 from app.core.threads import to_thread
 from app.core.utils import fill_placeholders, ml, split_messages, values_of
 from app.exceptions import ErrorContext
@@ -30,7 +31,8 @@ from app.forms.features.feature import (
     Opened,
 )
 from app.forms.form.components import Button
-from app.ui.embed import announcement_embed
+from app.forms.form.form_yaml import LOCALES, in_locale
+from app.ui.embed import announcement_embed, takes_files
 from app.ui.message_preview import MessagePreviewView
 
 
@@ -64,6 +66,24 @@ def parse_welcome_messages(welcome_messages: Any, member: discord.Member) -> str
     return render_welcome_message(random.choice(messages), member)
 
 
+def welcome_texts(saved: Mapping[str, Any], locale: str) -> Tuple[str, List[str], str]:
+    """The title, the messages and the footer a welcome posts: the server's own, or
+    Keiko's in `locale` while the server keeps its default."""
+    if saved.get("welcome_messages_mode") == "default":
+        defaults = "welcome_messages.ui.announcement.defaults"
+        return (
+            ml(f"{defaults}.title", locale),
+            split_messages(ml(f"{defaults}.description", locale)),
+            ml(f"{defaults}.footer", locale),
+        )
+
+    return (
+        str(saved.get("welcome_messages_title") or ""),
+        split_messages(saved.get("welcome_messages")),
+        str(saved.get("welcome_messages_footer") or ""),
+    )
+
+
 async def greet(joined: MemberJoined) -> None:
     """Welcome the member who joined."""
     await send_welcome_message(joined.member)
@@ -78,7 +98,9 @@ async def send_welcome_message(member: discord.Member) -> None:
 
     saved = document_values(cogs)
     channel_id = saved.get("welcome_messages_channel")
-    welcome_messages = saved.get("welcome_messages")
+    keeps_default = saved.get("welcome_messages_mode") == "default"
+    locale = await server_language(str(member.guild.id)) if keeps_default else ""
+    title, welcome_messages, footer = welcome_texts(saved, locale)
 
     if not channel_id or not welcome_messages:
         return
@@ -90,8 +112,8 @@ async def send_welcome_message(member: discord.Member) -> None:
         return
 
     settings = WelcomeSettings(
-        title=saved["welcome_messages_title"],
-        footer=saved.get("welcome_messages_footer") or "",
+        title=title,
+        footer=footer,
         design=saved.get("welcome_design", "server_blur"),
         custom_image=saved.get("welcome_custom_image"),
     )
@@ -110,7 +132,7 @@ async def send_welcome_message(member: discord.Member) -> None:
         nonlocal drew_plain
         drew_plain = True
 
-    attaches = channel.permissions_for(member.guild.me).attach_files
+    attaches = takes_files(channel)
     linked = not attaches and not _custom_image_shown(settings)
     mentions = discord.AllowedMentions(everyone=False, roles=False, users=[member])
     try:
@@ -151,8 +173,11 @@ async def generate_design_previews(
     designs: Sequence[str],
     title: str,
     background: Optional[str] = None,
+    *,
+    locale: str = FormConstants.MEDIA_FALLBACK_LOCALE,
 ) -> Dict[str, str]:
-    """One preview url per design, drawn with `title` over `background` when sent."""
+    """One preview url per design, drawn with `title` over `background` when sent,
+    the custom image design's example in `locale`."""
     server_icon = str(member.guild.icon.url) if member.guild.icon else None
 
     def banner(background_url: Optional[str]) -> Awaitable[str]:
@@ -169,9 +194,7 @@ async def generate_design_previews(
         "custom_only": (
             as_sent
             if background
-            else lambda: images.upload_asset(
-                _asset_path("app/assets/welcome/custom_only_preview.gif")
-            )
+            else lambda: images.upload_asset(_custom_only_example(locale))
         ),
     }
 
@@ -266,6 +289,7 @@ async def send_welcome_message_preview(
             "welcome_messages_title",
             "welcome_messages",
             "welcome_messages_footer",
+            "welcome_messages_mode",
             "welcome_design",
             "welcome_custom_image",
         ),
@@ -278,8 +302,7 @@ async def send_welcome_message_preview(
 
         welcome_data = document_values(cogs)
 
-    title = welcome_data.get("welcome_messages_title")
-    messages = welcome_data.get("welcome_messages")
+    title, messages, footer = welcome_texts(welcome_data, str(interaction.locale))
     if not title or not messages:
         return
 
@@ -293,11 +316,11 @@ async def send_welcome_message_preview(
 
     settings = WelcomeSettings(
         title=title,
-        footer=welcome_data.get("welcome_messages_footer") or "",
+        footer=footer,
         design=welcome_data.get("welcome_design", "server_blur"),
         custom_image=welcome_data.get("welcome_custom_image"),
     )
-    pages = await welcome_preview_pages(member, split_messages(messages), settings)
+    pages = await welcome_preview_pages(member, messages, settings)
     await MessagePreviewView(pages, interaction.locale).send(interaction)
 
 
@@ -306,6 +329,11 @@ def _asset_path(name: str) -> str:
     here = os.path.dirname(os.path.abspath(__file__))
     root = os.path.dirname(os.path.dirname(os.path.dirname(here)))
     return os.path.join(root, name)
+
+
+def _custom_only_example(locale: str) -> str:
+    """The GIF showing the custom image design, in `locale`."""
+    return str(in_locale(constants.WELCOME_CUSTOM_ONLY_PREVIEW, locale))
 
 
 def _plain_background() -> Image.Image:
@@ -398,34 +426,34 @@ def _paint_banner(
     )
     draw.ellipse(circle_bbox, outline="black", width=5)
 
-    font_size = 24
-    font_path = "./app/assets/fonts/Poppins-Bold.ttf"
+    font_size = constants.WELCOME_BANNER_FONT_SIZE
+    font_path = constants.WELCOME_BANNER_FONT
     font = ImageFont.truetype(font_path, font_size)
 
-    welcome_message_bbox = draw.textbbox((0, 0), welcome_message, font=font)
+    title = images.emoji_text(welcome_message, font)
+    welcome_message_bbox = title.box
     welcome_message_width = welcome_message_bbox[2] - welcome_message_bbox[0]
     welcome_message_height = welcome_message_bbox[3] - welcome_message_bbox[1]
     welcome_message_x = (banner_width - welcome_message_width) // 2
     welcome_message_y = circle_center[1] - circle_radius - welcome_message_height - 20
 
-    draw.text(
+    title.draw(
+        overlay,
         (welcome_message_x, welcome_message_y),
-        welcome_message,
-        font=font,
         fill="white",
         stroke_fill="black",
         stroke_width=1,
     )
 
-    username_bbox = draw.textbbox((0, 0), username, font=font)
+    name = images.emoji_text(username, font)
+    username_bbox = name.box
     username_width = username_bbox[2] - username_bbox[0]
     username_x = (banner_width - username_width) // 2
     username_y = circle_center[1] + circle_radius + 10
 
-    draw.text(
+    name.draw(
+        overlay,
         (username_x, username_y),
-        username,
-        font=font,
         fill="white",
         stroke_fill="black",
         stroke_width=1,
@@ -434,15 +462,15 @@ def _paint_banner(
     server_name_font_size = font_size - 2
     server_name_font = ImageFont.truetype(font_path, server_name_font_size)
 
-    server_name_bbox = draw.textbbox((0, 0), server_name, font=server_name_font)
+    server = images.emoji_text(server_name, server_name_font)
+    server_name_bbox = server.box
     server_name_width = server_name_bbox[2] - server_name_bbox[0]
     server_name_x = (banner_width - server_name_width) // 2
     server_name_y = 10
 
-    draw.text(
+    server.draw(
+        overlay,
         (server_name_x, server_name_y),
-        server_name,
-        font=server_name_font,
         fill="white",
         stroke_fill="black",
         stroke_width=1,
@@ -503,38 +531,36 @@ class WelcomeMessagesFeature(GenericCogFeature):
         opened = await super().open(context)
         if opened.document is not None:
             saved = document_values(opened.document)
-            title = str(saved.get("welcome_messages_title") or "")
-            return replace(opened, pending_previews=self.previews(context, title))
-        return Opened(pending_previews=self.previews(context))
+            return replace(opened, pending_previews=self.previews_for(saved, context))
+        return Opened(pending_previews=self.previews_for({}, context))
 
-    async def previews(
-        self, context: OpenContext, title: str = "", background: str = ""
+    async def previews_for(
+        self, values: Mapping[str, Any], context: OpenContext
     ) -> Mapping[str, str]:
-        """One rendered banner per design, drawn with the saved title while the
-        member answers the first steps, over the sent picture when there is one."""
+        """One banner per design, drawn with the title the welcome posts (Keiko's
+        default until one is written), over the picture sent when there is one."""
         designs = [design.value for design in self.definition.designs()]
         if not designs or context.member is None:
             return {}
+
+        title, _messages, _footer = welcome_texts(values, context.locale)
+        default = ml("welcome_messages.ui.announcement.defaults.title", context.locale)
         try:
             drawn = await generate_design_previews(
                 context.member,
                 designs,
-                title or ml("welcome_messages.ui.texts.banner_title", context.locale),
-                background or None,
+                title or default,
+                str(values.get("welcome_custom_image") or "") or None,
+                locale=context.locale,
             )
             return dict(drawn)
         except Exception:
             return {}
 
-    async def previews_for(
-        self, values: Mapping[str, Any], context: OpenContext
-    ) -> Mapping[str, str]:
-        """The banners drawn again, now over the picture the admin just sent."""
-        return await self.previews(
-            context,
-            str(values.get("welcome_messages_title") or ""),
-            str(values.get("welcome_custom_image") or ""),
-        )
+    def pictures(self) -> tuple[str, ...]:
+        """The example of the custom image design in every language, which the
+        gallery draws by link."""
+        return tuple(_custom_only_example(locale) for locale in LOCALES)
 
     def extra_buttons(self, context: OpenContext) -> tuple[Button, ...]:
         """The preview button, worded by the shared Preview button."""

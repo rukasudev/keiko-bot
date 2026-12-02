@@ -5,12 +5,13 @@ steps:
       en-us: 🏷️ Reaction Roles
       pt-br: 🏷️ Cargos por Reação
     description:
-      en-us: Enabling this feature allows me to post a role menu in a channel. Each button on the menu gives a role to whoever clicks it!
-      pt-br: Ativar esta função faz com que eu publique um menu de cargos num canal. Cada botão do menu dá um cargo para quem clicar nele!
+      en-us: I post a role menu in a channel, and each member picks their own roles on it!
+      pt-br: Eu publico um menu de cargos num canal, e cada membro escolhe os próprios cargos nele!
     panel:
       description:
-        en-us: I keep these menus posted, and each click on a button gives or takes its role.
-        pt-br: Mantenho estes menus publicados, e cada clique num botão dá ou tira o cargo dele.
+        en-us: I keep these menus posted, and give or take each role a member picks on them.
+        pt-br: Mantenho estes menus publicados, e dou ou tiro cada cargo que um membro escolhe neles.
+    media: intros/reaction_roles.gif
 
   - type: list
     key: menus
@@ -18,56 +19,47 @@ steps:
       en-us: Menus
       pt-br: Menus
     description:
-      en-us: "Do you want to add more menus? Each menu is one message with its role buttons, in the channel you pick! (Max: 3)"
-      pt-br: "Deseja adicionar mais menus? Cada menu é uma mensagem com os botões dos cargos, no canal que você escolher! (Máx: 3)"
-    emoji: 🏷️
+      en-us: The menus I keep posted, up to 3.
+      pt-br: Os menus que eu mantenho publicados, até 3.
+    emoji: 📋
     items:
       max: 3
       min: 1
     edit: item
     remove: item
-    counter: ${ref.set_up_counter}
+    counter: ${ref.counter}
     last_item_warning:
-      en-us: "You only have **1** menu set up.\n\n$item\n\nIf you remove it now, **$feature** will be **turned off**, I'll delete the menu from its channel and you'll need to set it up again. Are you sure you want to continue?"
-      pt-br: "Você só tem **1** menu configurado.\n\n$item\n\nSe você removê-lo agora, a função **$feature** será **desativada**, eu apago o menu do canal e você vai precisar configurá-la de novo. Tem certeza de que quer continuar?"
+      en-us: "This is your only menu:\n\n$item\n\nIf you remove it, the **$feature** feature will be **turned off**, I'll delete the menu from its channel and you'll need to set it up again. Do you want to continue?"
+      pt-br: "Esse é o seu único menu:\n\n$item\n\nSe você removê-lo, a funcionalidade **$feature** será **desativada**, eu apago o menu do canal e você vai precisar configurá-la de novo. Quer continuar?"
     steps:
       - type: card
         key: menu
         title:
-          en-us: Role Menu
-          pt-br: Menu de Cargos
-        description:
-          en-us: Choose the channel and the roles, and I'll post the menu for the members! The message content already comes set, change it if you want.
-          pt-br: Escolha o canal e os cargos, e eu publico o menu para os membros! O conteúdo da mensagem já vem pronto, mude se quiser.
+          en-us: Menu
+          pt-br: Menu
         emoji: 🏷️
-        header:
-          thumbnail: default
         required:
-          all: [channel, roles]
+          all: [channel, roles, side_image]
         fields:
           - key: channel
-            description:
-              en-us: Where I'll post the menu.
-              pt-br: Onde vou publicar o menu.
+          - key: kind
           - key: title
-            label: ${ref.message_content}
-            description:
-              en-us: The title, the text, the footer and the image of the menu.
-              pt-br: O título, o texto, o rodapé e a imagem do menu.
+            label: ${ref.menu_content}
           - key: text
             hidden: true
           - key: footer
             hidden: true
           - key: image
             hidden: true
+          - key: picture
+          - key: side_image
+            hidden: true
           - key: mode
-            description:
-              en-us: Whether a member takes several roles of the menu or only one.
-              pt-br: Se o membro pega vários cargos do menu ou só um.
           - key: roles
-            description:
-              en-us: Up to 10 roles, one button each.
-              pt-br: Até 10 cargos, um botão para cada.
+          - key: emojis
+          - key: reply
+          - key: reply_mode
+            hidden: true
         sections:
           - type: channel_select
             key: channel
@@ -79,20 +71,143 @@ steps:
               title:
                 en-us: Where should I post the menu?
                 pt-br: Onde devo publicar o menu?
+          - type: value_select
+            key: kind
+            emoji: 🧩
+            label:
+              en-us: Menu type
+              pt-br: Tipo do menu
+            keys:
+              value: kind
+            screen:
+              title:
+                en-us: How do members take the menu's roles?
+                pt-br: Como os membros pegam os cargos do menu?
+            placeholder:
+              en-us: Choose the type
+              pt-br: Escolher o tipo
+            options:
+              - label:
+                  en-us: Select menu
+                  pt-br: Menu de seleção
+                value: select
+                description:
+                  en-us: One button opens the role list only for the member, their roles already checked.
+                  pt-br: Um botão abre a lista de cargos só para a pessoa, com os dela já marcados.
+              - label:
+                  en-us: Reactions
+                  pt-br: Reações
+                value: reactions
+                description:
+                  en-us: One emoji per role, and in Only one mode I need the Manage Messages permission.
+                  pt-br: Um emoji por cargo, e no modo Só um eu preciso da permissão Gerenciar mensagens.
+          - type: selects
+            key: roles
+            emoji: 🎭
+            label: ${ref.roles}
+            selects:
+              - type: assignable_roles
+                key: roles
+                emoji: 🎭
+                label: ${ref.roles}
+                placeholder: ${ref.roles_placeholder}
+                max: 10
+                powerful_roles_warning:
+                  en-us: With this menu, I'll give $roles to any member who picks them, and that lets that member moderate or manage the server. If that's not what you want, change the roles right here on the card.
+                  pt-br: Com este menu, eu dou $roles para qualquer membro que escolher, e isso deixa a pessoa moderar ou gerenciar o servidor. Se não é isso que você quer, mude os cargos aqui mesmo no card.
+          - type: value_texts
+            key: emojis
+            emoji: ✨
+            label:
+              en-us: Emoji for each role
+              pt-br: Emoji de cada cargo
+            keys:
+              value: emojis
+            when:
+              key: kind
+              is: reactions
+            button:
+              label:
+                en-us: Choose emojis
+                pt-br: Escolher emojis
+            values_of: roles
+            blank: keycap
+            unique:
+              error: reaction_roles.ui.errors.emoji_repeated
+              normalize:
+                name: emoji
+            modal:
+              title:
+                en-us: Emoji for each role
+                pt-br: Emoji de cada cargo
+              note:
+                en-us: You can also use your server's emojis here, like $server_emoji!
+                pt-br: Você também pode usar emojis do seu servidor aqui, como o $server_emoji!
+              input:
+                label:
+                  en-us: Emoji for the role $picked
+                  pt-br: Emoji do cargo $picked
+                placeholder:
+                  en-us: "e.g. 🎮"
+                  pt-br: "ex: 🎮"
+                description:
+                  en-us: Paste an emoji or type the name of a server emoji. Left empty, the role keeps its number.
+                  pt-br: Cole um emoji ou digite o nome de um emoji do servidor. Em branco, fica o número do cargo.
+                max_length: 64
+                required: false
+              validation:
+                name: emoji
+                # open: the validator's params -> an answer key or a value
+                params:
+                  error: reaction_roles.ui.errors.emoji
+          - type: value_select
+            key: mode
+            emoji: 🔢
+            label:
+              en-us: Mode
+              pt-br: Modo
+            keys:
+              value: mode
+            screen:
+              title:
+                en-us: How many roles of the menu can a member have?
+                pt-br: Quantos cargos do menu um membro pode ter?
+            placeholder:
+              en-us: Choose how many roles
+              pt-br: Escolher quantos cargos
+            options:
+              - label:
+                  en-us: Several roles
+                  pt-br: Vários cargos
+                value: several
+                description:
+                  en-us: A member takes as many roles of the menu as they want.
+                  pt-br: O membro pega quantos cargos do menu quiser.
+              - label:
+                  en-us: Only one
+                  pt-br: Só um
+                value: one
+                description:
+                  en-us: A member can take only one of the menu's roles.
+                  pt-br: Cada membro só pode pegar um dos cargos do menu.
+          - type: group
+            key: content
+            emoji: 💬
+            label: ${ref.menu_content}
+            screen:
+              title: ${ref.menu_content}
+            sections: [message, picture, side_image]
           - type: modal_input
             key: message
-            emoji: 💬
-            label: ${ref.message_content}
+            emoji: 🔤
+            label:
+              en-us: Menu text
+              pt-br: Texto do menu
             keys:
               value: text
               image: image
-            image: image
-            button:
-              label:
-                en-us: Edit content
-                pt-br: Editar conteúdo
             modal:
-              title: ${ref.message_content}
+              title: ${ref.menu_content}
               inputs:
                 - key: title
                   label: ${ref.title}
@@ -102,8 +217,8 @@ steps:
                   max_length: 50
                 - key: text
                   label:
-                    en-us: Text
-                    pt-br: Texto
+                    en-us: Description
+                    pt-br: Descrição
                   placeholder:
                     en-us: "e.g. Pick the games you play!"
                     pt-br: "ex: Escolha os jogos que você joga!"
@@ -120,65 +235,108 @@ steps:
                 validation:
                   name: image
           - type: value_select
-            key: mode
-            emoji: 🔢
+            key: picture
+            emoji: 🖼️
             label:
-              en-us: Mode
-              pt-br: Modo
-            description:
-              en-us: Choose whether a member can take several roles or only one.
-              pt-br: Escolha se um membro pode pegar vários cargos ou só um.
+              en-us: Menu side image
+              pt-br: Imagem lateral do menu
             keys:
-              value: mode
+              value: picture
             screen:
               title:
-                en-us: How many roles of the menu can a member have?
-                pt-br: Quantos cargos do menu um membro pode ter?
+                en-us: Which image goes beside the menu's title?
+                pt-br: Qual imagem fica ao lado do título do menu?
             placeholder:
-              en-us: Choose how many roles
-              pt-br: Escolher quantos cargos
+              en-us: Choose the image
+              pt-br: Escolher a imagem
             options:
               - label:
-                  en-us: ✅ Several roles
-                  pt-br: ✅ Vários cargos
-                value: several
+                  en-us: Server picture
+                  pt-br: Foto do servidor
+                value: server
                 description:
-                  en-us: A member takes as many roles of the menu as they want.
-                  pt-br: O membro pega quantos cargos do menu quiser.
+                  en-us: I show the server's icon beside the menu's title.
+                  pt-br: Mostro o ícone do servidor ao lado do título do menu.
               - label:
-                  en-us: 🎯 Only one
-                  pt-br: 🎯 Só um
-                value: one
+                  en-us: Custom
+                  pt-br: Personalizada
+                value: custom
                 description:
-                  en-us: Picking a role takes the menu's other roles away.
-                  pt-br: Escolher um cargo tira os outros cargos do menu.
-          - type: selects
-            key: roles
-            emoji: 🎭
+                  en-us: I show an image you upload beside the menu's title.
+                  pt-br: Mostro uma imagem que você envia ao lado do título do menu.
+              - label:
+                  en-us: None
+                  pt-br: Nenhuma
+                value: none
+                description:
+                  en-us: The menu has no image beside its title.
+                  pt-br: O menu fica sem imagem ao lado do título.
+          - type: file_upload
+            key: side_image
+            emoji: 📎
+            label: ${ref.custom_image}
+            keys:
+              image: side_image
+            when:
+              key: picture
+              in: [custom]
+            button:
+              label: ${ref.upload_image}
+            modal:
+              title:
+                en-us: Upload side image
+                pt-br: Enviar imagem lateral
+            validation:
+              name: image
+          - type: messages
+            key: reply
+            emoji: 💌
             label:
-              en-us: Roles
-              pt-br: Cargos
-            selects:
-              - type: assignable_roles
-                key: roles
-                emoji: 🎭
-                label:
-                  en-us: Roles
-                  pt-br: Cargos
-                placeholder: ${ref.roles_placeholder}
-                max: 10
-                powerful_roles_warning:
-                  en-us: With this menu, I'll give $roles to any member who clicks its button, and that lets them moderate or manage the server. If that's not what you want, change the roles right here on the card.
-                  pt-br: Com este menu, eu dou $roles para qualquer membro que clicar no botão, e isso deixa a pessoa moderar ou gerenciar o servidor. Se não é isso que você quer, mude os cargos aqui mesmo no card.
+              en-us: Message to the member
+              pt-br: Mensagem para o membro
+            keys:
+              value: reply
+              mode: reply_mode
+            when:
+              key: kind
+              not_in: [reactions]
+            default: reaction_roles.ui.announcement.message
+            max: 1
+            offers_none: true
+            modal:
+              title:
+                en-us: Message to the member
+                pt-br: Mensagem para o membro
+              input:
+                label: ${ref.message}
+                placeholder:
+                  en-us: "e.g. Welcome to the team, {user}! Enjoy {role}!"
+                  pt-br: "ex: Bem-vindo ao time, {usuario}! Aproveite o {cargo}!"
+                description:
+                  en-us: "The message a member gets right after taking a role on their list. Use {user} and {role}."
+                  pt-br: "Mensagem que a pessoa recebe ao pegar um cargo na lista dela. Use {usuario} e {cargo}."
+                max_length: 100
+                multiline: true
+        default_overrides:
+          - when:
+              key: kind
+              is: reactions
+            # open: state keys of the card -> a value or a text
+            defaults:
+              text:
+                en-us: React with the emoji of the role you want!
+                pt-br: Reaja com o emoji do cargo que você quer!
         # open: state keys of the card -> a value or a text
         defaults:
           title:
-            en-us: 🏷️ Pick your roles
-            pt-br: 🏷️ Escolha seus cargos
+            en-us: Pick your roles
+            pt-br: Escolha seus cargos
           text:
-            en-us: Click the buttons to take or drop a role!
-            pt-br: Clique nos botões para pegar ou largar um cargo!
+            en-us: Click **Choose my roles** to take or drop a role!
+            pt-br: Clique em **Escolher meus cargos** para pegar ou largar um cargo!
+          kind: select
           mode: several
+          picture: server
 
   - type: review
     key: confirm

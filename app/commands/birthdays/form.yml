@@ -5,53 +5,31 @@ steps:
       en-us: 🎂 Birthday Reminders
       pt-br: 🎂 Lembretes de Aniversário
     description:
-      en-us: "Set up how I'll celebrate birthdays in this server!\n\nAfter saving, you add the birthdays with the **➕ Add** button of `/${context.command}`, or each member adds their own with `/birthday`."
-      pt-br: "Configure como eu vou comemorar os aniversários deste servidor!\n\nDepois de salvar, você cadastra os aniversários com o botão **➕ Adicionar** do `/${context.command}`, ou cada membro cadastra o seu com `/aniversário`."
+      en-us: I celebrate each member's birthday on the day, with a message in the channel you choose!
+      pt-br: Eu comemoro o aniversário de cada membro no dia, com uma mensagem no canal que você escolher!
     panel:
       description:
-        en-us: I celebrate the members' birthdays with the settings below.
-        pt-br: Comemoro o aniversário dos membros com as configurações abaixo.
+        en-us: I celebrate the birthday of every member on the list below!
+        pt-br: Comemoro o aniversário de cada membro da lista abaixo!
+    thumbnail: cake
+    media: intros/birthdays.gif
 
   - type: card
     key: birthday_config
-    title:
-      en-us: Birthday reminder settings
-      pt-br: Configuração do lembrete de aniversário
-    description:
-      en-us: Choose the channel, time, mention behavior and the default message for birthday reminders.
-      pt-br: Escolha o canal, horário, menção e mensagem padrão dos lembretes de aniversário.
+    title: ${ref.settings}
     emoji: 🎂
-    header:
-      title:
-        en-us: Reminder Settings
-        pt-br: Configuração do Lembrete
-      thumbnail: cake
     required:
       all: [channel, timezone, notification_time, mention_roles]
     group: settings
     fields:
       - key: channel
-        description:
-          en-us: Pick the channel where I'll send birthday reminders.
-          pt-br: Escolha o canal onde vou enviar os lembretes de aniversário.
       - key: timezone
-        description:
-          en-us: Choose the timezone used to calculate the notification time.
-          pt-br: Escolha o fuso horário usado para calcular o horário da notificação.
       - key: notification_time
-        description:
-          en-us: Choose when I'll send the birthday notification.
-          pt-br: Escolha em qual horário vou enviar a notificação de aniversário.
       - key: mention
-        description:
-          en-us: Choose who I mention when I post a birthday.
-          pt-br: Escolha quem eu marco quando posto um aniversário.
       - key: mention_roles
-        description: ${ref.roles_i_mention_description}
+      - key: self_registration
+        format: boolean
       - key: default_message_mode
-        description:
-          en-us: Customize the default message used when a member has no custom message.
-          pt-br: Personalize a mensagem padrão usada quando um membro não tiver mensagem própria.
       - key: default_message_title
         label:
           en-us: Default message title
@@ -210,12 +188,38 @@ steps:
             emoji: 🏷️
             label: ${ref.roles_i_mention}
             placeholder: ${ref.roles_placeholder}
+      - type: value_select
+        key: self_registration
+        emoji: ✍️
+        label:
+          en-us: Allow self sign-up
+          pt-br: Permitir autocadastro
+        keys:
+          value: self_registration
+        screen:
+          title:
+            en-us: Can each member add their own birthday?
+            pt-br: Cada membro pode cadastrar o próprio aniversário?
+        placeholder:
+          en-us: Choose who adds the birthdays
+          pt-br: Escolher quem cadastra os aniversários
+        options:
+          - label: ${ref.yes}
+            value: "yes"
+            description:
+              en-us: Each member can add their own birthday with ${context.commands.reminders_birthday.personal}.
+              pt-br: Cada membro pode cadastrar o próprio aniversário com ${context.commands.reminders_birthday.personal}.
+          - label: ${ref.no}
+            value: "no"
+            description:
+              en-us: Only the admins add the birthdays, on the panel.
+              pt-br: Só os admins cadastram os aniversários, pelo painel.
       - type: title_content
         key: default_message
         emoji: 💬
         label:
-          en-us: Default member message
-          pt-br: Mensagem padrão dos membros
+          en-us: Birthday message
+          pt-br: Mensagem de parabéns
         keys:
           mode: default_message_mode
           title: default_message_title
@@ -241,6 +245,7 @@ steps:
       notification_time: "10:00"
       mention: everyone
       default_message_mode: default
+      self_registration: "yes"
 
   - type: list
     key: reminders_birthday
@@ -267,17 +272,9 @@ steps:
       - type: card
         key: birthday_member_config
         title:
-          en-us: Member reminder settings
-          pt-br: Configuração do lembrete do membro
-        description:
-          en-us: Pick the member, then set up the date, the message and the image of their birthday.
-          pt-br: Escolha o membro e configure a data, a mensagem e a imagem do aniversário.
+          en-us: Member's birthday
+          pt-br: Aniversário do membro
         emoji: 🎂
-        header:
-          title:
-            en-us: Member Reminder
-            pt-br: Lembrete do Membro
-          thumbnail: cake
         preview:
           # open: preview tokens -> an answer or a context value
           tokens:
@@ -310,6 +307,7 @@ steps:
               en-us: Custom message
               pt-br: Mensagem personalizada
             format: customized
+            hidden: true
           - key: custom_message_title
             label:
               en-us: Message title
@@ -445,8 +443,8 @@ steps:
             key: message
             emoji: 💬
             label:
-              en-us: Message
-              pt-br: Mensagem
+              en-us: Birthday message
+              pt-br: Mensagem de parabéns
             keys:
               mode: use_custom_message
               title: custom_message_title
@@ -471,8 +469,8 @@ steps:
             key: image
             emoji: 🖼️
             label:
-              en-us: Image
-              pt-br: Imagem
+              en-us: Image/GIF
+              pt-br: Imagem/GIF
             keys:
               mode: use_custom_image
               image: custom_image
@@ -495,20 +493,27 @@ steps:
     key: confirm
     preview: true
     info:
-      en-us: Once you confirm below, you can create the members' birthday reminders on the next screen. Or, if you prefer, each member can add their own birthday with `/birthday`!
-      pt-br: Ao confirmar no botão abaixo, você poderá criar os lembretes de aniversário dos membros do servidor na tela seguinte. Se preferir, cada membro também pode cadastrar o próprio aniversário com `/aniversário`!
+      en-us: Once you confirm, you add the birthdays on the panel, or each member adds their own with `${context.commands.reminders_birthday.personal}`!
+      pt-br: Depois de confirmar, você adiciona os aniversários pelo painel, ou cada membro adiciona o seu com `${context.commands.reminders_birthday.personal}`!
+    overrides:
+      - when:
+          key: self_registration
+          is: "no"
+        info:
+          en-us: Once you confirm, you add the birthdays on the panel!
+          pt-br: Depois de confirmar, você adiciona os aniversários pelo painel!
 
 # open: group ids -> a panel group
 groups:
   settings:
-    title:
-      en-us: Reminder Settings
-      pt-br: Configuração do Lembrete
+    title: ${ref.settings}
     emoji: ⚙️
     opens: button
     button:
-      label: ${ref.configure}
+      label: ${ref.settings}
+      beside: summary
   summary:
     title:
-      en-us: Reminders Summary
-      pt-br: Resumo dos Lembretes
+      en-us: 📋 Summary
+      pt-br: 📋 Resumo
+    plain_lines: true

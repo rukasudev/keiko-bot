@@ -1,3 +1,9 @@
+# open: fact names -> a fact the code passes
+facts:
+  holds:
+    type: boolean
+    description: Whether a member holds any of a menu's roles once their select is closed.
+
 command:
   slash:
     subgroup:
@@ -7,16 +13,16 @@ command:
       en-us: reaction
       pt-br: reação
     description:
-      en-us: Keiko posts menus of role buttons so each member picks their own roles with one click
-      pt-br: Keiko publica menus de botões de cargos para cada membro escolher os próprios cargos com um clique
+      en-us: Keiko posts role menus so each member picks their own roles
+      pt-br: Keiko publica menus de cargos para cada membro escolher os próprios cargos
 
   setup:
     label:
       en-us: Reaction Roles
       pt-br: Cargos por Reação
     description:
-      en-us: Role buttons the members click to pick their roles
-      pt-br: Botões de cargos para os membros escolherem os seus
+      en-us: I give the roles your members pick on my menus
+      pt-br: Dou os cargos que os membros escolhem nos meus menus
 
   stats:
     title:
@@ -31,40 +37,97 @@ command:
         pt-br: ✅ Dei $count cargos nos últimos $days dias!
 
 ui:
+  # open: text names -> a text, a text that changes with the state, or a table of texts
+  texts:
+    only_one:
+      en-us: You can have one role from this menu at a time.
+      pt-br: Você pode ter um cargo deste menu por vez.
+    reply:
+      text:
+        en-us: "Now you have: $roles"
+        pt-br: "Agora você tem: $roles"
+      overrides:
+        - when:
+            key: reaction_roles.facts.holds
+            is: false
+          text:
+            en-us: You have no role from this menu now.
+            pt-br: Agora você não tem nenhum cargo deste menu.
+    # open: the member's own select of a menu's roles -> its text
+    picker:
+      open:
+        en-us: Your roles from this menu are checked below. Change them and I'll update them right away!
+        pt-br: Seus cargos deste menu estão marcados abaixo. Mude e eu atualizo na hora!
+      placeholder: ${ref.roles_placeholder}
+    reactions:
+      en-us: React with a role's emoji to take it, and remove your reaction to drop it.
+      pt-br: Reaja com o emoji de um cargo para pegar ele, e tire a reação para largar.
+
   # open: error names -> an error block
   errors:
     paused:
       title:
-        en-us: Menu Paused
-        pt-br: Menu Pausado
+        en-us: Menu paused
+        pt-br: Menu pausado
       message:
         en-us: I'm sorry, but this role menu is paused right now. Try again later, or ask a server admin to unpause it on `${context.commands.reaction_roles}`! 🐶
         pt-br: Sinto muito, mas este menu de cargos está pausado agora. Tente de novo mais tarde, ou peça para um admin do servidor despausar no `${context.commands.reaction_roles}`! 🐶
     menu_gone:
       title:
-        en-us: Menu Not Found
-        pt-br: Menu Não Encontrado
+        en-us: Menu not found
+        pt-br: Menu não encontrado
       message:
         en-us: I'm sorry, but this role menu doesn't exist anymore. Ask a server admin to set up a new one on `${context.commands.reaction_roles}`! 🐶
         pt-br: Sinto muito, mas este menu de cargos não existe mais. Peça para um admin do servidor criar um novo no `${context.commands.reaction_roles}`! 🐶
     role_gone:
       title:
-        en-us: Role Not Found
-        pt-br: Cargo Não Encontrado
+        en-us: Role not found
+        pt-br: Cargo não encontrado
       message:
         en-us: I'm sorry, but this role isn't in the server or in this menu anymore. Ask a server admin to update the menu on `${context.commands.reaction_roles}`! 🐶
         pt-br: Sinto muito, mas esse cargo não está mais no servidor nem neste menu. Peça para um admin do servidor atualizar o menu no `${context.commands.reaction_roles}`! 🐶
     no_permission:
       title:
-        en-us: Missing Role Permission
-        pt-br: Sem Permissão de Cargos
+        en-us: Missing role permission
+        pt-br: Sem permissão de cargos
       message:
         en-us: I'm sorry, but I don't have the **Manage Roles** permission in this server, so I can't give or take roles. Ask a server admin to give it to me and try again!
         pt-br: Sinto muito, mas não tenho a permissão **Gerenciar cargos** neste servidor, então não consigo dar nem tirar cargos. Peça para um admin do servidor me dar essa permissão e tente de novo!
     role_above:
       title:
-        en-us: Role Above Mine
-        pt-br: Cargo Acima do Meu
+        en-us: Role above mine
+        pt-br: Cargo acima do meu
       message:
-        en-us: I'm sorry, but this role sits above mine, so I can't give or take it. Ask a server admin to drag my role above it in **Server Settings > Roles** and try again!
-        pt-br: Sinto muito, mas esse cargo fica acima do meu, então não consigo dar nem tirar ele. Peça para um admin do servidor arrastar o meu cargo para cima dele em **Configurações do servidor > Cargos** e tente de novo!
+        en-us: I'm sorry, but this role sits above mine, so I can't give or take it. Ask a server admin to drag the **Keiko** role above it in **Server Settings > Roles** and try again!
+        pt-br: Sinto muito, mas esse cargo fica acima do meu, então não consigo dar nem tirar ele. Peça para um admin do servidor arrastar o cargo **Keiko** para cima dele em **Configurações do Servidor > Cargos** e tente de novo!
+    emoji_not_found:
+      title:
+        en-us: Emoji not found
+        pt-br: Emoji não encontrado
+      message:
+        en-us: I'm sorry, but I couldn't find the emoji `$typed` you chose for the $picked role. Paste an emoji, or type the name of one of this server's emojis, and try again!
+        pt-br: Sinto muito, mas não encontrei o emoji `$typed` que você escolheu para o cargo $picked. Cole um emoji, ou digite o nome de um emoji deste servidor, e tente de novo!
+    emoji_not_usable:
+      title:
+        en-us: Emoji I can't use
+        pt-br: Emoji que não consigo usar
+      message:
+        en-us: I'm sorry, but I can't use the emoji `$typed` you chose for the $picked role, because it's only for some of the server's roles or Discord turned it off. Pick another emoji and try again!
+        pt-br: Sinto muito, mas não consigo usar o emoji `$typed` que você escolheu para o cargo $picked, porque ele é só de alguns cargos do servidor ou o Discord desativou. Escolha outro emoji e tente de novo!
+    emoji_repeated:
+      title:
+        en-us: Emoji used twice
+        pt-br: Emoji repetido
+      message:
+        en-us: I'm sorry, but `$typed` is already the emoji of another role on this menu. Pick a different emoji for the $picked role and try again!
+        pt-br: Sinto muito, mas o `$typed` já é o emoji de outro cargo deste menu. Escolha um emoji diferente para o cargo $picked e tente de novo!
+  # open: button names -> a ButtonCopy
+  buttons:
+    pick_roles:
+      label:
+        en-us: Choose my roles
+        pt-br: Escolher meus cargos
+  announcement:
+    message:
+      en-us: Congrats, {user}! You got the {role} role! 🐶
+      pt-br: Parabéns, {usuario}! Você recebeu o cargo {cargo}! 🐶

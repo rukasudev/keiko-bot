@@ -14,6 +14,7 @@ from app.constants import Commands as commands_constants
 from app.constants import KeikoIcons
 from app.constants import LogTypes as logconstants
 from app.core.calendar import parse_date_parts
+from app.core.cogs import is_feature_on
 from app.core.dates import format_mm_dd_label, get_month_choices
 from app.core.trace import settle
 from app.core.utils import parse_locale
@@ -21,7 +22,7 @@ from app.decorators import keiko_command
 from app.translator import locale_str
 from app.types.cogs import Cog
 from app.ui.confirm_action import ConfirmActionView
-from app.ui.embed import response_embed, response_error_embed
+from app.ui.embed import response_embed, response_error_card, response_error_embed
 
 
 @app_commands.guild_only()
@@ -122,12 +123,25 @@ class Birthday(
             return
 
         guild_id = str(interaction.guild_id)
-        if not await birthdays_service.accepts_birthdays(guild_id):
+        config = await birthdays_service.birthday_config(guild_id)
+        if not is_feature_on(config):
             _refused("reminders-birthdays-disabled")
             embed = response_error_embed(
                 "reminders_birthday.ui.errors.disabled", interaction.locale, footer=True
             )
             await interaction.response.send_message(embed=embed, ephemeral=True)
+            return
+
+        if not birthdays_service.members_register(config):
+            _refused("reminders-birthdays-self-registration-off")
+            refusal = discord.ui.LayoutView()
+            refusal.add_item(
+                response_error_card(
+                    "reminders_birthday.ui.errors.self_registration_off",
+                    interaction.locale,
+                )
+            )
+            await interaction.response.send_message(view=refusal, ephemeral=True)
             return
 
         await interaction.response.defer(ephemeral=True, thinking=True)

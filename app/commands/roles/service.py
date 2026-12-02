@@ -8,6 +8,7 @@ from itertools import groupby
 from typing import (
     Any,
     AsyncIterable,
+    Awaitable,
     Collection,
     Dict,
     List,
@@ -26,7 +27,13 @@ from app.constants import DiscordLimits
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import analytics, cache, members, trace
-from app.core.calendar import calendar_span, span_days, span_end, span_parts
+from app.core.calendar import (
+    calendar_span,
+    span_days,
+    span_end,
+    span_parts,
+    stored_span_label,
+)
 from app.core.cogs import is_feature_on
 from app.core.commands import MemberJoined
 from app.core.dates import (
@@ -57,13 +64,15 @@ from app.forms.features.feature import (
     CommitResult,
     FollowUp,
     GenericCogFeature,
+    JobDone,
     OpenContext,
     Opened,
 )
 from app.forms.form.form_state import Answer
 from app.forms.form.responses.styles import empty_value
 from app.forms.form.responses.summary import unwrap
-from app.ui.embed import response_card, response_embed, response_error_embed
+from app.ui.confirm_action import Redraw, answer_with
+from app.ui.embed import response_card, response_error_card
 from app.ui.records import RecordsBrowser
 
 SavedRoles = Union[List[str], str, None]
@@ -135,12 +144,12 @@ async def set_on_default_roles_sync(interaction: discord.Interaction) -> None:
     cogs = await cache.read_cog_data(guild.id, "default_roles")
 
     if not cogs:
-        embed = response_error_embed("default_roles.ui.errors.deactivated", locale)
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        card = response_error_card("default_roles.ui.errors.deactivated", locale)
+        await answer_with(interaction, card)
         return
 
-    embed = response_embed("default_roles.ui.responses.syncing", locale, image=True)
-    message = await interaction.followup.send(embed=embed, ephemeral=True, wait=True)
+    syncing = response_card("default_roles.ui.responses.syncing", locale, image=True)
+    redraw = await answer_with(interaction, syncing)
 
     context = ErrorContext.from_interaction(
         flow="default_roles_sync",
@@ -151,13 +160,13 @@ async def set_on_default_roles_sync(interaction: discord.Interaction) -> None:
     try:
         given = await set_default_roles(cogs, guild, every_member(guild))
 
-        embed = response_embed(
+        synced = response_card(
             "default_roles.ui.responses.synced",
             locale,
             image=True,
             facts=command_facts(members=given.members, bots=given.bots),
         )
-        await message.edit(embed=embed)
+        await redraw(synced)
     except Exception as error:
         logger.error(
             f"Failed to sync default roles: {type(error).__name__}: {error}",
@@ -166,6 +175,54 @@ async def set_on_default_roles_sync(interaction: discord.Interaction) -> None:
             exc_info=True,
         )
         raise
+
+
+def _commit_context(
+    interaction: discord.Interaction, guild: discord.Guild, config: Mapping[str, Any]
+) -> CommitContext:
+    return CommitContext(
+        guild_id=str(guild.id),
+        user_id=str(interaction.user.id),
+        locale=str(interaction.locale),
+        document=config,
+        when=interaction.created_at,
+        guild=guild,
+    )
+
+
+async def synced_roles(interaction: discord.Interaction) -> JobDone:
+    """Give everyone on the server the roles their kind gets, after a setup's yes:
+    the roles synced, or that it failed and what to do."""
+    guild = interaction.guild
+    cogs = await cache.read_cog_data(guild.id, "default_roles") if guild else None
+    work = (
+        set_default_roles(cogs, guild, every_member(guild))
+        if guild is not None and cogs
+        else None
+    )
+    return await job_done(work, "synced", "sync_failed", str(interaction.locale))
+
+
+async def job_done(
+    work: Optional[Awaitable[object]], clause: str, failure: str, locale: str
+) -> JobDone:
+    """Run a setup's job and tell it: its clause under `default_roles.ui.texts.done`,
+    or its failure line when there is no work to run or the work raised."""
+    failed = JobDone(failure=ml(f"default_roles.ui.texts.done.{failure}", locale))
+    if work is None:
+        return failed
+
+    try:
+        await work
+    except Exception as error:
+        logger.error(
+            f"Failed the default roles job {clause}: {type(error).__name__}: {error}",
+            log_type=logconstants.COMMAND_ERROR_TYPE,
+            exc_info=True,
+        )
+        return failed
+
+    return JobDone(clause=ml(f"default_roles.ui.texts.done.{clause}", locale))
 
 
 def assignable_roles(cogs: Mapping[str, Any], guild: discord.Guild) -> DefaultRoles:
@@ -178,24 +235,6 @@ def assignable_roles(cogs: Mapping[str, Any], guild: discord.Guild) -> DefaultRo
         members=tuple(filter_roles(member_roles, available_roles)),
         bots=tuple(filter_roles(bot_roles, available_roles)),
     )
-
-
-async def server_totals(
-    guild: Optional[discord.Guild],
-) -> Tuple[Optional[int], Optional[int]]:
-    """How many members and bots the server has, None for both past the bound."""
-    if not guild:
-        return 0, 0
-    if not _countable(guild):
-        return None, None
-
-    people = bots = 0
-    async for member in every_member(guild):
-        if member.bot:
-            bots += 1
-        else:
-            people += 1
-    return people, bots
 
 
 async def count_roles_receivers(
@@ -317,9 +356,9 @@ class DefaultRolesFeature(GenericCogFeature):
         if opened.document is None:
             if not available:
                 return Opened(refusal="default_roles.ui.errors.low_permissions")
-            return replace(
-                opened, values=await _server_totals(context.guild, context.locale)
-            )
+
+            return opened
+
         document = dict(opened.document)
         document.setdefault("role_ladder", _no_rungs())
         saved = document_values(document).get("default_roles")
@@ -329,12 +368,6 @@ class DefaultRolesFeature(GenericCogFeature):
         return replace(
             opened, document=document, panel=replace(opened.panel, info=warning)
         )
-
-    def to_document(self, answers: Mapping[str, Answer], locale: str) -> dict[str, Any]:
-        """The roles to save; whether to give them out now is never stored."""
-        document = super().to_document(answers, locale)
-        document.pop("sync_existing", None)
-        return document
 
     def item_document(self, item: Mapping[str, Answer], locale: str) -> dict[str, Any]:
         """A rung as the document stores it, counted from now until a yes clears its
@@ -382,21 +415,22 @@ class DefaultRolesFeature(GenericCogFeature):
     async def commit_setup(
         self, payload: Mapping[str, Any], context: CommitContext
     ) -> CommitResult:
-        """Save the roles, give them to who is already there when asked, and ask
-        about the members already past a rung."""
+        """Save the roles, then ask whether to give them now to whoever is already
+        in the server and, when members already reached a time role, whether to give
+        those too, in that order."""
         result = await super().commit_setup(payload, context)
-        wanted = payload["answers"].get("sync_existing")
         document = dict(result.document or {})
+        counted = _roles_of(document, context.locale, context.guild)
+        synced = await self.best_effort(counted, context)
+        question = f"{self.key}.ui.responses.give_now"
+        asks = (
+            [FollowUp("sync", synced, question=question)] if synced is not None else []
+        )
 
-        if wanted is not None and wanted.raw and context.guild is not None:
-            guild = context.guild
-            self.in_background(
-                set_default_roles(document, guild, every_member(guild)), context
-            )
-        if not rungs_of(document):
-            return result
-        asks = await self.best_effort(ladder_question(document, context), context)
-        return replace(result, asks=asks)
+        if rungs_of(document):
+            asked = await self.best_effort(ladder_question(document, context), context)
+            asks += [asked] if asked is not None else []
+        return replace(result, asks=tuple(asks))
 
     async def commit_add_item(
         self, payload: Mapping[str, Any], context: CommitContext
@@ -438,7 +472,7 @@ class DefaultRolesFeature(GenericCogFeature):
         asks = await self.best_effort(
             ladder_question(document, context, time, target), context
         )
-        return replace(result, asks=asks)
+        return replace(result, asks=(asks,) if asks is not None else ())
 
     def asides(self) -> Mapping[str, AsideAction]:
         """The statistics, the sync, run once a minute at most, and the question a
@@ -453,6 +487,12 @@ class DefaultRolesFeature(GenericCogFeature):
         async def rung(interaction: Any, responses: Any) -> None:
             await self.give_rungs_now(interaction, _time_shown(responses))
 
+        async def synced(interaction: Any, _responses: Any) -> JobDone:
+            return await synced_roles(interaction)
+
+        async def climbed(interaction: Any, _responses: Any) -> JobDone:
+            return await self.climbed_roles(interaction)
+
         return {
             **super().asides(),
             "sync": AsideAction(
@@ -461,9 +501,10 @@ class DefaultRolesFeature(GenericCogFeature):
                 cooldown=view_constants.SYNC_COOLDOWN_SECONDS,
                 confirm="default_roles.ui.responses.sync_confirm",
                 confirm_values=_roles_of,
+                job=synced,
             ),
             "ladder": AsideAction(
-                ladder, confirm="default_roles.ui.responses.ladder_confirm"
+                ladder, confirm="default_roles.ui.responses.ladder_confirm", job=climbed
             ),
             "rung": AsideAction(
                 rung, confirm="default_roles.ui.responses.ladder_confirm"
@@ -484,72 +525,80 @@ class DefaultRolesFeature(GenericCogFeature):
         guild_id = str(guild.id)
         config = await data().guild_cogs.find_cog_by_guild_id(guild_id, self.key)
         if config is None or not is_feature_on(config):
-            embed = response_error_embed(
+            card = response_error_card(
                 "default_roles.ui.errors.ladder_deactivated", locale
             )
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await answer_with(interaction, card)
             return
 
-        embed = response_embed(
+        giving = response_card(
             "default_roles.ui.responses.ladder_giving", locale, image=True
         )
-        message = await interaction.followup.send(
-            embed=embed, ephemeral=True, wait=True
+        redraw = await answer_with(interaction, giving)
+        context = _commit_context(interaction, guild, config)
+        self.in_background(self.climb_from_scratch(redraw, time, context), context)
+
+    async def climbed_roles(self, interaction: discord.Interaction) -> JobDone:
+        """Give every time role to the members already past it, after a setup's yes:
+        the roles synced, or that it failed and what to do."""
+        guild = interaction.guild
+        config = (
+            await data().guild_cogs.find_cog_by_guild_id(str(guild.id), self.key)
+            if guild is not None
+            else None
         )
-        context = CommitContext(
-            guild_id=guild_id,
-            user_id=str(interaction.user.id),
-            locale=locale,
-            document=config,
-            when=interaction.created_at,
-            guild=guild,
+        work = (
+            self.climbed_from_scratch(None, _commit_context(interaction, guild, config))
+            if guild is not None and config is not None and is_feature_on(config)
+            else None
         )
-        self.in_background(self.climb_from_scratch(message, time, context), context)
+        return await job_done(work, "climbed", "ladder_failed", str(interaction.locale))
+
+    async def climbed_from_scratch(
+        self, time: Optional[str], context: CommitContext
+    ) -> int:
+        """Clear the asked rungs' start, then give each member past them their role;
+        how many climbed."""
+        started = started_over(context.document, time)
+        document = await self.save_items(
+            context, context.document.get("role_ladder"), started
+        )
+        zone = await ladder_zone(context.guild_id)
+        now = utc_now()
+        return await climb_ladder(context.guild, document, now, zone)
 
     async def climb_from_scratch(
-        self, message: Any, time: Optional[str], context: CommitContext
+        self, redraw: Redraw, time: Optional[str], context: CommitContext
     ) -> None:
         """Clear the asked rungs' start, then give each member past them their role,
         and say how many climbed; a failure is told with the generic error."""
         try:
-            started = started_over(context.document, time)
-            document = await self.save_items(
-                context, context.document.get("role_ladder"), started
-            )
-            zone = await ladder_zone(context.guild_id)
-            now = utc_now()
-            climbed = await climb_ladder(context.guild, document, now, zone)
+            climbed = await self.climbed_from_scratch(time, context)
         except Exception:
-            await message.edit(embed=response_error_embed("generic", context.locale))
+            await redraw(response_error_card("generic", context.locale))
             raise
 
-        embed = response_embed(
+        given = response_card(
             "default_roles.ui.responses.ladder_given",
             context.locale,
             image=True,
             facts=command_facts(climbed=climbed),
         )
-        await message.edit(embed=embed)
-
-
-async def _server_totals(guild: Any, locale: str) -> dict[str, str]:
-    members, bots = await server_totals(guild)
-    return {
-        "members_count": count_label(members, locale),
-        "bots_count": count_label(bots, locale),
-    }
+        await redraw(given)
 
 
 async def _roles_of(
     document: Mapping[str, Any], locale: str, guild: Any = None
-) -> Mapping[str, str]:
+) -> Mapping[str, str | bool]:
     members, bots = await count_roles_receivers(document, guild)
     saved = document_values(document)
+    bot_roles = saved.get(constants.DEFAULT_ROLES_BOT_KEY)
     return {
         "members": _mentions(saved.get("default_roles"), locale),
-        "bots": _mentions(saved.get(constants.DEFAULT_ROLES_BOT_KEY), locale),
+        "bots": _mentions(bot_roles, locale),
         "members_count": count_label(members, locale),
         "bots_count": count_label(bots, locale),
+        "gives_bots": bool(bot_roles),
     }
 
 
@@ -638,9 +687,20 @@ async def ladder_question(
     if found is not None and not found:
         return None
     aside = "ladder" if time is None else "rung"
+    rules = time_rules(document, context.locale)
     if found is None:
+        asked_rules = [
+            fill(
+                ml("default_roles.ui.texts.ladder_rule", context.locale),
+                role=rung.role,
+                rule=rules[rung.role],
+            )
+            for rung in rungs_of(document)
+            if time is None or _same_time(rung.time, time)
+        ]
         uncounted = fill(
             ml("default_roles.ui.texts.ladder_uncounted", context.locale),
+            rules="\n".join(asked_rules),
             members_count=count_label(None, context.locale),
         )
         uncut: Dict[str, str | bool] = {
@@ -650,21 +710,35 @@ async def ladder_question(
         }
         return FollowUp(aside, uncut, target)
     today = now.astimezone(zone).date()
-    asked = climber_groups(found, today, context.locale)
+    asked = climber_groups(found, today, context.locale, rules)
     if not asked["roles_left_out"] and not asked["members_left_out"]:
         return FollowUp(aside, asked, target)
-    browser = climbers_browser(found, guild, today, context.locale)
+
+    browser = climbers_browser(found, guild, today, context.locale, rules)
     return FollowUp(aside, asked, target, browser.send)
 
 
+def time_rules(document: Mapping[str, Any], locale: str) -> Dict[str, str]:
+    """The time in the server each saved time role needs, in the reader's words, by
+    the role's id."""
+    return {
+        rung.role: stored_span_label(rung.time, lambda key: ml(key, locale))
+        for rung in rungs_of(document)
+    }
+
+
 def climber_groups(
-    found: Mapping[str, Sequence[Climber]], today: date, locale: str
+    found: Mapping[str, Sequence[Climber]],
+    today: date,
+    locale: str,
+    rules: Mapping[str, str],
 ) -> Dict[str, str | bool]:
     """The question's facts: its blocks, one for each of the first
-    `ViewConstants.QUESTION_GROUPS_SHOWN` time roles a yes gives, each its mention and
-    count over a line per member, when they joined and their time in the server, as
-    many as fit the question's card and `QUESTION_GROUP_ITEMS_SHOWN` at most, and how
-    many more; the roles it leaves out, named; and whether a block left anyone out."""
+    `ViewConstants.QUESTION_GROUPS_SHOWN` time roles a yes gives, each its mention,
+    its rule and count over a line per member, when they joined and their time in the
+    server, as many as fit the question's card and `QUESTION_GROUP_ITEMS_SHOWN` at
+    most, and how many more; the roles it leaves out, named; and whether a block left
+    anyone out."""
     limit = view_constants.QUESTION_GROUP_ITEMS_SHOWN
     shown_roles = dict(list(found.items())[: view_constants.QUESTION_GROUPS_SHOWN])
     left_out = join_names(
@@ -690,7 +764,9 @@ def climber_groups(
                 [fill(ml("texts.and_more", locale), count=hidden)] if hidden > 0 else []
             )
             first = [*lines[role][:shown], *more]
-            blocks.append(_climber_block(role, len(climbers), first, locale))
+            blocks.append(
+                _climber_block(role, rules.get(role, ""), len(climbers), first, locale)
+            )
         return "\n\n".join(blocks)
 
     shown = next(
@@ -705,10 +781,13 @@ def climber_groups(
     }
 
 
-def _climber_block(role: str, count: int, lines: Sequence[str], locale: str) -> str:
+def _climber_block(
+    role: str, rule: str, count: int, lines: Sequence[str], locale: str
+) -> str:
     return fill(
         ml("default_roles.ui.texts.ladder_group", locale),
         role=role,
+        rule=rule,
         count=count,
         climbers="\n".join(lines),
     )
@@ -728,10 +807,11 @@ def climbers_browser(
     guild: discord.Guild,
     today: date,
     locale: str,
+    rules: Mapping[str, str],
 ) -> RecordsBrowser:
     """The browser of every member the question counted, filtered by role: ten a
     page at most, fewer when they would not fit its field, under the role a yes
-    gives them."""
+    gives them and its rule."""
     records = [
         (role, climber) for role, climbers in found.items() for climber in climbers
     ]
@@ -744,7 +824,7 @@ def climbers_browser(
     def to_fields(
         shown: List[Tuple[str, Climber]], _interaction: discord.Interaction
     ) -> Dict[str, str]:
-        return _climber_pages(shown, today, locale)
+        return _climber_pages(shown, today, locale, rules)
 
     options = {}
     for role in found:
@@ -763,7 +843,10 @@ def climbers_browser(
 
 
 def _climber_pages(
-    records: Sequence[Tuple[str, Climber]], today: date, locale: str
+    records: Sequence[Tuple[str, Climber]],
+    today: date,
+    locale: str,
+    rules: Mapping[str, str],
 ) -> Dict[str, str]:
     limit = view_constants.COMPOSITION_PREVIEW_LIMIT
     counts = Counter(role for role, _ in records)
@@ -773,20 +856,29 @@ def _climber_pages(
 
     while start < len(lines):
         end = min(start + limit, len(lines))
-        page = _climber_page(lines[start:end], counts, locale)
+        page = _climber_page(lines[start:end], counts, locale, rules)
         while end - start > 1 and len(page) > DiscordLimits.EMBED_FIELD_VALUE:
             end -= 1
-            page = _climber_page(lines[start:end], counts, locale)
+            page = _climber_page(lines[start:end], counts, locale, rules)
         pages.append(page)
         start = end
     return {str(number): page for number, page in enumerate(pages, start=1)}
 
 
 def _climber_page(
-    lines: Sequence[Tuple[str, str]], counts: Mapping[str, int], locale: str
+    lines: Sequence[Tuple[str, str]],
+    counts: Mapping[str, int],
+    locale: str,
+    rules: Mapping[str, str],
 ) -> str:
     return "\n\n".join(
-        _climber_block(role, counts[role], [line for _, line in grouped], locale)
+        _climber_block(
+            role,
+            rules.get(role, ""),
+            counts[role],
+            [line for _, line in grouped],
+            locale,
+        )
         for role, grouped in groupby(lines, key=lambda line: line[0])
     )
 
@@ -868,7 +960,8 @@ async def climbers_by_role(
     if not _countable(guild):
         return None
 
-    plan = _ladder_plan({"role_ladder": _listed(started_over(config, time))}, guild)
+    started = {**config, "role_ladder": _listed(started_over(config, time))}
+    plan = _ladder_plan(started, guild)
     asked = [
         rung.role for rung in plan.rungs if time is None or _same_time(rung.time, time)
     ]
@@ -877,10 +970,12 @@ async def climbers_by_role(
     async for member in every_member(guild):
         climb = climb_of(member, plan, today, zone)
         given = [str(role.id) for role in climb.give] if climb is not None else []
-        role = next((role for role in given if role in found), None)
-        if role is not None and member.joined_at is not None:
-            joined = member.joined_at.astimezone(zone).date()
-            found[role].append(Climber(str(member.id), joined))
+        if member.joined_at is None:
+            continue
+        joined = member.joined_at.astimezone(zone).date()
+        for role in given:
+            if role in found:
+                found[role].append(Climber(str(member.id), joined))
     return {role: climbers for role, climbers in found.items() if climbers}
 
 
@@ -891,7 +986,8 @@ async def climb_ladder(
     zone: tzinfo,
 ) -> int:
     """Give every member the role of the highest rung they earned and take the other
-    ladder roles, one member at a time; how many changed."""
+    ladder roles, or, on a ladder that stacks, every role they earned, one member at a
+    time; how many changed."""
     plan = _ladder_plan(config, guild)
     if plan.skipped:
         logger.warn(
@@ -928,26 +1024,26 @@ async def climb_ladder(
 
 @dataclass(frozen=True)
 class LadderPlan:
-    """The rungs of one pass, the roles Keiko can give, and the ones it skips."""
+    """The rungs of one pass, the roles Keiko can give, the ones it skips, and
+    whether a member keeps every role reached or only the highest."""
 
     rungs: Tuple[Rung, ...]
     roles: Mapping[str, discord.Role]
     skipped: Tuple[str, ...]
+    stacks: bool = False
 
 
 def climb_of(
     member: discord.Member, plan: LadderPlan, today: date, zone: tzinfo
 ) -> Optional[Climb]:
     """What a pass changes for one member: the role of the highest rung reached that
-    they hold or reached after its start, given, and every other ladder role taken;
-    None for no change, and for a member whose top rung Keiko cannot give."""
+    they hold or reached after its start, given, and every other ladder role taken,
+    or, on a ladder that stacks, every such role given and none taken; None for no
+    change, and for a member whose top rung Keiko cannot give."""
     if member.bot or member.joined_at is None:
         return None
     joined = member.joined_at.astimezone(zone).date()
     reached = [rung for rung in plan.rungs if rung.reached_on(joined) <= today]
-    if not reached or reached[-1].role not in plan.roles:
-        return None
-
     held = {str(role.id) for role in member.roles}
     earned = [
         rung
@@ -955,7 +1051,13 @@ def climb_of(
         if rung.role in plan.roles
         and (rung.role in held or _reached_after_start(rung, joined, zone))
     ]
-    if not earned:
+
+    if plan.stacks:
+        missing = dict.fromkeys(rung.role for rung in earned if rung.role not in held)
+        given = tuple(plan.roles[role] for role in missing)
+        return Climb(given, ()) if given else None
+
+    if not reached or reached[-1].role not in plan.roles or not earned:
         return None
     top = earned[-1].role
     give = () if top in held else (plan.roles[top],)
@@ -979,7 +1081,8 @@ def _ladder_plan(config: Mapping[str, Any], guild: discord.Guild) -> LadderPlan:
     skipped = tuple(
         dict.fromkeys(rung.role for rung in rungs if rung.role not in roles)
     )
-    return LadderPlan(rungs, roles, skipped)
+    stacks = document_values(config).get("role_ladder_accumulate") is True
+    return LadderPlan(rungs, roles, skipped, stacks)
 
 
 def _time_of(item: Mapping[str, Any]) -> Optional[str]:

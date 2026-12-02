@@ -20,7 +20,9 @@ from app.data import data
 from app.data.collection import Document
 from app.exceptions import ErrorContext
 from app.forms import item_values
-from app.forms.features.subscriptions import Account, SubscriptionFeature
+from app.forms.features.subscriptions import SubscriptionFeature
+from app.integrations.twitch.accounts import find_streamer
+from app.integrations.twitch.client import TWITCH_PAGE_URL
 from app.ui.embed import announcement_embed
 
 LIVES = lives.LiveNotices(
@@ -29,7 +31,7 @@ LIVES = lives.LiveNotices(
     platform="twitch",
     flow="twitch_notification",
     claim_seconds=constants.TWITCH_NOTIFIED_STREAM_TTL_SECONDS,
-    live_link="https://www.twitch.tv/{name}",
+    live_link=TWITCH_PAGE_URL,
     link_variable="stream_link",
 )
 
@@ -191,25 +193,29 @@ def create_stream_notification_embed(
     user_info: Mapping[str, Any],
     locale: str = "en-us",
 ) -> discord.Embed:
-    """The embed of a live announcement: its title, picture, game and streamer."""
+    """The embed of a live announcement: the streamer above its title, its picture
+    and its game, in Twitch's colour."""
     stream_thumbnail = stream_info.get("thumbnail_url")
     picture = None
     if stream_thumbnail:
         cache_key = f"?{stream_info['id']}" if stream_info.get("id") else ""
         picture = f"{stream_thumbnail}{cache_key}".format(width=1280, height=720)
 
-    return announcement_embed(
+    embed = announcement_embed(
         stream_info.get("title"),
-        user_info.get("description"),
-        lives.stream_status("online", locale),
+        None,
+        None,
         picture,
         copy="notifications_twitch.ui.announcement",
         locale=locale,
-        fields={"game": stream_info.get("game_name"), "streamer": streamer},
+        fields={"game": stream_info.get("game_name")},
         url=LIVES.link(streamer),
-        colour=discord.Color.purple(),
+        colour=discord.Colour(constants.TWITCH_COLOR),
         thumbnail=str(user_info.get("profile_image_url") or ""),
+        author=str(user_info.get("display_name") or streamer),
+        author_url=LIVES.link(streamer),
     )
+    return lives.with_status(embed, "online", locale)
 
 
 async def subscribe_streamer(
@@ -300,7 +306,7 @@ async def send_notification_preview(
     await lives.send_preview(LIVES, interaction, responses, build_preview_embed)
 
 
-async def build_preview_embed(streamer: str, locale: str) -> Optional[discord.Embed]:
+async def build_preview_embed(streamer: str, locale: str) -> lives.LivePreview:
     """The very embed a live announcement carries, drawn for this streamer, with an
     example live while nobody streams."""
     try:
@@ -311,7 +317,7 @@ async def build_preview_embed(streamer: str, locale: str) -> Optional[discord.Em
             f"Could not draw the twitch preview of {streamer}: {error}",
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
-        return None
+        return lives.LivePreview(None)
 
     if not stream_info:
         stream_info = {
@@ -321,13 +327,9 @@ async def build_preview_embed(streamer: str, locale: str) -> Optional[discord.Em
             ),
             "thumbnail_url": await last_stream_thumbnail(user_info),
         }
-    described = {
-        **user_info,
-        "description": ml(
-            "notifications_twitch.ui.announcement.samples.description", locale
-        ),
-    }
-    return create_stream_notification_embed(streamer, stream_info, described, locale)
+    return lives.LivePreview(
+        create_stream_notification_embed(streamer, stream_info, user_info, locale)
+    )
 
 
 async def last_stream_thumbnail(user_info: Mapping[str, Any]) -> str:
@@ -339,20 +341,6 @@ async def last_stream_thumbnail(user_info: Mapping[str, Any]) -> str:
     except Exception:
         found = None
     return str(found or user_info.get("offline_image_url") or "")
-
-
-async def find_streamer(login: str) -> Account:
-    """The Twitch account behind a login, id and picture in one request."""
-    info = await to_thread(_twitch_user, login)
-    return Account(info.get("id"), str(info.get("profile_image_url") or ""))
-
-
-def _twitch_user(login: str) -> Mapping[str, Any]:
-    try:
-        found: Mapping[str, Any] = bot.twitch.get_user_info(login) or {}
-        return found
-    except Exception:
-        return {}
 
 
 class TwitchFeature(SubscriptionFeature):

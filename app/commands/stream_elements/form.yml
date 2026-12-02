@@ -5,12 +5,14 @@ steps:
       en-us: 🎮 StreamElements Commands
       pt-br: 🎮 Comandos do StreamElements
     description:
-      en-us: "Whenever someone uses a command with the **${context.prefix}** prefix, I fetch the response from StreamElements!\n\n**Example:** `${context.prefix}mouse` -> \"The streamer uses a Logitech G Pro!\"\n"
-      pt-br: "Sempre que alguém usar um comando com o prefixo **${context.prefix}**, eu busco a resposta no StreamElements!\n\n**Exemplo:** `${context.prefix}mouse` -> \"O streamer usa um Logitech G Pro!\"\n"
+      en-us: When someone uses a command with `${context.prefix}`, like `${context.prefix}mouse`, I fetch the answer from the streamer's StreamElements and send it here in the chat!
+      pt-br: Quando alguém usa um comando com `${context.prefix}`, como `${context.prefix}mouse`, eu busco a resposta no StreamElements do streamer e mando aqui no chat!
     panel:
       description:
         en-us: I answer this streamer's StreamElements commands here on Discord.
         pt-br: Respondo aos comandos do StreamElements deste streamer aqui no Discord.
+    app_emoji: streamelements
+    media: intros/stream_elements.gif
 
   - type: text
     key: streamer
@@ -18,11 +20,7 @@ steps:
     description:
       en-us: Which streamer should I fetch commands from?
       pt-br: De qual streamer devo buscar os comandos?
-    footer: null
-    emoji: 🎮
-    label:
-      en-us: Streamer username
-      pt-br: Username do streamer
+    emoji: 👤
     placeholder:
       en-us: e.g. @shroud
       pt-br: "ex: @shroud"
@@ -30,14 +28,20 @@ steps:
     normalize:
       name: handle
     validation:
-      name: registered_and_found
+      name: registered_found_and_counted
       # open: the validator's params -> an answer key or a value
       params:
         item: streamer
         service: twitch
         id: user_id
         error: streamer
+        count: stream_elements.enabled_commands
+        empty: stream_elements_commands.ui.errors.no_commands
     image: streamer_image
+    about:
+      link: streamer_link
+    button:
+      label: ${ref.choose_streamer}
     # open: hidden answer keys -> service.field of the lookup
     lookup_answers:
       stream_elements_channel_id: stream_elements.channel_id
@@ -45,25 +49,26 @@ steps:
       stream_elements_top_commands: stream_elements.top_commands
       stream_elements_keiko_commands: stream_elements.keiko_commands
       streamer_image: twitch.profile_image
+      streamer_link: twitch.link
 
   - type: review
     key: confirm
     description:
-      en-us: Whenever someone uses a command with the **${context.prefix}** prefix, I fetch the response in `${answer.streamer}`'s StreamElements and send it in chat!
-      pt-br: Sempre que alguém usar um comando com o prefixo **${context.prefix}**, eu busco a resposta no StreamElements de `${answer.streamer}` e envio no chat!
+      en-us: Here's a summary of your choices so far. All set for me to answer `${answer.streamer}`'s commands with the `${context.prefix}` prefix? 🐶
+      pt-br: Esse é o resumo das suas escolhas até aqui. Tudo certo para eu responder aos comandos de `${answer.streamer}` com o prefixo `${context.prefix}`? 🐶
     lines:
       - emoji: 💡
         label:
-          en-us: Active commands
-          pt-br: Comandos ativos
+          en-us: Commands loaded
+          pt-br: Comandos carregados
         answer: stream_elements_commands_count
       - emoji: ✨
         label:
           en-us: Some of them
           pt-br: Alguns deles
         answer: stream_elements_top_commands
-      - emoji: 🐶
+      - emoji: 🦴
         label:
-          en-us: My version
+          en-us: Keiko's version
           pt-br: Versão do Keiko
         answer: stream_elements_keiko_commands

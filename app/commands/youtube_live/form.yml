@@ -5,20 +5,22 @@ steps:
       en-us: 🎥 YouTube Lives
       pt-br: 🎥 YouTube Lives
     description:
-      en-us: Enabling this feature allows me to notify when your favorite youtuber goes live on YouTube!
-      pt-br: Ativar esta função faz com que eu notifique quando seu youtuber favorito entrar ao vivo no YouTube!
+      en-us: I let the server know whenever your favorite youtubers go live on YouTube!
+      pt-br: Eu aviso no servidor sempre que seus youtubers favoritos entram ao vivo no YouTube!
     panel:
       description:
-        en-us: I let the server know when these channels go live.
-        pt-br: Aviso no servidor quando estes canais entram ao vivo.
+        en-us: I let the server know when these youtubers go live.
+        pt-br: Aviso no servidor quando estes youtubers entram ao vivo.
+    app_emoji: youtube
+    media: intros/youtube_live.gif
 
   - type: list
     key: notifications
     title: ${ref.notifications}
     description:
-      en-us: "Do you want to add more youtubers? Add more youtubers to be notified when they go live on YouTube! (Max: 3)"
-      pt-br: "Deseja adicionar mais youtubers? Adicione mais youtubers para ser notificado quando eles entrarem ao vivo no YouTube! (Máx: 3)"
-    emoji: ":busts_in_silhouette:"
+      en-us: The youtubers I follow, up to 3.
+      pt-br: Os youtubers que eu acompanho, até 3.
+    emoji: 🔔
     items:
       max: 3
       min: 1
@@ -26,18 +28,13 @@ steps:
         key: youtuber
     edit: item
     remove: item
-    counter: ${ref.set_up_counter}
-    last_item_warning: ${ref.last_channel_warning}
+    counter: ${ref.counter}
+    last_item_warning: ${ref.last_youtuber_warning}
     steps:
       - type: card
         key: notification
-        title: ${ref.youtube_channel}
-        description:
-          en-us: Choose the channel and the youtuber, and I'll let the server know when they go live! The message already comes set, change it if you want.
-          pt-br: Escolha o canal e o youtuber, e eu aviso no servidor quando ele entrar ao vivo! A mensagem já vem configurada, mude se quiser.
-        emoji: 🎥
-        header:
-          thumbnail: default
+        title: ${ref.notification}
+        emoji: 🔔
         preview:
           required:
             all: [youtuber]
@@ -46,20 +43,17 @@ steps:
           all: [channel, youtuber, mention_roles]
         fields:
           - key: channel
-            description: ${ref.live_channel_description}
           - key: youtuber
-            description: ${ref.youtube_channel_name_description}
           - key: mention
-            description: ${ref.notification_mention_description}
           - key: mention_roles
-            description: ${ref.roles_i_mention_description}
           - key: notification_messages
-            description: ${ref.live_messages_description}
+          - key: notification_messages_mode
+            hidden: true
         sections:
           - type: channel_select
             key: channel
             emoji: 📺
-            label: ${ref.text_channel}
+            label: ${ref.channel}
             keys:
               value: channel
             screen:
@@ -71,6 +65,8 @@ steps:
             keys:
               value: youtuber
             image: youtuber_avatar
+            about:
+              link: youtuber_link
             button:
               label: ${ref.choose_youtuber}
             modal:
@@ -90,14 +86,10 @@ steps:
                   max_length: 30
                   normalize:
                     name: handle
-            fills:
-              into: notification_messages
-              # open: {token} names in that text -> a template with {value}
-              tokens:
-                youtuber: "{value}"
             # open: hidden answer keys -> service.field of the lookup
             lookup_answers:
               youtuber_avatar: youtube.profile_image
+              youtuber_link: youtube.link
           - type: value_select
             key: mention
             emoji: 📣
@@ -135,44 +127,36 @@ steps:
                 emoji: 🏷️
                 label: ${ref.roles_i_mention}
                 placeholder: ${ref.roles_placeholder}
-          - type: modal_input
+          - type: messages
             key: messages
             emoji: 💬
             label: ${ref.notification_messages}
-            description:
-              en-us: "One of the messages is picked at random each time. You can use:\n- `{youtuber}`: the youtuber's channel name\n- `{stream_link}`: the live link"
-              pt-br: "Uma das mensagens é sorteada a cada vez. Você pode usar:\n- `{youtuber}`: o nome do canal do youtuber\n- `{stream_link}`: o link da live"
             keys:
               value: notification_messages
+              mode: notification_messages_mode
+            screen:
+              description:
+                en-us: "When there's more than one, I pick one at random for each live. You can use:\n- `{youtuber}`: the channel's name on YouTube\n- `{stream_link}`: the live link"
+                pt-br: "Quando houver mais de uma, eu sorteio uma a cada live. Você pode usar:\n- `{youtuber}`: o nome do canal no YouTube\n- `{link_da_live}`: o link da live"
             button:
               label: ${ref.edit_messages}
-            format: code_block
+            default: notifications_youtube_live.ui.announcement.message
+            max: 3
             modal:
-              title: ${ref.notification_messages}
-              inputs:
-                - label: ${ref.random_message_1}
-                  max_length: 100
-                  multiline: true
-                  normalize:
-                    name: without_group_mentions
-                - label: ${ref.random_message_2}
-                  max_length: 100
-                  required: false
-                  multiline: true
-                  normalize:
-                    name: without_group_mentions
-                - label: ${ref.random_message_3}
-                  max_length: 100
-                  required: false
-                  multiline: true
-                  normalize:
-                    name: without_group_mentions
+              title: ${ref.notification_message}
+              input:
+                label: ${ref.message}
+                placeholder: ${ref.live_message_placeholder}
+                description:
+                  en-us: "Use {youtuber} for the channel's name and {stream_link} for the live link."
+                  pt-br: "Use {youtuber} para o nome do canal e {link_da_live} para o link da live."
+                max_length: 100
+                multiline: true
+                normalize:
+                  name: without_group_mentions
         # open: state keys of the card -> a value or a text
         defaults:
           mention: everyone
-          notification_messages:
-            en-us: "{youtuber} is live! {stream_link}"
-            pt-br: "{youtuber} está ao vivo! {stream_link}"
 
   - type: review
     key: confirm

@@ -192,26 +192,26 @@ def create_live_embed(
     channel: Mapping[str, Any],
     locale: str = "en-us",
 ) -> discord.Embed:
-    """The embed of a live announcement: its title, picture, category and streamer."""
+    """The embed of a live announcement: the streamer above its title, its picture
+    and its category, in Kick's colour."""
     stream = channel.get("stream") or {}
     broadcaster = payload.get("broadcaster") or {}
-    description = str(channel.get("channel_description") or "").split("\n")[0]
 
-    return announcement_embed(
+    embed = announcement_embed(
         channel.get("stream_title") or payload.get("title"),
-        description or None,
-        lives.stream_status("online", locale),
+        None,
+        None,
         stream.get("thumbnail") or None,
         copy="notifications_kick.ui.announcement",
         locale=locale,
-        fields={
-            "category": (channel.get("category") or {}).get("name"),
-            "streamer": broadcaster.get("username") or streamer,
-        },
+        fields={"category": (channel.get("category") or {}).get("name")},
         url=LIVES.link(streamer),
         colour=discord.Colour(constants.KICK_COLOR),
         thumbnail=str(broadcaster.get("profile_picture") or ""),
+        author=str(broadcaster.get("username") or streamer),
+        author_url=LIVES.link(streamer),
     )
+    return lives.with_status(embed, "online", locale)
 
 
 async def send_notification_preview(
@@ -222,7 +222,7 @@ async def send_notification_preview(
     await lives.send_preview(LIVES, interaction, responses, build_preview_embed)
 
 
-async def build_preview_embed(streamer: str, locale: str) -> Optional[discord.Embed]:
+async def build_preview_embed(streamer: str, locale: str) -> lives.LivePreview:
     """The very embed a live announcement carries, drawn for this streamer, with an
     example live while nobody streams."""
     try:
@@ -232,7 +232,7 @@ async def build_preview_embed(streamer: str, locale: str) -> Optional[discord.Em
             f"Could not draw the kick preview of {streamer}: {error}",
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
-        return None
+        return lives.LivePreview(None)
 
     channel = dict(found.get(streamer) or {})
     stream = channel.get("stream") or {}
@@ -244,13 +244,7 @@ async def build_preview_embed(streamer: str, locale: str) -> Optional[discord.Em
             "category": {"name": ml(f"{samples}.category", locale)},
             "stream": {"thumbnail": channel.get("banner_picture")},
         }
-    described = {
-        **channel,
-        "channel_description": ml(
-            "notifications_kick.ui.announcement.samples.description", locale
-        ),
-    }
-    return create_live_embed(streamer, {}, described, locale)
+    return lives.LivePreview(create_live_embed(streamer, {}, channel, locale))
 
 
 async def broadcaster_of(streamer: str) -> int:
@@ -365,10 +359,16 @@ async def unsubscribe_streamer(
 
 
 async def find_streamer(slug: str) -> Account:
-    """The Kick channel behind a typed name; Kick's channels carry no picture."""
+    """The Kick channel behind a typed name and its page; Kick's channels carry no
+    picture, which only its users' own answer gives."""
     found = await to_thread(bot.kick.channels, [slug])
-    user_id = (found.get(slug.lower()) or {}).get("broadcaster_user_id")
-    return Account(str(user_id) if user_id is not None else None, "")
+    channel = found.get(slug.lower()) or {}
+    user_id = channel.get("broadcaster_user_id")
+    return Account(
+        str(user_id) if user_id is not None else None,
+        "",
+        LIVES.link(slug) if channel else "",
+    )
 
 
 async def broadcasters(streamers: Sequence[str]) -> Dict[int, str]:

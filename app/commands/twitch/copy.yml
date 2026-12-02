@@ -15,8 +15,8 @@ command:
       en-us: Twitch Lives
       pt-br: Twitch Lives
     description:
-      en-us: Notifies you when your streamers go live on Twitch
-      pt-br: Avisa quando seus streamers entram ao vivo na Twitch
+      en-us: I let the server know when your streamers go live on Twitch
+      pt-br: Aviso no servidor quando seus streamers entram ao vivo na Twitch
 
   stats:
     title:
@@ -35,21 +35,28 @@ ui:
   errors:
     preview_needs_streamer:
       title:
-        en-us: Streamer Required
-        pt-br: Streamer Obrigatório
+        en-us: Streamer required
+        pt-br: Streamer obrigatório
       message:
         en-us: Oops! You need to pick the streamer before I can show the preview. Pick one on the card and try again! 🐶
         pt-br: Ops! Você precisa escolher o streamer antes de eu mostrar a pré-visualização. Escolha um no card e tente de novo! 🐶
 
+  # open: button names -> a ButtonCopy
+  buttons:
+    watch:
+      label:
+        en-us: Watch on Twitch
+        pt-br: Assistir na Twitch
+
   announcement:
+    message:
+      en-us: "{streamer} is live! {stream_link}"
+      pt-br: "{streamer} está ao vivo! {link_da_live}"
     # open: the value the code gives each field -> its label
     fields:
       game:
         en-us: Category
         pt-br: Categoria
-      streamer:
-        en-us: Streamer
-        pt-br: Streamer
     # open: the part each sample stands for -> the sample a preview draws
     samples:
       title:
@@ -58,6 +65,3 @@ ui:
       game:
         en-us: The stream category
         pt-br: A categoria da live
-      description:
-        en-us: Stream description here
-        pt-br: Descrição da live aqui
