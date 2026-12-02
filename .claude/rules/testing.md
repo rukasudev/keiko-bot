@@ -37,7 +37,7 @@ refactor that keeps the guarantee never edits it. The layers are in
    `docs/form-scenario-testing.md`: `start`, `start_command`, `open_from`, `run`, `post`,
    `click`, `select_option`, `submit_modal`, `submit_file_upload`, `confirm`,
    `configure`, `cancel`, `go_back`, `dismiss`, `leave`, `interaction()`,
-   `click_after_restart`, `click_custom_id`, `react`, `unreact`, `start_up`, `expire`, `sweep`,
+   `click_after_restart`, `click_custom_id`, `react`, `unreact`, `expire`, `sweep`,
    `expiry_loop_pass`,
    `later`, `discord_refuses`, `restart`, `finish`, the `expect_*` checks,
    `get_persisted`, `card_state`, `answers`, `outputs`, `drawn`, `sessions`,

@@ -63,11 +63,6 @@ def decode(custom_id: str | None) -> ComponentId | None:
     return ComponentId(parts[1], int(revision), parts[3], arg)
 
 
-def is_ours(custom_id: str | None) -> bool:
-    """True when the custom_id belongs to the form platform."""
-    return decode(custom_id) is not None
-
-
 @dataclass(frozen=True)
 class Picked:
     """What a select that offers only the roles Keiko can give reported, split, each

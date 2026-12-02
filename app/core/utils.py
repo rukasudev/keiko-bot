@@ -138,10 +138,6 @@ def ensure_list(value: Any) -> list:
     return [value]
 
 
-def list_roles_id(roles: List[discord.Role]) -> List[int]:
-    return [str(role.id) for role in roles]
-
-
 def check_two_lists_intersection(x: list, y: list) -> bool:
     return bool(set(x).intersection(y))
 

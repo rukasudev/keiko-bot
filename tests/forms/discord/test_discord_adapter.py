@@ -18,7 +18,7 @@ import pytest
 
 from app.constants import FormConstants, ViewConstants
 from app.core.utils import fill, ml
-from app.forms.discord.interactions import decode, encode, is_ours
+from app.forms.discord.interactions import decode, encode
 from app.forms.discord.views import Dispatcher, PendingUpload, modal_of
 from app.forms.form.components import (
     ChoiceOption,
@@ -141,7 +141,7 @@ def test_the_codec_round_trips_and_rejects_foreign_ids():
     )
     assert component.arg == "2" and component.target == "section:2"
     assert decode(encode("abc", 1, "cancel")).arg is None
-    assert is_ours(custom_id) and not is_ours("card_done") and decode("k:bad") is None
+    assert decode("card_done") is None and decode("k:bad") is None
 
 
 def test_the_list_buttons_become_their_events():

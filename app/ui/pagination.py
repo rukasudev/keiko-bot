@@ -278,21 +278,6 @@ class CardPages(discord.ui.LayoutView):
         files = await self._drawn()
         await interaction.response.edit_message(view=self, attachments=list(files))
 
-    async def start_over(
-        self,
-        interaction: discord.Interaction,
-        pages_of: Callable[[], Awaitable[Pages]],
-    ) -> None:
-        """Show the first page of what `pages_of` builds now (what draws each page,
-        and how many there are), answering the click `interaction` once it is built:
-        the controls asked for other records, which may take longer than a turn."""
-        await interaction.response.defer()
-        self.draw, pages = await pages_of()
-        self.pages = max(pages, 1)
-        self.page = 1
-        files = await self._drawn()
-        await interaction.edit_original_response(view=self, attachments=list(files))
-
     async def _drawn(self) -> Sequence[discord.File]:
         card, files = await self.draw(self.page)
         back, forth = self.arrows.children

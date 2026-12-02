@@ -631,18 +631,6 @@ def bucket_duration(duration_ms: Optional[int]) -> Optional[str]:
     return ">15m"
 
 
-def bucket_count(count: Optional[int]) -> Optional[str]:
-    if count is None:
-        return None
-    if count <= 1:
-        return "1"
-    if count <= 5:
-        return "2-5"
-    if count <= 20:
-        return "6-20"
-    return "21+"
-
-
 def bucket_size(size: Optional[int]) -> Optional[str]:
     if size is None:
         return None

@@ -2713,13 +2713,6 @@ class FormDefinition(FormFile):
                 return step
         raise KeyError(key)
 
-    def index_of(self, key: str) -> int:
-        """The position of the top-level step with `key`."""
-        for index, step in enumerate(self.steps):
-            if step.key == key:
-                return index
-        raise KeyError(key)
-
     @property
     def composition(self) -> ListStep | None:
         """The list step, when the form has one."""
@@ -3766,10 +3759,6 @@ class DefinitionRegistry:
         if key not in self._latest:
             self._register(compile_form(key, self.source.load(key)))
         return self._definitions[(key, version or self._latest[key])]
-
-    def keys(self) -> tuple[str, ...]:
-        """Every form key loaded so far."""
-        return tuple(sorted(self._latest))
 
 
 registry = DefinitionRegistry()

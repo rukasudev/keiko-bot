@@ -46,7 +46,6 @@ from app.forms.form.responses.styles import (
     token_text,
     worded,
 )
-from app.forms.form.responses.transforms import transform
 
 BOOKKEEPING = (
     "_id",
@@ -252,13 +251,6 @@ def configured_steps(
 
 def _filled(answer: Answer | None) -> bool:
     return answer is not None and answer.raw not in (None, "", [], (), {})
-
-
-def transformed_value(step: TextStep | CardStep, parts: Mapping[str, Any]) -> Any:
-    """The stored value of a step's parts under its transform, if any."""
-    declared = step.transform
-    rule = transform(declared.name) if declared else None
-    return rule.read(parts) if rule else None
 
 
 @dataclass(frozen=True)

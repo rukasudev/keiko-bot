@@ -44,32 +44,6 @@ EVENT_ICONS = {
 }
 
 
-async def build_funnel_embed(feature: str) -> discord.Embed:
-    """One feature's funnel, from a setup opened to value delivered on a second day."""
-    steps = await analytics_reports.funnel(feature)
-    opened = steps["setup_opened"]
-
-    lines = [
-        _funnel_line("Setup opened", steps["setup_opened"], opened),
-        _funnel_line("Setup completed", steps["setup_completed"], opened),
-        _funnel_line("Delivered value", steps["activated"], opened),
-        _funnel_line("Value on a 2nd day", steps["recurring"], opened),
-        "",
-        f"Back to /setup from the intro: **{steps['setup_discarded']}**",
-    ]
-
-    return base_embed(
-        f"📉 Funnel — {feature}",
-        "\n".join(lines),
-        footer="percentages are of setups opened; N is absolute",
-    )
-
-
-def _funnel_line(label: str, value: int, total: int) -> str:
-    share = f" ({round(100 * value / total)}%)" if total else ""
-    return f"**{label}** — {value}{share}"
-
-
 async def build_friction_embed(feature: Optional[str] = None) -> discord.Embed:
     """The steps that reject people the most, ranked by failures."""
     rows = (await analytics_reports.friction(feature))[:10]
@@ -127,39 +101,6 @@ async def build_dropoff_embed(feature: Optional[str] = None) -> discord.Embed:
         "🛑 Where setups die",
         "\n".join(lines),
         footer="expired = the view timed out, so the attempt can never finish",
-    )
-
-
-def build_session_embed(session: Dict[str, Any]) -> discord.Embed:
-    """One setup session: how it ended, where, and what went wrong on the way."""
-    outcome_icons = {
-        "completed": "✅",
-        "discarded": "🚫",
-        "expired": "⌛",
-        "open": "⏳",
-    }
-    icon = outcome_icons.get(session["outcome"], "•")
-    lines = [
-        f"{icon} **{session['outcome']}** at step "
-        f"`{describe_step(session['feature'], session['last_step'])}`",
-        f"Guild `{session['guild_id']}` · <@{session['user_id']}> · "
-        f"via `{session['source']}`",
-        "",
-        f"Validation failures: **{session['validation_failures']}**",
-        f"Required fields missed: **{session['required_misses']}**",
-        f"Went back: **{session['back_count']}**",
-    ]
-    if session["failed_keys"]:
-        lines.append(f"Rejected with: `{'`, `'.join(session['failed_keys'][:5])}`")
-    if session["reason"]:
-        lines.append("")
-        lines.append(
-            f"Reading: {DROPOFF_REASONS.get(session['reason'], session['reason'])}"
-        )
-
-    return base_embed(
-        f"🧭 Session {session['session_id']} — {session['feature']}",
-        "\n".join(lines),
     )
 
 

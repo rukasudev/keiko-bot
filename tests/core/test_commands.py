@@ -7,7 +7,6 @@ in `tests/core/conftest.py`).
 """
 
 import logging
-from types import SimpleNamespace
 from typing import Any, List
 from unittest.mock import AsyncMock, MagicMock
 
@@ -19,7 +18,6 @@ from app.core import dispatch, groups, trace
 from app.core.app_commands import listed_commands
 from app.core.commands import (
     PARENT_GROUPS,
-    BotReady,
     Command,
     GuildJoined,
     Hooks,
@@ -37,7 +35,6 @@ from app.core.commands import (
     message_hooks,
     prefix_hooks,
     reaction_hooks,
-    ready_hooks,
     reminder_handlers,
     schedule_handlers,
     setup_feature,
@@ -508,27 +505,6 @@ async def test_a_reaction_reaches_every_reaction_hook_in_the_declared_order(decl
 
     assert calls == ["react-1", "react-2"]
     assert [key for key, _hook in reaction_hooks()] == ["first", "second"]
-
-
-async def test_keiko_ready_reaches_every_ready_hook_in_the_declared_order(declare):
-    """Step 52 round 10: once Keiko's process is ready, each command that does
-    something then runs, in the declared order, with the servers Keiko is in, one
-    failing never stopping the next."""
-    calls: List[str] = []
-    declare(
-        Command("first", hooks=Hooks(ready=_failing(calls, "ready-1"))),
-        Command("none"),
-        Command("second", hooks=Hooks(ready=_recorder(calls, "ready-2"))),
-    )
-    guild = SimpleNamespace(id=10)
-
-    async with trace.listener("on_ready", None) as work:
-        await dispatch.bot_ready(work, BotReady((guild,)))
-
-    assert calls == ["ready-1", "ready-2"]
-    assert [key for key, _hook in ready_hooks()] == ["first", "second"]
-    ready = BotReady((guild,))
-    assert (ready.guild("10"), ready.guild(11)) == (guild, None)
 
 
 async def test_edit_and_guild_join_hooks_run_in_the_declared_order(declare):

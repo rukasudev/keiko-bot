@@ -13,7 +13,6 @@ from app.data import data
 from app.core import analytics, analytics_reports, dispatch, members, trace
 from app.core.cogs import features_on
 from app.core.commands import (
-    BotReady,
     GuildJoined,
     MemberJoined,
     MessageEdited,
@@ -42,7 +41,6 @@ class Events(Cog, name="events"):
     def __init__(self, bot: DiscordBot) -> None:
         self.bot = bot
         self.pictures: Optional[asyncio.Future[None]] = None
-        self.started = False
         super().__init__()
 
     async def cog_load(self) -> None:
@@ -106,16 +104,6 @@ class Events(Cog, name="events"):
 
         async with trace.listener("on_ready", None) as ready:
             await ready.run("record", self._record_offline_joins())
-        await self.commands_ready()
-
-    async def commands_ready(self) -> None:
-        """Run, once per process, what each command does once Keiko is ready."""
-        if self.started:
-            return
-
-        self.started = True
-        async with trace.listener("on_ready", None) as ready:
-            await dispatch.bot_ready(ready, BotReady(tuple(self.bot.guilds)))
 
     def keep_setup_pictures(self) -> None:
         """Upload, once per process and in the background, the pictures the setup

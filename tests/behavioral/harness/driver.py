@@ -244,16 +244,6 @@ class FormScenario:
         self.store.record("restart", actor="clock")
         RUNTIME.reset()
 
-    async def start_up(self) -> None:
-        """Keiko's process becomes ready on the scenario's server (a deploy, a
-        restart): what each command does once it is ready runs, through the shared
-        listener (`Events.commands_ready`, which `on_ready` runs once per process)."""
-        from app.core.events import Events
-
-        self.store.record("start_up", actor="clock")
-        bot = SimpleNamespace(user=BOT_USER, guilds=[self.guild])
-        await Events(bot).commands_ready()
-
     async def click_after_restart(
         self, target: Union[str, discord.ui.Item], *,
         on: Optional[FakeMessage] = None,

@@ -86,20 +86,6 @@ class ReactionChanged:
 
 
 @dataclass(frozen=True)
-class BotReady:
-    """Keiko ready once its process started: the servers it is in, as the gateway
-    holds them."""
-
-    guilds: tuple[Any, ...]
-
-    def guild(self, guild_id: Any) -> Any:
-        """The server of id `guild_id` Keiko is in, None when it is in none."""
-        return next(
-            (guild for guild in self.guilds if str(guild.id) == str(guild_id)), None
-        )
-
-
-@dataclass(frozen=True)
 class Reminder:
     """A reminder the reminders service fired back."""
 
@@ -131,7 +117,6 @@ PrefixHook = Callable[[MessageSent], Awaitable[bool]]
 EditHook = Callable[[MessageEdited], Awaitable[None]]
 GuildJoinHook = Callable[[GuildJoined], Awaitable[None]]
 ReactionHook = Callable[[ReactionChanged], Awaitable[None]]
-ReadyHook = Callable[[BotReady], Awaitable[None]]
 ViewsHook = Callable[[], Iterable[Any]]
 ItemsHook = Callable[[], Iterable[type[Any]]]
 ReminderHandler = Callable[[Reminder], None]
@@ -194,7 +179,6 @@ class Hooks:
     message_edited: EditHook | None = None
     guild_joined: GuildJoinHook | None = None
     reaction_changed: ReactionHook | None = None
-    ready: ReadyHook | None = None
     persistent_views: ViewsHook | None = None
     dynamic_items: ItemsHook | None = None
 
@@ -480,14 +464,6 @@ SHARED_COPY: tuple[str, ...] = tuple(
 """The stems the shared copy files of `app/languages/` load their keys under."""
 
 
-def yaml_type(name: str) -> YamlType:
-    """The YAML type registered under `name`."""
-    found = next((kind for kind in YAML_TYPES if kind.name == name), None)
-    if found is None:
-        raise KeyError(f"{name!r} is no YAML type of YAML_TYPES")
-    return found
-
-
 def opener(key: str) -> Opener:
     """What a button on another command's screen opens of the command `key`."""
     opens = command_for(key).opens
@@ -562,15 +538,6 @@ def reaction_hooks() -> tuple[tuple[str, ReactionHook], ...]:
         (command.key, command.hooks.reaction_changed)
         for command in commands()
         if command.hooks.reaction_changed is not None
-    )
-
-
-def ready_hooks() -> tuple[tuple[str, ReadyHook], ...]:
-    """The hooks Keiko runs once its process is ready, in the declared order."""
-    return tuple(
-        (command.key, command.hooks.ready)
-        for command in commands()
-        if command.hooks.ready is not None
     )
 
 
