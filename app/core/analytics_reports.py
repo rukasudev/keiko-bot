@@ -40,7 +40,7 @@ def configurable_fields(feature: str) -> List[Dict[str, Any]]:
     fields: List[Dict[str, Any]] = []
 
     for step in registry.get(feature).steps:
-        if not isinstance(step, ContentStep) or step.hidden:
+        if not isinstance(step, ContentStep):
             continue
 
         defaults = step.defaults if isinstance(step, CardStep) else {}

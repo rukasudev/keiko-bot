@@ -615,8 +615,6 @@ def records_raw_choice(node: Any) -> bool:
     """
     if not isinstance(node, dict):
         return False
-    if node.get("type") == "boolean_toggle":
-        return True
     return bool(node.get("options"))
 
 

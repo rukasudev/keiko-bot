@@ -1,4 +1,4 @@
-"""A form with a hidden yes or no gate before a list, a shape kept for its contracts."""
+"""A form with a yes or no gate before a list, a shape kept for its contracts."""
 
 from app.forms.form.form_yaml import compile_form
 from tests.forms.form.card_fixtures import text
@@ -14,7 +14,6 @@ GATED_LIST_FORM = {
         {
             "type": "single_choice",
             "key": "add_now",
-            "hidden": True,
             "required": True,
             "format": "boolean",
             "title": text("Add one now?"),

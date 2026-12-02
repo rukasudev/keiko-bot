@@ -59,10 +59,6 @@ steps:
           pt-br: Fuso horário
         keys:
           value: timezone
-        screen:
-          title:
-            en-us: Choose the notification timezone
-            pt-br: Escolha o fuso horário da notificação
         placeholder:
           en-us: Choose timezone
           pt-br: Escolher fuso horário
@@ -103,7 +99,7 @@ steps:
               en-us: 🌐 UTC (UTC+0)
               pt-br: 🌐 UTC (UTC+0)
             value: UTC
-      - type: button_options
+      - type: value_select
         key: notification_time
         emoji: 🕒
         label:
@@ -111,10 +107,6 @@ steps:
           pt-br: Horário da notificação
         keys:
           value: notification_time
-        screen:
-          title:
-            en-us: Choose the notification time
-            pt-br: Escolha o horário da notificação
         placeholder:
           en-us: Choose time
           pt-br: Escolher horário
@@ -157,8 +149,6 @@ steps:
         label: ${ref.mention}
         keys:
           value: mention
-        screen:
-          title: ${ref.mention_screen_title}
         placeholder: ${ref.mention_placeholder}
         options:
           - label: ${ref.mention_none}
@@ -196,10 +186,6 @@ steps:
           pt-br: Permitir autocadastro
         keys:
           value: self_registration
-        screen:
-          title:
-            en-us: Can each member add their own birthday?
-            pt-br: Cada membro pode cadastrar o próprio aniversário?
         placeholder:
           en-us: Choose who adds the birthdays
           pt-br: Escolher quem cadastra os aniversários
@@ -333,10 +319,6 @@ steps:
               pt-br: Membro
             keys:
               value: user
-            screen:
-              title:
-                en-us: Choose the member
-                pt-br: Escolha o membro
             avatar: true
           - type: value_select
             key: month
@@ -346,10 +328,6 @@ steps:
               pt-br: Mês do aniversário
             keys:
               value: month
-            screen:
-              title:
-                en-us: Choose the birthday month
-                pt-br: Escolha o mês do aniversário
             placeholder:
               en-us: Choose month
               pt-br: Selecionar mês

@@ -153,16 +153,15 @@ def walked_steps(
 ) -> tuple[str, ...]:
     """The keys of the steps a setup walks in order now, the intro and the review
     included, a card of `paged` twice since its optionals page follows it: a step
-    only the panel shows, a hidden gate, a list a card draws and a step whose rule
-    fails now are left out."""
+    only the panel shows, a list a card draws and a step whose rule fails now are
+    left out."""
     on_cards = listed_on_cards(definition.steps)
     walked = tuple(
         step.key
         for step in definition.steps
         if not isinstance(step, ContentStep)
         or not (
-            step.hidden
-            or step.appears_in == "panel"
+            step.appears_in == "panel"
             or step.key in on_cards
             or not evaluate(step.when, scope)
         )
@@ -1107,13 +1106,6 @@ def _choose_members(engine: Engine, user_ids: Sequence[str]) -> None:
     confirm_removal(engine, indexes)
 
 
-def on_item_removed(engine: Engine) -> None:
-    """An item was confirmed for removal: take it out."""
-    event = engine.event
-    assert isinstance(event, ev.ItemRemoved)
-    engine.remove_items((event.index,))
-
-
 def on_child_finished(engine: Engine) -> None:
     """A child form ended: fold what it answered back into this session."""
     event = engine.event
@@ -1465,9 +1457,14 @@ def _open_section(form: Form, step: CardStep, index: int) -> None:
         form.session = form.session.opening(section.key)
         form.rerender()
         return
+
     screen, changes = configuration_card.open_section(
         step, index, form.session, form.step_context()
     )
+    if screen is None and not changes:
+        form.rerender()
+        return
+
     if changes is not None:
         answer = configuration_card.draft(
             step, changes, form.session, form.step_context()
@@ -1684,7 +1681,6 @@ HANDLERS: dict[type[ev.Event], Callable[[Form], None]] = {
     ev.TargetsChosen: on_targets_chosen,
     ev.RemovalConfirmed: on_removal_confirmed,
     ev.MemberChosen: on_member_chosen,
-    ev.ItemRemoved: on_item_removed,
     ev.ChildFinished: _on_child_finished,
     ev.ScreenRequested: on_screen_requested,
     ev.Aside: _on_aside,

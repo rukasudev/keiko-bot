@@ -143,7 +143,6 @@ DEPENDENTS_CARD_FORM = {
                     "type": "value_select",
                     "keys": {"value": "mode"},
                     "label": text("Mode"),
-                    "screen": {"title": text("Choose the mode")},
                     "placeholder": text("Choose mode"),
                     "dependents": [
                         {
@@ -179,5 +178,16 @@ DEPENDENTS_CARD_FORM = {
 }
 
 
-def dependents_card():
-    return compile_form("site_card", copy.deepcopy(DEPENDENTS_CARD_FORM))
+def dependents_card(by_field=False):
+    raw = copy.deepcopy(DEPENDENTS_CARD_FORM)
+    if by_field:
+        raw["steps"][1]["edit"] = "field"
+    return compile_form("site_card", raw)
+
+
+DEPENDENTS_DOC = {
+    "guild_id": "123456789",
+    "enabled": True,
+    "mode": "block",
+    "link": "example.com",
+}

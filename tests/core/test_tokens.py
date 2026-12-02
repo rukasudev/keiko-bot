@@ -166,7 +166,12 @@ def test_an_admin_template_is_filled_by_its_own_braces_and_never_by_keiko_tokens
 def test_an_admin_template_fills_each_of_its_variables_once_and_keeps_the_rest():
     """The birthday card's preview lines filled one variable after the other, so a
     server named with a brace read that brace as a variable too: `{server}` showed
-    `Club May 12` for a server named `Club {date}`."""
+    `Club May 12` for a server named `Club {date}`.
+
+    Broke as: a card's fill of a typed account into its messages wrote each variable
+    one after another, so an account typed as `{stream_link}` was read again and both
+    slots showed the link (the Twitch and YouTube account inputs). Guaranteed: each
+    variable is filled once and what was put in stays as typed."""
     values = {"server": "Club {date}", "date": "May 12", "user": "<@1>"}
 
     shown = templated("{server} on {date} for {user} {foo} {USER} $count", values)

@@ -83,9 +83,6 @@ texts:
   mention_roles_description:
     en-us: I'll mention only the roles you pick below.
     pt-br: Eu marco só os cargos que você escolher abaixo.
-  mention_screen_title:
-    en-us: Who should I mention when I post?
-    pt-br: Quem eu devo marcar quando postar?
   menu_content:
     en-us: Menu content
     pt-br: Conteúdo do menu
@@ -113,15 +110,6 @@ texts:
   notifications_channel_title:
     en-us: Where should I send the notifications?
     pt-br: Onde devo enviar as notificações?
-  random_message_1:
-    en-us: "Random message #1"
-    pt-br: "Mensagem aleatória #1"
-  random_message_2:
-    en-us: "Random message #2"
-    pt-br: "Mensagem aleatória #2"
-  random_message_3:
-    en-us: "Random message #3"
-    pt-br: "Mensagem aleatória #3"
   roles:
     en-us: Roles
     pt-br: Cargos

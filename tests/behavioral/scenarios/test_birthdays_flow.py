@@ -6,8 +6,9 @@ time zone on the server) and no birthday; Cancel saves nothing; a member is adde
 from the panel on a card that picks the member, shows their picture and greets them,
 refuses a day the month does not have and a member left out, keeps the member fixed
 when a birthday is edited, takes the day in a two-digit modal, and saves an uploaded
-picture as its permanent URL while refusing a file the announcement could not draw;
-the saved documents keep the shape the reminders read, self sign-up stays open
+picture as its permanent URL while refusing a file the announcement could not draw,
+and puts a customized message or picture back to the default on Reset; the saved
+documents keep the shape the reminders read, self sign-up stays open
 unless the admin closes it, and the birthday message arrives with a party
 reaction.
 
@@ -473,6 +474,37 @@ async def test_a_birthday_picture_the_banner_would_refuse_is_told_and_never_kept
 
     await scenario.click("done")
     assert _saved_birthday(scenario)["image"] == {"mode": "default", "url": None}
+    await scenario.finish()
+
+
+@pytest.mark.parametrize(
+    "key,default",
+    [
+        ("message", {"mode": "default", "title": None, "content": None}),
+        ("image", {"mode": "default", "url": None}),
+    ],
+)
+async def test_reset_puts_a_customized_message_or_image_back_to_the_default(
+    scenario_factory, deps, key, default
+):
+    """A member's message or image, once customized, reads Reset beside its Edit:
+    Reset puts Keiko's default back on the card, and the saved birthday keeps none
+    of the admin's text or picture."""
+    dump_channel(deps)
+    scenario = await _member_card(scenario_factory)
+    await scenario.select_option("05", target="month")
+    await type_day(scenario, "12")
+
+    await scenario.click(f"customize:{key}")
+    if key == "image":
+        await scenario.submit_file_upload(filename="dog.png", content=b"\x89PNG-fake")
+    else:
+        title, content = scenario.pending_modal_fields()
+        await scenario.submit_modal({title: "Oba", content: "Feliz dia!"})
+    await scenario.click(f"reset:{key}")
+    await scenario.click("done")
+
+    assert _saved_birthday(scenario)[key] == default
     await scenario.finish()
 
 

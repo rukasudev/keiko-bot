@@ -17,8 +17,7 @@ panel, its lists, searches and edits, the last-item warning, the history and the
 pause, the saved document and the message the feature sends. A screen that shows the
 probe shows it character for character; the previews (the lines of a card that
 previews its message included) and the message the feature sends show it with the
-field's own variables filled, each value once and as it is, and nothing else. A field another input writes into (`fills`) is typed before and after
-that input, since the fill writes the value into the typed text.
+field's own variables filled, each value once and as it is, and nothing else.
 """
 
 import random
@@ -138,8 +137,7 @@ VARIABLES: Mapping[tuple[str, str], frozenset[str]] = {
 
 @dataclass(frozen=True)
 class Typed:
-    """One free-text input of a form: where it is drawn, the key it writes, and the
-    section of its card that writes a value into it."""
+    """One free-text input of a form: where it is drawn and the key it writes."""
 
     form: str
     step: str
@@ -148,8 +146,6 @@ class Typed:
     key: str
     validation: str | None
     within: str | None
-    filler: str | None = None
-    fills: Mapping[str, str] = field(default_factory=dict)
     entry: str | None = None
     mode: str | None = None
     group: str | None = None
@@ -186,11 +182,6 @@ def _typed(form: str, steps: Sequence[Any], within: str | None) -> Iterator[Type
 
 
 def _card_inputs(form: str, card: CardStep, within: str | None) -> Iterator[Typed]:
-    fillers = {
-        section.fills.into: (section.key, dict(section.fills.tokens))
-        for section in card.sections
-        if isinstance(section, ModalInputSection) and section.fills is not None
-    }
     holders = {held: group.key for group in card.sections for held in group.holds()}
     for section in card.sections:
         inputs: list[tuple[str, str | None]] = []
@@ -206,12 +197,11 @@ def _card_inputs(form: str, card: CardStep, within: str | None) -> Iterator[Type
                 for typed in section.modal.inputs
             ]
         if isinstance(section, MessagesSection):
-            yield from _message_inputs(form, card, section, within, fillers)
+            yield from _message_inputs(form, card, section, within)
         for position, (key, checked) in enumerate(inputs):
-            filler, fills = fillers.get(key, (None, {}))
             yield Typed(
-                form, card.key, section.key, position, key, checked, within, filler,
-                fills, group=holders.get(section.key),
+                form, card.key, section.key, position, key, checked, within,
+                group=holders.get(section.key),
             )
 
 
@@ -220,7 +210,6 @@ def _message_inputs(
     card: CardStep,
     section: MessagesSection,
     within: str | None,
-    fillers: Mapping[str, tuple[str, dict[str, str]]],
 ) -> Iterator[Typed]:
     """A messages section's texts, each typed in a modal of its own from the
     section's screen: its title, its first message and its footer; one message is
@@ -230,10 +219,8 @@ def _message_inputs(
     entries.append((section.keys.value or "", None if section.one_entry() else "0"))
     entries += [(parts["footer"].key, "footer")] if "footer" in parts else []
     for key, entry in entries:
-        filler, fills = fillers.get(key, (None, {}))
         yield Typed(
-            form, card.key, section.key, 0, key, None, within, filler, fills,
-            entry, section.keys.mode,
+            form, card.key, section.key, 0, key, None, within, entry, section.keys.mode
         )
 
 
@@ -368,9 +355,7 @@ class Run:
     deps: Any
     guild: Any
     typed: Typed
-    typed_first: bool = False
     probe: Probe | None = None
-    baked: dict[str, str] = field(default_factory=dict)
     cursor: int = 0
     seen: dict[str, int] = field(default_factory=dict)
 
@@ -387,7 +372,7 @@ class Run:
         if texts is None:
             texts = shown_texts(self.scenario.outputs[self.cursor :])
             self.cursor = len(self.scenario.outputs)
-        expected = shown_as(self.probe.text, {**(values or {}), **self.baked})
+        expected = shown_as(self.probe.text, values or {})
         marked = [text for text in texts if self.probe.marker in text]
         wrong = [text for text in marked if not expected.search(text)]
         assert not wrong, (
@@ -547,7 +532,7 @@ class Journey:
         await reopened(run)
 
     async def typed(self, run: Run) -> None:
-        """The card the probe was typed on, and the input that fills it afterwards."""
+        """The card the probe was typed on."""
         run.check("card")
 
     async def accepted(self, run: Run) -> None:
@@ -648,28 +633,12 @@ class Subscription(Journey):
         scenario = run.scenario
         await scenario.confirm()
         await scenario.select_option("general", target="channel")
-        if run.typed.key != self.account_key and not run.typed_first:
-            await self._account(run)
-
-    async def _account(self, run: Run) -> None:
-        scenario = run.scenario
-        await open_section(run, run.typed.filler or self.account_key)
-        await scenario.submit_modal({scenario.pending_modal_fields()[0]: self.account})
-        await scenario.finish()
-
-    async def typed(self, run: Run) -> None:
-        run.check("card")
-        if not run.typed_first:
-            return
-        await self._account(run)
-        events = run.scenario.outputs[run.cursor :]
-        run.cursor = len(run.scenario.outputs)
-        run.check("card looking up", texts=shown_texts(events[:-1]), shown=False)
-        run.baked = {
-            name: template.replace("{value}", self.account)
-            for name, template in run.typed.fills.items()
-        }
-        run.check("card after the fill", texts=shown_texts(events[-1:]))
+        if run.typed.key != self.account_key:
+            await open_section(run, self.account_key)
+            await scenario.submit_modal(
+                {scenario.pending_modal_fields()[0]: self.account}
+            )
+            await scenario.finish()
 
     def preview_values(self, run: Run) -> Mapping[str, Any]:
         """The account as the notice calls it, its name on the platform when the
@@ -1035,14 +1004,7 @@ JOURNEYS: Mapping[str, Journey] = {
     )
 }
 TYPED = typed_fields()
-CASES = [
-    *(pytest.param(typed, False, id=typed.name) for typed in TYPED),
-    *(
-        pytest.param(typed, True, id=f"{typed.name} typed before its fill")
-        for typed in TYPED
-        if typed.fills
-    ),
-]
+CASES = [pytest.param(typed, id=typed.name) for typed in TYPED]
 MODALS = [
     pytest.param(typed, id=f"{typed.form}.{typed.section or typed.step}.{typed.entry}")
     for typed in {
@@ -1105,9 +1067,9 @@ def test_each_field_names_only_variables_its_command_fills():
 
 
 @pytest.mark.regression
-@pytest.mark.parametrize("typed,typed_first", CASES)
+@pytest.mark.parametrize("typed", CASES)
 async def test_a_typed_answer_shows_as_typed_and_fills_only_its_variables(
-    scenario_factory, deps, typed, typed_first
+    scenario_factory, deps, typed
 ):
     """What broke: the lines of a card that previews its message (the birthday
     member card) filled `{user}`, `{server}` and `{date}` one after the other, so the
@@ -1125,7 +1087,7 @@ async def test_a_typed_answer_shows_as_typed_and_fills_only_its_variables(
         scenario = await scenario_factory(locale=LOCALE, guild=guild).start_command(
             typed.form
         )
-        run = Run(scenario, deps, guild, typed, typed_first)
+        run = Run(scenario, deps, guild, typed)
         await journey.card(run)
         await journey.open(run)
         found = found or probes(typed, run.modal_limit())
@@ -1139,16 +1101,3 @@ async def test_a_typed_answer_shows_as_typed_and_fills_only_its_variables(
             await journey.refused(run)
         print(f"{typed.name} probe {index + 1}/{len(found)}: {run.seen}")
         index += 1
-
-
-def test_an_account_fill_writes_each_variable_once() -> None:
-    """Broke as: a card's `fills` wrote each variable one after another, so an account
-    typed as `{stream_link}` was read again and both slots showed the link (the Twitch
-    and YouTube account inputs). Guaranteed: each variable is filled once and what
-    was put in stays as typed."""
-    from app.forms.form.actions.configuration_card import _rewritten
-
-    tokens = {"streamer": "{value}", "stream_link": "https://twitch.tv/{value}"}
-    written = _rewritten("{streamer} is live at {stream_link}", tokens, "", "{stream_link}")
-
-    assert written == "{stream_link} is live at https://twitch.tv/{stream_link}"

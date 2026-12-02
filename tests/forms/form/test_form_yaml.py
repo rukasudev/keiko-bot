@@ -69,7 +69,6 @@ REJECTED = [
     ("lookup_answer_without_a_field.yml", "lookup_answers names service.field"),
     ("image_unknown.yml", "image: 'avatar' is no state key or lookup answer"),
     ("step_image_unknown.yml", "image: 'avatar' is no lookup answer of the step"),
-    ("fills_into_unknown.yml", "fills: 'messages' is no state key of the card"),
     ("paints_unknown.yml", "paints: 'banner_title' is no state key of the card"),
     (
         "value_texts_of_an_unknown_key.yml",
@@ -491,23 +490,13 @@ def test_the_card_estimate_counts_the_controls_each_section_draws_on_it():
     menu = reaction_roles.step("menus").steps[0]
     assert card_components(menu) <= CV2_MAX_COMPONENTS
     assert kinds == {
-        "button_options": 2,
+        "value_select": 2,
         "group": 2,
         "multi_select": 2,
         "modal_input": 2,
         "selects": 4,
         "list": 3,
     }
-    from app.forms.form.form_yaml import BooleanToggleSection
-
-    yes_or_no = BooleanToggleSection(
-        type="boolean_toggle",
-        key="switch",
-        emoji="📣",
-        label={"en-us": "Switch", "pt-br": "Chave"},
-        keys={"value": "switch"},
-    )
-    assert yes_or_no.controls_drawn() == 3
     birthday = compile_form(
         "reminders_birthday", DiskSource().load("reminders_birthday")
     ).step("birthday_config")

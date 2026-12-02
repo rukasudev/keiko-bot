@@ -333,9 +333,8 @@ def test_only_values_the_yaml_itself_lists_may_be_recorded():
     field is safe to tabulate exactly when the YAML declares where its value
     comes from. Channels and roles resolve to ids at runtime and never qualify.
     """
-    assert analytics.records_raw_choice({"type": "button_options", "options": [{"value": "block_all"}]})
+    assert analytics.records_raw_choice({"type": "value_select", "options": [{"value": "block_all"}]})
     assert analytics.records_raw_choice({"type": "design_select", "options": [{"value": "server_blur"}]})
-    assert analytics.records_raw_choice({"type": "boolean_toggle"})
 
     assert not analytics.records_raw_choice({"type": "modal_input"})
     assert not analytics.records_raw_choice({"type": "channels", "key": "allowed_chats"})
