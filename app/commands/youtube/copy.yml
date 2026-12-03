@@ -38,8 +38,8 @@ ui:
         en-us: Youtuber already set up
         pt-br: Youtuber já configurado
       message:
-        en-us: This youtuber is already on the list! To change anything about them, click **Back**, then **Edit** on their notification. 🐶
-        pt-br: Esse youtuber já está na lista! Para mudar alguma coisa dele, clique em **Voltar** e depois em **Editar** na notificação dele. 🐶
+        en-us: This youtuber is already on the list! Pick another one with **${ref.choose_youtuber}**. 🐶
+        pt-br: Esse youtuber já está na lista! Escolha outro em **${ref.choose_youtuber}**. 🐶
       refusal: field
     youtuber_not_found:
       title:
