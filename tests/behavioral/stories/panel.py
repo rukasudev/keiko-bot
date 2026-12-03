@@ -3,8 +3,11 @@ opens, the Disable and Remove dialogs, the history, the questions an operation
 asks, the notices beside a screen, and how a screen expires or refuses."""
 from types import SimpleNamespace
 
+import discord
+
 from app.commands.birthdays.cog import Birthday
 from app.commands.birthdays.service import save_birthday_config
+from app.core.errors import Errors
 from app.core.servers import set_feature_enabled
 from app.core.utils import ml
 from app.data import data
@@ -150,8 +153,7 @@ golden("error_card", "beside_a_screen", kick.FORM, "setup_validation_error_and_r
        "streamer_not_found")
 
 
-@walk("error_card", "ends_a_setup", birthdays.FORM)
-async def error_card_ends_a_setup(walk):
+async def _a_setup_that_cannot_save(walk):
     scenario = await birthdays.open_setup(walk.factory, walk.locale)
     await scenario.confirm()
     await birthdays.complete_settings_card(scenario)
@@ -162,7 +164,25 @@ async def error_card_ends_a_setup(walk):
     for write in ("set_cog_state", "update_cog_if_unchanged", "update_cog_by_guild"):
         walk.monkeypatch.setattr(data().guild_cogs, write, refused)
     await scenario.confirm()
-    walk.shoot(scenario)
+    return scenario
+
+
+@walk("error_card", "ends_a_setup", birthdays.FORM)
+async def error_card_ends_a_setup(walk):
+    walk.shoot(await _a_setup_that_cannot_save(walk))
+
+
+@walk("message_actions", "under_a_card", birthdays.FORM)
+async def message_actions_under_a_card(walk):
+    walk.shoot(await _a_setup_that_cannot_save(walk))
+
+
+@walk("message_actions", "under_an_embed", roles.FORM)
+async def message_actions_under_an_embed(walk):
+    scenario = walk.scenario()
+    errors = Errors(SimpleNamespace(config=SimpleNamespace(is_prod=lambda: False)))
+    await errors.send_default_error_message(scenario.interaction())
+    walk.shoot(scenario, message=scenario.live_messages[-1])
 
 
 @walk("error_card", "warning", "notifications_twitch")
@@ -193,7 +213,6 @@ async def refusal_field(walk):
     panel = await birthdays.open_manager(walk.factory, walk.deps, walk.locale)
     await panel.click("add")
     await panel.select_option("Tester", target="user")
-    await birthdays.complete_member_card(panel, walk.locale)
     walk.shoot_said(panel, "already_registered")
 
 
