@@ -1,33 +1,37 @@
-"""`docs/design-system.html` is Keiko's design system page, built by `make docs` from
-the design catalog, the story of every variant and the stories of every golden screen,
-so its build is tested here.
+"""`docs/design-system.html` is Keiko's design site, built by `make docs` from the
+design catalog, the story of every variant and the stories of every golden path in
+both locales, so its build is tested here.
 
-The page is the same bytes on every build, names each picture it draws by what it
-shows, so a Mac and CI write the same page, keeps a margin under its size limit, and
-`make docs --check` refuses a stale one. The catalog files are written by the edit
-tool in the layout the layout check keeps, so writing back what a file says gives the
-file byte for byte, and the editor starts from the catalog's own words. The editor
-writes what the bot reads and the prose, and nothing else; an edit the catalog's
-model refuses never reaches a file, and its refusal names the field. The renderer
-draws a screen from the payload Discord got and nothing else. Every variant is listed
-under its component, as its story drawn in both locales or with the reason none
-shows it. A story about one part of a screen outlines that part, a story about more
-says why, and a story opens on a state that shows its component. A story that only
-gained its component's name is not moved. The place a row keeps for a feature's own
-buttons is drawn as that place, never as a button or a gap. The page never fetches
-an emoji at build time: one without its Twemoji stops the build naming it.
+The site is the same bytes on every build, its page and its data keep under their
+size limits, and `make docs --check` refuses a stale one. Every golden screen is
+drawn in both locales and named in both, a modal a path opens is a screen of its
+own, each move "Jogar" plays leaves a screen through a control that screen draws,
+and the site links only files of the repository and the step strips it draws as
+SVG, so a Mac and CI write the same site. The catalog files are written by the edit
+tool in the layout the layout check keeps, so writing back what a file says gives
+the file byte for byte, and the editor starts from the catalog's own words. The
+editor writes what the bot reads and the prose, and nothing else; an edit the
+catalog's model refuses never reaches a file, and its refusal names the field. The
+kit draws a screen from the payload Discord got and never fetches nor stores
+anything. Every variant is listed under its component, as its story drawn in both
+locales or with the reason none shows it. A story about one part of a screen
+outlines that part, a story about more says why, and a story opens on a state that
+shows its component. A story that only gained its component's name is not moved.
+The place a row keeps for a feature's own buttons is drawn as that place, never as a
+button or a gap. The site never fetches an emoji at build time: one without its
+Twemoji stops the build naming it.
 """
 
+import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
-from io import BytesIO
 from pathlib import Path
 
 import pytest
-from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if ROOT not in sys.path:
@@ -35,14 +39,21 @@ if ROOT not in sys.path:
 
 from scripts.keiko.designdoc import edit, source  # noqa: E402
 from scripts.keiko.designdoc.assets import (  # noqa: E402
-    LARGEST,
-    Assets,
     MissingEmoji,
     emoji_in,
     twemoji,
 )
-from scripts.keiko.designdoc.page import PAGE, build, inputs, pages  # noqa: E402
+from scripts.keiko.designdoc.page import (  # noqa: E402
+    KIT,
+    PAGE,
+    PLAY,
+    build,
+    inputs,
+    pages,
+)
+from scripts.keiko.designdoc.site import strip_svg  # noqa: E402
 from scripts.keiko.designdoc.stories import changes  # noqa: E402
+from scripts.keiko.designdoc.stories import name as story_name  # noqa: E402
 from scripts.keiko.designdoc.writer import rewritten  # noqa: E402
 from scripts.keiko.yamldoc import DOCS, current, main, write  # noqa: E402
 from scripts.keiko.yamldoc.files import read_file  # noqa: E402
@@ -52,9 +63,9 @@ from app.core.utils import ml  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-RENDERER = Path(ROOT) / "scripts" / "keiko" / "templates" / "designdoc" / "renderer.js"
-PAGE_LIMIT = 2_000_000
-PAGE_MARGIN = 40_000
+KIT_CODE = Path(ROOT) / "scripts" / "keiko" / "templates" / "designdoc" / "kit.js"
+LIMITS = {PAGE: 10_000, KIT: 3_200_000, PLAY: 600_000}
+SELECTS = (3, 5, 6, 7, 8)
 
 
 def _catalog_copy(tmp_path: Path) -> edit.Editor:
@@ -79,11 +90,108 @@ def test_two_builds_write_the_same_bytes():
     assert first.files == second.files
 
 
-def test_the_page_and_its_files_keep_to_their_size():
+def test_the_page_and_its_data_keep_to_their_size():
     built = build()
+    sizes = {PAGE: len(built.html.encode("utf-8"))}
+    sizes |= {path: len(text.encode("utf-8")) for path, text in built.files.items()}
 
-    assert len(built.html.encode("utf-8")) < PAGE_LIMIT - PAGE_MARGIN
-    assert all(len(data) <= LARGEST for data in built.files.values())
+    assert set(sizes) == set(LIMITS)
+    assert all(sizes[path] < limit for path, limit in LIMITS.items()), sizes
+
+
+def test_every_golden_screen_is_drawn_in_both_locales_and_named_in_both():
+    kit = build().kit
+    names = kit["tables"]["name"]
+    places = {}
+    for screen in kit["screens"]:
+        place = (screen["command"], screen["path"], screen["order"])
+        places.setdefault(place, set()).add(screen["locale"])
+        assert all(names[screen["name"]].get(locale) for locale in kit["locales"])
+        assert kit["payloads"][screen["payload"]]["payload"], screen["id"]
+
+    assert places
+    assert all(locales == set(kit["locales"]) for locales in places.values())
+    assert {item["id"] for item in kit["screens"]} == {
+        story_name(story) for story in source.stories().golden()
+    }
+
+
+def test_a_modal_a_path_opens_is_a_screen_of_its_own():
+    kit = build().kit
+    events = kit["tables"]["event"]
+    modals = [
+        item for item in kit["screens"] if events[item["event"]]["kind"] == "modal"
+    ]
+
+    assert modals
+    for item in modals:
+        modal = kit["payloads"][item["payload"]]["payload"]["modal"]
+        assert modal["title"] and modal["components"], item["id"]
+
+
+def _at(payload, place):
+    node = payload
+    for step in place.split("."):
+        node = node[int(step)] if isinstance(node, list) else node[step]
+    return node
+
+
+def test_every_move_jogar_plays_leaves_a_screen_through_a_control_it_draws():
+    built = build()
+    kit, play = built.kit, built.play
+    screens = {item["id"]: item for item in kit["screens"]}
+
+    assert set(play["commands"]) == {item["command"] for item in kit["screens"]}
+    for command, books in play["commands"].items():
+        for locale, book in books.items():
+            paths = {
+                item["path"]
+                for item in screens.values()
+                if (item["command"], item["locale"]) == (command, locale)
+            }
+            assert set(book["starts"]) == paths
+            assert book["moves"]
+            for move in book["moves"]:
+                shown = screens[book["screens"][move["from"]]["id"]]
+                payload = kit["payloads"][shown["payload"]]["payload"]
+                control = move["control"]
+                assert (shown["command"], shown["locale"]) == (command, locale)
+                assert all(item["key"] in book["screens"] for item in move["to"])
+                if control["kind"] == "submit":
+                    assert "modal" in payload, move
+                else:
+                    drawn = _at(payload, control["path"])
+                    wanted = (2,) if control["kind"] == "button" else SELECTS
+                    assert drawn["type"] in wanted, move
+
+
+def test_the_site_links_only_repository_files_and_the_svg_it_draws():
+    """Broke as: the page named each picture it drew (the step strips) by a digest of
+    its PNG bytes, and the Pillow wheels pack the same pixels differently (zlib-ng on
+    macOS, zlib on Linux), so the page `make docs` wrote on a Mac was stale in CI.
+
+    Guaranteed: the site writes no painted picture; every picture it links is a file
+    of the repository or an SVG it draws, so a Mac and CI write the same site."""
+    built = build()
+    links = re.findall(r'(?:src|href)="([^"]+)"', built.html)
+    local = [link for link in links if not link.startswith("https://")]
+
+    assert local
+    for link in [*local, *built.kit["images"].values()]:
+        if link.startswith("data:"):
+            assert link.startswith("data:image/svg+xml;base64,")
+            continue
+        target = (DOCS / link).resolve()
+        assert target.is_file() or link in built.files, link
+    assert not any(path.endswith(".png") for path in built.files)
+
+
+def test_a_step_strip_is_drawn_with_its_steps_done_current_and_next():
+    svg = base64.b64decode(strip_svg(2, 4).split(",", 1)[1]).decode()
+
+    assert svg.count("<polyline") == 1
+    assert svg.count("<text") == 3
+    assert ">2</text>" in svg and ">4</text>" in svg and ">1</text>" not in svg
 
 
 def test_the_check_refuses_a_stale_design_page_and_a_file_no_build_writes(
@@ -99,36 +207,6 @@ def test_the_check_refuses_a_stale_design_page_and_a_file_no_build_writes(
     said = capsys.readouterr().err
     assert f"{tmp_path / PAGE} is stale: run make docs" in said
     assert f"{tmp_path / 'design-system' / 'gone.png'} is stale" in said
-
-
-def _repacked(data: bytes) -> bytes:
-    written = BytesIO()
-    with Image.open(BytesIO(data)) as picture:
-        picture.save(written, "PNG", compress_level=1)
-    return written.getvalue()
-
-
-def test_a_picture_another_zlib_packed_keeps_its_name_and_its_file(tmp_path):
-    """Broke as: the page named each picture it drew (the step strips) by a digest of
-    its PNG bytes, and the Pillow wheels pack the same pixels differently (zlib-ng on
-    macOS, zlib on Linux), so the page `make docs` wrote on a Mac was stale in CI.
-
-    Guaranteed: a picture of the page is named by what it shows, a file that shows the
-    same picture packed another way is current and kept as it is, and a file that
-    shows another picture is stale."""
-    write(tmp_path)
-    (name, data), (_, other) = list(build().files.items())[:2]
-    repacked = _repacked(data)
-    assert repacked != data
-
-    assert Assets().drawn(repacked, ".png") == f"f:{name}"
-    (tmp_path / name).write_bytes(repacked)
-    assert main(["--check", "--out", str(tmp_path)]) == 0
-    write(tmp_path)
-    assert (tmp_path / name).read_bytes() == repacked
-
-    (tmp_path / name).write_bytes(other)
-    assert main(["--check", "--out", str(tmp_path)]) == 1
 
 
 @pytest.mark.parametrize("path", source.files(), ids=lambda path: source.shown(path))
@@ -207,8 +285,14 @@ def test_the_tool_serves_the_page_in_edit_mode_and_nothing_outside_it(tmp_path):
     page = edit.reply(editor, "GET", f"/docs/{PAGE}")
     refused = edit.reply(editor, "POST", "/api/edit", b'{"file": "tokens"}')
 
+    data = edit.reply(editor, "GET", f"/docs/{KIT}")
+    code = edit.reply(editor, "GET", "/scripts/keiko/templates/designdoc/app.js")
+
     assert page.status == 200 and b'data-mode="edit"' in page.data
     assert edit.NOTICE.encode("utf-8") in page.data
+    assert data.status == 200 and data.kind == "text/javascript"
+    assert data.data.decode("utf-8") == editor.current().files[KIT]
+    assert code.status == 200 and code.kind == "text/javascript"
     assert edit.reply(editor, "GET", "/.env").status == 404
     assert edit.reply(editor, "GET", "/docs/../.env").status == 404
     assert edit.reply(editor, "GET", "/app/core/global.yml").status == 404
@@ -226,9 +310,7 @@ def _rules_with_code_and_emoji():
         for item in page["components"]
         for index, rule in enumerate(item["rules"])
     ]
-    return [
-        rule for rule in rules if "`" in rule[2] and emoji_in(rule[2])
-    ]
+    return [rule for rule in rules if "`" in rule[2] and emoji_in(rule[2])]
 
 
 def test_a_rule_with_code_and_emoji_goes_through_the_editor_unchanged(tmp_path):
@@ -469,13 +551,19 @@ def test_every_variant_is_listed_under_its_component_as_its_story_or_why_none_sh
         assert listed == [item["story"] for item in variants if item["story"]]
         for variant in variants:
             assert bool(variant["story"]) != bool(variant["unshown"]), (
-                component["id"], variant["name"])
+                component["id"],
+                variant["name"],
+            )
         for name in listed:
             story = stories[name]
             assert (story["component"], story["variant"]) == (
-                component["id"], name.split(".", 1)[1])
-            assert all(set(state["locales"]) == set(page["locales"])
-                       for state in story["states"]), name
+                component["id"],
+                name.split(".", 1)[1],
+            )
+            assert all(
+                set(state["locales"]) == set(page["locales"])
+                for state in story["states"]
+            ), name
 
 
 def test_the_text_for_agents_carries_every_component_and_how_to_pick_it():
@@ -516,15 +604,15 @@ def test_an_emoji_without_its_twemoji_stops_the_build_naming_it(tmp_path):
         twemoji({"🦖"}, tmp_path)
 
 
-def test_the_renderer_reads_the_payload_only():
-    script = RENDERER.read_text(encoding="utf-8")
+def test_the_kit_never_fetches_nor_stores():
+    script = KIT_CODE.read_text(encoding="utf-8")
 
-    for name in ("document", "catalog", "KeikoPage", "localStorage", "fetch("):
-        assert name not in script, f"the renderer reads {name}"
+    for word in ("fetch(", "XMLHttpRequest", "localStorage", "KeikoPlay"):
+        assert word not in script, f"the kit reads {word}"
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node draws the renderer")
-def test_the_renderer_draws_a_screen_from_its_payload():
+@pytest.mark.skipif(shutil.which("node") is None, reason="node draws the kit")
+def test_the_kit_draws_a_screen_from_its_payload():
     payload = {
         "components": [
             {
@@ -544,20 +632,23 @@ def test_the_renderer_draws_a_screen_from_its_payload():
         ]
     }
     program = (
-        "const window = {};\n"
-        f"{RENDERER.read_text(encoding='utf-8')}\n"
-        f"const records = [{{ payload: {json.dumps(payload)}, media: {{}} }}];\n"
-        "process.stdout.write(window.KeikoRender.messages(records, "
-        "{ locale: 'pt-br', names: {}, emoji: {}, asset: () => '', blank: '' }));\n"
+        "const window = { KIT_DATA: {} };\n"
+        f"{KIT_CODE.read_text(encoding='utf-8')}\n"
+        f"process.stdout.write(window.Kit.html({json.dumps(payload)}, "
+        "{ locale: 'pt-br' }));\n"
     )
 
     html = subprocess.run(
         ["node", "-e", program], capture_output=True, text=True, check=True
     ).stdout
 
-    assert "<h2>" in html and "Título" in html
-    assert 'class="btn s4"' in html and "Remover" in html
-    assert 'data-k="0.2"' in html
+    assert (
+        '<h2 data-kit-kind="text" data-kit-path="components.0.components.0.content"'
+        in html
+    )
+    assert "Título" in html
+    assert 'class="btn s4" data-kit-kind="button"' in html and "Remover" in html
+    assert 'data-kit-path="components.0.components.2.components.0"' in html
     assert "--ctr-accent:#4f97f9" in html
 
 

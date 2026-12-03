@@ -8,8 +8,11 @@ written in both locales into the file that writes its key, every other byte of t
 file as it was, and checked by the loader that reads the file: a refused value names
 its field and writes nothing. Each warning of the standard fires on its own case and
 on no text the catalog writes today. A card's sections move in their command's form,
-which the form compiler still accepts. Undoing an edit writes its file back byte for
-byte, and an undo is refused once the file changed after it.
+which the form compiler still accepts. The site's "Salvar mudanças" sends its edits as
+one batch: each is written in order and the stories are drawn once, and an edit its
+file refuses is answered with its reason while the others stay written. Undoing an
+edit writes its file back byte for byte, and an undo is refused once the file changed
+after it.
 """
 
 import json
@@ -638,3 +641,78 @@ def test_an_undo_is_refused_once_its_file_changed_after_it(tool):
     assert answer["field"] == source.shown(path)
     assert path.read_bytes() == second
     assert [change.id for change in tool.changes] == [1, 2]
+
+
+def test_a_batch_writes_each_edit_in_order_and_draws_the_stories_once(
+    tool, monkeypatch
+):
+    drawn = []
+    rebuild = tool.rebuild
+    monkeypatch.setattr(
+        tool, "rebuild", lambda found: drawn.append(1) or rebuild(found)
+    )
+    form = tool.root / FORM
+    tokens = tool.folder / "tokens.yml"
+    before = {form: form.read_bytes(), tokens: tokens.read_bytes()}
+
+    status, answer = _post(
+        tool,
+        "/api/batch",
+        {
+            "edits": [
+                {
+                    "endpoint": "/api/text/save",
+                    "body": {
+                        "key": TITLE,
+                        "values": {"pt-br": "Ajustes", "en-us": "Options"},
+                    },
+                },
+                {
+                    "endpoint": "/api/look",
+                    "body": {"button": "pause", "scope": "token", "style": "danger"},
+                },
+            ]
+        },
+    )
+
+    assert status == 200, answer
+    assert [result["status"] for result in answer["results"]] == [200, 200]
+    assert [change["kind"] for change in answer["changes"]] == ["text", "look"]
+    assert drawn == [1]
+    assert "pt-br: Ajustes" in form.read_text(encoding="utf-8")
+    assert source.catalog(tool.folder).tokens["buttons"]["pause"]["style"] == "danger"
+
+    assert _post(tool, "/api/discard", {})[0] == 200
+    assert {path: path.read_bytes() for path in before} == before
+
+
+def test_an_edit_a_batch_cannot_write_says_why_and_the_others_stay_written(tool):
+    form = tool.root / FORM
+
+    status, answer = _post(
+        tool,
+        "/api/batch",
+        {
+            "edits": [
+                {
+                    "endpoint": "/api/text/save",
+                    "body": {
+                        "key": TITLE,
+                        "values": {"pt-br": "Ajustes", "en-us": "Options"},
+                    },
+                },
+                {
+                    "endpoint": "/api/accent",
+                    "body": {"component": "nowhere", "accent": "brand"},
+                },
+                {"endpoint": "/api/undo", "body": {}},
+            ]
+        },
+    )
+
+    assert status == 200
+    assert [result["status"] for result in answer["results"]] == [200, 400, 400]
+    assert answer["results"][1]["answer"]["field"] == "component"
+    assert answer["results"][2]["answer"]["field"] == "endpoint"
+    assert [change["kind"] for change in answer["changes"]] == ["text"]
+    assert "pt-br: Ajustes" in form.read_text(encoding="utf-8")

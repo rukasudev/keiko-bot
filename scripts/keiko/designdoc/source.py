@@ -134,11 +134,11 @@ def stories_in(folder: Path) -> Stories:
 
 
 def snapshot_of(tree: Path) -> Stories:
-    """The stories of the golden paths of `tree`, drawn now."""
+    """The stories of the golden paths of `tree` in both locales, drawn now."""
     from scripts.keiko.designdoc.stories import snapshot
 
     with tempfile.TemporaryDirectory(prefix="keiko-design-page-") as folder:
-        snapshot(tree, Path(folder))
+        snapshot(tree, Path(folder), every_locale=True)
         return stories_in(Path(folder))
 
 

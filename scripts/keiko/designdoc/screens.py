@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
+from scripts.keiko.designdoc.render import command_folders
 from scripts.keiko.designdoc.writer import (
     LayoutError,
     Refused,
@@ -130,18 +131,17 @@ def prepared() -> None:
 def located(key: str, root: Path = REPOSITORY) -> Place:
     """Where `key` is written under `root`, a text a copy file names with
     `${ref.<name>}` followed to the vocabulary that writes it."""
-    from app.core.commands import copy_files, form_files
-
     head, _, rest = key.partition(".")
     owner, kind = head, "copy"
+    folder = command_folders().get(head)
     if head == "vocabulary":
         relative, kind = VOCABULARY, "vocabulary"
     elif (root / LANGUAGES / f"{head}.yml").is_file():
         relative = f"{LANGUAGES}/{head}.yml"
-    elif rest.startswith("form.") and head in form_files():
-        relative, kind, rest = _relative(form_files()[head]), "form", rest[5:]
-    elif head in copy_files():
-        relative = _relative(copy_files()[head])
+    elif rest.startswith("form.") and folder and (folder / "form.yml").is_file():
+        relative, kind, rest = _relative(folder / "form.yml"), "form", rest[5:]
+    elif folder and (folder / "copy.yml").is_file():
+        relative = _relative(folder / "copy.yml")
     else:
         raise Refused(f"{key}: no copy file, form or vocabulary writes it", key)
     path = root / relative
