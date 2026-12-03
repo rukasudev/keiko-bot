@@ -122,10 +122,12 @@ Introspection: `scenario.outputs` (normalized events), `scenario.transcript`,
 answers: a notice whose only buttons are links, such as a live notice's preview of
 one message, opens a page and leaves the focus where it was; its `attachments`, the
 files it carries now), `scenario.db`, `scenario.drawn` (every message state
-the bot sent or edited, oldest first, a `Drawn(event, components, files)` each: its event
-of `outputs`, its components as the payload Discord received, copied at that
-moment, with the custom ids and separators `outputs` leaves out, and the files the
-message carried then, by name; what a contract
+the bot sent or edited, oldest first, a `Drawn(event, components, files, screen,
+embeds)` each: its event of `outputs`, its components as the payload Discord
+received, copied at that moment, with the custom ids and separators `outputs` leaves
+out, the files the message carried then, by name, the `Screen` a Components V2 card
+was drawn from (`views.Drawing` keeps it; None for any other view), and its embeds as
+the payload Discord received (`embed.to_dict()`); what a contract
 on Discord's own limits, a screen's exact layout or the picture of its step strip
 reads), and three views of the
 engine's state, read from the session store through the ids on screen:
@@ -341,6 +343,74 @@ that moves only because the tests changed takes no row.
   text or layout moved: a reworded copy moves only the words kept on the panel
   and the review, once per locale; a new button moves its screen once, plus the
   `changes` of the variants whose paths it shifts.
+
+### Stories: the full payload of every golden screen
+
+A book cannot see dividers, card accents, button emojis or select option
+descriptions; a story can. `pytest tests/behavioral/golden --stories DIR` writes,
+beside the usual check, every message state each flow draws to
+`DIR/<form>/<path>.<locale>.json`: its components with every `custom_id` stripped,
+its embeds, the name and SHA-256 of each file it carried, the screen the book names
+for it, its form, path, locale and state number, the component and section kinds of
+its `Screen` (`Screen.component`, the design catalog's component that drew it, and
+`SectionView.kind` of each section of its cards; none of them, and no frame, for a
+tree whose screen model names no component), the frame it sits in, every copy key it
+draws and the
+name Discord shows for each channel, role and member it mentions, as the harness's
+server knows them. Keys are sorted, so two runs of one commit write the same bytes
+(`test_stories_write_every_state_a_golden_path_draws_alike_on_every_run`).
+
+- `python -m scripts.keiko design snapshot DIR` writes this tree's stories, the
+  golden screens' and the catalog's, into a new or empty DIR.
+- `python -m scripts.keiko design diff REF` checks REF out in a temporary git
+  worktree outside the repository, takes a snapshot of both trees and lists each story
+  that moved (`changed`, `added`, `removed`, with the first JSON path that differs);
+  it exits 0 when nothing moved and 1 otherwise. A REF whose story writer differs
+  from this tree's gets this tree's harness files, so both sides are written alike;
+  the component, kinds and frame are compared only when REF keeps the screen behind
+  a card, and the catalog's stories only when REF has them. A story whose payload,
+  files and copy are the same and whose component went from none to a name is
+  listed apart as newly named and moves nothing. A refactor that must change
+  nothing an admin sees ends with this at zero changes, besides the books.
+
+### The catalog's stories: one per variant
+
+The design page shows every variant of every component of `app/design/components/`
+as a story, like a Storybook's: `tests/behavioral/stories/` walks the real flows to
+each variant in both locales and shoots the states it ends on, each named
+`<component>.<variant>[.<state>]`. A story is either a walk, registered with
+`@walk(component, variant, form)` in `setup.py`, `panel.py` or `posted.py` (the
+module of its component's area), or a golden screen it points at by its book name,
+`golden(component, variant, form, path, screen)`, which runs the golden path as the
+goldens do and shoots the first state the path's pt-br flow names `screen` (in
+en-us too: the same walk). A walk drives the harness's public actions and shoots
+with:
+
+| Walk | Shoots |
+|---|---|
+| `walk.shoot(scenario, state, message=None)` | the newest state `scenario` drew, of `message` when given |
+| `walk.shoot_screen(scenario, path, state, screen)` | the first state the book names `screen` on `path`'s pt-br flow |
+| `walk.shoot_modal(scenario, state)` | the modal open now, which no drawn state holds |
+| `walk.shoot_said(scenario, state)` | the newest plain line sent, with no card and no embed |
+
+A variant no flow can reach is in `UNSHOWN` of `tests/behavioral/stories/__init__.py`
+with its reason, and nowhere else (`test_every_variant_is_a_story_or_unshown_with_its_reason`).
+A state drawn on a screen another component draws names the part it is about in
+`PARTS`, by the words that part shows in each locale (a field's label, a list's title
+and items), and the page outlines the run of the card that shows them; a state that
+does not show the component at all (the panel a dialog opens from) says why in
+`AWAY`. The page test pins it: every state outlines a part with its words, or is the
+screen, the frame, the message or the modal of its component, or says why
+(`test_every_variant_story_outlines_its_part_or_says_why_it_shows_more`).
+`pytest tests/behavioral/stories --stories DIR` writes each story to
+`DIR/catalog/<component>.<variant>.<locale>.json` (its states in the order shot, each
+a story as above plus its `story` name and the `variant` it shows: component, variant,
+state, the variant's `says`, its `part` words in that locale and why it is `away`)
+and `DIR/unshown.json`; two runs write the same bytes
+(`test_two_runs_of_the_stories_write_the_same_payloads`, `slow`). The catalog
+contract (`tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py`)
+walks the stories too, so a component a story draws in both locales leaves its
+`UNSHOWN`.
 
 ### Reading a failure
 

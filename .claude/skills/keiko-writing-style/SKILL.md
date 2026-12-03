@@ -124,15 +124,20 @@ of text is a bug, not a style choice.
 ## Discord UI rules
 
 The pieces these rules dress (the setup frame, each field kind, the review, the panel,
-the dialogs, the questions after Confirmar, the posted notices) are mapped in
-`docs/design-system.md`: what each one draws, when to use it, its options and the YAML
-key or helper that produces it. This skill keeps the words; read that page before you
-change a setup or panel screen.
+the Disable and Remove dialogs, the questions after Confirm, the posted notices) are
+the components of the design catalog in `app/design/` (`tokens.yml`,
+`components/<id>.yml`, `flows.yml`, and `styles.yml` for which field style fits which
+data), the source of truth the bot draws every colour,
+picture, button look, row and text role from. Read `docs/design-system.md`, generated
+from it by `make docs`, before you change a setup or panel screen: what each component
+draws, when to use it, and the `type` and keys that pick it. A screen is built by
+picking components, starting from the `new_screen` flow; a look changes in the
+catalog, never in code. This skill keeps the words.
 
 ### Cards over embeds
 - Every screen of the configuration form is a Components V2 card (a container), never an embed: the intro, every step, the optionals screen, the review, a question asked during the setup, the activation message that closes it, the error that ends a setup, and the manager panel with its screens (Histórico included, its pages inside the card). A picker opened from a card is a card too.
 - Prefer a card for every other screen Keiko draws. The messages outside the configuration form (responses, errors, notices) stay embeds until step 50 of the v1 roadmap moves them; a new screen may already be a card.
-- A card keeps the embed colors as its accent: `Style.BACKGROUND_COLOR` (`0x4F97F9`, the owner's designs), `Style.RED_COLOR` for an error or a red question.
+- A card keeps the embed colors as its accent: `colour("brand")` (`0x4F97F9`, the owner's designs, `app/design/tokens.yml`), `colour("danger")` for an error or a red question.
 
 ### The setup screen standard
 Every screen of a setup, from the intro to the review, is drawn the same way, top to bottom.
@@ -145,7 +150,7 @@ writes only its copy.
 2. **Description**: what the command does, as a direct sentence, one or two, at most two
    phone lines (about 150 characters). It heads every screen of the setup, so it describes
    the command, never the step. Never open with "Ativar esta função faz com que eu" /
-   "Enabling this feature allows me to". The intro may carry, under it, a picture or GIF of
+   "Enabling this feature allows me to". The intro carries, under it, a picture or GIF of
    the feature at work (`media` of the intro, a file under `app/assets/`).
 3. **The step strip**, right under the description on every screen that counts its step
    (the footer's "Passo N de M"): one circle per step on a line, the steps done checked
@@ -153,7 +158,8 @@ writes only its copy.
    grey. The engine draws it as a picture; no form writes it, and the panel and its
    screens have none.
 4. A divider.
-5. **Step subtitle and line, only when the step declares one** (`subtitle: true`):
+5. **Step subtitle and line, only when the step declares one** (`subtitle: true`; a single
+   choice always draws it, its title being the question):
    `## <subtitle> <emoji>`, the same level as the title, the emoji AFTER the text
    (`## Perfil do servidor 👤`), then one line for the step, about 100 characters at most.
    A step declares it only when it names a real group among several (XP's "Perfil do
@@ -246,7 +252,7 @@ Escolha o que rende mais XP no seu servidor.
   code block) under the bare label with no colon (round 13); a line the admin typed in a modal of one input (the streamer, the youtuber, the
   response when blocking links, the welcome's title and footer) and one message read
   quoted under the bare label, as the step draws them (`💬 **Minha resposta ao
-  bloquear**` over `> Nada de links aqui! :p`; round 6); each block's **Editar** inside; no "Resumo" section; the footer counter and the
+  bloquear**` over `> Nada de links por aqui! :p`; round 6); each block's **Editar** inside; no "Resumo" section; the footer counter and the
   outside buttons of the standard.
 - A notice's block sits beside its account's picture (the review and the panel alike),
   with no divider between two pictured blocks (Discord's forty components hold three);
@@ -259,7 +265,7 @@ Escolha o que rende mais XP no seu servidor.
 ### The panel
 - As release/v1: no new block headings (a heading only where it separates real groups),
   every value of one line beside its label as on the review (`👥 **Cargos para
-  Membros:** @Member`), a list or several messages under it, a typed line and one
+  membros:** @Member`), a list or several messages under it, a typed line and one
   message quoted under it as on the review, never an emoji in front of a
   value (`**Modo:** Vários cargos`, not `Modo: ✅ Vários cargos`), red **Remover**. In
   blocks that repeat (each menu, each notice, each list item) the labels carry no emoji:
@@ -300,7 +306,7 @@ Escolha o que rende mais XP no seu servidor.
   a grey **Configurar** / **Configure** (`${ref.configure}`). Cargos Automáticos is one card
   (bots, members, roles by time with its Configurar), its members' roles required.
 - An asterisk marks a required field only while it is empty, right after the label
-  (`📺 **Canal de texto \***`, the backslash keeping it literal in Discord's markdown); it
+  (`📺 **Canal** \*`, the backslash keeping it literal in Discord's markdown); it
   goes away once the field holds a value, and a field required under a condition carries it
   only while that condition holds. Avançar refuses an empty required field on its own step.
 - On a card with an optionals screen, never tag a field "(opcional)" / "(optional)": the
@@ -334,24 +340,27 @@ Clique em **Avançar** caso não queira configurá-las.
 ```
 
 ### Embeds (`app/ui/embed.py`)
-- Default color: `Style.BACKGROUND_COLOR` = `0x4F97F9`.
-- Error color: `Style.RED_COLOR` = `0xff0000`. `response_error_embed()` auto-prefixes the title with `🚨` — do not duplicate.
-- Warning color: `Style.WARNING_COLOR` = `0xFEE75C`, Discord's yellow, for a message that tells the admin Keiko changed something they did, with no error to fix (the typed mention taken out of a text, `commands.responses.mention_removed`). The Response block declares `tone: warning`; `response_embed` and the forms' `Announce` read it. A card's Pré-visualizar that waits for an answer (the custom banner's picture, the streamer) answers its error block on Keiko's yellow warning card, ⚠️ before the title, a divider before the footer (`response_error_card(warning=True)`). Never paint an error or a success yellow.
+- Default color: the `brand` colour (`colour("brand")`, `app/design/tokens.yml`) = `0x4F97F9`.
+- Error color: the `danger` colour (`colour("danger")`) = `0xFF0000`. `response_error_embed()` auto-prefixes the title with `🚨`; do not add another.
+- Warning color: the `warning` colour (`colour("warning")`) = `0xFEE75C`, Discord's yellow, for a message that tells the admin Keiko changed something they did, with no error to fix (the typed mention taken out of a text, `commands.responses.mention_removed`). The Response block declares `tone: warning`; `response_embed` and the forms' `Announce` read it. A card's Pré-visualizar that waits for an answer (the custom banner's picture, the streamer) answers its error block on Keiko's yellow warning card, ⚠️ before the title, a divider before the footer (`response_error_card(warning=True)`). Never paint an error or a success yellow.
 - Title format: `"{ONE_EMOJI} {Title Case}"`. Exactly one leading emoji. The one exception is a setup screen's step subtitle, its emoji after the text (`## Perfil do servidor 👤`). An error's and a warning's title is in sentence case, in both locales, only a feature's or a platform's name keeping its capitals (`Imagem personalizada obrigatória`, `Cargos Automáticos desativados`, `Canal do YouTube obrigatório`; step 52 round 8, the owner's Q6), and so is a field's label (`Mensagem de notificação`, `Cargos para membros`; Q9).
 - Use `description` for short bodies. Use `add_field(name=..., value=..., inline=False)` for stacked record-style content (DM reports, button caption lists, help indexes).
 - Closing line: the report line renders as `-# • {text}` subtext, always the last line of the embed, through `app.ui.embed.with_footer`: at the end of the description, or in a full-width field of its own under the fields when the embed has some. A `Response` block decides it: no `footer` draws the standard `/report` line, `footer: null` none, a text that text. An embed footer renders no markdown, so `/report` came out with its backticks showing. A domain footer that carries no markdown may still use `embed.set_footer(text=f"• {text}")`. The `"• "` prefix is mandatory either way.
 - Card screens (`configuration_card`) and the manager panel are Components V2 LayoutViews, not embeds: their footer comes from the step's `footer:` (the standard one when the step writes none) and renders as `-# {text}` subtext at the bottom of the container (`app/forms/discord/views.py`). On every setup screen the engine writes the step before it, `` • Passo 2 de 4 | Use o comando `/reportar` para me contar um bug ``; the panel and its screens, outside the setup, keep the plain report line. Pickers opened from a card keep the same footer. Pinned by the golden transcripts (`tests/behavioral/golden/`).
-- Thumbnail: `KeikoIcons.IMAGE_01` for branded responses; another of Keiko's pictures only where a screen names it (`KeikoIcons.IMAGE_03` on the resume screen).
+- Thumbnail: Keiko's `default` picture (`picture("default")`, `app/design/tokens.yml`) for branded responses; `nerd` beside help, history, records and the permission report of /setup, `cake` beside the birthdays.
 
 ### Buttons (`app/ui/buttons.py`)
+
+The colour and the emoji of every button come from the design catalog (`app/design/tokens.yml` `buttons` and each component's rows, `docs/design-system.md`); where a line below names a colour, the catalog wins.
+
 - `ButtonStyle.green` → Confirm / positive (the review's **Confirmar** / **Confirm**, the only green button of a setup)
 - `ButtonStyle.red` → Cancel / destructive (the **🗑️ Desativar e apagar** / **Disable and delete** of the question the panel's Desativar opens, and the **Remover** / **Remove** beside each item of a list, on the setup and on the panel)
-- `ButtonStyle.primary` → forward navigation (the setup's **Avançar** / **Next**, `buttons.done`; the page turns **Anterior** / **Próxima**, `buttons.previous_page` / `next_page`, with no arrow emoji), the selected state, the **Sim** of a question that asks now or later, and the **⏸️ Pausar** the disable question offers beside Desativar e apagar (the owner's request, round 4)
-- `ButtonStyle.gray` / `grey` → Edit, Configure, the panel's Pause, Unpause, Preview, Help, Disable, Add (the **Add** of every list too, beside its title, on the summary, the panel and a card, and the messages screen's: the application emoji `adicionar` before its label once the owner uploads it, resolved by name like the platforms' emojis, and its label alone until then, since no Unicode add emoji reads on the grey button), History, Statistics, Sync
+- `ButtonStyle.primary` → forward navigation (the intro's **Configurar**, the setup's **Avançar** / **Next**, `buttons.done`; the page turns **Anterior** / **Próxima**, `buttons.previous_page` / `next_page`, with no arrow emoji), the selected state, the **Sim** of a question that asks now or later, and the **⏸️ Pausar** the disable question offers beside Desativar e apagar (the owner's request, round 4)
+- `ButtonStyle.gray` / `grey` → Edit, Configure on the optionals screen, the panel's Pause, Unpause, Preview, Help, Disable, Add (the **Add** of every list too, beside its title, on the summary, the panel and a card, and the messages screen's: the application emoji `adicionar` before its label once the owner uploads it, resolved by name like the platforms' emojis, and its label alone until then, since no Unicode add emoji reads on the grey button), History, Statistics, Sync
 - `ButtonStyle.secondary` → back navigation (the setup's **Voltar** / **Back**), and the **Depois** of a question that asks now or later (`answers` of its Response: Cargos Automáticos' "Dar os cargos para quem já está no servidor hoje?", **Sim** blue, **Depois** grey), and the **Não** of a yes or no the panel asks (Sincronizar cargos?, **Sim** blue, **Não** grey, round 5)
 - Reuse generic labels from `app/languages/buttons.yml` (`confirm`, `cancel`, `edit`, `add`, `remove`, `back`, `select`, `choose`, `pause`, `unpause`, `disable`, `delete_all` (read **Disable and delete** / **Desativar e apagar**), `reopen` (the **Open again** / **Abrir de novo** of an expired form), `preview`, `history`, `done`), each a `ButtonCopy` with its `label` and, for a button the Help screen lists, its `description`. Only add a new key when the action is genuinely new.
 - **The setup's buttons sit outside the card, and there are only these:**
-  - the intro: one button, **Configurar** / **Configure**, to the first step;
+  - the intro: **Configurar** / **Configure**, to the first step, and a grey **Voltar** when `/setup` opened it;
   - every middle step: **Avançar** / **Next** (blue) then **Voltar** / **Back** (grey),
     after **Pré-visualizar** / **Preview** (grey, first) on a step whose card declares a
     preview, as release/v1 had it (Mensagens de Boas-Vindas, the notices);
@@ -428,7 +437,7 @@ Clique em **Avançar** caso não queira configurá-las.
   is uploaded, the title's own emoji stays (`app_emoji` of the intro).
 - Footer prefix: `"• "` (bullet + space). Never use `•` as an inline bullet in body copy. The one exception is the status line of a posted live notice (Kick, Twitch and YouTube lives): `🟢 Ao vivo` / `🔴 Live encerrada | ⌛️ Duração: 2h` stands alone, with no `"• "` (`lives.with_status`, `app/core/lives.py`), since it is the live's state, not a closing line; the video notice has no footer.
 - Lists: `\n- ` for unordered, `\n1. ` / `\n2. ` for sequential. `\n\n` between paragraphs.
-- A list of message texts the admin wrote (notification and welcome messages) reads inside one code block of `• ` lines, through the `code_block` format, on cards, summaries and panels; Keiko's one default message reads in its code block with no `• ` on the step. A single message (`max: 1`) reads quoted, as any typed text. Lists of names and links (streamers, websites, birthdays) stay `- ` bullets.
+- A list of message texts the admin wrote (notification and welcome messages) reads inside one code block of `• ` lines, through the `code_block` format, on cards, summaries and panels; one message, Keiko's default or the admin's (a field of `max: 1` too), reads quoted under its label, as any typed text. Lists of names and links (streamers, websites, birthdays) stay `- ` bullets.
 - One leading emoji on titles. 0–2 emoji elsewhere per paragraph.
 
 ## Vocabulary
@@ -474,7 +483,7 @@ Every rule below is about what a user sees; on the two operator surfaces named a
 - ALWAYS name the feature in a state change by its own name in bold (`**$feature**`, "Ativei a funcionalidade **Bloqueio de Links**"), its slash command only in backticks (`` `/$command_name` ``), and call it a **funcionalidade** / **feature** in the activation, the disable, the history and the review ("Funcionalidade ativada com sucesso!", "Funcionalidade desativada com sucesso!", "feitas na funcionalidade **Bloqueio de Links**", "ativar a funcionalidade **Bloqueio de Links**"), the owner's calibration of round 5; the disable question keeps the owner's own words ("O comando **Twitch Lives** será desativado...") and the pause its "Comando pausado".
 - ALWAYS reuse `commands.responses.{enabled,paused,unpaused,disabled}` for state changes: a pause and an unpause draw the panel again (its title says "(Pausado)" and its button **Despausar**) and send their message beside it on an ephemeral note that removes itself after `ViewConstants.ACTION_NOTICE_SECONDS`; do not invent new state-change copy. The one exception is the line `/setup`'s category page says once under its description when a feature was turned on or off ("✨ Ebaa, a funcionalidade **$feature** foi ativada com sucesso!", round 7).
 - ALWAYS reuse generic button keys from `app/languages/buttons.yml` when an existing label fits.
-- ALWAYS place the Cancel button last in a view outside the setup (own actions, then Back, then Cancel). A setup screen has no Cancel: Configurar on the intro, Avançar and Voltar on a step, Pré-visualizar, Confirmar and Voltar on the review.
+- ALWAYS place the Cancel button last in a view outside the setup (own actions, then Back, then Cancel). A setup screen has no Cancel: Configurar on the intro, and a grey Voltar there when `/setup` opened it, Avançar and Voltar on a step, Pré-visualizar, Confirmar and Voltar on the review.
 - ALWAYS use the choice layout (question, one line per option led by its emoji, closing invitation) when a step asks the user to pick between options; on a setup screen the question is the step's line and each option's sentence is its own `description`.
 - ALWAYS keep a setup screen within its budgets: the command's description about 150 characters (two phone lines), a step's line about 100, an option's description at most 100.
 - ALWAYS keep every field on the card unless the card asks for an optionals screen (`optionals_page`); there, put a field that can stay empty (not required, no default) on the optionals screen and every other field on the essentials; mark a required field with an asterisk only while it is empty.
@@ -492,9 +501,9 @@ Every rule below is about what a user sees; on the two operator surfaces named a
 - NEVER open a command's description with "Ativar esta função faz com que eu" / "Enabling this feature allows me to": say what the command does, directly.
 - NEVER tag a field "(opcional)" / "(optional)" on a card with an optionals screen; on a card with none, a field that can stay empty carries it after its label.
 - NEVER draw the same emoji twice on one screen (a title, a heading, a label, a button, the option a select shows); a button repeated with its label counts once.
-- NEVER put an emoji in front of a value on a step, the review or the panel, nor on the labels of a block that repeats (a menu, a notice, a list item).
+- NEVER put an emoji in front of a value on a step, the review or the panel, except where the emoji is the text the admin chose for that value (`value_texts`, the emoji of each role), nor on the labels of a block that repeats (a menu, a notice, a list item).
 - NEVER drop the standard form footer (`` • Passo N de M | Use o comando `/reportar` para me contar um bug `` on a setup screen, the plain report line elsewhere): leave `footer` out of a step and the engine draws it from `app/forms/vocabulary.yml`; never write it out again, and never write `footer: null` without a reason.
-- IF writing an error → red (`Style.RED_COLOR`) + apology + recovery hint + use `response_error_embed("<command-key>.ui.errors.<name>", locale)` (a shared one by its bare name); when the error ends a setup, the engine draws that same block as a red card.
+- IF writing an error → red (`colour("danger")`) + apology + recovery hint + use `response_error_embed("<command-key>.ui.errors.<name>", locale)` (a shared one by its bare name); when the error ends a setup, the engine draws that same block as a red card.
 - IF writing a success → reuse `commands.responses.*` keys.
 - IF documenting the variables of an admin template for the user → use a `-` bullet list: `\n- ` `` `{var}` ``: {meaning}". Never `•` here.
 - IF the message describes an async/in-progress state → trailing `...` is allowed and expected (e.g., `🔄 Syncing roles...`).
@@ -586,4 +595,4 @@ The steps below sit under `steps:` of the command's `form.yml`.
   key: confirm
 ```
 A direct description reads like the owner's: "Com XP e níveis ativado, todos os membros do servidor ganharão XP e níveis com suas interações, seja via chat ou em call!", or "Eu aviso no servidor sempre que seus youtubers favoritos postam um vídeo novo!" / "I let the server know whenever your favorite youtubers post a new video!". Never "Ativar esta função faz com que eu" / "Enabling this feature allows me to".
-The intro draws the "Configurando" title over that description and one **Configurar** button, nothing else (a picture of the feature at work under it, once the intro declares its `media`). The summary writes nothing else: the frame comes from the intro, the summary's "✅ Tudo certo?" title from `texts.setup_frame.review_title`, and the standard summary sentence (`fallbacks.review_description`) and the standard footer (`fallbacks.footer`, with the step before it) from `app/forms/vocabulary.yml`.
+The intro draws the "Configurando" title over that description, the picture or GIF of the feature at work under it (its `media`), and **Configurar**, with a grey **Voltar** when `/setup` opened it; nothing else. The summary writes nothing else: the frame comes from the intro, the summary's "✅ Tudo certo?" title from `texts.setup_frame.review_title`, and the standard summary sentence (`fallbacks.review_description`) and the standard footer (`fallbacks.footer`, with the step before it) from `app/forms/vocabulary.yml`.

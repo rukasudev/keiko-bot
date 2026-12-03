@@ -331,8 +331,12 @@ Open the file in a browser; EN / PT switches every text.
   `Field(description="...", json_schema_extra={"role": "copy"})`. `identity` names the
   item and its kind, `copy` is words Keiko shows, `visual` how and where it looks,
   `behavior` what the bot checks or does, `conditions` when and where it shows, `data`
-  the answer and state keys it reads or writes, and `structure` the nested parts it
-  holds (a child list, a screen, a button, a modal). The test fails on a field with no
+  the answer and state keys it reads or writes, `structure` the nested parts it
+  holds (a child list, a screen, a button, a modal), and `docs` the design catalog's
+  prose and references (a rule, the code that draws a component, the tests that pin
+  it, a variant's keys and facts, a part's text role, a copy budget), which the design
+  page reads and tests check and the bot never draws: a catalog field the bot reads
+  keeps the role of what it does. The test fails on a field with no
   role (the page draws it under Other until then); an unknown role fails the generator.
 - The Portuguese of every text is `scripts/keiko/yamldoc/translations.yml`, the
   generator's input beside its code, keyed by what it translates (`<type>` for the
@@ -428,7 +432,7 @@ that writes no footer, as every form step does.
 | `ui.records.<name>` | `Records` | `RecordsBrowser(copy=...)` | a browsable list, its empty state and its member filter |
 | `ui.responses.<name>` | `Response` | `response_embed`, `response_card` (a question with `card: true`), `block_texts` (the form engine) | an answer, a confirmation question, an aside's result |
 | `ui.errors.<name>` | `ErrorBlock` | `response_error_embed`, `error_message`, a form's `error:` | a red error embed, or, when the block writes `refusal: field`, the plain line a form tells under its screen |
-| `ui.buttons.<name>` | `ButtonCopy` | `panel_asides`, `panel_button`, the command's views | a button's label and its Help caption (`description`) |
+| `ui.buttons.<name>` | `CommandButton` | `panel_asides`, `panel_button`, `button_look`, `copy_button`, the command's views | a button's label, its Help caption (`description`) and its look (`style`, `emoji`) |
 | `ui.announcement` | `Announcement` | `announcement_embed` and the command | `fields`, `samples`, `defaults` of what it posts in a channel |
 
 - `response_embed("<key>.ui.responses.<name>", locale, facts=..., fields=...,
@@ -441,15 +445,23 @@ that writes no footer, as every form step does.
   markdown renders, and always as the last line: `with_footer` draws it at the end of
   the description, or in a full-width field of its own under the fields when the embed
   has some. The copy decides the footer; the call has no flag for it. Its `tone`
-  picks the colour: absent or `default`, Keiko's blue (`Style.BACKGROUND_COLOR`);
-  `warning`, Discord's yellow (`Style.WARNING_COLOR`), for a message that tells the
+  picks the colour: absent or `default`, Keiko's blue (the `brand` colour of
+  `app/design/tokens.yml`); `warning`, Discord's yellow (its `warning` colour), for a
+  message that tells the
   admin Keiko changed what they did (`commands.responses.mention_removed`). A closed
-  setting like `tone` is written as its word, with no locale, and a yes or no like
-  `card` as `true` or `false` (`i18n.setting_keys`).
-- `response_card("<key>.ui.responses.<name>", locale, image=..., facts=...)` draws the
-  same block as a Components V2 card: the `## title` and the description beside
-  Keiko's picture, the block's `info` (and its overrides') after a divider, and the
-  footer the copy decides as the closing `-# • ` line. The adapter draws a question an
+  setting like `tone` is written as its word, with no locale, a yes or no like
+  `card` as `true` or `false`, and a button's `style` and `emoji` as they are
+  (`i18n.setting_keys`).
+- `response_card("<key>.ui.responses.<name>", locale, image=..., facts=...,
+  component="question")` draws the same block as a Components V2 card, drawn as the
+  design catalog's `component` (`follow_up` for a question a save leaves, `refusal`
+  for a member refused): the `## title` and the description beside the component's
+  picture, the block's `info` (and its overrides') after a divider, and the footer the
+  copy decides as the closing `-# • ` line, in the component's accent. It returns a
+  `NamedCard` (the container and its component); `CardMessage(card, *rows)` is its
+  message, which keeps the screen naming the component for the stories and the
+  contracts, as `response_error_card` (`error_card`) and `message_card(component,
+  ...)` cards are. The adapter draws a question an
   aside asks first this way when its block writes `card: true`, with
   `ConfirmActionCard` (`app/ui/confirm_action.py`) holding Confirm, the See all and
   Cancel in a row below the card; `info` is refused on a block without `card`. A
@@ -476,13 +488,22 @@ that writes no footer, as every form step does.
   description of its own. A command that draws its own `PaginationView` from a
   `Records` block (/help) reads it through `i18n.resolved_texts(key, facts, locale)`,
   overrides chosen alike.
-- A feature's panel: `GenericCogFeature.panel_asides = {"<aside>": "<emoji>"}` draws one
+- A feature's panel: `GenericCogFeature.panel_asides = ("<aside>",)` draws one
   row of the panel's Ações category per aside: its name and what it does from
   `command.panel.actions.<aside>` (`PanelAction`, `title` and `description`, the line in
-  the first person), its button beside them from `ui.buttons.<aside>` (`ButtonCopy`,
-  label and caption);
-  `panel_button(aside, emoji, locale, copy="buttons.preview")` reads a shared button
-  block instead. `panel_info` and `panel_info_title` read `command.panel.info` of the `Panel`
+  the first person), its button beside them from `ui.buttons.<aside>` (`CommandButton`,
+  label, caption, `style` and `emoji`);
+  `panel_button(aside, locale, copy="buttons.preview")` reads a shared button
+  block instead, its look the button's token in `app/design/tokens.yml`. On the
+  panel's bottom row the feature's buttons sit where `rows.below` of
+  `app/design/components/panel.yml` keeps their place (`feature: true`, an entry
+  that names no button), each in its own look.
+- A command's own button (`ui.buttons.<name>`) writes its look beside its label:
+  `style` (`primary`, `success`, `danger`; grey when left out) and `emoji`.
+  `app/ui/buttons.py` reads it: `button_look(block)` gives the look of a block, a
+  shared `buttons.<name>` taking its token's, and `copy_button(block, callback,
+  locale)` builds the `GenericButton`. `app/languages/buttons.yml` writes no look: a
+  shared button's look is its token. `panel_info` and `panel_info_title` read `command.panel.info` of the `Panel`
   block on every panel, and `panel_info_copy(locale, facts)` gives the title and
   description with the overrides its facts choose and its `$name`s filled, for a feature
   that fills them itself: one whose `command.panel.info` reads facts declares
