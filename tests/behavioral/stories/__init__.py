@@ -198,6 +198,13 @@ PARTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
 }
 
 AWAY: Dict[str, str] = {
+    "message_actions.under_a_card": (
+        "it is the error card a setup ends on, its Reportar o problema and Suporte "
+        "in the row under it"
+    ),
+    "message_actions.under_an_embed": (
+        "it is the generic error's embed, its Reportar o problema and Suporte under it"
+    ),
     "card.with_optionals": (
         "it is the optionals page the card's Avançar opens, where the fields that can "
         "stay empty wait"

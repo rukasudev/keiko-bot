@@ -114,6 +114,13 @@ async def setup_dashboard_settings(walk):
     walk.shoot(scenario)
 
 
+@walk("setup_dashboard", "permissions", "setup")
+async def setup_dashboard_permissions(walk):
+    scenario = await _setup_card(walk)
+    await scenario.click(ml("buttons.permissions.label", walk.locale))
+    walk.shoot(scenario)
+
+
 @walk("setup_dashboard", "greeting", "setup")
 async def setup_dashboard_greeting(walk):
     scenario = walk.scenario()
