@@ -19,14 +19,23 @@ UX_CHANGES = Path(__file__).resolve().parents[3] / "docs" / "ux-changes.md"
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("form_engine")]
 
-CASES = [
-    pytest.param(path, locale, id=f"{path.id}.{locale}")
-    for path in all_paths()
-    for locale in path.locales
-]
+LOCALES = ("pt-br", "en-us")
 
 
-@pytest.mark.parametrize("path,locale", CASES)
+def pytest_generate_tests(metafunc):
+    """Every (path, locale) pair its book records; with `--every-locale`, every path
+    in both locales, which writes the stories of the design site."""
+    if "path" not in metafunc.fixturenames:
+        return
+
+    every = metafunc.config.getoption("--every-locale", default=False)
+    metafunc.parametrize("path,locale", [
+        pytest.param(path, locale, id=f"{path.id}.{locale}")
+        for path in all_paths()
+        for locale in (LOCALES if every else path.locales)
+    ])
+
+
 async def test_golden_transcript(path, locale, scenario_factory, deps, golden,
                                  monkeypatch):
     book = BOOKS[path.form]
