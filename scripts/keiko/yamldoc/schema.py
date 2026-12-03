@@ -25,6 +25,7 @@ ROLES: tuple[str, ...] = (
     "conditions",
     "data",
     "structure",
+    "docs",
 )
 RULES: tuple[str, ...] = (
     "minLength",

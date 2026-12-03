@@ -32,6 +32,7 @@
   --r-conditions: #8e6c00;
   --r-structure: #08806f;
   --r-data: #36861b;
+  --r-docs: #3d6fb6;
   --r-other: #7a8496;
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
@@ -44,7 +45,7 @@
     --ink: #e5e9f0; --on-ink: #0e1218; --code-bg: #11161d; --val: #f0b27a; --hl: #3a3317; --warn: #f0c35a; --warn-soft: #362a0c;
     --ex-bg: #0a0e14; --ex-fg: #d7deea; --ex-muted: #6f7c91; --ex-key: #8fc1ff; --ex-val: #f2c58b; --ex-hl: #1f2b40; --ex-hl-line: #f2c94c;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 24px rgba(0, 0, 0, .3);
-    --r-identity: #a7b2c4; --r-copy: #ab9bff; --r-visual: #f28fc7; --r-behavior: #ff9b68; --r-conditions: #e3c352; --r-structure: #4fd0bf; --r-data: #91d56c; --r-other: #8f99aa;
+    --r-identity: #a7b2c4; --r-copy: #ab9bff; --r-visual: #f28fc7; --r-behavior: #ff9b68; --r-conditions: #e3c352; --r-structure: #4fd0bf; --r-data: #91d56c; --r-docs: #8fb4f0; --r-other: #8f99aa;
     color-scheme: dark;
   }
 }
@@ -54,7 +55,7 @@
   --ink: #e5e9f0; --on-ink: #0e1218; --code-bg: #11161d; --val: #f0b27a; --hl: #3a3317; --warn: #f0c35a; --warn-soft: #362a0c;
   --ex-bg: #0a0e14; --ex-fg: #d7deea; --ex-muted: #6f7c91; --ex-key: #8fc1ff; --ex-val: #f2c58b; --ex-hl: #1f2b40; --ex-hl-line: #f2c94c;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 6px 24px rgba(0, 0, 0, .3);
-  --r-identity: #a7b2c4; --r-copy: #ab9bff; --r-visual: #f28fc7; --r-behavior: #ff9b68; --r-conditions: #e3c352; --r-structure: #4fd0bf; --r-data: #91d56c; --r-other: #8f99aa;
+  --r-identity: #a7b2c4; --r-copy: #ab9bff; --r-visual: #f28fc7; --r-behavior: #ff9b68; --r-conditions: #e3c352; --r-structure: #4fd0bf; --r-data: #91d56c; --r-docs: #8fb4f0; --r-other: #8f99aa;
   color-scheme: dark;
 }
 
