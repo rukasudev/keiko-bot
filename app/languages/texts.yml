@@ -289,11 +289,15 @@ recent:
     en-us: 💤 Nothing new in the last $days days.
     pt-br: 💤 Nenhuma novidade nos últimos $days dias.
   refused_one:
-    en-us: ⚠️ In the last $days days, I couldn't do my job once because of a missing permission. Check **Permissions** on `${context.commands.setup}`!
-    pt-br: ⚠️ Nos últimos $days dias, 1 vez eu não consegui fazer meu trabalho por falta de permissão. Confira em **Permissões** no `${context.commands.setup}`!
+    text:
+      en-us: ⚠️ In the last $days days, I couldn't do my job once because of a missing permission. Check **Permissions** on `${context.commands.setup}`!
+      pt-br: ⚠️ Nos últimos $days dias, 1 vez eu não consegui fazer meu trabalho por falta de permissão. Confira em **Permissões** no `${context.commands.setup}`!
+    actions: [permissions]
   refused_many:
-    en-us: ⚠️ In the last $days days, I couldn't do my job $count times because of a missing permission. Check **Permissions** on `${context.commands.setup}`!
-    pt-br: ⚠️ Nos últimos $days dias, $count vezes eu não consegui fazer meu trabalho por falta de permissão. Confira em **Permissões** no `${context.commands.setup}`!
+    text:
+      en-us: ⚠️ In the last $days days, I couldn't do my job $count times because of a missing permission. Check **Permissions** on `${context.commands.setup}`!
+      pt-br: ⚠️ Nos últimos $days dias, $count vezes eu não consegui fazer meu trabalho por falta de permissão. Confira em **Permissões** no `${context.commands.setup}`!
+    actions: [permissions]
 
 # open: the message an admin job posts -> its line
 admin_logs:
@@ -314,5 +318,7 @@ admin_logs:
     pt-br: Enviei em $files arquivos, um por mensagem.
 
 job_failed:
-  en-us: "I'm sorry, but I couldn't finish this task. Try again later, or tell me with `${context.commands.report}`!"
-  pt-br: "Sinto muito, mas não consegui terminar esta tarefa. Tente de novo mais tarde, ou me conte pelo `${context.commands.report}`!"
+  text:
+    en-us: I'm sorry, but I couldn't finish this task. Try again later, or tell me with the button below!
+    pt-br: Sinto muito, mas não consegui terminar esta tarefa. Tente de novo mais tarde, ou me conte no botão abaixo!
+  actions: [report_problem]

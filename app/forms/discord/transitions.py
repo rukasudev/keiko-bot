@@ -21,14 +21,16 @@ from app.constants import DiscordLimits
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import images, metrics
+from app.core.app_commands import feature_path
 from app.core.commands import GLOBAL
 from app.core.facts import facts
+from app.core.i18n import MessageAction
 from app.core.manager import change_label
-from app.core.utils import discord_time, get_command_display_name
+from app.core.utils import discord_time, get_command_display_name, is_guild_admin
 from app.forms.discord import views
 from app.forms.features.feature import JobDone
 from app.forms.form.components import Screen
-from app.forms.form.copy import block_texts, error_message, text
+from app.forms.form.copy import block_texts, text
 from app.forms.form.effects import (
     Ack,
     Announce,
@@ -50,12 +52,20 @@ from app.forms.form.form_state import FormSession
 from app.ui.embed import (
     CardMessage,
     base_embed,
+    error_line,
     is_field_refusal,
     message_card,
     response_embed,
     response_error_card,
     response_error_embed,
+    said_by_buttons,
     standard_footer,
+)
+from app.ui.message_actions import (
+    action_items,
+    action_row,
+    carrying,
+    error_items,
 )
 
 EDITS = ("edit", "edit_item")
@@ -145,22 +155,28 @@ class Closing:
     footer: str
     opener: Any = None
     done: Callable[[str], str] | None = None
+    locale: str = "en-us"
+    about: str = ""
 
     def view(
-        self, clauses: Sequence[str] = (), notes: Sequence[str] = ()
+        self,
+        clauses: Sequence[str] = (),
+        notes: Sequence[str] = (),
+        actions: Sequence[MessageAction] = (),
     ) -> discord.ui.LayoutView:
         """The card, drawn as the design catalog's activation, its sentence ending
-        with `clauses`, `notes` above its footer, and its button."""
+        with `clauses`, `notes` above its footer, and its button, then the buttons
+        the notes name."""
         described = (
             self.done(" ".join(clauses))
             if clauses and self.done is not None
             else self.description
         )
-        card = message_card(
-            "activation", self.title, described, self.footer, notes=notes
-        )
-        opener = () if self.opener is None else (discord.ui.ActionRow(self.opener),)
-        return CardMessage(card, *opener)
+        footer = "" if said_by_buttons(actions) else self.footer
+        card = message_card("activation", self.title, described, footer, notes=notes)
+        opener = [] if self.opener is None else [self.opener]
+        named = action_items(actions, self.locale, admin=True, about=self.about)
+        return CardMessage(card, *action_row([*opener, *named]))
 
 
 @dataclass
@@ -180,6 +196,7 @@ class Surface:
     closing_id: int | None = None
     clauses: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
+    actions: tuple[MessageAction, ...] = ()
 
 
 @dataclass
@@ -429,21 +446,41 @@ class Executor:
         """An ephemeral error: a warning card, the plain line of an error block that
         declares a field refusal, or a red embed."""
         payload: dict[str, Any]
-        told = facts(GLOBAL, **effect.args)
+        items: list[discord.ui.Item[Any]] = []
         if effect.warning:
+            told = facts(GLOBAL, **effect.args)
             card = response_error_card(
                 effect.key, self.locale, facts=told, warning=True
             )
             payload = {"view": CardMessage(card)}
-        elif is_field_refusal(effect.key):
-            payload = {"content": error_message(effect.key, effect.args, self.locale)}
         else:
-            payload = {
-                "embed": response_error_embed(effect.key, self.locale, facts=told)
-            }
+            items = error_items(
+                effect.key, self.locale, admin=self._by_admin(), about=self.about()
+            )
+            told = facts(GLOBAL, **effect.args)
+            shown = (
+                {"content": error_line(effect.key, self.locale, facts=told)}
+                if is_field_refusal(effect.key)
+                else {
+                    "embed": response_error_embed(effect.key, self.locale, facts=told)
+                }
+            )
+            payload = {**shown, **carrying(items)}
         if effect.delete_after is not None:
-            payload["delete_after"] = effect.delete_after
+            payload["delete_after"] = (
+                max(effect.delete_after, view_constants.ACTION_REFUSAL_SECONDS)
+                if items
+                else effect.delete_after
+            )
         await self._send(**payload)
+
+    def about(self) -> str:
+        """The command a report from this session's messages names, in English, as
+        the report's command select values it."""
+        return feature_path(self.interaction.client, self.key)
+
+    def _by_admin(self) -> bool:
+        return is_guild_admin(self.interaction.user)
 
     async def warn(self, effect: Warn) -> None:
         """An ephemeral warning embed, in the colour of its block's tone."""
@@ -517,7 +554,11 @@ class Executor:
             return
         if kind in ("error", "duplicate"):
             error_key = "item_already_registered" if kind == "duplicate" else "generic"
-            await self._final(CardMessage(response_error_card(error_key, self.locale)))
+            card = response_error_card(error_key, self.locale)
+            items = error_items(
+                error_key, self.locale, admin=self._by_admin(), about=self.about()
+            )
+            await self._final(CardMessage(card, *action_row(items)))
             return
 
         worded = self._event_copy(kind)
@@ -534,6 +575,8 @@ class Executor:
             standard_footer(self.locale),
             opener,
             lambda done: worded(done)["description"],
+            self.locale,
+            self.about(),
         )
         if self.ending is not None and kind in HANDED_BACK:
             await self.hand_back(await self.ending(kind))
@@ -596,8 +639,10 @@ async def tell_done(surface: Surface, interaction: Any, done: JobDone) -> None:
         surface.clauses = (*surface.clauses, done.clause)
     if done.failure:
         surface.notes = (*surface.notes, done.failure)
+        surface.actions = tuple(dict.fromkeys((*surface.actions, *done.actions)))
     await interaction.followup.edit_message(
-        surface.closing_id, view=closing.view(surface.clauses, surface.notes)
+        surface.closing_id,
+        view=closing.view(surface.clauses, surface.notes, surface.actions),
     )
 
 

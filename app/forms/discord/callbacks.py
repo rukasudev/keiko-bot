@@ -104,6 +104,7 @@ from app.ui.embed import (
     response_embed,
     response_error_embed,
 )
+from app.ui.message_actions import said
 
 
 @dataclass
@@ -1082,7 +1083,8 @@ class Runtime:
                 context=observability.error_context(session),
                 exc_info=True,
             )
-            return JobDone(failure=text("texts.job_failed", session.origin.locale))
+            failed = said("texts.job_failed", session.origin.locale)
+            return JobDone(failure=failed.text, actions=failed.actions)
 
     async def _reopen(self, session: FormSession) -> None:
         """Read the feature again, so the next screen shows what is saved now."""
