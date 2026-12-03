@@ -94,6 +94,8 @@ keiko:
     open_panel: {}
     pause:
       emoji: ⏸️
+    permissions:
+      emoji: 🩺
     preview:
       emoji: 👁️
     previous_page:
@@ -103,6 +105,8 @@ keiko:
       emoji: 🗑️
     reopen:
       style: primary
+    report_problem:
+      emoji: 📝
     reset: {}
     search:
       emoji: 🔎

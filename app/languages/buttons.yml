@@ -128,6 +128,16 @@ support:
     en-us: Support
     pt-br: Suporte
 
+report_problem:
+  label:
+    en-us: Report the problem
+    pt-br: Reportar o problema
+
+permissions:
+  label:
+    en-us: Permissions
+    pt-br: Permissões
+
 history:
   label:
     en-us: History

@@ -15,7 +15,7 @@ from app.core import app_emojis, design, i18n, markdown
 from app.core.commands import Open, Text
 from app.core.conditions import Override
 from app.core.facts import Facts
-from app.core.i18n import CopyBlock, CopyError, CopyText
+from app.core.i18n import CopyBlock, CopyError, CopyText, MessageAction
 from app.core.utils import fill, parse_locale
 
 
@@ -191,6 +191,14 @@ class Response(CopyBlock):
         "keyed by the value the code gives each.",
         json_schema_extra={"role": "structure"},
     )
+    actions: tuple[MessageAction, ...] = Field(
+        (),
+        description="The buttons the message carries that do what its text tells the "
+        "reader to do by hand (its footer's `/suporte`), in the order of the design "
+        "catalog's `message_actions` row; none when left out.",
+        examples=[["support"]],
+        json_schema_extra={"role": "behavior"},
+    )
 
     @model_validator(mode="after")
     def _info_closes_a_card(self) -> Response:
@@ -200,6 +208,21 @@ class Response(CopyBlock):
         if not self.card and self.answers is not None:
             raise ValueError("`answers` label a card's buttons: write `card: true`")
         return self
+
+
+class ErrorOverride(Override):
+    """What an error says while a rule holds, in place of its own words."""
+
+    title: CopyText | None = Field(
+        None,
+        description="The title drawn while the rule holds; absent keeps the error's.",
+        json_schema_extra={"role": "copy"},
+    )
+    message: CopyText | None = Field(
+        None,
+        description="The message drawn while the rule holds; absent keeps the error's.",
+        json_schema_extra={"role": "copy"},
+    )
 
 
 class ErrorBlock(CopyBlock):
@@ -224,13 +247,51 @@ class ErrorBlock(CopyBlock):
         examples=["field"],
         json_schema_extra={"role": "visual"},
     )
+    actions: tuple[MessageAction, ...] = Field(
+        (),
+        description="The buttons the error carries that do what its message tells the "
+        "reader to do by hand (`/reportar`, `/suporte`, Editar on the item a refusal "
+        "names), in the order of the design catalog's `message_actions` row; none "
+        "when left out.",
+        examples=[["report_problem", "support"]],
+        json_schema_extra={"role": "behavior"},
+    )
+    overrides: tuple[ErrorOverride, ...] = Field(
+        (),
+        description="The title or message drawn while a rule on the facts the code "
+        "passes holds, the first item whose rule holds winning (an item already on "
+        "the list, once its Editar sits under the line).",
+        json_schema_extra={"role": "conditions"},
+    )
+
+
+def said_by_buttons(actions: Sequence[MessageAction]) -> bool:
+    """Whether a message's buttons already offer the way out its closing line
+    names, Reportar o problema or Suporte, so the message draws no closing line."""
+    return any(action in ("report_problem", "support") for action in actions)
 
 
 def is_field_refusal(error_key: str) -> bool:
     """Whether the error block `error_key` declares that a form tells it on a plain
     line under the screen."""
+    return error_block(error_key).refusal == "field"
+
+
+def error_line(
+    error_key: str, locale: str | discord.Locale, *, facts: Facts | None = None
+) -> str:
+    """The message of an error block alone, as a form tells a field refusal: the
+    override its `facts` choose in place and its `$name`s filled from them."""
     named = error_key if "." in error_key else f"errors.{error_key}"
-    return i18n.block(named, ErrorBlock).refusal == "field"
+    block, values = i18n.resolved(named, ErrorBlock, facts)
+    return fill(block.message.get(parse_locale(locale)), **values)
+
+
+def error_block(error_key: str) -> ErrorBlock:
+    """The error block a command names `<key>.ui.errors.<name>` and a shared one by its
+    bare name."""
+    named = error_key if "." in error_key else f"errors.{error_key}"
+    return i18n.block(named, ErrorBlock)
 
 
 class AnnouncementDefaults(CopyBlock):
@@ -352,6 +413,19 @@ class Card(CopyBlock):
     """One Components V2 card a command draws through `card_header`, `card_row` and
     `card_footer`."""
 
+    place: CopyText | None = Field(
+        None,
+        description="The subtext line above the title that says where the screen "
+        "lives, for a screen a message's button opens away from its home; none when "
+        "left out.",
+        examples=[
+            {
+                "en-us": "`${context.commands.setup}` › Permissions",
+                "pt-br": "`${context.commands.setup}` › Permissões",
+            }
+        ],
+        json_schema_extra={"role": "copy"},
+    )
     title: CopyText = Field(
         description="The card's `## title`, with one emoji.",
         json_schema_extra={"role": "copy"},
@@ -451,7 +525,9 @@ def response_embed(
 
     if thumbnail or image:
         embed.set_thumbnail(url=thumbnail or design.picture("default"))
-    with_footer(embed, _footer(copy.footer, "footer" in copy.model_fields_set, locale))
+    if not said_by_buttons(copy.actions):
+        written = "footer" in copy.model_fields_set
+        with_footer(embed, _footer(copy.footer, written, locale))
     return embed
 
 
@@ -494,7 +570,7 @@ def response_card(
     if copy.info:
         card_row(frame, fill(copy.info.get(language), **values))
     footer = _footer(copy.footer, "footer" in copy.model_fields_set, locale)
-    if footer:
+    if footer and not said_by_buttons(copy.actions):
         card_footer(frame, _bulleted(footer))
     return replace(card, thumbnail=thumbnail) if thumbnail else card
 
@@ -636,7 +712,7 @@ def response_error_embed(
         title=f"{sign} {fill(block.title.get(language), **values)}",
         description=fill(block.message.get(language), **values),
     )
-    if footer:
+    if footer and not said_by_buttons(block.actions):
         with_footer(embed, standard_footer(locale))
 
     return embed
@@ -662,7 +738,7 @@ def response_error_card(
         "error_card",
         f"{sign} {fill(block.title.get(language), **values)}",
         fill(block.message.get(language), **values),
-        standard_footer(locale),
+        "" if said_by_buttons(block.actions) else standard_footer(locale),
         "warning" if warning else None,
     )
 
@@ -697,6 +773,7 @@ class CardCopy:
     description: str
     note: str
     footer: str
+    place: str = ""
 
 
 def card_copy(
@@ -712,6 +789,7 @@ def card_copy(
         description=fill(card.description.get(language), **values),
         note=note,
         footer=card_footer_text(card, locale),
+        place=card.place.get(language) if card.place else "",
     )
 
 
@@ -804,9 +882,13 @@ def card_header(
     note: str = "",
     *,
     small: bool = False,
+    place: str = "",
 ) -> None:
     """The title block, its intro and a secondary note, with a picture beside it: a
-    screen's title, or a message's smaller title when `small`."""
+    screen's title, or a message's smaller title when `small`, under the secondary
+    line that says where the screen lives when it has a `place`."""
+    if place:
+        frame.add_item(discord.ui.TextDisplay(markdown.secondary(place)))
     shown = whole_words(title)
     lines = [markdown.message_title(shown) if small else markdown.title(shown)]
     if intro:

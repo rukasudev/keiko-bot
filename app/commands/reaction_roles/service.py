@@ -48,6 +48,7 @@ from app.ui.embed import (
     component_frame,
     response_error_embed,
 )
+from app.ui.message_actions import carrying, error_items
 
 
 def command_facts(**values: Any) -> Facts:
@@ -396,12 +397,16 @@ async def answer_failure(
         log_type=logconstants.COMMAND_ERROR_TYPE,
         exc_info=error,
     )
-    embed = response_error_embed("generic", parse_locale(interaction.locale))
+    locale = parse_locale(interaction.locale)
+    embed = response_error_embed("generic", locale)
+    shown = carrying(error_items("generic", locale, admin=False))
     try:
         if interaction.response.is_done():
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True, **shown)
         else:
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.response.send_message(
+                embed=embed, ephemeral=True, **shown
+            )
     except discord.HTTPException as answer_error:
         _warn(
             f"Could not tell a member a role menu failed: {type(answer_error).__name__}"

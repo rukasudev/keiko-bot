@@ -174,12 +174,19 @@ class DiscordBot(Bot):
 
 def registered_items() -> tuple[type[discord.ui.DynamicItem[Any]], ...]:
     """Every item the bot routes by its custom id alone, registered once at startup:
-    the journey's refresh, the forms' late controls and each command's own."""
+    the journey's refresh, the forms' late controls, the buttons messages carry and
+    each command's own."""
     from app.core import dispatch
     from app.core.journey import JourneyRefreshButton
     from app.forms.discord.views import routed_items
+    from app.ui.message_actions import MessageActionButton
 
-    return (JourneyRefreshButton, *routed_items(), *dispatch.dynamic_items())
+    return (
+        JourneyRefreshButton,
+        *routed_items(),
+        MessageActionButton,
+        *dispatch.dynamic_items(),
+    )
 
 
 def run(bot: commands.Bot, token: str) -> None:
