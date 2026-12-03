@@ -111,8 +111,10 @@ ui:
         en-us: I'm sorry, but I couldn't give the roles. Try again with **Sync** on the command's panel!
         pt-br: Sinto muito, mas não consegui dar os cargos. Tente de novo em **Sincronizar**, no painel do comando!
       ladder_failed:
-        en-us: "I'm sorry, but I couldn't give the roles by time. Try again later, or tell me with `${context.commands.report}`!"
-        pt-br: "Sinto muito, mas não consegui dar os cargos por tempo. Tente de novo mais tarde, ou me conte pelo `${context.commands.report}`!"
+        text:
+          en-us: I'm sorry, but I couldn't give the roles by time. Try again later, or tell me with the button below!
+          pt-br: Sinto muito, mas não consegui dar os cargos por tempo. Tente de novo mais tarde, ou me conte no botão abaixo!
+        actions: [report_problem]
     ladder_uncounted:
       en-us: "$rules\n\n- How many: **$members_count**"
       pt-br: "$rules\n\n- Quantidade: **$members_count**"

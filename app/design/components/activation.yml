@@ -56,7 +56,7 @@ variants:
     facts:
     - global.facts.jobs_done
   job_failed:
-    says: A job that failed adds a line of its own above the footer, saying how to try again.
+    says: A job that failed adds a line of its own above the footer, saying how to try again, and the button that line names after the card's own (message_actions), Reportar o problema when it points to `/reportar`.
   from_setup:
     says: 'Opened from /setup: the setup hands the message back to the category page it was opened from, which says once, under its description and a blank line, "✨ Ebaa, a funcionalidade **<feature>** foi ativada com sucesso!", and sends the activation card to the chat on an ephemeral message of its own, where each job''s clause is told, with no control: the page it handed back already opens the panel (step 52 round 8, the same `ending` that hands the message back decides it). Any later drawing of the page drops the line (`setup.facts.change`, the overrides of `setup.ui.cards.category`).'
   disabled:
