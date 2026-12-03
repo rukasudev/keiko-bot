@@ -124,9 +124,19 @@ def _walk_view_items(view) -> List[Any]:
 
 
 def _answered_by_the_bot(item: Any) -> bool:
-    """A button or a select whose click reaches the bot; a link opens a page, and a
-    card's text, divider or picture takes no click."""
+    """A button or a select whose click reaches the bot as the screen's own; a link
+    opens a page, a button a message carries beside a screen (its message actions:
+    Reportar o problema, Permissões) leaves that screen in front,
+    and a card's text, divider or picture takes no click."""
+    if _beside_a_screen(item):
+        return False
     return item.is_dispatchable()
+
+
+def _beside_a_screen(item: Any) -> bool:
+    """A message action, a routed button a message carries, read by name so the
+    design diff can run this harness over an older tree."""
+    return type(item).__name__ == "MessageActionButton"
 
 
 class Request(NamedTuple):

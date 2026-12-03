@@ -6,7 +6,7 @@ import re
 
 import discord
 
-from tests.behavioral.harness.locators import block_name, walk_items
+from tests.behavioral.harness.locators import block_name, walk_items, wrapped
 
 
 EMOJI = re.compile(
@@ -26,6 +26,19 @@ def card_texts(view):
     ]
 
 
+def card_rows(view):
+    """The rows a card holds under its header, each one's text, its subtext lines
+    (where the screen lives, its footer) left out."""
+    container = next(
+        item for item in view.children if isinstance(item, discord.ui.Container)
+    )
+    return [
+        child.content
+        for child in container.children
+        if isinstance(child, discord.ui.TextDisplay) and not child.content.startswith("-# ")
+    ]
+
+
 def shown_titles(message):
     """The titles a message shows: its embeds', the `## ` headings of its card, and
     the `### ` title a message's card opens with."""
@@ -42,10 +55,11 @@ def shown_titles(message):
 
 
 def button_labels(message):
-    """The label of each button `message` carries, in the order it shows them."""
+    """The label of each button `message` carries, in the order it shows them, a
+    button routed by its custom id alone included."""
     return [
         item.label
-        for item in message.registered_items
+        for item in map(wrapped, message.registered_items)
         if isinstance(item, discord.ui.Button)
     ]
 

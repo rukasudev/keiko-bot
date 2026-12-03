@@ -120,7 +120,9 @@ heading: on a setup screen, the frame's "Configurando ..."), `expect_component(l
 Introspection: `scenario.outputs` (normalized events), `scenario.transcript`,
 `scenario.current_message` (the newest live message showing a component the bot
 answers: a notice whose only buttons are links, such as a live notice's preview of
-one message, opens a page and leaves the focus where it was; its `attachments`, the
+one message, opens a page and leaves the focus where it was, and so does a message
+whose only buttons are its message actions, such as an error's Reportar o problema,
+beside the screen; its `attachments`, the
 files it carries now), `scenario.db`, `scenario.drawn` (every message state
 the bot sent or edited, oldest first, a `Drawn(event, components, files, screen,
 embeds)` each: its event of `outputs`, its components as the payload Discord
@@ -196,6 +198,10 @@ a click) is matched by the name before its view's id:
 | `option:<label>` | an options-grid button by label, or the Choose beside the block option whose bold name is `<label>` (a single choice whose options each explain themselves) |
 | `design:<value>` | the design gallery entry whose `value` is `<value>` |
 | `section:<step_key>` | the manager panel section that edits `<step_key>` (they all share the "Edit" label) |
+
+A button routed by its custom id alone (a message's Reportar o problema or
+Permissões, the activation's Abrir painel do comando) is found by its label like any
+other, and the click runs its own callback.
 
 Unknown targets raise `LocatorError` listing everything clickable on
 screen. For multi-selects, `select_option(..., target=...)` also accepts

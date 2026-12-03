@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel
 from app.core.commands import Command, Open, commands
 from app.core.facts import FactSpec
 from app.core.feature_health import Stats
-from app.core.i18n import CopyBlock, CopyText, StateText
+from app.core.i18n import ActionText, CopyBlock, CopyText, StateText
 from app.core.lives import LiveNoticeCopy
 from app.core.utils import SetupRow
 from app.forms.features.feature import Panel
@@ -20,11 +20,13 @@ from app.ui.buttons import ButtonCopy, CommandButton
 from app.ui.embed import Announcement, Card, ErrorBlock, Response
 from app.ui.records import Records
 
-Texts = Open[CopyText | Open[CopyText]]
+Texts = Open[CopyText | ActionText | Open[CopyText | ActionText]]
 """Texts no primitive draws, each read by its owner's own code: a plain chat line, a
-badge, or a table keyed by a closed vocabulary in code (one level, no deeper)."""
+badge, or a table keyed by a closed vocabulary in code (one level, no deeper); a line
+that tells the reader to do something by hand names the buttons its message carries
+(`ActionText`, read by `said`)."""
 
-CommandTexts = Open[CopyText | StateText | Open[CopyText]]
+CommandTexts = Open[CopyText | StateText | ActionText | Open[CopyText | ActionText]]
 """A command's texts no primitive draws: the shared `Texts`, or a text that changes
 with the state its command's facts choose (`StateText`, read by `state_text`)."""
 

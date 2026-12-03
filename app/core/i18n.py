@@ -130,6 +130,29 @@ class StateText(CopyBlock):
     )
 
 
+MessageAction = Literal["report_problem", "support", "permissions"]
+"""A button a message carries that does what its text tells the reader to do by hand,
+by its name in app/languages/buttons.yml."""
+
+
+class ActionText(CopyBlock):
+    """A line that tells the reader to do something by hand, and the buttons its
+    message carries to do it."""
+
+    text: CopyText = Field(
+        description="The line, which keeps naming the way to do it by hand; `$name` "
+        "marks a value the code fills ($count, $days).",
+        json_schema_extra={"role": "copy"},
+    )
+    actions: tuple[MessageAction, ...] = Field(
+        min_length=1,
+        description="The buttons the line's message carries, in the order of the "
+        "design catalog's `message_actions` row.",
+        examples=[["report_problem"]],
+        json_schema_extra={"role": "behavior"},
+    )
+
+
 def locales() -> list[str]:
     """The locales the copy exists in, as the files name them."""
     return [locale.lower() for locale in supported_locales]

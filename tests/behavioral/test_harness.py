@@ -180,6 +180,39 @@ async def test_a_message_of_link_buttons_alone_leaves_the_focus_where_it_was():
     assert interaction.store.current is panel
 
 
+async def test_a_message_of_its_message_actions_alone_leaves_the_focus_where_it_was():
+    """An error's Reportar o problema sits on a message beside the screen: the admin
+    goes on acting on the screen, and clicks it with `on=`."""
+    from app.core.design import ButtonLook
+    from app.ui.message_actions import routed_button
+
+    interaction = _interaction()
+    await interaction.response.defer()
+    actionable = discord.ui.View()
+    actionable.add_item(discord.ui.Button(label="Editar", custom_id="edit"))
+    beside = discord.ui.View()
+    beside.add_item(routed_button("report_problem", "/ping", "Reportar", ButtonLook()))
+
+    panel = await interaction.followup.send(content="painel", view=actionable, wait=True)
+    await interaction.followup.send(content="recusa", view=beside)
+
+    assert interaction.store.current is panel
+
+
+def test_a_button_routed_by_its_custom_id_is_found_by_its_label():
+    """A message action (Reportar o problema, Permissões) is a dynamic item: a test
+    names it by its label like any button, and the click runs its own callback."""
+    from app.core.design import ButtonLook
+    from app.ui.message_actions import routed_button
+    from tests.behavioral.harness import locators
+
+    view = discord.ui.View()
+    routed = routed_button("permissions", "", "Permissões", ButtonLook())
+    view.add_item(routed)
+
+    assert locators.find_button(view, "Permissões", "pt-br") is routed
+
+
 async def test_a_card_with_nothing_to_click_leaves_the_focus_where_it_was():
     """A Components V2 card of text alone, such as Keiko's warning card, takes no
     click: the admin goes on acting on the message with a button."""

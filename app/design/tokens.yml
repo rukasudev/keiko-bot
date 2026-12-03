@@ -86,6 +86,8 @@ buttons:
   open_panel: {}
   pause:
     emoji: ⏸️
+  permissions:
+    emoji: 🩺
   preview:
     emoji: 👁️
   previous_page:
@@ -95,6 +97,8 @@ buttons:
     emoji: 🗑️
   reopen:
     style: primary
+  report_problem:
+    emoji: 📝
   reset: {}
   search:
     emoji: 🔎
