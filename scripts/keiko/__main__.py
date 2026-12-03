@@ -12,6 +12,11 @@ def main(argv):
 
         return docs_main(argv[1:])
 
+    if argv and argv[0] == "design":
+        from scripts.keiko.designdoc import main as design_main
+
+        return design_main(argv[1:])
+
     if argv and argv[0] == "testguard":
         from scripts.keiko.testguard.cli import main as testguard_main
 
