@@ -2,7 +2,8 @@
 the design catalog, the story of every variant and the stories of every golden screen,
 so its build is tested here.
 
-The page is the same bytes on every build, keeps a margin under its size limit, and
+The page is the same bytes on every build, names each picture it draws by what it
+shows, so a Mac and CI write the same page, keeps a margin under its size limit, and
 `make docs --check` refuses a stale one. The catalog files are written by the edit
 tool in the layout the layout check keeps, so writing back what a file says gives the
 file byte for byte, and the editor starts from the catalog's own words. The editor
@@ -22,9 +23,11 @@ import os
 import shutil
 import subprocess
 import sys
+from io import BytesIO
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if ROOT not in sys.path:
@@ -33,6 +36,7 @@ if ROOT not in sys.path:
 from scripts.keiko.designdoc import edit, source  # noqa: E402
 from scripts.keiko.designdoc.assets import (  # noqa: E402
     LARGEST,
+    Assets,
     MissingEmoji,
     emoji_in,
     twemoji,
@@ -40,7 +44,7 @@ from scripts.keiko.designdoc.assets import (  # noqa: E402
 from scripts.keiko.designdoc.page import PAGE, build, inputs, pages  # noqa: E402
 from scripts.keiko.designdoc.stories import changes  # noqa: E402
 from scripts.keiko.designdoc.writer import rewritten  # noqa: E402
-from scripts.keiko.yamldoc import DOCS, main, write  # noqa: E402
+from scripts.keiko.yamldoc import DOCS, current, main, write  # noqa: E402
 from scripts.keiko.yamldoc.files import read_file  # noqa: E402
 from scripts.keiko.yamldoc.schema import read_schema  # noqa: E402
 
@@ -62,17 +66,9 @@ def _catalog_copy(tmp_path: Path) -> edit.Editor:
     )
 
 
-def _on_disk(path: Path, like: str | bytes) -> str | bytes:
-    if isinstance(like, bytes):
-        return path.read_bytes()
-    return path.read_text(encoding="utf-8")
-
-
 def test_the_design_page_and_its_text_are_current():
     for name, content in pages().items():
-        assert _on_disk(DOCS / name, content) == content, (
-            f"docs/{name} is stale: run make docs"
-        )
+        assert current(DOCS / name, content), f"docs/{name} is stale: run make docs"
 
 
 def test_two_builds_write_the_same_bytes():
@@ -103,6 +99,36 @@ def test_the_check_refuses_a_stale_design_page_and_a_file_no_build_writes(
     said = capsys.readouterr().err
     assert f"{tmp_path / PAGE} is stale: run make docs" in said
     assert f"{tmp_path / 'design-system' / 'gone.png'} is stale" in said
+
+
+def _repacked(data: bytes) -> bytes:
+    written = BytesIO()
+    with Image.open(BytesIO(data)) as picture:
+        picture.save(written, "PNG", compress_level=1)
+    return written.getvalue()
+
+
+def test_a_picture_another_zlib_packed_keeps_its_name_and_its_file(tmp_path):
+    """Broke as: the page named each picture it drew (the step strips) by a digest of
+    its PNG bytes, and the Pillow wheels pack the same pixels differently (zlib-ng on
+    macOS, zlib on Linux), so the page `make docs` wrote on a Mac was stale in CI.
+
+    Guaranteed: a picture of the page is named by what it shows, a file that shows the
+    same picture packed another way is current and kept as it is, and a file that
+    shows another picture is stale."""
+    write(tmp_path)
+    (name, data), (_, other) = list(build().files.items())[:2]
+    repacked = _repacked(data)
+    assert repacked != data
+
+    assert Assets().drawn(repacked, ".png") == f"f:{name}"
+    (tmp_path / name).write_bytes(repacked)
+    assert main(["--check", "--out", str(tmp_path)]) == 0
+    write(tmp_path)
+    assert (tmp_path / name).read_bytes() == repacked
+
+    (tmp_path / name).write_bytes(other)
+    assert main(["--check", "--out", str(tmp_path)]) == 1
 
 
 @pytest.mark.parametrize("path", source.files(), ids=lambda path: source.shown(path))

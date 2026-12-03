@@ -2,8 +2,8 @@
 Twemoji SVG of every emoji it shows (committed beside the template), Keiko's pictures
 (local files), the intro GIFs and the platforms' pictures (read from
 `app/assets/intros/` and `app/assets/platforms/` by relative path) and every other
-attachment a story carried, written once by its content into
-`docs/design-system/`.
+attachment a story carried, written once into `docs/design-system/`, named by what it
+shows, so a picture another zlib packed keeps its name and its file.
 
     python -m scripts.keiko design emoji   # fetches the missing Twemoji, the only
                                            # command of the page that uses the network
@@ -19,9 +19,11 @@ import re
 import urllib.request
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+from PIL import Image
 from scripts.keiko.designdoc.source import shown
 
 from app.core.commands import REPOSITORY
@@ -136,10 +138,11 @@ class Assets:
         return key
 
     def drawn(self, data: bytes, suffix: str) -> str:
-        """Write `data` once into `docs/design-system/`, named by its content."""
+        """Write the picture `data` once into `docs/design-system/`, named by what it
+        shows."""
         if len(data) > LARGEST:
             raise MissingFile(f"a {suffix} of {len(data)} bytes is over {LARGEST}")
-        name = f"{FOLDER}/{hashlib.sha256(data).hexdigest()[:16]}{suffix}"
+        name = f"{FOLDER}/{picture_digest(data)[:16]}{suffix}"
         self.written[name] = data
         self.links[f"f:{name}"] = name
         return f"f:{name}"
@@ -169,6 +172,36 @@ class Assets:
 
         self.gaps.add(f"The attachment {name} has no local file, so it is drawn blank.")
         return None
+
+
+def picture_digest(data: bytes) -> str:
+    """The digest of what the picture `data` shows, its size and its pixels, the same
+    whichever zlib packed it."""
+    with Image.open(BytesIO(data)) as picture:
+        pixels = picture.convert("RGBA")
+    return hashlib.sha256(repr(pixels.size).encode() + pixels.tobytes()).hexdigest()
+
+
+def holds_picture(path: Path, data: bytes) -> bool:
+    """Whether the file at `path` is the picture `data`: the same bytes, or the same
+    pixels another zlib packed."""
+    if not path.is_file():
+        return False
+
+    held = path.read_bytes()
+    if held == data:
+        return True
+
+    try:
+        return picture_digest(held) == picture_digest(data)
+    except OSError:
+        return False
+
+
+def write_picture(path: Path, data: bytes) -> None:
+    """Write the picture `data` at `path`, keeping a file there that shows it."""
+    if not holds_picture(path, data):
+        path.write_bytes(data)
 
 
 def _checked(name: str, data: bytes, digest: str) -> None:

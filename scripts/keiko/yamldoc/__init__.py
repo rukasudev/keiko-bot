@@ -87,8 +87,11 @@ def _texts(built: Mapping[str, str | bytes]) -> dict[str, str]:
 
 
 def write(folder: Path) -> list[Path]:
-    """Write every page into `folder`, remove the design page's files no build writes
-    any more, and return the paths written."""
+    """Write every page into `folder`, keep a picture already there that shows the same,
+    remove the design page's files no build writes any more, and return the paths
+    written."""
+    from scripts.keiko.designdoc.assets import write_picture
+
     folder.mkdir(parents=True, exist_ok=True)
     built = pages()
     for path in _leftovers(folder, built):
@@ -98,7 +101,7 @@ def write(folder: Path) -> list[Path]:
         page = folder / name
         page.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(content, bytes):
-            page.write_bytes(content)
+            write_picture(page, content)
         else:
             page.write_text(content, encoding="utf-8", newline="\n")
         written.append(page)
@@ -126,7 +129,7 @@ def _check(folder: Path) -> int:
     stale = [
         folder / name
         for name, content in built.items()
-        if not (folder / name).exists() or _read(folder / name, content) != content
+        if not current(folder / name, content)
     ]
     stale += _leftovers(folder, built)
     for page in stale:
@@ -136,12 +139,15 @@ def _check(folder: Path) -> int:
     return 1 if stale else 0
 
 
-def _read(path: Path, like: str | bytes) -> str | bytes:
-    return (
-        path.read_bytes()
-        if isinstance(like, bytes)
-        else path.read_text(encoding="utf-8")
-    )
+def current(path: Path, content: str | bytes) -> bool:
+    """Whether the file at `path` holds `content`: the same text, or the same picture
+    however this machine's zlib packed it."""
+    from scripts.keiko.designdoc.assets import holds_picture
+
+    if isinstance(content, bytes):
+        return holds_picture(path, content)
+
+    return path.is_file() and path.read_text(encoding="utf-8") == content
 
 
 def _leftovers(folder: Path, built: dict[str, str | bytes]) -> list[Path]:

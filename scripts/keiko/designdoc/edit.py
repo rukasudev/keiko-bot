@@ -29,7 +29,13 @@ from typing import Any, Protocol
 
 from pydantic import ValidationError
 from scripts.keiko.designdoc import screens, source
-from scripts.keiko.designdoc.assets import DOCS, FOLDER, Assets, MissingEmoji
+from scripts.keiko.designdoc.assets import (
+    DOCS,
+    FOLDER,
+    Assets,
+    MissingEmoji,
+    write_picture,
+)
 from scripts.keiko.designdoc.page import NOTICE, PAGE, TEXT, build, inputs
 from scripts.keiko.designdoc.render import record
 from scripts.keiko.designdoc.stories import (
@@ -358,7 +364,7 @@ class Editor:
             target = self.docs / written
             target.parent.mkdir(parents=True, exist_ok=True)
             if isinstance(content, bytes):
-                target.write_bytes(content)
+                write_picture(target, content)
             else:
                 target.write_text(content, encoding="utf-8", newline="\n")
 
