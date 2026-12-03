@@ -1,0 +1,58 @@
+name: Expired notice
+summary: 'A form that waited past its time, or a click after the form expired or after a restart, ends on its own message: its controls go, the line "Hey... this form expired! If you''d like to continue, just call the command again or press the button below ⏳" / "Ei... esse formulário expirou! Se quiser continuar, é só chamar o comando de novo ou apertar no botão abaixo ⏳" is added to the card, and a blue Abrir de novo opens the feature again.'
+use_for: Every form message, a setup's and a panel's alike.
+engine: The deadline of a session (Finalize("expired"), the expiry sweep), and a click no live view holds (views.LateComponent).
+drawn_by:
+- app/forms/discord/transitions.py:closed_payload
+- app/forms/discord/transitions.py:expire_surface
+- app/forms/discord/transitions.py:Executor.finalize
+- app/forms/discord/views.py:reopen_button
+- app/forms/discord/views.py:ReopenButton
+- app/forms/discord/views.py:LateComponent
+- app/forms/discord/views.py:finalized_layout
+copy_keys:
+- texts.notices.expired
+- texts.notices.closed
+- buttons.reopen
+anatomy:
+- id: card
+  kind: body
+  says: The card it closed, as it was, its controls gone.
+- id: notice
+  kind: text
+  role: body
+  copy_keys:
+  - texts.notices.expired
+  - texts.notices.closed
+  says: The line added at the end of the card.
+- id: buttons
+  kind: buttons
+  says: Abrir de novo, outside the card.
+# open: a row of the expired message -> its buttons, in order
+rows:
+  below:
+  - name: reopen
+    says: Opens the feature again, its setup or its panel, after a restart too; only for an admin.
+# open: variant names -> how a screen comes to draw it
+variants:
+  expired:
+    says: 'The form waited past its time: the line and Abrir de novo.'
+  closed:
+    says: 'The form is already closed: "Esse formulário já foi fechado! Se precisar mudar algo, é só chamar o comando de novo 🐶", no button.'
+  on_an_embed:
+    says: A message that is an embed gets the line at the end of its description.
+rules:
+- says: 'A click never ends in Discord''s "Esta interação falhou": a click after the form expired or after a restart edits its own message to the expired notice with Abrir de novo.'
+  pinned_by:
+  - tests/forms/discord/test_discord_adapter.py::test_a_click_on_a_forgotten_session_draws_the_expired_message
+  - tests/behavioral/regressions/test_card.py::test_a_button_after_a_restart_answers_with_the_expired_message
+- says: Abrir de novo opens the setup or the panel again, after a restart too.
+  pinned_by:
+  - tests/behavioral/scenarios/test_card_flow.py::test_an_expired_setup_opens_its_setup_again
+  - tests/behavioral/scenarios/test_card_flow.py::test_an_expired_panel_opens_its_panel_again
+  - tests/behavioral/scenarios/test_card_flow.py::test_after_a_restart_only_the_reopen_button_opens_its_feature
+- says: Only an admin opens an expired form again.
+  pinned_by:
+  - tests/behavioral/scenarios/test_card_flow.py::test_only_an_admin_opens_an_expired_form_again
+- says: The three dots of "Ei... esse formulário expirou!" are the owner's own line, the one exception to dots only for work in progress.
+in_code: When a session expires and which messages are closed come from the runtime (expire_stale, the sweep) and the interaction token's life. The page sets the button's look and the text roles.

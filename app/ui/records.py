@@ -12,21 +12,20 @@ import discord
 from pydantic import Field
 
 from app.constants import DiscordLimits
-from app.constants import KeikoIcons as icons
 from app.constants import ViewConstants as view_constants
-from app.core import i18n
+from app.core import design, i18n, markdown
 from app.core.commands import Open
 from app.core.conditions import Override
 from app.core.facts import Facts
 from app.core.i18n import CopyBlock, CopyText
 from app.core.utils import fill, ml, parse_locale
-from app.ui.buttons import GenericButton
+from app.ui.buttons import GenericButton, button_style
 from app.ui.embed import (
     base_embed,
     card_footer,
-    card_frame,
     card_header,
     card_row,
+    component_frame,
     standard_footer,
 )
 from app.ui.pagination import CardPage, CardPages, PaginationView, paged_footer
@@ -256,17 +255,19 @@ class RecordsBrowser:
         locale = parse_locale(self.locale or interaction.locale)
 
         async def draw(page: int) -> CardPage:
-            card = card_frame()
-            card_header(card, shown.title, shown.description, icons.IMAGE_02)
+            named = component_frame("records")
+            card = named.container
+            picture = design.component_picture("records")
+            card_header(card, shown.title, shown.description, picture)
             listed = fields[(page - 1) * self.sep : page * self.sep]
             if not listed and shown.empty:
                 card_row(card, shown.empty)
             for index, (name, value) in enumerate(listed):
-                shown_name = f"**{name}**\n" if self.named else ""
+                shown_name = f"{markdown.label(name)}\n" if self.named else ""
                 card_row(card, f"{shown_name}{value}", separated=index == 0)
             closing = paged_footer(standard_footer(locale), page, pages, locale)
             card_footer(card, closing)
-            return card, ()
+            return named, ()
 
         view = CardPages(draw, pages, locale=locale)
         await view.opened()
@@ -277,10 +278,11 @@ class RecordsBrowser:
         message: discord.Message,
         data: Mapping[str, str],
         locale: str,
-        thumbnail: Optional[str] = icons.IMAGE_02,
+        thumbnail: Optional[str] = None,
     ) -> None:
         """The list of `data`, already as fields, as the reply to a chat message: what
-        a prefix command answers in place of `send`."""
+        a prefix command answers in place of `send`, beside `thumbnail`, Keiko's nerd
+        picture when None, or no picture when empty."""
         shown = self._shown(locale)
         view = PaginationView(
             None,
@@ -327,11 +329,12 @@ class RecordsBrowser:
 
     def _filter_button(self, found: _Filter, filtered: bool) -> discord.ui.Button[Any]:
         """Row 1 keeps the filter off the pagination-arrows row."""
+        shown = design.look("records", "filter", "search")
         return GenericButton(
             label=found.clear_label if filtered else found.label,
             callback=self.send if filtered else self._open_picker,
-            style=discord.ButtonStyle.grey,
-            emoji="🔎",
+            style=button_style(shown.style),
+            emoji=shown.emoji or None,
             row=1,
         )
 
@@ -383,18 +386,20 @@ class FilterPicker(discord.ui.View):
         )
         self.select.callback = self._on_select  # type: ignore[method-assign]
         self.add_item(self.select)
+        confirm = design.look("records", "filter_picker", "confirm")
+        cancel = design.look("records", "filter_picker", "cancel")
         self.add_item(
             GenericButton(
                 ml("buttons.confirm.label", locale=locale),
                 self._on_confirm,
-                discord.ButtonStyle.green,
+                button_style(confirm.style),
             )
         )
         self.add_item(
             GenericButton(
                 ml("buttons.cancel.label", locale=locale),
                 self._on_cancel,
-                discord.ButtonStyle.grey,
+                button_style(cancel.style),
             )
         )
 

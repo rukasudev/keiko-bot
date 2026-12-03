@@ -1891,3 +1891,10 @@ entries:
     feature unchanged and closed at once, drawing nothing. Shared behaviour: a part edit of
     a section with no press of its own (`_open_section` of `form.py` read the empty change
     `open_section` gives it as the admin''s pick…'
+- id: pb-271
+  test: tests/behavioral/regressions/test_ui.py::test_a_refusal_card_wears_only_the_picture_its_caller_gives
+  guarantee: a refusal card wears no picture unless its caller gives one, and a card drawn
+    beside its caller's picture names that picture on its screen.
+  broke: the design catalog's generic Refusal component wore the birthdays' cake, so every
+    refusal card drawn as it got the cake beside its title, and a card drawn beside the picture
+    its caller passed kept no record of it on the screen its message keeps.

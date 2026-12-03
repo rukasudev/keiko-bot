@@ -16,8 +16,8 @@ from typing import (
 import discord
 
 from app.bot import DiscordBot
-from app.constants import Commands, DBConfigs, KeikoIcons, Style
-from app.core import analytics, analytics_reports, cache, logs_archive
+from app.constants import Commands, DBConfigs
+from app.core import analytics, analytics_reports, cache, design, logs_archive
 from app.core.threads import to_thread
 from app.core.utils import format_datetime_output, format_relative_time
 from app.data import data
@@ -282,9 +282,9 @@ def build_overview_embed(bot: DiscordBot, overview: Overview) -> discord.Embed:
         description=(
             f"Online for **{shown.uptime}** | Last restart: {shown.last_restart}"
         ),
-        color=int(Style.BACKGROUND_COLOR, 16),
+        color=int(design.colour("brand"), 16),
     )
-    embed.set_thumbnail(url=KeikoIcons.IMAGE_02)
+    embed.set_thumbnail(url=design.picture("nerd"))
 
     embed.add_field(
         name=":heartpulse: Latency",

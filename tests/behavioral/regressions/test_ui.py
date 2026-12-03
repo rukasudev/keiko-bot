@@ -89,6 +89,37 @@ async def test_the_voltar_of_the_settings_screen_is_grey(deps, locale):
     _assert_grey(await settings_screen(GUILD_ID), locale, "settings screen")
 
 
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+def test_a_refusal_card_wears_only_the_picture_its_caller_gives(locale):
+    """Broke as: the design catalog's generic Refusal component wore the
+    birthdays' cake, so every refusal card drawn as it got the cake beside its
+    title, and a card drawn beside the picture its caller passed kept no record of
+    it on the screen its message keeps. Shared behaviour: `response_card`
+    (app/ui/embed.py) and the Refusal component. Consumer that exposed it:
+    reminders_birthday, whose closed self sign-up refusal passes its cake.
+    Guaranteed: a refusal card wears no picture unless its caller gives one, and a
+    card drawn beside its caller's picture names that picture on its screen."""
+    from app.core.design import picture
+    from app.ui.embed import CardMessage, response_card
+
+    block = "default_roles.ui.responses.syncing"
+
+    def beside_title(message):
+        head = message.children[0].children[0]
+        if isinstance(head, discord.ui.Section):
+            return head.accessory.media.url
+        return ""
+
+    plain = CardMessage(response_card(block, locale, image=True, component="refusal"))
+    cake = CardMessage(
+        response_card(block, locale, thumbnail=picture("cake"), component="refusal")
+    )
+
+    assert beside_title(plain) == ""
+    assert beside_title(cake) == picture("cake")
+    assert cake.screen.thumbnail == picture("cake")
+
+
 def _brazil(view_or_items):
     return next(
         option

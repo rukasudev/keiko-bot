@@ -146,12 +146,15 @@ def uploads_of(files=(), attachments=MISSING) -> Tuple[str, ...]:
 
 class Drawn(NamedTuple):
     """One message state the bot sent or edited: its event of `events`, its
-    components as the payload Discord received, copied at that moment, and the files
-    the message carried then, by name."""
+    components as the payload Discord received, copied at that moment, the files
+    the message carried then, by name, the `Screen` a Components V2 card was drawn
+    from (None for any other view), and its embeds as the payload Discord received."""
 
     event: Dict[str, Any]
     components: List[Dict[str, Any]]
     files: Dict[str, bytes] = {}
+    screen: Any = None
+    embeds: List[Dict[str, Any]] = []
 
 
 class FakeMessage:
@@ -427,7 +430,9 @@ class MessageStore:
                 attachment.filename: attachment.data
                 for attachment in (shown.attachments if shown is not None else ())
             }
-            self.drawn.append(Drawn(event, copy.deepcopy(payload), files))
+            sent = [copy.deepcopy(embed.to_dict()) for embed in embeds or ()]
+            screen = getattr(view, "screen", None)
+            self.drawn.append(Drawn(event, copy.deepcopy(payload), files, screen, sent))
         return event
 
     @property

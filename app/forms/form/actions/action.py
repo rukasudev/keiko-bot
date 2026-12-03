@@ -7,8 +7,10 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any
 
-from app.constants import KeikoIcons, ViewConstants
+import app.core.markdown as markdown
+from app.constants import ViewConstants
 from app.core.conditions import Scope, count_of
+from app.core.design import component_picture, picture
 from app.core.emoji import ServerEmoji, leading_emoji, without_leading_emoji
 from app.core.facts import filled
 from app.core.tokens import Token, resolved
@@ -33,6 +35,7 @@ from app.forms.form.form_yaml import (
     Step,
     overridden_text,
 )
+from app.forms.form.looks import Pressed, button_row
 from app.forms.form.responses.styles import token_text
 from app.forms.form.responses.summary import (
     ResponseView,
@@ -98,37 +101,6 @@ def block_labels(described: bool, locale: str) -> tuple[str, str]:
     return label("choose", locale), label("chosen", locale)
 
 
-def confirm_button(locale: str) -> Button:
-    """The green Confirm."""
-    return Button(label("confirm", locale), "confirm", "success")
-
-
-def back_button(locale: str) -> Button:
-    """The grey Back."""
-    return Button(label("back", locale), "back", "secondary")
-
-
-def configure_button(locale: str) -> Button:
-    """The blue Configure that leaves a setup's intro for its first step."""
-    return Button(label("configure", locale), "confirm", "primary")
-
-
-def next_button(locale: str) -> Button:
-    """The blue Next that answers a step and shows the one after it."""
-    return Button(label("done", locale), "done", "primary")
-
-
-def preview_button(locale: str) -> Button:
-    """The grey Preview of what the settings will post."""
-    return Button(
-        label("preview", locale),
-        "aside:preview",
-        "secondary",
-        "👁️",
-        description=caption("preview", locale),
-    )
-
-
 def feature_name(definition: FormDefinition, locale: str) -> str:
     """The feature's name, its intro's title without the emoji, in `locale`."""
     intro = next(
@@ -140,17 +112,24 @@ def feature_name(definition: FormDefinition, locale: str) -> str:
 def setup_buttons(
     place: SetupPlace, locale: str, *, back: bool, preview: bool = False
 ) -> tuple[Button, ...]:
-    """The buttons under a setup's intro or its last screen, never a Cancel:
-    Configure on the intro, Preview when declared then Confirm on the last screen,
+    """The buttons under a setup screen, never a Cancel, in the order and look of the
+    setup frame's row of its `place`: Configure on the intro, Next on a step, Confirm
+    on the last screen and on a step that saves, Preview before it when `preview`,
     each followed by Back when `back` says it has somewhere to go."""
-    if place == "intro":
-        buttons = [configure_button(locale)]
-    else:
-        buttons = [preview_button(locale)] if preview else []
-        buttons.append(confirm_button(locale))
+    moving = {
+        "intro": ("configure", "confirm"),
+        "step": ("done", "done"),
+        "last": ("confirm", "confirm"),
+        "saves": ("confirm", "done"),
+    }
+    name, action = moving[place]
+    pressed = {name: Pressed(action)}
+    if preview:
+        caption_line = caption("preview", locale)
+        pressed["preview"] = Pressed("aside:preview", description=caption_line)
     if back:
-        buttons.append(back_button(locale))
-    return tuple(buttons)
+        pressed["back"] = Pressed("back")
+    return button_row("setup_frame", place, pressed, locale)
 
 
 def card_buttons(
@@ -160,14 +139,12 @@ def card_buttons(
     card declares one, then a blue Next, or a green Confirm when the step saves, then
     Back when it has somewhere to go (`back`, or a step, the intro or the screen it
     was opened from)."""
-    locale = context.locale
-    if context.done_saves:
-        moving = Button(label("confirm", locale), "done", "success")
-    else:
-        moving = next_button(locale)
-    own = (preview_button(locale), moving) if previewed else (moving,)
-    behind = (back_button(locale),) if back or context.can_go_back else ()
-    return (*own, *behind)
+    return setup_buttons(
+        "saves" if context.done_saves else "step",
+        context.locale,
+        back=back or context.can_go_back,
+        preview=previewed,
+    )
 
 
 def views(session: FormSession, context: Context) -> tuple[ResponseView, ...]:
@@ -278,7 +255,7 @@ def setup_frame(
     return Frame(
         title=f"{emoji} {title}" if emoji else title,
         description=described,
-        thumbnail=KeikoIcons.BY_NAME[intro.thumbnail],
+        thumbnail=picture(intro.thumbnail),
         counter=counter,
     )
 
@@ -287,7 +264,8 @@ def _edited(definition: FormDefinition, session: FormSession, locale: str) -> st
     mode, composition = session.mode, definition.composition
     if isinstance(mode, (AddItem, EditItem)) and composition is not None:
         if isinstance(mode, EditItem) and composition.edit == "item":
-            return item_heading(composition, mode.index, locale).removeprefix("### ")
+            shown = item_heading(composition, mode.index, locale)
+            return markdown.unwritten("block_heading", shown)
 
         return step_title(composition.steps[0], locale)
 
@@ -353,15 +331,16 @@ def group_screen_of(
         title=title,
         intro=intro,
         groups=tuple(blocks),
-        thumbnail=KeikoIcons.IMAGE_01,
+        thumbnail=component_picture("group"),
         edit_label=label("edit", locale),
         remove_label=label("remove_item", locale),
     )
     return Screen(
         components=(shown,),
-        buttons=(Button(label("back", locale), "picker_back"),),
+        buttons=button_row("group", "screen", {"back": Pressed("picker_back")}, locale),
         flavour="components_v2",
         layout_footer=footer,
+        component="group",
     )
 
 

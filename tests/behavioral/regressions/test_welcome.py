@@ -17,7 +17,8 @@ import pytest
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
-from app.constants import Commands, DBConfigs, Style
+from app.constants import Commands, DBConfigs
+from app.core.design import colour
 from app.commands.welcome import service as welcome_messages
 from app.core import images
 from app.core.utils import ml
@@ -547,7 +548,7 @@ async def test_the_preview_that_waits_for_a_picture_answers_on_a_warning_card(
     assert told[0].get("components_v2") and "content" not in told[0], told
     (frame,) = scenario.live_messages[-1].view.children
     assert isinstance(frame, discord.ui.Container)
-    assert frame.accent_colour == discord.Colour(int(Style.WARNING_COLOR, 16))
+    assert frame.accent_colour == discord.Colour(int(colour("warning"), 16))
     *body, divider, footer = frame.children
     error = "welcome_messages.ui.errors.preview_needs_image"
     assert [item.content for item in body] == [

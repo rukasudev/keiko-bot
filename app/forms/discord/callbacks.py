@@ -24,7 +24,7 @@ from app.constants import Commands as commands_constants
 from app.constants import DBConfigs, DiscordLimits
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
-from app.core import analytics, app_emojis, i18n, images, members, metrics
+from app.core import analytics, app_emojis, design, i18n, images, members, metrics
 from app.core.commands import GLOBAL
 from app.core.emoji import ServerEmoji
 from app.core.facts import facts, owner_of
@@ -1027,10 +1027,11 @@ class Runtime:
             follow_up.question or action.confirm or "",
             locale,
             follow_up.values,
-            _see_all_button(follow_up.see_all, locale),
+            follow_up.see_all,
             yes,
             later,
             unanswered,
+            component="follow_up",
         )
         state = self.sessions[asking.session.id]
         await draw_over(state.surface, self._answering(interaction), view)
@@ -1199,14 +1200,14 @@ class Runtime:
             values = await action.confirm_values(
                 state.opened.document or {}, locale, state.guild
             )
-        more = _see_all_button(see_all, locale)
         shown: dict[str, Any]
         if i18n.block(question, Response).card:
-            view = question_card(question, locale, values or {}, more, confirmed)
+            view = question_card(question, locale, values or {}, see_all, confirmed)
             shown = {"view": view}
         else:
             filled = facts(owner_of(question), **(values or {}))
             embed = response_embed(question, locale, image=True, facts=filled)
+            more = _see_all_button(see_all, locale, answered=False)
             view = ConfirmActionView(confirmed, locale, more=more)
             shown = {"embed": embed, "view": view}
 
@@ -1219,12 +1220,12 @@ class Runtime:
     async def _help(
         self, interaction: discord.Interaction, session: FormSession
     ) -> None:
-        from app.constants import KeikoIcons
+        from app.core.design import picture
 
         locale = session.origin.locale
         view = self.sessions[session.id].surface.view
         embed = response_embed(
-            "commands.responses.help", locale, thumbnail=KeikoIcons.IMAGE_02
+            "commands.responses.help", locale, thumbnail=picture("nerd")
         )
 
         for item in walk(view):
@@ -1376,38 +1377,46 @@ def _confirmed_asides(feature: FeatureModule, asks: Sequence[FollowUp]) -> list[
 
 
 def _see_all_button(
-    see_all: Callable[[Any], Awaitable[None]] | None, locale: str
+    see_all: Callable[[Any], Awaitable[None]] | None, locale: str, answered: bool
 ) -> tuple[discord.ui.Item[Any], ...]:
-    from app.ui.buttons import GenericButton
+    from app.ui.buttons import GenericButton, button_style
 
     if see_all is None:
         return ()
 
     label = text("buttons.see_all.label", locale)
-    return (GenericButton(label, see_all, discord.ButtonStyle.grey, emoji="🔎"),)
+    shown = design.look("question", "answered" if answered else "confirmed", "see_all")
+    style = button_style(shown.style)
+    return (GenericButton(label, see_all, style, emoji=shown.emoji or None),)
 
 
 def question_card(
     question: str,
     locale: str,
     values: Mapping[str, str | bool],
-    more: Sequence[discord.ui.Item[Any]],
+    see_all: Callable[[Any], Awaitable[None]] | None,
     on_confirm: Callable[[discord.Interaction], Awaitable[None]],
     on_cancel: Callable[[discord.Interaction], Awaitable[None]] | None = None,
     on_timeout: Callable[[], Awaitable[None]] | None = None,
+    component: str = "question",
 ) -> Any:
-    """The card of the Response block `question`, its text reading `values`, with its
-    yes, the `more` items and its later in one row below it."""
+    """The card of the Response block `question`, drawn as the design catalog's
+    `component` (a question unless told otherwise), its text reading `values`, with
+    its yes, Ver todos when `see_all` shows the whole list, and its later in one row
+    below it, in the look of the question's row for its answers."""
     from app.ui.confirm_action import ConfirmActionCard
 
     asking = i18n.block(question, Response)
     filled = facts(owner_of(question), **values)
-    card = response_card(question, locale, image=True, facts=filled)
+    card = response_card(
+        question, locale, image=True, facts=filled, component=component
+    )
     answers = (
         (asking.answers.now.get(locale), asking.answers.later.get(locale))
         if asking.answers is not None
         else None
     )
+    more = _see_all_button(see_all, locale, answered=answers is not None)
     return ConfirmActionCard(
         card,
         on_confirm,

@@ -11,8 +11,8 @@ from app import logger
 from app.bot import DiscordBot
 from app.commands.birthdays import service as birthdays_service
 from app.constants import Commands as commands_constants
-from app.constants import KeikoIcons
 from app.constants import LogTypes as logconstants
+from app.core import design
 from app.core.calendar import parse_date_parts
 from app.core.cogs import is_feature_on
 from app.core.dates import format_mm_dd_label, get_month_choices
@@ -22,7 +22,12 @@ from app.decorators import keiko_command
 from app.translator import locale_str
 from app.types.cogs import Cog
 from app.ui.confirm_action import ConfirmActionView
-from app.ui.embed import response_embed, response_error_card, response_error_embed
+from app.ui.embed import (
+    CardMessage,
+    response_embed,
+    response_error_card,
+    response_error_embed,
+)
 
 
 @app_commands.guild_only()
@@ -134,8 +139,7 @@ class Birthday(
 
         if not birthdays_service.members_register(config):
             _refused("reminders-birthdays-self-registration-off")
-            refusal = discord.ui.LayoutView()
-            refusal.add_item(
+            refusal = CardMessage(
                 response_error_card(
                     "reminders_birthday.ui.errors.self_registration_off",
                     interaction.locale,
@@ -168,7 +172,7 @@ class Birthday(
             facts=birthdays_service.command_facts(
                 date=format_mm_dd_label(date, interaction.locale)
             ),
-            thumbnail=KeikoIcons.IMAGE_03,
+            thumbnail=design.picture("cake"),
         )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
@@ -221,7 +225,7 @@ async def _ask_to_replace(
             facts=birthdays_service.command_facts(
                 date=format_mm_dd_label(date, interaction.locale)
             ),
-            thumbnail=KeikoIcons.IMAGE_03,
+            thumbnail=design.picture("cake"),
         )
         await confirm_interaction.response.edit_message(embed=response, view=None)
 

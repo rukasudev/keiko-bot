@@ -7,7 +7,7 @@ lets Keiko answer."""
 import re
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar
 
 import discord
@@ -39,11 +39,13 @@ from app.data import data
 from app.forms import item_values, items_of
 from app.forms.features.feature import CommitContext, CommitResult, GenericCogFeature
 from app.forms.form.form_state import Answer
+from app.ui.buttons import button_look, button_style
 from app.ui.embed import (
+    CardMessage,
     card_footer,
-    card_frame,
     card_header,
     chosen_picture,
+    component_frame,
     response_error_embed,
 )
 
@@ -418,7 +420,9 @@ class PickRolesButton(
         super().__init__(
             discord.ui.Button(
                 label=label[: DiscordLimits.BUTTON_LABEL] or None,
-                style=discord.ButtonStyle.secondary,
+                style=button_style(
+                    button_look("reaction_roles.ui.buttons.pick_roles").style
+                ),
                 custom_id=f"reactionpick:{menu_id}",
             )
         )
@@ -509,8 +513,9 @@ async def menu_view(menu: Menu, guild: Any) -> discord.ui.LayoutView:
     listed = listed_roles(menu, guild)
     locale = await server_language(str(guild.id))
     note = ml("reaction_roles.ui.texts.only_one", locale) if menu.only_one else ""
-    frame = card_frame()
     picture = await side_picture(menu, guild)
+    named = replace(component_frame("role_menu"), thumbnail=picture)
+    frame = named.container
     card_header(frame, menu.title, menu.text, picture, note)
     legend = kind.legend(menu, guild, listed, locale)
     if legend:
@@ -521,11 +526,7 @@ async def menu_view(menu: Menu, guild: Any) -> discord.ui.LayoutView:
     if menu.footer:
         card_footer(frame, menu.footer)
 
-    view = discord.ui.LayoutView(timeout=None)
-    view.add_item(frame)
-    for row in kind.rows(menu, locale):
-        view.add_item(row)
-    return view
+    return CardMessage(named, *kind.rows(menu, locale))
 
 
 async def post_menu(menu: Menu, guild: Any) -> None:

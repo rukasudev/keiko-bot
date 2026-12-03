@@ -11,6 +11,7 @@ import pytest
 from dateutil import parser
 from redis.exceptions import ConnectionError as RedisConnectionError
 
+from app.core.design import platform_colour
 from app.commands.twitch import service as notifications_twitch
 from app.commands.twitch.service import (
     LIVES,
@@ -18,7 +19,6 @@ from app.commands.twitch.service import (
     handle_send_streamer_notification,
     handle_send_streamer_offline_notification,
 )
-from app.constants import Commands
 from app.core import lives
 from app.core.lives import is_more_than_one_hour
 from app.core.utils import ml
@@ -339,7 +339,7 @@ class TestTwitchStreamEmbed:
         embed = create_stream_notification_embed("streamer", stream_info, user_info)
 
         # Assert
-        assert embed.color.value == Commands.TWITCH_COLOR
+        assert embed.color.value == int(platform_colour("twitch"), 16)
 
 
 @pytest.mark.behavioral

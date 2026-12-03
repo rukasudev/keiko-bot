@@ -3,7 +3,9 @@ from typing import Any, Dict, List, Optional, Sequence, Union
 import discord
 
 from app.constants import ViewConstants as view_constants
+from app.core import design
 from app.core.utils import ml
+from app.ui.buttons import button_style
 from app.ui.embed import PlatformLink
 
 Page = Union[str, discord.Embed]
@@ -33,6 +35,9 @@ class MessagePreviewView(discord.ui.View):
         self.embed = embed
         self.link = link
         self.next_message.label = ml("buttons.next_message.label", locale=locale)
+        shown = design.button("next_message")
+        self.next_message.emoji = shown.emoji or None
+        self.next_message.style = button_style(shown.style)
 
         self.remove_item(self.next_message)
         if link is not None:
@@ -71,7 +76,7 @@ class MessagePreviewView(discord.ui.View):
             ephemeral=True,
         )
 
-    @discord.ui.button(emoji="➡️", style=discord.ButtonStyle.secondary)
+    @discord.ui.button()
     async def next_message(
         self, interaction: discord.Interaction, _button: discord.ui.Button
     ):

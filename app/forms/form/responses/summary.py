@@ -10,13 +10,14 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
+import app.core.markdown as markdown
 from app.constants import Emojis
 from app.constants import ViewConstants as view_constants
 from app.core.conditions import EMPTY, Scope, When, count_of, evaluate
 from app.core.emoji import without_leading_emoji, worn_emojis
 from app.core.facts import filled
 from app.core.tokens import Token, resolved
-from app.forms.form.components import Button, ChoiceOption, PanelGroup, PanelPart, Style
+from app.forms.form.components import Button, ChoiceOption, PanelGroup, PanelPart
 from app.forms.form.copy import text
 from app.forms.form.form_state import Answer
 from app.forms.form.form_yaml import (
@@ -39,10 +40,10 @@ from app.forms.form.form_yaml import (
     picks_a_member,
     produced_keys,
 )
+from app.forms.form.looks import Pressed, button_row, one_button
 from app.forms.form.responses.styles import (
     empty_value,
     format_value,
-    quoted,
     token_text,
     worded,
 )
@@ -513,7 +514,7 @@ def typed_lines(
     lines = [
         _typed_value(labels[field], values.get(key), section, locale)
         if field == key
-        else f"> **{labels[field]}:** {values.get(field)}"
+        else markdown.labelled_value(labels[field], str(values.get(field)))
         for field in labels
         if field == key or (field and values.get(field) not in EMPTY)
     ]
@@ -521,7 +522,9 @@ def typed_lines(
         lines.append(_typed_value("", values.get(key), section, locale))
     if section.checked_uploads() and values.get(section.keys.image or ""):
         attached = text("texts.file_attached", locale)
-        lines.append(f"> **{text('texts.file_upload', locale)}:** {attached}")
+        lines.append(
+            markdown.labelled_value(text("texts.file_upload", locale), attached)
+        )
     return tuple(lines)
 
 
@@ -531,10 +534,10 @@ def _typed_value(label: str, value: Any, section: Section, locale: str) -> str:
         shown = empty_value(locale)
     else:
         shown = str(format_value(value, style, locale) if style else value).strip()
-    if shown.startswith("```"):
+    if markdown.opens("messages", shown):
         return shown
 
-    return quoted(f"**{label}:** {shown}" if label else shown)
+    return markdown.value(f"{markdown.label(f'{label}:')} {shown}" if label else shown)
 
 
 def _typed_together(steps: Sequence[Step]) -> dict[str, Section]:
@@ -580,7 +583,7 @@ def _held_line(section: Section, raw: Mapping[str, Any], locale: str) -> str | N
         shown = text("texts.file_attached", locale)
     else:
         shown = str(value)
-    return f"> **{section.label.get(locale)}:** {shown}"
+    return markdown.labelled_value(section.label.get(locale), shown)
 
 
 def texted_values(section: Section, values: Mapping[str, Any]) -> list[str]:
@@ -968,18 +971,9 @@ def labelled(title: str, value: str, separator: str = " ", mark: str = "") -> st
     `mark` after the bold title, `Title (optional): value`."""
     punctuation = "" if title.rstrip().endswith(("?", ":")) else ":"
     if mark:
-        return f"**{title}**{mark}{punctuation}{separator}{value}"
+        return f"{markdown.label(title)}{mark}{punctuation}{separator}{value}"
 
-    return f"**{title}{punctuation}**{separator}{value}"
-
-
-BLOCKS = ("- ", "1. ", "> ", "```")
-
-
-def spans_lines(value: str) -> bool:
-    """True for a value drawn on the lines under its label: a list, a quote, a code
-    block (a message text) or a text of several lines."""
-    return value.startswith(BLOCKS) or "\n" in value
+    return f"{markdown.label(f'{title}{punctuation}')}{separator}{value}"
 
 
 def valued(icon: str, title: str, value: str, mark: str = "") -> str:
@@ -989,16 +983,17 @@ def valued(icon: str, title: str, value: str, mark: str = "") -> str:
     when `icon` is empty; `mark` follows the bold title."""
     head = f"{icon} " if icon else ""
     if not value:
-        return f"{head}**{title}**{mark}"
+        return f"{head}{markdown.label(title)}{mark}"
 
-    if not spans_lines(value):
+    if not markdown.spans_lines(value):
         return f"{head}{labelled(title, value, mark=mark)}"
 
-    if value.startswith(("- ", "1. ")):
+    if markdown.lists(value):
         return f"{head}{labelled(title, value, chr(10), mark)}"
 
-    shown = value if value.startswith(("> ", "```")) else quoted(value)
-    return f"{head}**{title}**{mark}\n{shown}"
+    marked = markdown.opens("value", value) or markdown.opens("messages", value)
+    shown = value if marked else markdown.value(value)
+    return f"{head}{markdown.label(title)}{mark}\n{shown}"
 
 
 def row_picture(row: PanelRow) -> str:
@@ -1014,14 +1009,14 @@ def row_line(row: PanelRow, value: str, is_block: bool) -> str:
     it, and, in a group of plain lines, the same with no icon."""
     if row.group_plain:
         if row.quoted or (is_block and row.style == "quote"):
-            return f"**{row.title}**{row.mark}\n{value}"
+            return f"{markdown.label(row.title)}{row.mark}\n{value}"
 
         line = labelled(row.title, value, chr(10) if is_block else " ", row.mark)
-        return f"> {line}" if row.beneath and not is_block else line
+        return markdown.value_line(line) if row.beneath and not is_block else line
 
     icon = row.icon or Emojis.FRISBEE_EMOJI
     if row_picture(row):
-        return f"{icon} **{row.title}**{row.mark}"
+        return f"{icon} {markdown.label(row.title)}{row.mark}"
 
     return valued(icon, row.title, value, row.mark)
 
@@ -1039,9 +1034,9 @@ def item_lines(item: Mapping[str, Any], locale: str) -> list[str]:
             format_value(entry.get("value"), entry.get("style"), locale)
             or empty_value(locale)
         ).strip()
-        if entry.get("quoted") and not spans_lines(value):
-            value = quoted(value)
-        labelled = "_raw_value" in entry and not spans_lines(value)
+        if entry.get("quoted") and not markdown.spans_lines(value):
+            value = markdown.value(value)
+        labelled = "_raw_value" in entry and not markdown.spans_lines(value)
         shown = without_leading_emoji(value) if labelled else value
         lines.append(valued("", entry.get("title") or "", shown))
     return lines
@@ -1062,28 +1057,18 @@ def _list_title(row: PanelRow, value: str = "") -> str:
     return valued(icon, row.title, value, row.mark)
 
 
-def _list_button(
-    key: str,
-    action: str,
-    emoji: str | None,
-    locale: str,
-    disabled: bool = False,
-    style: Style = "secondary",
-) -> Button:
-    return Button(
-        text(f"buttons.{key}.label", locale),
-        action,
-        style,
-        emoji,
-        disabled,
-        text(f"buttons.{key}.description", locale),
-    )
+def list_adding(composition: ListStep, count: int, action: str, locale: str) -> Pressed:
+    """A list's Add as pressed, off once the list holds its most items."""
+    full = count >= composition.items.max
+    described = text("buttons.add.description", locale)
+    return Pressed(action, disabled=full, description=described)
 
 
 def list_adder(composition: ListStep, count: int, action: str, locale: str) -> Button:
     """Add beside a list's title, off once the list holds its most items."""
-    full = count >= composition.items.max
-    return _list_button("add", action, Emojis.ADD_EMOJI, locale, full)
+    pressed = {"add": list_adding(composition, count, action, locale)}
+    [adder] = button_row("list", "title", pressed, locale)
+    return adder
 
 
 def list_bullets(
@@ -1091,7 +1076,7 @@ def list_bullets(
 ) -> tuple[str, ...]:
     """The items of a list as bullets of their names."""
     return tuple(
-        f"- {item_name(composition, item, index, locale, styled=True)}"
+        markdown.list_item(item_name(composition, item, index, locale, styled=True))
         for index, item in enumerate(items)
     )
 
@@ -1101,8 +1086,9 @@ def list_remover(composition: ListStep, count: int, locale: str) -> tuple[Button
     if count <= kept_items(composition):
         return ()
 
-    action = f"remove:{composition.key}"
-    return (_list_button("remove", action, "🗑️", locale, style="danger"),)
+    described = text("buttons.remove.description", locale)
+    pressed = {"remove": Pressed(f"remove:{composition.key}", description=described)}
+    return button_row("list", "under", pressed, locale)
 
 
 def list_count(composition: ListStep, count: int, locale: str) -> str:
@@ -1125,15 +1111,7 @@ def list_head(
     add = list_adder(composition, count, f"add:{row.key}", locale)
     counted = list_count(composition, count, locale)
     line = _list_title(row, counted) if titled else counted or str(count)
-    return PanelPart(
-        row.key,
-        (line,),
-        add.label,
-        add.action,
-        add.emoji or "",
-        disabled=add.disabled,
-        description=add.description,
-    )
+    return PanelPart(row.key, (line,), add)
 
 
 def _list_line(row: PanelRow, composition: ListStep, locale: str) -> str:
@@ -1156,14 +1134,18 @@ def _list_part(row: PanelRow, composition: ListStep, locale: str) -> PanelPart:
 
 def _field_list(row: PanelRow, value: str, locale: str) -> PanelPart:
     body = tuple(line for line in value.split("\n") if line)
-    emoji = _edit_emoji(row.edit_label, locale)
-    return PanelPart(
-        row.target or row.key, (_list_title(row),), row.edit_label, "", emoji, body
-    )
+    target = row.target or row.key
+    beside = _labelled_edit(target, row.edit_label, locale)
+    return PanelPart(target, (_list_title(row),), beside, body)
 
 
-def _edit_emoji(label: str | None, locale: str) -> str:
-    return Emojis.ADD_EMOJI if label == text("buttons.add.label", locale) else "✏️"
+def _labelled_edit(target: str, label: str | None, locale: str) -> Button | None:
+    if label is None:
+        return None
+
+    adds = label == text("buttons.add.label", locale)
+    pressed = Pressed(f"edit:{target}", label)
+    return one_button("panel", "block", "add" if adds else "edit", pressed)
 
 
 def _previews_items(composition: ListStep) -> bool:
@@ -1175,7 +1157,9 @@ def _previews_items(composition: ListStep) -> bool:
 def item_heading(composition: ListStep, index: int, locale: str) -> str:
     """The heading of one item's block: the name of one item, its first step's
     title, and the item's number."""
-    return f"### {step_title(composition.steps[0], locale)} #{index + 1}"
+    return markdown.block_heading(
+        f"{step_title(composition.steps[0], locale)} #{index + 1}"
+    )
 
 
 def item_actions(
@@ -1183,14 +1167,12 @@ def item_actions(
 ) -> tuple[Button, ...]:
     """The buttons beside one item: Edit, Preview when its card previews, and the red
     Remove when `removed`."""
-    actions = [Button(text("buttons.edit.label", locale), f"edit:{target}", emoji="✏️")]
+    pressed = {"edit": Pressed(f"edit:{target}")}
     if _previews_items(composition):
-        preview = text("buttons.preview.label", locale)
-        actions.append(Button(preview, f"aside:preview:{target}", emoji="👁️"))
+        pressed["preview"] = Pressed(f"aside:preview:{target}")
     if removed:
-        remove = text("buttons.remove.label", locale)
-        actions.append(Button(remove, f"remove_this:{target}", "danger", "🗑️"))
-    return tuple(actions)
+        pressed["remove"] = Pressed(f"remove_this:{target}")
+    return button_row("list", "item", pressed, locale)
 
 
 def item_groups(
@@ -1263,7 +1245,7 @@ def list_subtitle(composition: ListStep, title: str, count: int, locale: str) ->
     counter = composition.counter
     values = {"count": count, "max": composition.items.max}
     held = filled(counter.get(locale), values) if counter is not None else str(count)
-    return f"**{counted(named.get(locale) if named else title, held)}**"
+    return markdown.label(counted(named.get(locale) if named else title, held))
 
 
 def counted(title: str, count: str) -> str:
@@ -1294,7 +1276,7 @@ def _composition_lines(values: Sequence[Mapping[str, Any]], locale: str) -> list
     lines = []
 
     for index, item in enumerate(values[:limit], start=1):
-        lines.append(f"**#{index}**")
+        lines.append(markdown.label(f"#{index}"))
         lines += item_lines(item, locale)
     if len(values) > limit:
         more = filled(text("texts.and_more", locale), {"count": len(values) - limit})
@@ -1333,7 +1315,7 @@ def row_value(row: PanelRow, locale: str) -> tuple[str, bool]:
         return formatted.lstrip("\n"), True
 
     if row.quoted:
-        return quoted(formatted), False
+        return markdown.value(formatted), False
 
     return without_leading_emoji(formatted), False
 
@@ -1383,8 +1365,8 @@ def _add_part(
         media = found.media or picture
         parts[target] = replace(found, lines=(*found.lines, line), media=media)
         return
-    emoji = _edit_emoji(row.edit_label, locale)
-    parts[target] = PanelPart(target, (line,), row.edit_label, "", emoji, media=picture)
+    beside = _labelled_edit(target, row.edit_label, locale)
+    parts[target] = PanelPart(target, (line,), beside, media=picture)
 
 
 def _holds_values(row: PanelRow) -> bool:
@@ -1408,7 +1390,7 @@ def _heading(title: str | None, drawn: Drawn, panel_title: str) -> str:
     led = first.composition is not None and _same_text(title or "", first.title)
     several = len(drawn) > 1 or any(is_block for _, _, is_block in drawn)
     if several and not led and title and not _same_text(title, panel_title):
-        return f"### {title}"
+        return markdown.block_heading(title)
     return ""
 
 
@@ -1469,19 +1451,13 @@ def _one_edit(
     if not members[0].group_declared or members[0].group_screen or len(parts) != 1:
         return False
     part = next(iter(parts.values()))
-    plain = not part.label and not part.action and "/" not in part.target
+    plain = part.beside is None and "/" not in part.target
     return plain and all(line == heading for line in lines)
 
 
 def _opening_its_group(part: PanelPart, screen: str) -> PanelPart:
-    adder = Button(
-        part.label or "",
-        part.action,
-        emoji=part.emoji or None,
-        disabled=part.disabled,
-        description=part.description,
-    )
-    actions = (adder, *part.actions) if part.action else part.actions
+    own = () if part.beside is None or part.edits else (part.beside,)
+    actions = (*own, *part.actions)
     return PanelPart(
         screen, part.lines, body=part.body, actions=actions, media=part.media
     )
@@ -1502,7 +1478,7 @@ def _bucket(
         key = None
     heading = _heading(title, drawn, panel_title)
     lines, parts, media = _laid_out(drawn, title, heading, locale)
-    lists = any(part.target in keys and part.action for part in parts.values())
+    lists = any(part.target in keys and not part.edits for part in parts.values())
 
     if not lists and _one_edit(members, lines, heading, parts):
         part = next(iter(parts.values()))
@@ -1587,9 +1563,7 @@ def _opened_by(definition: FormDefinition, row: PanelRow) -> set[str]:
 
 def _buttons(groups: Sequence[PanelGroup]) -> set[str]:
     found = {group.key for group in groups if group.key}
-    found |= {
-        part.target for group in groups for part in group.parts if not part.action
-    }
+    found |= {part.target for group in groups for part in group.parts if part.edits}
     found |= {
         button.action.split(":", 1)[1]
         for group in groups

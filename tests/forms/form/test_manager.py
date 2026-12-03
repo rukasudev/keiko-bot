@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.constants import Emojis
+from app.core import design, markdown
 from app.core.commands import GLOBAL
 from app.core.emoji import without_leading_emoji
 from app.core.facts import facts
@@ -38,7 +38,7 @@ from app.forms.form.manager import (
     SearchRequested,
 )
 from app.forms.form.responses.responses import to_document
-from app.forms.form.responses.styles import empty_value, format_value, quoted
+from app.forms.form.responses.styles import empty_value, format_value
 from app.forms.form.responses.summary import (
     PanelRow,
     panel_groups,
@@ -162,13 +162,14 @@ def test_an_empty_list_of_a_declared_group_offers_add_instead_of_edit():
         "edit:card/allowed_links",
         "add:custom_links",
     ], "the button names the list it adds to, so its id never repeats another"
-    assert [part.label for part in parts] == [
+    assert [part.beside.label for part in parts if part.beside] == [
         "Free a website",
         ml("buttons.add.label", locale="pt-br"),
     ]
-    assert parts[1].emoji == Emojis.ADD_EMOJI and not parts[1].actions, (
-        "the add emoji, and nothing to remove yet"
-    )
+    assert parts[1].beside is not None
+    assert (
+        parts[1].beside.emoji == design.button("add").emoji and not parts[1].actions
+    ), "the add emoji, and nothing to remove yet"
 
 
 def _block_links_list():
@@ -292,7 +293,7 @@ def test_a_saved_list_of_messages_reads_in_the_style_the_form_declares():
     )
     drawn = _panel_text(screen(panel).components[0])
 
-    assert quoted(MESSAGE) in drawn, drawn
+    assert markdown.value(MESSAGE) in drawn, drawn
     assert f"- {MESSAGE}" not in drawn, drawn
 
 
@@ -914,7 +915,7 @@ def test_a_heading_screen_draws_the_first_items_of_its_list_with_their_edit():
     more = fill(ml("texts.and_more", "pt-br"), count=1)
     assert any(group.lines == (more,) for group in groups)
     assert any(
-        part.action == "add:custom_links" for group in groups for part in group.parts
+        part.button == "add:custom_links" for group in groups for part in group.parts
     )
 
 
@@ -1058,8 +1059,8 @@ def test_a_part_edit_picker_opens_on_the_saved_value():
     """Broke as: the welcome panel's Editar beside the channel opened a channel
     select on its placeholder, "Selecione um canal...", although #welcome was
     saved, while the card draws its select on the saved channel. Shared behaviour:
-    the picker a part edit opens (`_channel_picker` of `configuration_card.py`, and
-    the member and value pickers beside it). Consumer that exposed it:
+    the picker a part edit opens (`_channel_picker` of `configuration_card.py`).
+    Consumer that exposed it:
     welcome_messages (step 52 round 3 critic, N11). Guaranteed: a select a part
     edit opens shows the saved value as its current choice."""
     from tests.forms.form.card_fixtures import WELCOME_LIKE_DOC
@@ -1866,10 +1867,10 @@ def test_an_add_button_on_the_review_never_wears_the_edit_pencil(popular):
         part
         for group in panel_groups(rows, "🚦 Bloquear Links", "pt-br")
         for part in group.parts
-        if part.label == ml("buttons.add.label", "pt-br")
+        if part.beside and part.beside.label == ml("buttons.add.label", "pt-br")
     ]
 
     assert len(parts) == 2, [part.lines for part in parts]
-    assert {part.emoji for part in parts} == {Emojis.ADD_EMOJI}, [
-        (part.lines, part.emoji) for part in parts
-    ]
+    assert {part.beside.emoji for part in parts if part.beside} == {
+        design.button("add").emoji
+    }, [(part.lines, part.beside) for part in parts]

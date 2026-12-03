@@ -9,8 +9,9 @@ from io import BytesIO
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 
-from app.constants import FormConstants, Style
+from app.constants import FormConstants
 from app.constants import ViewConstants as view_constants
+from app.core import design
 
 
 def strip_name(number: int, count: int) -> str:
@@ -31,8 +32,8 @@ def strip_png(number: int, count: int) -> bytes:
     radius, middle = 19, height / 2
     span = width - 2 * (radius + 5)
     centres = [radius + 5 + span * index / max(count - 1, 1) for index in range(count)]
-    blue = ImageColor.getrgb(f"#{Style.BACKGROUND_COLOR}")
-    muted = ImageColor.getrgb(f"#{Style.MUTED_COLOR}")
+    blue = ImageColor.getrgb(f"#{design.colour('brand')}")
+    muted = ImageColor.getrgb(f"#{design.colour('muted')}")
 
     for index, (left, right) in enumerate(zip(centres, centres[1:])):
         line = (left + radius + 9, middle - 1.5, right - radius - 9, middle + 1.5)

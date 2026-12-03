@@ -22,8 +22,8 @@ from app.commands.birthdays.service import (
     remove_birthday,
     save_birthday_config,
 )
-from app.constants import Style
 from app.core import trace as trace_service
+from app.core.design import colour
 from app.core.servers import set_feature_enabled
 from app.core.utils import ml
 from app.data import data, wait
@@ -973,7 +973,7 @@ async def test_the_closed_self_sign_up_refusal_is_a_card(birthday_command_on):
     assert "embed" not in answered
     (card,) = answered["view"].children
     assert isinstance(card, discord.ui.Container)
-    assert card.accent_colour == discord.Colour(int(Style.RED_COLOR, 16))
+    assert card.accent_colour == discord.Colour(int(colour("danger"), 16))
     *_body, divider, footer = card.children
     title = ml("reminders_birthday.ui.errors.self_registration_off.title", "pt-br")
     assert card_texts(answered["view"])[0].startswith(f"### 🚨 {title}")

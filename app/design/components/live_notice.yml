@@ -1,0 +1,81 @@
+name: Live notice
+summary: 'What Kick, Twitch and YouTube lives post in the server channel, outside the forms: one of the notice''s messages above an embed of the account, the live''s title linking to it, the account''s picture, the stream''s picture, its fields, the platform''s colour, the status footer and the link button to watch.'
+use_for: Every live a followed account starts; the video notice of YouTube Vídeos.
+engine: A live that starts on a followed account (app/core/lives.py), posted in the notice's channel.
+drawn_by:
+- app/ui/embed.py:announcement_embed
+- app/ui/embed.py:platform_logo
+- app/ui/embed.py:PlatformLink
+- app/core/lives.py:with_status
+- app/core/lives.py:stream_status
+- app/core/lives.py:show_status
+- app/core/lives.py:one_message
+accent: null
+copy_keys:
+- commands.live_notice
+anatomy:
+- id: message
+  kind: text
+  role: body
+  says: One of the notice's messages, picked at random, its variables filled, the mention before it.
+- id: account
+  kind: text
+  role: label
+  says: The account above the title, the platform's real logo beside it.
+- id: title
+  kind: text
+  role: title
+  says: The live's title, linking to it.
+- id: thumbnail
+  kind: picture
+  says: The account's picture.
+- id: image
+  kind: picture
+  says: The stream's picture.
+- id: fields
+  kind: text
+  role: label
+  says: The fields of `ui.announcement.fields` (Twitch's Categoria).
+- id: footer
+  kind: text
+  role: secondary
+  copy_keys:
+  - commands.live_notice
+  says: '"🟢 Ao vivo" while live, "🔴 Live encerrada | ⌛️ Duração: 2h" once over, alone, with no "• ".'
+- id: watch
+  kind: buttons
+  says: A link button, "Assistir na Twitch", with the platform's application emoji.
+# open: a row of the live notice -> its buttons, in order
+rows: {}
+# open: variant names -> how a screen comes to draw it
+variants:
+  live:
+    says: 'While live: "🟢 Ao vivo" and the Watch button. Its story is the panel''s 👁️ Pré-visualizar, which only the admin sees; the notice itself is posted in the server''s channel.'
+    facts:
+    - global.facts.live_status
+  ended:
+    says: 'Once over: "🔴 Live encerrada | ⌛️ Duração: 2h", the Watch button gone; it comes back if the live restarts within the hour.'
+    facts:
+    - global.facts.live_status
+    - global.facts.duration
+  video:
+    says: The video notice has no footer. Its story is the panel's 👁️ Pré-visualizar, which only the admin sees.
+rules:
+- says: 'Status footer: "🟢 Ao vivo" while live, "🔴 Live encerrada | ⌛️ Duração: 2h" once over, alone, with no "• " (the one exception to the footer rule); the video notice has no footer.'
+  pinned_by:
+  - tests/test_notifications_kick.py::test_the_end_of_a_live_marks_every_notice_ended_with_how_long_it_ran
+- says: The account is named above the title beside its platform's logo, over a Watch button.
+  pinned_by:
+  - tests/test_notifications_kick.py::test_a_live_notice_names_its_streamer_beside_kicks_logo_over_a_watch_button
+- says: The Watch button wears the platform's application emoji once it is uploaded.
+  pinned_by:
+  - tests/test_notifications_kick.py::test_the_watch_button_wears_the_kick_emoji_once_keiko_is_given_it
+- says: The Watch button leaves when the live ends and comes back if the live restarts within the hour.
+  pinned_by:
+  - tests/test_notifications_twitch.py::test_a_live_that_ends_takes_its_watch_button_off_the_notice
+- says: Who a notice pings is the card's 📣 Mencionar, never the text.
+dont:
+- Never write "• " before the status footer.
+in_code: The message picked (one_message, `mention.before`), the status and the duration come from app/core/lives.py (with_status, stream_status, show_status); the footer from commands.live_notice and its overrides on global.facts.live_status and duration; the logo is platform_logo, app/assets/platforms/<platform>.png sent as a file; PlatformLink (button, view, logo, post) draws the Watch button; the embed's colour is the platform's, read from the `platforms` colours of tokens.yml; the Watch button is labelled by each command's `ui.buttons.watch`. The page sets the text roles.
+questions:
+- 'Not decided: YouTube Vídeos'' notice keeps the video link in its message for now; the owner is not sure it is needed (round 4, A7).'

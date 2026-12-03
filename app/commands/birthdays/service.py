@@ -10,10 +10,9 @@ import discord
 
 from app import logger
 from app.constants import Commands as commands_constants
-from app.constants import KeikoIcons
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
-from app.core import members
+from app.core import design, markdown, members
 from app.core.cache import remove_cog_cache_by_guild
 from app.core.calendar import is_valid_mm_dd, parse_mm_dd
 from app.core.cogs import is_feature_on
@@ -52,7 +51,6 @@ from app.forms.features.feature import (
 )
 from app.forms.form.form_yaml import CardStep, Section
 from app.forms.form.manager import FoundItem, PanelExtras, PanelPage
-from app.forms.form.responses.styles import quoted
 from app.forms.form.responses.summary import PanelRow, option_label
 from app.integrations.reminders import schedule as reminders_service
 from app.ui.embed import announcement_embed
@@ -771,10 +769,11 @@ async def birthday_found_members(guild_id: str, locale: str) -> dict[str, FoundI
     found: dict[str, FoundItem] = {}
     for item in await find_birthdays_by_guild(guild_id):
         source, title, content = message_source(item, config, locale)
-        lines = (f"**{name}**", f"-# {_whose(source, locale)}")
-        quoted_lines = (quoted(f"**{title}**"), quoted(content))
+        lines = (markdown.label(name), markdown.secondary(_whose(source, locale)))
+        quoted_lines = (markdown.value(markdown.label(title)), markdown.value(content))
         mode = (item.get("image") or {}).get("mode")
-        image = f"**{picture}:** {ml(f'texts.badges.{_badge(mode)}', locale)}"
+        badge = ml(f"texts.badges.{_badge(mode)}", locale)
+        image = f"{markdown.label(f'{picture}:')} {badge}"
         found[str(item.get("user_id"))] = FoundItem(
             ("\n".join((*lines, *quoted_lines, image)),)
         )
@@ -875,7 +874,7 @@ def resolve_image(item: Mapping[str, Any]) -> str:
     image = item.get("image") or {}
     if image.get("mode") == "custom" and image.get("url"):
         return str(image["url"])
-    return KeikoIcons.IMAGE_03
+    return design.picture("cake")
 
 
 def build_celebration_embed(

@@ -28,7 +28,8 @@ import discord
 import pytest
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.constants import Commands, Style
+from app.constants import Commands
+from app.core.design import colour
 from app.core.utils import format_discord_timestamp, ml
 from tests.behavioral.flows.report import (
     ANSWER,
@@ -73,9 +74,9 @@ STATUS_TEXTS = {
     "details": "report.ui.responses.status.overrides.1.description",
 }
 STATUS_COLOURS = {
-    "review": int(Style.BACKGROUND_COLOR, 16),
+    "review": int(colour("brand"), 16),
     "resolved": discord.Color.green().value,
-    "details": int(Style.WARNING_COLOR, 16),
+    "details": int(colour("warning"), 16),
 }
 
 

@@ -22,6 +22,7 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
         flavour="components_v2",
         layout_footer=footer_of(step, context.locale),
         media=str(media) if media else "",
+        component="intro",
     )
 
 

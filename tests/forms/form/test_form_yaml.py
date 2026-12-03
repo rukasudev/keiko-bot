@@ -11,6 +11,7 @@ from app.constants import DiscordLimits
 from app.core import commands as command_registry
 from app.core.commands import RefusedFile, copy_files, form_files
 from app.core.conditions import Scope
+from app.core.design import tokens
 from app.forms.form.actions.action import Context
 from app.forms.form.actions.configuration_card import SECTION_KINDS
 from app.forms.form.components import FileInput
@@ -452,8 +453,8 @@ def test_a_selects_section_owns_the_key_of_every_select_it_holds():
 
 
 def test_the_card_estimate_counts_the_controls_each_section_draws_on_it():
-    """N4: each select drawn on the card takes its row and its place, a yes or
-    no takes a row of two buttons, and a typed field keeps its row of buttons.
+    """N4: each select drawn on the card takes its row and its place, and a typed
+    field keeps its row of buttons.
     Step 52 round 9: a group counts on the card as what it draws there, its lines
     and its button, and the sections it holds on its own screen, so a select fewer
     in a group is a row and a place fewer on that screen only (Cargos por Reação's
@@ -828,14 +829,13 @@ def test_a_card_header_names_a_picture_of_keiko_that_exists():
     no thumbnail, in silence (`KeikoIcons.BY_NAME.get(name, "")`). The picture now
     sits beside the frame of every setup screen, read from the intro's `thumbnail`
     (step 52 removed the card header), so an unknown name is refused at compile."""
-    from app.constants import KeikoIcons
 
     pictured = {**INTRO, "thumbnail": "IMAGE_01"}
     with pytest.raises(CompileError, match="'default', 'nerd' or 'cake'"):
         compile_form("fixture", {"steps": [pictured, _card(title=_text("C")), REVIEW]})
     for form in FORMS:
         intro = compile_form(form, DiskSource().load(form)).steps[0]
-        assert intro.thumbnail in KeikoIcons.BY_NAME, form
+        assert intro.thumbnail in dict(tokens().pictures), form
 
 
 def test_the_vocabulary_is_read_as_strictly_as_a_form_yml(tmp_path):

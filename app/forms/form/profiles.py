@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
+import app.core.markdown as markdown
 from app.forms.form.components import PanelGroup, PanelPart
 from app.forms.form.copy import text
 from app.forms.form.form_yaml import About, CardStep, FormDefinition, TextStep
@@ -85,7 +86,7 @@ def _linked(link: str) -> str:
 
 
 def _subtext(line: str) -> tuple[str, ...]:
-    return (f"-# {line}",) if line else ()
+    return (markdown.secondary(line),) if line else ()
 
 
 def _answer(

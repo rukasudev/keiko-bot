@@ -58,3 +58,18 @@ def option_blocks(message):
         for item in walk_items(message.view)
         if isinstance(item, discord.ui.Button) and block_name(item)
     }
+
+
+def button_beside(message, wanted):
+    """The button beside the row of `message` whose text holds `wanted`."""
+    return next(
+        item.accessory
+        for item in walk_items(message.view)
+        if isinstance(item, discord.ui.Section)
+        and isinstance(item.accessory, discord.ui.Button)
+        and wanted in "\n".join(
+            child.content
+            for child in item.children
+            if isinstance(child, discord.ui.TextDisplay)
+        )
+    )

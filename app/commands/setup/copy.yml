@@ -299,6 +299,7 @@ ui:
       label:
         en-us: Set up
         pt-br: Configurar
+      style: primary
     open:
       label:
         en-us: Open
@@ -311,7 +312,10 @@ ui:
       label:
         en-us: Permissions
         pt-br: Permissões
+      emoji: 🩺
     dashboard:
       label:
         en-us: Setup
         pt-br: Configurar
+      style: primary
+      emoji: 🔧

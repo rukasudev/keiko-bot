@@ -34,6 +34,7 @@ from tests.behavioral.harness import locators
 from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server, seed_cog
 from tests.helpers.activation import activation_cards, card_lines, setup_row_text
+from tests.helpers.components import button_beside
 from tests.mocks.discord import create_guild, create_member
 
 pytestmark = pytest.mark.behavioral
@@ -91,13 +92,6 @@ def _labels(message):
         for item in locators.clickable_items(message)
         if isinstance(item, discord.ui.Button)
     ]
-
-
-def _beside(message, wanted):
-    """The button beside the row whose text holds `wanted`."""
-    return next(
-        section.accessory for section in _sections(message) if wanted in _text(section)
-    )
 
 
 def _beside_section(message, wanted):
@@ -158,7 +152,7 @@ async def test_the_first_page_opens_a_category_turns_its_pages_and_comes_back(
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = scenario.current_message
 
-    await scenario.click(_beside(message, _category("moderations")))
+    await scenario.click(button_beside(message, _category("moderations")))
 
     assert scenario.current_message is message, "the same message"
     assert any(_page_note(1, 2) in text for text in _texts(message))
@@ -225,7 +219,7 @@ async def test_a_category_with_one_page_offers_only_voltar(scenario_factory, dep
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = scenario.current_message
 
-    await scenario.click(_beside(message, _category("integrations")))
+    await scenario.click(button_beside(message, _category("integrations")))
 
     assert not any(_page_note(1, 1) in text for text in _texts(message)), (
         "one page, no count"
@@ -248,7 +242,7 @@ async def test_every_configurar_screen_speaks_the_server_language(
     message = scenario.current_message
 
     assert ml(f"{BASE}.ui.cards.dashboard.title", LOCALE) in _texts(message)[0]
-    await scenario.click(_beside(message, _category("moderations")))
+    await scenario.click(button_beside(message, _category("moderations")))
     assert _category_title("moderations") in _texts(message)[0]
     await scenario.click(_button(message, BACK))
     await _open_settings(scenario)
@@ -272,7 +266,7 @@ async def test_a_member_is_told_in_the_server_language_that_configurar_needs_an_
 async def _open_settings(scenario):
     message = scenario.current_message
     await scenario.click(
-        _beside(message, ml(f"{BASE}.ui.cards.dashboard.rows.settings.title", LOCALE))
+        button_beside(message, ml(f"{BASE}.ui.cards.dashboard.rows.settings.title", LOCALE))
     )
     return message
 
@@ -472,7 +466,7 @@ async def test_a_category_row_is_its_name_and_what_it_does_without_a_health_line
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = scenario.current_message
 
-    await scenario.click(_beside(message, _category("moderations")))
+    await scenario.click(button_beside(message, _category("moderations")))
 
     row = _text(_beside_section(message, _feature_name("block_links")))
     assert row == setup_row_text("block_links", LOCALE, "configured")
@@ -487,10 +481,10 @@ async def test_a_paused_feature_offers_no_despausar_on_its_category_page(
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = scenario.current_message
 
-    await scenario.click(_beside(message, _category("moderations")))
+    await scenario.click(button_beside(message, _category("moderations")))
 
     assert ml("buttons.unpause.label", LOCALE) not in _labels(message)
-    assert _beside(message, _feature_name("block_links")).label == MANAGE
+    assert button_beside(message, _feature_name("block_links")).label == MANAGE
 
 
 async def _set_up_default_roles(scenario):
@@ -520,9 +514,9 @@ async def test_a_setup_from_configurar_ends_on_its_category_marked_just_turned_o
     first page; the admin lands back on the category page that holds the
     feature, whose row says it was just turned on, for that render only."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
-    await scenario.click(_beside(scenario.current_message, _category("moderations")))
+    await scenario.click(button_beside(scenario.current_message, _category("moderations")))
     await scenario.click(
-        _beside(scenario.current_message, _feature_name("default_roles"))
+        button_beside(scenario.current_message, _feature_name("default_roles"))
     )
 
     message = await _set_up_default_roles(scenario)
@@ -531,7 +525,7 @@ async def test_a_setup_from_configurar_ends_on_its_category_marked_just_turned_o
     texts = _texts(message)
     assert _category_title("moderations") in texts[0], "the category page"
     assert _state_line(message, "default_roles") == _state_of("activated")
-    assert _beside(message, _feature_name("default_roles")).label == MANAGE
+    assert button_beside(message, _feature_name("default_roles")).label == MANAGE
     assert not any(ACTIVATION_LINE in text or text.startswith("💡") for text in texts)
     assert not [
         event
@@ -541,7 +535,7 @@ async def test_a_setup_from_configurar_ends_on_its_category_marked_just_turned_o
     assert await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, "default_roles")
 
     await scenario.click(_button(message, BACK), on=message)
-    await scenario.click(_beside(message, _category("moderations")), on=message)
+    await scenario.click(button_beside(message, _category("moderations")), on=message)
 
     assert _state_line(message, "default_roles") == _state_of("configured"), "not stored"
 
@@ -574,9 +568,9 @@ async def test_configurar_tells_a_feature_turned_on_changed_and_off_where_it_hap
     description, with no message; turned off from that panel, its message becomes the
     category page saying so once, and the deactivation card goes to the chat."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
-    await scenario.click(_beside(scenario.current_message, _category("moderations")))
+    await scenario.click(button_beside(scenario.current_message, _category("moderations")))
     await scenario.click(
-        _beside(scenario.current_message, _feature_name("default_roles"))
+        button_beside(scenario.current_message, _feature_name("default_roles"))
     )
 
     page = await _set_up_default_roles(scenario)
@@ -588,12 +582,12 @@ async def test_configurar_tells_a_feature_turned_on_changed_and_off_where_it_hap
     assert activation["message"] == scenario.alias(told)
 
     await scenario.click(_button(page, BACK), on=page)
-    await scenario.click(_beside(page, _category("moderations")), on=page)
+    await scenario.click(button_beside(page, _category("moderations")), on=page)
 
     assert _category_description("none") in _texts(page), "said once"
     assert _category_description("enabled") not in _texts(page)
 
-    await scenario.click(_beside(page, _feature_name("default_roles")), on=page)
+    await scenario.click(button_beside(page, _feature_name("default_roles")), on=page)
     await scenario.click("section:default_roles_config/default_roles")
     before = len(scenario.live_messages)
     await scenario.select_option("Moderator", target="default_roles")
@@ -647,9 +641,9 @@ async def test_the_last_setup_left_ends_on_its_category_then_the_first_page_cong
         if spec.key != "default_roles":
             _configure(deps, spec.key)
     scenario = await _configurar(_admin_scenario(scenario_factory))
-    await scenario.click(_beside(scenario.current_message, _category("moderations")))
+    await scenario.click(button_beside(scenario.current_message, _category("moderations")))
     await scenario.click(
-        _beside(scenario.current_message, _feature_name("default_roles"))
+        button_beside(scenario.current_message, _feature_name("default_roles"))
     )
 
     message = await _set_up_default_roles(scenario)
@@ -706,10 +700,10 @@ async def test_the_activation_offers_its_panel_only_to_a_setup_from_its_own_comm
     already opens the panel; a setup from its own slash command keeps the button."""
     configured = await _configurar(_admin_scenario(scenario_factory))
     await configured.click(
-        _beside(configured.current_message, _category("moderations"))
+        button_beside(configured.current_message, _category("moderations"))
     )
     await configured.click(
-        _beside(configured.current_message, _feature_name("default_roles"))
+        button_beside(configured.current_message, _feature_name("default_roles"))
     )
     await _set_up_default_roles(configured)
     [told] = _feedback_cards(configured, "enabled")
@@ -733,7 +727,7 @@ async def test_voltar_on_a_setups_first_screen_returns_to_the_page_it_came_from(
     not Cancelar, on its first screen, and Voltar draws the category page the
     admin came from again, on its page, in the same message."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
-    await scenario.click(_beside(scenario.current_message, _category("moderations")))
+    await scenario.click(button_beside(scenario.current_message, _category("moderations")))
     await scenario.click(
         _button(scenario.current_message, ml("buttons.next_page.label", LOCALE))
     )
@@ -759,8 +753,8 @@ async def _managed_from_configurar(scenario_factory, deps):
     seed_document(deps, "default_roles", roles.ENABLED)
     scenario = await _configurar(_admin_scenario(scenario_factory))
     page = scenario.current_message
-    await scenario.click(_beside(page, _category("moderations")), on=page)
-    await scenario.click(_beside(page, _feature_name("default_roles")), on=page)
+    await scenario.click(button_beside(page, _category("moderations")), on=page)
+    await scenario.click(button_beside(page, _feature_name("default_roles")), on=page)
     return scenario, page
 
 
@@ -782,7 +776,7 @@ async def test_gerenciar_draws_the_panel_over_the_page_and_voltar_draws_the_page
     await scenario.click(_button(page, BACK), on=page)
 
     assert _category_title("moderations") in _texts(page)[0], "the category page"
-    assert _beside(page, _feature_name("default_roles")).label == MANAGE
+    assert button_beside(page, _feature_name("default_roles")).label == MANAGE
     assert scenario.live_messages == [page], "the admin keeps one message"
     scenario.expect_status("cancelled", session_id)
     await scenario.finish()

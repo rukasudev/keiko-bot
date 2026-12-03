@@ -16,7 +16,7 @@ from app.core.lives import LiveNoticeCopy
 from app.core.utils import SetupRow
 from app.forms.features.feature import Panel
 from app.translator import Slash
-from app.ui.buttons import ButtonCopy
+from app.ui.buttons import ButtonCopy, CommandButton
 from app.ui.embed import Announcement, Card, ErrorBlock, Response
 from app.ui.records import Records
 
@@ -90,10 +90,10 @@ class CommandUi(CopyBlock):
         "the code, a form or a validator.",
         json_schema_extra={"role": "structure"},
     )
-    buttons: Open[ButtonCopy] = Field(
+    buttons: Open[CommandButton] = Field(
         default_factory=dict,
         description="The command's own buttons, keyed by the aside a panel button "
-        "runs or by what the button does.",
+        "runs or by what the button does, each with its look beside its label.",
         json_schema_extra={"role": "structure"},
     )
     announcement: Announcement | None = Field(
@@ -160,7 +160,7 @@ class SharedCommands(CopyBlock):
 
 class SharedButtons(RootModel[Open[ButtonCopy]]):
     """`app/languages/buttons.yml`: every button the shared layers draw, nothing but
-    buttons."""
+    buttons; each one's look is its token of app/design/tokens.yml."""
 
 
 class SharedErrors(RootModel[Open[ErrorBlock]]):

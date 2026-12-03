@@ -45,7 +45,8 @@ from app.commands.setup.service import (
     permission_report,
     setup_dashboard,
 )
-from app.constants import Commands, KeikoIcons, ViewConstants
+from app.constants import Commands, ViewConstants
+from app.core.design import picture
 from app.core import analytics, i18n
 from app.core.commands import PARENT_GROUPS, setup_features
 from app.core.manager import change_label
@@ -270,7 +271,7 @@ async def test_the_setup_screen_is_a_components_v2_card_with_keiko_on_the_right(
     assert [child.content for child in top.children] == header(locale), (
         "title and intro, no note"
     )
-    assert top.accessory.media.url == KeikoIcons.IMAGE_01
+    assert top.accessory.media.url == picture("default")
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -1001,7 +1002,7 @@ def test_the_greeting_is_a_card_with_keiko_beside_its_title(locale):
 
     top = header_of(view)
     assert [child.content for child in top.children] == [f"## {copy.title}", copy.description]
-    assert top.accessory.media.url == KeikoIcons.IMAGE_01
+    assert top.accessory.media.url == picture("default")
     card = view.children[0]
     assert [type(item) for item in card.children] == [
         discord.ui.Section,

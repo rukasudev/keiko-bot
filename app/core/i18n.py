@@ -209,8 +209,9 @@ def texts(
 
 @cache
 def setting_keys() -> frozenset[str]:
-    """The keys copy writes as a closed setting, not as words (`tone`, `card`): every
-    field of a copy block typed as a closed set of values or as a yes or no."""
+    """The keys copy writes as a setting, not as words (`tone`, `card`, a button's
+    `style` and `emoji`): every field of a copy block typed as a closed set of values
+    or as a yes or no, or that draws a look."""
     import app.core.copy_schema  # noqa: F401
 
     found: set[str] = set()
@@ -219,7 +220,13 @@ def setting_keys() -> frozenset[str]:
         model = pending.pop()
         pending.extend(model.__subclasses__())
         for field_name, info in model.model_fields.items():
-            if info.annotation is bool or get_origin(info.annotation) is Literal:
+            extra = info.json_schema_extra
+            looks = isinstance(extra, dict) and extra.get("role") == "visual"
+            if (
+                looks
+                or info.annotation is bool
+                or get_origin(info.annotation) is Literal
+            ):
                 found.add(field_name)
     return frozenset(found)
 

@@ -18,12 +18,13 @@ from requests import RequestException, Response
 
 from app import logger
 from app.constants import Commands as constants
-from app.constants import DiscordLimits, Style
+from app.constants import DiscordLimits
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import analytics
 from app.core.app_commands import Listed, listed_commands
 from app.core.cache import increment_redis_key_with_expiration, read_redis_counter
+from app.core.design import ColourName, colour
 from app.core.facts import Facts, facts
 from app.core.threads import to_thread
 from app.core.utils import (
@@ -37,7 +38,7 @@ from app.core.utils import (
     send_dm,
 )
 from app.integrations.notion import NotionIntegration
-from app.ui.buttons import SupportButton
+from app.ui.buttons import SupportButton, button_look, button_style
 from app.ui.embed import response_embed, response_error_embed
 
 
@@ -204,7 +205,7 @@ async def submit_report(
     answer = response_embed(
         "report.ui.responses.sent",
         locale,
-        discord.Color.green(),
+        discord.Colour(int(colour("success"), 16)),
         facts=command_facts(ticket=page.ticket, dm_sent=dm_sent),
     )
     if dm_sent:
@@ -379,7 +380,7 @@ class ReportAnswerButton(
         super().__init__(
             discord.ui.Button(
                 label=ml("report.ui.buttons.answer.label", locale),
-                style=discord.ButtonStyle.primary,
+                style=button_style(button_look("report.ui.buttons.answer").style),
                 custom_id=f"report:answer:{message_id}:{user_id}:{locale}:{ticket}",
             )
         )
@@ -529,7 +530,7 @@ def with_status(
     told = "DM sent" if dm_sent else "DM closed, Notion only"
     value = f"{emoji} {label} · by {operator} · {format_discord_timestamp(at)} · {told}"
     embed = ticket.copy()
-    embed.colour = constants.REPORT_STATUS_COLORS[status]
+    embed.colour = _status_colour(status)
     _write_field(embed, "Status", value)
     if question is not None:
         _write_field(embed, "Question", question)
@@ -571,7 +572,9 @@ async def answer_team(
         await interaction.followup.send(embed=embed, ephemeral=True)
         return
     thanks = response_embed(
-        "report.ui.responses.answered", button.locale, discord.Color.green()
+        "report.ui.responses.answered",
+        button.locale,
+        discord.Colour(int(colour("success"), 16)),
     )
     await interaction.followup.send(embed=thanks, ephemeral=True)
 
@@ -580,7 +583,7 @@ def team_question(operator: Any, *, ticket: str, text: str) -> discord.Embed:
     """The operator's question as the team reads it in the ticket's thread, in
     English."""
     embed = discord.Embed(
-        color=constants.REPORT_STATUS_COLORS["details"],
+        color=_status_colour("details"),
         title=f"❓ Question to the author [#{ticket}]",
         description=text,
     )
@@ -591,7 +594,7 @@ def team_question(operator: Any, *, ticket: str, text: str) -> discord.Embed:
 def team_answer(author: Any, *, ticket: str, text: str) -> discord.Embed:
     """The author's answer as the team reads it in the ticket's thread, in English."""
     embed = discord.Embed(
-        color=discord.Color(int(Style.BACKGROUND_COLOR, 16)),
+        color=discord.Color(int(colour("brand"), 16)),
         title=f"💬 Answer from the author [#{ticket}]",
         description=text,
     )
@@ -740,6 +743,15 @@ def _status_look(status: str) -> tuple[str, str, discord.ButtonStyle]:
         "details": ("❓", "Need details", discord.ButtonStyle.grey),
     }
     return looks[status]
+
+
+def _status_colour(status: str) -> discord.Colour:
+    tones: dict[str, ColourName] = {
+        "review": "brand",
+        "resolved": "success",
+        "details": "warning",
+    }
+    return discord.Colour(int(colour(tones[status]), 16))
 
 
 def _status_refused(answered: str, *, needs_property: bool = False) -> discord.Embed:

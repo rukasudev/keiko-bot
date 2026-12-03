@@ -4,15 +4,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 import discord
 from pydantic import Field, model_validator
 
-from app.constants import KeikoIcons as icons
 from app.constants import Style as constants
-from app.core import app_emojis, i18n
+from app.core import app_emojis, design, i18n, markdown
 from app.core.commands import Open, Text
 from app.core.conditions import Override
 from app.core.facts import Facts
@@ -282,7 +281,12 @@ class Announcement(CopyBlock):
         description="Keiko's own message, posted above the announcement while the "
         "admin keeps the default (a live or a video notice), an admin template filled "
         "like what the admin writes.",
-        examples=[{"en-us": "It's live! {link}", "pt-br": "Está ao vivo! {link}"}],
+        examples=[
+            {
+                "en-us": "It's live! {stream_link}",
+                "pt-br": "Está ao vivo! {link_da_live}",
+            }
+        ],
         json_schema_extra={"role": "copy"},
     )
 
@@ -394,7 +398,7 @@ def with_footer(embed: discord.Embed, footer: str) -> discord.Embed:
     if not footer:
         return embed
 
-    line = f"-# {_bulleted(footer)}"
+    line = markdown.secondary(_bulleted(footer))
     if embed.fields:
         embed.add_field(name=constants.BLANK_FIELD_NAME, value=line, inline=False)
     else:
@@ -405,15 +409,17 @@ def with_footer(embed: discord.Embed, footer: str) -> discord.Embed:
 
 
 def base_embed(
-    title: str, description: str, thumbnail: str = icons.IMAGE_02, footer: str = ""
+    title: str, description: str, thumbnail: str | None = None, footer: str = ""
 ) -> discord.Embed:
-    """Standard Keiko embed: background color, thumbnail, optional bullet footer."""
+    """Standard Keiko embed: the brand colour, beside `thumbnail`, Keiko's nerd
+    picture when None and no picture when empty, optional bullet footer."""
     embed = discord.Embed(
         title=title,
         description=description,
-        color=int(constants.BACKGROUND_COLOR, base=16),
+        color=int(design.colour("brand"), base=16),
     )
-    embed.set_thumbnail(url=thumbnail)
+    shown = design.picture("nerd") if thumbnail is None else thumbnail
+    embed.set_thumbnail(url=shown or None)
     with_footer(embed, footer)
     return embed
 
@@ -444,14 +450,14 @@ def response_embed(
     _add_fields(embed, copy, fields or {}, language, values, inline, multilang_key)
 
     if thumbnail or image:
-        embed.set_thumbnail(url=thumbnail or icons.IMAGE_01)
+        embed.set_thumbnail(url=thumbnail or design.picture("default"))
     with_footer(embed, _footer(copy.footer, "footer" in copy.model_fields_set, locale))
     return embed
 
 
 def _tone_color(copy: Response) -> int:
     warning = copy.tone == "warning"
-    return int(constants.WARNING_COLOR if warning else constants.BACKGROUND_COLOR, 16)
+    return int(design.colour("warning" if warning else "brand"), 16)
 
 
 def response_card(
@@ -461,21 +467,27 @@ def response_card(
     *,
     facts: Facts | None = None,
     thumbnail: str = "",
-) -> discord.ui.Container[Any]:
-    """The Components V2 card of the Response block `multilang_key`: its title and
-    body, beside `thumbnail` or, when `image`, Keiko's picture, its closing note after
-    a divider and the footer its copy decides, with the overrides its `facts` choose
-    in place; the title is a screen's heading when the block asks a question (`card`),
-    and a message's smaller one otherwise."""
+    component: str = "question",
+) -> NamedCard:
+    """The Components V2 card of the Response block `multilang_key`, drawn as the
+    design catalog's `component` (a question unless told otherwise): its title and
+    body, beside `thumbnail`, which its screen names as its own, or, when `image`,
+    the component's picture, its closing
+    note after a divider and the footer its copy decides, with the overrides its
+    `facts` choose in place, in the component's accent or a warning's yellow; the
+    title is a screen's heading when the block asks a question (`card`), and a
+    message's smaller one otherwise."""
     copy, values = i18n.resolved(multilang_key, Response, facts)
     language = parse_locale(locale)
     body = copy.description
-    frame = card_frame(discord.Colour(_tone_color(copy)))
+    warning = copy.tone == "warning"
+    card = component_frame(component, "warning" if warning else None)
+    frame = card.container
     card_header(
         frame,
         fill(copy.title.get(language), **values),
         fill(body.get(language), **values) if body else "",
-        thumbnail or (icons.IMAGE_01 if image else ""),
+        thumbnail or (design.component_picture(component) if image else ""),
         small=not copy.card,
     )
 
@@ -484,7 +496,7 @@ def response_card(
     footer = _footer(copy.footer, "footer" in copy.model_fields_set, locale)
     if footer:
         card_footer(frame, _bulleted(footer))
-    return frame
+    return replace(card, thumbnail=thumbnail) if thumbnail else card
 
 
 def announcement_embed(
@@ -507,7 +519,7 @@ def announcement_embed(
     Announcement block `copy`."""
     embed = discord.Embed(
         title=title,
-        color=colour or int(constants.BACKGROUND_COLOR, base=16),
+        color=colour or int(design.colour("brand"), base=16),
         description=message,
         url=url,
     )
@@ -617,10 +629,11 @@ def response_error_embed(
     named = error_key if "." in error_key else f"errors.{error_key}"
     block, values = i18n.resolved(named, ErrorBlock, facts)
     language = parse_locale(locale)
+    sign = design.tokens().signs.error
 
     embed = discord.Embed(
-        color=int(constants.RED_COLOR, base=16),
-        title=f"🚨 {fill(block.title.get(language), **values)}",
+        color=int(design.colour("danger"), base=16),
+        title=f"{sign} {fill(block.title.get(language), **values)}",
         description=fill(block.message.get(language), **values),
     )
     if footer:
@@ -635,41 +648,44 @@ def response_error_card(
     *,
     facts: Facts | None = None,
     warning: bool = False,
-) -> discord.ui.Container[Any]:
-    """The card of an error block, the same title and message `response_error_embed`
-    draws, closed by the standard line: red under 🚨, or Keiko's yellow warning under
-    ⚠️ when `warning`."""
+) -> NamedCard:
+    """The card of an error block, drawn as the design catalog's `error_card`: the
+    same title and message `response_error_embed` draws, closed by the standard
+    line, in the component's accent under 🚨, or Keiko's yellow warning under ⚠️
+    when `warning`."""
     named = error_key if "." in error_key else f"errors.{error_key}"
     block, values = i18n.resolved(named, ErrorBlock, facts)
     language = parse_locale(locale)
-    sign, colour = (
-        ("⚠️", constants.WARNING_COLOR) if warning else ("🚨", constants.RED_COLOR)
-    )
+    signs = design.tokens().signs
+    sign = signs.warning if warning else signs.error
     return message_card(
+        "error_card",
         f"{sign} {fill(block.title.get(language), **values)}",
         fill(block.message.get(language), **values),
         standard_footer(locale),
-        discord.Colour(int(colour, 16)),
+        "warning" if warning else None,
     )
 
 
 def message_card(
+    component: str,
     title: str,
     description: str,
     footer: str = "",
-    accent: discord.Colour | None = None,
+    tone: design.ColourName | None = None,
     notes: Sequence[str] = (),
-) -> discord.ui.Container[Any]:
-    """A message's card: its title, under the smaller heading every message Keiko
-    tells outside a setup and a panel wears, its text, then its `notes` in one block
-    under a divider, closed by `footer` when there is one."""
-    frame = card_frame(accent)
-    card_header(frame, title, description, small=True)
+) -> NamedCard:
+    """A message's card, drawn as the design catalog's `component` in its accent
+    unless `tone` names another colour: its title, under the smaller heading every
+    message Keiko tells outside a setup and a panel wears, its text, then its `notes`
+    in one block under a divider, closed by `footer` when there is one."""
+    card = component_frame(component, tone)
+    card_header(card.container, title, description, small=True)
     if notes:
-        card_row(frame, "\n".join(notes))
+        card_row(card.container, "\n".join(notes))
     if footer:
-        card_footer(frame, footer)
-    return frame
+        card_footer(card.container, footer)
+    return card
 
 
 @dataclass(frozen=True)
@@ -708,8 +724,70 @@ def card_row_text(key: str, locale: str | discord.Locale, facts: Facts) -> str:
 
 def card_frame(accent: discord.Colour | None = None) -> discord.ui.Container[Any]:
     """The frame of a card, in the house colour unless told otherwise."""
-    colour = accent or discord.Colour(int(constants.BACKGROUND_COLOR, 16))
-    return discord.ui.Container(accent_colour=colour)
+    return discord.ui.Container(accent_colour=accent or _colour("brand"))
+
+
+@dataclass(frozen=True)
+class CardScreen:
+    """The screen behind a card drawn outside the form engine, read like a form's:
+    the design catalog's component that draws it, in no setup frame, holding no part
+    of a form, the six hex digits of the colour it is drawn in when it is not its
+    component's accent (`color`), and the picture beside its title when it is not
+    its component's (`thumbnail`)."""
+
+    component: str
+    frame: None = None
+    components: tuple[()] = ()
+    color: str | None = None
+    thumbnail: str = ""
+
+
+@dataclass(frozen=True)
+class NamedCard:
+    """A card drawn outside the form engine, the design catalog's component it is
+    drawn as, the colour it is drawn in when not that component's accent, and the
+    picture beside its title when not that component's."""
+
+    container: discord.ui.Container[Any]
+    component: str
+    color: str | None = None
+    thumbnail: str = ""
+
+    def screen(self) -> CardScreen:
+        """The screen its message keeps, naming its component, its colour and its
+        picture."""
+        return CardScreen(self.component, color=self.color, thumbnail=self.thumbnail)
+
+
+def component_frame(component: str, tone: design.ColourName | None = None) -> NamedCard:
+    """The frame of a card drawn as the design catalog's `component`, in that
+    component's accent unless `tone` names another colour."""
+    color = design.colour(tone) if tone else None
+    shown = color or design.component_accent(component)
+    accent = discord.Colour(int(shown, 16)) if shown else None
+    return NamedCard(card_frame(accent), component, color)
+
+
+class CardMessage(discord.ui.LayoutView):
+    """A Components V2 message of one card drawn outside the form engine and the
+    rows under it, keeping the screen that names the card's component, as the form
+    engine's `Drawing` does."""
+
+    def __init__(
+        self,
+        card: NamedCard,
+        *rows: discord.ui.Item[Any],
+        timeout: float | None = None,
+    ) -> None:
+        super().__init__(timeout=timeout)
+        self.screen = card.screen()
+        self.add_item(card.container)
+        for row in rows:
+            self.add_item(row)
+
+
+def _colour(name: design.ColourName) -> discord.Colour:
+    return discord.Colour(int(design.colour(name), 16))
 
 
 def whole_words(heading: str) -> str:
@@ -727,14 +805,14 @@ def card_header(
     *,
     small: bool = False,
 ) -> None:
-    """The title block, its intro and a subtext note, with a picture beside it: a
-    screen's `## ` heading, or a message's `### ` when `small`."""
-    heading = "###" if small else "##"
-    lines = [f"{heading} {whole_words(title)}"]
+    """The title block, its intro and a secondary note, with a picture beside it: a
+    screen's title, or a message's smaller title when `small`."""
+    shown = whole_words(title)
+    lines = [markdown.message_title(shown) if small else markdown.title(shown)]
     if intro:
-        lines.append(intro)
+        lines.append(markdown.body(intro))
     if note:
-        lines.append(f"-# {note}")
+        lines.append(markdown.secondary(note))
     if thumbnail:
         frame.add_item(
             discord.ui.Section(*lines, accessory=discord.ui.Thumbnail(thumbnail))
@@ -772,10 +850,10 @@ def card_row(
 
 
 def card_footer(frame: discord.ui.Container[Any], text: str) -> None:
-    """A separator and the `-#` subtext line that closes a card."""
+    """A separator and the secondary line that closes a card."""
     if not frame.children or not isinstance(frame.children[-1], discord.ui.Separator):
         frame.add_item(discord.ui.Separator())
-    frame.add_item(discord.ui.TextDisplay(f"-# {text}"))
+    frame.add_item(discord.ui.TextDisplay(markdown.secondary(text)))
 
 
 def card_footer_text(card: Card, locale: str | discord.Locale) -> str:

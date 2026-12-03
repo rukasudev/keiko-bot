@@ -7,10 +7,6 @@ ASSETS_ROOT: Final[Path] = Path(__file__).resolve().parent / "assets"
 
 
 class Style:
-    RED_COLOR: Final[str] = "ff0000"
-    BACKGROUND_COLOR: Final[str] = "4F97F9"
-    WARNING_COLOR: Final[str] = "FEE75C"
-    MUTED_COLOR: Final[str] = "5C5F68"
     BLANK_FIELD_NAME: Final[str] = "\u200b"
     WORD_JOINER: Final[str] = "\u2060"
     PLATFORM_LOGOS_ROOT: Final[Path] = ASSETS_ROOT / "platforms"
@@ -273,7 +269,6 @@ class Commands:
     WEBHOOK_MAX_BODY_BYTES: Final[int] = 1024 * 1024
     YOUTUBE_NOTIFIED_VIDEO_TTL_SECONDS: Final[int] = 60 * 60 * 24 * 7
     YOUTUBE_TIMEOUT_SECONDS: Final[float] = 10.0
-    YOUTUBE_COLOR: Final[int] = 0xFF0033
     YOUTUBE_RENEWAL_INTERVAL_SECONDS: Final[int] = 4 * 24 * 60 * 60
     YOUTUBE_RENEWAL_RETRY_SECONDS: Final[int] = 60 * 60
     YOUTUBE_RENEWAL_ROW_SECONDS: Final[int] = 60 * 24 * 60 * 60
@@ -309,7 +304,6 @@ class Commands:
     KICK_NOTIFIED_LIVE_TTL_SECONDS: Final[int] = 60 * 60 * 24
     REDIS_KICK_LIVE_CLAIM: Final[str] = "claim:kick:live:{streamer}:{started_at}"
     KICK_RESYNC_HOURS: Final[int] = 24
-    KICK_COLOR: Final[int] = 0x53FC18
 
     # moderations
     WELCOME_BANNER_SIZE: Final[Tuple[int, int]] = (800, 400)
@@ -331,7 +325,6 @@ class Commands:
 
     TWITCH_NOTIFIED_STREAM_TTL_SECONDS: Final[int] = 60 * 60 * 24
     REDIS_TWITCH_LIVE_CLAIM: Final[str] = "claim:twitch:live:{streamer}:{started_at}"
-    TWITCH_COLOR: Final[int] = 0x9146FF
 
     CACHE_STREAM_ELEMENTS_COMMANDS: Final[str] = (
         "cache:stream_elements:commands:{channel_id}"
@@ -395,11 +388,6 @@ class Commands:
         "review": "Em análise",
         "resolved": "Resolvido",
         "details": "Preciso de detalhes",
-    }
-    REPORT_STATUS_COLORS: Final[Dict[str, discord.Color]] = {
-        "review": discord.Color(int(Style.BACKGROUND_COLOR, 16)),
-        "resolved": discord.Color.green(),
-        "details": discord.Color(int(Style.WARNING_COLOR, 16)),
     }
 
 
@@ -504,24 +492,6 @@ class TraceTitles:
     DEFAULT: Final[str] = "▶️ Command Run"
 
 
-class KeikoIcons:
-    IMAGE_01: Final[str] = (
-        "https://cdn.discordapp.com/attachments/927208560360820766/1246698994160242739/KEIKO_DEFAULT.png?ex=665d566a&is=665c04ea&hm=5b3fe0e80b2a83e0e88b5bded1db17a6b98b4661e175b460b3e6e4a27d59711e&"
-    )
-    IMAGE_02: Final[str] = (
-        "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
-    )
-    IMAGE_03: Final[str] = (
-        "https://cdn.discordapp.com/attachments/927208560360820766/1246698992000307280/KEIKO_BOLO.png?ex=665d566a&is=665c04ea&hm=387e5a325c03d564fb8594db3dcc492980cb8357c345e9b1e1756df9184d0dde&"
-    )
-
-    BY_NAME: Dict[str, str] = {
-        "default": IMAGE_01,
-        "nerd": IMAGE_02,
-        "cake": IMAGE_03,
-    }
-
-
 class LogTypes:
     APPLICATION_STARTUP_TYPE: Final[str] = "application.startup"
     APPLICATION_STARTUP_TITLE: Final[str] = "🚀 Application Startup"
@@ -611,7 +581,6 @@ class LogTypes:
 
 class Emojis:
     FRISBEE_EMOJI: Final[str] = ":flying_disc:"
-    ADD_EMOJI: Final[str] = ":adicionar:"
     STATUS_ICONS: Final[Dict[bool, str]] = {True: "\u2705", False: "\u274c"}
     KEYCAPS: Final[Tuple[str, ...]] = (
         "1\ufe0f\u20e3",

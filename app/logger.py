@@ -15,9 +15,8 @@ from app.config import AppConfig, app_version
 from app.constants import Commands as constants_commands
 from app.constants import DiscordLimits as limits
 from app.constants import LogTypes as constants
-from app.constants import Style as style
 from app.constants import TraceTitles as titles
-from app.core import debug_logs
+from app.core import debug_logs, design
 from app.core import journey as journey_service
 from app.core import trace as trace_service
 from app.core.utils import format_traceback_message
@@ -350,9 +349,7 @@ def build_trace_embed(trace) -> discord.Embed:
         title=trace_title(trace),
         description=clip_head(trace_subject(trace), limits.EMBED_DESCRIPTION),
         color=(
-            # The house error colour, not discord.Color.red(): every other error
-            # surface in Keiko uses this one.
-            discord.Colour(int(style.RED_COLOR, base=16)) if trace.has_error
+            discord.Colour(int(design.colour("danger"), base=16)) if trace.has_error
             else trace_colour(trace)
         ),
     )

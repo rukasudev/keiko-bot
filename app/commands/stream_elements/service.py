@@ -12,9 +12,8 @@ import discord
 from app import logger
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
-from app.constants import Style as style_constants
 from app.constants import ViewConstants as view_constants
-from app.core import analytics, cache
+from app.core import analytics, cache, design
 from app.core.commands import MessageSent
 from app.core.facts import Facts, facts
 from app.core.servers import server_language
@@ -218,9 +217,9 @@ async def reply_command_list(
         return
 
     try:
-        icon = (await find_streamer(streamer)).picture or None
+        icon = (await find_streamer(streamer)).picture or ""
     except Exception:
-        icon = None
+        icon = ""
     await command_list(streamer, commands).reply(message, commands, locale, icon)
 
 
@@ -286,7 +285,7 @@ def create_response_embed(
     list."""
     embed = discord.Embed(
         description=reply,
-        color=(int(style_constants.BACKGROUND_COLOR, base=16)),
+        color=(int(design.colour("brand"), base=16)),
     )
     embed.set_author(name=f"!{command}")
     footer = fill(
@@ -392,7 +391,7 @@ class StreamElementsFeature(GenericCogFeature):
             panel=PanelExtras(
                 info=info,
                 info_title=title,
-                info_action=self.panel_button("commands", "💡", context.locale),
+                info_action=self.panel_button("commands", context.locale),
                 enabled=opened.panel.enabled,
             ),
         )

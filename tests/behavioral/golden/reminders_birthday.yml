@@ -68,8 +68,8 @@ screens:
     - add components.0.children.3:
         type: actionrow
         children:
-        - {type: button, label: ⟨buttons.previous_page.label⟩, style: secondary, disabled: true}
-        - {type: button, label: ⟨buttons.next_page.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.previous_page.label⟩, style: primary, disabled: true}
+        - {type: button, label: ⟨buttons.next_page.label⟩, style: primary, disabled: false}
   form.panel+start_command@manager_empty_list:
     from: form.panel
     changes:
@@ -120,8 +120,8 @@ screens:
     - add components.0.children.3:
         type: actionrow
         children:
-        - {type: button, label: ⟨buttons.previous_page.label⟩, style: secondary, disabled: true}
-        - {type: button, label: ⟨buttons.next_page.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.previous_page.label⟩, style: primary, disabled: true}
+        - {type: button, label: ⟨buttons.next_page.label⟩, style: primary, disabled: false}
   form.panel+page:1:
     from: form.panel
     changes:
@@ -137,8 +137,8 @@ screens:
     - add components.0.children.3:
         type: actionrow
         children:
-        - {type: button, label: ⟨buttons.previous_page.label⟩, style: secondary, disabled: false}
-        - {type: button, label: ⟨buttons.next_page.label⟩, style: secondary, disabled: true}
+        - {type: button, label: ⟨buttons.previous_page.label⟩, style: primary, disabled: false}
+        - {type: button, label: ⟨buttons.next_page.label⟩, style: primary, disabled: true}
   form.panel+remove_items:
     from: form.panel
     changes:

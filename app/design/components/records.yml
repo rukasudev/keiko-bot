@@ -1,0 +1,82 @@
+name: History and records
+summary: 'The panel''s 📜 Histórico: a card of the feature''s changes beside Keiko''s nerd picture, each numbered with who made it and when, a page at a time, the page counted in the footer; the blue Anterior and Próxima show only with more than one page.'
+use_for: The history of every panel.
+engine: The panel's 📜 Histórico (aside:history).
+drawn_by:
+- app/forms/discord/callbacks.py:Runtime._history
+- app/ui/records.py:RecordsBrowser.send_card
+- app/ui/pagination.py:CardPages
+- app/ui/pagination.py:paged_footer
+picture: nerd
+copy_keys:
+- commands.records.history
+- texts.page_footer
+- vocabulary.fallbacks.footer
+- buttons.previous_page
+- buttons.next_page
+anatomy:
+- id: title
+  kind: text
+  role: title
+  copy_keys:
+  - commands.records.history
+  says: '"## 📜 Histórico de alterações", Keiko''s nerd picture beside it.'
+- id: description
+  kind: text
+  role: body
+  copy_keys:
+  - commands.records.history
+  says: The changes "feitas na funcionalidade **<feature>**".
+- id: divider
+  kind: divider
+- id: records
+  kind: text
+  role: label
+  copy_keys:
+  - commands.records.history
+  says: Each change numbered in bold, who made it and when under it.
+- id: footer
+  kind: text
+  role: secondary
+  copy_keys:
+  - texts.page_footer
+  - vocabulary.fallbacks.footer
+  says: '"• Página 1 de 2 | <the report line>" with more than one page, the report line alone otherwise.'
+- id: buttons
+  kind: buttons
+  says: The blue Anterior and Próxima, the one leading nowhere turned off, only with more than one page (step 52 round 9, in place of the four arrows; blue as wherever a screen pages, Lucas's D273).
+# open: a row of the history -> its buttons, in order
+rows:
+  filter:
+  - name: search
+    says: Under records an embed lists that can be filtered (RecordsBrowser.reply), labelled by the filter, or by its clear label while filtered.
+  filter_picker:
+  - name: confirm
+  - name: cancel
+    style: secondary
+    says: Grey here; it goes back to the records.
+  pages:
+  - name: previous_page
+    says: Turned off on the first page.
+  - name: next_page
+    says: Turned off on the last page.
+# open: variant names -> how a screen comes to draw it
+variants:
+  one_page:
+    says: A history of one page draws no Anterior and Próxima and no page in its footer.
+  paged:
+    says: 'More than one page: Anterior and Próxima under the card and the page counted in the footer.'
+  empty:
+    says: 'Nothing recorded yet: the empty state alone on the card.'
+rules:
+- says: The page counts in the footer as /setup counts its pages, "• Página 1 de 2 | Use o comando...", and the history turns a page at a time with the blue Anterior and Próxima, the one leading nowhere turned off (CardPages in app/ui/pagination.py).
+  pinned_by:
+  - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_the_history_is_a_card_turned_a_page_at_a_time
+- says: A history of one page has no Anterior and no Próxima.
+  pinned_by:
+  - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_a_history_of_one_page_has_no_arrows
+- says: 'The history names the feature by its name: "feitas na funcionalidade **Bloqueio de Links**".'
+  pinned_by:
+  - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_every_change_names_the_feature_by_its_name
+in_code: The records, how many go to a page and whether Anterior and Próxima show come from RecordsBrowser.send_card and CardPages, which draws the `pages` row. The page sets the picture, the look of Anterior and Próxima and the text roles.
+questions: []

@@ -12,7 +12,8 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, TypeVar
 
-from app.constants import DiscordLimits, KeikoIcons, Style
+import app.core.markdown as markdown
+from app.constants import DiscordLimits
 from app.core.commands import GLOBAL
 from app.core.conditions import Scope, evaluate, explain, leaves
 from app.core.facts import facts, filled
@@ -25,14 +26,11 @@ from app.forms.form.actions import (
 )
 from app.forms.form.actions.action import (
     Context,
-    confirm_button,
     footer_of,
     in_frame,
-    label,
     setup_frame,
 )
 from app.forms.form.components import (
-    Button,
     ChoiceOption,
     OptionSelect,
     Picker,
@@ -81,6 +79,7 @@ from app.forms.form.form_yaml import (
     listed_on_cards,
     produced_keys,
 )
+from app.forms.form.looks import Pressed, button_row
 from app.forms.form.responses.responses import (
     document_values,
     items_of,
@@ -718,6 +717,7 @@ def picker_base(definition: FormDefinition, locale: str) -> Screen:
         first.title.get(locale),
         first.description.get(locale) if first.description else "",
         first.footer.get(locale) if first.footer else "",
+        "picker",
     )
 
 
@@ -742,20 +742,17 @@ def picker_screen(
     return replace(
         base,
         components=(select,),
-        buttons=(Button(label("back", locale), "picker_back"),),
+        buttons=button_row("picker", "below", {"back": Pressed("picker_back")}, locale),
     )
 
 
-def _card(
-    title: str, description: str, footer: str = "", color: str = Style.BACKGROUND_COLOR
-) -> Screen:
+def _card(title: str, description: str, footer: str, component: str) -> Screen:
     return Screen(
         title=title,
         description=description,
-        thumbnail=KeikoIcons.IMAGE_01,
-        color=color,
         flavour="components_v2",
         layout_footer=footer,
+        component=component,
     )
 
 
@@ -774,11 +771,14 @@ def member_picker_screen(
     assert unique
     step = next(step for step in composition.steps if unique in produced_keys(step))
     copy = f"commands.responses.{question}"
-    back = Button(label("back", locale), "picker_back")
+    pressed = {"back": Pressed("picker_back")}
+    if not at_once:
+        pressed["confirm"] = Pressed("confirm")
     screen = _card(
         text(f"{copy}.title", locale),
         text(f"{copy}.description", locale),
         step.footer.get(locale) if step.footer else "",
+        "member_picker",
     )
     return replace(
         screen,
@@ -793,7 +793,9 @@ def member_picker_screen(
                 required=at_once,
             ),
         ),
-        buttons=(back,) if at_once else (confirm_button(locale), back),
+        buttons=button_row(
+            "member_picker", "find" if at_once else "pick", pressed, locale
+        ),
     )
 
 
@@ -809,16 +811,18 @@ def removal_screen(
         facts(
             GLOBAL,
             removing=removing,
-            items="\n".join(f"- {name}" for name in names),
+            items="\n".join(markdown.list_item(name) for name in names),
             warning=warning,
         ),
         locale,
     )
     return replace(
-        _card(copy["title"], copy["description"], footer, Style.RED_COLOR),
-        buttons=(
-            Button(label("remove", locale), "remove_items", "danger"),
-            Button(label("back", locale), "picker_back"),
+        _card(copy["title"], copy["description"], footer, "dialog_remove"),
+        buttons=button_row(
+            "dialog_remove",
+            "below",
+            {"remove": Pressed("remove_items"), "back": Pressed("picker_back")},
+            locale,
         ),
     )
 
@@ -832,17 +836,15 @@ def delete_screen(locale: str, feature: str, state: str, footer: str = "") -> Sc
         facts(GLOBAL, feature=feature, feature_state=state),
         locale,
     )
-    pause = (Button(label("pause", locale), "lifecycle:pause", "primary", "⏸️"),)
-    delete = Button(
-        label("delete_all", locale), "confirm_lifecycle:disable", "danger", "🗑️"
-    )
+    pressed = {
+        "delete_all": Pressed("confirm_lifecycle:disable"),
+        "back": Pressed("picker_back"),
+    }
+    if state == "active":
+        pressed["pause"] = Pressed("lifecycle:pause")
     return replace(
-        _card(copy["title"], copy["description"], footer, Style.RED_COLOR),
-        buttons=(
-            delete,
-            *(pause if state == "active" else ()),
-            Button(label("back", locale), "picker_back"),
-        ),
+        _card(copy["title"], copy["description"], footer, "dialog_delete"),
+        buttons=button_row("dialog_delete", "below", pressed, locale),
     )
 
 
@@ -1339,7 +1341,11 @@ def _roles_refused(refused: tuple[tuple[str, str], ...], locale: str) -> Warn | 
         filled(text(f"{block}.lines.{why}", locale), {"role": role})
         for role, why in refused
     ]
-    warning = lines[0] if len(lines) == 1 else "\n".join(f"- {line}" for line in lines)
+    warning = (
+        lines[0]
+        if len(lines) == 1
+        else "\n".join(markdown.list_item(line) for line in lines)
+    )
     above = any(why == "above" for _role, why in refused)
     return Warn(block, {"warning": warning, "above_keiko": above})
 
