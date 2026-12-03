@@ -53,9 +53,10 @@ class Change:
     where: str = ""
 
 
-def snapshot(tree: Path, folder: Path) -> Run:
+def snapshot(tree: Path, folder: Path, every_locale: bool = False) -> Run:
     """Run the golden paths of `tree`, and its catalog's stories when it has them,
-    writing their stories into `folder`."""
+    writing their stories into `folder`; with `every_locale`, every path in both
+    locales and no book checked, as the design site shows them."""
     suites = [GOLDENS, *([VARIANTS] if (tree / VARIANTS).is_dir() else [])]
     command = [
         sys.executable,
@@ -69,6 +70,7 @@ def snapshot(tree: Path, folder: Path) -> Run:
         "not slow",
         "--stories",
         str(folder),
+        *(["--every-locale"] if every_locale else []),
     ]
     done = subprocess.run(command, cwd=tree, capture_output=True, text=True)
     lines = [line for line in done.stdout.splitlines() if line.strip()]

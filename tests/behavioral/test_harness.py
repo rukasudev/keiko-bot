@@ -9,6 +9,7 @@ import asyncio
 import copy
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 import discord
 import pytest
@@ -32,6 +33,7 @@ from tests.behavioral.harness.errors import (
 from tests.behavioral.harness.fake_interaction import FakeInteraction
 from tests.behavioral.harness.message_store import MessageStore
 from tests.behavioral.harness.normalizer import normalize_components
+from tests.behavioral.harness.stories import node_at, stories_of
 from tests.behavioral.harness import copy_keys, golden, locators
 from tests.helpers.components import card_texts
 from tests.helpers.slash_tree import synced_tree
@@ -39,6 +41,8 @@ from tests.mocks.discord import create_guild, create_member
 from types import SimpleNamespace
 
 pytestmark = pytest.mark.behavioral
+
+GOLDEN = Path(__file__).resolve().parent / "golden"
 
 
 def _interaction(store=None, message=None):
@@ -552,6 +556,35 @@ async def test_drawn_keeps_the_screen_of_a_card_and_the_embeds_of_a_notice(
     assert notice.screen is None
     assert [embed["title"] for embed in notice.embeds] == [notice.event["embed"]["title"]]
     assert notice.embeds[0]["color"] == notice.event["embed"]["color"]
+
+
+async def test_a_paths_stories_hold_its_modals_and_the_control_that_reached_each_screen(
+    scenario_factory, deps
+):
+    """Asked for its modals, the stories of a path list each modal it opened as a
+    state of its own, in the order it was opened, and say of each state the admin
+    reached how: the state that showed the control, and the control's place in that
+    state's payload."""
+    path = _golden_path("block_links/manager_add_item")
+    scenario = await path.run(scenario_factory, deps, "pt-br")
+    await scenario.finish()
+
+    found = stories_of(
+        scenario, GOLDEN / "block_links.yml", path.form, path.name, "pt-br", modals=True
+    )
+
+    kinds = [story["event"]["kind"] for story in found]
+    modal = found[kinds.index("modal")]
+    assert modal["event"]["title"] and modal["components"]
+    assert "reached" not in found[0]
+    for story in found[1:]:
+        reached = story["reached"]
+        shown = found[reached["from"] - 1]
+        if reached["by"] == "submit":
+            assert shown is modal and reached["control"] == "modal.submit"
+        else:
+            control = node_at({"components": shown["components"]}, reached["control"])
+            assert control["type"] in (2, 3, 5, 6, 7, 8), story["screen"]
 
 
 async def test_configure_leaves_the_intro_for_the_first_step(scenario_factory):

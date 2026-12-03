@@ -346,6 +346,8 @@ class MessageStore:
         self.events: List[Dict[str, Any]] = []
         # Every message state the bot drew, with the payload Discord received.
         self.drawn: List[Drawn] = []
+        # Every modal the bot opened, with its components as Discord received them.
+        self.drawn_modals: List[Drawn] = []
         self.pending_modal: Optional[discord.ui.Modal] = None
         # The message each modal was opened from: its submit carries that message.
         self.modal_messages: Dict[int, Optional[FakeMessage]] = {}
@@ -423,6 +425,9 @@ class MessageStore:
             event["modal"] = normalizer.normalize_modal(modal)
         event.update(extra)
         self.events.append(event)
+        if modal is not None:
+            sent = modal.to_dict()
+            self.drawn_modals.append(Drawn(event, copy.deepcopy(sent["components"])))
         if view is not None or embeds:
             payload = view.to_components() if view is not None else []
             shown = self.messages.get(message)
