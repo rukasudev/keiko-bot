@@ -156,6 +156,8 @@ inside a shared layer (`app/core`, `app/forms`, `app/ui`, `app/integrations`,
 importing `app.commands` instead of asking the registry (rules 23-24); a second list of
 commands or setup rows beside `COMMANDS` (rule 26); copying and renaming an existing handler; duplicating
 an existing service; a second state-management mechanism; validation inside a command;
-hardcoded component behavior for one form; user-facing strings in Python; near-duplicates of
+hardcoded component behavior for one form; a refusal that waits for Confirmar or lands on
+another screen when the value can be checked where it is entered (code-style rule 31);
+user-facing strings in Python; near-duplicates of
 existing generic components; new YAML properties equivalent to existing ones; new
 abstractions with no real second use case. When similar logic exists, reuse or improve it.

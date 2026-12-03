@@ -28,6 +28,7 @@ from app.forms.form.actions.action import (
     Context,
     footer_of,
     in_frame,
+    other_items,
     setup_frame,
 )
 from app.forms.form.components import (
@@ -77,6 +78,7 @@ from app.forms.form.form_yaml import (
     TextStep,
     card_screens_of,
     listed_on_cards,
+    owned_keys,
     produced_keys,
 )
 from app.forms.form.looks import Pressed, button_row
@@ -93,6 +95,7 @@ from app.forms.form.responses.summary import (
     kept_items,
     part_targets,
     remove_options,
+    unwrap,
     uses_member_picker,
 )
 
@@ -1261,6 +1264,10 @@ def _on_answered(form: Form) -> None:
         return
 
     if isinstance(step, TextStep) and event.payload is not None:
+        listed = _typed_as_listed(form, step, parsed, event.payload)
+        if listed is not None:
+            form.refuse(listed, step)
+            return
         form.session = form.session.with_answers(parsed)
         form.rerender()
         form.effects.extend(Announce(kind) for kind in modal.told(step, event.payload))
@@ -1378,6 +1385,8 @@ def _draft_card(form: Form, step: CardStep, event: ev.Drafted) -> None:
     if isinstance(changes, Refusal):
         form.refuse(changes, step)
         return
+    if _refused_as_listed(form, step, changes):
+        return
     answer = configuration_card.draft(step, changes, form.session, context)
     form.session = form.session.with_answer(step.key, answer)
     picking = _picking_several(form, step)
@@ -1388,6 +1397,72 @@ def _draft_card(form: Form, step: CardStep, event: ev.Drafted) -> None:
         _close_the_picker(form)
         _redraw_or_finish(form, step)
     _warn_of_powerful_roles(form, step, event)
+
+
+def _refused_as_listed(form: Form, step: CardStep, changes: Mapping[str, Any]) -> bool:
+    """Refuse, on the card that adds or edits an item, a value of the list's unique
+    key another item already holds, as it is picked: the card drawn again with that
+    field empty and everything else kept, the refusal told under it once."""
+    unique = _unique_key(form)
+    if unique is None or unique not in changes:
+        return False
+
+    if not _held(form, unique, _one_value(changes[unique])):
+        return False
+    owner = next(one for one in step.sections if unique in owned_keys(one))
+    kept = {**changes, unique: None}
+    answer = configuration_card.draft(step, kept, form.session, form.step_context())
+    form.session = form.session.with_answer(step.key, answer)
+    _close_the_picker(form)
+    args = {
+        "field": owner.label.get(form.locale) if owner.label else "",
+        "listing": "member" if owner.picks_members() else "item",
+    }
+    form.refuse(Refusal("item_already_listed", args), step, redraw=True)
+    return True
+
+
+def _typed_as_listed(
+    form: Form, step: TextStep, parsed: Mapping[str, Answer], payload: Any
+) -> Refusal | None:
+    """The refusal of a typed value of the list's unique key another item already
+    holds, while adding or editing one: its modal opens again on what was typed."""
+    unique = _unique_key(form)
+    answer = parsed.get(unique) if unique is not None else None
+    if unique is None or not _held(form, unique, _one_value(raw_value(answer))):
+        return None
+
+    typed = payload.get("inputs") if isinstance(payload, Mapping) else [payload]
+    args = {
+        "field": step.title.get(form.locale) if step.title else "",
+        "listing": "item",
+    }
+    inputs = tuple(str(value) for value in typed or ())
+    return Refusal("item_already_listed", args, target=step.key, inputs=inputs)
+
+
+def _unique_key(form: Form) -> str | None:
+    composition = form.definition.composition
+    return composition.items.unique_key() if composition else None
+
+
+def _held(form: Form, unique: str, wanted: str) -> bool:
+    """Whether another item of the list the card adds or edits one of already holds
+    `wanted`, compared as the list compares two items."""
+    composition = form.definition.composition
+    building = isinstance(form.session.mode, (AddItem, EditItem))
+    if composition is None or not wanted or not building:
+        return False
+
+    others = other_items(form.session, form.context.items)
+    held = [unwrap(item.get(unique)) for item in others]
+    return any(composition.items.same_item(wanted, one) for one in held)
+
+
+def _one_value(value: Any) -> str:
+    if isinstance(value, (list, tuple)):
+        return str(value[0]) if value else ""
+    return str(value or "")
 
 
 def _close_the_picker(form: Form) -> None:
@@ -1509,6 +1584,8 @@ def _on_section_changed(form: Form) -> None:
 
     if isinstance(changes, Refusal):
         form.refuse(changes, step)
+        return
+    if _refused_as_listed(form, step, changes):
         return
     answer = configuration_card.draft(step, changes, form.session, form.step_context())
     form.session = form.session.with_answer(step.key, answer).with_status(Status.ACTIVE)

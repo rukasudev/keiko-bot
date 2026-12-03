@@ -11,6 +11,7 @@ from typing import Any, Callable, Dict
 
 from app.core.cogs import LIFECYCLE_ANALYTICS_EVENTS
 from app.data import data, wait
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import seed_cog
 from tests.mocks.discord import create_guild, create_member
 
@@ -126,3 +127,12 @@ async def write_message(scenario, mode_key: str, *texts: str) -> None:
         first = scenario.pending_modal_fields()[0]
         await scenario.submit_modal({first: text})
     await scenario.click("back")
+
+
+def told_listed_again(scenario, field: str, locale: str, member: bool = False) -> bool:
+    """Whether the line refusing a value the list already holds was told, pointing at
+    the field whose copy key is `field`, in the words for a member when `member`."""
+    block = "errors.item_already_listed"
+    message = f"{block}.overrides.0.message" if member else f"{block}.message"
+    told = copy_text(message, locale, field=copy_text(field, locale))
+    return any(event.get("content") == told for event in scenario.outputs)

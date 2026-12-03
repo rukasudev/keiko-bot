@@ -503,10 +503,21 @@ them (`removal_screen`; the chosen positions wait in `FormSession.chosen`),
 and Remove there takes them all in one commit. A list keyed by a member
 (`unique.key` is picked on a card's `user_select` section, `picks_a_member` in
 `form_yaml.py`) asks with a member
-select instead, which also takes several. A duplicate by `unique.key` writes nothing: the screen the
-admin added from is drawn again and `errors.item_already_registered` is told
-once, on a plain line of its own (its `refusal: field`), so the admin can add
-another item from there.
+select instead, which also takes several. A value Keiko refuses is refused where it
+is entered (code-style rule 31): on the card that adds an item (`AddItem`), the value
+of the list's `unique.key` the list already holds is refused as it is entered,
+whatever owns the key: a card section's select or modal (`_refused_as_listed`, after
+`apply_drafts` or `apply_change`; the field goes back to empty, everything else drawn
+stays) or a `text` step's modal (`_typed_as_listed`; the modal opens again on what was
+typed). It is told once on a plain line, `errors.item_already_listed` (`refusal:
+field`), which names the field to pick another one in (`$field`, the section's label
+or the step's title) and says "membro" when the field picks a member
+(`global.facts.listing`). The list it compares against is the one the card adds to:
+the saved items on a panel, the items answered so far in a setup (`Context.items`),
+where `merge_item` no longer meets a duplicate. A notice's validator
+(`registered_and_found`) refuses a streamer or a youtuber in its modal the same way,
+pointing at the card's own button. `Manager.item_finished` keeps a backstop for a race
+at save, told with `errors.item_already_registered` on the screen drawn again.
 
 `edit: item` (the default, `edit: list`, opens the whole list) draws one block
 per item with Edit, and Preview beside

@@ -162,8 +162,8 @@ registry, the `when` grammar, the facts, dispatch, groups, copy loader, copy sch
 design catalog, text roles and calendar of `app/core/` (`commands.py`,
 `conditions.py`, `design.py`, `markdown.py`, `facts.py`, `dispatch.py`, `groups.py`, `i18n.py`, `copy_schema.py`,
 `calendar.py`, `tokens.py`), `app/decorators.py`, `app/types/cogs.py`, the pagination, embeds,
-records browser and step strip of `app/ui/` (`pagination.py`, `embed.py`,
-`records.py`, `step_strip.py`),
+records browser, step strip and message actions of `app/ui/` (`pagination.py`,
+`embed.py`, `records.py`, `step_strip.py`, `message_actions.py`),
 `tests/forms/` and `tests/core/`, and `ruff check --select F401,F821` over all of
 `app/`. `mypy --strict` checks the files listed in `pyproject.toml`: the same app
 modules, of `app/migrations/` its package, runner, helpers, Redis keys and CLI. A
@@ -492,3 +492,20 @@ if not member:
 
 roles = member.roles
 ```
+
+## 31. A value is refused where it is entered
+
+A value Keiko will refuse is refused on the screen where the admin enters it, at the
+moment it is entered: the card stays, the field goes back to empty (a select) or to
+what was typed (a modal, which opens again on it), nothing else is lost, and the
+refusal is told once under the screen (its line, `refusal: field`, or its embed).
+Never after Confirmar, never on another screen. A value that depends on two fields (a
+date's month and day, a time span's amount and unit) is checked when the last of
+them is entered, on that same card. A modal's `validation:` checks what is typed; an
+item a list already holds is refused as its `unique.key` is entered on the card that
+adds it (`_refused_as_listed` and `_typed_as_listed` in `app/forms/form/form.py`),
+whatever section or step owns the key. The one exception is a backstop at save for a
+race (two admins adding the same item, a document changed meanwhile), which tells the
+same kind of refusal (`Manager.item_finished`, `CommitFailed("duplicate")`).
+`tests/behavioral/contracts/test_a_value_is_refused_where_it_is_entered.py` holds it
+over every list with a unique key.

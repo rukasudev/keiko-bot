@@ -1047,3 +1047,49 @@ async def test_the_trace_says_whether_the_person_is_an_admin(deps, closed_traces
     await run_birthday_command(personal_interaction(admin=True), 2, 31)
 
     assert closed_traces[-1].is_admin is True
+
+
+async def test_a_member_already_on_the_list_is_refused_when_picked_on_the_add_card(
+    scenario_factory, deps
+):
+    """A member picked again while adding a birthday is refused at the pick.
+
+    Broke as: on the panel's Adicionar, picking a member the list already held drew
+    nothing; the admin then picked the month, typed the day and pressed Confirmar,
+    and only then was the card gone and the refusal told under the panel, the
+    month and day typed for nothing (`Manager.item_finished`, the add_item check
+    after the child finished; Lucas, 2026-12-03).
+
+    Shared behaviour: the answer to the card section that owns the list's
+    `unique.key` during an addition (`_draft_card` and `_on_section_changed` of
+    app/forms/form/form.py), for every list keyed by `unique`. Consumer that
+    exposed it: reminders_birthday's member select.
+
+    Guaranteed: the pick of a member already on the list is refused at once, the
+    add card stays on screen with the member empty and nothing else lost, the line
+    under it says once that the member is on the list and to pick another one in
+    the card's own field, and nothing is saved.
+    """
+    guild = birthday_guild()
+    await seed_config(deps, members=("555",))
+    scenario = await scenario_factory(locale="pt-br", guild=guild).start_command(FORM)
+    await scenario.click("add")
+    card = scenario.current_message
+    start = len(scenario.outputs)
+
+    await scenario.select_option("Tester", target="user")
+
+    said = [
+        event for event in scenario.outputs[start:]
+        if event.get("actor") == "bot" and event.get("content")
+    ]
+    member = "reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config"
+    label = copy_text(f"{member}.sections.member.label", "pt-br")
+    assert [event["content"] for event in said] == [
+        copy_text("errors.item_already_listed.overrides.0.message", "pt-br", field=label)
+    ]
+    assert not card.deleted and scenario.live_messages[-2] is card
+    shown = "\n".join(card_texts(card.view))
+    assert "<@555>" not in shown, "the member's field is empty again"
+    stored = await birthdays_service.find_birthdays_by_guild(GUILD_ID)
+    assert len(stored) == 1, "nothing was saved"
