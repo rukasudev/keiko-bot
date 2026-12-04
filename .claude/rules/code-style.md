@@ -1,7 +1,10 @@
 # Code style rules
 
 Patterns established through PR review. Every one of these was pointed out by the
-maintainer on real code; do not reintroduce them.
+maintainer on real code; do not reintroduce them. Each rule says what to do, shows the
+wrong and the right form where one exists, and names the test that holds it. The
+mechanism behind a rule (how copy, facts and tokens are read) lives in
+`docs/commands.md`, at the section the rule names.
 
 ## 1. No narrative comments in code
 
@@ -35,29 +38,21 @@ token of the design catalog instead: a colour, a picture of Keiko, a button's lo
 a text role and a copy budget live in `app/design/tokens.yml`, read through
 `app/core/design.py` (`colour("danger")`, `picture("nerd")`,
 `platform_colour("kick")`, `markdown_of("label")`; the copy budgets by the tests,
-`tokens().budgets`), never as a hex, a URL or an emoji literal in the code. A command's
-own button writes its `style` and `emoji` beside its label in `ui.buttons.<name>` of
-its copy.yml, read through `button_look` and `copy_button` (`app/ui/buttons.py`), and
-`button_style` there is the one converter to discord.py's styles. A
-button's look is its component's row: the engine draws a row with
-`button_row("<component>", "<row>", pressed, locale)` or one button of it with
-`one_button`, app/ui and a command read `look()` of `app/core/design.py`, and a
-feature's own buttons sit in the row's place for them (`feature: true`) in their own
-look. Every `Screen` names the component that draws it
-(`Screen.component`), and a card drawn outside the engine names its own
-(`component_frame` and `CardMessage` in `app/ui/embed.py`); both wear that
-component's accent and picture (`component_accent()`, `component_picture()`), which
-`tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py`
-checks on every card drawn, refusing a Components V2 message that names none. `tests/forms/test_boundary.py` holds the line in the
-platform (`app/forms`), `app/ui` and every command (`app/commands`): it refuses there
-a colour written in code (a hex or a named discord.py colour) and a style or an emoji
-written in a button's own call, and anywhere in `app/` the address of a picture of
-Keiko. Two lists keep looks in code, and both only shrink: `KEPT_LOOKS`, the page
-arrows of `app/ui/pagination.py`, which no button of buttons.yml labels, and
-`KEPT_OPERATOR_LOOKS`, the team's own screens on the admin server. The log channels'
-colours and buttons (`LogTypes` in `app/constants.py`, `app/core/journey.py`) are the
-team's too and sit outside the scan. A Discord limit, a timing and a domain value
-stay in `app/constants.py`.
+`tokens().budgets`), never as a hex, a URL or an emoji literal in the code.
+
+A button's look is its component's row (`button_row`, `one_button`, `look()`; a
+command's own button writes its `style` and `emoji` beside its label in its copy.yml),
+and every card names the component that draws it (`Screen.component`,
+`component_frame`). How a screen is picked from the catalog: CLAUDE.md, "Building a
+screen from the design system".
+
+Held by `tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py`
+and `tests/forms/test_boundary.py`, which refuses in `app/forms`, `app/ui` and
+`app/commands` a colour written in code and a style or an emoji written in a button's
+own call, and anywhere in `app/` the address of a picture of Keiko. Two lists keep
+looks in code, and both only shrink: `KEPT_LOOKS` (the page arrows) and
+`KEPT_OPERATOR_LOOKS` (the team's own screens on the admin server); the log channels'
+looks (`LogTypes`) sit outside the scan.
 
 ## 3. No hyper-specific constant explosions
 
@@ -75,28 +70,25 @@ module-level names in `app/commands/<command>/service.py` or its cog.
 
 ## 5. `app/data/` is one repository class per collection, reached through `data()`
 
-Each collection has one small class, built over its collection by `app.data.build` at
-startup; its methods are the collection's generic operations, all `async`, and a caller
-awaits them through the installed registry: `await data().guild_cogs.find_cogs_by_guild(
-guild_id)`. No module-level client, no `DATABASE`/`COLLECTION` constants, no
-`_collection()` helper, no alternative database names. A method returns the document
-the app reads and takes what the app writes; the stored shape (`options`, `state`) stays
-inside the file. A thread job that cannot be a coroutine waits on a method through the
-client's loop (`wait(...)`, `iterate(...)`); nothing outside `app/migrations` and the
-scripts imports the sync pymongo client.
+Each collection has one small class, built by `app.data.build` at startup; its methods
+are the collection's generic operations, all `async`, awaited through the registry:
+`await data().guild_cogs.find_cogs_by_guild(guild_id)`. No module-level client, no
+`DATABASE`/`COLLECTION` constants, no `_collection()` helper, no alternative database
+names. A method returns the document the app reads and takes what the app writes; the
+stored shape (`options`, `state`) stays inside the file. A thread job that cannot be a
+coroutine waits on a method through the client's loop (`wait(...)`, `iterate(...)`);
+nothing outside `app/migrations` and the scripts imports the sync pymongo client.
 
 ## 6. Data-layer files are named after their collection
 
 `app/data/<database>/<collection>.py` holds the repository of that one collection
-(`Cogs` in `app/data/guild/cogs.py` for `guild.cogs`, reached as `data().guild_cogs`;
-`Settings` in `app/data/keiko/settings.py` for `keiko.settings`, reached as
-`data().keiko_settings`), whichever command asks. A query that only one command sends
-keeps its paths in that command's `service.py`, and calls a generic method of the
-collection's repository (`data().guild_cogs.find_cogs_by_option`). The repositories of
-one database's collections that share their reads inherit them from one base in the
-database's package (`EventCollection` in `app/data/events/__init__.py`). `logs.py`
-(`guild.logs`, `guild.logs_files`) keeps its name until a later pull request moves
-those collections.
+(`Cogs` in `app/data/guild/cogs.py` for `guild.cogs`, reached as `data().guild_cogs`),
+whichever command asks. A query that only one command sends keeps its paths in that
+command's `service.py`, and calls a generic method of the collection's repository
+(`data().guild_cogs.find_cogs_by_option`). The repositories of one database's
+collections that share their reads inherit them from one base in the database's
+package (`EventCollection` in `app/data/events/__init__.py`). `logs.py` holds
+`guild.logs` and `guild.logs_files`.
 
 ## 7. `app/ui/` is generic infrastructure only
 
@@ -121,6 +113,11 @@ file runs before every pending data file. A release only adds; dropping what the
 version reads comes in the next release. A data file writes inside one
 `with begin(db) as tx:` block. The release deploy runs them (`docs/migrations.md`). No
 one-off script outside them, no index created at boot.
+
+Stored configuration is explicit: when a document's shape changes, a data file moves
+the existing documents to the new shape, and a normalization at read time stays only
+as a safety net, never as the permanent state. Reason: what the bot applies is what the
+database shows.
 
 ## 10. Reusable orchestration becomes a generic view
 
@@ -148,26 +145,17 @@ means the helper is in the wrong module (rule 24).
 Timeouts, cooldowns, notice lifetimes, and preview limits live in `ViewConstants`
 (`app/constants.py`), and every view/modal reads them from there — never a literal,
 never a command-prefixed constant. Domain numerics (a retention TTL, a per-message
-cap) keep the command's prefix in `Commands`. What a screen looks like (its colours,
-pictures, button looks, text roles and copy budgets) is no tunable of
+cap) keep the command's prefix in `Commands`. What a screen looks like is no tunable of
 `ViewConstants`: it is a token of `app/design/tokens.yml` (rule 2). Refines rules
 2-3: a UI tunable is always "genuinely shared".
 
 ## 13. The typed layers are typed, linted and silent
 
 `make lint` runs `ruff` (format plus `E`, `F`, `I`, `D1xx` on public names, `C901`,
-`ARG`, `RET`) at 88 columns, with two blank lines between top-level definitions, over
-`app/forms/`, `app/data/`, `app/migrations/`, the whole of `app/commands/`, the
-registry, the `when` grammar, the facts, dispatch, groups, copy loader, copy schema,
-design catalog, text roles and calendar of `app/core/` (`commands.py`,
-`conditions.py`, `design.py`, `markdown.py`, `facts.py`, `dispatch.py`, `groups.py`, `i18n.py`, `copy_schema.py`,
-`calendar.py`, `tokens.py`), `app/decorators.py`, `app/types/cogs.py`, the pagination, embeds,
-records browser, step strip and message actions of `app/ui/` (`pagination.py`,
-`embed.py`, `records.py`, `step_strip.py`, `message_actions.py`),
-`tests/forms/` and `tests/core/`, and `ruff check --select F401,F821` over all of
-`app/`. `mypy --strict` checks the files listed in `pyproject.toml`: the same app
-modules, of `app/migrations/` its package, runner, helpers, Redis keys and CLI. A
-module typed once joins both lists.
+`ARG`, `RET`) at 88 columns, with two blank lines between top-level definitions, and
+`ruff check --select F401,F821` over all of `app/`; `mypy --strict` checks the files
+listed in `pyproject.toml`. Which modules it covers is the `lint` target of the
+Makefile, never a list in a doc; a module typed once joins both lists.
 Rule 1 hardens in `app/forms/`: no comment block longer than one line, and that one
 line only states an external constraint. `tests/forms/test_boundary.py` fails the
 build otherwise.
@@ -219,6 +207,12 @@ reports (`Outcome.succeeded`, never `Outcome.ok`). Real words of two letters tha
 the name of the thing, like `id`, are fine. `tests/forms/test_boundary.py` refuses the
 rest in `app/forms/`.
 
+A file, folder, class or function is named after the YAML key or the existing name of
+the same role (`action:`, `validation:`, `transform:`, `style:`, `Form`, `Manager`,
+`show_<action>`), so it is found from the YAML and the vocabulary the project already
+uses; a new name only where no such parallel exists, and the PR says so. Reason: a name
+nobody can trace back to the YAML is jargon.
+
 ## 20. A blank line between the blocks of a function
 
 A function that does two things separates them with a blank line: the setup from the
@@ -233,6 +227,17 @@ helper called from one place folds into the step that uses it, unless its name s
 a rule the call site would not say (`_truthy`, `_same_text`, `_declared_order`). A
 large file is fine when everything in it is one context: split a file by context,
 never by size.
+
+A new file (a cog, a service, a data module, a test file) is created only for a
+context that has no home yet: first find the existing one (the cog that already holds
+the listener or the loop, the command's service, the collection's data module, the
+test file of the feature or the contract), and the PR names the file considered and
+why it did not fit. Coordination between parallel branches never justifies a file:
+the second branch edits the shared file and resolves it in the rebase. An abstraction
+passes only while it stays testable by calling it with plain data, with no Discord and
+no hidden state, and a reorganization asked as "only organizational" moves files and
+imports, never a function's body. Reason: fragmentation into many small files and
+one-use helpers, not file size, is what makes the code hard to follow.
 
 ## 22. Shared layers never name a command
 
@@ -280,14 +285,9 @@ async def birthdays_on(guild_id, mm_dd):
 
 Before adding a function to a shared module, ask whether another command would call
 it the same way. If not, it goes to the command's folder, and the shared module gains
-a parameter. `tests/test_structure.py` scans the layers its `GENERIC_LAYERS` lists
-(`app/core/`, `app/ui/`, the form engine, the data repositories, the subscription base,
-the reminders webhook, the Flask app and the migration runner) and refuses there a
-command key (every key the registry declares but the platform words help, setup,
-report and support), a constant that holds one, a feature word or an import of a
-command's module; an exception it lists carries its reason, and one that no longer
-matches fails. The list is empty: the copy loader names no copy file either, since
-every copy file is read against its schema.
+a parameter. `tests/test_structure.py` scans the layers its `GENERIC_LAYERS` lists and
+refuses there a command key, a constant that holds one, a feature word or an import of
+a command's module; its list of exceptions is empty.
 
 ## 23. A command folder never imports another command
 
@@ -304,156 +304,110 @@ refuses the import.
 function; every other shared module asks it (`commands()`, `command_for(key)`,
 `setup_feature(key)`, `opener(key)`, the hook and handler lists) and never imports
 `app.commands`. Discord events, reminders and webhooks reach a command through
-`app/core/dispatch.py`: the shared listeners of `app/core/events.py` run each
-command's hook as its own trace part labelled by its key, and a failed prefix hook
-ends the prefix chain; a fired reminder goes to the command owning its title, and a
-webhook event to the command that registered it. Reason: the shared code stays the
+`app/core/dispatch.py` (`docs/commands.md`, "Hooks"). Reason: the shared code stays the
 same when a command is added or removed. `tests/test_structure.py` refuses the
 import.
 
 ## 25. A command's copy and form live in its folder's `copy.yml` and `form.yml`
 
 `app/commands/<command>/copy.yml` holds the strings the command shows, and
-`app/commands/<command>/form.yml` its form (`steps:`), only when the command has one,
-so the folder listing shows which commands have a form. Copy is text the Python code
-reads and a form is a flow the engine compiles: two files keep their edits and their
-diffs apart. Nothing declares a path: the registry finds each file beside the package
-whose `COMMAND` it is (`copy_file(key)` and `form_file(key)` in
-`app/core/commands.py`), the copy loader reads the `copy.yml` whole and the form
-source the `form.yml` whole, both through the same `strict_yaml`, and no other YAML
-lives in the folder. Every text in both files is a `{en-us: ..., pt-br: ...}` node. A
-copy key is snake_case and relative to the command, and the loader registers it under
-the command's key (`block_links.command.stats.title`). A `copy.yml` is a `CommandCopy`
-(`app/core/copy_schema.py`) of three groups, in this order: `facts` (rule 28);
-`command`, the fixed places Keiko's shared screens fill (`slash`, `setup`, `stats`,
-`panel`); and `ui`, what the command draws itself, one block per primitive (`cards`,
-`texts` for what no primitive draws, `records`, `responses`, `errors`, `buttons`,
-`announcement`). An address follows the file (`<key>.facts.<name>`,
-`<key>.command.stats.title`, `<key>.ui.responses.<name>`); `docs/commands.md` maps
-each block to the primitive that reads it. A value the code fills is written `$name`,
-a declared fact (rules 28 and 29): the loader
-refuses a `{name}` in copy, since braces belong to the templates an admin writes
-(Keiko's own, `ui.announcement.defaults`, are the one place they appear). `description`
-names a block's body of text or a caption Discord shows (a slash command's, a button's
-Help line), `value` the text a field shows, and an error's text keeps `message`. A
-form names an error of its command by its block
-(`error: notifications_twitch.ui.errors.preview_needs_streamer`), never by a `.message`
-leaf. `app/languages/<namespace>.yml` keeps only the shared copy, each file on its own
-schema (`buttons.yml`, `commands.yml` with `commands.responses.*` and
-`commands.records.*`, `errors.yml`, `texts.yml`, `locales.yml`), bilingual the same
-way; the standard `/report` line is written once, as `fallbacks.footer` of
-`app/forms/vocabulary.yml`, which `standard_footer` reads. The row a command has on
+`app/commands/<command>/form.yml` its form, only when the command has one; the
+registry finds both beside the package, and no other YAML lives in the folder. Every
+text is a `{en-us: ..., pt-br: ...}` node under a snake_case key relative to the
+command, and a `copy.yml` is a `CommandCopy` of three groups in this order: `facts`,
+`command` (the fixed places the shared screens fill) and `ui` (one block per
+primitive). A value the code fills is written `$name`, a declared fact; the loader
+refuses a `{name}` in copy, since braces belong to the templates an admin writes. A
+form names an error of its command by its block (`error:
+notifications_twitch.ui.errors.preview_needs_streamer`), never by a `.message` leaf.
+`app/languages/<namespace>.yml` keeps only the shared copy. The row a command has on
 /setup is its own copy too, under the fixed places the shared layers read through
 `command_text(command, path, locale)` (`command.setup.label`,
 `command.setup.description`, `command.stats.title`, `command.stats.delivered.one`,
 `command.stats.delivered.other`, `command.slash.subgroup`, `command.slash.name`;
-`tests/test_commands.py`); a shared layer never
-builds a key from a command's old key path. A text missing a locale or carrying an
-unknown one, a key defined twice, a YAML anchor or alias, and a file its schema
-refuses fail at load (`tests/core/test_i18n.py`, and
-`tests/forms/form/test_form_yaml.py` for a `form.yml`); every `ml("...")` literal of
-a command's folder resolves in both locales (`tests/test_commands.py`). A command's
-slash names and descriptions are its copy too: its cogs pass the block as `namespace`
-(`namespace="block_links.command.slash"`) and `app/translator.py` reads `<namespace>.<type>`.
-A form writes only what differs from the engine's defaults (the report footer, the
-summary sentence, the intro's title on the summary), and a copy or a form names a text
-of the shared vocabulary with `${ref.<name>}` (the `texts` of
-`app/forms/vocabulary.yml`); no YAML anchor or alias anywhere, in either file.
-Reason: a command's copy and form are changed with its code and deleted with its
-folder, and the two files are the two halves of the document a command made from
-data will store (`{copy, form}`), so a command in the repository and one an admin
-makes share one format and one validator; such a command cannot invent a global key
-path.
+`tests/test_commands.py`); a shared layer never builds a key from a command's old key
+path. A form writes only what differs from the engine's defaults and names a shared
+text with `${ref.<name>}`; no YAML anchor or alias anywhere, in either file.
+
+Each block, the primitive that reads it and the address it takes:
+`docs/commands.md`, "The copy schema and the primitives that read it" and "Copy and
+forms". Held by `tests/core/test_i18n.py` (a text missing a locale, a key defined
+twice, an anchor, a file its schema refuses), `tests/forms/form/test_form_yaml.py`
+(a `form.yml`) and `tests/test_commands.py` (every `ml("...")` literal of a command's
+folder resolves in both locales). Reason: a command's copy and form are changed with
+its code and deleted with its folder, and the two files are the two halves of the
+document a command made from data will store (`{copy, form}`).
 
 ## 26. A command is declared once
 
-Everything a shared layer needs to know about a command (key, cogs, feature
-module, hooks, reminders, webhook events, what it opens from another command's screen,
-its parent group, its /setup row and category, its permissions, whether it loads
-lazily) is a field of its `COMMAND = Command(...)`; its copy and form are its
-folder's `copy.yml` and `form.yml` (rule 25), found by convention, never a field. `COMMANDS` in
+Everything a shared layer needs to know about a command (key, cogs, feature module,
+hooks, reminders, webhook events, parent group, /setup row, permissions...) is a field
+of its `COMMAND = Command(...)`; its copy and form are its folder's files (rule 25),
+never a field. `COMMANDS` in
 `app/commands/__init__.py` lists the folders in load and dispatch order. The parent
 groups are one table, `PARENT_GROUPS` (`app/core/commands.py`), and the registry
 refuses a `group` or `category` outside it. No parallel list of commands, keys or setup
 rows in `app/constants.py` or anywhere else. Reason: lists kept apart drift apart.
-`tests/test_commands.py` refuses a command that is not whole: a folder without its
-`COMMAND`, a list that misses a folder or holds one twice, a key used twice, a YAML
-in the folder other than `copy.yml` and `form.yml`, a form that does not compile, a copy key missing in a locale, an event outside the catalog, a reminder title or webhook event with two
-owners, a `command_for`, `opener` or `setup_feature` literal that names no such
-command, a cog module without its `setup(bot)` (`docs/commands.md`).
+`tests/test_commands.py` refuses a command that is not whole (`docs/commands.md`,
+"What the tests tell you").
 
 ## 27. Every YAML type is its own schema, and its reference is generated
 
 Every kind of YAML Keiko reads (`form.yml`, `vocabulary.yml`, `copy.yml`, each file of
 `app/languages/`, `global.yml`, `catalog.yml`, the design catalog's `tokens.yml`,
-`components/<id>.yml`, `flows.yml` and `styles.yml` under `app/design/`) has one pydantic root model registered
-in `YAML_TYPES` (`app/core/commands.py`), and the YAML is that model: `extra="forbid"`
-at every level, no alias layer (what an author writes is the field's name), no node
-rebuilt from known keys, `type` as the discriminator of step and section types, and
-each field only on the types that read it. A text that changes with the state is a
-block's `overrides`, a list of `{when, <the fields it replaces>}` whose first holding
-item wins (copy and forms alike; `Override` in `app/core/conditions.py` is the base of
-every item, and each block's item type carries only the fields that block has), never
-an open map of states the code picks by name. Every field carries a
-`Field(description=...)` of one sentence saying what it makes the bot do, with an
-`examples=` where the value is not obvious, and its role,
-`json_schema_extra={"role": ...}` (`identity`, `copy`, `visual`, `behavior`,
-`conditions`, `data`, `structure`, and `docs` for the design catalog's prose and
-references, which the design page reads and the tests check, and which the bot
-carries but never draws: `docs/commands.md`); its English has a Portuguese in
-`scripts/keiko/yamldoc/translations.yml`. A mapping whose keys the author chooses is an
-`Open[T]` (`app/core/commands.py`), never a plain `dict` or `Mapping[str, Any]`, and a
-file writes it under one comment line `# open: <what the keys are> -> <what each child
-is>`; a union item writes its `type` first, then the closed keys in schema order, then
-the open blocks, and a model that declares `json_schema_extra={"in_order": True}`
-(`CommandCopy` and its groups `command` and `ui`) writes every key in schema order.
-`docs/yaml-reference.html` is generated from the schemas by `make
-docs`, run after changing a schema or a YAML file:
-`tests/test_yaml_reference.py` fails on a stale page, a field without a description
-or a role, and a text without a current Portuguese, and `tests/test_yaml_layout.py` on
-a file out of order or an open block without its line; their `UNDESCRIBED`,
-`UNTRANSLATED` and `EXCEPTIONS` lists are empty and only shrink. Reason: an
-author reads one page to know every key a file may hold, and a key the bot never reads
-cannot be written.
+`components/<id>.yml`, `flows.yml` and `styles.yml` under `app/design/`) has one
+pydantic root model registered in `YAML_TYPES` (`app/core/commands.py`), and the YAML
+is that model: `extra="forbid"` at every level, no alias layer, `type` as the
+discriminator of step and section types, and each field only on the types that read
+it. A text that changes with the state is a block's `overrides`, a list of `{when,
+<the fields it replaces>}` whose first holding item wins (copy and forms alike;
+`Override` in `app/core/conditions.py` is the base of every item), never an open map
+of states the code picks by name. Every field carries a `Field(description=...)` of
+one sentence saying what it makes the bot do, with an `examples=` where the value is
+not obvious, and its role, `json_schema_extra={"role": ...}`; its English has a
+Portuguese in `scripts/keiko/yamldoc/translations.yml`. A mapping whose keys the
+author chooses is an `Open[T]` (`app/core/commands.py`), never a plain `dict` or
+`Mapping[str, Any]`, and a file writes it under one comment line `# open: <what the
+keys are> -> <what each child is>`.
+
+`docs/yaml-reference.html` and its text twins `docs/yaml-reference/<type>.md` are
+generated from the schemas by `make docs`, run after changing a schema or a YAML file.
+The roles, the key order and the open blocks: `docs/commands.md`, "The YAML
+reference". `tests/test_yaml_reference.py` fails on a stale page, a field without a
+description or a role, and a text without a current Portuguese, and
+`tests/test_yaml_layout.py` on a file out of order or an open block without its line;
+their `UNDESCRIBED`, `UNTRANSLATED` and `EXCEPTIONS` lists are empty and only shrink.
+Reason: an author reads one page to know every key a file may hold, and a key the bot
+never reads cannot be written.
 
 ## 28. A value a rule or a text reads is a declared fact
 
-A fact is addressed `<owner>.facts.<name>`, the owner a command's key or `global`.
-A command declares its own in the `facts:` of its `copy.yml`, each with a `type`
-(`boolean`, `enum` with `values`, `number`, `text`) and a one-sentence `description`;
-`app/core/global.yml` declares the facts more than one command reads (the form
-engine's `$item`, `$count`, `$max` and `$feature` among them), and the context
-Keiko already holds (`${context.commands.<key>}`, `${context.groups.<group>}`, and
-the values a form reads on screen). A fact starts in its command and moves to `global` when a second command
-needs it; a short name lives in one owner, and no command is keyed `global`. A rule in
-copy names the full address, a `$name` the short one, and a shared file of
-`app/languages` reads only global facts. The code passes facts, never a state or a
-variant name: through its command's `command_facts(**values)` (the first function of
-its `service.py`, `facts("<key>", **values)`), or `facts(GLOBAL, ...)` in a shared
-layer. A slash command or a parent group a text names is its context entry, never typed
-in. Reason: one place to look for every name a text reads, typos caught at load
-(`tests/core/test_i18n.py`), at render (`i18n.resolved`) and in the code
-(`tests/test_facts.py`), and the same shape for the copy a command made from data
-will store.
+A fact is addressed `<owner>.facts.<name>`, the owner a command's key or `global`. A
+command declares its own in the `facts:` of its `copy.yml`; `app/core/global.yml`
+declares the facts more than one command reads and the context Keiko already holds
+(`${context.commands.<key>}`, `${context.groups.<group>}`). A fact starts in its
+command and moves to `global` when a second command needs it. The code passes facts,
+never a state or a variant name: through its command's `command_facts(**values)` (the
+first function of its `service.py`, `facts("<key>", **values)`), or `facts(GLOBAL,
+...)` in a shared layer. A slash command or a parent group a text names is its context
+entry, never typed in.
+
+How a fact is declared and how `overrides` pick a text: `docs/commands.md`, "Overrides
+and facts". Held by `tests/core/test_i18n.py` (at load), `i18n.resolved` (at render)
+and `tests/test_facts.py` (in the code). Reason: one place to look for every name a
+text reads, and typos caught before they ship.
 
 ## 29. A text writes a value as a token of one syntax
 
-Every Keiko text, in every YAML file, writes a value it does not hold one way
-(`docs/commands.md`, "The token syntax"): `$name` or `${name}` for a fact, the name
-read whole and braces gluing it to text (`${prefix}ping`); `${answer.<key>}`, with
-`:<format>` and `|<fallback>` when needed, `${plural.<key>|<one>|<many>}`,
+Every Keiko text, in every YAML file, writes a value it does not hold one way: `$name`
+or `${name}` for a fact, `${answer.<key>}`, `${plural.<key>|<one>|<many>}`,
 `${context.<name>}` and `${ref.<name>}` for the other kinds, which are closed; `$$`
-for a dollar; and `{name}` only for the variables of a template an admin writes.
-One reader, `app/core/tokens.py` (pure, the standard library only), reads them all,
-and each pass reads a text once: the loader writes in the shared texts and the
-command and group names, `fill` and `filled` the facts, `apply_tokens` the answers
-and the rest of the context, never by hand (`str.replace("$...")`, a regular
-expression of its own). The loader and the compiler refuse a name no catalog
-declares, an answer no step produces, a format no one knows, an unclosed or unknown
-token and an old spelling, naming the file, the text, the token and the closest
-name; a template Keiko writes for an admin names only the variables its command's
-code fills. What an admin typed and what StreamElements sends never go through the
-reader.
+for a dollar; and `{name}` only for the variables of a template an admin writes. One
+reader, `app/core/tokens.py` (pure, the standard library only), reads them all, and
+each pass reads a text once: the loader writes in the shared texts and the command and
+group names, `fill` and `filled` the facts, `apply_tokens` the answers and the rest of
+the context, never by hand (`str.replace("$...")`, a regular expression of its own).
+What an admin typed and what StreamElements sends never go through the reader.
 
 ```yaml
 # WRONG: the name read as the longest fact it starts with, a typo that loads
@@ -463,12 +417,11 @@ en-us: "Use `$prefixping` or `{context:commands.setup}`, $counts more"
 en-us: "Use `${prefix}ping` or `${context.commands.setup}`, $count more"
 ```
 
-A Keiko text may show an admin's variable as an example beside its own tokens
-(`` `{user}`: the new member's mention, set up in `${context.commands.welcome_messages}` ``):
-the braces are text to the reader. Reason: one syntax to learn, every typo caught
-before it ships, and no value ever read twice (`tests/core/test_tokens.py`,
-`tests/core/test_i18n.py`, `tests/forms/form/test_form_yaml.py`,
-`tests/test_admin_templates.py`).
+The table of tokens, when each is read and what the loader and the compiler refuse:
+`docs/commands.md`, "The token syntax". Held by `tests/core/test_tokens.py`,
+`tests/core/test_i18n.py`, `tests/forms/form/test_form_yaml.py` and
+`tests/test_admin_templates.py`. Reason: one syntax to learn, every typo caught before
+it ships, and no value ever read twice.
 
 ## 30. A blank line after a block that returns
 
@@ -477,8 +430,8 @@ returns to, a blank line separates them, so the early exit reads as a step of it
 own. A `return` that ends its function needs nothing after it, and an `elif`, `else`,
 `except` or `finally` that continues the same statement follows it directly. Refines
 rule 20. `tests/forms/test_boundary.py` refuses a block that returns followed by more
-code with no blank line in the files its `KEEPS_A_BLANK_AFTER_RETURN` lists, every
-module the design system added among them, a list that only grows.
+code with no blank line in the files its `KEEPS_A_BLANK_AFTER_RETURN` lists, a list
+that only grows.
 
 ```python
 # WRONG
@@ -506,6 +459,6 @@ item a list already holds is refused as its `unique.key` is entered on the card 
 adds it (`_refused_as_listed` and `_typed_as_listed` in `app/forms/form/form.py`),
 whatever section or step owns the key. The one exception is a backstop at save for a
 race (two admins adding the same item, a document changed meanwhile), which tells the
-same kind of refusal (`Manager.item_finished`, `CommitFailed("duplicate")`).
+same kind of refusal (`Manager.item_finished`, a `CommitFailed` of kind `duplicate`).
 `tests/behavioral/contracts/test_a_value_is_refused_where_it_is_entered.py` holds it
 over every list with a unique key.
