@@ -100,7 +100,7 @@ steps:
                 pt-br: O que eu digo quando bloqueio um link
               placeholder:
                 en-us: No links here! :p (use {user} to mention)
-                pt-br: Nada de links por aqui! :p (use {usuario} para mencionar)
+                pt-br: Nada de links por aqui! :p (use {usuario} para marcar)
               max_length: 100
       - type: group
         key: exceptions

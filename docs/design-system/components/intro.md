@@ -32,7 +32,7 @@ Do:
 - Write the title as the feature's emoji and its one name, the name /setup uses.
 - Write the description as the owner's are: "Eu aviso no servidor sempre que seus streamers favoritos entram ao vivo na Twitch!", "Eu aviso no servidor sempre que seus youtubers favoritos postam um vídeo novo!"
 - Give every intro its GIF, one file per locale under app/assets/intros/.
-- Name `thumbnail` only when it is not `default`, and `app_emoji` for a platform (Twitch Lives' intro: `title` "📡 Twitch Lives", `app_emoji: twitch`).
+- Name `thumbnail` only when it is not `default`, and `app_emoji` for a platform (the intro of Lives da Twitch: `title` "📡 Lives da Twitch", `app_emoji: twitch`).
 
 Don't:
 

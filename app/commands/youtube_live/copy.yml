@@ -24,10 +24,10 @@ command:
       pt-br: 📊 Estatísticas de Lives do YouTube
     delivered:
       one:
-        en-us: ✅ I sent 1 live notification in the last $days days!
+        en-us: ✅ I sent 1 stream notification in the last $days days!
         pt-br: ✅ Enviei 1 aviso de live nos últimos $days dias!
       other:
-        en-us: ✅ I sent $count live notifications in the last $days days!
+        en-us: ✅ I sent $count stream notifications in the last $days days!
         pt-br: ✅ Enviei $count avisos de live nos últimos $days dias!
 
 ui:

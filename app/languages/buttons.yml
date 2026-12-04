@@ -157,7 +157,7 @@ stats:
 select:
   label:
     en-us: Select
-    pt-br: Selecionar
+    pt-br: Escolher
 
 choose:
   label:

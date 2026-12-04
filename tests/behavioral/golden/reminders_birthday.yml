@@ -249,13 +249,13 @@ screens:
     - set components.0.children.5.children.0.content: |-
         🗓️ **⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.fields.date.label⟩**
         > 28
-  day:
+  date.day:
     modal:
-      title: 🗓️ ⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.day.modal.title⟩
+      title: 🗓️ ⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.fields.date.label⟩
       fields:
       - {label: ⟨reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.day.modal.inputs.day.label⟩, required: true, style: short, max_length: 2, default: ''}
-  day+customize:day:
-    from: day
+  date.day+customize:day:
+    from: date.day
     changes:
     - set modal.fields.0.default: '31'
   invalid_date:
@@ -844,13 +844,13 @@ screens:
       - |-
         ### Settings
         📺 **Channel:** <#100>
-        🌎 **Timezone:** Brazil (UTC-3)
+        🌎 **Time zone:** Brazil (UTC-3)
         🕒 **Notification time:** 08:00
         📣 **Mention:** @everyone
         ✍️ **Allow self sign-up:** Yes
         💬 **Birthday message:** Keiko's default
       - Edit
-      - Once you confirm, you add the birthdays on the panel, or each member adds their own with `/birthday`!
+      - Once you confirm, you can add the birthdays on the panel, or each member can add their own with `/birthday`!
       - -# • Step 3 of 3 | Use the `/report` command to tell me a bug
       - Preview
       - Confirm
@@ -884,12 +884,12 @@ flows:
   - select month ["02"]:
     - edit M2 birthday_member_config.editing
   - click customize:day:
-    - modal day
+    - modal date.day
   - 'modal_submit {"Dia": "31"}':
     - edit M2 birthday_member_config.editing
     - send M3 invalid_date (delete_after 10)
   - click customize:day:
-    - modal day+customize:day
+    - modal date.day+customize:day
   - 'modal_submit {"Dia": "28"}':
     - edit M2 birthday_member_config.editing+modal_submit
   - click done:

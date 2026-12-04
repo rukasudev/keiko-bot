@@ -58,7 +58,7 @@ screens:
     components_v2: true
     rendered:
       pt-br:
-      - '## 📡 Twitch Lives'
+      - '## 📡 Lives da Twitch'
       - Aviso no servidor quando estes streamers entram ao vivo.
       - 🔔 **Notificações:** 2 de 3
       - Adicionar
@@ -969,7 +969,7 @@ screens:
     rendered:
       en-us:
       - '## ✅ All set?'
-      - Here's a summary of your choices so far. All set for me to turn on the **Twitch Lives** feature with the settings below? 🐶
+      - Here's a summary of your choices so far. All set for me to turn on the **Twitch Streams** feature with the settings below? 🐶
       - 🔔 **Notifications:** 1 of 3
       - Add
       - |-
@@ -992,7 +992,7 @@ screens:
     rendered:
       pt-br:
       - '## ✅ Tudo certo?'
-      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Twitch Lives** com as configurações abaixo? 🐶
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Lives da Twitch** com as configurações abaixo? 🐶
       - 🔔 **Notificações:** 1 de 3
       - Adicionar
       - |-
@@ -1165,7 +1165,7 @@ flows:
     - edit M1 channel+channel=general@setup_happy
   - click customize:streamer:
     - modal streamer
-  - 'modal_submit {"Streamer''s Twitch nick (with or without @)": "gaules"}':
+  - 'modal_submit {"Twitch username (with or without @)": "gaules"}':
     - edit M1 channel+modal_submit@setup_happy
     - edit M1 channel+modal_submit@setup_happy#2
   - select notification_messages_mode ["custom"]:
