@@ -2,7 +2,7 @@
 
 Built for `/admin insights`, but nothing here knows about analytics: any
 command that would otherwise become a handful of sibling commands can compose
-it instead. Reference: docs/analytics.md
+it instead. Reference: docs/releasing.md, "Reading the analytics"
 """
 from typing import Any, Awaitable, Callable, List, Mapping, Optional, Sequence
 

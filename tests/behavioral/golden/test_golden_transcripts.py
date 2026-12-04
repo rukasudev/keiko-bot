@@ -1,6 +1,6 @@
 """Golden books: every canonical admin path of every form, one book per form.
 
-These are the UX contract of the form engine (review II.3). Each form keeps one
+These are the UX contract of the form engine. Each form keeps one
 `tests/behavioral/golden/<form>.yml`: every screen once, every text written as
 the copy key that wrote it, and the words of the screens its paths module names
 in `golden_book(FORM, rendered=...)` in both locales. Record them with
