@@ -3,6 +3,10 @@ reference: it is current, every `docs/*.md` is in exactly one group of `GROUPS` 
 its first heading and the start of its first paragraph, and every link it holds is
 relative and reaches a file of the repository. Every test file a doc, `CLAUDE.md`, a
 rule or a skill names exists, so a test that moved is never looked for where it was.
+
+`CLAUDE.md` is the router an agent reads first: it names every rule file, every skill
+and every doc, and every path, section and rule number that `CLAUDE.md`, a rule or a
+skill points an agent to resolves, so a rule is never one dead pointer away.
 """
 
 import os
@@ -53,6 +57,20 @@ else lives there. And this third sentence never reaches the card.
 
 TEST_PATH = re.compile(r"tests/[\w./-]*\w")
 
+ROUTER = "CLAUDE.md"
+DOC_PATH = re.compile(r"(?<![\w/.-])((?:docs|\.claude)/[\w./<>*-]*[\w>*])")
+PLACEHOLDER = re.compile(r"<[^>]+>")
+QUOTED = r'"[^"]+"'
+SECTION = r"§\s?\d+(?:\.\d+)*"
+POINTER = re.compile(
+    r"((?:docs|\.claude)/[\w./<>-]*\.md|CLAUDE\.md)(#[\w-]+)?`?,?\s+"
+    rf"((?:{SECTION}|{QUOTED})(?:(?:,\s*|\s+and\s+|\s+or\s+)(?:{SECTION}|{QUOTED}))*)"
+)
+NAMED_RULE = re.compile(
+    r"\b(code-style|testing\.md)`?,?\s+rules?\s+(\d+)(?:\s*(?:to|-|and)\s*(\d+))?"
+)
+RULE_FILES = {"code-style": ".claude/rules/code-style.md", "testing.md": ".claude/rules/testing.md"}
+
 EXAMPLE_TEST = "tests/test_greet.py"
 
 
@@ -65,6 +83,88 @@ def _guides() -> list:
     found = [*DOCS.glob("**/*.md"), root / "CLAUDE.md"]
     found += [*root.glob(".claude/rules/*.md"), *root.glob(".claude/skills/*/SKILL.md")]
     return sorted(found)
+
+
+def _routed() -> list:
+    """`CLAUDE.md`, every rule file and every skill: what points an agent somewhere."""
+    root = DOCS.parent
+    found = [root / ROUTER, *root.glob(".claude/rules/*.md")]
+    return sorted([*found, *root.glob(".claude/skills/*/SKILL.md")])
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _headings(path) -> list[str]:
+    """The headings of the markdown at `path`, outside code fences, as written."""
+    headings, fence = [], False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        elif not fence and (found := re.match(r"#{1,6}\s+(.+?)\s*$", line)):
+            headings.append(_flat(found.group(1)))
+    return headings
+
+
+def _anchor(heading: str) -> str:
+    return re.sub(r"[^\w\s-]", "", heading.lower()).strip().replace(" ", "-")
+
+
+def _has_section(path, section: str) -> bool:
+    """Whether the markdown at `path` holds `section`: `§N` a heading numbered N, a
+    quoted name a heading of that name (its number aside), `#slug` its anchor."""
+    headings = _headings(path)
+    if section.startswith("§"):
+        number = section.lstrip("§ ")
+        return any(re.match(rf"{re.escape(number)}\.?(\s|$)", item) for item in headings)
+
+    if section.startswith("#"):
+        return section[1:] in {_anchor(item) for item in headings}
+
+    name = _flat(section.strip('"'))
+    return any(re.sub(r"^\d+(\.\d+)*\.?\s+", "", item) == name or item == name for item in headings)
+
+
+def _resolves(path: str) -> bool:
+    """Whether a path a router names reaches the repository: a file or a folder, and
+    a placeholder (`<id>`) at least one file."""
+    root = DOCS.parent
+    if "<" in path or "*" in path:
+        return any(root.glob(PLACEHOLDER.sub("*", path)))
+    return (root / path).exists()
+
+
+def _numbered(path) -> set[int]:
+    text = path.read_text(encoding="utf-8")
+    return {int(number) for number in re.findall(r"^(?:##\s+)?(\d+)\.\s", text, re.MULTILINE)}
+
+
+def dead_pointers(text: str, where: str) -> list[str]:
+    """Every path, section and rule number the router `text` names that resolves to
+    nothing, as `<where>: <pointer>`."""
+    root = DOCS.parent
+    dead = [
+        f"{where}: {path}"
+        for path in DOC_PATH.findall(text)
+        if not _resolves(path.rstrip("."))
+    ]
+    for found in POINTER.finditer(text):
+        path, anchor, sections = found.group(1), found.group(2), found.group(3)
+        target = root / path
+        if not target.is_file():
+            continue
+        named = re.findall(rf"{SECTION}|{QUOTED}", sections) + ([anchor] if anchor else [])
+        dead += [
+            f"{where}: {path} {section}"
+            for section in named
+            if not _has_section(target, section)
+        ]
+    for name, first, last in NAMED_RULE.findall(text):
+        rules = _numbered(root / RULE_FILES[name])
+        wanted = range(int(first), int(last or first) + 1)
+        dead += [f"{where}: {name} rule {number}" for number in wanted if number not in rules]
+    return dead
 
 
 def _dated(text: str) -> bool:
@@ -194,3 +294,56 @@ def test_a_doc_path_is_read_up_to_its_test_and_placeholders_are_skipped():
 
     assert _test_paths(text) == ["tests/test_gone.py", "tests/forms"]
     assert _dated(THINGS)
+
+
+def test_claude_md_names_every_rule_file_and_every_skill():
+    root = DOCS.parent
+    router = (root / ROUTER).read_text(encoding="utf-8")
+    files = [*root.glob(".claude/rules/*.md"), *root.glob(".claude/skills/*/SKILL.md")]
+
+    unnamed = [
+        path.relative_to(root).as_posix()
+        for path in files
+        if path.relative_to(root).as_posix() not in router
+    ]
+
+    assert unnamed == [], f"name each in CLAUDE.md, 'Rules and skills': {unnamed}"
+
+
+def test_every_doc_is_named_by_claude_md_a_rule_or_a_skill():
+    root = DOCS.parent
+    routed = " ".join(path.read_text(encoding="utf-8") for path in _routed())
+
+    orphans = [name for name in _markdown_files() if f"docs/{name}" not in routed]
+
+    assert orphans == [], f"point an agent at each, or take it out: {orphans}"
+
+
+def test_every_pointer_of_claude_md_the_rules_and_the_skills_resolves():
+    root = DOCS.parent
+    dead = [
+        pointer
+        for path in _routed()
+        for pointer in dead_pointers(
+            path.read_text(encoding="utf-8"), path.relative_to(root).as_posix()
+        )
+    ]
+
+    assert dead == [], f"point each at a path, heading or rule that exists: {dead}"
+
+
+def test_a_dead_path_a_missing_section_and_a_missing_rule_are_found():
+    text = (
+        'See `docs/gone.md`, `docs/commands.md`, "No such heading" and '
+        '"The token syntax", `docs/form-configuration.md` §42, '
+        "`.claude/skills/<name>/SKILL.md` and code-style rules 30 to 99."
+    )
+
+    dead = dead_pointers(text, "x")
+
+    assert "x: docs/gone.md" in dead
+    assert 'x: docs/commands.md "No such heading"' in dead
+    assert 'x: docs/commands.md "The token syntax"' not in dead
+    assert "x: docs/form-configuration.md §42" in dead
+    assert "x: code-style rule 99" in dead and "x: code-style rule 31" not in dead
+    assert not any("SKILL" in pointer for pointer in dead)
