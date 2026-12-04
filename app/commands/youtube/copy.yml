@@ -13,7 +13,7 @@ command:
   setup:
     label:
       en-us: YouTube Videos
-      pt-br: YouTube Vídeos
+      pt-br: Vídeos do YouTube
     description:
       en-us: I let the server know when a new video is out
       pt-br: Aviso no servidor quando sai um vídeo novo no canal
@@ -21,7 +21,7 @@ command:
   stats:
     title:
       en-us: 📊 YouTube Videos Statistics
-      pt-br: 📊 Estatísticas de YouTube Vídeos
+      pt-br: 📊 Estatísticas de Vídeos do YouTube
     delivered:
       one:
         en-us: ✅ I sent 1 new video notification in the last $days days!

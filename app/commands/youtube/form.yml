@@ -3,7 +3,7 @@ steps:
     key: form
     title:
       en-us: ▶️ YouTube Videos
-      pt-br: ▶️ YouTube Vídeos
+      pt-br: ▶️ Vídeos do YouTube
     description:
       en-us: I let the server know whenever your favorite youtubers post a new video!
       pt-br: Eu aviso no servidor sempre que seus youtubers favoritos postam um vídeo novo!

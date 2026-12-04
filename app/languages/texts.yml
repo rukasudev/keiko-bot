@@ -169,8 +169,8 @@ notices:
 # open: a parent slash group -> its name
 groups:
   moderations:
-    en-us: moderations
-    pt-br: moderações
+    en-us: moderation
+    pt-br: moderação
   notifications:
     en-us: notifications
     pt-br: notificações

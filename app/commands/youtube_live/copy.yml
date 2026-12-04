@@ -12,16 +12,16 @@ command:
 
   setup:
     label:
-      en-us: YouTube Lives
-      pt-br: YouTube Lives
+      en-us: YouTube Streams
+      pt-br: Lives do YouTube
     description:
       en-us: I let the server know when your channels go live on YouTube
       pt-br: Aviso no servidor quando seus canais entram ao vivo no YouTube
 
   stats:
     title:
-      en-us: 📊 YouTube Lives Statistics
-      pt-br: 📊 Estatísticas de YouTube Lives
+      en-us: 📊 YouTube Streams Statistics
+      pt-br: 📊 Estatísticas de Lives do YouTube
     delivered:
       one:
         en-us: ✅ I sent 1 live notification in the last $days days!
