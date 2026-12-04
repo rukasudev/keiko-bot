@@ -33,16 +33,11 @@ refactor that keeps the guarantee never edits it. The layers are in
 
 ## How a test drives Keiko
 
-6. Use only the harness's public actions and reads, the tables of
-   `docs/form-scenario-testing.md`: `start`, `start_command`, `open_from`, `run`, `post`,
-   `click`, `select_option`, `submit_modal`, `submit_file_upload`, `confirm`,
-   `configure`, `cancel`, `go_back`, `dismiss`, `leave`, `interaction()`,
-   `click_after_restart`, `click_custom_id`, `react`, `unreact`, `expire`, `sweep`,
-   `expiry_loop_pass`,
-   `later`, `discord_refuses`, `restart`, `finish`, the `expect_*` checks,
-   `get_persisted`, `card_state`, `answers`, `outputs`, `drawn`, `sessions`,
-   `held_sessions`, `live_messages`, `pending_modal_inputs`, `fill_tokens`, and the flows
-   of `tests/behavioral/flows/` and the helpers of `tests/helpers/`.
+6. Use only the harness's public actions and reads: the tables and lists of
+   `docs/form-scenario-testing.md`, "The driver (`FormScenario`)", the flows of
+   `tests/behavioral/flows/`
+   (`docs/form-scenario-testing.md`, "Flows: the steps tests share (`tests/behavioral/flows/`)")
+   and the helpers of `tests/helpers/`.
 7. Never touch `scenario.store`, `RUNTIME`, `locators.dispatch_click`,
    `current_message.deleted = ...` or discord.py internals
    (`__discord_ui_compiled_template__`, `DynamicItem.__subclasses__`). If a test needs one,
