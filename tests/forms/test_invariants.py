@@ -1,4 +1,4 @@
-"""The twelve invariants of the review (section 5), one test each.
+"""The twelve invariants of the form engine, one test each.
 
 I10 and I12 are enforced by tests/forms/test_boundary.py; I11 by the
 adapter's executor test. The rest live here, on the real definitions.

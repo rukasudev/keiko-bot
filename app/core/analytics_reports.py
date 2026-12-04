@@ -12,7 +12,7 @@ Two kinds of read, and only the first one is cheap by construction:
   the number of guilds that configured the feature, on an admin-only screen; if
   one of them grows past a few hundred, the provider is where batching goes.
 
-Reference: docs/analytics.md
+Reference: docs/releasing.md, "Reading the analytics"
 """
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple

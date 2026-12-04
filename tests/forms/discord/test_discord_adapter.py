@@ -1,9 +1,9 @@
 """The Discord adapter under the offline harness.
 
-The goldens prove the screens; these prove the hostile-environment rules the
-review names (4.6, II.1): a duplicate click does nothing, a stale click gets a
-notice and the current screen, two concurrent clicks are serialized, expiry is
-visible, a replacement survives a failed delete, and payloads obey Discord.
+The goldens prove the screens; these prove the hostile-environment rules: a
+duplicate click does nothing, a stale click gets a notice and the current screen,
+two concurrent clicks are serialized, expiry is visible, a replacement survives a
+failed delete, and payloads obey Discord.
 """
 
 import asyncio

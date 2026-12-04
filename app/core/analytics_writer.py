@@ -8,7 +8,7 @@ event the catalog marks `counts_as_value`); Keiko's own totals go to `analytics.
 each command's calls, failures and latency, and the tallies an event declares in
 `tally`. The activity and interactions documents land in the `events` database,
 and the closed traces the trace sink queued in `traces.runs`.
-Reference: docs/analytics.md
+Reference: docs/analytics.md §4 and docs/data-model.md, "Analytics storage"
 """
 from dataclasses import dataclass
 from datetime import datetime, timezone

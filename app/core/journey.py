@@ -7,7 +7,7 @@ is the same `Trace` structure kept open and re-rendered instead of closed.
 Lines come from the product events that are already emitted, through
 `analytics.register_observer`. Nothing here is instrumented separately, so a
 line in the log can never disagree with a number in a dashboard.
-Reference: docs/analytics.md
+Reference: docs/releasing.md, "The journey"
 """
 import asyncio
 import logging
