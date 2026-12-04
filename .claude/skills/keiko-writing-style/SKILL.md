@@ -194,7 +194,7 @@ writes only its copy.
 8. The buttons, outside the card (Buttons, below).
 
 A single choice still waits for Avançar: picking an option never moves to the next screen
-on its own. A list command (Twitch, YouTube, YouTube lives, Kick, Cargos por Reação) adds
+on its own. A list command (Lives da Twitch, Vídeos do YouTube, Lives do YouTube, Lives da Kick, Cargos por Reação) adds
 several items in the setup with the list's **Adicionar**.
 
 ```text
@@ -245,8 +245,8 @@ Escolha o que rende mais XP no seu servidor.
   first block has no heading of its own, both headings without an emoji.
 - No screen draws the same emoji twice (a title, a heading, a label, a button, the
   option a select shows); a button repeated with its label, such as each block's Editar,
-  counts once. A panel button drops the emoji the panel's title wears (YouTube Vídeos'
-  ▶️ on a paused panel's Despausar), and page turns carry no arrow.
+  counts once. A panel button drops the emoji the panel's title wears (the ▶️ of
+  Vídeos do YouTube on a paused panel's Despausar), and page turns carry no arrow.
 - An edit the panel opens is titled for what it edits, by the name the panel gives it (`## 🎉 Canal`, `## 📡 Notificação #1`), over "Editando pelo painel de **<command>**." (`texts.setup_frame.editing`), never "Configurando".
 - A `## ` heading never breaks inside a hyphenated word (the engine joins the hyphen to
   the next word: "Boas-Vindas" wraps whole).
@@ -409,7 +409,7 @@ The boundary is deliberately narrow and it lives here. Do not widen it by analog
 
 Every rule below is about what a user sees; on the two operator surfaces named above, the English-only, no-personality, structural-punctuation exceptions apply instead. Every rule of the sections above is as strict; these are the ones said only here.
 
-- ALWAYS name the feature in a state change by its own name in bold (`**$feature**`, "Ativei a funcionalidade **Bloqueio de Links**"), its slash command only in backticks (`` `/$command_name` ``), and call it a **funcionalidade** / **feature** in the activation, the disable, the history and the review ("Funcionalidade ativada com sucesso!", "Funcionalidade desativada com sucesso!", "feitas na funcionalidade **Bloqueio de Links**", "ativar a funcionalidade **Bloqueio de Links**"), never "comando" there, because the admin turned on a feature, not a slash command; the disable question keeps its own wording ("O comando **Twitch Lives** será desativado...") and the pause its "Comando pausado".
+- ALWAYS name the feature in a state change by its own name in bold (`**$feature**`, "Ativei a funcionalidade **Bloqueio de Links**"), its slash command only in backticks (`` `/$command_name` ``), and call it a **funcionalidade** / **feature** in the activation, the disable, the history and the review ("Funcionalidade ativada com sucesso!", "Funcionalidade desativada com sucesso!", "feitas na funcionalidade **Bloqueio de Links**", "ativar a funcionalidade **Bloqueio de Links**"), never "comando" there, because the admin turned on a feature, not a slash command; the disable question keeps its own wording ("O comando **Lives da Twitch** será desativado...") and the pause its "Comando pausado".
 - ALWAYS reuse `commands.responses.{enabled,paused,unpaused,disabled}` for state changes: a pause and an unpause draw the panel again (its title says "(Pausado)" and its button **Despausar**) and send their message beside it on an ephemeral note that removes itself after `ViewConstants.ACTION_NOTICE_SECONDS`; do not invent new state-change copy. The one exception is the line `/setup`'s category page says once under its description when a feature was turned on or off ("✨ Ebaa, a funcionalidade **$feature** foi ativada com sucesso!").
 - ALWAYS give a thing one name on every screen: the item's step, its review, its panel, its own screen and its modal read the same words (the messages' screen is headed by the card's name for them, a list's item by its card's title and its number, "Notificação #1", never the list's plural).
 - NEVER stack multiple emojis adjacent.

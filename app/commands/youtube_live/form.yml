@@ -2,8 +2,8 @@ steps:
   - type: intro
     key: form
     title:
-      en-us: 🎥 YouTube Lives
-      pt-br: 🎥 YouTube Lives
+      en-us: 🎥 YouTube Streams
+      pt-br: 🎥 Lives do YouTube
     description:
       en-us: I let the server know whenever your favorite youtubers go live on YouTube!
       pt-br: Eu aviso no servidor sempre que seus youtubers favoritos entram ao vivo no YouTube!

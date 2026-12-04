@@ -1,6 +1,6 @@
 name: Live notice
 summary: 'What Kick, Twitch and YouTube lives post in the server channel, outside the forms: one of the notice''s messages above an embed of the account, the live''s title linking to it, the account''s picture, the stream''s picture, its fields, the platform''s colour, the status footer and the link button to watch.'
-use_for: Every live a followed account starts; the video notice of YouTube Vídeos.
+use_for: Every live a followed account starts; the video notice of Vídeos do YouTube.
 engine: A live that starts on a followed account (app/core/lives.py), posted in the notice's channel.
 drawn_by:
 - app/ui/embed.py:announcement_embed
@@ -78,4 +78,4 @@ dont:
 - Never write "• " before the status footer.
 in_code: The message picked (one_message, `mention.before`), the status and the duration come from app/core/lives.py (with_status, stream_status, show_status); the footer from commands.live_notice and its overrides on global.facts.live_status and duration; the logo is platform_logo, app/assets/platforms/<platform>.png sent as a file; PlatformLink (button, view, logo, post) draws the Watch button; the embed's colour is the platform's, read from the `platforms` colours of tokens.yml; the Watch button is labelled by each command's `ui.buttons.watch`. The page sets the text roles.
 questions:
-- 'Not decided: YouTube Vídeos'' notice keeps the video link in its message for now; the owner is not sure it is needed (round 4, A7).'
+- 'Not decided: the notice of Vídeos do YouTube keeps the video link in its message for now; the owner is not sure it is needed (round 4, A7).'

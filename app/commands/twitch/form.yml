@@ -2,8 +2,8 @@ steps:
   - type: intro
     key: form
     title:
-      en-us: 📡 Twitch Lives
-      pt-br: 📡 Twitch Lives
+      en-us: 📡 Twitch Streams
+      pt-br: 📡 Lives da Twitch
     description:
       en-us: I let the server know whenever your favorite streamers go live on Twitch!
       pt-br: Eu aviso no servidor sempre que seus streamers favoritos entram ao vivo na Twitch!

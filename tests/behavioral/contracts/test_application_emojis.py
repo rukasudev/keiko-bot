@@ -14,7 +14,9 @@ until then; a live notice's Watch button wears it.
 import pytest
 
 from app.core import app_emojis
+from app.core.utils import ml
 from tests.behavioral.flows import stream_elements, twitch
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.mocks.discord import FakeApplication, FakeEmoji
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("application_emojis")]
@@ -52,7 +54,9 @@ async def test_the_setup_screens_and_the_panel_wear_the_platform_emoji(
     if place == "panel":
         twitch.seed(deps)
     expected = str(TWITCH) if uploaded else "📡"
-    words = "Twitch Lives" if place == "panel" else "Configurando Twitch Lives"
+    name = ml(f"{twitch.FORM}.command.setup.label", "pt-br")
+    framed = copy_text("texts.setup_frame.title", "pt-br", feature=name)
+    words = name if place == "panel" else framed
 
     scenario = await scenario_factory(locale="pt-br").start_command(twitch.FORM)
 
