@@ -469,7 +469,7 @@ async def test_a_new_language_redraws_the_settings_screen_in_it_at_once(
     assert texts[2:5] == [
         "🌐 **Language**\nThe language I speak in this server\n> 🇺🇸 English",
         "🕒 **Time zone**\n"
-        "The time zone I follow in new reminders, like birthday ones\n"
+        "The time zone I use for new reminders, like birthdays\n"
         "> 🇧🇷 Brazil (UTC-3)",
         "⌨️ **Prefix**\nI answer commands like `ks!ping` in the chat\n> `ks!`",
     ]
