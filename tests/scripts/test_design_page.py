@@ -3,7 +3,11 @@ design catalog, the story of every variant and the stories of every golden path 
 both locales, so its build is tested here.
 
 The site is the same bytes on every build, its page and its data keep under their
-size limits, and `make docs --check` refuses a stale one. Every golden screen is
+size limits, and `make docs --check` refuses a stale one and a file no build writes,
+which `make docs` removes. The catalog's text for agents is an index that names a text
+per component file of the catalog; each text carries its component's rules, picks,
+rows, do and don't and the code that draws it, and points at the YAML reference text
+for the keys of the model that picks it instead of listing them. Every golden screen is
 drawn in both locales and named in both, a modal a path opens is a screen of its
 own, each move "Jogar" plays leaves a screen through a control that screen draws,
 and the site links only files of the repository and the step strips it draws as
@@ -53,6 +57,7 @@ from scripts.keiko.designdoc.page import (  # noqa: E402
     inputs,
     pages,
 )
+from scripts.keiko.designdoc.render import TEXT, component_text  # noqa: E402
 from scripts.keiko.designdoc.site import strip_svg  # noqa: E402
 from scripts.keiko.designdoc.stories import changes  # noqa: E402
 from scripts.keiko.designdoc.stories import name as story_name  # noqa: E402
@@ -69,6 +74,9 @@ pytestmark = pytest.mark.unit
 KIT_CODE = Path(ROOT) / "scripts" / "keiko" / "templates" / "designdoc" / "kit.js"
 LIMITS = {PAGE: 10_000, KIT: 3_200_000, PLAY: 600_000}
 SELECTS = (3, 5, 6, 7, 8)
+OPTIONS = re.compile(
+    r'^Options: .* in `docs/(?P<file>[^`]+)`, "(?P<model>[^"]+)"\.$', re.M
+)
 
 
 def _catalog_copy(tmp_path: Path) -> edit.Editor:
@@ -101,7 +109,7 @@ def test_two_builds_write_the_same_bytes():
     first, second = build(), build()
 
     assert first.html == second.html
-    assert first.text == second.text
+    assert first.texts == second.texts
     assert first.files == second.files
 
 
@@ -216,12 +224,22 @@ def test_the_check_refuses_a_stale_design_page_and_a_file_no_build_writes(
     assert main(["--check", "--out", str(tmp_path)]) == 0
 
     (tmp_path / PAGE).write_text("stale", encoding="utf-8")
-    (tmp_path / "design-system" / "gone.png").write_bytes(b"old")
+    gone = [
+        tmp_path / "design-system" / "gone.png",
+        tmp_path / "design-system" / "components" / "gone.md",
+        tmp_path / "yaml-reference" / "gone.md",
+    ]
+    for path in gone:
+        path.write_bytes(b"old")
 
     assert main(["--check", "--out", str(tmp_path)]) == 1
     said = capsys.readouterr().err
     assert f"{tmp_path / PAGE} is stale: run make docs" in said
-    assert f"{tmp_path / 'design-system' / 'gone.png'} is stale" in said
+    assert all(f"{path} is stale" in said for path in gone)
+
+    write(tmp_path)
+
+    assert not any(path.exists() for path in gone)
 
 
 @pytest.mark.parametrize("path", source.files(), ids=lambda path: source.shown(path))
@@ -610,19 +628,37 @@ def test_every_variant_is_listed_under_its_component_as_its_story_or_why_none_sh
             ), name
 
 
-def test_the_text_for_agents_carries_every_component_and_how_to_pick_it():
+def test_the_text_for_agents_is_an_index_and_a_text_per_component_file():
     built = build()
+    index = built.texts[TEXT]
+    files = (source.CATALOG / "components").glob("*.yml")
 
+    assert set(built.texts) == {TEXT, *(component_text(path.stem) for path in files)}
     for component in built.data["components"]:
-        assert f"### {component['name']} (`{component['id']}`)" in built.text
+        said = built.texts[component_text(component["id"])]
+        assert f"`docs/{component_text(component['id'])}`" in index
+        assert said.startswith(f"# {component['name']} (`{component['id']}`)\n")
         for rule in component["rules"]:
-            assert rule["says"] in built.text
+            assert rule["says"] in said
         for pick in component["picked_by"]:
-            assert pick["says"] in built.text
+            assert pick["says"] in said
         for row in component["rows"]:
-            assert f"- `{row['name']}`: " in built.text
+            assert f"- `{row['name']}`: " in said
         for item in (*component["do"], *component["dont"]):
-            assert f"- {item}" in built.text
+            assert f"- {item}" in said
+        for item in component["drawn_by"]:
+            assert f"- `{item}`" in said
+
+
+def test_a_components_options_point_at_its_model_in_the_yaml_reference_text():
+    texts = build().texts
+    pointed = [found for said in texts.values() for found in OPTIONS.finditer(said)]
+
+    assert pointed
+    assert not any("Options of" in said for said in texts.values())
+    for found in pointed:
+        reference = (DOCS / found["file"]).read_text(encoding="utf-8")
+        assert f"\n## {found['model']}\n" in reference, found.group(0)
 
 
 def test_the_place_of_a_features_buttons_is_drawn_as_that_place_not_as_a_gap():
@@ -638,8 +674,9 @@ def test_the_place_of_a_features_buttons_is_drawn_as_that_place_not_as_a_gap():
     assert places
     for button in places:
         assert (button["name"], button["label"], button["style"]) == ("", None, "")
-    assert built.text.count("the place of the feature's own buttons") == len(places)
-    assert "`` (" not in built.text
+    said = "".join(built.texts.values())
+    assert said.count("the place of the feature's own buttons") == len(places)
+    assert "`` (" not in said
     assert not any("which has no look" in gap for gap in built.data["gaps"])
 
 
