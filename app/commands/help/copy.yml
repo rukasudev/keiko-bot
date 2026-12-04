@@ -13,8 +13,8 @@ command:
       en-us: help
       pt-br: ajuda
     description:
-      en-us: Keiko helps you understand how to use the available commands
-      pt-br: Keiko ajuda você a entender como usar os comandos disponíveis
+      en-us: Keiko shows you how to use his commands
+      pt-br: Keiko te mostra como usar os comandos dele
     # open: the folder's other app commands -> a SlashCommand
     commands:
       ping:
@@ -22,8 +22,8 @@ command:
           en-us: ping
           pt-br: ping
         description:
-          en-us: Keiko shows you what your current response time is
-          pt-br: Keiko mostra qual o seu tempo de resposta atual
+          en-us: Keiko shows his response time right now
+          pt-br: Keiko mostra o tempo de resposta dele agora
 
 ui:
   # open: text names -> a text, or a table of texts
@@ -44,25 +44,25 @@ ui:
         en-us: 📚 Available commands
         pt-br: 📚 Comandos disponíveis
       description:
-        en-us: "Here are my commands that will help you make your server more cozy! ✨\n\nTaking care of this server? Use `${context.commands.setup}` to turn on and adjust my features! ⚙️\n\nSelect a command below to see its description and run it directly ⬇️"
-        pt-br: "Aqui estão meus comandos que irão te ajudar a deixar seu servidor mais aconchegante! ✨\n\nCuida deste servidor? Use `${context.commands.setup}` para ativar e ajustar minhas funcionalidades! ⚙️\n\nSelecione um comando abaixo para ver sua descrição e executá-lo diretamente ⬇️"
+        en-us: "Here are my commands to make your server even cozier! ✨\n\nTaking care of this server? Use `${context.commands.setup}` to turn on and adjust my features! ⚙️\n\nPick a command below to see what it does and run it right away ⬇️"
+        pt-br: "Esses são os meus comandos para deixar seu servidor ainda mais aconchegante! ✨\n\nCuida deste servidor? Use `${context.commands.setup}` para ativar e ajustar minhas funcionalidades! ⚙️\n\nEscolha um comando abaixo para ver o que ele faz e usar na hora ⬇️"
       placeholder:
         en-us: Select a command
-        pt-br: Selecione um comando
+        pt-br: Escolha um comando
       detail:
         title:
           en-us: 📚 Command description
           pt-br: 📚 Descrição do comando
         description:
-          en-us: "If you need more information about a specific command, don't hesitate to send us a message on my official server with the `${context.commands.support}` command! 💌\n\n"
-          pt-br: "Se você precisar de mais informações sobre um comando específico, é só me chamar no meu servidor oficial com o comando `${context.commands.support}`! 💌\n\n"
+          en-us: "If you need more help with a command, don't hesitate to call me on my official server with the `${context.commands.support}` command! 💌\n\n"
+          pt-br: "Se precisar de mais ajuda com algum comando, é só me chamar no meu servidor oficial com o comando `${context.commands.support}`! 💌\n\n"
       overrides:
         - when:
             key: help.facts.configures
             is: false
           description:
-            en-us: "Here are my commands that will help you make your server more cozy! ✨\n\nSelect a command below to see its description ⬇️"
-            pt-br: "Aqui estão meus comandos que irão te ajudar a deixar seu servidor mais aconchegante! ✨\n\nSelecione um comando abaixo para ver sua descrição ⬇️"
+            en-us: "Here are my commands to make your server even cozier! ✨\n\nPick a command below to see what it does ⬇️"
+            pt-br: "Esses são os meus comandos para deixar seu servidor ainda mais aconchegante! ✨\n\nEscolha um comando abaixo para ver o que ele faz ⬇️"
       # open: record parts -> a line template
       lines:
         general:
@@ -105,6 +105,6 @@ ui:
   buttons:
     execute:
       label:
-        en-us: Execute
-        pt-br: Executar
+        en-us: Run
+        pt-br: Usar
       style: primary
