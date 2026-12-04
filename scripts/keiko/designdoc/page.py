@@ -4,7 +4,9 @@ of every golden screen in both locales: the page links the site's code in
 from `docs/design-system/kit.js` and `docs/design-system/play.js`, each record on a
 line of its own so a diff shows what moved.
 
-The same catalog is written as text for agents into `docs/design-system.md`.
+The same catalog is written as text for agents: an index of the foundations, the
+components, the field and screen catalog and the flows into `docs/design-system.md`,
+and a text per component into `docs/design-system/components/<id>.md`.
 
     make docs                                        # writes it with the other pages
     python -m scripts.keiko design bundle OUT.html   # one file, every asset inlined
@@ -24,7 +26,6 @@ from scripts.keiko.designdoc.assets import DOCS, FOLDER, TEMPLATES, data_uri, li
 from scripts.keiko.designdoc.render import Inputs, data, emoji_of, markdown
 
 PAGE = "design-system.html"
-TEXT = "design-system.md"
 KIT = f"{FOLDER}/kit.js"
 PLAY = f"{FOLDER}/play.js"
 TEMPLATE = TEMPLATES / "site.html"
@@ -46,14 +47,15 @@ Pages = dict[str, str | bytes]
 
 @dataclass(frozen=True)
 class Built:
-    """The catalog's data (for the text), the kit and the play map, the page, the
-    text for agents and the files it writes into `docs/design-system/`."""
+    """The catalog's data (for the texts), the kit and the play map, the page, the
+    texts for agents by their path in `docs/` and the data files it writes into
+    `docs/design-system/`."""
 
     data: Mapping[str, Any]
     kit: Mapping[str, Any]
     play: Mapping[str, Any]
     html: str
-    text: str
+    texts: Mapping[str, str]
     files: Mapping[str, str]
 
 
@@ -99,7 +101,7 @@ def served_html(built: Built) -> str:
 def pages() -> Pages:
     """Every file the design site writes into `docs/`, by its path there."""
     built = build()
-    return {PAGE: built.html, TEXT: built.text, **built.files}
+    return {PAGE: built.html, **built.texts, **built.files}
 
 
 def needed_emoji() -> set[str]:

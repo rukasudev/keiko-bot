@@ -1,7 +1,7 @@
 """The design page's data: the catalog's foundations, components and flows, every
 variant of a component as its story, every golden screen grouped by command, and the
 payload of each drawn state, as the JSON the page's template draws; and the same
-catalog as text for agents."""
+catalog as text for agents, an index and a text per component."""
 
 from __future__ import annotations
 
@@ -15,7 +15,14 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
-from scripts.keiko.designdoc.assets import KEIKO, PLATFORMS, Assets, emoji_in, twemoji
+from scripts.keiko.designdoc.assets import (
+    FOLDER,
+    KEIKO,
+    PLATFORMS,
+    Assets,
+    emoji_in,
+    twemoji,
+)
 from scripts.keiko.designdoc.source import (
     Catalog,
     Plain,
@@ -25,7 +32,8 @@ from scripts.keiko.designdoc.source import (
     shown,
 )
 from scripts.keiko.yamldoc.files import Reading, read_file
-from scripts.keiko.yamldoc.schema import Field, Model, Schema, Shape, read_schema
+from scripts.keiko.yamldoc.page import text_file
+from scripts.keiko.yamldoc.schema import Model, Schema, read_schema
 
 from app.core.commands import REPOSITORY, strict_yaml
 
@@ -41,12 +49,6 @@ PICKED_AT = {
     "section": ("CardStep", "sections"),
     "group": ("FormFile", "groups"),
 }
-SCALARS = {
-    "string": "text",
-    "integer": "number",
-    "number": "number",
-    "boolean": "yes or no",
-}
 SYNTAX = {
     "h2": ("## ", re.compile(r"^## \S")),
     "h3": ("### ", re.compile(r"^### \S")),
@@ -61,6 +63,8 @@ BUILD_ONLY = ("copy", "part", "away")
 PICTURED = ("media", "thumbnail", "image", "file")
 BLANK = "blank picture:"
 FEATURE_BUTTONS = "the feature's own buttons"
+TEXT = "design-system.md"
+COMPONENT_TEXTS = f"{FOLDER}/components"
 
 
 @dataclass(frozen=True)
@@ -588,15 +592,11 @@ class _Build:
             model = _picked_model(pick)
             if model is None:
                 continue
-            schema = _schema(_schema_of(pick))
-            fields = model.fields
-            if pick["key"]:
-                fields = tuple(field for field in fields if field.name == pick["key"])
             out.append(
                 {
                     "model": model.name,
-                    "doc": model.description.split("\n")[0],
-                    "fields": [_field(field, schema) for field in fields],
+                    "key": pick["key"],
+                    "reference": text_file(_schema_of(pick)),
                 }
             )
         return out
@@ -963,7 +963,7 @@ def _command_names() -> dict[str, dict[str, str]]:
 
 @cache
 def _schema(kind: str) -> Schema:
-    if kind == "copy":
+    if kind == "copy.yml":
         from app.core.copy_schema import CommandCopy
 
         return read_schema(CommandCopy)
@@ -974,12 +974,12 @@ def _schema(kind: str) -> Schema:
 
 
 def _schema_of(pick: Mapping[str, Any]) -> str:
-    return "copy" if pick["at"] == "response" else "form"
+    return "copy.yml" if pick["at"] == "response" else "form.yml"
 
 
 def _kinds_name(at: str) -> str:
     owner, field_name = PICKED_AT[at]
-    schema = _schema("form")
+    schema = _schema("form.yml")
     field = schema.models[owner].field(field_name)
     assert field is not None
     target = schema.target(field.shape)
@@ -1016,7 +1016,7 @@ def _picked(pick: Mapping[str, Any]) -> str:
 
 
 def _key_says(key: str, models: Sequence[Model]) -> str:
-    for model in [*models, *(_schema("form").models.values())]:
+    for model in [*models, *(_schema("form.yml").models.values())]:
         field = model.field(key)
         if field is not None and field.description:
             return f"{model.name}.{key}: {field.description}"
@@ -1039,52 +1039,11 @@ def _fact_says(fact: str) -> str:
 @cache
 def _forms() -> Reading:
     reading = Reading()
-    schema = _schema("form")
+    schema = _schema("form.yml")
     for path in sorted(COMMANDS.glob("*/form.yml")):
         relative = path.relative_to(REPOSITORY).as_posix()
         reading.extend(read_file(schema, path.read_text(encoding="utf-8"), relative))
     return reading
-
-
-def _field(field: Field, schema: Schema) -> Plain:
-    return {
-        "key": field.name,
-        "type": _type(field.shape, schema),
-        "required": field.required,
-        "default": field.default,
-        "role": field.role,
-        "says": " ".join(field.description.split()),
-    }
-
-
-def _type(shape: Shape, schema: Schema) -> str:
-    if shape.kind == "scalar":
-        text = SCALARS.get(shape.name, shape.name)
-    elif shape.kind == "const":
-        text = " | ".join(
-            json.dumps(value, ensure_ascii=False) for value in shape.values
-        )
-    elif shape.kind == "enum":
-        text = " | ".join(str(value) for value in shape.values)
-    elif shape.kind == "model":
-        text = (
-            "text in both locales"
-            if schema.models[shape.name].bilingual()
-            else shape.name
-        )
-    elif shape.kind == "kinds":
-        text = f"one {shape.name}"
-    elif shape.kind == "list":
-        text = (
-            f"list of {_type(shape.children[0], schema)}" if shape.children else "list"
-        )
-    elif shape.kind == "open":
-        text = f"map of {_type(shape.children[0], schema)}" if shape.children else "map"
-    elif shape.kind == "one_of":
-        text = " | ".join(_type(child, schema) for child in shape.children)
-    else:
-        text = "anything"
-    return f"{text} or null" if shape.nullable else text
 
 
 def _copy_keys(spec: Plain) -> list[str]:
@@ -1261,25 +1220,46 @@ def located(needles: Sequence[str], payload: Plain) -> list[int] | None:
     return None
 
 
-def markdown(page: Plain) -> str:
-    """The catalog as text for agents: every component with its rules, options,
-    variants, rows, do and don't, and how a form picks it, then every flow."""
+def markdown(page: Plain) -> dict[str, str]:
+    """The catalog as text for agents, by its path in `docs/`: an index of the
+    foundations, a line per component, the field and screen catalog and every flow,
+    and a text per component with its rules, options, variants, rows, do and don't,
+    how a form picks it and the code that draws it."""
+    texts = {TEXT: _md_index(page)}
+    texts |= {
+        component_text(component["id"]): _joined(_md_component(component))
+        for component in page["components"]
+    }
+    return texts
+
+
+def component_text(name: str) -> str:
+    """The path in `docs/` of the text for agents of the component `name`."""
+    return f"{COMPONENT_TEXTS}/{name}.md"
+
+
+def _md_index(page: Plain) -> str:
     out = [
         "# Keiko design system (generated)",
         "",
         "Generated by `make docs` from the design catalog; do not edit it by hand. "
-        "Each component says how a form picks it, the options of the model that picks "
-        "it, its variants and the keys or facts that select them, its button rows, its "
-        "rules with the tests that pin them, what to do and what not to do.",
+        "This index holds the foundations, one line per component, the field and "
+        "screen catalog and the flows. Each component has a text of its own, "
+        f"`docs/{COMPONENT_TEXTS}/<id>.md`, named on its line: how a form picks it, "
+        "its variants and the keys or facts that select them, its button rows, its "
+        "rules with the tests that pin them, what to do and what not to do, and the "
+        "code that draws it. Read this index, then the text of each component the "
+        "screen uses; the keys of the model that picks a component are in the YAML "
+        "reference text its own text names.",
         "",
         "## Foundations",
         "",
         *_md_foundations(page["foundations"]),
         "## Components",
         "",
+        *(_md_index_line(component) for component in page["components"]),
+        "",
     ]
-    for component in page["components"]:
-        out += _md_component(component)
     if page.get("styles"):
         out += _md_styles(page["styles"])
     if page["flows"]:
@@ -1293,6 +1273,29 @@ def markdown(page: Plain) -> str:
             out.append("")
             if flow["rules"]:
                 out += ["Rules:", "", *_md_rules(flow["rules"]), ""]
+    return _joined(out)
+
+
+def _md_index_line(component: Plain) -> str:
+    said = [
+        f"- {component['name']} (`{component['id']}`).",
+        f"Use for: {component['use_for']}",
+    ]
+    if component["picked_by"]:
+        said.append(f"{_md_picked(component)}.")
+    elif component["engine"]:
+        said.append(f"Drawn unasked: {component['engine']}")
+    said.append(f"Its text: `docs/{component_text(component['id'])}`.")
+    return " ".join(said)
+
+
+def _md_picked(component: Plain) -> str:
+    return "Pick it in YAML: " + "; ".join(
+        pick["says"] for pick in component["picked_by"]
+    )
+
+
+def _joined(out: Sequence[str]) -> str:
     return "\n".join(out).rstrip("\n") + "\n"
 
 
@@ -1326,8 +1329,8 @@ def _md_styles(styles: Plain) -> list[str]:
         out += [
             "### Known drifts",
             "",
-            "What the code draws today against the styles above, recorded by the "
-            "round 12 audit and left for a later round:",
+            "Where the code draws a screen differently from the styles above "
+            "today, each left as it is until it is fixed:",
             "",
         ]
         out += [f"- {item}" for item in styles["drifts"]] + [""]
@@ -1339,6 +1342,24 @@ def _md_foundations(foundations: Plain) -> list[str]:
     out += [
         f"| `{c['name']}` | `#{c['hex']}` | {c['use']} |"
         for c in foundations["colours"]
+    ]
+    out += [
+        "",
+        "### Platform colours",
+        "",
+        "A live notice wears the colour of the platform it is about.",
+        "",
+        "| Platform | Hex | Use |",
+        "|---|---|---|",
+    ]
+    out += [
+        f"| `{p['name']}` | `#{p['hex']}` | {p['use']} |"
+        for p in foundations["platforms"]
+    ]
+    out += ["", "### Pictures", "", "| Name | File | Use |", "|---|---|---|"]
+    out += [
+        f"| `{p['name']}` | `{p['file']}` | {p['use']} |"
+        for p in foundations["pictures"]
     ]
     out += ["", "### Text roles", "", "| Role | Markdown |", "|---|---|"]
     out += [f"| `{r['role']}` | `{r['syntax']}` |" for r in foundations["text"]]
@@ -1373,18 +1394,20 @@ def _md_rules(rules: Sequence[Plain]) -> list[str]:
 
 
 def _md_component(component: Plain) -> list[str]:
+    source = f"`{component['source']}`" if component["source"] else "the catalog"
     out = [
-        f"### {component['name']} (`{component['id']}`)",
+        f"# {component['name']} (`{component['id']}`)",
+        "",
+        f"Generated by `make docs` from {source}; do not edit it by hand. The "
+        "foundations, every other component, the field and screen catalog and the "
+        f"flows are in `docs/{TEXT}`.",
         "",
         component["summary"],
         "",
         f"- Use for: {component['use_for']}",
     ]
     if component["picked_by"]:
-        out.append(
-            "- Pick it in YAML: "
-            + "; ".join(pick["says"] for pick in component["picked_by"])
-        )
+        out.append(f"- {_md_picked(component)}")
     if component["engine"]:
         out.append(f"- Drawn unasked: {component['engine']}")
     out.append(
@@ -1397,8 +1420,8 @@ def _md_component(component: Plain) -> list[str]:
 
 def _md_parts(component: Plain) -> list[str]:
     out = [*_md_variants(component["variants"]), *_md_rows(component["rows"])]
-    for option in component["options"]:
-        out += _md_options(option)
+    out += [_md_options(option) for option in component["options"]]
+    out += [""] if component["options"] else []
     for title, items in (
         ("Rules:", _md_rules(component["rules"])),
         ("Do:", [f"- {item}" for item in component["do"]]),
@@ -1406,6 +1429,8 @@ def _md_parts(component: Plain) -> list[str]:
     ):
         out += [title, "", *items, ""] if items else []
     out += [f"In code: {component['in_code']}", ""]
+    drawn = [f"- `{item}`" for item in component["drawn_by"]]
+    out += ["Drawn by:", "", *drawn, ""] if drawn else []
     questions = [f"- {item}" for item in component["questions"]]
     return out + (["Questions for the owner:", "", *questions, ""] if questions else [])
 
@@ -1437,19 +1462,12 @@ def _md_rows(rows: Sequence[Plain]) -> list[str]:
     return [*out, ""]
 
 
-def _md_options(option: Plain) -> list[str]:
-    out = [
-        f"Options of `{option['model']}`:",
-        "",
-        "| Key | Type | Default | What it does |",
-        "|---|---|---|---|",
-    ]
-    for field in option["fields"]:
-        default = "required" if field["required"] else (field["default"] or "")
-        out.append(
-            f"| `{field['key']}` | {field['type']} | {default} | {field['says']} |"
-        )
-    return [*out, ""]
+def _md_options(option: Plain) -> str:
+    keys = f"the key `{option['key']}`" if option["key"] else "the keys"
+    return (
+        f"Options: {keys} of `{option['model']}`, in "
+        f'`docs/{option["reference"]}`, "{option["model"]}".'
+    )
 
 
 def _md_button(button: Plain) -> str:

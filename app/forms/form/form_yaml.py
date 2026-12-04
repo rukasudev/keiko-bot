@@ -295,8 +295,8 @@ class Option(Node):
         json_schema_extra={"role": "copy"},
     )
     value: Scalar = Field(
-        description="The value stored when the choice is picked; rules compare "
-        "with it.",
+        description="The value stored when the choice is picked, typed as written (a "
+        "number stays a number); rules compare with it.",
         json_schema_extra={"role": "data"},
     )
     style: ButtonStyle | None = Field(
@@ -384,11 +384,13 @@ class Select(Node):
 
     type: Literal["channels", "roles", "assignable_roles"] = Field(
         description="What the select picks: channels, roles, or only the roles Keiko "
-        "can assign.",
+        "can assign (`assignable_roles`, which drops a picked role Keiko cannot give "
+        "and names it on a warning beside the card).",
         json_schema_extra={"role": "identity"},
     )
     key: str = Field(
-        description="The state key the picked ids are written to.",
+        description="The state key the picked ids are written to: one id as itself, "
+        "several as a list, none as an empty list.",
         json_schema_extra={"role": "data"},
     )
     emoji: str | None = Field(
@@ -630,7 +632,9 @@ class ModalUpload(Node):
 
     validation: Extension = Field(
         description="Runs a registered validator over the uploaded file's size, "
-        "pixels and type before Keiko keeps it, and refuses the file it rejects.",
+        "pixels and type before Keiko keeps it, and refuses the file it rejects, "
+        "which is never uploaded.",
+        examples=[{"name": "image"}],
         json_schema_extra={"role": "behavior"},
     )
 
@@ -670,7 +674,9 @@ class InputsModal(ModalSpec):
     )
     inputs: tuple[TextField, ...] = Field(
         (),
-        description="The modal's inputs, five at most.",
+        description="The modal's inputs, which with its select and its image fit "
+        "Discord's five components, each label 45 characters at most and each "
+        "description 100.",
         json_schema_extra={"role": "structure"},
     )
     select: ModalSelect | None = Field(
@@ -728,7 +734,9 @@ class SectionBase(Node):
     )
     description: Text | None = Field(
         None,
-        description="Lines under the heading while the card is edited.",
+        description="Lines under the heading while the card is edited, their "
+        "`${answer...}` and `${context...}` tokens filled, for what the admin needs "
+        "while editing that part (the variables a message takes).",
         json_schema_extra={"role": "copy"},
     )
     keys: SectionKeys = Field(
@@ -747,13 +755,14 @@ class SectionBase(Node):
     about: About | None = Field(
         None,
         description="The link a pictured value reads beside its picture, over a line "
-        "that asks to check the picture.",
+        "that asks to check the picture; only with `image`.",
         json_schema_extra={"role": "visual"},
     )
     when: When | None = Field(
         None,
         description="Shows the section only while the rule over the card's state "
-        "holds; a hidden section is never required.",
+        "holds; a hidden section is never required and reads no line on the review "
+        "or the panel.",
         json_schema_extra={"role": "conditions"},
     )
     appears_in: Appearance = Field(
@@ -1020,7 +1029,9 @@ class FileUploadSection(PressedSection):
     """An image, default or uploaded."""
 
     type: Literal["file_upload"] = Field(
-        description="Draws an image the admin keeps default or uploads.",
+        description="Draws an image the admin keeps default (while `keys.mode` says "
+        "so) or uploads; with no `mode` it holds only the uploaded image, set once "
+        "there is one.",
         json_schema_extra={"role": "identity"},
     )
     modal: ModalSpec = Field(
@@ -1030,7 +1041,9 @@ class FileUploadSection(PressedSection):
     validation: Extension | None = Field(
         None,
         description="Runs a registered validator over the uploaded file's size, "
-        "pixels and type before Keiko keeps it, and refuses the file it rejects.",
+        "pixels and type before Keiko keeps it, and refuses the file it rejects, "
+        "which is never uploaded.",
+        examples=[{"name": "image"}],
         json_schema_extra={"role": "behavior"},
     )
 
@@ -1151,7 +1164,7 @@ class ModalInputSection(PressedSection):
     lookup_answers: Open[str] = _open(
         "hidden answer keys -> service.field of the lookup",
         "Keeps values the modal's lookup found as answers a later line or picture "
-        "reads.",
+        "reads, never listed and never saved.",
         role="data",
     )
 
@@ -1226,8 +1239,9 @@ class MultiSelectSection(PlaceheldSection, ScreenSection):
     )
     format: Literal["bullet", "code"] = Field(
         "bullet",
-        description="How each picked value reads in the list: as it is, or in code "
-        "like a link the admin typed.",
+        description="How each picked value reads on the review and the panel, one "
+        "bullet each: as it is, or in code like a link the admin typed; the card "
+        "quotes the picked options' labels on one line.",
         json_schema_extra={"role": "visual"},
     )
 
@@ -1279,7 +1293,8 @@ class ListSection(SectionBase):
     )
     list: str = Field(
         description="The list step whose items the card draws, adds and removes, for "
-        "a list that belongs on the card of its settings.",
+        "a list that belongs on the card of its settings; the setup never walks that "
+        "list on its own, and the review and the panel draw it as its own block.",
         json_schema_extra={"role": "structure"},
     )
 
@@ -1297,7 +1312,7 @@ class GroupSection(PressedSection, ScreenSection):
 
     type: Literal["group"] = Field(
         description="Draws a button that opens other sections on a screen of "
-        "their own.",
+        "their own, where every pick is a draft the card's Done saves.",
         json_schema_extra={"role": "identity"},
     )
     sections: tuple[str, ...] = Field(
@@ -1339,7 +1354,9 @@ class DesignSection(PlaceheldSection):
     """One design chosen on a gallery of previews."""
 
     type: Literal["design_select"] = Field(
-        description="Draws a design picked on a gallery of previews.",
+        description="Draws a design picked on a select of the designs, the chosen "
+        "design's preview under its line, and the gallery of every design only on a "
+        "part edit.",
         json_schema_extra={"role": "identity"},
     )
     options: tuple[Design, ...] = Field(
@@ -1717,8 +1734,9 @@ class StepBase(Node):
     )
     emoji: str | None = Field(
         None,
-        description="The step's emoji: leads its title, its rows on summaries and, on "
-        "a card, its header.",
+        description="The step's emoji: leads its title, its rows on summaries (where a "
+        "section's or a select's own emoji wins for its keys) and, on a card, its "
+        "header.",
         json_schema_extra={"role": "visual"},
     )
 
@@ -1847,7 +1865,7 @@ class TextStep(ContentStep):
 
     type: Literal["text"] = Field(
         description="Draws a card of one item whose button opens a modal with one "
-        "text input, checked before it is answered.",
+        "required text input, checked before it is answered.",
         json_schema_extra={"role": "identity"},
     )
     label: Text | None = Field(
@@ -1899,7 +1917,7 @@ class TextStep(ContentStep):
     about: About | None = Field(
         None,
         description="The link a pictured value reads beside its picture, over a line "
-        "that asks to check the picture.",
+        "that asks to check the picture; only with `image`.",
         json_schema_extra={"role": "visual"},
     )
     button: ButtonSpec | None = Field(
@@ -1918,7 +1936,7 @@ class TextStep(ContentStep):
     lookup_answers: Open[str] = _open(
         "hidden answer keys -> service.field of the lookup",
         "Keeps values the validator's lookup found as answers a later description, "
-        "line or picture reads.",
+        "line or picture reads, never listed and never saved.",
         role="data",
     )
 
@@ -2053,7 +2071,8 @@ class CardPreview(Node):
     required: Required = Field(
         default_factory=Required,
         description="Keys the preview is drawn from: while they are empty, Preview "
-        "answers `error` instead.",
+        "answers `error` on Keiko's warning card and the card stays as it was, never "
+        "for a list item's Preview, which runs over an item Done already accepted.",
         json_schema_extra={"role": "behavior"},
     )
     error: str = Field(
@@ -2066,7 +2085,8 @@ class CardPreview(Node):
     tokens: Open[PreviewToken] = _open(
         "preview tokens -> an answer or a context value",
         "Fills these `{token}` names in the previews of the messages the admin types, "
-        "such as the member, the server and the date.",
+        "such as the member, the server and the date, read from the card's own draft "
+        "first, a value its `transform` derives included.",
         role="data",
     )
 
@@ -2112,7 +2132,9 @@ class CardStep(ContentStep):
         False,
         description="Draws the sections that can stay empty (none of their keys "
         "required or seeded) on a page of their own after Next, the essentials "
-        "first; left out, every section is on the card.",
+        "first; left out, every section is on the card and each that can stay empty "
+        'reads "(optional)" after its label there and on the review, never on the '
+        "panel.",
         json_schema_extra={"role": "structure"},
     )
     edit: Literal["card", "field"] = Field(
@@ -2320,7 +2342,8 @@ class ItemsSpec(Node):
     name: Text | None = Field(
         None,
         description="What an item reads as on the panel, the review and its card, "
-        "written from the item's own answers; its `unique.key` value when left out.",
+        "written from the item's own answers; its `unique.key` value when left out, "
+        "and on a select of items, which draws no mention, in the words of its format.",
         examples=[
             {
                 "en-us": "${answer.role:role} → ${answer.time:time_span}",
@@ -2384,7 +2407,8 @@ class ReviewStep(StepBase):
     """The last screen: the summary and the final Confirm."""
 
     type: Literal["review"] = Field(
-        description="Draws the last screen: the summary and the final Confirm.",
+        description="Draws the last screen: the summary and the final Confirm, which "
+        "saves the setup and turns the summary into the activation card.",
         json_schema_extra={"role": "identity"},
     )
     title: Text = _filled(
@@ -2424,8 +2448,9 @@ class ReviewStep(StepBase):
     required: Required = Field(
         default_factory=Required,
         description="Refuses Confirm while a key of `all` is empty, or every key of "
-        "`any`, across the form's steps; a key of a step or a section its rule hides "
-        "never counts.",
+        "`any`, across the form's steps (a key of a step or a section its rule hides "
+        "never counts), and the panel refuses an edit or a removal that would leave "
+        "it unmet.",
         examples=[{"any": ["members_roles", "bots_roles"]}],
         json_schema_extra={"role": "behavior"},
     )
@@ -2457,7 +2482,8 @@ class ListStep(ContentStep):
     edit: Literal["list", "item"] = Field(
         "list",
         description="What one Edit opens on the panel and the review: the whole list, "
-        "or one item, each drawn as its own block with Edit and Preview (`item`).",
+        "or one item, each drawn as its own block with Edit and Preview (`item`, for "
+        "a list of a few items).",
         json_schema_extra={"role": "visual"},
     )
     remove: Literal["list", "item"] = Field(
@@ -2468,14 +2494,15 @@ class ListStep(ContentStep):
     )
     search: Search | None = Field(
         None,
-        description="Adds a Search that finds an item by the member its `unique.key` "
-        "picks, for a list keyed by members.",
+        description="Adds a Search to the panel's last row while the list holds an "
+        "item, which asks for a member and shows that member's item on a screen of "
+        "its own, for a list whose `unique.key` picks a member.",
         json_schema_extra={"role": "behavior"},
     )
     counter: Text | None = Field(
         None,
         description="The value beside the list's title on the panel and the review, "
-        "with `$count` and `$max`.",
+        "with `$count` and `$max`; a list with no item reads the empty value instead.",
         json_schema_extra={"role": "copy"},
     )
     last_item_warning: Text | None = Field(
