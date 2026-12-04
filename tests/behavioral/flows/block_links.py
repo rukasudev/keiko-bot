@@ -21,7 +21,7 @@ ENABLED = {
 PAUSED = {**ENABLED, "enabled": False}
 
 LINK_FIELD = {"pt-br": "Link ou site", "en-us": "Link or website"}
-ANSWER_FIELD = {"pt-br": "Digite minha resposta", "en-us": "Type my answer"}
+ANSWER_FIELD = {"pt-br": "O que eu digo", "en-us": "What I say"}
 DOMAIN_OPTION = {"pt-br": "option:🌐 Todos os links desse site",
                  "en-us": "option:🌐 Every link from this website"}
 

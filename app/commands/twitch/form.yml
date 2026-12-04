@@ -80,7 +80,7 @@ steps:
               inputs:
                 - key: streamer
                   label:
-                    en-us: Streamer's Twitch nick (with or without @)
+                    en-us: Twitch username (with or without @)
                     pt-br: O nick do streamer na Twitch (com ou sem @)
                   placeholder:
                     en-us: e.g. @shroud
@@ -136,7 +136,7 @@ steps:
               mode: notification_messages_mode
             screen:
               description:
-                en-us: "When there's more than one, I pick one at random for each live. You can use:\n- `{streamer}`: the streamer's nick\n- `{stream_link}`: the live link"
+                en-us: "When there's more than one, I pick one at random for each stream. You can use:\n- `{streamer}`: the streamer's username\n- `{stream_link}`: the stream link"
                 pt-br: "Quando houver mais de uma, eu sorteio uma a cada live. Você pode usar:\n- `{streamer}`: o nick do streamer\n- `{link_da_live}`: o link da live"
             button:
               label: ${ref.edit_messages}
@@ -148,7 +148,7 @@ steps:
                 label: ${ref.message}
                 placeholder: ${ref.live_message_placeholder}
                 description:
-                  en-us: "Use {streamer} for the nick and {stream_link} for the live link."
+                  en-us: "Use {streamer} for the username and {stream_link} for the stream link."
                   pt-br: "Use {streamer} para o nick e {link_da_live} para o link da live."
                 max_length: 100
                 multiline: true

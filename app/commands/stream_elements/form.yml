@@ -19,7 +19,7 @@ steps:
     title: ${ref.streamer}
     description:
       en-us: Which streamer should I fetch commands from?
-      pt-br: De qual streamer devo buscar os comandos?
+      pt-br: De qual streamer eu busco os comandos?
     emoji: 👤
     placeholder:
       en-us: e.g. @shroud

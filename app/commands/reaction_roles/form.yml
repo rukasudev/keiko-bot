@@ -29,7 +29,7 @@ steps:
     remove: item
     counter: ${ref.counter}
     last_item_warning:
-      en-us: "This is your only menu:\n\n$item\n\nIf you remove it, the **$feature** feature will be **turned off**, I'll delete the menu from its channel and you'll need to set it up again. Do you want to continue?"
+      en-us: "This is your only menu:\n\n$item\n\nIf you remove it, the **$feature** feature will be **turned off**, I'll delete the menu from its channel and you'll need to set it up again. Want to continue?"
       pt-br: "Esse é o seu único menu:\n\n$item\n\nSe você removê-lo, a funcionalidade **$feature** será **desativada**, eu apago o menu do canal e você vai precisar configurá-la de novo. Quer continuar?"
     steps:
       - type: card
@@ -70,7 +70,7 @@ steps:
             screen:
               title:
                 en-us: Where should I post the menu?
-                pt-br: Onde devo publicar o menu?
+                pt-br: Onde eu publico o menu?
           - type: value_select
             key: kind
             emoji: 🧩
@@ -173,7 +173,7 @@ steps:
                   pt-br: Vários cargos
                 value: several
                 description:
-                  en-us: A member takes as many roles of the menu as they want.
+                  en-us: A member can take as many roles from the menu as they want.
                   pt-br: O membro pega quantos cargos do menu quiser.
               - label:
                   en-us: Only one
