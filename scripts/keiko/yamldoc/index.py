@@ -54,11 +54,9 @@ class Group:
 GROUPS: tuple[Group, ...] = (
     Group(
         "Guides",
-        "How to make a change: what to read first, what to write and in which order.",
+        "How to make a change: what to write and in which order.",
         (
-            "agent-guide.md",
             "commands.md",
-            "keiko-writing-style.md",
             "design-system.md",
             DESIGN,
             "form-scenario-testing.md",
@@ -79,12 +77,8 @@ GROUPS: tuple[Group, ...] = (
     ),
     Group(
         "Histories",
-        "Dated reviews and logs: what was found or changed, as of their day.",
-        (
-            "form-platform-architecture-review.md",
-            "form-platform-error-history.md",
-            "ux-changes.md",
-        ),
+        "What changed for an admin, row by row, as of the day it changed.",
+        ("ux-changes.md",),
     ),
 )
 

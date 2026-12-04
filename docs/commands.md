@@ -19,6 +19,13 @@ the command to `app/commands/__init__.py`: import its folder and put its `COMMAN
 `COMMANDS`. The tuple is explicit and ordered: /setup lists the commands in that order,
 their hooks run in it, and their cogs load in it.
 
+A command with a form is built from the design catalog, never with a look of its
+own: before writing its `form.yml`, pick each field's style from the field and screen
+catalog (`app/design/styles.yml`, rendered in `docs/design-system.md`, "Field and
+screen catalog": which style fits which data), and the components its screens are
+made of from `docs/design-system.md`, "Components" (CLAUDE.md, "Building a screen from
+the design system").
+
 The form suites read every form from the registry. A command with a form needs one
 golden module, `tests/behavioral/golden/paths/<key>.py`, with its `setup_happy` path,
 and its flows module, `tests/behavioral/flows/<folder>.py` (its saved documents and
@@ -315,7 +322,11 @@ is always a fact. A `$` before anything else (`R$ 5`, `$5`) is text.
 
 `docs/yaml-reference.html` documents every YAML type Keiko reads, the way an API
 reference does (`form.yml`, `vocabulary.yml`, `copy.yml`, each file of `app/languages/`,
-`global.yml` and `catalog.yml`), in two views of one page, linked both ways. The Reference reads one
+`global.yml`, `catalog.yml` and the design catalog of `app/design/`: `tokens.yml`,
+`components/<id>.yml`, `flows.yml` and `styles.yml`), in two views of one page, linked
+both ways. An agent reads the text twin of the type it touches instead,
+`docs/yaml-reference/<type>.md` (`form-yml.md`, `copy-yml.md`, `design-styles-yml.md`...),
+generated with the page: one heading per model, one row per key. The Reference reads one
 object at a time: its keys grouped by role, a child object or kind opening in place
 under its parent with the path above it (`form.yml › steps[] › type: card ›
 sections[]`), and a real file beside it that marks the key under the pointer. The Tree
@@ -645,13 +656,6 @@ file loads, in each locale: `${context.commands.setup}` reads `/setup` or
 entries the adapter fills (`server_name`, `prefix`, `server_language`,
 `server_timezone`, `command`, and a feature's `Opened.values`), and its compiler
 refuses an undeclared one. A command or a group a text names is never typed in.
-
-## Rule 22: the shared layers never name a command
-
-A shared module takes the key, the field or the kind as a parameter. A step one
-command needs is a field of its `Command`, a hook, or a member of its
-`FeatureModule`, never an `if` on its key. The command's own rule stays in its
-folder (`.claude/rules/code-style.md`, rule 22).
 
 ## Two commands to copy from
 
