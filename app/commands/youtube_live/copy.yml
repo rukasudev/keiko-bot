@@ -70,5 +70,5 @@ ui:
     # open: the part each sample stands for -> the sample a preview draws
     samples:
       title:
-        en-us: The live title shows up here
+        en-us: The stream title shows up here
         pt-br: O título da live aparece aqui

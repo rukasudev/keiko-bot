@@ -46,8 +46,8 @@ ui:
         en-us: Youtuber not found
         pt-br: Youtuber não encontrado
       message:
-        en-us: I'm sorry, but I couldn't find the youtuber you're looking for. Please check the name and try again.
-        pt-br: Desculpe, mas não consegui encontrar o youtuber que você está procurando. Por favor, verifique o nome e tente novamente.
+        en-us: I'm sorry, but I couldn't find that youtuber. Check the name and try again!
+        pt-br: Sinto muito, mas não encontrei esse youtuber. Confira o nome e tente de novo!
     preview_needs_youtuber:
       title:
         en-us: Youtuber required

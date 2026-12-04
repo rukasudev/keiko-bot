@@ -92,12 +92,12 @@ steps:
         modal:
           title:
             en-us: My Response When Blocking Links
-            pt-br: Minha Resposta ao Bloquear Links
+            pt-br: Minha resposta ao bloquear links
           inputs:
             - key: answer
               label:
-                en-us: Type my answer when blocking links
-                pt-br: Digite minha resposta ao bloquear links
+                en-us: What I say when I block a link
+                pt-br: O que eu digo quando bloqueio um link
               placeholder:
                 en-us: No links here! :p (use {user} to mention)
                 pt-br: Nada de links por aqui! :p (use {usuario} para mencionar)
@@ -107,7 +107,7 @@ steps:
         emoji: 🛡️
         label: ${ref.exceptions}
         description:
-          en-us: Channels, roles, sites and links I never delete.
+          en-us: Channels, roles, websites and links I never delete.
           pt-br: Canais, cargos, sites e links que eu nunca apago.
         when:
           key: mode
@@ -143,7 +143,7 @@ steps:
         screen:
           title:
             en-us: Where should I never delete links?
-            pt-br: Onde eu nunca devo apagar links?
+            pt-br: Onde eu nunca apago links?
           description:
             en-us: Pick the channels and the roles. I **never** delete links sent in those channels or by anyone with those roles.
             pt-br: Escolha os canais e os cargos. Eu **nunca** apago links enviados nesses canais ou por quem tem esses cargos.
@@ -165,7 +165,7 @@ steps:
               pt-br: Cargos permitidos
             placeholder:
               en-us: Roles whose links I never delete
-              pt-br: Cargos cujos links eu nunca apago
+              pt-br: Cargos que podem mandar links
       - type: multi_select
         key: allowed_links
         emoji: 🔗
@@ -180,7 +180,7 @@ steps:
         screen:
           title:
             en-us: Pick the websites I should always allow
-            pt-br: Escolha os sites que devo sempre permitir
+            pt-br: Escolha os sites que eu sempre permito
         placeholder:
           en-us: Choose websites
           pt-br: Escolher sites
@@ -332,7 +332,7 @@ groups:
     emoji: ✅
     screen:
       description:
-        en-us: These are the channels, roles, websites and links I never delete, even blocking every other link. Turn a popular website on or off right here, and add your own links below.
+        en-us: These are the channels, roles, websites and links I never delete, even when I block every other link. Turn a popular website on or off right here, and add your own links below.
         pt-br: Estes são os canais, cargos, sites e links que eu nunca apago, mesmo bloqueando todos os outros links. Ligue ou desligue um site popular aqui mesmo, e adicione os seus próprios links abaixo.
     overrides:
       - when:

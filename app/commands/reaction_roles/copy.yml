@@ -41,7 +41,7 @@ ui:
   texts:
     only_one:
       en-us: You can have one role from this menu at a time.
-      pt-br: Você pode ter um cargo deste menu por vez.
+      pt-br: Só dá para ter um cargo deste menu por vez.
     reply:
       text:
         en-us: "Now you have: $roles"
@@ -70,21 +70,21 @@ ui:
         en-us: Menu paused
         pt-br: Menu pausado
       message:
-        en-us: I'm sorry, but this role menu is paused right now. Try again later, or ask a server admin to unpause it on `${context.commands.reaction_roles}`! 🐶
+        en-us: I'm sorry, but this role menu is paused right now. Try again later, or ask a server admin to unpause it with `${context.commands.reaction_roles}`! 🐶
         pt-br: Sinto muito, mas este menu de cargos está pausado agora. Tente de novo mais tarde, ou peça para um admin do servidor despausar no `${context.commands.reaction_roles}`! 🐶
     menu_gone:
       title:
         en-us: Menu not found
         pt-br: Menu não encontrado
       message:
-        en-us: I'm sorry, but this role menu doesn't exist anymore. Ask a server admin to set up a new one on `${context.commands.reaction_roles}`! 🐶
+        en-us: I'm sorry, but this role menu doesn't exist anymore. Ask a server admin to set up a new one with `${context.commands.reaction_roles}`! 🐶
         pt-br: Sinto muito, mas este menu de cargos não existe mais. Peça para um admin do servidor criar um novo no `${context.commands.reaction_roles}`! 🐶
     role_gone:
       title:
         en-us: Role not found
         pt-br: Cargo não encontrado
       message:
-        en-us: I'm sorry, but this role isn't in the server or in this menu anymore. Ask a server admin to update the menu on `${context.commands.reaction_roles}`! 🐶
+        en-us: I'm sorry, but this role isn't in the server or in this menu anymore. Ask a server admin to update the menu with `${context.commands.reaction_roles}`! 🐶
         pt-br: Sinto muito, mas esse cargo não está mais no servidor nem neste menu. Peça para um admin do servidor atualizar o menu no `${context.commands.reaction_roles}`! 🐶
     no_permission:
       title:

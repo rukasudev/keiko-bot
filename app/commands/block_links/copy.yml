@@ -56,8 +56,8 @@ command:
     # open: figure names -> the figure's label
     figures:
       total:
-        en-us: Blocks of all time
-        pt-br: Bloqueios desde sempre
+        en-us: All-time blocks
+        pt-br: Total de bloqueios
       recent:
         en-us: Blocks in the last 90 days
         pt-br: Bloqueios nos últimos 90 dias
@@ -127,8 +127,8 @@ ui:
           en-us: "Rule: $rule"
           pt-br: "Regra: $rule"
         not_deleted:
-          en-us: ⚠️ I could not delete this message. Check if I have the manage messages permission!
-          pt-br: ⚠️ Eu não consegui apagar essa mensagem. Confira se eu tenho a permissão de gerenciar mensagens!
+          en-us: ⚠️ I couldn't delete this message. Check if I have the **Manage Messages** permission!
+          pt-br: ⚠️ Não consegui apagar essa mensagem. Confira se eu tenho a permissão **Gerenciar mensagens**!
 
   # open: response names -> a response embed
   responses:
@@ -148,7 +148,7 @@ ui:
         feature:
           title:
             en-us: 1️⃣ Is the feature active?
-            pt-br: 1️⃣ A função está ativa?
+            pt-br: 1️⃣ A funcionalidade está ativa?
           value:
             en-us: ✅ I'm active, in **$mode** mode.
             pt-br: ✅ Estou ativo, no modo **$mode**.
@@ -167,22 +167,22 @@ ui:
                 pt-br: ⏸️ Estou pausado por aqui, então deixo todos os links passarem. Me reative com `${context.commands.block_links}`!
         exemptions:
           title:
-            en-us: 2️⃣ Are the author or the channel exempt?
-            pt-br: 2️⃣ O autor ou o canal estão liberados?
+            en-us: 2️⃣ Is the author or the channel allowed?
+            pt-br: 2️⃣ O autor ou o canal são permitidos?
           # open: the role and channel verdicts -> the line each shows
           lines:
             role_exempt:
-              en-us: 🔓 The role $roles is exempt, so I never block links from this member.
-              pt-br: 🔓 O cargo $roles é liberado, então eu nunca bloqueio links desse membro.
+              en-us: 🔓 The role $roles is one of the allowed roles, so I never block links from this member.
+              pt-br: 🔓 O cargo $roles é um dos cargos permitidos, então eu nunca bloqueio links desse membro.
             role_not_exempt:
-              en-us: 🔒 No role of this member is on the exempt list.
-              pt-br: 🔒 Nenhum cargo desse membro está na lista de liberados.
+              en-us: 🔒 None of this member's roles are allowed.
+              pt-br: 🔒 Nenhum cargo desse membro é permitido.
             channel_exempt:
-              en-us: 🔓 The channel $channel is exempt, so I never block links there.
-              pt-br: 🔓 O canal $channel é liberado, então eu nunca bloqueio links por lá.
+              en-us: 🔓 The channel $channel is one of the allowed channels, so I never block links there.
+              pt-br: 🔓 O canal $channel é um dos canais permitidos, então eu nunca bloqueio links por lá.
             channel_not_exempt:
-              en-us: 🔒 This channel is not on the exempt list.
-              pt-br: 🔒 Esse canal não está na lista de liberados.
+              en-us: 🔒 This channel is not one of the allowed channels.
+              pt-br: 🔒 Esse canal não é um dos canais permitidos.
         links:
           title:
             en-us: 3️⃣ What about the links?
@@ -225,5 +225,5 @@ ui:
         pt-br: Bloqueios
       description:
         en-us: See the links I blocked and filter them by member
-        pt-br: Veja os links que eu bloqueei e filtre por membro
+        pt-br: Mostra os links que eu bloqueei, com filtro por membro
       emoji: 🔎

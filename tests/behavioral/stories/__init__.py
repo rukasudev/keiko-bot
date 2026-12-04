@@ -106,7 +106,7 @@ PARTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
         ("Esse formulário já foi fechado!",),
         ("This form is already closed!",),
     ),
-    "field.value_select": _said(("**Fuso horário**",), ("**Timezone**",)),
+    "field.value_select": _said(("**Fuso horário**",), ("**Time zone**",)),
     "field.multi_select": _said(
         ("**Sites populares permitidos**",),
         ("**Allowed popular websites**",),
@@ -114,7 +114,7 @@ PARTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
     "field.channel_select": _said(("**Canal**",), ("**Channel**",)),
     "field.selects": _said(("**Cargos para membros**",), ("**Roles for members**",)),
     "field.user_select": _said(("**Membro**",), ("**Member**",)),
-    "field.modal_input": _said(("**Dia do aniversário**",), ("**Birthday day**",)),
+    "field.modal_input": _said(("**Dia do aniversário**",), ("**Day of the month**",)),
     "field.title_content": _said(
         ("**Mensagem de parabéns**",),
         ("**Birthday message**",),

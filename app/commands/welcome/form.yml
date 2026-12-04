@@ -45,7 +45,7 @@ steps:
         screen:
           title:
             en-us: Where should I welcome new members?
-            pt-br: Onde devo dar boas-vindas aos novos membros?
+            pt-br: Onde eu dou boas-vindas aos novos membros?
       - type: messages
         key: messages
         emoji: 💬
@@ -114,21 +114,21 @@ steps:
           - value: server_blur
             label:
               en-us: Server image background
-              pt-br: Imagem do servidor de fundo
+              pt-br: Fundo com a imagem do servidor
             description:
-              en-us: The server icon as the background with a blur effect and the new member's profile picture centered
-              pt-br: Ícone do servidor de fundo com efeito blur e foto de perfil do novo membro centralizada
+              en-us: The server icon blurred in the background, with the new member's profile picture in the middle
+              pt-br: O ícone do servidor desfocado no fundo, com a foto de perfil do novo membro no centro
           - value: custom_blur
             label:
               en-us: Custom image background
-              pt-br: Imagem personalizada de fundo
+              pt-br: Fundo com imagem personalizada
             description:
-              en-us: A custom background (you choose it) with a blur effect and the new member's profile picture centered
-              pt-br: Fundo personalizado (você escolhe) com efeito blur e foto de perfil do novo membro centralizada
+              en-us: A background you choose, blurred, with the new member's profile picture in the middle
+              pt-br: Um fundo que você escolhe, desfocado, com a foto de perfil do novo membro no centro
           - value: custom_only
             label:
               en-us: Custom banner only
-              pt-br: Somente banner personalizado
+              pt-br: Só o banner personalizado
             description:
               en-us: Your own image (or GIF) as the banner, with no profile picture in the middle. See the example below
               pt-br: Sua imagem (ou GIF) personalizada como banner, sem foto de perfil no centro. Veja o exemplo abaixo
@@ -148,7 +148,7 @@ steps:
         modal:
           title:
             en-us: Upload Custom Image
-            pt-br: Enviar Imagem Personalizada
+            pt-br: Enviar imagem personalizada
         validation:
           name: image
     # open: state keys of the card -> a value or a text

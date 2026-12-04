@@ -23,7 +23,7 @@ from app.constants import ViewConstants
 from app.core.manager import change_label
 from app.core.utils import fill, ml
 from app.data import data
-from tests.behavioral.flows import twitch
+from tests.behavioral.flows import block_links, twitch
 from tests.behavioral.flows.birthdays import (
     birthday_guild,
     complete_member_card,
@@ -375,7 +375,7 @@ async def test_edit_card_updates_answer_and_upgrades_legacy_shape(
     assert scenario.card_state["answer"] == "Resposta antiga"
 
     await scenario.click("customize:answer")
-    await scenario.submit_modal({"resposta": "Resposta nova"})
+    await scenario.submit_modal({block_links.ANSWER_FIELD["pt-br"]: "Resposta nova"})
     await scenario.click("done")
 
     scenario.expect_component(label_or_action="pause")
@@ -403,7 +403,7 @@ async def test_an_edit_saved_on_the_panel_says_once_which_setting_changed(
 
     await scenario.click("section:link_settings")
     await scenario.click("customize:answer")
-    await scenario.submit_modal({"resposta": "Resposta nova"})
+    await scenario.submit_modal({block_links.ANSWER_FIELD["pt-br"]: "Resposta nova"})
     await scenario.click("done")
 
     assert saved in _last_screen(scenario)

@@ -191,7 +191,7 @@ async def test_the_back_of_a_card_picker_is_grey(scenario_factory):
     [
         (
             "en-us",
-            "-# • If you need help, don't hesitate to call us on my official server "
+            "-# • If you need help, don't hesitate to call me on my official server "
             "with the `/support` command.",
         ),
         (
@@ -258,13 +258,11 @@ def test_a_form_screen_with_fields_closes_with_its_line_under_them(locale):
     [
         (
             "en-US",
-            "-# • Use the `/help` command to better understand how to use the "
-            "available commands.",
+            "-# • Use the `/help` command to see how my commands work.",
         ),
         (
             "pt-BR",
-            "-# • Use o comando `/ajuda` para entender melhor como usar os comandos "
-            "disponíveis.",
+            "-# • Use o comando `/ajuda` para ver como os meus comandos funcionam.",
         ),
     ],
 )

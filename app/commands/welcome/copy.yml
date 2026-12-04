@@ -8,7 +8,7 @@ command:
       pt-br: boas-vindas
     description:
       en-us: Keiko warmly welcomes new members with a personalized message
-      pt-br: Keiko recebe calorosamente novos membros com mensagens personalizadas
+      pt-br: Keiko dá boas-vindas aos novos membros com mensagens personalizadas
 
   setup:
     label:
@@ -47,8 +47,8 @@ ui:
         en-us: A new member has joined! 🎉
         pt-br: Um novo membro chegou! 🎉
       description:
-        en-us: Welcome {user} to {server}!;Look who just arrived! {user};{user} just arrived!
-        pt-br: "{usuario} bem-vindo ao {servidor}!;Olha quem chegou! {usuario};{usuario} acabou de chegar!"
+        en-us: Welcome to {server}, {user}!;Look who just arrived! {user};{user} just arrived!
+        pt-br: "Boas-vindas ao {servidor}, {usuario}!;Olha quem chegou! {usuario};{usuario} acabou de chegar!"
       footer:
         en-us: Have fun!
         pt-br: Divirta-se!

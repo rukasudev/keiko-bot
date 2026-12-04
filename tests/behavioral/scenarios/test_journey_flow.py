@@ -6,6 +6,7 @@ engine, so what they assert is what lands in the admin channel.
 import pytest
 
 from app.core import analytics, journey
+from tests.behavioral.flows import block_links
 from tests.generators.moderations import seed_cog
 
 pytestmark = pytest.mark.behavioral
@@ -138,7 +139,7 @@ async def test_a_validation_failure_shows_the_field_not_what_was_typed(
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.click("customize:answer")
-    await scenario.submit_modal({"resposta": secret})
+    await scenario.submit_modal({block_links.ANSWER_FIELD["pt-br"]: secret})
     await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
@@ -164,7 +165,7 @@ async def test_editing_through_the_manager_lists_the_changed_fields(
     )
     await scenario.click("section:link_settings")
     await scenario.click("customize:answer")
-    await scenario.submit_modal({"resposta": "Resposta nova"})
+    await scenario.submit_modal({block_links.ANSWER_FIELD["pt-br"]: "Resposta nova"})
     await scenario.click("done")
     await scenario.expire()
 
