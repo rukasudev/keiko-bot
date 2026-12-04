@@ -41,7 +41,7 @@ screens:
     components_v2: true
     rendered:
       pt-br:
-      - '## 🎥 YouTube Lives'
+      - '## 🎥 Lives do YouTube'
       - Aviso no servidor quando estes youtubers entram ao vivo.
       - 🔔 **Notificações:** 1 de 3
       - Adicionar
@@ -956,7 +956,7 @@ screens:
     rendered:
       en-us:
       - '## ✅ All set?'
-      - Here's a summary of your choices so far. All set for me to turn on the **YouTube Lives** feature with the settings below? 🐶
+      - Here's a summary of your choices so far. All set for me to turn on the **YouTube Streams** feature with the settings below? 🐶
       - 🔔 **Notifications:** 1 of 3
       - Add
       - |-
@@ -979,7 +979,7 @@ screens:
     rendered:
       pt-br:
       - '## ✅ Tudo certo?'
-      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **YouTube Lives** com as configurações abaixo? 🐶
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Lives do YouTube** com as configurações abaixo? 🐶
       - 🔔 **Notificações:** 1 de 3
       - Adicionar
       - |-

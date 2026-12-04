@@ -92,7 +92,7 @@ steps:
           - label: ${ref.yes}
             value: true
             description:
-              en-us: Each member keeps every time role they reach.
+              en-us: Each member keeps every role by time they reach.
               pt-br: Cada membro fica com todos os cargos por tempo que alcançar.
           - label: ${ref.no}
             value: false

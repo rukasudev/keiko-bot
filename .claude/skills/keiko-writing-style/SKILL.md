@@ -381,9 +381,27 @@ rules below give its words, where it sits and the order.
 
 ## Vocabulary
 
-**Prefer:** *help, make, configure, manage, set up, welcome, notify, protect, block, assign, send, fetch, cozy, personalized, automatic(ally), warmly, lovingly, loyal, favorite, get started, just call me, don't hesitate*.
+**Prefer:** *help, make, configure, manage, set up, welcome, notify, protect, block, give, send, fetch, cozy, personalized, automatic(ally), warmly, lovingly, loyal, favorite, get started, just call me, don't hesitate*.
 
 **Avoid:** *execute, invoke, initialize, instantiate, parameter, invalid, forbidden, malformed, kindly, please be advised*. Avoid ALL CAPS, slang, memes, ironic phrasing, em-dashes (`—`), and en-dashes (`–`).
+
+### One word for one thing
+
+The owner's naturalness round (2026-12-03) settled these pairs. New copy uses the first word, in sentences and labels alike, unless the row says otherwise.
+
+| The thing | pt-br | en-us | Not |
+| --- | --- | --- | --- |
+| Handing a role to a member | dar (`dou`, `não consigo dar esse cargo`) | give | atribuir / assign |
+| Picking from a menu or a list | Escolher (`Escolha um comando`) | Pick, Choose | Selecionar / Select (the design gallery's header keeps its fixed English line) |
+| Pinging someone, in a sentence | marcar (`Quais cargos eu marco?`) | mention | mencionar in a sentence; the label **📣 Mencionar** / **📣 Mention** stays |
+| The channels, roles and sites Keiko never blocks | permitidos | allowed | liberados / exempt (the check's verdict on one link keeps liberado / bloqueado) |
+| What Keiko does for a server | funcionalidade | feature | função |
+| A role given after time in the server | cargo por tempo | role by time | time role |
+| The server's clock | fuso horário | time zone (label **Time zone**) | Timezone |
+| A live broadcast | live | stream | live as a noun in English (`is live` and `go live` stay) |
+| An account's name on a platform | nick | username | nick in English |
+| Asking to retry | tente de novo | try again | tente novamente |
+| Swapping a value in a settings menu | trocar (`Trocar idioma`) | change | alterar |
 
 ## Localization
 

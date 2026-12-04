@@ -1259,7 +1259,7 @@ flows:
     - delete M1
   - click customize:answer:
     - modal answer
-  - 'modal_submit {"Digite minha resposta": "Sem links por aqui!"}':
+  - 'modal_submit {"O que eu digo": "Sem links por aqui!"}':
     - edit M2 link_settings.editing+modal_submit
   - click done:
     - edit M2 form.panel+done@manager_edit_one_step
@@ -1279,7 +1279,7 @@ flows:
     - send M1 form.panel
   - click remove:
     - edit M1 form+remove
-  - select Selecione os itens que deseja remover ["custom_links$0"]:
+  - select Escolha os itens que você quer remover ["custom_links$0"]:
     - edit M1 remove
   - click remove_items:
     - edit M1 form.panel+remove_items
@@ -1288,7 +1288,7 @@ flows:
     - send M1 form.panel
   - click remove:custom_links:
     - edit M1 form+remove
-  - select Selecione os itens que deseja remover ["custom_links$0", "custom_links$1"]:
+  - select Escolha os itens que você quer remover ["custom_links$0", "custom_links$1"]:
     - edit M1 remove+custom_links$0,custom_links$1
   - click remove_items:
     - edit M1 form.panel+remove_items@manager_remove_several

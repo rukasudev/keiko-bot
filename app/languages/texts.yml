@@ -146,7 +146,7 @@ placeholders:
 design_gallery:
   header:
     en-us: "⬇️ Select one of the designs below:"
-    pt-br: "⬇️ Selecione um dos designs abaixo:"
+    pt-br: "⬇️ Escolha um dos designs abaixo:"
   footer:
     en-us: ⬆️ Scroll up to see all options
     pt-br: ⬆️ Role para cima para ver todas as opções
