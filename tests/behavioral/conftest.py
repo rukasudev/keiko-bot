@@ -35,6 +35,11 @@ def pytest_addoption(parser):
         "--stories", default=None, metavar="DIR",
         help="write every golden path's drawn states to DIR as JSON stories",
     )
+    parser.addoption(
+        "--every-locale", action="store_true", default=False,
+        help="run every golden path in both locales, write its modals as states and "
+             "check no book: the stories of the design site",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -81,13 +86,15 @@ def each_locale(request):
 class GoldenCheck:
     """Record a flow into its form's book `tests/behavioral/golden/<form>.yml`
     (`--update-golden`), or assert the scenario reproduces it; with `--stories DIR`,
-    write the flow's drawn states to DIR first."""
+    write the flow's drawn states to DIR first, and with `--every-locale` only
+    write them."""
 
     def __init__(self, update: bool, books: golden_module.BookRecorder,
-                 stories: Optional[Path] = None):
+                 stories: Optional[Path] = None, every_locale: bool = False):
         self.update = update
         self.books = books
         self.stories = stories
+        self.every_locale = every_locale
 
     @staticmethod
     def book_path(form: str) -> Path:
@@ -98,7 +105,10 @@ class GoldenCheck:
         path = self.book_path(book.form)
         flow_id = f"{name}.{locale}"
         if self.stories is not None:
-            write_stories(self.stories, scenario, path, book.form, name, locale, trace)
+            write_stories(self.stories, scenario, path, book.form, name, locale, trace,
+                          modals=self.every_locale)
+        if self.every_locale:
+            return path
         if self.update:
             records = golden_module.keyed_records(scenario, trace)
             self.books.add(book.form, flow_id, locale, records, expected_flows,
@@ -129,6 +139,7 @@ def golden(request, golden_books) -> GoldenCheck:
         update=request.config.getoption("--update-golden", default=False),
         books=golden_books,
         stories=Path(stories) if stories else None,
+        every_locale=request.config.getoption("--every-locale", default=False),
     )
 
 

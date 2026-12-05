@@ -1,13 +1,13 @@
 """Keiko's design system tooling: the stories of every golden screen, the full payload
-Discord receives for each, what moved against another commit, and the page
-`docs/design-system.html` (written by `make docs` with the other pages), its bundle,
-its Twemoji and its local edit tool.
+Discord receives for each, what moved against another commit, and the design site
+`docs/design-system.html` with its data in `docs/design-system/` (written by
+`make docs` with the other pages), its bundle, its Twemoji and its local edit tool.
 
     python -m scripts.keiko design snapshot DIR      # this tree's stories into DIR
     python -m scripts.keiko design diff REF          # REF's stories against this tree's
-    python -m scripts.keiko design bundle OUT.html   # the page in one file
+    python -m scripts.keiko design bundle OUT.html   # the site in one file
     python -m scripts.keiko design emoji             # fetch the missing Twemoji
-    python -m scripts.keiko design serve [--port N]  # the page with its edit mode
+    python -m scripts.keiko design serve [--port N]  # the site, saving through its edit API
 
 A story is one message state a golden path draws
 (`tests/behavioral/harness/stories.py`), or one state a variant of the catalog is
@@ -50,10 +50,10 @@ def main(argv: Sequence[str]) -> int:
     shot.add_argument("folder", type=Path, metavar="DIR", help="a new or empty folder")
     compared = commands.add_parser("diff", help="list the stories that moved since REF")
     compared.add_argument("base", metavar="REF", help="a commit, branch or tag")
-    bundled = commands.add_parser("bundle", help="write the page as one file")
+    bundled = commands.add_parser("bundle", help="write the site as one file")
     bundled.add_argument("out", type=Path, metavar="OUT.html")
-    commands.add_parser("emoji", help="fetch the Twemoji the page misses")
-    served = commands.add_parser("serve", help="serve the page with its edit mode")
+    commands.add_parser("emoji", help="fetch the Twemoji the site misses")
+    served = commands.add_parser("serve", help="serve the site with its edit mode")
     served.add_argument("--port", type=int, default=8765)
     options = parser.parse_args(list(argv))
 

@@ -1,17 +1,20 @@
-"""The local edit tool: `python -m scripts.keiko design serve` serves the design page on
+"""The local edit tool: `python -m scripts.keiko design serve` serves the design site on
 127.0.0.1 with its edit mode. It edits what the bot reads (a colour's hex, a
-button's style and emoji, the markdown of a text role, a component's accent and
-picture, a row's order and the look of a button in it), the prose the page and the
+platform's colour, a copy budget, a button's style and emoji, the markdown of a text
+role, a component's accent and picture, a row's order and the look of a button in
+it), the prose the page and the
 text for agents show (a component's summary, use, code note, variants' words, rules,
 do and don't, and the foundations' rules), the texts a screen draws (a copy key's
 words in both locales, in its copy file, its form or the shared vocabulary) and the
 order of a card step's sections in its command's form, and nothing else. An edit is
 checked by the model that reads its file (the catalog's, the copy schema, the form
 compiler), written in its file's layout, and answered with its warnings, the file's
-diff and every story that drew differently, before and after. Each edit of a session
-can be undone, which writes its files back byte for byte. The tool writes the files
-and the page; it never commits. The bot changes only after a reviewed commit and a
-published version. The JSON endpoints are listed in `ENDPOINTS`.
+diff and every story that drew differently, before and after. The site's "Salvar
+mudanças" sends its pending edits as one batch (`/api/batch`): each is written in
+order and the stories are drawn once, at the end. Each edit of a session can be
+undone, which writes its files back byte for byte. The tool writes the files and the
+site; it never commits. The bot changes only after a reviewed commit and a published
+version. The JSON endpoints are listed in `ENDPOINTS`.
 """
 
 from __future__ import annotations
@@ -29,14 +32,18 @@ from typing import Any, Protocol
 
 from pydantic import ValidationError
 from scripts.keiko.designdoc import screens, source
-from scripts.keiko.designdoc.assets import (
-    DOCS,
-    FOLDER,
-    Assets,
-    MissingEmoji,
-    write_picture,
+from scripts.keiko.designdoc.assets import DOCS, FOLDER, Assets, MissingEmoji
+from scripts.keiko.designdoc.page import (
+    KIT,
+    NOTICE,
+    PAGE,
+    PLAY,
+    TEXT,
+    Built,
+    build,
+    inputs,
+    served_html,
 )
-from scripts.keiko.designdoc.page import NOTICE, PAGE, TEXT, build, inputs
 from scripts.keiko.designdoc.render import record
 from scripts.keiko.designdoc.stories import (
     SnapshotError,
@@ -58,6 +65,8 @@ SERVED = (
 )
 TOKEN_EDITS = (
     ("colours", "*", "hex"),
+    ("platforms", "*", "hex"),
+    ("budgets", "*"),
     ("buttons", "*", "style"),
     ("buttons", "*", "emoji"),
     ("text", "*"),
@@ -244,10 +253,18 @@ class Editor:
     root: Path = REPOSITORY
     changes: list[Change] = field(default_factory=list)
     count: int = 0
+    deferred: bool = False
+    built: Built | None = None
 
     def page(self) -> str:
-        """The page with its edit mode, built from the working tree."""
-        return build(inputs(self.folder, self.runner.tree()), edit=True).html
+        """The site with its edit mode, built from the working tree."""
+        return served_html(self.current())
+
+    def current(self) -> Built:
+        """The site built from the working tree's stories as last drawn."""
+        if self.built is None:
+            self.built = build(inputs(self.folder, self.runner.tree()))
+        return self.built
 
     def apply(self, request: Mapping[str, Any]) -> tuple[int, Json]:
         """Apply one edit of a catalog file; the status and the answer the page reads,
@@ -260,7 +277,6 @@ class Editor:
 
         relative = source.shown(path)
         before = path.read_text(encoding="utf-8")
-        head_stories = self.runner.head()
         steps = ".".join(str(step) for step in request.get("path") or ())
         says = {locale: f"{relative}: {steps}" for locale in screens.LOCALES}
         try:
@@ -268,7 +284,17 @@ class Editor:
         except Refused as error:
             return _refused(error)
 
-        moved = changed(head_stories, drawn, self.tokens())
+        if self.deferred:
+            return HTTPStatus.OK, {
+                "file": relative,
+                "diff": _diff(relative, before, after),
+                "changed": [],
+                "assets": {},
+                "notice": NOTICE,
+                "change": change.json(),
+            }
+
+        moved = changed(self.runner.head(), drawn, self.tokens())
         self.memory.update(moved.assets.written)
         return HTTPStatus.OK, {
             "file": relative,
@@ -335,6 +361,12 @@ class Editor:
         )
         for written in files:
             written.path.write_bytes(written.after)
+        if self.deferred:
+            self.count += 1
+            change = Change(self.count, kind, says, files, tuple(warnings))
+            self.changes.append(change)
+            return change, before, Moved([], Assets())
+
         try:
             drawn = self.redrawn()
         except (MissingEmoji, SnapshotError) as error:
@@ -354,8 +386,9 @@ class Editor:
         return change, drawn, moved
 
     def rebuild(self, drawn: source.Stories) -> None:
-        """Write the page, its text for agents and its files into `docs`."""
+        """Write the site, its text for agents and its data into `docs`."""
         built = build(inputs(self.folder, drawn))
+        self.built = built
         for written, content in {
             PAGE: built.html,
             TEXT: built.text,
@@ -363,10 +396,7 @@ class Editor:
         }.items():
             target = self.docs / written
             target.parent.mkdir(parents=True, exist_ok=True)
-            if isinstance(content, bytes):
-                write_picture(target, content)
-            else:
-                target.write_text(content, encoding="utf-8", newline="\n")
+            target.write_text(content, encoding="utf-8", newline="\n")
 
     def redrawn(self) -> source.Stories:
         """The working tree's stories drawn again, with the page rebuilt from them."""
@@ -726,6 +756,66 @@ class Editor:
         english = str(self.component(component).get("name") or component)
         return {"pt-br": _translated(english), "en-us": english}
 
+    def batch(self, request: Mapping[str, Any]) -> tuple[int, Json]:
+        """Apply every edit `request` lists, in order, each through its endpoint, and
+        draw the stories once at the end: the answer of each edit, the changes
+        written and how many stories moved; every file written back when the
+        stories cannot be drawn with them."""
+        edits = request.get("edits")
+        if not isinstance(edits, list) or not edits:
+            return _refused(Refused("a batch lists its edits", "edits"))
+
+        before = self.runner.tree()
+        first = len(self.changes)
+        results = []
+        self.deferred = True
+        try:
+            for item in edits:
+                results.append(self.batched(item))
+        finally:
+            self.deferred = False
+        written = self.changes[first:]
+        if not written:
+            return HTTPStatus.OK, {"results": results, "changes": [], "moved": 0}
+
+        try:
+            drawn = self.redrawn()
+        except (MissingEmoji, SnapshotError) as error:
+            for change in reversed(written):
+                for file in change.files:
+                    file.path.write_bytes(file.before)
+            del self.changes[first:]
+            self.redrawn()
+            return _refused(Unbuilt(str(error), "emoji"))
+
+        moved = changed(before, drawn, self.tokens())
+        self.memory.update(moved.assets.written)
+        return HTTPStatus.OK, {
+            "results": results,
+            "changes": [change.json() for change in written],
+            "moved": len(moved.items),
+            "notice": NOTICE,
+        }
+
+    def batched(self, item: Any) -> Json:
+        """One edit of a batch through its endpoint: its status and its answer."""
+        endpoint = (
+            BATCHED.get(str(item.get("endpoint"))) if isinstance(item, dict) else None
+        )
+        if endpoint is None:
+            status, answer = _refused(
+                Refused(
+                    "a batch edits through /api/edit, "
+                    "/api/text/save, /api/look, /api/row, "
+                    "/api/accent or /api/sections",
+                    "endpoint",
+                )
+            )
+        else:
+            body = item.get("body")
+            status, answer = endpoint(self, body if isinstance(body, dict) else {})
+        return {"status": int(status), "answer": answer}
+
     # the session ---------------------------------------------------------
 
     def listed(self) -> tuple[int, Json]:
@@ -1060,6 +1150,15 @@ class Reply:
 
 
 Endpoint = Callable[[Editor, Mapping[str, Any]], tuple[int, Json]]
+BATCHED: Mapping[str, Endpoint] = {
+    "/api/edit": Editor.apply,
+    "/api/text/save": Editor.save_text,
+    "/api/look": Editor.look,
+    "/api/row": Editor.row,
+    "/api/accent": Editor.accent,
+    "/api/sections": Editor.sections,
+}
+"""The edits a batch may hold, by their endpoint."""
 ENDPOINTS: Mapping[str, Endpoint] = {
     "/api/edit": Editor.apply,
     "/api/text/find": Editor.find,
@@ -1071,6 +1170,7 @@ ENDPOINTS: Mapping[str, Endpoint] = {
     "/api/row": Editor.row,
     "/api/accent": Editor.accent,
     "/api/sections": Editor.sections,
+    "/api/batch": Editor.batch,
     "/api/undo": Editor.undo,
     "/api/discard": lambda tool, _request: tool.discard(),
 }
@@ -1078,8 +1178,9 @@ ENDPOINTS: Mapping[str, Endpoint] = {
 
 
 def reply(tool: Editor, method: str, path: str, body: bytes = b"") -> Reply:
-    """The answer to `method` on `path`: the page with its edit mode, a file it
-    links, this session's edits, or the result of an endpoint."""
+    """The answer to `method` on `path`: the site with its edit mode, its data as
+    the working tree draws it, a file it links, this session's edits, or the result
+    of an endpoint."""
     bare = path.split("?", 1)[0]
     if method == "POST":
         endpoint = ENDPOINTS.get(bare)
@@ -1101,6 +1202,10 @@ def reply(tool: Editor, method: str, path: str, body: bytes = b"") -> Reply:
 
     if bare == f"/docs/{PAGE}":
         return Reply(HTTPStatus.OK, tool.page().encode("utf-8"), "text/html")
+
+    if bare in (f"/docs/{KIT}", f"/docs/{PLAY}"):
+        script = tool.current().files[bare.removeprefix("/docs/")]
+        return Reply(HTTPStatus.OK, script.encode("utf-8"), "text/javascript")
 
     name = bare.lstrip("/").removeprefix("docs/")
     if name.startswith(f"{FOLDER}/") and name in tool.memory:
@@ -1163,4 +1268,6 @@ def _kind(path: Path) -> str:
         ".png": "image/png",
         ".gif": "image/gif",
         ".html": "text/html",
+        ".js": "text/javascript",
+        ".css": "text/css",
     }.get(path.suffix, "application/octet-stream")

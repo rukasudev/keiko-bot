@@ -41,6 +41,7 @@ change touches.
 - `docs/design-system.html` and `docs/design-system.md` are generated from it by `make docs`; never edit them by hand.
 - A new screen starts from the `new_screen` flow and is built by picking components: the step or section `type` and the keys each component lists under `picked_by` and its variants.
 - A look changes in the catalog, by hand or with `python -m scripts.keiko design serve`, never as a literal in code; `tests/forms/test_boundary.py` refuses one.
+- `docs/design-system.html` is the design site: every golden screen in both languages, each command's Quadro of flows, Jogar through the recorded paths, the components and the style, with technical detail under "Para agentes". Served by `python -m scripts.keiko design serve`, an edit made on a screen waits in a list, and "Salvar mudanças" writes it through the edit API into the catalog, the copy or the form of the working tree, never a commit.
 - Prove every change with `python -m scripts.keiko design diff <base>`. A change that moves a screen gets its row in `docs/ux-changes.md` and its goldens.
 - Production changes only with a reviewed commit and a published version.
 

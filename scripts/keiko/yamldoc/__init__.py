@@ -87,11 +87,8 @@ def _texts(built: Mapping[str, str | bytes]) -> dict[str, str]:
 
 
 def write(folder: Path) -> list[Path]:
-    """Write every page into `folder`, keep a picture already there that shows the same,
-    remove the design page's files no build writes any more, and return the paths
-    written."""
-    from scripts.keiko.designdoc.assets import write_picture
-
+    """Write every page into `folder`, remove the design site's files no build writes
+    any more, and return the paths written."""
     folder.mkdir(parents=True, exist_ok=True)
     built = pages()
     for path in _leftovers(folder, built):
@@ -101,7 +98,7 @@ def write(folder: Path) -> list[Path]:
         page = folder / name
         page.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(content, bytes):
-            write_picture(page, content)
+            page.write_bytes(content)
         else:
             page.write_text(content, encoding="utf-8", newline="\n")
         written.append(page)
@@ -140,14 +137,14 @@ def _check(folder: Path) -> int:
 
 
 def current(path: Path, content: str | bytes) -> bool:
-    """Whether the file at `path` holds `content`: the same text, or the same picture
-    however this machine's zlib packed it."""
-    from scripts.keiko.designdoc.assets import holds_picture
+    """Whether the file at `path` holds `content`, byte for byte."""
+    if not path.is_file():
+        return False
 
     if isinstance(content, bytes):
-        return holds_picture(path, content)
+        return path.read_bytes() == content
 
-    return path.is_file() and path.read_text(encoding="utf-8") == content
+    return path.read_text(encoding="utf-8") == content
 
 
 def _leftovers(folder: Path, built: dict[str, str | bytes]) -> list[Path]:

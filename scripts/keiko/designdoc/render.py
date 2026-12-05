@@ -146,9 +146,7 @@ class _Build:
             "flows": self.flows(stories, components),
             "styles": self.catalog.styles,
             "screens": self.screens(stories),
-            "stories": {
-                story["id"]: _public(story) for story in (*stories, *variants)
-            },
+            "stories": {story["id"]: _public(story) for story in (*stories, *variants)},
             "app_emoji": {
                 path.stem: self.assets.file(f"a:{path.stem}", path)
                 for path in sorted(PLATFORMS.glob("*.png"))
@@ -494,7 +492,9 @@ class _Build:
         appears = [
             drawn for story in stories if (drawn := self.shows(name, story)) is not None
         ]
-        own = {story["variant"]: story for story in variants if story["component"] == name}
+        own = {
+            story["variant"]: story for story in variants if story["component"] == name
+        }
         return {
             "id": name,
             "name": spec["name"],
@@ -922,6 +922,29 @@ def _command_folders() -> dict[str, Path]:
                     if keyword.arg == "key" and isinstance(keyword.value, ast.Constant):
                         found[str(keyword.value.value)] = init.parent
     return found
+
+
+def command_folders() -> dict[str, Path]:
+    """The folder of every command, by the key its `COMMAND` declares."""
+    return dict(_command_folders())
+
+
+def command_names() -> dict[str, dict[str, str]]:
+    """The /setup label of every command that has one, by its key, in the order
+    `app/commands/__init__.py` lists the commands."""
+    tree = ast.parse((COMMANDS / "__init__.py").read_text(encoding="utf-8"))
+    listed = [
+        element.value.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.AnnAssign | ast.Assign)
+        and isinstance(node.value, ast.Tuple)
+        for element in node.value.elts
+        if isinstance(element, ast.Attribute) and isinstance(element.value, ast.Name)
+    ]
+    keys = {folder.name: key for key, folder in _command_folders().items()}
+    named = _command_names()
+    order = [keys[folder] for folder in listed if keys.get(folder) in named]
+    return {key: named[key] for key in [*order, *sorted(set(named) - set(order))]}
 
 
 @cache
