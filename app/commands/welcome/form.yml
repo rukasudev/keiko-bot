@@ -5,53 +5,36 @@ steps:
       en-us: 🎉 Welcome Messages
       pt-br: 🎉 Mensagens de Boas-Vindas
     description:
-      en-us: Enabling this feature allows me to send a personalized welcome message to new members when they join your server
-      pt-br: Ativar essa função me permitirá enviar uma mensagem de boas-vindas personalizada para novos membros quando eles entrarem no seu servidor
+      en-us: I welcome every new member with a message and a banner, in the channel you choose!
+      pt-br: Eu recebo cada novo membro com uma mensagem e um banner, no canal que você escolher!
     panel:
       description:
         en-us: I welcome everyone who joins the server with the message below.
         pt-br: Dou boas-vindas a quem entra no servidor com a mensagem abaixo.
+    media: intros/welcome.gif
 
   - type: card
     key: welcome_config
-    description:
-      en-us: "Choose the channel and I'm ready to welcome new members! The design and the messages already come set, change them if you want.\n\nYou can use these variables in the messages:\n- `{user}`: the new member's mention\n- `{server}`: the server name\n- `{member_count}`: how many members the server has"
-      pt-br: "Escolha o canal e eu já fico pronto para receber os novos membros! O design e as mensagens já vêm configurados, mude se quiser.\n\nVocê pode usar estas variáveis nas mensagens:\n- `{user}`: a menção do novo membro\n- `{server}`: o nome do servidor\n- `{member_count}`: quantos membros o servidor tem"
     emoji: 🎉
-    header:
-      title:
-        en-us: Welcome Messages
-        pt-br: Mensagens de Boas-Vindas
-      thumbnail: default
     edit: field
-    preview: true
+    preview:
+      required:
+        all: [welcome_custom_image]
+      error: welcome_messages.ui.errors.preview_needs_image
     required:
       all: [welcome_messages_channel, welcome_custom_image]
     fields:
       - key: welcome_messages_channel
-        description:
-          en-us: Where I'll send the welcome message.
-          pt-br: Onde vou enviar a mensagem de boas-vindas.
       - key: welcome_messages_title
-        description:
-          en-us: The title of the welcome message.
-          pt-br: O título da mensagem de boas-vindas.
+        emoji: 📝
       - key: welcome_messages
-        description:
-          en-us: Up to three greetings, I pick one at random each time.
-          pt-br: Até três saudações, eu sorteio uma a cada vez.
+        label: ${ref.messages}
       - key: welcome_messages_footer
-        description:
-          en-us: The small line that closes the message.
-          pt-br: A linha pequena que fecha a mensagem.
+        emoji: 📄
+      - key: welcome_messages_mode
+        hidden: true
       - key: welcome_design
-        description:
-          en-us: The look of the banner I draw for each new member.
-          pt-br: O visual do banner que eu desenho para cada novo membro.
       - key: welcome_custom_image
-        description:
-          en-us: The picture I put on the banner when you pick a custom design.
-          pt-br: A imagem que eu coloco no banner quando você escolhe um design personalizado.
     sections:
       - type: channel_select
         key: channel
@@ -63,42 +46,59 @@ steps:
           title:
             en-us: Where should I welcome new members?
             pt-br: Onde devo dar boas-vindas aos novos membros?
-      - type: modal_input
+      - type: messages
         key: messages
         emoji: 💬
         label:
-          en-us: Messages
-          pt-br: Mensagens
+          en-us: Welcome message
+          pt-br: Mensagem de boas-vindas
         keys:
           value: welcome_messages
+          mode: welcome_messages_mode
+        screen:
+          description:
+            en-us: "When there's more than one message, I pick one at random for each new member. You can use:\n- `{user}`: the new member's mention\n- `{server}`: the server name\n- `{member_count}`: how many members the server has"
+            pt-br: "Quando houver mais de uma mensagem, eu sorteio uma para cada novo membro. Você pode usar:\n- `{usuario}`: a menção do novo membro\n- `{servidor}`: o nome do servidor\n- `{total_membros}`: quantos membros o servidor tem"
         button:
           label: ${ref.edit_messages}
-        format: code_block
+        default: welcome_messages.ui.announcement.defaults.description
+        max: 3
         modal:
           title:
-            en-us: Welcome Messages
-            pt-br: Mensagens de Boas-Vindas
-          inputs:
-            - key: welcome_messages_title
-              label: ${ref.title}
-              max_length: 50
-              multiline: true
-            - label: ${ref.random_message_1}
-              max_length: 100
-              multiline: true
-            - label: ${ref.random_message_2}
-              max_length: 100
-              required: false
-              multiline: true
-            - label: ${ref.random_message_3}
-              max_length: 100
-              required: false
-              multiline: true
-            - key: welcome_messages_footer
-              label: ${ref.footer}
-              max_length: 50
-              required: false
-              multiline: true
+            en-us: Welcome message
+            pt-br: Mensagem de boas-vindas
+          input:
+            label: ${ref.message}
+            description:
+              en-us: "{user}: the new member's mention, {server}: the server's name, {member_count}: how many members."
+              pt-br: "{usuario}: a menção do membro, {servidor}: o nome do servidor, {total_membros}: quantos membros há."
+            max_length: 100
+            multiline: true
+        title:
+          key: welcome_messages_title
+          label: ${ref.title}
+          description:
+            en-us: It goes on top of the message and on the banner. Variables like {user} only work in the messages.
+            pt-br: Vai no topo da mensagem e no banner. Variáveis como {usuario} só valem nas mensagens.
+          max_length: 50
+          default: welcome_messages.ui.announcement.defaults.title
+          modal:
+            title:
+              en-us: Welcome title
+              pt-br: Título de boas-vindas
+        footer:
+          key: welcome_messages_footer
+          label: ${ref.footer}
+          description:
+            en-us: It goes at the end of the message. Variables like {user} only work in the messages.
+            pt-br: Vai no fim da mensagem. Variáveis como {usuario} só valem nas mensagens.
+          max_length: 50
+          required: false
+          default: welcome_messages.ui.announcement.defaults.footer
+          modal:
+            title:
+              en-us: Welcome footer
+              pt-br: Rodapé de boas-vindas
       - type: design_select
         key: design
         emoji: 🎨
@@ -113,26 +113,27 @@ steps:
         options:
           - value: server_blur
             label:
-              en-us: Server Image Background
-              pt-br: Imagem do Servidor de fundo
+              en-us: Server image background
+              pt-br: Imagem do servidor de fundo
             description:
               en-us: The server icon as the background with a blur effect and the new member's profile picture centered
               pt-br: Ícone do servidor de fundo com efeito blur e foto de perfil do novo membro centralizada
           - value: custom_blur
             label:
-              en-us: Custom Image Background
+              en-us: Custom image background
               pt-br: Imagem personalizada de fundo
             description:
               en-us: A custom background (you choose it) with a blur effect and the new member's profile picture centered
               pt-br: Fundo personalizado (você escolhe) com efeito blur e foto de perfil do novo membro centralizada
           - value: custom_only
             label:
-              en-us: Custom Banner Only
+              en-us: Custom banner only
               pt-br: Somente banner personalizado
             description:
-              en-us: Your own image (or GIF) as the banner, with no profile picture in the middle. See the example below :)
-              pt-br: Sua imagem (ou GIF) personalizada como banner, sem foto de perfil no centro. Veja o exemplo abaixo :)
+              en-us: Your own image (or GIF) as the banner, with no profile picture in the middle. See the example below
+              pt-br: Sua imagem (ou GIF) personalizada como banner, sem foto de perfil no centro. Veja o exemplo abaixo
         background: welcome_custom_image
+        paints: [welcome_messages_title]
       - type: file_upload
         key: image
         emoji: 🖼️
@@ -143,9 +144,7 @@ steps:
           key: welcome_design
           not_in: [server_blur]
         button:
-          label:
-            en-us: Upload image
-            pt-br: Enviar imagem
+          label: ${ref.upload_image}
         modal:
           title:
             en-us: Upload Custom Image
@@ -155,15 +154,6 @@ steps:
     # open: state keys of the card -> a value or a text
     defaults:
       welcome_design: server_blur
-      welcome_messages_title:
-        en-us: A new member has joined! 🎉
-        pt-br: Um novo membro chegou! 🎉
-      welcome_messages:
-        en-us: Welcome {user} to {server}!;Look who just arrived! {user};{user} just arrived!
-        pt-br: "{user} bem-vindo ao {server}!;Olha quem chegou! {user};{user} acabou de chegar!"
-      welcome_messages_footer:
-        en-us: Have fun!
-        pt-br: Divirta-se!
 
   - type: review
     key: confirm

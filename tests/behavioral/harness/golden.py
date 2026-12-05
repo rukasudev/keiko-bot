@@ -124,6 +124,8 @@ GENERIC_PARTS = {
     "placeholder", "overrides", "steps", "root", "modal", "inputs",
 }
 KEY_IN_TEXT = re.compile(r"⟨([^⟩:(]+?)(?: \([a-z ]+\))?(?::|⟩)")
+FRAME_TITLE = "texts.setup_frame.title"
+FRAME_FOOTER = "texts.setup_frame.step"
 LINE = re.compile(
     r"^(?P<kind>\S+)(?: (?P<message>M\d+))?(?: (?P<screen>[^\s(]+))?(?: \(.*\))?$"
 )
@@ -256,13 +258,27 @@ def _shape(screen: Dict[str, Any]) -> str:
     return "embed" if screen.get("embed") else "message"
 
 
+def _under_frame(keyed: List[List[str]]) -> List[List[str]]:
+    """A setup screen's keys from its subtitle on, past the frame every setup screen
+    shares; the intro, which is the frame alone, keeps the command's description."""
+    if not keyed or keyed[0][0] != FRAME_TITLE:
+        return keyed
+
+    inside = [found for found in keyed[2:] if found[0] != FRAME_FOOTER]
+    if not inside or inside[0][0].startswith("buttons."):
+        return keyed[1:2]
+
+    return inside[:1]
+
+
 def family_of(screen: Dict[str, Any]) -> Tuple[str, str]:
     """A screen's name from the copy it opens with (its title's key, and the key of
-    the text under it when that one names something else), and its shape."""
-    keyed = [
+    the text under it when that one names something else; a setup screen's
+    subtitle under the frame), and its shape."""
+    keyed = _under_frame([
         found for found in (KEY_IN_TEXT.findall(text) for text in _strings(screen))
         if found
-    ]
+    ])
     if not keyed:
         return "screen", _shape(screen)
     first = _meaning(keyed[0][0])

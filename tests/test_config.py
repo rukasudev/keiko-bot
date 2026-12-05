@@ -1,9 +1,9 @@
 """What the configuration reads, and what the bot can boot without.
 
 The heartbeat URL is optional: a deploy that never created the parameter, or
-whose role may not read it, must still start, with the heartbeat off. The
-version comes from the environment the deploy sets, and reads `dev` anywhere
-else.
+whose role may not read it, must still start, with the heartbeat off. So are
+the application emojis the notices' buttons wear. The version comes from the
+environment the deploy sets, and reads `dev` anywhere else.
 """
 import pytest
 from botocore.exceptions import ClientError

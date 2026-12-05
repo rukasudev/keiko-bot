@@ -4,6 +4,7 @@ import discord
 
 from app.constants import ViewConstants as view_constants
 from app.core.utils import ml
+from app.ui.embed import PlatformLink
 
 Page = Union[str, discord.Embed]
 
@@ -13,7 +14,8 @@ class MessagePreviewView(discord.ui.View):
 
     A page is a written message or an embed already drawn. An `embed` given
     here rides along with every page, so a preview shows the whole
-    announcement and not only the text above it.
+    announcement and not only the text above it; a `link` adds the
+    announcement's link button and its platform's logo, as the post has them.
     """
 
     def __init__(
@@ -21,6 +23,7 @@ class MessagePreviewView(discord.ui.View):
         pages: Sequence[Page],
         locale,
         embed: Optional[discord.Embed] = None,
+        link: Optional[PlatformLink] = None,
     ):
         super().__init__(timeout=view_constants.LONG_TIMEOUT_SECONDS)
         self.pages: List[Page] = [page for page in pages if page] or [
@@ -28,7 +31,14 @@ class MessagePreviewView(discord.ui.View):
         ]
         self.index = 0
         self.embed = embed
+        self.link = link
         self.next_message.label = ml("buttons.next_message.label", locale=locale)
+
+        self.remove_item(self.next_message)
+        if link is not None:
+            self.add_item(link.button())
+        if len(self.pages) > 1:
+            self.add_item(self.next_message)
 
     @property
     def page(self) -> Page:
@@ -43,13 +53,21 @@ class MessagePreviewView(discord.ui.View):
         page = self.page
         if isinstance(page, discord.Embed):
             return {"embed": page}
-        blank = discord.utils.MISSING if sending else None
-        return {"content": page, "embed": self.embed or blank}
+
+        if not sending:
+            return {"content": page}
+
+        payload: Dict[str, Any] = {"content": page}
+        if self.embed is not None:
+            payload["embed"] = self.embed
+            if self.link is not None and self.embed.author.name:
+                payload["file"] = self.link.logo(self.embed)
+        return payload
 
     async def send(self, interaction: discord.Interaction):
         await interaction.followup.send(
             **self._payload(sending=True),
-            view=self if len(self.pages) > 1 else discord.utils.MISSING,
+            view=self if self.children else discord.utils.MISSING,
             ephemeral=True,
         )
 

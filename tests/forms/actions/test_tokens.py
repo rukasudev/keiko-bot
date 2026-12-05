@@ -3,7 +3,7 @@ an answer put in a text is never read again."""
 
 import pytest
 
-from app.forms.form.actions.action import Context, apply_tokens, description_of
+from app.forms.form.actions.action import Context, apply_tokens
 from app.forms.form.form_state import Answer, Setup, new_session
 from tests.forms.replay import NOW, ORIGIN, REGISTRY
 
@@ -48,53 +48,6 @@ def test_a_plural_token_counts_the_card_draft_before_the_saved_answer():
     drafted = apply_tokens(PLURAL, session, Context(), {"roles": "204"})
 
     assert drafted == "Role to give: <@&204>"
-
-
-@pytest.mark.parametrize(
-    "locale,members,bots",
-    [
-        (
-            "pt-br",
-            "- Cargo a ser atribuído a esses membros: <@&202>",
-            "- Cargo a ser atribuído a esses bots: Em branco",
-        ),
-        (
-            "en-us",
-            "- Role to give these members: <@&202>",
-            "- Role to give these bots: Empty",
-        ),
-    ],
-)
-def test_the_roles_step_names_one_role_and_no_role_in_the_singular(
-    locale, members, bots
-):
-    """C2 (beta.2 round 3): each block of the sync step agrees with how many
-    roles it gives, members and bots apart; round 4 reads no role singular."""
-    definition = REGISTRY.get("default_roles")
-    step = definition.step("sync_existing")
-    session = _session({"default_roles": Answer("202")})
-    context = Context(definition=definition, steps=definition.steps, locale=locale)
-
-    described = description_of(step, session, context)
-
-    assert members in described
-    assert described.endswith(bots)
-
-
-@pytest.mark.parametrize(
-    "locale,line",
-    [
-        ("pt-br", "- Cargos a serem atribuídos a esses bots: <@&202>, <@&203>"),
-        ("en-us", "- Roles to give these bots: <@&202>, <@&203>"),
-    ],
-)
-def test_the_roles_step_names_several_roles_in_the_plural(locale, line):
-    definition = REGISTRY.get("default_roles")
-    step = definition.step("sync_existing")
-    session = _session({"default_roles_bot": Answer(["202", "203"])})
-    context = Context(definition=definition, steps=definition.steps, locale=locale)
-
-    assert description_of(step, session, context).endswith(line)
 
 
 def test_the_server_settings_are_context_tokens():

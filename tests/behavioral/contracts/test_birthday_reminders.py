@@ -300,3 +300,38 @@ def test_turning_birthdays_off_keeps_the_year_each_member_was_celebrated(api):
 
     wait(birthdays_service.upsert_birthday("1", "7", "05-12"))
     assert wait(birthdays_service.claim_birthday_year("1", "7", 2026)) is False
+
+
+def test_a_date_that_lost_its_schedule_is_freed_with_no_reminder_touched(api):
+    """A birthday whose date has no schedule (saved before the schedules existed, or
+    its schedule removed by hand) leaves without an error and deletes no reminder."""
+    wait(birthdays_service.save_birthday("1", "7", "05-12"))
+    assert schedule("1", "05-12") is None
+
+    removed = wait(birthdays_service.remove_birthday("1", "7"))
+
+    assert removed["date"] == "05-12"
+    assert wait(find_birthday("1", "7")) is None
+    assert api["deleted"] == [] and api["created"] == []
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        {"date": {"value": "05-12"}},
+        {"user": {"value": "7"}, "date": {"value": "02-30"}},
+        {"user": {"value": "7"}},
+    ],
+    ids=["no-member", "no-such-day", "no-date"],
+)
+def test_an_answered_birthday_without_a_member_or_a_real_date_saves_nothing(
+    api, answers
+):
+    """The form's item reaches the save only once its card accepted the member and
+    the day; the save keeps its own promise anyway: nothing is stored and no date
+    is scheduled for an item without a member or a real date."""
+    saved = wait(birthdays_service.save_form_birthday_item("1", answers))
+
+    assert saved is None
+    assert wait(birthdays_service.find_birthdays_by_guild("1")) == []
+    assert api["created"] == []

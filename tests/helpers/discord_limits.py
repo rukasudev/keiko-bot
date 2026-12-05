@@ -1,12 +1,14 @@
 """Discord's Components V2 limits: a message holds at most 40 components and 4000
-characters of text, and no custom id twice; Discord refuses the whole message
-otherwise, which the fake transport would accept."""
+characters of text, no custom id twice, and at most 10 files of 10 MB each; Discord
+refuses the whole message otherwise, which the fake transport would accept."""
 import discord
 
 from tests.behavioral.harness.locators import walk_items
 
 MAX_COMPONENTS = 40
 MAX_TOTAL_TEXT = 4000
+MAX_ATTACHMENTS = 10
+MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 
 
 def assert_within_limits(view, label: str) -> None:

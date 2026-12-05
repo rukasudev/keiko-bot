@@ -9,16 +9,6 @@ cancel:
     en-us: Cancel
     pt-br: Cancelar
 
-keep:
-  label:
-    en-us: Continue configuring
-    pt-br: Continuar configurando
-
-discard:
-  label:
-    en-us: Discard everything
-    pt-br: Descartar tudo
-
 edit:
   label:
     en-us: Edit
@@ -82,6 +72,16 @@ preview:
     en-us: Preview the feature settings
     pt-br: Pré-visualiza as configurações da funcionalidade
 
+previous_page:
+  label:
+    en-us: Previous
+    pt-br: Anterior
+
+next_page:
+  label:
+    en-us: Next
+    pt-br: Próxima
+
 next_message:
   label:
     en-us: Next message
@@ -118,6 +118,11 @@ reopen:
     en-us: Open again
     pt-br: Abrir de novo
 
+open_panel:
+  label:
+    en-us: Open the command's panel
+    pt-br: Abrir painel do comando
+
 support:
   label:
     en-us: Support
@@ -149,6 +154,11 @@ choose:
     en-us: Choose
     pt-br: Escolher
 
+chosen:
+  label:
+    en-us: Chosen
+    pt-br: Escolhido
+
 reset:
   label:
     en-us: Reset to default
@@ -158,3 +168,8 @@ done:
   label:
     en-us: Next
     pt-br: Avançar
+
+configure:
+  label:
+    en-us: Configure
+    pt-br: Configurar

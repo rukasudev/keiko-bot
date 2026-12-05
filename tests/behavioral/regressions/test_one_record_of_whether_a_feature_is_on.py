@@ -23,6 +23,7 @@ from app.commands.setup.service import category_page, permission_report
 from app.forms.features import feature_for
 from app.forms.features.feature import CommitContext, OpenContext
 from app.forms.form.form_state import Answer
+from tests.helpers.activation import setup_row_text
 from tests.helpers.permissions import EVERYTHING
 from tests.helpers.permissions import guild as server
 from tests.behavioral.flows.common import delete_feature
@@ -105,7 +106,6 @@ def saved_without_enabled(deps):
 
 SET_UP = ml("setup.ui.buttons.start.label", "pt-br")
 MANAGE = ml("setup.ui.buttons.manage.label", "pt-br")
-PAUSED = " ⏸️**"
 
 
 async def test_after_disable_setup_offers_the_feature_again(scenario_factory):
@@ -167,7 +167,9 @@ async def test_after_pause_setup_shows_the_feature_paused_not_to_set_up(
     row = await setup_row("block_links")
 
     assert row.accessory.label == MANAGE, "a paused feature is still set up"
-    assert PAUSED in subtext_of(row), "and the card says it is paused"
+    assert subtext_of(row) == setup_row_text(
+        "block_links", "pt-br", "paused"
+    ), "and it says paused"
 
 
 async def test_a_feature_saved_without_the_old_flag_is_set_up(deps):
@@ -203,7 +205,9 @@ async def test_setup_reads_a_document_without_enabled_as_paused(deps):
 
     row = await setup_row("block_links")
 
-    assert PAUSED in subtext_of(row), "the document said nothing and /setup said on"
+    assert subtext_of(row) == setup_row_text("block_links", "pt-br", "paused"), (
+        "the document said nothing and /setup said on"
+    )
 
 
 async def test_every_change_writes_only_the_document(deps):
@@ -342,7 +346,8 @@ async def test_a_paused_birthday_feature_opens_its_panel_with_unpause(
     await birthdays.commit("pause", {}, context())
 
     row = await setup_row(BIRTHDAYS)
-    assert row.accessory.label == MANAGE and PAUSED in subtext_of(row)
+    assert row.accessory.label == MANAGE
+    assert subtext_of(row) == setup_row_text(BIRTHDAYS, "pt-br", "paused")
 
     scenario = await scenario_factory(locale="pt-br").start_command(BIRTHDAYS)
     scenario.expect_component(label_or_action="unpause")
@@ -372,7 +377,7 @@ async def test_a_setup_records_birthdays_as_on_over_a_paused_document(deps):
     config = await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, BIRTHDAYS)
     assert config["enabled"] is True, "the document still said paused"
     row = await setup_row(BIRTHDAYS)
-    assert PAUSED not in subtext_of(row)
+    assert subtext_of(row) == setup_row_text(BIRTHDAYS, "pt-br", "configured")
 
 
 async def test_the_permissions_report_checks_the_features_that_are_on(deps):

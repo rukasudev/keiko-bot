@@ -1,14 +1,14 @@
 """StreamElements: a streamer's chat commands answered on the server's prefix."""
 
+import asyncio
 import random
 import re
 from collections.abc import Mapping
 from dataclasses import replace
-from typing import Any, Dict, Optional, TypedDict
+from typing import Any, Awaitable, Dict, Optional, TypedDict
 
 import discord
 
-import app as app_module
 from app import logger
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
@@ -32,11 +32,13 @@ from app.forms.features.feature import (
     OpenContext,
     Opened,
 )
+from app.forms.features.subscriptions import account_answer
 from app.forms.form.form_state import Answer
 from app.forms.form.lookups import Lookup
 from app.forms.form.manager import PanelExtras
 from app.integrations.stream_elements import StreamElementsClient
-from app.ui.embed import response_error_embed
+from app.integrations.twitch.accounts import find_streamer
+from app.ui.embed import platform_logo, response_error_embed, takes_files
 from app.ui.records import RecordsBrowser
 
 
@@ -89,11 +91,12 @@ async def check_message(guild_id: str, message: discord.Message, prefix: str) ->
         if not reply:
             return
 
-        await message.reply(
-            embed=create_response_embed(
-                command, reply, message.author, streamer, prefix, locale
-            )
-        )
+        embed = create_response_embed(command, reply, streamer, prefix, locale)
+        if message.guild is not None and takes_files(message.channel):
+            logo = platform_logo(embed, "streamelements")
+            await message.reply(embed=embed, file=logo)
+        else:
+            await message.reply(embed=embed)
         analytics.record_value(guild_id, "stream_elements_commands")
     except StreamElementsUnavailable as unavailable:
         await to_thread(warn_unavailable, streamer, unavailable)
@@ -152,6 +155,15 @@ def _channel_or_recent_failure(streamer: str) -> str:
 
 def find_channel(streamer: str) -> str:
     """The StreamElements channel id of a streamer's username."""
+    channel_id = channel_or_none(streamer)
+    if channel_id is None:
+        raise StreamElementsUnavailable(f"no channel for {streamer}: answered 404")
+    return channel_id
+
+
+def channel_or_none(streamer: str) -> Optional[str]:
+    """The StreamElements channel id of a streamer's username, None when
+    StreamElements answers that it has no channel by that name."""
     try:
         info = StreamElementsClient.get_channel_info(streamer)
     except Exception as error:
@@ -160,9 +172,13 @@ def find_channel(streamer: str) -> str:
         ) from error
 
     channel_id = info.get("_id") if isinstance(info, dict) else None
-    if not channel_id:
-        raise StreamElementsUnavailable(f"no channel for {streamer}: {_status(info)}")
-    return str(channel_id)
+    if channel_id:
+        return str(channel_id)
+
+    if isinstance(info, dict) and info.get("statusCode") == 404:
+        return None
+
+    raise StreamElementsUnavailable(f"no channel for {streamer}: {_status(info)}")
 
 
 def warn_unavailable(streamer: str, error: StreamElementsUnavailable) -> None:
@@ -193,22 +209,25 @@ async def reply_command_list(
     channel_id: str, message: discord.Message, streamer: str, locale: str
 ) -> None:
     """The command list in `locale` as the reply to the message that asked for it,
-    nothing while there is none; its two lookups on a thread."""
-    from app import bot
-
+    nothing while there is none, and without the streamer's picture while Twitch
+    fails."""
     commands = await to_thread(
         get_commands_in_cache_or_populate, channel_id, message.author
     )
     if not commands:
         return
 
-    user_info = await to_thread(bot.twitch.get_user_info, streamer)
-    icon = (user_info or {}).get("profile_image_url")
+    try:
+        icon = (await find_streamer(streamer)).picture or None
+    except Exception:
+        icon = None
     await command_list(streamer, commands).reply(message, commands, locale, icon)
 
 
 async def send_commands_view(interaction: discord.Interaction) -> None:
-    """The paginated command list, opened from the manager panel."""
+    """The paginated command list, opened from the manager panel, answered before
+    StreamElements is asked."""
+    await interaction.response.defer(ephemeral=True, thinking=True)
     guild_id = str(interaction.guild_id)
     cogs = await cache.read_cog_data(guild_id, "stream_elements_commands", manager=True)
     streamer = str(document_values(cogs or {}).get("streamer", ""))
@@ -221,7 +240,7 @@ async def send_commands_view(interaction: discord.Interaction) -> None:
         )
     except StreamElementsUnavailable as unavailable:
         await to_thread(warn_unavailable, streamer, unavailable)
-        await interaction.response.send_message(
+        await interaction.followup.send(
             embed=response_error_embed(
                 "stream_elements_commands.ui.errors.unavailable",
                 str(interaction.locale),
@@ -259,17 +278,17 @@ def _as_fields(
 def create_response_embed(
     command: str,
     reply: str,
-    user: discord.abc.User,
     streamer: str,
     prefix: str,
     locale: str,
 ) -> discord.Embed:
-    """A StreamElements reply, signed by whoever asked, pointing at the command list."""
+    """A StreamElements reply under the command's name, pointing at the command
+    list."""
     embed = discord.Embed(
         description=reply,
         color=(int(style_constants.BACKGROUND_COLOR, base=16)),
     )
-    embed.set_author(name=f"!{command}", icon_url=user.display_avatar.url)
+    embed.set_author(name=f"!{command}")
     footer = fill(
         ml("stream_elements_commands.ui.texts.reply_footer", locale),
         list_command=f"{prefix}commands",
@@ -426,21 +445,23 @@ class StreamElementsFeature(GenericCogFeature):
     async def prefetch(
         self, lookup: Lookup, context: OpenContext
     ) -> Mapping[str, Mapping[str, Any]]:
-        """The streamer's Twitch user and how many StreamElements commands it has."""
-        found: dict[str, Mapping[str, Any]] = {}
+        """The streamer's Twitch user, in one request, and how many StreamElements
+        commands it has, both asked at once."""
+        asked: dict[str, Awaitable[Optional[Mapping[str, Any]]]] = {}
         if "twitch" in lookup.services:
-            twitch = app_module.bot.twitch
-            user_id = await to_thread(twitch.get_user_id_from_login, lookup.value)
-            image = await to_thread(_profile_image, lookup.value)
-            found["twitch"] = {"user_id": user_id, "profile_image": image}
+            asked["twitch"] = account_answer(
+                "twitch", find_streamer, lookup.value, "user_id"
+            )
         if "stream_elements" in lookup.services:
-            try:
-                found["stream_elements"] = await to_thread(
-                    _enabled_commands, lookup.value, context.prefix
-                )
-            except Exception:
-                pass
-        return found
+            asked["stream_elements"] = _logged(
+                to_thread(_enabled_commands, lookup.value, context.prefix), context
+            )
+        answers = await asyncio.gather(*asked.values())
+        return {
+            service: answer
+            for service, answer in zip(asked, answers, strict=True)
+            if answer is not None
+        }
 
     async def commit_setup(
         self, payload: Mapping[str, Any], context: CommitContext
@@ -465,12 +486,22 @@ class StreamElementsFeature(GenericCogFeature):
         return replace(written, document=document)
 
 
-def _profile_image(streamer: str) -> str:
+async def _logged(
+    asked: Awaitable[Mapping[str, Any]], context: OpenContext
+) -> Optional[Mapping[str, Any]]:
     try:
-        info = app_module.bot.twitch.get_user_info(streamer) or {}
-        return str(info.get("profile_image_url") or "")
-    except Exception:
-        return ""
+        return await asked
+    except Exception as error:
+        logger.warn(
+            f"stream_elements_commands: the commands lookup failed: {error!r}",
+            log_type=logconstants.COMMAND_WARN_TYPE,
+            context=ErrorContext(
+                flow="form_stream_elements_commands",
+                guild_id=context.guild_id,
+                user_id=context.user_id,
+            ),
+        )
+        return None
 
 
 class CommandsFound(TypedDict):
@@ -483,7 +514,15 @@ class CommandsFound(TypedDict):
 
 
 def _enabled_commands(streamer: str, prefix: str) -> CommandsFound:
-    channel_id = find_channel(streamer)
+    channel_id = channel_or_none(streamer)
+    if channel_id is None:
+        return {
+            "channel_id": "",
+            "enabled_commands": 0,
+            "top_commands": "",
+            "keiko_commands": "",
+        }
+
     commands = StreamElementsClient.get_chat_commands(channel_id) or []
     enabled = [command for command in commands if command.get("enabled")]
     named = [command.get("command") for command in enabled if command.get("command")]

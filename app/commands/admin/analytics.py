@@ -55,7 +55,7 @@ async def build_funnel_embed(feature: str) -> discord.Embed:
         _funnel_line("Delivered value", steps["activated"], opened),
         _funnel_line("Value on a 2nd day", steps["recurring"], opened),
         "",
-        f"Discarded explicitly: **{steps['setup_discarded']}**",
+        f"Back to /setup from the intro: **{steps['setup_discarded']}**",
     ]
 
     return base_embed(

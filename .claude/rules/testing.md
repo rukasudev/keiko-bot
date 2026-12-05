@@ -35,10 +35,12 @@ refactor that keeps the guarantee never edits it. The layers are in
 
 6. Use only the harness's public actions and reads, the tables of
    `docs/form-scenario-testing.md`: `start`, `start_command`, `open_from`, `run`, `post`,
-   `click`, `select_option`, `submit_modal`, `submit_file_upload`, `confirm`, `cancel`,
-   `go_back`, `dismiss`, `interaction()`, `click_after_restart`, `click_custom_id`,
-   `expire`, `sweep`, `expiry_loop_pass`, `later`, `discord_refuses`, `restart`, `finish`,
-   the `expect_*` checks, `get_persisted`, `card_state`, `answers`, `outputs`, `sessions`,
+   `click`, `select_option`, `submit_modal`, `submit_file_upload`, `confirm`,
+   `configure`, `cancel`, `go_back`, `dismiss`, `leave`, `interaction()`,
+   `click_after_restart`, `click_custom_id`, `react`, `unreact`, `start_up`, `expire`, `sweep`,
+   `expiry_loop_pass`,
+   `later`, `discord_refuses`, `restart`, `finish`, the `expect_*` checks,
+   `get_persisted`, `card_state`, `answers`, `outputs`, `drawn`, `sessions`,
    `held_sessions`, `live_messages`, `pending_modal_inputs`, `fill_tokens`, and the flows
    of `tests/behavioral/flows/` and the helpers of `tests/helpers/`.
 7. Never touch `scenario._mint`, `scenario.store`, `RUNTIME`, `_modal_inputs`,

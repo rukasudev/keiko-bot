@@ -7,6 +7,7 @@ below is produced by shared code, so a new YAML command inherits all of it.
 import pytest
 
 from app.core import analytics
+from tests.behavioral.flows import block_links
 
 pytestmark = pytest.mark.behavioral
 
@@ -26,6 +27,7 @@ async def test_a_completed_setup_reports_the_whole_funnel(
 ):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
 
@@ -49,6 +51,7 @@ async def test_every_event_of_one_attempt_shares_a_session_id(
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.click("done")
+    await scenario.click("done")
     await scenario.confirm()
 
     sessions = {
@@ -65,6 +68,7 @@ async def test_the_origin_is_carried_from_the_entry_point_to_the_end(
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.click("done")
+    await scenario.click("done")
     await scenario.confirm()
 
     completed = events_named(analytics_events, "setup.completed")[0]
@@ -77,6 +81,7 @@ async def test_steps_are_reported_with_their_key_and_action_not_their_answer(
 ):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
 
@@ -99,6 +104,7 @@ async def test_no_typed_text_ever_reaches_an_event(scenario_factory, analytics_e
     await scenario.click("customize:answer")
     await scenario.submit_modal({"resposta": secret})
     await scenario.click("done")
+    await scenario.click("done")
     await scenario.confirm()
 
     for event in analytics_events:
@@ -112,6 +118,7 @@ async def test_each_step_reports_how_long_it_was_on_screen(
 ):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
 
@@ -141,6 +148,7 @@ async def test_a_declared_option_is_recorded_but_a_typed_answer_is_not(
     await scenario.click("customize:answer")
     await scenario.submit_modal({"resposta": "texto que ninguem deve ver"})
     await scenario.click("done")
+    await scenario.click("done")
     await scenario.confirm()
 
     for event in events_named(analytics_events, "setup.step_completed"):
@@ -153,41 +161,41 @@ async def test_a_declared_option_is_recorded_but_a_typed_answer_is_not(
 async def test_going_back_is_reported_and_counted(scenario_factory, analytics_events):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("customize:exceptions")
     await scenario.click("customize:own_links")
-    await scenario.submit_modal({"link": "youtube.com/watch?v=abc123"})
+    await block_links.add_link(scenario, "youtube.com/watch?v=abc123")
     await scenario.click("back")
 
     assert events_named(analytics_events, "setup.step_back")
     await scenario.finish()
 
 
-async def test_a_discarded_setup_reports_no_completion(
+async def test_an_abandoned_setup_reports_no_completion(
     scenario_factory, analytics_events
 ):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.select_option("allow_all", target="mode")
-    await scenario.click("cancel")
-    await scenario.click("Descartar tudo")
+    await scenario.leave()
 
-    assert events_named(analytics_events, "setup.discarded")
+    assert events_named(analytics_events, "setup.abandoned")
     assert not events_named(analytics_events, "setup.completed")
     assert not events_named(analytics_events, "feature.enabled")
     await scenario.finish()
 
 
-async def test_keeping_a_setup_after_cancel_reports_the_recovery(
+async def test_back_to_the_intro_is_a_step_back_and_discards_nothing(
     scenario_factory, analytics_events
 ):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.select_option("allow_all", target="mode")
-    await scenario.click("cancel")
-    await scenario.click("Continuar configurando")
+    await scenario.go_back()
 
-    assert events_named(analytics_events, "setup.discard_recovered")
+    assert events_named(analytics_events, "setup.step_back")
     assert not events_named(analytics_events, "setup.discarded")
+    assert not events_named(analytics_events, "setup.discard_recovered")
     await scenario.finish()
 
 
@@ -196,6 +204,7 @@ async def test_the_manager_reports_an_opening_not_a_setup(
 ):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
     await scenario.finish()
@@ -221,6 +230,7 @@ async def test_analytics_failure_never_breaks_the_flow(
 
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
 

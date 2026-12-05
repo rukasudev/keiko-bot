@@ -211,6 +211,7 @@ def live_notice(live: LiveVideo) -> lives.Live:
         embed=partial(create_live_embed, live),
         link=live.link,
         subject=live.video_id,
+        shown=str(live.channel.get("title") or ""),
     )
 
 
@@ -451,28 +452,29 @@ async def step_later(
 
 def create_live_embed(live: LiveVideo, locale: str = "en-us") -> discord.Embed:
     """The embed of a live announcement: its channel above its title, its picture,
-    and when it started, which Discord shows in each reader's own time."""
+    and when it started, which Discord shows in each reader's own time, in YouTube's
+    colour."""
     snippet = live.video.get("snippet") or {}
     thumbnails = snippet.get("thumbnails") or {}
     picture = thumbnails.get("maxres") or thumbnails.get("high") or {}
     avatars = live.channel.get("thumbnails") or {}
     avatar = avatars.get("high") or avatars.get("default") or {}
-    description = str(live.channel.get("description") or "")
 
     embed = announcement_embed(
         snippet.get("title"),
-        description.split("\n")[0],
-        lives.stream_status("online", locale),
+        None,
+        None,
         picture.get("url") or None,
         copy="notifications_youtube_live.ui.announcement",
         locale=locale,
         url=live.link or None,
-        colour=discord.Color.red(),
+        colour=discord.Colour(constants.YOUTUBE_COLOR),
         thumbnail=str(avatar.get("url") or ""),
+        author=str(live.channel.get("title") or live.youtuber),
+        author_url=live.channel_link,
     )
-    embed.set_author(name=live.channel.get("title"), url=live.channel_link)
     embed.timestamp = moment(live.video, "actualStartTime")
-    return embed
+    return lives.with_status(embed, "online", locale)
 
 
 async def send_notification_preview(
@@ -483,9 +485,9 @@ async def send_notification_preview(
     await lives.send_preview(LIVES, interaction, responses, build_preview_embed)
 
 
-async def build_preview_embed(youtuber: str, locale: str) -> Optional[discord.Embed]:
+async def build_preview_embed(youtuber: str, locale: str) -> lives.LivePreview:
     """The very embed a live announcement carries, drawn for this channel with an
-    example live."""
+    example live, and the channel's name as YouTube shows it."""
     try:
         channel, latest = await hub.channel_with_latest_upload(youtuber)
     except Exception as error:
@@ -493,11 +495,11 @@ async def build_preview_embed(youtuber: str, locale: str) -> Optional[discord.Em
             f"Could not draw the youtube live preview of {youtuber}: {error}",
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
-        return None
+        return lives.LivePreview(None)
 
     snippet = (channel or {}).get("snippet")
     if not snippet:
-        return None
+        return lives.LivePreview(None)
 
     sample = {
         "snippet": {
@@ -507,7 +509,8 @@ async def build_preview_embed(youtuber: str, locale: str) -> Optional[discord.Em
             "thumbnails": (latest or {}).get("thumbnails") or {},
         }
     }
-    return create_live_embed(LiveVideo(video=sample, channel=snippet), locale)
+    embed = create_live_embed(LiveVideo(video=sample, channel=snippet), locale)
+    return lives.LivePreview(embed, str(snippet.get("title") or ""))
 
 
 async def subscribe_channel(

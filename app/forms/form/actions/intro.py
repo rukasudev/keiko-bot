@@ -1,82 +1,32 @@
-"""The first screen: what the feature does and every setting it will ask for."""
+"""The first screen: the setup frame alone, the command's title and what it does."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
 
-from app.constants import Emojis
-from app.forms.form.actions.action import (
-    Context,
-    cancel_button,
-    confirm_button,
-    description_of,
-    step_screen,
-)
+from app.forms.form.actions.action import Context, footer_of, setup_buttons
 from app.forms.form.components import Screen
-from app.forms.form.copy import text
 from app.forms.form.form_state import Answer, FormSession
-from app.forms.form.form_yaml import (
-    CardStep,
-    ContentStep,
-    ListStep,
-    Step,
-    listed_on_cards,
-)
-from app.forms.form.responses.summary import labelled
-
-
-def settings_list(steps: Sequence[Step], locale: str) -> dict[str, str]:
-    """Title to one line of every setting the form asks, cards by field, a list once."""
-    listed: dict[str, str] = {}
-    on_cards = listed_on_cards(steps)
-    for step in steps:
-        if not isinstance(step, ContentStep) or step.hidden:
-            continue
-        if step.appears_in == "panel":
-            continue
-        if isinstance(step, ListStep) and step.key in on_cards:
-            listed[step.title.get(locale)] = step.description.get(locale)
-            continue
-        if isinstance(step, ListStep):
-            if step.when is None:
-                listed.update(settings_list(step.steps, locale))
-            continue
-        if isinstance(step, CardStep):
-            for field in step.fields:
-                if not field.hidden and field.description:
-                    label = step.label_of(field).get(locale)
-                    listed[label] = field.description.get(locale)
-            continue
-        listed[step.title.get(locale)] = step.description.get(locale)
-    return listed
-
-
-def settings_text(steps: Sequence[Step], locale: str) -> str:
-    """The settings list as the intro appends it to its description."""
-    heading = text("texts.settings_heading", locale)
-    body = f"\n\n:pencil: **{heading}**\n"
-    for title, description in settings_list(steps, locale).items():
-        body += f"\n{Emojis.FRISBEE_EMOJI} {labelled(title, description)}"
-    return body
+from app.forms.form.form_yaml import IntroStep
 
 
 def render(step: Any, session: FormSession, context: Context) -> Screen:
-    """The intro embed with the settings list and Confirm / Cancel."""
-    description = description_of(step, session, context) + settings_text(
-        context.definition.steps, context.locale
-    )
-    return step_screen(
-        step,
-        session,
-        context,
-        buttons=(confirm_button(context.locale), cancel_button(context.locale)),
-        description=description,
+    """The intro: the setup frame alone, with the feature's picture in the session's
+    locale under its description when the intro declares one, then Configure, and
+    Back only when it gives the message back to whoever opened the setup."""
+    intro: IntroStep = step
+    media = intro.media_path(context.locale)
+    return Screen(
+        buttons=setup_buttons("intro", context.locale, back=context.can_go_back),
+        flavour="components_v2",
+        layout_footer=footer_of(step, context.locale),
+        media=str(media) if media else "",
     )
 
 
 def parse(
     step: Any, payload: Any, session: FormSession, context: Context
 ) -> Mapping[str, Answer]:
-    """Confirming the intro answers nothing."""
+    """Configure on the intro answers nothing."""
     return {}

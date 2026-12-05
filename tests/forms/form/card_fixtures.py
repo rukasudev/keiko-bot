@@ -24,7 +24,6 @@ WELCOME_LIKE_CARD_FORM = {
             "description": text("card"),
             "required": {"all": ["channel", "image"]},
             "defaults": {"design": "server_blur"},
-            "header": {"title": text("Card")},
             "fields": [
                 {"key": "channel", "label": text("Channel"), "format": "channel"},
                 {"key": "design", "label": text("Design")},
@@ -133,7 +132,6 @@ DEPENDENTS_CARD_FORM = {
             "key": "site_card",
             "title": text("Card"),
             "description": text("card"),
-            "header": {"title": text("Card")},
             "fields": [
                 {"key": "mode", "label": text("Mode")},
                 {"key": "link", "label": text("Link")},

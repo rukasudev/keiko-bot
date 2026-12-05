@@ -374,6 +374,23 @@ async def test_a_discord_request_is_timed_answered_or_not():
     assert calls("discord") == before + 2
 
 
+async def test_a_discord_request_is_counted_for_the_interaction_that_sent_it():
+    from yarl import URL
+
+    from app.core import metrics
+
+    trace = discord_latency()
+    trace.freeze()
+    sent = SimpleNamespace(
+        method="POST", url=URL("https://discord.com/api/v10/interactions/1/t/callback")
+    )
+
+    with metrics.counting_discord_requests() as counted:
+        await trace.on_request_start.send(None, trace.trace_config_ctx(), sent)
+
+    assert counted == {"callback": 1}
+
+
 def test_the_bot_hands_discord_py_the_request_timer(config):
     bot = DiscordBot(SimpleNamespace(
         **vars(config),
@@ -516,6 +533,40 @@ def test_the_twitch_secret_travels_in_the_body_of_the_token_request(recording_we
     assert TWITCH_SECRET not in recording_web.requested_urls()[0]
     assert token_request.method == "POST"
     assert token_request.options["data"]["client_secret"] == TWITCH_SECRET
+
+
+@pytest.mark.behavioral
+@pytest.mark.regression
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_twitch_error_answer_is_raised_never_read_as_no_such_user(
+    web, config, monkeypatch, status
+):
+    """Broke as (PR #72 architecture review): Twitch's users lookup read the `data` of
+    whatever Twitch answered, so an error answer, which carries none, came back as a
+    login with no account, and a setup told the admin the streamer does not exist.
+
+    Shared behaviour: `TwitchClient.get_user_info`, under the Twitch account lookup
+    every command that looks a streamer up reads (`app/integrations/twitch/accounts.py`).
+    Exposed by: stream_elements_commands and notifications_twitch.
+
+    Guaranteed: an error answer raises, naming its status and never the token, and an
+    answer without the user is still None.
+    """
+    twitch = TwitchClient(SimpleNamespace(config=config))
+    monkeypatch.setattr(
+        requests,
+        "get",
+        lambda url, **options: Answer({"error": "Unavailable", "status": status}, status),
+    )
+
+    with pytest.raises(requests.HTTPError) as raised:
+        twitch.get_user_info("gaules")
+
+    assert str(status) in str(raised.value) and "token" not in str(raised.value)
+
+    monkeypatch.setattr(requests, "get", lambda url, **options: Answer({"data": []}))
+
+    assert twitch.get_user_info("nobody") is None
 
 
 @pytest.mark.behavioral

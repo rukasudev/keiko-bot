@@ -17,7 +17,6 @@ class Refusal:
 
     error_key: str
     args: Mapping[str, str] | None = None
-    plain: bool = False
     delete_after: int | None = 10
     inputs: tuple[str, ...] = ()
     target: str = ""

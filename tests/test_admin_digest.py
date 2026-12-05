@@ -96,6 +96,7 @@ def test_it_reports_settings_nobody_uses(deps):
             "welcome_messages_title": "Bem-vindo",
             "welcome_messages_footer": "rodape",
             "welcome_messages": "oi",
+            "welcome_messages_mode": "custom",
             "welcome_custom_image": None,
         })
 

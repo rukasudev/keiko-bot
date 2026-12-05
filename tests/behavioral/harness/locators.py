@@ -8,6 +8,7 @@ docs/form-configuration.md and the harness self-tests):
 4. no item callback at all — LayoutViews route clicks through
    `View.interaction_check` reading `interaction.data["custom_id"]`.
 """
+import re
 from typing import Any, Callable, Iterator, List, Optional
 
 import discord
@@ -15,11 +16,13 @@ import discord
 from app.forms.discord.interactions import decode
 from app.core.utils import ml
 from tests.behavioral.harness.errors import LocatorError
+from tests.behavioral.harness.normalizer import named_custom_id
 
 # Semantic aliases -> (i18n label key | None, explicit custom_ids)
 _ALIASES = {
-    "continue": ("buttons.confirm.label", []),
-    "confirm": ("buttons.confirm.label", []),
+    "continue": ("buttons.confirm.label", ["card_confirm"]),
+    "confirm": ("buttons.confirm.label", ["card_confirm"]),
+    "configure": (None, []),
     "cancel": ("buttons.cancel.label", ["card_cancel", "cancel_design"]),
     "back": ("buttons.back.label", ["card_back", "picker_back", "back_design"]),
     "done": (None, ["card_done"]),
@@ -39,6 +42,7 @@ _ALIASES = {
 _CODEC_TARGETS = {
     "continue": ("confirm",),
     "confirm": ("confirm",),
+    "configure": ("confirm",),
     "cancel": ("cancel",),
     "back": ("back", "picker_back"),
     "done": ("done",),
@@ -93,7 +97,8 @@ def clickable_targets(surface: Any) -> List[str]:
     targets = []
     for item in clickable_items(surface):
         if isinstance(item, discord.ui.Button):
-            custom = item.custom_id if getattr(item, "_provided_custom_id", False) else None
+            provided = getattr(item, "_provided_custom_id", False)
+            custom = named_custom_id(item, item.custom_id) if provided else None
             targets.append(f"button label={item.label!r} custom_id={custom!r}")
         elif isinstance(item, _SELECT_TYPES):
             targets.append(f"{type(item).__name__} placeholder={item.placeholder!r}")
@@ -204,7 +209,9 @@ def find_button(surface: Any, target: str, locale,
     for item in items:
         if not isinstance(item, discord.ui.Button):
             continue
-        if getattr(item, "_provided_custom_id", False) and item.custom_id in custom_ids:
+        if not getattr(item, "_provided_custom_id", False):
+            continue
+        if named_custom_id(item, item.custom_id) in custom_ids:
             return item
     for item in items:
         if isinstance(item, discord.ui.Button) and codec_matches(item, codec_targets):
@@ -214,6 +221,10 @@ def find_button(surface: Any, target: str, locale,
             continue
         if (item.label or "").lower() in lowered:
             return item
+    if target.startswith("option:"):
+        for item in items:
+            if isinstance(item, discord.ui.Button) and block_name(item).lower() in lowered:
+                return item
     raise LocatorError(
         f"no button matches target {target!r} "
         f"(tried labels={labels}, custom_ids={custom_ids}).\n"
@@ -221,9 +232,39 @@ def find_button(surface: Any, target: str, locale,
     )
 
 
+BLOCK_NAME = re.compile(r"(?:(?P<emoji>\S+) )?\*\*(?P<name>[^*]+)\*\*")
+
+
+def block_name(button: Any) -> str:
+    """The name a block option opens with (`<emoji> **<name>**`, its emoji back in
+    front), the button beside it its Choose; empty for a button in no such block."""
+    section = getattr(button, "parent", None)
+    if not isinstance(section, discord.ui.Section):
+        return ""
+    first = next(
+        (child.content for child in section.children
+         if isinstance(child, discord.ui.TextDisplay)),
+        "",
+    ).split("\n", 1)[0]
+    found = BLOCK_NAME.fullmatch(first)
+    if found is None:
+        return ""
+    return " ".join(part for part in found.group("emoji", "name") if part)
+
+
+def wrapped(item: Any) -> Any:
+    """The button or select a dynamic item routed by its custom id wraps, else the item."""
+    return item.item if isinstance(item, discord.ui.DynamicItem) else item
+
+
 def find_select(surface: Any, target: Optional[str]) -> Any:
+    """The select `target` names on `surface` (its YAML key, custom id or
+    placeholder), or the one select on it; a select Keiko routes by its custom id
+    alone is returned as its dynamic item."""
     view = getattr(surface, "view", None) if hasattr(surface, "registered_items") else surface
-    selects = [item for item in clickable_items(surface) if isinstance(item, _SELECT_TYPES)]
+    selects = [
+        item for item in clickable_items(surface) if isinstance(wrapped(item), _SELECT_TYPES)
+    ]
     if not selects:
         raise LocatorError(f"no select on screen. On screen: {clickable_targets(surface)}")
     if target is None:
@@ -231,21 +272,23 @@ def find_select(surface: Any, target: Optional[str]) -> Any:
             return selects[0]
         raise LocatorError(
             f"{len(selects)} selects on screen, pass target= "
-            f"(placeholders: {[s.placeholder for s in selects]})"
+            f"(placeholders: {[wrapped(s).placeholder for s in selects]})"
         )
     named = getattr(view, "selects", None)      # MultiSelectView: YAML key -> select
     if isinstance(named, dict) and target in named:
         return named[target]
     for select in selects:
-        if getattr(select, "_provided_custom_id", False) and select.custom_id == target:
+        shown = wrapped(select)
+        provided = getattr(shown, "_provided_custom_id", False)
+        if provided and named_custom_id(shown, shown.custom_id) == target:
             return select
-        if codec_target(select) == f"draft:{target}":
+        if codec_target(shown) == f"draft:{target}":
             return select
-        if (select.placeholder or "").lower() == target.lower():
+        if (shown.placeholder or "").lower() == target.lower():
             return select
     raise LocatorError(
         f"no select matches target {target!r} "
-        f"(placeholders: {[s.placeholder for s in selects]})"
+        f"(placeholders: {[wrapped(s).placeholder for s in selects]})"
     )
 
 

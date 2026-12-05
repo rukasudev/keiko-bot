@@ -1,4 +1,4 @@
-"""A modal with one text input, checked before it is answered."""
+"""A text step: one value on a card, typed in a modal its button opens."""
 
 from __future__ import annotations
 
@@ -6,16 +6,16 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
-from app.constants import KeikoIcons
 from app.forms.form.actions import Refusal
 from app.forms.form.actions.action import (
     Context,
-    back_button,
-    cancel_button,
+    card_buttons,
     description_of,
     footer_of,
+    heading_of,
     other_items,
 )
+from app.forms.form.actions.configuration_card import joined_labels
 from app.forms.form.components import (
     Button,
     Card,
@@ -28,6 +28,8 @@ from app.forms.form.components import (
 from app.forms.form.copy import text
 from app.forms.form.form_state import Answer, FormSession
 from app.forms.form.form_yaml import TextStep
+from app.forms.form.profiles import Pictured, profile
+from app.forms.form.responses.styles import empty_value, format_value
 from app.forms.form.responses.summary import step_title
 from app.forms.form.responses.transforms import normalizer, transform
 from app.forms.form.responses.transforms import told as normalizer_notices
@@ -44,8 +46,67 @@ def _typed(step: TextStep, session: FormSession) -> str | None:
     return str(answer.raw)
 
 
+def _answered(step: TextStep, session: FormSession) -> Any:
+    value = session.raw(step.key)
+    return None if value in (None, "") else value
+
+
+def _name(step: TextStep, context: Context) -> str:
+    if step.label:
+        return step.label.get(context.locale)
+
+    return step_title(step, context.locale, context.scope)
+
+
+def _shown(step: TextStep, session: FormSession, locale: str) -> str:
+    value = _answered(step, session)
+    if value is None:
+        return empty_value(locale)
+
+    return format_value(value, step.value_style(), locale)
+
+
 def render(step: Any, session: FormSession, context: Context) -> Screen:
-    """The modal: one text input, holding what was typed or answered before."""
+    """The step as a card of one item: its value as a quote, marked while it is
+    empty, with the button that opens its input (holding what a refusal kept), the
+    picture its lookup found beside it, then Next and Back below; the step's line
+    reads under its subtitle when it declares one, else under the item's label."""
+    locale = context.locale
+    value = _answered(step, session)
+    mark = "" if value is not None else text("texts.setup_frame.required_mark", locale)
+    shown = _shown(step, session, locale)
+    pressed = step.button.label.get(locale) if step.button else None
+    described = description_of(step, session, context)
+    pictured = Pictured(step.image, step.about, step.lookup_answers)
+    found = profile(pictured, value, session.values(), context.accounts, locale)
+    item = SectionView(
+        0,
+        step.key,
+        f"{step.emoji or ''} **{_name(step, context)}**{mark}".strip(),
+        (f"> {shown}",),
+        (Button(pressed or text("buttons.edit.label", locale), "section:0"),),
+        description="" if step.subtitle else described,
+        beside=found is None and bool(step.image),
+        thumbnail=found.picture if found else "",
+        about=found.lines if found else (),
+    )
+    header = (
+        CardHeader(heading_of(step, locale, context.scope), described)
+        if step.subtitle
+        else CardHeader("", "")
+    )
+    return Screen(
+        components=(Card(step.key, header, (item,)),),
+        buttons=card_buttons(context),
+        flavour="components_v2",
+        layout_footer=footer_of(step, locale),
+    )
+
+
+def modal_screen(step: Any, session: FormSession, context: Context) -> Screen:
+    """The modal the step's button opens, titled by its item's emoji and name as a
+    card section's modal is: one text input, holding what was typed or answered
+    before."""
     locale = context.locale
     titled = step_title(step, locale, context.scope)
     typed = Input(
@@ -55,39 +116,9 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
         max_length=step.max_length,
     )
     return Screen(
-        modal_title=titled,
+        modal_title=f"{step.emoji or ''} {titled}".strip(),
         components=(TextInputs(step.key, (typed,)),),
         flavour="modal",
-    )
-
-
-def refused_screen(step: Any, session: FormSession, context: Context) -> Screen:
-    """The refused step as a one-field card: what was typed and its Edit."""
-    locale = context.locale
-    refused = session.refused_on(step.key)
-    typed = refused.inputs if refused is not None else ()
-    titled = step_title(step, locale, context.scope)
-    name = step.label.get(locale) if step.label else titled
-    lines = [f"> {typed[0]}"] if typed and typed[0] else []
-
-    section = SectionView(
-        0,
-        step.key,
-        f"{step.emoji} **{name}**".strip(),
-        tuple(lines),
-        (Button(text("buttons.edit.label", locale), "section:0"),),
-    )
-    header = CardHeader(
-        titled,
-        description_of(step, session, context),
-        thumbnail=KeikoIcons.IMAGE_01,
-    )
-    buttons = (back_button(locale),) if context.can_go_back else ()
-    return Screen(
-        components=(Card(step.key, header, (section,)),),
-        buttons=(*buttons, cancel_button(locale)),
-        flavour="components_v2",
-        layout_footer=footer_of(step, locale),
     )
 
 
@@ -107,7 +138,7 @@ def _validate(
             params=declared.params,
         ),
     )
-    return Refusal(error, check.facts) if error else None
+    return Refusal(error, {**check.facts, "typed": str(value)}) if error else None
 
 
 def _looked_up(step: TextStep, context: Context) -> dict[str, Answer]:
@@ -138,7 +169,20 @@ def told(step: TextStep, payload: Any) -> tuple[str, ...]:
 def parse(
     step: Any, payload: Any, session: FormSession, context: Context
 ) -> Mapping[str, Answer] | Refusal:
-    """The typed text, normalized, checked and transformed, into its answer."""
+    """The typed text, normalized, checked and transformed, into its answer; Next,
+    which types nothing, keeps the answer or refuses while there is none."""
+    if payload is None:
+        if _answered(step, session) is not None:
+            return {}
+
+        name = joined_labels([_name(step, context)], context.locale)
+        return Refusal(
+            "required_fields",
+            {"fields": name},
+            target=step.key,
+            missing=(step.key,),
+        )
+
     raw_values = payload.get("inputs") if isinstance(payload, Mapping) else [payload]
     values = [str(value) for value in (raw_values or [])]
     typed = tuple(values)

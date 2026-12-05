@@ -16,6 +16,7 @@ from app.forms.form.components import (
 )
 from app.forms.form.effects import (
     Commit,
+    OpenChild,
     ResumeParent,
 )
 from app.forms.form.form import decide
@@ -30,6 +31,8 @@ from app.forms.form.form_state import (
 )
 from app.forms.form.form_yaml import DiskSource
 from app.forms.form.responses.responses import to_document
+from app.forms.form.responses.styles import quoted
+from app.ui.embed import is_field_refusal
 from tests.forms.replay import (
     NOW,
     ORIGIN,
@@ -42,6 +45,7 @@ from tests.forms.replay import (
     start,
 )
 from tests.helpers.forms import index_of, section
+from tests.helpers.templates import spelt
 
 pytestmark = pytest.mark.unit
 
@@ -76,8 +80,10 @@ def test_started_renders_the_intro_and_reports_the_opening():
         "feature.setup_opened",
         "setup.step_viewed",
     ]
-    assert screen(decision).title == definition.step("form").title.get("pt-br")
-    assert [b.action for b in screen(decision).buttons] == ["confirm", "cancel"]
+    intro = screen(decision)
+    assert intro.frame is not None and (intro.title, intro.description) == ("", "")
+    assert intro.frame.description == definition.step("form").description.get("pt-br")
+    assert [b.action for b in intro.buttons] == ["confirm"]
 
 
 @pytest.mark.parametrize("form", DiskSource().list())
@@ -87,7 +93,7 @@ def test_the_intro_keeps_one_blank_line_before_its_settings(form):
     list after it."""
     _, decision = start(form)
 
-    assert "\n\n\n" not in screen(decision).description
+    assert "\n\n\n" not in screen(decision).frame.description
 
 
 def test_answering_moves_to_the_next_allowed_step_and_skips_the_others():
@@ -96,6 +102,10 @@ def test_answering_moves_to_the_next_allowed_step_and_skips_the_others():
     decision = decide(definition, session, evt(ev.Answered, step_key="form"))
     assert decision.session.cursor == "link_settings"
     assert isinstance(screen(decision).components[0], Card)
+    decision = decide(
+        definition, decision.session, evt(ev.Answered, step_key="link_settings")
+    )
+    assert decision.session.on_optionals, "the card's optionals page comes next"
     decision = decide(
         definition, decision.session, evt(ev.Answered, step_key="link_settings")
     )
@@ -135,20 +145,107 @@ def test_a_draft_on_a_card_select_lands_in_the_card_and_keeps_the_card_on_screen
     assert kinds(drafted) == ["Render"]
     assert drafted.session.cursor == "link_settings"
     assert drafted.session.answers["link_settings"].part("allowed_chats") == "100"
-    confirmed = decide(
-        definition, drafted.session, evt(ev.Answered, step_key="link_settings")
+    paged, confirmed = replay(
+        definition,
+        drafted.session,
+        [
+            evt(ev.Answered, step_key="link_settings"),
+            evt(ev.Answered, step_key="link_settings"),
+        ],
     )
+    assert paged.session.on_optionals
     assert confirmed.session.raw("allowed_chats") == "100"
     assert confirmed.session.cursor == "confirm"
 
 
-def _to_review(form="block_links"):
-    definition, decision = start(form)
-    events = [
+def _role_giving_selects():
+    """Every select of every form that gives the roles picked on it, with the card
+    that holds it and the mode a session walks that card in."""
+    for form in DiskSource().list():
+        definition = REGISTRY.get(form)
+        composition = definition.composition
+        items = composition.steps if composition else ()
+        places = [(step, Setup()) for step in definition.steps]
+        places += [(step, AddItem()) for step in items]
+        for step, mode in places:
+            for found in getattr(step, "sections", ()):
+                for select in found.picks():
+                    if select.type == "assignable_roles":
+                        name = f"{form}.{step.key}.{select.key}"
+                        yield pytest.param(form, mode, step.key, select.key, id=name)
+
+
+@pytest.mark.parametrize(("form", "mode", "card", "key"), list(_role_giving_selects()))
+def test_every_role_select_drops_a_role_keiko_cannot_give(form, mode, card, key):
+    """Step 52 round 4 (B3), on every select that gives roles: a pick of only roles
+    Keiko cannot give changes nothing on the card and draws it again at a new
+    revision, so every control on it is new and Discord drops the refused role from
+    the select, and a warning names the role."""
+    definition, started = start(form, mode=mode)
+    session = started.session.at(card)
+
+    drafted = decide(
+        definition,
+        session,
+        evt(ev.Drafted, step_key=card, changes={key: []}, refused=(("9", "above"),)),
+    )
+
+    assert kinds(drafted) == ["Render", "Warn"]
+    assert drafted.session.revision > session.revision
+    assert drafted.session.answers.get(card) == session.answers.get(card)
+
+
+def test_the_role_selects_that_give_roles_are_found():
+    found = {param.values[0] for param in _role_giving_selects()}
+
+    assert {"default_roles", "reaction_roles"} <= found
+
+
+def _to_review_events():
+    return [
         evt(ev.Answered, step_key="form"),
         evt(ev.Answered, step_key="link_settings"),
+        evt(ev.Answered, step_key="link_settings"),
     ]
+
+
+def _to_review(form="block_links"):
+    definition, decision = start(form)
+    events = _to_review_events()
     return definition, replay(definition, decision.session, events)[-1].session
+
+
+def test_the_review_never_repeats_its_own_title_as_a_block_heading():
+    """A block titled as the review itself (the command's name) draws no heading of
+    its own, since the screen already names it; a block with a title of its own
+    keeps it."""
+    import copy
+
+    from app.forms.form.components import Panel
+    from app.forms.form.form_yaml import compile_form
+
+    raw = copy.deepcopy(DiskSource().load("block_links"))
+    step = next(step for step in raw["steps"] if step.get("key") == "link_settings")
+    step["title"] = {"en-us": "Link Blocking", "pt-br": "Bloqueio de Links"}
+    named = compile_form("block_links", raw)
+    shipped = REGISTRY.get("block_links")
+
+    headings = {}
+    for definition in (named, shipped):
+        session = new_session(
+            (definition.key, definition.version),
+            Setup(),
+            ORIGIN,
+            ttl_seconds=60,
+            now=NOW,
+        )
+        events = [evt(ev.Started), *_to_review_events()]
+        review = screen(replay(definition, session, events)[-1])
+        panel = next(part for part in review.components if isinstance(part, Panel))
+        headings[definition is named] = [group.heading for group in panel.groups]
+
+    assert "### Bloqueio de Links" not in headings[True]
+    assert "### Configurações Gerais" in headings[False]
 
 
 def test_the_review_confirms_into_a_commit_and_completes_on_success():
@@ -158,7 +255,7 @@ def test_the_review_confirms_into_a_commit_and_completes_on_success():
     assert kinds(committing) == ["Commit"]
     done = decide(definition, committing.session, evt(ev.CommitSucceeded, kind="setup"))
     assert done.session.status is Status.COMPLETED
-    assert kinds(done) == ["Finalize", "OpenPanel"]
+    assert kinds(done) == ["Finalize"]
     assert done.effects[0].kind == "enabled", "the activation embed, then the panel"
     assert "setup.completed" in [name for name, _ in done.analytics]
 
@@ -287,6 +384,7 @@ def test_back_keeps_the_target_answer_as_its_draft_and_the_earlier_ones():
     definition, session = _to_review()
     to_card = decide(definition, session, evt(ev.Back))
     assert to_card.session.cursor == "link_settings"
+    assert to_card.session.on_optionals, "the card's last page, its optionals"
     assert to_card.session.raw("mode") == "block_all", "the card keeps every value"
 
 
@@ -326,7 +424,7 @@ def test_back_to_a_card_keeps_the_list_the_card_draws():
     assert [item["link"].raw for item in items] == ["meusite.com.br"]
 
 
-def test_back_never_lands_on_a_modal_step():
+def test_back_lands_on_a_text_step_card_with_what_was_typed():
     from app.forms.form.form_yaml import compile_form
     from tests.forms.form.card_fixtures import text
 
@@ -382,18 +480,22 @@ def test_back_never_lands_on_a_modal_step():
     at_name = decide(
         definition, at_first.session, evt(ev.Answered, step_key="first", payload="a")
     )
-    assert kinds(at_name) == ["OpenModal"]
-    at_second = decide(
+    assert kinds(at_name) == ["Render"], "the text step is a card"
+    typed, at_second = replay(
         definition,
         at_name.session,
-        evt(ev.Answered, step_key="name", payload={"inputs": ["x"]}),
+        [
+            evt(ev.Answered, step_key="name", payload={"inputs": ["x"]}),
+            evt(ev.Answered, step_key="name"),
+        ],
     )
+    assert typed.session.cursor == "name"
     assert at_second.session.cursor == "second"
 
     back = decide(definition, at_second.session, evt(ev.Back))
 
-    assert back.session.cursor == "first"
-    assert "name" not in back.session.answers
+    assert back.session.cursor == "name" and kinds(back) == ["Render"]
+    assert back.session.raw("name") == "x"
 
 
 def _review_requiring(required, card_required=None):
@@ -492,64 +594,44 @@ def test_the_review_confirms_once_one_key_of_its_rule_holds_a_value():
     assert "Commit" in kinds(decision)
 
 
-def test_back_at_the_first_step_only_acknowledges():
+def test_back_on_the_first_step_shows_the_intro_again_and_forgets_the_card():
     definition, decision = start("block_links")
     at_card = decide(definition, decision.session, evt(ev.Answered, step_key="form"))
-    back = decide(definition, at_card.session, evt(ev.Back))
-    assert kinds(back) == ["Ack"]
-    assert back.session.cursor == "link_settings"
-
-
-# ------------------------------------------------------------------- cancel
-
-
-def test_cancel_after_a_draft_on_the_card_still_asks():
-    definition, decision = start("block_links")
-    on_card = decide(definition, decision.session, evt(ev.Answered, step_key="form"))
     drafted = decide(
         definition,
-        on_card.session,
+        at_card.session,
         evt(ev.Drafted, step_key="link_settings", changes={"allowed_chats": ["100"]}),
     )
 
-    asked = decide(definition, drafted.session, evt(ev.Cancel))
+    back = decide(definition, drafted.session, evt(ev.Back))
 
-    assert asked.session.status is Status.AWAITING and kinds(asked) == ["Confirm"]
+    assert kinds(back) == ["Render"] and back.session.cursor == "form"
+    assert "link_settings" not in back.session.answers
+    assert [b.action for b in screen(back).buttons] == ["confirm"]
+    assert ("setup.step_back", {"step_key": "link_settings"}) in back.analytics
 
 
-def test_cancel_in_a_child_asks_while_its_parent_holds_something():
-    """A child belongs to a session that may hold answers of its own: the setup's
-    first streamer card hands its parent a discard at once, a card over answered
-    values asks."""
+# --------------------------------------------------------------------- back
+
+
+def test_back_on_a_childs_first_screen_hands_its_parent_nothing():
+    """A child's first screen has nowhere to go back to on its own: Back closes it
+    and hands the parent nothing, which shows what it showed before."""
     definition, child = _twitch_card()
-    assert not child.answers
 
-    closed = decide(definition, child, evt(ev.Cancel))
-    asked = decide(
-        definition,
-        child,
-        evt(ev.Cancel),
-        Context(parent_values={"notifications": [{"streamer": "gaules"}]}),
+    back = decide(definition, child, evt(ev.Back))
+
+    assert back.session.status is Status.CANCELLED
+    [handed] = back.effects
+    assert isinstance(handed, ResumeParent)
+    assert (handed.parent_id, handed.cancelled, dict(handed.answers)) == (
+        "p",
+        True,
+        {},
     )
 
-    assert closed.session.status is Status.CANCELLED
-    assert kinds(closed) == ["ResumeParent"] and closed.effects[0].discarded
-    assert asked.session.status is Status.AWAITING and kinds(asked) == ["Confirm"]
 
-
-def test_a_discarded_child_discards_its_setup():
-    """A child's discard closes the setup above it, which tells it once."""
-    definition, decision = start("notifications_twitch")
-    finished = evt(ev.ChildFinished, child_mode="add_item", discarded=True)
-
-    ended = decide(definition, decision.session, finished)
-
-    assert ended.session.status is Status.CANCELLED and kinds(ended) == ["Finalize"]
-    assert ended.effects[0].kind == "discarded"
-    assert [name for name, _ in ended.analytics] == ["setup.discarded"]
-
-
-def test_cancel_over_a_saved_document_always_asks():
+def test_back_on_a_panel_edit_saves_nothing():
     definition = REGISTRY.get("block_links")
     session = new_session(
         (definition.key, 1),
@@ -561,10 +643,46 @@ def test_cancel_over_a_saved_document_always_asks():
     )
     context = Context(document={"guild_id": "1", "mode": "block_all"})
     opened = decide(definition, session, evt(ev.Started), context)
+    assert [b.action for b in screen(opened).buttons][-1] == "back"
 
-    asked = decide(definition, opened.session, evt(ev.Cancel), context)
+    back = decide(definition, opened.session, evt(ev.Back), context)
 
-    assert asked.session.status is Status.AWAITING and kinds(asked) == ["Confirm"]
+    assert kinds(back) == ["ResumeParent"] and back.effects[0].cancelled
+    assert "Commit" not in kinds(back)
+
+
+def test_back_on_the_first_item_of_a_walked_list_shows_the_intro_again():
+    definition, opened = start("notifications_twitch")
+    at_list = decide(definition, opened.session, evt(ev.Answered, step_key="form"))
+    assert kinds(at_list) == ["OpenChild"]
+
+    back = decide(
+        definition,
+        at_list.session,
+        evt(ev.ChildFinished, child_mode="add_item", cancelled=True),
+    )
+
+    assert kinds(back) == ["Render"] and back.session.cursor == "form"
+    assert "notifications" not in back.session.answers
+
+
+def test_back_on_the_review_of_a_walked_list_reopens_its_last_item():
+    definition, opened = start("notifications_twitch")
+    at_list = decide(definition, opened.session, evt(ev.Answered, step_key="form"))
+    item = {"channel": Answer("100"), "streamer": Answer("gaules")}
+    review = decide(
+        definition,
+        at_list.session,
+        evt(ev.ChildFinished, child_mode="add_item", answers=item),
+    )
+    assert review.session.cursor == "confirm"
+
+    back = decide(definition, review.session, evt(ev.Back))
+
+    [opened_child] = [e for e in back.effects if isinstance(e, OpenChild)]
+    assert opened_child.session.mode == EditItem(0)
+    assert opened_child.session.raw("streamer") == "gaules"
+    assert back.session.cursor == "notifications"
 
 
 # ---------------------------------------------------------------- validation
@@ -574,7 +692,7 @@ def test_a_refused_value_shows_the_error_and_keeps_the_screen():
     definition = REGISTRY.get("stream_elements_commands")
     _, decision = start("stream_elements_commands")
     at_modal = decide(definition, decision.session, evt(ev.Answered, step_key="form"))
-    assert kinds(at_modal) == ["OpenModal"]
+    assert kinds(at_modal) == ["Render"], "the streamer is a card item"
     refused = decide(
         definition,
         at_modal.session,
@@ -592,7 +710,9 @@ def test_a_refused_value_shows_the_error_and_keeps_the_screen():
         Context(external={"twitch": {"user_id": "1"}}),
     )
     assert accepted.session.raw("streamer") == "shroud"
-    assert accepted.session.cursor == "confirm"
+    assert accepted.session.cursor == "streamer", "the card shows what was typed"
+    moved = decide(definition, accepted.session, evt(ev.Answered, step_key="streamer"))
+    assert moved.session.cursor == "confirm"
 
 
 # --------------------------------------------------------------------- card
@@ -606,7 +726,7 @@ def test_card_done_refuses_missing_required_fields_with_their_labels():
     )
     assert kinds(refused) == ["Render", "ShowError"]
     error = refused.effects[-1]
-    assert error.plain, "a plain sentence on a message of its own (R3)"
+    assert is_field_refusal(error.key), "a plain sentence on a message of its own (R3)"
     fields = error.args["fields"]
 
     def named(key):
@@ -662,7 +782,11 @@ def test_card_sections_open_pickers_and_changes_redraw_the_card():
 
 def _exempt_section(session=None):
     definition, decision = start("block_links")
-    at_card = decide(definition, decision.session, evt(ev.Answered, step_key="form"))
+    on_card = [
+        evt(ev.Answered, step_key="form"),
+        evt(ev.Answered, step_key="link_settings"),
+    ]
+    at_card = replay(definition, decision.session, on_card)[-1]
     index = index_of(definition.step("link_settings"), "exempt")
     opened = decide(
         definition,
@@ -714,45 +838,50 @@ def test_picking_on_a_screen_of_several_selects_keeps_it_open_until_back():
 
 
 @pytest.mark.parametrize(
-    "mode,group,keys,held",
+    "mode,group,essentials,keys,held",
     [
         (
             "block_all",
             EXCEPTIONS,
-            ["mode", "answer", "exceptions"],
+            ["mode", "answer"],
+            ["exceptions"],
             ["exempt", "allowed_links", "own_links"],
         ),
         (
             "allow_all",
             CHANNEL_EXCEPTIONS,
-            ["mode", "answer", "channel_exceptions", "own_links"],
+            ["mode", "blocked_links", "answer"],
+            ["channel_exceptions"],
             ["exempt"],
         ),
     ],
 )
 def test_the_block_links_card_lists_what_it_lets_through_after_channels_and_roles(
-    mode, group, keys, held
+    mode, group, essentials, keys, held
 ):
     """C1 (beta.2 round 3): the popular websites sit under the channels and
-    roles; round 5 E draws the exceptions on their own screen, and in "Bloquear
-    alguns" the blocked links stay on the card. A mode picked as one value
-    redraws the card with that mode's sections."""
-    definition, decision = start("block_links")
+    roles; round 5 E draws the exceptions on their own screen; step 52 keeps the
+    blocked links of "Bloquear alguns" on the essentials, beside the mode that
+    requires them, and the exceptions on the optionals page. A mode picked as one
+    value redraws the card with that mode's sections."""
+    listed = Answer(({"link": Answer("spam.com")},))
+    definition, decision = start("block_links", answers={"custom_links": listed})
     at_card = decide(definition, decision.session, evt(ev.Answered, step_key="form"))
-    drafted = decide(
+    drafted, paged, opened = replay(
         definition,
         at_card.session,
-        evt(ev.Drafted, step_key="link_settings", changes={"mode": mode}),
-    )
-    opened = decide(
-        definition,
-        drafted.session,
-        evt(ev.SectionOpened, step_key="link_settings", index=group),
+        [
+            evt(ev.Drafted, step_key="link_settings", changes={"mode": mode}),
+            evt(ev.Answered, step_key="link_settings"),
+            evt(ev.SectionOpened, step_key="link_settings", index=group),
+        ],
     )
 
     assert drafted.session.answers["link_settings"].part("mode") == mode
     card = screen(drafted).components[0]
-    assert [view.key for view in card.sections] == keys
+    assert [view.key for view in card.sections] == essentials
+    page = screen(paged).components[0]
+    assert [view.key for view in page.sections] == keys
     exceptions = screen(opened).components[0]
     assert [view.key for view in exceptions.sections] == held
     exempt = next(view for view in exceptions.sections if view.key == "exempt")
@@ -872,27 +1001,32 @@ def _twitch_card():
 
 
 def test_a_card_with_a_preview_leads_its_buttons_with_it():
-    """P1 (beta.2): Preview comes first, then Done, Back when there is one, Cancel."""
+    """P1 (beta.2): Preview comes first, then Done, Back when there is one; on a
+    setup's middle step too since step 52 round 2, where release/v1 had it (the
+    notices and the welcome card), before Next and Back."""
     definition = REGISTRY.get("notifications_twitch")
     child = new_session(
         (definition.key, 1), AddItem(), ORIGIN, ttl_seconds=60, now=NOW, parent_id="p"
     )
-    item = decide(definition, child, evt(ev.Started))
+    saved = Context(document={"guild_id": "1", "notifications": []})
+    item = decide(definition, child, evt(ev.Started), saved)
+    in_setup = decide(definition, child, evt(ev.Started))
     welcome_definition, opened = start("welcome_messages")
     welcome = decide(
         welcome_definition, opened.session, evt(ev.Answered, step_key="form")
     )
 
-    assert [b.action for b in screen(item).buttons] == [
-        "aside:preview",
-        "done",
-        "cancel",
+    assert [(b.action, b.style) for b in screen(item).buttons] == [
+        ("aside:preview", "secondary"),
+        ("done", "success"),
+        ("back", "secondary"),
     ]
-    assert [b.action for b in screen(welcome).buttons] == [
-        "aside:preview",
-        "done",
-        "cancel",
-    ]
+    for middle in (in_setup, welcome):
+        assert [(b.action, b.style) for b in screen(middle).buttons] == [
+            ("aside:preview", "secondary"),
+            ("done", "primary"),
+            ("back", "secondary"),
+        ]
 
 
 def test_a_preview_waits_for_the_keys_its_card_declares_it_needs():
@@ -908,7 +1042,7 @@ def test_a_preview_waits_for_the_keys_its_card_declares_it_needs():
     )
 
     assert kinds(empty) == ["ShowError"]
-    assert (empty.effects[0].key, empty.effects[0].plain) == (
+    assert (empty.effects[0].key, empty.effects[0].warning) == (
         "notifications_twitch.ui.errors.preview_needs_streamer",
         True,
     )
@@ -926,40 +1060,72 @@ def test_a_preview_with_nothing_declared_always_runs():
     assert kinds(aside) == ["RunAside"]
 
 
-def test_the_variables_are_explained_in_the_messages_section_of_the_card():
-    """P2 (beta.2): the variables sit with the messages they fill, not on top."""
+def test_the_variables_are_explained_on_the_screen_of_the_messages():
+    """P2 (beta.2): the variables sit with the messages they fill, not on top. Since
+    step 52 round 3 the admin's messages have a screen of their own, and its heading
+    explains them, right above the messages; the card says nothing on top."""
     definition, at_card = _twitch_card()
     card = screen(decide(definition, at_card, evt(ev.Started))).components[0]
-    messages = next(section for section in card.sections if section.key == "messages")
+    opened = _messages_screen(definition, _customized(definition, at_card))
+    heading = opened.groups[0].parts[0].lines
 
-    assert "{stream_link}" not in card.header.description
-    assert "`{streamer}`" in messages.description
-    assert "`{stream_link}`" in messages.description
-    assert all(
-        not section.description for section in card.sections if section is not messages
-    )
+    link = spelt("stream_link", "pt-br")
+    assert link not in card.header.description
+    assert not any(section.description for section in card.sections)
+    assert "`{streamer}`" in "\n".join(heading)
+    assert f"`{link}`" in "\n".join(heading)
 
 
-def test_the_welcome_card_explains_its_variables_on_top():
-    """R6 (beta.2 round 2): on the welcome card the variables read on top of
-    the card, under what to do, since under the messages they were missed."""
+def test_the_welcome_card_explains_its_variables_on_its_messages_item():
+    """R6 (beta.2 round 2) put the welcome variables on top of the card, since a
+    line under the messages was missed; step 52 (2026-11-26) moved them under the
+    messages' label; round 3 (the owner: "polui") takes them off the step: they
+    read where the admin types, on the messages' own screen and under the
+    message's input in its modal."""
     definition = REGISTRY.get("welcome_messages")
     _, started = start("welcome_messages")
     at_card = decide(definition, started.session, evt(ev.Answered, step_key="form"))
     card = screen(at_card).components[0]
+    index = index_of(definition.step("welcome_config"), "messages")
+    custom = decide(
+        definition,
+        at_card.session,
+        evt(
+            ev.Drafted,
+            step_key="welcome_config",
+            changes={"welcome_messages_mode": ["custom"]},
+        ),
+    ).session
+    opened = decide(
+        definition,
+        custom,
+        evt(ev.SectionOpened, step_key="welcome_config", index=index),
+    )
+    modal = decide(
+        definition,
+        custom,
+        evt(ev.SectionOpened, step_key="welcome_config", index=index, entry="0"),
+    )
+    heading = "\n".join(screen(opened).components[0].groups[0].lines)
 
-    assert "`{user}`" in card.header.description
-    assert "`{member_count}`" in card.header.description
-    assert all(not section.description for section in card.sections)
+    assert not any(section.description for section in card.sections)
+    user, count = spelt("user", "pt-br"), spelt("member_count", "pt-br")
+    assert f"`{user}`" in heading and f"`{count}`" in heading
+    assert user in screen(modal).components[0].inputs[0].description
+    assert user not in card.header.description
 
 
-def test_the_card_keeps_keiko_on_top_and_the_streamer_picture_under_its_name():
-    """P3 (beta.2, tw-1, tw-2): the header picture is always Keiko's; the
-    streamer's picture shows under the streamer section once it is found."""
+def test_the_card_keeps_keiko_on_top_and_draws_the_streamer_beside_its_picture():
+    """P3 (beta.2, tw-1, tw-2): the picture on top is always Keiko's, the setup
+    frame's since step 52. The streamer's picture beside a short label left a hole
+    above its button (round 2, t20); since round 4 (D1) the picture sits beside the
+    label, the streamer, the link and the bio, the button on a row under them, and
+    before the streamer is found the button sits beside the streamer's lines."""
     from app.constants import KeikoIcons
 
     definition, at_card = _twitch_card()
-    before = screen(decide(definition, at_card, evt(ev.Started))).components[0]
+    shown = screen(decide(definition, at_card, evt(ev.Started)))
+    before = shown.components[0]
     typed = decide(
         definition,
         at_card,
@@ -969,7 +1135,13 @@ def test_the_card_keeps_keiko_on_top_and_the_streamer_picture_under_its_name():
             payload={"inputs": ["gaules"]},
         ),
         Context(
-            external={"twitch": {"user_id": "1", "profile_image": "https://g.png"}}
+            external={
+                "twitch": {
+                    "user_id": "1",
+                    "profile_image": "https://g.png",
+                    "link": "https://www.twitch.tv/gaules",
+                }
+            }
         ),
     )
     after = screen(typed).components[0]
@@ -977,9 +1149,11 @@ def test_the_card_keeps_keiko_on_top_and_the_streamer_picture_under_its_name():
     def streamer(card):
         return next(section for section in card.sections if section.key == "streamer")
 
-    assert before.header.thumbnail == after.header.thumbnail == KeikoIcons.IMAGE_01
-    assert streamer(before).media is None
-    assert streamer(after).media == "https://g.png"
+    assert shown.frame.thumbnail == screen(typed).frame.thumbnail == KeikoIcons.IMAGE_01
+    assert (streamer(before).thumbnail, streamer(before).beside) == ("", True)
+    found = streamer(after)
+    assert (found.thumbnail, found.beside) == ("https://g.png", False)
+    assert found.about[0] == "-# [twitch.tv/gaules](https://www.twitch.tv/gaules)"
 
 
 def _typed(definition, session, key, inputs, found=None):
@@ -996,57 +1170,335 @@ def _messages(session):
     return session.answers["notification"].part("notification_messages")
 
 
+MESSAGES = index_of(TWITCH_CARD, "messages")
+
+
+def _customized(definition, session):
+    """The card's messages turned to the admin's own on the mode select."""
+    picked = {"notification_messages_mode": ["custom"]}
+    drafted = evt(ev.Drafted, step_key="notification", changes=picked)
+    return decide(definition, session, drafted).session
+
+
+def _messages_screen(definition, session):
+    """The panel of the messages' own screen, opened from the card's button."""
+    card = definition.composition.steps[0]
+    index = index_of(card, "messages")
+    opened = evt(ev.SectionOpened, step_key="notification", index=index)
+    return screen(decide(definition, session, opened)).components[0]
+
+
+def _written(definition, session, entry, text):
+    """`text` typed in the modal of the message at `entry`, a new one past the last."""
+    card = definition.composition.steps[0]
+    index = index_of(card, "messages")
+    typed = evt(
+        ev.Answered, step_key=f"section:{index}${entry}", payload={"inputs": [text]}
+    )
+    return decide(definition, session, typed).session
+
+
 TWITCH_FOUND = {"twitch": {"user_id": "1", "profile_image": ""}}
 
 
-def test_the_chosen_streamer_is_written_into_the_suggested_message():
-    """tw-5 (beta.2): the suggested message comes with the name and the link."""
+def test_the_suggested_message_keeps_its_variables_once_the_streamer_is_chosen():
+    """tw-5 (beta.2) wrote the name and the link into the suggested message; since
+    step 52 round 3 Keiko's message is kept as its template, like a message the admin
+    types, so every message reads one way and the sender fills each live's own."""
     definition, at_card = _twitch_card()
 
     typed = _typed(definition, at_card, "streamer", ["@Gaules"], TWITCH_FOUND)
 
-    suggested = TWITCH_CARD.defaults["notification_messages"].get("pt-br")
-    assert _messages(typed) == suggested.replace("{streamer}", "gaules").replace(
-        "{stream_link}", "https://twitch.tv/gaules"
-    )
+    suggested = ml("notifications_twitch.ui.announcement.message", "pt-br")
+    assert _messages(typed) == [suggested]
     assert typed.answers["notification"].part("mention") == "everyone", (
         "a new notice mentions @everyone from its own field"
     )
 
 
-def test_a_new_streamer_replaces_the_old_name_and_link_in_the_messages():
-    """tw-5: the old name and link go, whatever their case, and only as words."""
+def test_a_new_streamer_leaves_the_messages_as_typed():
+    """tw-5 rewrote the old name and link written in the messages; since step 52
+    round 3 the messages hold their variables, so a new streamer changes none of
+    them: what the admin typed stays exactly as typed."""
     definition, at_card = _twitch_card()
-    first = _typed(definition, at_card, "streamer", ["gaules"], TWITCH_FOUND)
-    written = _typed(
-        definition,
-        first,
-        "messages",
-        ["Bora GAULES! https://twitch.tv/gaules", "o gaulesfan fica", "{streamer}"],
+    first = _customized(
+        definition, _typed(definition, at_card, "streamer", ["gaules"], TWITCH_FOUND)
     )
+    written = first
+    for entry, text in enumerate(
+        ["Bora GAULES! https://twitch.tv/gaules", "o gaulesfan fica", "{streamer}"]
+    ):
+        written = _written(definition, written, entry, text)
 
     changed = _typed(definition, written, "streamer", ["cellbit"], TWITCH_FOUND)
 
-    assert _messages(changed) == (
-        "Bora cellbit! https://twitch.tv/cellbit;o gaulesfan fica;cellbit"
-    )
+    assert _messages(changed) == [
+        "Bora GAULES! https://twitch.tv/gaules",
+        "o gaulesfan fica",
+        "{streamer}",
+    ]
 
 
-def test_the_chosen_youtuber_is_written_in_and_the_video_link_stays_a_variable():
-    """yt-3 (beta.2): only the channel name is known before the video exists."""
+def test_the_chosen_youtuber_leaves_the_typed_message_with_its_variables():
+    """yt-3 (beta.2) wrote the channel name in; since step 52 round 3 a message keeps
+    every variable, the sender filling the youtuber and the video it announces."""
     definition = REGISTRY.get("notifications_youtube_video")
     child = new_session(
         (definition.key, 1), AddItem(), ORIGIN, ttl_seconds=60, now=NOW, parent_id="p"
     )
     at_card = decide(definition, child, evt(ev.Started)).session
-    written = _typed(
-        definition, at_card, "messages", ["{youtuber} postou: {video_link}"]
-    )
+    custom = _customized(definition, at_card)
+    written = _written(definition, custom, 0, "{youtuber} postou: {video_link}")
     found = {"youtube": {"channel_id": "UC1", "profile_image": ""}}
 
     typed = _typed(definition, written, "youtuber", ["pewdiepie"], found)
 
-    assert _messages(typed) == "pewdiepie postou: {video_link}"
+    assert _messages(typed) == ["{youtuber} postou: {video_link}"]
+
+
+def _mode_select(card_screen):
+    messages = next(view for view in card_screen.sections if view.key == "messages")
+    return messages, messages.controls[0]
+
+
+def test_a_notice_posts_keiko_s_message_until_the_admin_picks_their_own():
+    """Step 52 round 3 (the owner's "Padrão do Keiko ou Personalizado"): the messages
+    item reads Keiko's message, filled for the streamer once it is typed, under a
+    select on Keiko's default, with no button; the notice saves the mode."""
+    definition, at_card = _twitch_card()
+    typed = _typed(definition, at_card, "streamer", ["gaules"], TWITCH_FOUND)
+    card = screen(decide(definition, typed, evt(ev.ScreenRequested))).components[0]
+    messages, select = _mode_select(card)
+
+    assert "{streamer} está ao vivo! {link_da_live}" in "\n".join(messages.preview)
+    assert [(option.value, option.selected) for option in select.options] == [
+        ("default", True),
+        ("custom", False),
+    ]
+    assert [option.label for option in select.options] == [
+        ml("texts.badges.default", "pt-br"),
+        ml("texts.badges.custom", "pt-br"),
+    ]
+    assert messages.buttons == (), "nothing to edit while Keiko's message is kept"
+    assert typed.answers["notification"].part("notification_messages_mode") == (
+        "default"
+    )
+
+
+def test_picking_custom_starts_from_keiko_s_message_on_a_screen_of_its_own():
+    """Step 52 round 3: Personalizado adds Editar mensagens under the select, which
+    opens the messages' own screen, headed by the name the card gives them, with Add
+    beside it, then Keiko's message as the first one, its Edit only, since a notice
+    keeps one message at least."""
+    definition, at_card = _twitch_card()
+    typed = _typed(definition, at_card, "streamer", ["gaules"], TWITCH_FOUND)
+    custom = _customized(definition, typed)
+    card = screen(decide(definition, custom, evt(ev.ScreenRequested))).components[0]
+    messages, select = _mode_select(card)
+    opened = _messages_screen(definition, custom)
+    head, first = opened.groups[0].parts[0], opened.groups[1]
+
+    assert [option.selected for option in select.options] == [False, True]
+    assert [button.action for button in messages.buttons] == [f"section:{MESSAGES}"]
+    section = TWITCH_CARD.sections[MESSAGES]
+    assert head.lines[0] == f"## {section.label.get('pt-br')} {section.emoji}"
+    assert (head.action, head.disabled) == (f"section:{MESSAGES}$1", False)
+    assert first.lines == ("**1.** {streamer} está ao vivo! {link_da_live}",)
+    assert [button.action for button in first.actions] == [f"section:{MESSAGES}$0"]
+
+
+def test_messages_are_added_edited_and_removed_one_modal_each():
+    """Step 52 round 3: Add opens an empty modal of one input, Edit the message it
+    sits beside, the red Remove drops one while two or more are left, and Add goes
+    off at the most the notice keeps; the screen stays open through each change."""
+    definition, at_card = _twitch_card()
+    custom = _customized(definition, at_card)
+    index = MESSAGES
+    added = decide(
+        definition,
+        custom,
+        evt(ev.SectionOpened, step_key="notification", index=index, entry="1"),
+    )
+    edited = decide(
+        definition,
+        custom,
+        evt(ev.SectionOpened, step_key="notification", index=index, entry="0"),
+    )
+    opened = decide(
+        definition, custom, evt(ev.SectionOpened, step_key="notification", index=index)
+    ).session
+    full = opened
+    for entry, text in enumerate(["Bora!", "Ao vivo!"], start=1):
+        full = _written(definition, full, entry, text)
+    removed = decide(
+        definition,
+        full,
+        evt(ev.SectionReset, step_key="notification", index=index, entry="1"),
+    ).session
+    shown = screen(decide(definition, full, evt(ev.ScreenRequested))).components[0]
+
+    assert kinds(added) == ["OpenModal"]
+    assert added.effects[0].arg == f"section:{index}$1"
+    [field] = added.effects[0].screen.components[0].inputs
+    assert field.default is None and field.max_length == 100
+    [prefilled] = edited.effects[0].screen.components[0].inputs
+    assert prefilled.default == ml(
+        "notifications_twitch.ui.announcement.message", "pt-br"
+    )
+    assert len(_messages(full)) == 3
+    assert shown.groups[0].parts[0].disabled, "Add is off at three messages"
+    assert [len(group.actions) for group in shown.groups[1:]] == [2, 2, 2]
+    assert shown.groups[1].actions[1].style == "danger"
+    assert _messages(removed)[1:] == ["Ao vivo!"]
+    assert removed.opened_group == "messages", "the screen stays open"
+
+
+def test_back_to_keiko_s_default_drops_the_admin_messages():
+    """Step 52 round 3: Padrão do Keiko posts Keiko's message again, so the admin's
+    are let go and a later Personalizado starts from Keiko's message."""
+    definition, at_card = _twitch_card()
+    typed = _typed(definition, at_card, "streamer", ["gaules"], TWITCH_FOUND)
+    custom = _written(definition, _customized(definition, typed), 0, "Bora!")
+    back = {"notification_messages_mode": ["default"]}
+    reset = decide(
+        definition, custom, evt(ev.Drafted, step_key="notification", changes=back)
+    ).session
+
+    assert _messages(custom) == ["Bora!"]
+    assert _messages(reset) == ["{streamer} está ao vivo! {link_da_live}"]
+    assert reset.answers["notification"].part("notification_messages_mode") == (
+        "default"
+    )
+
+
+def test_a_notice_saves_whether_it_keeps_keiko_s_message():
+    """Step 52 round 3: the notice's item keeps its mode beside its messages, never
+    listed on a summary, so the sender knows which to post."""
+    definition = REGISTRY.get("notifications_twitch")
+    item = {
+        "notification_messages": Answer(["Bora!"]),
+        "notification_messages_mode": Answer("custom"),
+    }
+
+    [saved] = to_document(
+        definition.steps, {"notifications": Answer((item,))}, "pt-br"
+    )["notifications"]["values"]
+
+    assert saved["notification_messages_mode"]["value"] == "custom"
+    assert saved["notification_messages_mode"]["hidden"] is True
+    assert saved["notification_messages"]["value"] == ["Bora!"]
+    assert saved["notification_messages"]["style"] == "code-block"
+
+
+NOTICES = (
+    "notifications_twitch",
+    "notifications_kick",
+    "notifications_youtube_live",
+    "notifications_youtube_video",
+)
+
+
+@pytest.mark.parametrize("form", NOTICES)
+def test_one_message_reads_quoted_and_several_in_their_code_block(form):
+    """The owner's marks (step 52 round 6, v40): a notice's step drew its one
+    message in a code block, where reaction roles' "Mensagem para o usuário" reads
+    quoted under its label. Guaranteed: one message, Keiko's on Padrão do Keiko or
+    the admin's on Personalizado, reads quoted with no bullet; several read in their
+    code block, one bullet each."""
+    definition = REGISTRY.get(form)
+    child = new_session(
+        (definition.key, 1), AddItem(), ORIGIN, ttl_seconds=60, now=NOW, parent_id="p"
+    )
+    at_card = decide(definition, child, evt(ev.Started)).session
+    keiko = ml(f"{form}.ui.announcement.message", "pt-br")
+    custom = _customized(definition, at_card)
+    several = custom
+    for entry, typed in enumerate(("Bora!", "Ao vivo!", "Corre!")):
+        several = _written(definition, several, entry, typed)
+
+    def drawn(session):
+        card = screen(decide(definition, session, evt(ev.ScreenRequested)))
+        return _mode_select(card.components[0])[0].preview
+
+    assert drawn(at_card) == (quoted(keiko),)
+    assert drawn(custom) == (quoted(keiko),)
+    assert drawn(several) == ("```• Bora!\n• Ao vivo!\n• Corre!```",)
+
+
+REACTION_ROLES = REGISTRY.get("reaction_roles")
+MENU_CARD = REACTION_ROLES.composition.steps[0]
+REPLY = index_of(MENU_CARD, "reply")
+
+
+def _menu_card():
+    child = new_session(
+        (REACTION_ROLES.key, 1),
+        AddItem(),
+        ORIGIN,
+        ttl_seconds=60,
+        now=NOW,
+        parent_id="p",
+    )
+    return decide(REACTION_ROLES, child, evt(ev.Started)).session
+
+
+def _reply_mode(session, mode):
+    picked = evt(ev.Drafted, step_key="menu", changes={"reply_mode": [mode]})
+    return decide(REACTION_ROLES, session, picked).session
+
+
+def _reply(session):
+    card = screen(decide(REACTION_ROLES, session, evt(ev.ScreenRequested)))
+    reply = next(view for view in card.components[0].sections if view.key == "reply")
+    return reply, reply.controls[0]
+
+
+def test_a_menus_message_is_keiko_s_the_admins_or_none_on_the_standard_select():
+    """The owner's marks (step 52 round 4, v40 and v50): "Mensagem para o usuário"
+    drew its message in a code block beside an Editar, out of the standard the other
+    commands' messages follow. Guaranteed: the menu's one message reads quoted under
+    its label, never in a code block, over the select Padrão do Keiko /
+    Personalizado / Nenhuma; Personalizado adds Editar under the select, which opens
+    the message's modal at once (there is no list of one message to open); Nenhuma
+    draws no message and no Editar, and keeps no message."""
+    at_card = _menu_card()
+    keiko = ml("reaction_roles.ui.announcement.message", "pt-br")
+    badges = [
+        ml(f"texts.badges.{mode}", "pt-br") for mode in ("default", "custom", "none")
+    ]
+
+    kept, select = _reply(at_card)
+    custom = _reply_mode(at_card, "custom")
+    opened = decide(
+        REACTION_ROLES, custom, evt(ev.SectionOpened, step_key="menu", index=REPLY)
+    )
+    typed = decide(
+        REACTION_ROLES,
+        custom,
+        evt(
+            ev.Answered, step_key=f"section:{REPLY}", payload={"inputs": ["Oi {user}!"]}
+        ),
+    ).session
+    own, _ = _reply(typed)
+    none = _reply_mode(typed, "none")
+    nothing, chosen = _reply(none)
+
+    assert kept.preview == (f"> {keiko}",)
+    assert [option.label for option in select.options] == badges
+    assert [option.selected for option in select.options] == [True, False, False]
+    assert kept.buttons == ()
+    assert [button.action for button in _reply(custom)[0].buttons] == [
+        f"section:{REPLY}"
+    ]
+    assert kinds(opened) == ["OpenModal"]
+    [field] = opened.effects[0].screen.components[0].inputs
+    assert field.default == keiko
+    assert own.preview == ("> Oi {user}!",)
+    assert typed.answers["menu"].part("reply") == ["Oi {user}!"]
+    assert (nothing.preview, nothing.buttons) == ((), ())
+    assert [option.selected for option in chosen.options] == [False, False, True]
+    assert none.answers["menu"].part("reply_mode") == "none"
+    assert not none.answers["menu"].part("reply")
 
 
 def test_an_unknown_streamer_is_told_apart_and_its_modal_keeps_what_was_typed():
@@ -1093,7 +1545,10 @@ def test_an_unknown_streamer_is_told_apart_and_its_modal_keeps_what_was_typed():
     assert modal.inputs[0].default == "naoexiste", "the modal keeps what was typed"
 
 
-def test_a_refused_text_step_draws_a_card_with_what_was_typed_and_tells_why_apart():
+def test_a_refused_text_step_keeps_its_card_and_tells_why_apart():
+    """The text step is a card item (step 52): a refused value is never its value,
+    so the item still reads empty and marked, the error is told apart, and the
+    modal opens again with what was typed."""
     definition = REGISTRY.get("stream_elements_commands")
     _, decision = start("stream_elements_commands")
     at_modal = decide(definition, decision.session, evt(ev.Answered, step_key="form"))
@@ -1109,8 +1564,8 @@ def test_a_refused_text_step_draws_a_card_with_what_was_typed_and_tells_why_apar
     assert isinstance(card, Card)
     [typed] = card.sections
     lines = "\n".join(typed.preview)
-    assert "nobody" in lines, lines
-    assert ml("errors.streamer_not_found.message", "pt-br") not in lines, lines
+    assert lines == f"> {ml('texts.empty_value', 'pt-br')}", lines
+    assert typed.heading.endswith(ml("texts.setup_frame.required_mark", "pt-br"))
     again = decide(
         definition,
         refused.session,
@@ -1142,7 +1597,7 @@ def test_a_composition_opens_a_child_and_its_result_lands_on_the_review():
     assert back.session.cursor == "confirm"
     assert len(back.session.answers["notifications"].raw) == 1
     review = screen(back)
-    assert [b.action for b in review.buttons] == ["confirm", "cancel"]
+    assert [b.action for b in review.buttons] == ["confirm", "back"]
     assert _card_actions(review) == [
         "add:notifications",
         "edit:notifications$0",
@@ -1182,7 +1637,7 @@ def test_the_review_removes_items_by_index_and_offers_remove_only_with_two():
         evt(ev.ChildFinished, child_mode="add_item", answers=items[1]),
     )
     assert "remove:notifications" not in _card_actions(screen(one))
-    assert [b.action for b in screen(two).buttons] == ["confirm", "cancel"]
+    assert [b.action for b in screen(two).buttons] == ["confirm", "back"]
     assert _card_actions(screen(two))[-1] == "remove:notifications"
     picker = decide(definition, two.session, evt(ev.RemoveRequested))
     select = screen(picker).components[0]
@@ -1644,14 +2099,26 @@ def test_a_card_modal_asks_for_the_long_box_its_fields_declare():
         if section.key == "messages"
     )
 
-    opened = decide(
-        definition,
-        session,
-        evt(ev.SectionOpened, step_key="welcome_config", index=index),
-    )
-
-    inputs = screen(opened).components[0].inputs
-    assert [one.multiline for one in inputs] == [True] * len(inputs)
+    inputs = [
+        screen(
+            decide(
+                definition,
+                session,
+                evt(
+                    ev.SectionOpened,
+                    step_key="welcome_config",
+                    index=index,
+                    entry=entry,
+                ),
+            )
+        )
+        .components[0]
+        .inputs[0]
+        for entry in ("title", "0", "footer")
+    ]
+    section = card.sections[index]
+    declared = (section.title, section.modal.input, section.footer)
+    assert [one.multiline for one in inputs] == [field.multiline for field in declared]
 
 
 def test_a_multi_field_modal_opens_with_the_saved_values():
@@ -1737,6 +2204,7 @@ def test_a_file_upload_section_without_a_mode_counts_as_set_once_it_has_an_image
     done = decide(
         definition, uploaded.session, evt(ev.Answered, step_key="welcome_card")
     )
+    assert not done.session.on_optionals, "a card with no optionals page moves on"
     assert done.session.answers["image"].raw == "https://x/i.png"
 
 
@@ -1798,10 +2266,12 @@ def test_the_review_is_a_card_with_the_panel_groups_and_its_buttons_below():
     assert any("```• hi\n• hello```" in line for line in lines), (
         "the messages read in a code block (R2)"
     )
-    assert [b.action for b in review.buttons] == ["confirm", "cancel"]
+    assert [b.action for b in review.buttons] == ["confirm", "back"]
 
 
-def test_the_review_names_the_command_it_turns_on_and_closes_with_confirm():
+def test_the_review_names_the_feature_it_turns_on_and_closes_with_confirm():
+    """The owner's round 2 marks (step 52): the review heads its frame with "✅ Tudo
+    certo?" and the line that names the feature it turns on, in bold."""
     definition = REGISTRY.get("default_roles")
     session = new_session(
         (definition.key, definition.version),
@@ -1820,14 +2290,16 @@ def test_the_review_names_the_command_it_turns_on_and_closes_with_confirm():
     )
 
     review = screen(drawn)
-    assert "`/moderações cargos padrão`" in review.components[0].intro
-    assert review.components[0].title == definition.step("confirm").title.get("pt-br")
+    assert review.frame is not None
+    assert "**Cargos Automáticos**" in review.frame.description
+    assert review.frame.title == ml("texts.setup_frame.review_title", "pt-br")
     [confirm] = [button for button in review.buttons if button.action == "confirm"]
-    assert (confirm.label, confirm.emoji) == (
+    assert (confirm.label, confirm.emoji, confirm.style) == (
         ml("buttons.confirm.label", "pt-br"),
         None,
-    ), "the review closes with a plain Confirmar (R1)"
-    assert review.buttons[-1].action == "cancel"
+        "success",
+    ), "the review closes with a plain green Confirmar (R1)"
+    assert [(b.action, b.style) for b in review.buttons][-1] == ("back", "secondary")
 
 
 def _review_of(form):
@@ -1838,7 +2310,7 @@ def _review_of(form):
     drawn = decide(
         definition, session, evt(ev.ScreenRequested), Context(command="comando")
     )
-    return screen(drawn).components[0]
+    return screen(drawn)
 
 
 def test_the_review_info_is_the_note_that_closes_it_not_its_description():
@@ -1849,9 +2321,11 @@ def test_the_review_info_is_the_note_that_closes_it_not_its_description():
     info = review.info.get("pt-br")
     description = review.description.get("pt-br")
 
-    assert birthday.info == info
-    assert birthday.intro == description.replace("${context.command}", "comando")
-    assert roles.info == "", "a review without `info` closes with no note"
+    assert birthday.components[0].info == info
+    assert birthday.frame.description == description.replace(
+        "$feature", "Lembretes de Aniversário"
+    )
+    assert roles.components[0].info == "", "a review without `info` closes with none"
 
 
 def test_the_review_description_resolves_response_tokens():
@@ -1876,7 +2350,7 @@ def test_the_review_description_resolves_response_tokens():
 
     drawn = decide(definition, session, evt(ev.ScreenRequested))
 
-    assert screen(drawn).components[0].intro == "Comandos de shroud"
+    assert screen(drawn).frame.description == "Comandos de shroud"
 
 
 def test_edit_beside_a_review_group_returns_to_the_review():
@@ -1918,6 +2392,7 @@ def _stream_elements_counting():
         "stream_elements_top_commands": "stream_elements.top_commands",
     }
     modal.pop("image", None)
+    modal.pop("about", None)
     _raw_step(raw["steps"], "confirm")["description"] = {
         "en-us": "${answer.stream_elements_commands_count|0} commands",
         "pt-br": "${answer.stream_elements_commands_count|0} comandos",
@@ -1936,7 +2411,8 @@ def _typed_streamer(definition):
         (definition.key, definition.version), Setup(), ORIGIN, ttl_seconds=60, now=NOW
     ).at("streamer")
     typed = evt(ev.Answered, step_key="streamer", payload={"inputs": ["shroud"]})
-    return decide(definition, session, typed, context)
+    moved = evt(ev.Answered, step_key="streamer")
+    return replay(definition, session, [typed, moved], context)[-1]
 
 
 def test_a_card_nobody_touched_yet_still_shows_its_defaults():
@@ -1956,9 +2432,9 @@ def test_a_card_nobody_touched_yet_still_shows_its_defaults():
     shown = shown_answers(definition, answered.session, Context())
 
     state = shown["welcome_config"].parts
-    defaults = definition.step("welcome_config").defaults
-    for key in ("welcome_messages_title", "welcome_messages"):
-        assert state[key] == defaults[key].get("pt-br"), key
+    defaults = "welcome_messages.ui.announcement.defaults"
+    assert state["welcome_messages_title"] == ml(f"{defaults}.title", "pt-br")
+    assert ";".join(state["welcome_messages"]) == ml(f"{defaults}.description", "pt-br")
     assert not answered.session.answers.get("welcome_config"), "no draft yet"
 
 
@@ -1970,7 +2446,7 @@ def test_a_lookup_answer_is_kept_hidden_and_never_saved():
     reviewed = _typed_streamer(definition)
 
     assert reviewed.session.raw("stream_elements_commands_count") == 12
-    assert screen(reviewed).components[0].intro == "12 comandos"
+    assert screen(reviewed).frame.description == "12 comandos"
     saved = to_document(definition.steps, reviewed.session.answers, "pt-br")
     assert "stream_elements_commands_count" not in saved
     groups = screen(reviewed).components[0].groups
@@ -1999,11 +2475,16 @@ def test_the_review_lists_the_commands_it_found_under_the_streamer():
         }
     )
     typed = evt(ev.Answered, step_key="streamer", payload={"inputs": ["shroud"]})
+    moved = evt(ev.Answered, step_key="streamer")
 
-    reviewed = decide(definition, decision.session.at("streamer"), typed, context)
+    reviewed = replay(
+        definition, decision.session.at("streamer"), [typed, moved], context
+    )[-1]
 
     panel = screen(reviewed).components[0]
-    lines = [line for group in panel.groups for line in group.lines]
+    lines = [line for group in panel.groups for line in group.lines] + [
+        line for group in panel.groups for part in group.parts for line in part.lines
+    ]
     assert "12" not in panel.intro, "the count is a field, not a paragraph"
     [count] = [
         line
@@ -2013,7 +2494,9 @@ def test_the_review_lists_the_commands_it_found_under_the_streamer():
     assert any(count.label.get("pt-br") in line and "12" in line for line in lines)
     assert any("`!mouse`, `!setup`" in line for line in lines), lines
     streamer = next(group for group in panel.groups if group.key == "streamer")
-    assert streamer.media == "https://static-cdn.jtvnw.net/shroud.png"
+    assert [part.thumbnail for part in streamer.parts] == [
+        "https://static-cdn.jtvnw.net/shroud.png"
+    ], "the streamer's picture beside its line, its Edit under it (round 4, D1)"
     assert panel.thumbnail == KeikoIcons.IMAGE_03, "the card picture is always Keiko's"
 
 
@@ -2055,56 +2538,27 @@ def _past_the_roles_card(context, roles=("202", "203")):
         evt(ev.Answered, step_key="default_roles_config"),
         context,
     )
+    assert not done.session.on_optionals, "Cargos Automáticos is one card again"
     return definition, done
 
 
-def test_the_setup_asks_after_the_card_whether_to_give_the_roles_to_who_is_there():
-    """N3 (beta.2 round 2): the card keeps only the roles; Next asks, on a step
-    of its own, with the server's totals and the roles each group gets."""
-    context = Context(values={"members_count": "12", "bots_count": "3"})
-    definition, asked = _past_the_roles_card(context)
+def test_the_roles_card_goes_on_to_the_review_with_no_question_in_between():
+    """The question about giving the roles to whoever is already in the server is
+    asked after Confirmar, outside the steps, so Next on the card shows the review."""
+    definition, asked = _past_the_roles_card(Context())
 
-    assert asked.session.cursor == "sync_existing"
-    shown = screen(asked)
-    step = definition.step("sync_existing")
-    assert shown.title == f"{step.emoji} {step.title.get('pt-br')}"
-    description = shown.description
-    members, bots = description.index("**12**"), description.index("**3**")
-    assert members < description.index("<@&202>, <@&203>") < bots
-    assert "<@&" not in description[bots:], "the bots get no role"
-    choice = shown.components[0]
-    assert [(option.label, option.style) for option in choice.options] == [
-        (option.label.get("pt-br"), style)
-        for option, style in zip(step.options, ("primary", "secondary"))
-    ]
-    assert choice.auto_confirm
-    assert [button.action for button in shown.buttons] == ["back", "cancel"]
+    assert asked.session.cursor == "confirm"
+    assert "sync_existing" not in [step.key for step in definition.steps]
 
 
 def test_the_roles_card_has_no_toggle_to_give_the_roles_now():
     definition, at_card = _default_roles_card(Context())
 
     shown = [section.key for section in screen(at_card).components[0].sections]
-    assert "sync_existing" not in shown and shown[:2] == [
-        "default_roles_bot",
-        "default_roles",
-    ]
-
-
-@pytest.mark.parametrize("pressed,wanted", [("True", True), ("False", False)])
-def test_the_answer_on_the_roles_step_is_kept_for_the_commit(pressed, wanted):
-    definition, asked = _past_the_roles_card(Context(), roles=("202",))
-    answered = decide(
-        definition,
-        asked.session,
-        evt(ev.Answered, step_key="sync_existing", payload=pressed),
+    assert shown == ["default_roles", "default_roles_bot", "ladder_screen"], (
+        "the members', the bots' and the time roles, the order of the review and "
+        "the panel too (round 3)"
     )
-
-    assert answered.session.cursor == "confirm"
-    assert answered.session.raw("sync_existing") is wanted
-    assert answered.session.raw("default_roles") == "202"
-    review = screen(answered).components[0]
-    assert "sync_existing" not in str(review)
 
 
 # ------------------------------------------------------- names of the YAML keys
@@ -2115,13 +2569,10 @@ def test_a_list_step_is_recorded_under_the_action_every_release_recorded():
     `step_action` released versions recorded, so a series reads the same."""
     definition, decision = start("notifications_twitch")
     listed = decide(definition, decision.session, evt(ev.Answered, step_key="form"))
-    back = decide(
-        definition,
-        listed.session,
-        evt(ev.ChildFinished, answers={}, cancelled=True, child_mode="add"),
-    )
     passed = decide(
-        definition, back.session, evt(ev.Answered, step_key="notifications")
+        definition,
+        listed.session.with_status(Status.ACTIVE),
+        evt(ev.Answered, step_key="notifications"),
     )
 
     assert (

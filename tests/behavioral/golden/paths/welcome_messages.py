@@ -7,7 +7,7 @@ gallery opened from the panel's Edit render as in production. Every card line
 has its own Edit on the panel.
 """
 
-from tests.behavioral.flows.common import cancel_discard, cancel_keep, open_manager
+from tests.behavioral.flows.common import abandon, back_to_intro, open_manager
 from tests.behavioral.flows.welcome import (
     FORM,
     banner_stub,
@@ -20,7 +20,7 @@ from tests.behavioral.flows.welcome import (
 from tests.behavioral.golden.paths import golden_book, golden_path
 from tests.behavioral.golden.paths.common import register_lifecycle
 
-golden_book(FORM, rendered=("form.panel", "form.review"))
+golden_book(FORM, rendered=("form.panel", "review"))
 
 
 @golden_path(FORM, "setup_happy", locales=("pt-br", "en-us"))
@@ -62,19 +62,19 @@ async def setup_back(scenario_factory, deps, locale):
         return scenario
 
 
-@golden_path(FORM, "setup_cancel_keep")
-async def setup_cancel_keep(scenario_factory, deps, locale):
+@golden_path(FORM, "setup_back_to_intro")
+async def setup_back_to_intro(scenario_factory, deps, locale):
     with banner_stub():
         scenario = await open_card(scenario_factory, locale)
-        await cancel_keep(scenario, locale)
+        await back_to_intro(scenario)
         return scenario
 
 
-@golden_path(FORM, "setup_cancel_discard")
-async def setup_cancel_discard(scenario_factory, deps, locale):
+@golden_path(FORM, "setup_abandoned")
+async def setup_abandoned(scenario_factory, deps, locale):
     with banner_stub():
         scenario = await open_card(scenario_factory, locale)
-        await cancel_discard(scenario, locale)
+        await abandon(scenario)
         return scenario
 
 

@@ -21,7 +21,9 @@ from tests.behavioral.flows.common import (
     open_manager,
     seed_document,
     two_panels,
+    write_message,
 )
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.behavioral.harness.locators import walk_items
 from tests.generators.moderations import seed_cog
 
@@ -56,17 +58,20 @@ async def test_a_multi_line_value_is_never_wrapped_in_bold(scenario_factory, dep
     scenario = await twitch.open_card(scenario_factory, deps, "pt-br")
     await twitch.pick_channel(scenario)
     await twitch.submit_streamer(scenario, "gaules")
-    await scenario.click("customize:messages")
-    fields = scenario.pending_modal_fields()
-    await scenario.submit_modal(
-        {fields[0]: "{streamer} on!", fields[1]: "{stream_link}"}
+    await write_message(
+        scenario, "notification_messages_mode", "{streamer} on!", "{stream_link}"
     )
     await scenario.click("done")
     scenario.expect_step("confirm")
 
     joined = "\n".join(_texts(scenario.current_message))
+    lines = joined.split("\n")
+    before_blocks = [
+        lines[index - 1] for index, line in enumerate(lines) if line.startswith("```")
+    ]
     assert "gaules" in joined
-    assert "**\n```" not in joined and "```**" not in joined
+    assert "```**" not in joined
+    assert all(line.count("**") % 2 == 0 for line in before_blocks), before_blocks
     await scenario.finish()
 
 
@@ -87,7 +92,7 @@ async def test_an_item_added_from_the_review_is_listed_on_the_review(
     scenario = await _review_with_one_link(scenario_factory, "meusite.com.br")
 
     await scenario.click("add")
-    await scenario.submit_modal({LINK_FIELD: "docs.example.org"})
+    await block_links.add_link(scenario, "docs.example.org", LINKS_LOCALE)
 
     scenario.expect_step("confirm")
     joined = _screen_text(scenario)
@@ -102,10 +107,11 @@ async def test_the_first_item_added_from_the_review_is_listed_on_the_review(
     scenario = await scenario_factory(locale=LINKS_LOCALE).start_command(block_links.FORM)
     await scenario.confirm()
     await scenario.click("done")
+    await scenario.click("done")
     scenario.expect_step("confirm")
 
     await scenario.click("add")
-    await scenario.submit_modal({LINK_FIELD: "docs.example.org"})
+    await block_links.add_link(scenario, "docs.example.org", LINKS_LOCALE)
 
     scenario.expect_step("confirm")
     assert "docs.example.org" in _screen_text(scenario)
@@ -121,9 +127,10 @@ LINK_FIELD = block_links.LINK_FIELD[LINKS_LOCALE]
 async def _review_with_one_link(scenario_factory, link):
     scenario = await scenario_factory(locale=LINKS_LOCALE).start_command(block_links.FORM)
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("customize:exceptions")
     await scenario.click("customize:own_links")
-    await scenario.submit_modal({LINK_FIELD: link})
+    await block_links.add_link(scenario, link, LINKS_LOCALE)
     scenario.expect_step("link_settings")
     await scenario.click("back")
     await scenario.click("done")
@@ -171,7 +178,7 @@ async def test_a_link_added_again_in_a_setup_takes_the_place_of_the_one_listed(
     scenario = await _review_with_one_link(scenario_factory, "meusite.com.br")
 
     await scenario.click("add")
-    await scenario.submit_modal({LINK_FIELD: "meusite.com.br"})
+    await block_links.add_link(scenario, "meusite.com.br", LINKS_LOCALE)
 
     scenario.expect_step("confirm")
     assert _screen_text(scenario).count("meusite.com.br") == 1
@@ -189,7 +196,7 @@ async def test_a_different_link_added_in_a_setup_is_listed_beside_the_first(
     scenario = await _review_with_one_link(scenario_factory, "meusite.com.br")
 
     await scenario.click("add")
-    await scenario.submit_modal({LINK_FIELD: "docs.example.org"})
+    await block_links.add_link(scenario, "docs.example.org", LINKS_LOCALE)
     await scenario.confirm()
 
     assert _saved_links(scenario) == ["meusite.com.br", "docs.example.org"]
@@ -202,9 +209,7 @@ async def _review_with_one_streamer(scenario_factory, deps):
     scenario = await twitch.open_card(scenario_factory, deps, "pt-br")
     await twitch.pick_channel(scenario)
     await twitch.submit_streamer(scenario, "gaules")
-    await scenario.click("customize:messages")
-    fields = scenario.pending_modal_fields()
-    await scenario.submit_modal({fields[0]: MESSAGE})
+    await write_message(scenario, "notification_messages_mode", MESSAGE)
     await scenario.click("done")
     return scenario
 
@@ -245,10 +250,12 @@ async def test_pressing_preview_on_the_review_announces_the_item_it_lists(
     await scenario.click("preview")
 
     assert seen["rows"].get("streamer") == "gaules", seen["rows"]
-    assert seen["rows"].get("notification_messages") == MESSAGE, seen["rows"]
+    assert seen["rows"].get("notification_messages") == [MESSAGE], seen["rows"]
+    assert seen["rows"].get("notification_messages_mode") == "custom", seen["rows"]
 
 
-IMAGE_LINE = "Imagem personalizada"
+def _image_line():
+    return copy_text("vocabulary.texts.custom_image", "pt-br")
 
 
 UPLOADED = "https://cdn.discordapp.com/novo.png"
@@ -292,7 +299,7 @@ async def test_a_custom_design_puts_the_image_on_the_panel_with_its_own_edit(
     """
     scenario = await _welcome_panel(scenario_factory, deps, "custom_only")
 
-    assert IMAGE_LINE in _screen_text(scenario)
+    assert _image_line() in _screen_text(scenario)
     await scenario.click("section:welcome_config/image")
     await scenario.submit_file_upload(filename="novo.png", content=b"\x89PNG")
     document = await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, "welcome_messages")
@@ -304,7 +311,7 @@ async def test_the_server_design_leaves_no_image_line_behind(scenario_factory, d
     that goes."""
     scenario = await _welcome_panel(scenario_factory, deps, "server_blur")
 
-    assert IMAGE_LINE not in _screen_text(scenario)
+    assert _image_line() not in _screen_text(scenario)
     await scenario.finish()
 
 
@@ -361,18 +368,20 @@ async def test_add_works_again_after_the_modal_is_dismissed(scenario_factory, de
     Must remain guaranteed: after any aborted or failed sub-flow (dismissed modal,
     duplicate item, help), every button still visible on screen keeps working.
 
-    The reported bug, exactly: Adicionar opens a modal (the panel stays on
-    screen), the user closes the modal without submitting — Discord tells the
-    bot nothing — and clicks Adicionar again. The second click must open the
-    modal again, not die against a cleared view.
+    The reported bug, exactly: Adicionar opened a modal (the panel stayed on
+    screen), the user closed the modal without submitting — Discord tells the
+    bot nothing — and clicked Adicionar again. Since step 52 Adicionar opens the
+    link's card, whose button opens the modal: closed unsent, the second click
+    must open it again, not die against a cleared view.
     """
     scenario = await _block_links_panel(scenario_factory, deps)
 
     await scenario.click(ADD)
+    await scenario.click("customize:link")
     scenario.expect_modal()
     scenario.dismiss_modal()
 
-    await scenario.click(ADD)
+    await scenario.click("customize:link")
     scenario.expect_modal()
 
 
@@ -382,7 +391,8 @@ async def test_rapid_consecutive_clicks_all_reach_a_live_view(scenario_factory, 
     scenario = await _block_links_panel(scenario_factory, deps)
 
     await scenario.click(ADD)
-    await scenario.click(ADD)          # no dismissal in between
+    await scenario.click("customize:link")
+    await scenario.click("customize:link")          # no dismissal in between
 
     scenario.expect_modal()
 
@@ -395,13 +405,14 @@ async def test_duplicate_add_says_item_and_the_manager_still_works(
     scenario = await _block_links_panel(scenario_factory, deps)
 
     await scenario.click(ADD)
-    await scenario.submit_modal({block_links.LINK_FIELD["pt-br"]: "twitch.tv/jway"})
-    await scenario.click(block_links.DOMAIN_OPTION["pt-br"])
+    domain = block_links.DOMAIN_OPTION["pt-br"]
+    await block_links.add_link(scenario, "twitch.tv/jway", "pt-br", domain)
 
-    scenario.expect_error(ml("errors.item_already_registered.message", locale="pt-br"))
-    assert "membro" not in (scenario.outputs[-1].get("embed") or {}).get(
-        "description", ""
-    ), "the shared add flow must not talk about 'member': the item can be anything"
+    told = ml("errors.item_already_registered.message", locale="pt-br")
+    scenario.expect_error(told)
+    assert "membro" not in told, (
+        "the shared add flow must not talk about 'member': the item can be anything"
+    )
 
     # The panel was legitimately replaced during the flow; reopening the
     # manager must yield a fully working panel again.
@@ -411,6 +422,7 @@ async def test_duplicate_add_says_item_and_the_manager_still_works(
         "block_links", normalize_block_links_config(dict(BLOCK_LINKS_COG))
     )
     await scenario.click(ADD)
+    await scenario.click("customize:link")
     scenario.expect_modal()
 
 
@@ -432,18 +444,21 @@ async def test_help_describes_the_buttons_without_killing_the_panel(
         f"the help embed lists the panel's buttons, got {labels}"
 
     await scenario.click(ADD)          # the panel is still fully alive
-    scenario.expect_modal()
+    scenario.expect_step("link")
 
 
 LOCALE = "pt-br"
 
 
-def _errors_since(scenario, start):
+def _refusals_since(scenario, start):
     return [
         event
         for event in scenario.outputs[start:]
         if event.get("actor") == "bot"
-        and (event.get("embed") or {}).get("color") == 0xFF0000
+        and (
+            (event.get("embed") or {}).get("color") == 0xFF0000
+            or event.get("content")
+        )
     ]
 
 
@@ -477,29 +492,31 @@ async def test_each_duplicate_birthday_is_told_once_and_the_next_member_is_not(
     (`unique.key: streamer`) is covered too, where the nick's validator refuses the
     streamer on the card before the list does.
 
-    Must remain guaranteed: each duplicate attempt sends exactly one error, the
-    admin stays on the panel (or the card) to try again, and the next addition
-    that succeeds sends no error at all.
+    Must remain guaranteed: each duplicate attempt sends exactly one error, on a
+    plain line that removes itself and points at the item, the admin stays on the
+    panel (or the card) to try again, and the next addition that succeeds sends
+    no error at all.
     """
     scenario = await birthdays.open_manager(scenario_factory, deps, LOCALE)
-    duplicate = ml("errors.item_already_registered.title", locale=LOCALE)
+    duplicate = ml("errors.item_already_registered.message", locale=LOCALE)
 
     for attempt in range(3):
         start = len(scenario.outputs)
         await _add_birthday(scenario, "Tester")
 
-        errors = _errors_since(scenario, start)
+        errors = _refusals_since(scenario, start)
         assert len(errors) == 1, (
             f"attempt {attempt + 1} on a member already listed sent "
             f"{len(errors)} errors\n{scenario.transcript}"
         )
-        assert duplicate in errors[0]["embed"]["title"]
+        assert errors[0].get("content") == duplicate and "embed" not in errors[0]
+        assert errors[0].get("delete_after"), "the line removes itself"
         scenario.expect_component(label_or_action="add")
 
     start = len(scenario.outputs)
     await _add_birthday(scenario, "Amiga")
 
-    assert _errors_since(scenario, start) == [], scenario.transcript
+    assert _refusals_since(scenario, start) == [], scenario.transcript
     scenario.expect_persisted(
         "guild", "members", {"user_id": "777"}, {"user_id": "777"}
     )
@@ -513,22 +530,25 @@ async def test_each_duplicate_streamer_is_told_once_and_the_next_streamer_is_not
     await scenario.click("add")
     await twitch.pick_channel(scenario)
 
+    duplicate = ml("errors.streamer_already_registered.message", locale=LOCALE)
+
     for attempt in range(3):
         start = len(scenario.outputs)
         await twitch.submit_streamer(scenario, "gaules")
 
-        errors = _errors_since(scenario, start)
+        errors = _refusals_since(scenario, start)
         assert len(errors) == 1, (
             f"attempt {attempt + 1} on a streamer already listed sent "
             f"{len(errors)} errors\n{scenario.transcript}"
         )
+        assert errors[0].get("content") == duplicate and "embed" not in errors[0]
 
     start = len(scenario.outputs)
     await twitch.submit_streamer(scenario, "shroud")
     await twitch.submit_messages(scenario)
     await scenario.click("done")
 
-    assert _errors_since(scenario, start) == [], scenario.transcript
+    assert _refusals_since(scenario, start) == [], scenario.transcript
     saved = await data().guild_cogs.find_cog_by_guild_id(str(scenario.guild.id), twitch.FORM)
     streamers = [
         item["streamer"]["value"] for item in saved["notifications"]["values"]
@@ -590,10 +610,10 @@ def _changes(deps, form):
 
 
 @pytest.mark.parametrize("edit", list(EDITS))
-async def test_discard_on_a_panel_edit_closes_the_question_and_saves_nothing(
+async def test_back_on_a_panel_edit_returns_to_its_screen_and_saves_nothing(
     scenario_factory, deps, analytics_events, edit
 ):
-    """Regression: Discard after Cancel, on an edit opened from the panel, leaves nothing.
+    """Regression: leaving an edit opened from the panel leaves nothing.
 
     What broke: on a card opened from the manager panel (a card's section, a
     list's item, a group's card), Cancel asked "Discard settings?" on a message
@@ -601,18 +621,18 @@ async def test_discard_on_a_panel_edit_closes_the_question_and_saves_nothing(
     stayed on screen with live buttons. The child ended with
     `ResumeParent(discarded=True)`, and the Manager read it as an edit with no
     answers: it committed an empty `edit`, which wrote `updated_at` and recorded
-    a `config.changed` that History showed as an edit nobody made.
+    a `config.changed` that History showed as an edit nobody made. Since step 52
+    the card has no Cancelar: its Voltar is the way back.
 
     Shared behavior affected: the Manager's `ChildFinished` (app/forms/form/manager.py)
-    and the confirmation message the executor removes (`Dismiss`,
-    app/forms/discord/transitions.py).
+    and a child's Back on its first screen (`_on_back` in app/forms/form/form.py).
 
     Exposed by: block_links (a section edit), notifications_twitch (an item
     edit) and reminders_birthday (a group's card).
 
-    Must remain guaranteed: Discard removes the question, the admin is back on
-    the screen the edit was opened from, drawn the same, and nothing is written
-    or recorded: the saved document is unchanged and History gains no change.
+    Must remain guaranteed: Voltar puts the admin back on the screen the edit was
+    opened from, drawn the same, and nothing is written or recorded: the saved
+    document is unchanged and History gains no change.
     """
     form, opened, before, card = EDITS[edit]
     scenario = await opened(scenario_factory, deps)
@@ -623,13 +643,9 @@ async def test_discard_on_a_panel_edit_closes_the_question_and_saves_nothing(
     changes = _changes(deps, form)
 
     await scenario.click(card)
-    await scenario.cancel()
-    question = scenario.current_message
-    await scenario.click(ml("buttons.discard.label", locale=LOCALE))
+    await scenario.go_back()
     await scenario.finish()
 
-    assert question.deleted, "the discard question leaves the screen"
-    assert scenario.current_message is not question
     assert _last_screen(scenario) == left, "back on the screen the edit came from"
     assert _saved(deps, form) == saved, "nothing is written"
     assert _changes(deps, form) == changes, "History gains no change"
@@ -933,10 +949,10 @@ async def test_a_panel_lists_an_items_entries_in_the_forms_order(scenario_factor
     every panel, last-item warning and search result reads a stored item through.
     Consumers: every list feature's panel (Twitch, YouTube, Kick, birthdays, block links).
 
-    Guaranteed: "Mencionar" comes before "Mensagens de Notificação" on the panel.
+    Guaranteed: "Mencionar" comes before "Mensagens de notificação" on the panel.
     """
     scenario = await open_manager(scenario_factory, deps, "pt-br", flow.FORM, flow.seed)
 
     text = _screen_text(scenario)
-    assert text.index("Mencionar") < text.index("Mensagens de Notificação")
+    assert text.index("Mencionar") < text.index("Mensagens de notificação")
     await scenario.finish()

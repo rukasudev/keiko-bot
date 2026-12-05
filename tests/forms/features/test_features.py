@@ -36,6 +36,7 @@ from app.forms.form.responses.responses import (
 )
 from app.forms.form.responses.summary import unwrap
 from app.integrations.stream_elements import StreamElementsClient
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.birthdays import saved_birthday
 from tests.generators.events import lifecycle
 from tests.generators.moderations import ladder_rung, recorded_server, seed_cog
@@ -262,74 +263,67 @@ async def test_a_generic_setup_enables_the_feature_and_stores_the_document(deps)
     assert event["actor"] == {"kind": "user", "id": "555"}
 
 
-async def test_a_default_roles_setup_gives_the_roles_out_after_the_commit(
-    deps, monkeypatch
+async def test_a_default_roles_setup_asks_to_give_the_roles_now_after_the_commit(
+    deps,
 ):
-    """dr-2: "yes" on the setup's toggle gives the saved roles to who is already
-    in the server, after the commit and without the commit waiting for it."""
+    """The setup no longer asks on a step of its own: the save gives no role and
+    leaves the question about who is already in the server, with what it counts."""
     guild = create_guild()
     friend = create_member(guild, id=777, name="Amiga")
-    robot = create_member(guild, id=888, name="Robo", bot=True)
+    create_member(guild, id=888, name="Robo", bot=True)
     member_role = guild.get_role(202)
-    released = asyncio.Event()
-    give = friend.add_roles
-
-    async def held(*roles, reason=None):
-        await released.wait()
-        await give(*roles, reason=reason)
-
-    monkeypatch.setattr(friend, "add_roles", held)
-    answers = {"default_roles": Answer("202"), "sync_existing": Answer(True)}
+    answers = {"default_roles": Answer("202")}
 
     feature = feature_for("default_roles")
     result = await feature.commit("setup", {"answers": answers}, _context(guild=guild))
+    await _settle(feature)
 
     assert result.written == ("default_roles",)
-    assert member_role not in friend.roles, "the commit never waits for the roles"
-    stored = await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, "default_roles")
-    assert "sync_existing" not in stored, "the choice is never saved as a setting"
-    released.set()
-    await _settle(feature)
-    assert member_role in friend.roles
-    assert member_role not in robot.roles, "a bot gets only the roles saved for bots"
+    [asked] = result.asks
+    assert asked.aside == "sync"
+    assert asked.values["members"] == "<@&202>"
+    assert member_role not in friend.roles, "nothing is given before the answer"
 
 
-async def test_a_default_roles_sync_that_fails_is_logged_not_raised(
+async def test_a_default_roles_question_that_cannot_count_is_logged_not_raised(
     deps, monkeypatch, caplog
 ):
+    from app.commands.roles import service as roles
+
     guild = create_guild()
-    friend = create_member(guild, id=777, name="Amiga")
 
-    async def refuse(*roles, reason=None):
-        raise RuntimeError("Missing Permissions")
+    async def refuse(*_args, **_kwargs):
+        raise RuntimeError("Missing Access")
 
-    monkeypatch.setattr(friend, "add_roles", refuse)
-    answers = {"default_roles": Answer("202"), "sync_existing": Answer(True)}
+    monkeypatch.setattr(roles, "count_roles_receivers", refuse)
+    answers = {"default_roles": Answer("202")}
 
     feature = feature_for("default_roles")
     with caplog.at_level(logging.ERROR):
-        await feature.commit("setup", {"answers": answers}, _context(guild=guild))
-        await _settle(feature)
+        result = await feature.commit(
+            "setup", {"answers": answers}, _context(guild=guild)
+        )
 
     errors = [record for record in caplog.records if record.levelno >= logging.ERROR]
-    assert len(errors) == 1
-    assert "Missing Permissions" in errors[0].getMessage()
+    assert len(errors) == 1 and "Missing Access" in errors[0].getMessage()
+    assert result.asks == ()
     stored = await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, "default_roles")
     assert stored["default_roles"] == {"style": "role", "values": "202"}
 
 
-async def test_a_default_roles_setup_opens_with_the_server_totals(deps):
+async def test_a_default_roles_setup_opens_without_counting_the_server(deps):
+    """The step that read the server's totals is gone, so a setup opens without
+    reading every member of the server."""
     guild = create_guild()
     for member_id in (701, 702, 703):
         create_member(guild, id=member_id, name=f"Pessoa {member_id}")
-    create_member(guild, id=888, name="Robo", bot=True)
 
     opened = await feature_for("default_roles").open(
         OpenContext(GUILD_ID, "555", "pt-br", guild)
     )
 
     assert opened.document is None
-    assert opened.values == {"members_count": "3", "bots_count": "1"}
+    assert opened.values == {}
 
 
 async def test_pause_unpause_and_disable_move_the_document(deps):
@@ -476,10 +470,11 @@ async def test_the_youtuber_picture_is_the_medium_thumbnail(deps, monkeypatch):
     """P3 (beta.2): the 88 px default thumbnail blurs under the card section."""
     from app.forms.form.lookups import Lookup
 
-    deps.youtube.add_channel("UC1", "Gaules", custom_url="@gaules")
     thumbnails = {"default": {"url": "small.jpg"}, "medium": {"url": "medium.jpg"}}
     monkeypatch.setattr(
-        deps.youtube, "get_channel_info", lambda channel: {"thumbnails": thumbnails}
+        deps.youtube,
+        "get_channel_by_handle",
+        lambda handle: {"id": "UC1", "snippet": {"thumbnails": thumbnails}},
     )
 
     found = await feature_for("notifications_youtube_video").prefetch(
@@ -498,8 +493,9 @@ async def test_the_streamer_lookup_is_prefetched_for_the_validator(deps):
     found = await feature.prefetch(Lookup(("twitch",), "gaules"), context)
     assert found["twitch"]["user_id"] == "111"
     assert "gaules" in found["twitch"]["profile_image"]
+    assert found["twitch"]["link"] == "https://www.twitch.tv/gaules"
     assert await feature.prefetch(Lookup(("twitch",), "nobody"), context) == {
-        "twitch": {"user_id": None, "profile_image": ""}
+        "twitch": {"user_id": None, "profile_image": "", "link": ""}
     }
     assert await feature.prefetch(Lookup(("youtube",), "gaules"), context) == {}
 
@@ -532,6 +528,24 @@ async def test_the_birthday_setup_writes_the_config_and_the_first_member(deps):
     assert config["enabled"] is True
     item = deps.mongo_client.guild["members"].find_one({"_id": f"{GUILD_ID}:555"})
     assert item["options"]["reminders_birthday"]["date"] == "05-12"
+
+
+@pytest.mark.parametrize(("saved", "read"), [(True, "yes"), (False, "no")])
+async def test_the_birthdays_panel_reads_and_an_edit_keeps_the_self_sign_up(
+    deps, saved, read
+):
+    """The panel opens on the self sign-up the config saved (Sim or Não), and an edit
+    of another setting keeps it."""
+    await birthdays.save_birthday_config(GUILD_ID, "100", self_registration=saved)
+
+    opened = await birthdays.FEATURE.open(OpenContext(GUILD_ID, "555", "pt-br"))
+    await birthdays.FEATURE.commit(
+        "edit", {"answers": {"channel": Answer("101")}}, _context(opened.document)
+    )
+
+    assert opened.document["self_registration"] == read
+    config = await birthdays.birthday_config(GUILD_ID)
+    assert (config["channel"], config["self_registration"]) == ("101", saved)
 
 
 async def test_the_birthday_setup_saves_each_member_with_their_own_message(deps):
@@ -856,8 +870,9 @@ async def test_the_welcome_manager_draws_previews_in_the_background(deps):
 
 def test_the_welcome_card_saves_the_document_the_welcome_service_reads():
     """The welcome card must save the keys and shapes send_welcome_message reads:
-    the channel as {style, values}, the design key, the title and footer, and the
-    messages as one ;-joined text the service splits."""
+    the channel as {style, values}, the design key, the title and footer, the
+    messages as the list the service splits, and the mode that says they are the
+    server's own (step 52 round 3: each typed in a modal of its own)."""
     from app.forms.form import events as ev
     from app.forms.form.actions.action import Context
     from app.forms.form.form import decide
@@ -879,15 +894,22 @@ def test_the_welcome_card_saves_the_document_the_welcome_service_reads():
         session,
         ev.Drafted("e1", None, "welcome_config", {"welcome_messages_channel": ["101"]}),
     )
-    session = run(
-        session,
-        ev.Answered(
-            "e2",
-            None,
-            section(definition.step("welcome_config"), "messages"),
-            {"inputs": ["Oi {user}!", "Bem-vindo {user}", "", "Chegou!", "Divirta-se"]},
-        ),
-    )
+    custom = {"welcome_messages_mode": ["custom"]}
+    session = run(session, ev.Drafted("e2", None, "welcome_config", custom))
+    messages = section(definition.step("welcome_config"), "messages")
+    typed = [
+        ("title", "Oi {user}!"),
+        ("0", "Bem-vindo {user}"),
+        ("1", "Chegou!"),
+        ("footer", "Divirta-se"),
+    ]
+    for number, (entry, text) in enumerate(typed):
+        written = ev.Answered(
+            f"t{number}", None, f"{messages}${entry}", {"inputs": [text]}
+        )
+        session = run(session, written)
+    index = int(messages.split(":")[1])
+    session = run(session, ev.SectionReset("r1", None, "welcome_config", index, "2"))
     session = run(session, ev.Answered("e3", None, "welcome_config"))
 
     document = to_document(definition.steps, session.answers, "pt-br")
@@ -896,9 +918,10 @@ def test_the_welcome_card_saves_the_document_the_welcome_service_reads():
     assert document["welcome_messages_title"] == "Oi {user}!"
     assert document["welcome_messages"] == {
         "style": "code-block",
-        "values": "Bem-vindo {user};Chegou!",
+        "values": ["Bem-vindo {user}", "Chegou!"],
     }
     assert document["welcome_messages_footer"] == "Divirta-se"
+    assert document["welcome_messages_mode"] == "custom"
     assert "welcome_config" not in document
 
 
@@ -929,6 +952,7 @@ async def test_the_stream_elements_lookup_counts_enabled_commands(
             "profile_image": (
                 "https://static-cdn.jtvnw.net/user-default-pictures/shroud.jpg"
             ),
+            "link": "https://www.twitch.tv/shroud",
         },
         "stream_elements": {
             "channel_id": "se1",
@@ -942,7 +966,8 @@ async def test_the_stream_elements_lookup_counts_enabled_commands(
 async def test_the_stream_elements_panel_says_how_many_commands_it_answers(
     deps, stream_elements
 ):
-    """The panel says how many commands are loaded and offers to list them."""
+    """The panel says how many commands are loaded and offers to list them; the
+    streamer reads on its own line above, so the count does not repeat it."""
     seed_cog(
         deps.mongo_client,
         "stream_elements_commands",
@@ -956,10 +981,12 @@ async def test_the_stream_elements_panel_says_how_many_commands_it_answers(
     member = create_member(guild, id=555, name="Tester")
 
     opened = await feature_for("stream_elements_commands").open(
-        OpenContext(GUILD_ID, "555", "pt-br", guild, member)
+        OpenContext(GUILD_ID, "555", "pt-br", guild, member, prefix="ks!")
     )
 
-    assert "2" in opened.panel.info and "shroud" in opened.panel.info
+    assert opened.panel.info == copy_text(
+        "stream_elements_commands.command.panel.info.description", "pt-br", count=2
+    ), "the panel counts the commands alone, as round 3 did (step 52 round 5, v98)"
     assert opened.panel.info_action is not None
     assert opened.panel.info_action.action == "aside:commands"
     assert not opened.panel.extra_buttons, "the list opens from inside the card (N1)"
@@ -984,7 +1011,7 @@ async def test_the_stream_elements_panel_tells_no_commands_from_a_failure(
 
     async def panel_line():
         opened = await feature_for("stream_elements_commands").open(
-            OpenContext(GUILD_ID, "555", "pt-br")
+            OpenContext(GUILD_ID, "555", "pt-br", prefix="ks!")
         )
         return opened.panel.info
 
@@ -1017,6 +1044,7 @@ async def test_a_stream_elements_outage_leaves_no_count(deps, stream_elements):
             "profile_image": (
                 "https://static-cdn.jtvnw.net/user-default-pictures/shroud.jpg"
             ),
+            "link": "https://www.twitch.tv/shroud",
         }
     }
 
@@ -1079,6 +1107,14 @@ def _birthday_copy(key):
     return ml(f"reminders_birthday.{key}", "pt-br")
 
 
+def _author(source):
+    return i18n.state_text(
+        "reminders_birthday.ui.texts.author",
+        "pt-br",
+        birthdays.command_facts(source=source),
+    )
+
+
 @pytest.mark.parametrize(
     "today, first, next_one",
     [
@@ -1125,6 +1161,54 @@ async def test_the_birthday_panel_shows_its_list_even_with_no_birthday(deps):
     assert page.description == _birthday_copy("command.panel.pages.empty")
 
 
+async def test_a_found_member_reads_its_message_as_the_card_draws_it(deps):
+    """Broke as: the screen a search opens listed the member's birthday message as
+    two random messages, its title and its text as bullets in a code block under
+    "Mensagens de parabéns (padrão do Keiko):", a third name for what the settings
+    card calls "Mensagem padrão dos membros" and the member's card "Mensagem".
+    Shared behaviour: the lines a feature adds to a found item (`FoundItem`), the
+    birthdays' `birthday_found_members`, and the label of both cards' message
+    section. Consumer that exposed it: reminders_birthday (step 52 round 3 critic,
+    M10); then it drew no Imagem/GIF, which the member's card shows (round 4
+    critic, BW-4). Guaranteed: the found member's message reads as the card draws
+    it, its name, whose it is under it, then its title in bold and its text,
+    quoted, followed by the picture's name and whose it is; the settings card, the
+    member's card and this screen give each one name."""
+    guild = create_guild()
+    create_member(guild, id=777, name="Amiga")
+    await birthdays.save_birthday_config(GUILD_ID, "100", False)
+    saved_birthday(GUILD_ID, "777", "06-12")
+    definition = birthdays.FEATURE.definition
+    named = {
+        section.label.get("pt-br")
+        for card in (
+            definition.step("birthday_config"),
+            definition.composition.steps[0],
+        )
+        for section in card.sections
+        if section.key in ("default_message", "message")
+    }
+
+    opened = await birthdays.FEATURE.open(OpenContext(GUILD_ID, "555", "pt-br", guild))
+    [shown] = opened.panel.found["777"].lines
+
+    [name] = named
+    title = birthdays.birthday_default_text("title", "pt-br")
+    content = birthdays.birthday_default_text("description", "pt-br")
+    image = next(
+        section.label.get("pt-br")
+        for section in definition.composition.steps[0].sections
+        if section.key == "image"
+    )
+    assert shown.split("\n") == [
+        f"**{name}**",
+        f"-# {_author('keiko')}",
+        f"> **{title}**",
+        f"> {content}",
+        f"**{image}:** {ml('texts.badges.default', 'pt-br')}",
+    ]
+
+
 async def test_a_found_member_shows_whose_messages_greet_them(deps):
     """N2: the member's screen shows the messages that will celebrate them,
     labelled by whose they are: the member's own, the server's default, or
@@ -1141,9 +1225,10 @@ async def test_a_found_member_shows_whose_messages_greet_them(deps):
         message={"mode": "custom", "title": "Oi {user}", "content": "Parabéns!"},
     )
 
+    badges = {source: _author(source) for source in ("member", "server", "keiko")}
+
     def written_by(line, source, *texts):
-        label = _birthday_copy(f"command.panel.authors.{source}")
-        assert all(text in line for text in (label, *texts)), line
+        assert all(text in line for text in (f"-# {badges[source]}", *texts)), line
 
     opened = await birthdays.FEATURE.open(OpenContext(GUILD_ID, "555", "pt-br", guild))
     found = opened.panel.found

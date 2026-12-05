@@ -8,16 +8,18 @@ visible, a replacement survives a failed delete, and payloads obey Discord.
 
 import asyncio
 import logging
+import re
+import time
 from dataclasses import replace
 from types import SimpleNamespace
 
 import discord
 import pytest
 
-from app.constants import ViewConstants
+from app.constants import FormConstants, ViewConstants
 from app.core.utils import fill, ml
 from app.forms.discord.interactions import decode, encode, is_ours
-from app.forms.discord.views import Dispatcher, modal_of
+from app.forms.discord.views import Dispatcher, PendingUpload, modal_of
 from app.forms.form.components import (
     ChoiceOption,
     FileInput,
@@ -86,6 +88,16 @@ def _controls(message):
     """The actions a message still offers, as the codec names them."""
     targets = map(locators.codec_target, locators.clickable_items(message))
     return [target for target in targets if target]
+
+
+def _card_lines(components):
+    """Every text a recorded Components V2 message shows, top to bottom."""
+    lines = []
+    for component in components:
+        if component.get("type") == "text":
+            lines += (component.get("content") or "").split("\n")
+        lines += _card_lines(component.get("children") or [])
+    return lines
 
 
 def _http_error(status, code=None, text="refused"):
@@ -171,6 +183,24 @@ def test_a_button_on_the_card_sets_its_value_as_a_select_drafts_one():
 
     assert pressed == ev.Drafted("42", 3, "card", {"mention_everyone": "true"})
     assert picked == ev.Drafted("42", 3, "card", {"timezone": ["UTC"]})
+
+
+def test_a_button_of_one_entry_of_a_section_names_the_section_and_the_entry():
+    """Step 52 round 3: the Edit and the red Remove beside one message, and Add past
+    the last, report the messages section and which message; the section's own
+    button names no entry."""
+    from app.forms.discord.interactions import to_event
+    from app.forms.form import events as ev
+
+    click = SimpleNamespace(id=42)
+
+    def event(action, arg):
+        return to_event(click, decode(encode("s", 3, action, arg)), None, "card")
+
+    assert event("section", "4$1") == ev.SectionOpened("42", 3, "card", 4, "1")
+    assert event("reset", "4$0") == ev.SectionReset("42", 3, "card", 4, "0")
+    assert event("section", "4$title") == ev.SectionOpened("42", 3, "card", 4, "title")
+    assert event("section", "4") == ev.SectionOpened("42", 3, "card", 4, None)
 
 
 def test_a_member_picture_is_read_from_the_server_the_session_runs_in():
@@ -302,14 +332,20 @@ async def test_two_concurrent_clicks_are_serialized(v2):
 # --------------------------------------------------------------------- expiry
 
 
-async def test_expiry_takes_the_buttons_off_an_embed_screen(v2):
-    scenario = await v2().start_command("default_roles")
+async def test_expiry_takes_the_buttons_off_the_panels_red_question(v2, deps):
+    """The question the panel's Desativar asks is a red card: once the form expires
+    only Abrir de novo is left under it, and the card says it expired."""
+    seed_block_links(deps)
+    scenario = await v2().start_command("block_links")
+    await scenario.click("disable")
     session = scenario.session.id
+    question = scenario.current_message
+    assert question.flags.components_v2 and not question.embeds
     await scenario.expire()
     message = scenario.current_message
-    assert _controls(message) == ["reopen:default_roles"]
+    assert _controls(message) == ["reopen:block_links"]
     expired = ml("texts.notices.expired", locale="pt-br")
-    assert expired in message.embeds[0].description
+    assert expired in card_texts(message.view)
     scenario.expect_status("expired", session)
 
 
@@ -326,10 +362,18 @@ async def test_expiry_takes_the_buttons_off_a_card(v2):
 
 
 async def test_a_click_after_expiry_finalizes_the_message_again(v2):
+    """Broke as: a setup card that expired after Discord's token for it had died
+    kept its buttons, and the next click closed it with an embed, which Discord
+    refuses on a Components V2 message (50035), so the card never showed it had
+    expired. Shared behaviour: the expiry of a form message (`expire_surface`, then
+    `Executor.finalize`). Consumer that exposed it: the intro of every setup, once a
+    card. Guaranteed: a click on a card whose form expired leaves only Abrir de
+    novo on it."""
     scenario = await v2().start_command("default_roles")
     session = scenario.session.id
     message, button = _button(scenario, "continue")
-    await scenario.expire()
+    with scenario.later(16 * 60):
+        await scenario.expire()
     await scenario.click(button, on=message)
     assert _controls(scenario.current_message) == ["reopen:default_roles"]
     scenario.expect_status("expired", session)
@@ -341,7 +385,7 @@ async def test_a_click_on_a_forgotten_session_draws_the_expired_message(v2):
     scenario.restart()
     await scenario.click(button, on=message)
     assert _controls(message) == ["reopen:default_roles"]
-    assert ml("texts.notices.expired", locale="pt-br") in message.embeds[0].description
+    assert ml("texts.notices.expired", locale="pt-br") in card_texts(message.view)
 
 
 # ------------------------------------------------------------- choreography
@@ -369,8 +413,9 @@ async def test_a_held_card_is_usable_again_when_its_screen_fails_to_draw(v2, dep
     scenario = await v2().start_command("stream_elements_commands")
     await scenario.confirm()
     card = scenario.current_message
+    await scenario.click("customize:streamer")
     field = scenario.pending_modal_fields()[0]
-    scenario.discord_refuses("followup.send", _http_error(500), times=1)
+    scenario.discord_refuses("followup.edit_message", _http_error(500), times=1)
     await scenario.submit_modal({field: "shroud"})
 
     controls = [
@@ -392,6 +437,64 @@ async def test_a_layout_payload_carries_only_layout_components(v2):
     await scenario.confirm()
     for item in locators.walk_items(scenario.current_message.view):
         assert isinstance(item, LAYOUT_ITEMS), type(item).__name__
+
+
+def _pictures_drawn(drawn):
+    """The `attachment://` names a drawn message's pictures read."""
+    found = re.findall(r"attachment://([\w.-]+)", str(drawn.components))
+    return found, all(name in drawn.files for name in found)
+
+
+async def _same_step_by_select(scenario, deps):
+    await scenario.configure()
+    await scenario.select_option("allow_all")
+
+
+async def _same_step_by_lookup(scenario, deps):
+    from tests.behavioral.flows import stream_elements
+
+    stream_elements.known_streamers(deps)
+    await scenario.configure()
+    await scenario.click("customize:streamer")
+    await scenario.submit_modal({scenario.pending_modal_fields()[0]: "shroud"})
+
+
+@pytest.mark.parametrize(
+    ("form", "redraw"),
+    [
+        ("block_links", _same_step_by_select),
+        ("stream_elements_commands", _same_step_by_lookup),
+    ],
+    ids=["select", "lookup"],
+)
+async def test_a_redraw_of_the_same_step_uploads_nothing_and_keeps_its_strip(
+    v2, deps, form, redraw
+):
+    """The strip of a step is uploaded once, by the edit that first shows the step;
+    an edit that draws the same step again (a select, the controls a lookup disables
+    and gives back, the step drawn with what was typed) passes no `attachments`, so
+    Discord keeps the files the message carries and every `attachment://` picture
+    still finds its file."""
+    scenario = await v2().start_command(form)
+    opened = len(scenario.requests)
+
+    await redraw(scenario, deps)
+
+    configured, *again = scenario.requests[opened:]
+    assert configured.uploads and configured.uploads[0].startswith("step-2-of-")
+    assert again and [request.uploads for request in again] == [()] * len(again)
+    pictures, carried = _pictures_drawn(scenario.drawn[-1])
+    assert pictures == [configured.uploads[0]] and carried
+
+
+async def test_the_first_screen_is_the_message_discord_answered_with(v2):
+    """A command's first screen is read from the answer Discord sends back to its
+    send, never asked for again with a second request."""
+    scenario = await v2().start_command("block_links")
+
+    assert [request.api for request in scenario.requests] == ["response.send_message"]
+    await scenario.configure()
+    assert len(scenario.live_messages) == 1
 
 
 async def test_a_panel_puts_its_buttons_below_the_card(v2, deps):
@@ -420,12 +523,12 @@ async def test_a_panel_puts_its_buttons_below_the_card(v2, deps):
 async def test_a_card_keeps_section_buttons_inside_and_its_own_below(v2):
     scenario = await v2().start_command("block_links")
     await scenario.confirm()
-    message, cancel = _button(scenario, "cancel")
+    message, back = _button(scenario, "back")
 
     card, *rows = message.view.children
     assert isinstance(card, discord.ui.Container)
     assert any(isinstance(item, discord.ui.ActionRow) for item in card.children)
-    assert any(cancel in row.children for row in rows)
+    assert any(back in row.children for row in rows)
 
 
 def test_a_file_input_modal_wraps_the_upload_in_a_label():
@@ -503,7 +606,8 @@ async def test_a_text_modal_with_an_image_reports_both_and_the_image_is_optional
     v2, monkeypatch
 ):
     """A modal of text inputs that also takes an image draws the image last, not
-    required, and reports the typed inputs with the url of the file, if any."""
+    required, and reports the typed inputs with the url of the file, if any, the file
+    sent again only once the report is resolved."""
     from app.forms.discord import views
 
     reported = []
@@ -512,7 +616,8 @@ async def test_a_text_modal_with_an_image_reports_both_and_the_image_is_optional
         return "https://cdn.test/kept.png"
 
     async def handle(_interaction, _custom_id, payload):
-        reported.append(payload)
+        pending = isinstance(payload, PendingUpload)
+        reported.append(await payload.resolved() if pending else payload)
 
     monkeypatch.setattr(views, "upload_attachment", upload)
     screen = Screen(
@@ -619,6 +724,7 @@ async def _save_block_links_with_a_failing_commit(v2, monkeypatch):
     scenario = await v2().start_command("block_links")
     await scenario.confirm()
     await scenario.click("done")
+    await scenario.click("done")
     await scenario.confirm()
     return scenario
 
@@ -709,9 +815,11 @@ async def test_an_expiry_inside_the_token_window_edits_through_the_latest_click(
 async def test_a_parent_waiting_on_a_live_child_is_not_expired(v2):
     scenario = await v2().start_command("block_links")
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("customize:exceptions")
     parent = scenario.session.id
     await scenario.click("customize:own_links")
+    await scenario.click("customize:link")
     field = scenario.pending_modal_fields()[0]
     with scenario.later(600):
         await scenario.submit_modal({field: "not a link at all"})
@@ -727,7 +835,9 @@ async def test_a_parent_waiting_on_a_live_child_is_not_expired(v2):
 def _slow_previews(monkeypatch):
     drawn = asyncio.Event()
 
-    async def previews(member, designs, title="WELCOME", background=None):
+    async def previews(
+        member, designs, title="WELCOME", background=None, *, locale="pt-br"
+    ):
         await drawn.wait()
         return {
             design: f"https://cdn.discordapp.com/attachments/1/2/{design}.png"
@@ -772,6 +882,36 @@ async def test_a_click_that_opens_the_gallery_is_answered_before_the_previews_wa
     assert len(galleries) == 3
 
 
+@pytest.mark.parametrize("saved", [False, True], ids=["setup", "panel"])
+async def test_the_first_screen_goes_out_before_the_previews_start_drawing(
+    v2, deps, monkeypatch, saved
+):
+    """Opening a command with design previews sends its first screen before any
+    banner is drawn or uploaded, so the open never shares the uplink with them, even
+    while that screen is still on its way to Discord; the previews are drawn right
+    after, for the screens that show them."""
+    from app.commands.welcome import service as welcome
+
+    started_after = []
+    scenario = v2()
+    scenario.latency = 0.02
+
+    async def previews(
+        member, designs, title="WELCOME", background=None, *, locale="pt-br"
+    ):
+        started_after.append(len(scenario.drawn))
+        return {design: f"https://cdn.example.com/{design}.png" for design in designs}
+
+    monkeypatch.setattr(welcome, "generate_design_previews", previews)
+    if saved:
+        seed_document(deps, "welcome_messages", WELCOME_ENABLED)
+
+    await scenario.start_command("welcome_messages")
+    await scenario.finish()
+
+    assert started_after == [1]
+
+
 async def test_a_card_never_waits_longer_than_the_preview_budget(v2, monkeypatch):
     """The card carries the banner of the chosen design, so it waits for the
     drawing, but only within a budget: previews that never arrive cost no
@@ -794,16 +934,23 @@ async def test_a_card_never_waits_longer_than_the_preview_budget(v2, monkeypatch
 
 async def test_deleting_from_a_card_panel_replaces_it_with_the_final_message(v2, deps):
     """Broke as: followup.send(view=None) raised TypeError once a lifecycle change
-    saved and its final embed replaced the panel's card."""
+    saved and its final embed replaced the panel's card. The final message is a
+    card now, with no control on it, drawn over the panel's own message (step 52
+    round 4: a card over a card is one edit, not a send and a delete)."""
     seed_document(deps, "welcome_messages", WELCOME_ENABLED)
     scenario = await v2().start_command("welcome_messages")
-    assert scenario.current_message.flags.components_v2
+    panel = scenario.current_message
+    assert panel.flags.components_v2
 
     await scenario.click("disable")
     await scenario.click("delete_all")
 
-    assert not scenario.current_message.flags.components_v2
-    assert scenario.current_message.embeds
+    final = panel
+    title = ml("commands.responses.disabled.title", locale="pt-br")
+    assert not panel.deleted
+    assert final.flags.components_v2 and not final.embeds
+    assert card_texts(final.view)[0].startswith(f"### {title}")
+    assert _controls(final) == []
 
 
 async def test_a_finalize_that_fails_inside_a_commit_is_reported_once(v2, deps, caplog):
@@ -812,7 +959,9 @@ async def test_a_finalize_that_fails_inside_a_commit_is_reported_once(v2, deps, 
     seed_document(deps, "welcome_messages", WELCOME_ENABLED)
     scenario = await v2().start_command("welcome_messages")
     await scenario.click("disable")
-    scenario.discord_refuses("followup.send", RuntimeError("drawing failed"), times=1)
+    scenario.discord_refuses(
+        "response.edit_message", RuntimeError("drawing failed"), times=1
+    )
 
     raised = False
     with caplog.at_level(logging.ERROR):
@@ -877,6 +1026,22 @@ def _interactions(outcome, code=""):
 
     labels = {"outcome": outcome, "code": code}
     return REGISTRY.get_sample_value("keiko_interactions_total", labels) or 0.0
+
+
+async def test_each_first_answer_is_timed_once(v2):
+    """The slash command and the click are each timed once, when their first answer
+    came back from Discord."""
+    from prometheus_client import REGISTRY
+
+    def timed():
+        name = "keiko_interaction_first_answer_age_seconds_count"
+        return REGISTRY.get_sample_value(name, {"kind": "other"}) or 0.0
+
+    before = timed()
+    scenario = await v2().start_command("block_links")
+    await scenario.configure()
+
+    assert timed() == before + 2
 
 
 async def test_a_command_answered_in_time_is_counted_in_time(v2):
@@ -1024,10 +1189,12 @@ async def test_an_aside_asks_on_a_card_only_when_its_copy_says_so(
     v2, deps, monkeypatch, card
 ):
     """The owner's mark (PR10 round 6): a question whose copy asks for a card, the
-    Sincronizar of auto roles, is a Components V2 card under its title with Confirm
-    and Cancel in a row below it, and Cancel leaves the card on screen without its
-    buttons; a question whose copy does not stays an embed with its buttons under
-    it. Both wait the short timeout for an answer."""
+    Sincronizar of auto roles, is a Components V2 card under its title with its yes
+    and its no in a row below it, Sim in blue and Não in grey as its `answers` name
+    them (step 52 round 5, v37), and the no takes the card away (step 52 round 4,
+    B6); a question whose copy does not stays an embed with Confirm and Cancel under
+    it, and Cancel leaves its words without them. Both wait the short timeout for
+    an answer."""
     from unittest.mock import AsyncMock
 
     from app.commands.roles import service as default_roles_feature
@@ -1054,15 +1221,22 @@ async def test_an_aside_asks_on_a_card_only_when_its_copy_says_so(
         frame, row = ask.view.children
         assert isinstance(frame, discord.ui.Container) and not ask.embeds
         assert card_texts(ask.view)[0] == f"## {title}"
-        assert [button.label for button in row.children] == labels
+        answers = [ml(f"{question}.answers.{key}", "pt-br") for key in ("now", "later")]
+        assert [(button.label, button.style) for button in row.children] == [
+            (answers[0], discord.ButtonStyle.primary),
+            (answers[1], discord.ButtonStyle.secondary),
+        ]
     else:
         assert ask.embeds[0].title == title
         assert button_labels(ask) == labels
 
     await scenario.cancel()
 
-    shown = card_texts(ask.view)[0] if card else ask.embeds[0].title
-    assert shown == (f"## {title}" if card else title)
+    if card:
+        assert ask.deleted, "a card question is taken away"
+        return
+
+    assert ask.embeds[0].title == title
     assert button_labels(ask) == [], "the question keeps its words, not its buttons"
 
 
@@ -1101,6 +1275,95 @@ async def test_a_modal_that_needs_a_lookup_is_answered_before_the_lookup_runs(
     await submit
 
     assert answered_while_looking_up
+
+
+async def test_a_typed_name_is_looked_up_while_its_first_answer_is_on_the_way(
+    v2, deps, monkeypatch
+):
+    """The lookup of a name a modal submitted starts at once, beside the first
+    answer that holds the card, instead of after it came back from Discord."""
+    from app.forms.features import subscriptions
+
+    started = asyncio.Event()
+    original = subscriptions.SubscriptionFeature.prefetch
+
+    async def watched(self, *args):
+        started.set()
+        return await original(self, *args)
+
+    monkeypatch.setattr(subscriptions.SubscriptionFeature, "prefetch", watched)
+    deps.twitch.add_user("gaules", user_id="111")
+    scenario = await v2().start_command("notifications_twitch")
+    await scenario.confirm()
+    await scenario.select_option("general", target="channel")
+    await scenario.click("customize:streamer")
+    field = scenario.pending_modal_fields()[0]
+    scenario.latency = 0.3
+    submit = asyncio.ensure_future(scenario.submit_modal({field: "gaules"}))
+
+    looked_up_meanwhile = await asyncio.wait_for(started.wait(), 0.2)
+    await submit
+
+    assert looked_up_meanwhile
+    scenario.expect_step("notification")
+
+
+async def test_the_saved_accounts_a_panel_pictures_are_looked_up_together(
+    v2, deps, monkeypatch
+):
+    """A panel that pictures several saved streamers asks for all of them at once,
+    so it waits for the slowest lookup instead of their sum."""
+    from app.forms.features import subscriptions
+    from tests.behavioral.flows import twitch
+
+    original = subscriptions.SubscriptionFeature.prefetch
+    running, most = [0], [0]
+
+    async def counted(self, *args):
+        running[0] += 1
+        most[0] = max(most[0], running[0])
+        await asyncio.sleep(0.01)
+        try:
+            return await original(self, *args)
+        finally:
+            running[0] -= 1
+
+    monkeypatch.setattr(subscriptions.SubscriptionFeature, "prefetch", counted)
+    twitch.seed(deps)
+    scenario = v2()
+    scenario.restart()
+
+    await scenario.start_command(twitch.FORM)
+
+    assert most[0] == len(twitch.ENABLED["notifications"]["values"])
+
+
+def test_the_accounts_a_lookup_found_stay_bounded_and_go_once_expired():
+    """The accounts a lookup found are kept for the screens drawn again, per server
+    and form, never more than `DBConfigs.ACCOUNT_LOOKUP_SIZE` at once, the least
+    recently read going first, and the sweep forgets those past their time."""
+    from app.constants import DBConfigs
+    from app.forms.discord.callbacks import KeptAccounts
+
+    kept = KeptAccounts()
+    here, elsewhere = ("1", "notifications_twitch"), ("2", "notifications_twitch")
+    size = DBConfigs.ACCOUNT_LOOKUP_SIZE
+    kept.keep(here, "twitch", "first", {"id": "0"})
+    for number in range(1, size):
+        kept.keep(elsewhere, "twitch", f"user{number}", {"id": number})
+    assert kept.get(here, "twitch", "FIRST") == {"id": "0"}
+
+    kept.keep(here, "twitch", "newest", {"id": "new"})
+
+    assert len(kept) == size
+    assert kept.get(elsewhere, "twitch", "user1") is None
+    assert kept.of(here) == {
+        "first": {"twitch": {"id": "0"}},
+        "newest": {"twitch": {"id": "new"}},
+    }
+    kept.drop_expired(now=time.monotonic() + DBConfigs.ACCOUNT_LOOKUP_SECONDS + 1)
+    assert len(kept) == 0
+    assert kept.of(here) == {}
 
 
 def test_a_panel_part_has_its_own_edit_beside_its_lines():
@@ -1199,8 +1462,8 @@ def test_options_with_descriptions_are_blocks_with_their_own_button():
     ]
     assert isinstance(container.children[1], discord.ui.Separator)
     assert [section.children[0].content for section in sections] == [
-        "**🔗 Alguns**\nSó os que você escolher.",
-        "**🚫 Todos**\nTodos os links.",
+        "🔗 **Alguns**\nSó os que você escolher.",
+        "🚫 **Todos**\nTodos os links.",
     ]
     assert [section.accessory.custom_id for section in sections] == [
         "k:s:1:pick:0",
@@ -1221,13 +1484,166 @@ def test_options_with_descriptions_are_blocks_with_their_own_button():
     ]
 
 
-async def test_confirming_a_card_review_replaces_it_with_the_enabled_message(v2, deps):
-    """Broke as: the enabled embed was edited onto the Components V2 review, which
-    Discord refuses. The panel then follows it on a message of its own."""
+DONE_CLAUSE = "Tudo pronto também!"
+
+
+def _asked_after_the_setup(monkeypatch, feature, ran):
+    """`feature`'s setup save leaves three questions, each confirming an aside whose
+    job records its name in `ran`: the first two say the same thing is done, the
+    third one fails."""
+    from app.forms.features.feature import AsideAction, FollowUp, JobDone
+
+    question = "default_roles.ui.responses.give_now"
+    values = {
+        "members": "<@&202>",
+        "bots": "",
+        "members_count": "1",
+        "bots_count": "0",
+        "gives_bots": False,
+    }
+    asides = feature.asides()
+
+    def aside(name):
+        async def handler(_interaction, _responses):
+            ran.append(name)
+
+        async def job(_interaction, _responses):
+            ran.append(name)
+            if name == "third":
+                raise RuntimeError("the job broke")
+            return JobDone(clause=DONE_CLAUSE)
+
+        return AsideAction(handler, confirm=question, job=job)
+
+    names = ("first", "second", "third")
+    monkeypatch.setattr(
+        type(feature),
+        "asides",
+        lambda _self: {**asides, **{name: aside(name) for name in names}},
+    )
+    saved = type(feature).commit
+
+    async def commit(self, kind, payload, context):
+        result = await saved(self, kind, payload, context)
+        asks = tuple(FollowUp(name, values) for name in names)
+        return replace(result, asks=asks) if kind == "setup" else result
+
+    monkeypatch.setattr(type(feature), "commit", commit)
+    return question
+
+
+async def test_the_questions_a_setup_leaves_are_asked_in_turn_on_its_own_message(
+    v2, deps, monkeypatch
+):
+    """Step 52 round 4, the standard after Confirmar for every command: the questions
+    a setup's save leaves are asked one after the other over the setup's own
+    message, each with its yes (blue) and its later (grey); after the last answer
+    that same message reads the activation, and only then does each yes run its
+    job, in the order asked, the activation's sentence ending with what the jobs
+    did, said once however many said it (step 52 round 5, v33), and the line of a
+    job that failed under it; nothing else is sent."""
+    from app.forms.features import feature_for
+    from tests.behavioral.flows import stream_elements
+
+    ran = []
+    question = _asked_after_the_setup(
+        monkeypatch, feature_for("stream_elements_commands"), ran
+    )
     deps.twitch.add_user("gaules", user_id="111")
     scenario = await v2().start_command("stream_elements_commands")
     await scenario.confirm()
-    await scenario.submit_modal({scenario.pending_modal_fields()[0]: "gaules"})
+    await stream_elements.choose_streamer(scenario, "gaules")
+    setup = scenario.current_message
+
+    await scenario.confirm()
+    now, later = (ml(f"{question}.answers.{key}", "pt-br") for key in ("now", "later"))
+    *_card, row = setup.view.children
+    assert [(item.label, item.style) for item in row.children] == [
+        (now, discord.ButtonStyle.primary),
+        (later, discord.ButtonStyle.secondary),
+    ]
+    assert scenario.current_message is setup
+    await scenario.confirm()
+    await scenario.confirm()
+    assert scenario.current_message is setup and ran == [], "nothing runs yet"
+    await scenario.confirm()
+
+    enabled = ml("commands.responses.enabled.title", "pt-br")
+    shown = card_texts(setup.view)
+    assert shown[0] == f"### {enabled}"
+    sentence = shown[1].split("\n")[0]
+    assert sentence.endswith(f"! {DONE_CLAUSE} 🚀") and sentence.count(DONE_CLAUSE) == 1
+    assert ml("texts.job_failed", "pt-br") in shown
+    assert scenario.live_messages == [setup], "no panel and no other message"
+    assert ran == ["first", "second", "third"]
+
+
+async def test_a_setup_question_nobody_answers_ends_the_setup_with_no_yes(
+    v2, deps, monkeypatch
+):
+    """Step 52 round 4: a question after Confirmar that waits past its time counts as
+    a later for it and the ones after it, and the setup's message still turns into
+    the activation, with no line added."""
+    from app.forms.features import feature_for
+    from tests.behavioral.flows import stream_elements
+
+    ran = []
+    _asked_after_the_setup(monkeypatch, feature_for("stream_elements_commands"), ran)
+    deps.twitch.add_user("gaules", user_id="111")
+    scenario = await v2().start_command("stream_elements_commands")
+    await scenario.confirm()
+    await stream_elements.choose_streamer(scenario, "gaules")
+    setup = scenario.current_message
+    await scenario.confirm()
+
+    await setup.view.on_timeout()
+
+    enabled = ml("commands.responses.enabled.title", "pt-br")
+    assert card_texts(setup.view)[0] == f"### {enabled}"
+    assert scenario.live_messages == [setup], "no panel follows it"
+    assert ran == []
+
+
+async def test_a_card_question_of_the_panel_answers_over_itself(v2, deps, monkeypatch):
+    """Step 52 round 4, the standard for every panel question (the Ações): its yes
+    draws what the action answers over the question's own message, and its Cancel
+    takes the message away; nothing else is sent."""
+    from app.commands.roles import service as default_roles_feature
+    from app.ui.confirm_action import answer_with
+    from app.ui.embed import response_card
+    from tests.behavioral.flows.roles import ENABLED as ROLES_ENABLED
+
+    done = "default_roles.ui.responses.syncing"
+
+    async def sync(interaction):
+        await answer_with(interaction, response_card(done, "pt-br"))
+
+    monkeypatch.setattr(default_roles_feature, "set_on_default_roles_sync", sync)
+    seed_document(deps, "default_roles", ROLES_ENABLED)
+    scenario = await v2().start_command("default_roles")
+    panel = scenario.current_message
+    label = ml("default_roles.ui.buttons.sync.label", "pt-br")
+
+    await scenario.click(label, on=panel)
+    question = scenario.current_message
+    await scenario.confirm()
+
+    assert scenario.live_messages == [panel, question]
+    title = ml(f"{done}.title", "pt-br")
+    assert card_texts(question.view)[0].startswith(f"### {title}")
+    assert button_labels(question) == []
+
+
+async def test_confirming_a_card_review_replaces_it_with_the_enabled_message(v2, deps):
+    """Broke as: the enabled embed was edited onto the Components V2 review, which
+    Discord refuses. Nothing follows it since step 52 round 4: its button opens the
+    panel."""
+    from tests.behavioral.flows import stream_elements
+
+    deps.twitch.add_user("gaules", user_id="111")
+    scenario = await v2().start_command("stream_elements_commands")
+    await scenario.confirm()
+    await stream_elements.choose_streamer(scenario, "gaules")
     review = scenario.current_message
     assert review.flags.components_v2
 
@@ -1237,12 +1653,12 @@ async def test_confirming_a_card_review_replaces_it_with_the_enabled_message(v2,
     [activation] = [
         event
         for event in scenario.outputs
-        if (event.get("embed") or {}).get("title") == title
+        if f"### {title}" in _card_lines(event.get("components") or [])
     ]
-    assert activation["kind"] == "followup_send"
-    assert not activation.get("components_v2")
-    assert scenario.current_message is not review
-    assert scenario.current_message.flags.components_v2, "the panel follows it"
+    assert activation["kind"] == "edit", "a card over a card is edited in place"
+    assert activation["message"] == scenario.alias(review)
+    assert activation.get("components_v2") and not activation.get("embed")
+    assert scenario.live_messages == [review], "no panel follows it"
 
 
 async def test_the_design_picker_opened_from_the_welcome_panel_shows_previews(
@@ -1296,3 +1712,296 @@ def test_a_card_section_with_controls_draws_them_inside_the_card():
     assert isinstance(select, discord.ui.Select)
     assert select.custom_id == "k:s:1:draft:notification_time"
     assert [option.default for option in select.options] == [True, False]
+
+
+def test_one_screen_never_gives_the_same_custom_id_twice():
+    """The same action drawn again on one screen gets a copy of its id that decodes
+    to the same session, revision and target, since Discord refuses a message that
+    repeats a custom id; a new screen starts over."""
+    from app.forms.discord.views import Ids
+
+    ids = Ids("roles-0123456789abcdef", 9, "confirm")
+
+    drawn = [ids("edit", "roles_config") for _ in range(3)]
+    again = Ids("roles-0123456789abcdef", 9)("edit", "roles_config")
+
+    assert len(set(drawn)) == 3
+    assert {decode(one).target for one in drawn} == {"edit:roles_config"}
+    assert {decode(one).revision for one in drawn} == {9}
+    first = encode("roles-0123456789abcdef", 9, "edit", "roles_config")
+    assert again == drawn[0] == first
+    assert decode("k:roles-0123456789abcdef:9.x:edit") is None
+
+
+def _two_headings_editing_one_part():
+    """Block links with its exempt channels and roles under headings of their own,
+    so both headings draw an Edit of the same part of its card."""
+    import copy
+
+    from app.forms.form.form_yaml import DiskSource, compile_form
+
+    raw = copy.deepcopy(DiskSource().load("block_links"))
+    for key, title in (("chats", "Canais"), ("roles", "Cargos")):
+        raw["groups"][key] = {"title": {"en-us": key.title(), "pt-br": title}}
+    for field in raw["steps"][1]["fields"]:
+        if field["key"] in ("allowed_chats", "allowed_roles"):
+            field["group"] = field["key"].removeprefix("allowed_")
+    return compile_form("block_links", raw)
+
+
+def test_a_panel_whose_headings_edit_one_part_draws_and_each_edit_opens_it():
+    """Broke as: the XP setup never reached its review and the panel never drew,
+    Discord refusing both with 50035 "Component custom id cannot be duplicated":
+    three headings that each open the same card drew three Edit buttons of one
+    action, and the adapter gave all three the same custom id. Shared behaviour: the
+    custom ids of every form screen (`views.Ids`). Consumer that exposed it: XP and
+    Levels. Guaranteed: a message never repeats a custom id, and every copy of a
+    button still opens what it says."""
+    from app.forms.discord.interactions import to_event
+    from app.forms.discord.views import Ids, layout_of
+    from app.forms.form import events as ev
+    from app.forms.form.actions.action import Context
+    from app.forms.form.form_state import Manage, new_session
+    from app.forms.form.manager import PanelExtras
+    from tests.behavioral.flows.block_links import ENABLED
+    from tests.forms.replay import NOW, ORIGIN, decided, evt, screen
+    from tests.mocks.discord import refuse_duplicate_custom_ids
+
+    definition = _two_headings_editing_one_part()
+    session = new_session(
+        (definition.key, definition.version), Manage(), ORIGIN, ttl_seconds=60, now=NOW
+    )
+    started = decided(
+        definition, session, evt(ev.Started), Context(document=ENABLED), PanelExtras()
+    )
+    view = layout_of(screen(started), Ids(session.id, 1), Dispatcher(None))
+
+    refuse_duplicate_custom_ids(view)
+    edits = [
+        to_event(SimpleNamespace(id=index), decode(item.custom_id))
+        for index, item in enumerate(view.walk_children())
+        if isinstance(item, discord.ui.Button) and "exempt" in (item.custom_id or "")
+    ]
+    assert len(edits) == 2
+    assert {edit.target for edit in edits} == {"link_settings/exempt"}
+    assert all(isinstance(edit, ev.EditRequested) for edit in edits)
+
+
+async def test_the_card_a_setup_opens_for_its_list_counts_the_lists_step(v2):
+    """The setup walks Twitch's list by opening its item's card as a child session;
+    the card's footer reads the step the setup is on, the list's, of the same
+    total."""
+    from app.forms.form.actions.action import footer_of
+    from app.forms.form.form_yaml import registry
+    from tests.behavioral.harness.copy_keys import copy_text
+
+    scenario = await v2().start_command("notifications_twitch")
+    await scenario.confirm()
+    item_card = registry.get("notifications_twitch").composition.steps[0]
+
+    counted = copy_text(
+        "texts.setup_frame.step",
+        "pt-br",
+        step_number=2,
+        step_count=3,
+        closing=footer_of(item_card, "pt-br").removeprefix("• "),
+    )
+    scenario.expect_mode("add_item")
+    assert card_texts(scenario.current_message.view)[-1] == f"-# {counted}"
+
+
+def test_a_step_reported_done_but_never_shown_carries_no_time_on_it(analytics_events):
+    """The time on a step counts from when the step was shown: a step reported done
+    that was never reported shown carries no `ms_on_step`, never a made-up number,
+    and the step that was shown keeps its own."""
+    from app.forms.discord.observability import Friction, emit
+    from app.forms.form.form import Decision
+    from app.forms.form.form_state import Setup, new_session
+    from app.forms.form.form_yaml import registry
+    from tests.forms.replay import NOW, ORIGIN
+
+    definition = registry.get("block_links")
+    session = new_session(
+        (definition.key, definition.version), Setup(), ORIGIN, ttl_seconds=60, now=NOW
+    )
+    step = {"step_action": "select", "step_index": 1}
+    friction = Friction()
+    shown = (("setup.step_viewed", {"step_key": "link_settings", **step}),)
+    done = (
+        ("setup.step_completed", {"step_key": "link_settings", "step_action": "done"}),
+        ("setup.step_completed", {"step_key": "never_shown", "step_action": "done"}),
+    )
+
+    emit(Decision(session, analytics=shown), session, "slash", friction)
+    emit(Decision(session, analytics=done), session, "slash", friction)
+
+    completed = {
+        event["props"]["step_key"]: event["props"]
+        for event in analytics_events
+        if event["type"] == "setup.step_completed"
+    }
+    assert "ms_on_step" in completed["link_settings"]
+    assert "ms_on_step" not in completed["never_shown"]
+
+
+async def test_a_dry_run_ends_on_its_screen_without_a_control(v2):
+    """A dry run (the preview of a definition) never commits: its Confirmar ends the
+    session with `Finalize("preview")`, which keeps every text and picture of the
+    screen on the message and takes every button off it."""
+    from app.forms.discord.transitions import Answering, Executor, Surface
+
+    scenario = await v2().start_command("block_links")
+    await scenario.confirm()
+    message = scenario.current_message
+    texts = card_texts(message.view)
+    assert button_labels(message)
+
+    interaction = scenario.interaction(on=message)
+    executor = Executor(
+        interaction=interaction,
+        session=None,
+        surface=Surface(message, message.id, True, message.view),
+        dispatcher=Dispatcher(None),
+        locale="pt-br",
+        key="block_links",
+        commit=None,
+        aside=None,
+        continue_with=None,
+        answering=Answering(interaction),
+    )
+    await executor.finalize("preview")
+
+    assert card_texts(scenario.current_message.view) == texts
+    assert button_labels(scenario.current_message) == []
+    await scenario.finish()
+
+
+def _recording_executor():
+    """An executor over a fake interaction that keeps every payload it answers with."""
+    from unittest.mock import AsyncMock
+
+    from app.forms.discord.transitions import Answering, Executor, Surface
+
+    calls = []
+
+    class Response:
+        done = False
+
+        def is_done(self):
+            return self.done
+
+        async def send_message(self, **payload):
+            calls.append(("send", payload))
+            self.done = True
+            return SimpleNamespace(resource=message)
+
+        async def edit_message(self, **payload):
+            calls.append(("edit", payload))
+            self.done = True
+
+    message = SimpleNamespace(id=1)
+    interaction = SimpleNamespace(response=Response(), message=message, followup=None)
+    surface = Surface()
+    executor = Executor(
+        interaction,
+        SimpleNamespace(id="s", revision=1, cursor="form"),
+        surface,
+        Dispatcher(None),
+        "pt-br",
+        "fixture",
+        AsyncMock(),
+        AsyncMock(),
+        AsyncMock(),
+        Answering(interaction),
+    )
+
+    def click():
+        interaction.response = Response()
+
+    return executor, calls, click
+
+
+def _uploads(calls):
+    """Each answer's kind and the files it uploads, None for an edit that keeps the
+    message's files."""
+    shown = []
+    for kind, payload in calls:
+        files = payload.get("files" if kind == "send" else "attachments")
+        names = None if files is None else [file.filename for file in files]
+        shown.append((kind, names))
+    return shown
+
+
+def _intro_picture():
+    return str(FormConstants.ASSETS_ROOT / "welcome" / "custom_blur_preview.jpg")
+
+
+async def test_a_picture_keiko_keeps_no_link_for_is_a_file_uploaded_once():
+    """A frame's picture Keiko keeps no link for (the strip, the intro's picture) is a
+    file of the message: uploaded with it, again only by an edit that draws another
+    one, an edit that draws the files the message carries passing no `attachments`,
+    so Discord keeps them, and the first edit that draws none drops them; each one
+    is handed to the shelf, to be drawn by link next time."""
+    from app.core import images
+    from app.forms.form.components import Frame, Screen
+    from app.ui.step_strip import strip_name
+
+    executor, calls, click = _recording_executor()
+    frame = Frame("🧪 Fixture", "intro", "", (1, 3))
+    intro = Screen(flavour="components_v2", frame=frame, media=_intro_picture())
+
+    await executor.render(intro)
+    for drawn in (
+        intro,
+        Screen(flavour="components_v2", frame=replace(frame, counter=(2, 3))),
+        Screen(flavour="components_v2", frame=None),
+    ):
+        click()
+        await executor.render(drawn)
+
+    assert _uploads(calls) == [
+        ("send", [strip_name(1, 3), "custom_blur_preview.jpg"]),
+        ("edit", None),
+        ("edit", [strip_name(2, 3)]),
+        ("edit", []),
+    ]
+    handed = {call.args[0].filename for call in images.shelve_later.call_args_list}
+    assert handed == {strip_name(1, 3), strip_name(2, 3), "custom_blur_preview.jpg"}
+    assert executor.surface.files == ()
+
+
+@pytest.mark.parametrize("form", ["block_links", "welcome_messages"])
+async def test_once_the_setup_pictures_are_kept_no_setup_screen_sends_a_file(
+    v2, monkeypatch, form
+):
+    """Once the pictures the setup screens draw are uploaded (at startup, in the
+    background), every setup screen draws its strip and its intro's picture from
+    their links: no request of the walk uploads a file, and each strip drawn is the
+    one of the step the screen counts."""
+    from app.core import images
+    from app.forms.discord.callbacks import keep_setup_pictures
+
+    async def uploaded(assets):
+        return [f"https://cdn.example.com/kept/{asset.filename}" for asset in assets]
+
+    monkeypatch.setattr(images, "upload_files", uploaded)
+    assert await keep_setup_pictures() > 0
+    scenario = await v2().start_command(form)
+    await scenario.configure()
+    await scenario.go_back()
+    await scenario.configure()
+
+    assert [request.uploads for request in scenario.requests] == [()] * len(
+        scenario.requests
+    )
+    strips = []
+    for drawn in scenario.drawn:
+        pictures = re.findall(r"'url': '([^']+)'", str(drawn.components))
+        assert not [url for url in pictures if url.startswith("attachment://")]
+        strips += [url.rsplit("/", 1)[1] for url in pictures if "/kept/step-" in url]
+        assert drawn.files == {}
+    steps = [strip.split("-")[1] for strip in strips]
+    shown = [
+        step for index, step in enumerate(steps) if steps[index - 1 : index] != [step]
+    ]
+    assert shown == ["1", "2", "1", "2"]

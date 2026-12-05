@@ -1,13 +1,19 @@
+from pathlib import Path
 from typing import Dict, Final, FrozenSet, List, Optional, Tuple
 
 import discord
+
+ASSETS_ROOT: Final[Path] = Path(__file__).resolve().parent / "assets"
 
 
 class Style:
     RED_COLOR: Final[str] = "ff0000"
     BACKGROUND_COLOR: Final[str] = "4F97F9"
     WARNING_COLOR: Final[str] = "FEE75C"
+    MUTED_COLOR: Final[str] = "5C5F68"
     BLANK_FIELD_NAME: Final[str] = "\u200b"
+    WORD_JOINER: Final[str] = "\u2060"
+    PLATFORM_LOGOS_ROOT: Final[Path] = ASSETS_ROOT / "platforms"
 
 
 class DBConfigs:
@@ -54,11 +60,19 @@ class DBConfigs:
     IMAGE_CACHE_SIZE: Final[int] = 32
     IMAGE_MAX_SIZE: Final[Tuple[int, int]] = (1024, 1024)
     IMAGE_FORMATS: Final[Tuple[str, ...]] = ("PNG", "JPEG", "GIF", "WEBP")
+    IMAGE_EMOJI_FONTS: Final[Tuple[Tuple[str, int], ...]] = (
+        ("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", 109),
+        ("/System/Library/Fonts/Apple Color Emoji.ttc", 160),
+    )
+    IMAGE_UNMAPPED_CHARACTER: Final[str] = "\U0010ffff"
 
     COG_CACHE_TTL_SECONDS: Final[int] = 60 * 5
     COG_CACHE_MISSING_TTL_SECONDS: Final[int] = 60
     COG_CACHE_LAST_KNOWN_SIZE: Final[int] = 1024
+    ACCOUNT_LOOKUP_SECONDS: Final[int] = 3600
+    ACCOUNT_LOOKUP_SIZE: Final[int] = 1024
     CACHE_COG_KEY: Final[str] = "cache:cog:{guild_id}:{cog}"
+    CACHE_PICTURE_KEY: Final[str] = "cache:picture:{digest}"
     SETTINGS_MEMO_KEY: Final[str] = "settings:{guild_id}"
     SETTINGS_MEMO_SIZE: Final[int] = 1024
     COG_CACHE_RETRY_SECONDS: Final[int] = 30
@@ -135,6 +149,19 @@ class Dependencies:
     BLOCKING_IO_THREADS: Final[int] = 32
     LOOP_IO_THREADS: Final[int] = 4
     BLOCKING_IO_STOP_WAIT_SECONDS: Final[float] = 5.0
+    FIRST_ANSWER_AGE_BUCKETS: Final[Tuple[float, ...]] = (
+        0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 5.0, 10.0,
+    )
+    INTERACTION_REQUESTS_BUCKETS: Final[Tuple[float, ...]] = (0, 1, 2, 3, 4, 6, 8, 12)
+    DISCORD_ROUTES: Final[Tuple[Tuple[str, str, str], ...]] = (
+        ("callback", "POST", r"/interactions/\d+/[^/]+/callback$"),
+        ("original_get", "GET", r"/webhooks/\d+/[^/]+/messages/@original$"),
+        ("followup_send", "POST", r"/webhooks/\d+/[^/]+$"),
+        ("followup_edit", "PATCH", r"/webhooks/\d+/[^/]+/messages/[^/]+$"),
+        ("followup_delete", "DELETE", r"/webhooks/\d+/[^/]+/messages/[^/]+$"),
+        ("channel_send", "POST", r"/channels/\d+/messages$"),
+        ("attachments_refresh", "POST", r"/attachments/refresh-urls$"),
+    )
 
 
 class FeaturePermissions:
@@ -247,6 +274,7 @@ class Commands:
     WEBHOOK_MAX_BODY_BYTES: Final[int] = 1024 * 1024
     YOUTUBE_NOTIFIED_VIDEO_TTL_SECONDS: Final[int] = 60 * 60 * 24 * 7
     YOUTUBE_TIMEOUT_SECONDS: Final[float] = 10.0
+    YOUTUBE_COLOR: Final[int] = 0xFF0033
     YOUTUBE_RENEWAL_INTERVAL_SECONDS: Final[int] = 4 * 24 * 60 * 60
     YOUTUBE_RENEWAL_RETRY_SECONDS: Final[int] = 60 * 60
     YOUTUBE_RENEWAL_ROW_SECONDS: Final[int] = 60 * 24 * 60 * 60
@@ -287,7 +315,12 @@ class Commands:
     # moderations
     WELCOME_BANNER_SIZE: Final[Tuple[int, int]] = (800, 400)
     WELCOME_BANNER_FILENAME: Final[str] = "banner.png"
+    WELCOME_CUSTOM_ONLY_PREVIEW: Final[Path] = (
+        ASSETS_ROOT / "welcome" / "custom_only_preview.gif"
+    )
     WELCOME_AVATAR_SIZE: Final[int] = 256
+    WELCOME_BANNER_FONT: Final[str] = str(ASSETS_ROOT / "fonts" / "Poppins-Bold.ttf")
+    WELCOME_BANNER_FONT_SIZE: Final[int] = 24
     DEFAULT_ROLES_BOT_KEY: Final[str] = "default_roles_bot"
     DEFAULT_ROLES_COUNTED_MEMBERS_MAX: Final[int] = 5000
     DEFAULT_ROLES_LADDER_SERVERS_AT_ONCE: Final[int] = 4
@@ -299,6 +332,7 @@ class Commands:
 
     TWITCH_NOTIFIED_STREAM_TTL_SECONDS: Final[int] = 60 * 60 * 24
     REDIS_TWITCH_LIVE_CLAIM: Final[str] = "claim:twitch:live:{streamer}:{started_at}"
+    TWITCH_COLOR: Final[int] = 0x9146FF
 
     CACHE_STREAM_ELEMENTS_COMMANDS: Final[str] = (
         "cache:stream_elements:commands:{channel_id}"
@@ -400,6 +434,9 @@ class FormConstants:
     TIME_SPAN_AMOUNT_MIN: Final[int] = 1
     TIME_SPAN_AMOUNT_MAX: Final[int] = 999
     TIME_SPAN_YEARS_MAX: Final[int] = 10
+    CARD_BRANCHES_MAX: Final[int] = 256
+    ASSETS_ROOT: Final[Path] = ASSETS_ROOT
+    MEDIA_FALLBACK_LOCALE: Final[str] = "pt-br"
 
 
 class ViewConstants:
@@ -412,6 +449,7 @@ class ViewConstants:
     COMPOSITION_PREVIEW_LIMIT: Final[int] = 10
     COMMANDS_PREVIEW_LIMIT: Final[int] = 5
     DEFER_AFTER_SECONDS: Final[float] = 1.5
+    DISCORD_CALL_SECONDS: Final[float] = 10.0  # an effect's calls to Discord, at most
     READ_BEFORE_ANSWER_SECONDS: Final[float] = 1.0
     GROUP_ITEMS_SHOWN: Final[int] = 3
     QUESTION_GROUPS_SHOWN: Final[int] = 3
@@ -421,12 +459,15 @@ class ViewConstants:
     HELP_PAGE_SIZE: Final[int] = 2
     MEMBER_HELP_PAGE_SIZE: Final[int] = 1
     GROUPED_RECORDS_PAGE_SIZE: Final[int] = 1  # a page is one field, its records grouped
-    SETUP_CATEGORY_EXAMPLES: Final[int] = 3
     EDIT_BY_ITEM_MAX: Final[int] = 3
     CHOICE_BUTTONS_PER_ROW: Final[int] = 4
     FORM_SWEEP_SECONDS: Final[int] = 60
     PREVIEW_WAIT_SECONDS: Final[int] = 2  # a click waits this long for a card's picture
     GALLERY_WAIT_SECONDS: Final[int] = 8  # a gallery is the picture, so it waits longer
+    STEP_STRIP_SIZE: Final[Tuple[int, int]] = (720, 48)
+    STEP_STRIP_SCALE: Final[int] = 2  # written at twice its size, crisp on a phone
+    KEPT_REPLY_SECONDS: Final[int] = 14 * 60  # under the 15 minutes of a click's token
+    REDIS_KEPT_REPLY: Final[str] = "cache:reply:{guild_id}:{subject}:{user_id}"
 
 
 class DiscordLimits:
@@ -453,6 +494,8 @@ class DiscordLimits:
     THREAD_NAME: Final[int] = 100
     ATTACHMENT_URL_SECONDS: Final[int] = 86400
     ATTACHMENT_URL_REFRESH_SECONDS: Final[int] = 82800  # an hour before the link dies
+    FILES_PER_MESSAGE: Final[int] = 10
+    UPLOAD_BYTES: Final[int] = 8 * 1024 * 1024  # under the 10 MiB a message may carry
 
 
 class TraceTitles:
@@ -599,7 +642,20 @@ class LogTypes:
 class Emojis:
     FRISBEE_EMOJI: Final[str] = ":flying_disc:"
     EDIT_EMOJI: Final[str] = ":pencil:"
+    ADD_EMOJI: Final[str] = ":adicionar:"
     STATUS_ICONS: Final[Dict[bool, str]] = {True: "\u2705", False: "\u274c"}
+    KEYCAPS: Final[Tuple[str, ...]] = (
+        "1\ufe0f\u20e3",
+        "2\ufe0f\u20e3",
+        "3\ufe0f\u20e3",
+        "4\ufe0f\u20e3",
+        "5\ufe0f\u20e3",
+        "6\ufe0f\u20e3",
+        "7\ufe0f\u20e3",
+        "8\ufe0f\u20e3",
+        "9\ufe0f\u20e3",
+        "\U0001f51f",
+    )
 
 supported_locales = [
     discord.Locale.american_english.value,

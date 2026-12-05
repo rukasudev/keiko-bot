@@ -26,8 +26,19 @@ def known_streamers(deps):
 
 
 async def submit_streamer(scenario, name):
-    """`name` typed in the pending streamer modal and submitted."""
+    """`name` typed in the streamer modal and submitted, the modal opened from the
+    streamer's card first when none is pending: the card shows it, or tells why
+    not."""
+    if scenario.pending_modal is None:
+        await scenario.click("customize:streamer")
     await scenario.submit_modal({scenario.pending_modal_fields()[0]: name})
+
+
+async def choose_streamer(scenario, name):
+    """`name` typed in the streamer modal, accepted, then Next: the review (Confirm,
+    which saves, on an edit of what is saved)."""
+    await submit_streamer(scenario, name)
+    await scenario.click("done")
 
 
 def seed(deps):

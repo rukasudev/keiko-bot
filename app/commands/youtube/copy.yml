@@ -15,8 +15,8 @@ command:
       en-us: YouTube Videos
       pt-br: YouTube Vídeos
     description:
-      en-us: Notifies you when a new video is out
-      pt-br: Avisa quando sai um vídeo novo no canal
+      en-us: I let the server know when a new video is out
+      pt-br: Aviso no servidor quando sai um vídeo novo no canal
 
   stats:
     title:
@@ -35,27 +35,38 @@ ui:
   errors:
     youtuber_already_registered:
       title:
-        en-us: Youtuber Already Registered
-        pt-br: Youtuber Já Registrado
+        en-us: Youtuber already set up
+        pt-br: Youtuber já configurado
       message:
-        en-us: I'm sorry, but this youtuber's video notifications are already set up on this server. Pick another youtuber and try again!
-        pt-br: Sinto muito, mas a notificação dos vídeos desse youtuber já está configurada neste servidor. Escolha outro youtuber e tente de novo!
+        en-us: This youtuber is already on the list! To change anything about them, click **Back**, then **Edit** on their notification. 🐶
+        pt-br: Esse youtuber já está na lista! Para mudar alguma coisa dele, clique em **Voltar** e depois em **Editar** na notificação dele. 🐶
+      refusal: field
     youtuber_not_found:
       title:
-        en-us: Youtuber Not Found
-        pt-br: Youtuber Não Encontrado
+        en-us: Youtuber not found
+        pt-br: Youtuber não encontrado
       message:
         en-us: I'm sorry, but I couldn't find the youtuber you're looking for. Please check the name and try again.
         pt-br: Desculpe, mas não consegui encontrar o youtuber que você está procurando. Por favor, verifique o nome e tente novamente.
     preview_needs_youtuber:
       title:
-        en-us: YouTuber Required
-        pt-br: YouTuber Obrigatório
+        en-us: Youtuber required
+        pt-br: Youtuber obrigatório
       message:
-        en-us: Oops! You need to pick the YouTuber before I can show the preview. Pick one on the card and try again! 🐶
+        en-us: Oops! You need to pick the youtuber before I can show the preview. Pick one on the card and try again! 🐶
         pt-br: Ops! Você precisa escolher o youtuber antes de eu mostrar a pré-visualização. Escolha um no card e tente de novo! 🐶
 
+  # open: button names -> a ButtonCopy
+  buttons:
+    watch:
+      label:
+        en-us: Watch on YouTube
+        pt-br: Assistir no YouTube
+
   announcement:
+    message:
+      en-us: "{youtuber} just posted a new video!\n{video_link}"
+      pt-br: "{youtuber} acabou de postar um novo vídeo!\n{link_do_video}"
     # open: the value the code gives each field -> its label
     fields:
       description:

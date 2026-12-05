@@ -49,14 +49,17 @@ from app.ui.embed import (
     card_frame,
     card_header,
     card_row,
+    card_row_text,
     response_embed,
     response_error_embed,
 )
+from app.ui.pagination import paged_footer
 from app.ui.select import Select
 
 Row = Tuple[Command, str]
 Opens = Callable[[discord.Interaction], Awaitable[None]]
 Page = Callable[[], Awaitable[discord.ui.LayoutView]]
+Ended = Callable[[str], Awaitable[discord.ui.LayoutView]]
 
 
 def command_facts(**values: Any) -> Facts:
@@ -162,32 +165,28 @@ def _categories(states: List[Row]) -> List[Tuple[ParentGroup, List[Row]]]:
 
 
 def _row_text(feature: Command, state: str, locale: str) -> str:
-    name = command_text(feature, "command.setup.label", locale)
-    command = _translated_command(feature.key, locale)
-    if state != "pending":
-        name = f"{name} {ml(f'setup.ui.texts.states.{state}', locale)}"
-    details = [
-        command_text(feature, "command.setup.description", locale),
-        f"`{command}`",
-    ]
-    return f"{feature.emoji} **{name}**\n-# " + " · ".join(details)
+    return card_row_text(
+        "setup.ui.cards.category.rows.feature",
+        locale,
+        command_facts(
+            emoji=feature.emoji,
+            name=command_text(feature, "command.setup.label", locale),
+            brief=command_text(feature, "command.setup.description", locale),
+            state=state,
+        ),
+    )
 
 
 def _category_text(category: ParentGroup, members: List[Row], locale: str) -> str:
     base = "setup.ui.texts"
-    emoji = PARENT_GROUPS[category]
-    name = ml(f"{base}.categories.{category}", locale)
-    shown = view_constants.SETUP_CATEGORY_EXAMPLES
-    examples = [
-        f"- `{_translated_command(feature.key, locale)}`"
-        for feature, _state in members[:shown]
-    ]
-    hidden = len(members) - len(examples)
-    if hidden:
-        examples.append(f"- {fill(ml('texts.and_more', locale), count=hidden)}")
-    brief = ml(f"{base}.briefs.{category}", locale)
-    heading = ml(f"{base}.top_commands", locale)
-    return "\n".join([f"{emoji} **{name}**", brief, "", heading, *examples])
+    facts = command_facts(
+        emoji=PARENT_GROUPS[category],
+        name=ml(f"{base}.categories.{category}", locale),
+        brief=ml(f"{base}.briefs.{category}", locale),
+        active=sum(1 for _feature, state in members if state == "configured"),
+        total=len(members),
+    )
+    return card_row_text("setup.ui.cards.dashboard.rows.category", locale, facts)
 
 
 def _language_label(language: str) -> str:
@@ -259,11 +258,13 @@ def _footer(card: discord.ui.Container[Any], line: str) -> None:
 
 def _ending(
     interaction: discord.Interaction, command_key: str, category: ParentGroup
-) -> Page:
+) -> Ended:
     guild_id = _guild_id(interaction)
 
-    async def ending() -> discord.ui.LayoutView:
-        return await category_page(guild_id, category, activated=command_key)
+    async def ending(change: str) -> discord.ui.LayoutView:
+        return await category_page(
+            guild_id, category, changed=command_key, change=change
+        )
 
     return ending
 
@@ -385,14 +386,15 @@ async def setup_dashboard(guild_id: str) -> discord.ui.LayoutView:
 
     card = card_frame()
     card_header(card, copy.title, copy.description, KeikoIcons.IMAGE_01)
-    settings = _navigation("setup.ui.buttons.start.label", open_settings, locale)
+    grey = discord.ButtonStyle.secondary
+    settings = _navigation("setup.ui.buttons.start.label", open_settings, locale, grey)
     card_row(card, _settings_text(locale), settings)
     for category, members in _categories(states):
         opens = _category_opener(category, 0)
         card_row(
             card,
             _category_text(category, members, locale),
-            _navigation("setup.ui.buttons.start.label", opens, locale),
+            _navigation("setup.ui.buttons.open.label", opens, locale, grey),
         )
     _footer(card, copy.footer)
     return _view(card, *_card_buttons(locale))
@@ -422,23 +424,34 @@ async def show_category(
 
 
 async def category_page(
-    guild_id: str, category: ParentGroup, page: int = 0, activated: Optional[str] = None
+    guild_id: str,
+    category: ParentGroup,
+    page: int = 0,
+    changed: Optional[str] = None,
+    change: str = "enabled",
 ) -> discord.ui.LayoutView:
-    """One page of a category's features, in the guild's language; after `activated`
-    was set up, the page that holds it, its title saying it was just turned on."""
+    """One page of a category's features, in the guild's language; after `changed`
+    was turned on or off (`change`), the page that holds it, saying so once under
+    its description, the feature's row marked as just turned on."""
     states, locale = await asyncio.gather(_states(guild_id), server_language(guild_id))
+    turned_on = changed if change == "enabled" else None
     members = [
-        (feature, "activated" if feature.key == activated else state)
+        (feature, "activated" if feature.key == turned_on else state)
         for feature, state in dict(_categories(states)).get(category, [])
     ]
     size = view_constants.SETUP_PAGE_SIZE
     pages = max(1, ceil(len(members) / size))
     keys = [feature.key for feature, _state in members]
-    if activated in keys:
-        page = keys.index(activated) // size
+    if changed in keys:
+        page = keys.index(changed) // size
     page = min(max(page, 0), pages - 1)
     shown = members[page * size : (page + 1) * size]
-    return category_view(category, shown, page, pages, locale)
+    told = (
+        (change, change_label(changed, locale))
+        if changed is not None and changed in keys
+        else None
+    )
+    return category_view(category, shown, page, pages, locale, told)
 
 
 def category_view(
@@ -447,41 +460,40 @@ def category_view(
     page: int,
     pages: int,
     locale: str,
+    told: Optional[Tuple[str, str]] = None,
 ) -> discord.ui.LayoutView:
-    """The page drawn: the category header, its features, the page turns and Voltar."""
+    """The page drawn: the category header, its features, the page turns and Voltar;
+    `told`, a change and the feature it turned on or off, said under the header."""
     name = ml(f"setup.ui.texts.categories.{category}", locale)
+    change, changed = told or ("none", "")
     copy = card_copy(
         "setup.ui.cards.category",
         locale,
         command_facts(
-            emoji=PARENT_GROUPS[category], name=name, page=page + 1, pages=pages
+            emoji=PARENT_GROUPS[category], name=name, change=change, feature=changed
         ),
     )
 
     card = card_frame()
-    note = copy.note if pages > 1 else ""
-    card_header(card, copy.title, copy.description, KeikoIcons.IMAGE_01, note)
-    card.add_item(discord.ui.Separator())
+    card_header(card, copy.title, copy.description, KeikoIcons.IMAGE_01)
     for feature, state in rows:
         button = _feature_button(feature, state, locale, category, page)
-        card_row(card, _row_text(feature, state, locale), button, separated=False)
-    _footer(card, copy.footer)
+        card_row(card, _row_text(feature, state, locale), button)
+    _footer(card, paged_footer(copy.footer, page + 1, pages, locale))
 
     buttons = []
     if pages > 1:
         buttons += [
             _navigation(
-                "setup.ui.buttons.previous.label",
+                "buttons.previous_page.label",
                 _category_opener(category, page - 1),
                 locale,
-                emoji="◀️",
                 disabled=page == 0,
             ),
             _navigation(
-                "setup.ui.buttons.next.label",
+                "buttons.next_page.label",
                 _category_opener(category, page + 1),
                 locale,
-                emoji="▶️",
                 disabled=page == pages - 1,
             ),
         ]

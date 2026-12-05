@@ -185,7 +185,7 @@ def test_a_streamelements_reply_keeps_its_own_variables_out_of_keiko_tokens():
         "Hi ${touser}, $(touser) ${random.1-1} $count ${context.prefix} $$", member
     )
 
-    embed = create_response_embed("mouse", reply, member, "gaules", "ks!", "en-us")
+    embed = create_response_embed("mouse", reply, "gaules", "ks!", "en-us")
 
     assert (
         reply
@@ -247,3 +247,45 @@ def test_an_admin_template_fills_its_placeholders_and_adds_the_required_one(
     value never read as a template, anything else in braces as typed, and the
     required placeholder added on its own line when not written in lowercase."""
     assert fill_placeholders(template, values, required=required) == shown
+
+
+@pytest.mark.parametrize(
+    "template,shown",
+    [
+        ("{user} em {server}, somos {member_count}", "<@1> em Club, somos 9"),
+        ("{usuario} em {servidor}, somos {total_membros}", "<@1> em Club, somos 9"),
+        ("{usuario} e {user} no {servidor}", "<@1> e <@1> no Club"),
+        (
+            "{cargo} {data} {link_da_live} {link_do_video}",
+            "@R 12/5 https://l https://v",
+        ),
+        ("{Usuario} {usuário} {streamer}", "{Usuario} {usuário} gaules"),
+    ],
+    ids=["english", "portuguese", "both-in-one", "every-alias", "only-exact"],
+)
+def test_an_admin_template_fills_each_variable_by_its_english_or_portuguese_name(
+    template, shown
+):
+    """Lucas (step 52 round 8): an admin writing in Portuguese reads `{cargo}`, not
+    `{role}`. Guaranteed: every variable a template fills answers to its English name
+    and to its Portuguese one, in any language, so a message saved with either keeps
+    working, and nothing else in braces is read."""
+    values = {
+        "user": "<@1>",
+        "server": "Club",
+        "member_count": "9",
+        "role": "@R",
+        "date": "12/5",
+        "stream_link": "https://l",
+        "video_link": "https://v",
+        "streamer": "gaules",
+    }
+
+    assert templated(template, values) == shown
+
+
+def test_the_required_variable_counts_as_written_under_either_name():
+    """A welcome that names the member as `{usuario}` gets no second mention."""
+    filled = fill_placeholders("Oi {usuario}!", {"user": "<@1>"}, required="user")
+
+    assert filled == "Oi <@1>!"

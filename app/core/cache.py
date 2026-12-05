@@ -136,6 +136,40 @@ def release_redis_key(key: str) -> None:
     redis_client.delete(key)
 
 
+def kept_links(digests: List[str]) -> List[Optional[str]]:
+    """The link each picture of `digests` was uploaded to, kept across restarts; None
+    for one Redis keeps none of, and for every one while Redis does not answer."""
+    if not digests or _is_failing("redis"):
+        return [None] * len(digests)
+
+    keys = [DBConfigs.CACHE_PICTURE_KEY.format(digest=digest) for digest in digests]
+    try:
+        links = redis_client.mget(keys)
+    except RedisError as error:
+        _fail("redis", error)
+        return [None] * len(digests)
+
+    _recover("redis")
+    return [link or None for link in links]
+
+
+def keep_links(links: List[Tuple[str, str, int]]) -> None:
+    """Keep each picture's link under its digest for the seconds it stays good to
+    draw, so the next process draws the same link; a Redis that does not answer
+    keeps none."""
+    if _is_failing("redis"):
+        return
+
+    try:
+        for digest, url, seconds in links:
+            if seconds > 0:
+                redis_client.setex(
+                    DBConfigs.CACHE_PICTURE_KEY.format(digest=digest), seconds, url
+                )
+    except RedisError as error:
+        _fail("redis", error)
+
+
 def held_entries() -> int:
     """How many entries this process keeps beside Redis: reads, memos, deletes."""
     with _lock:

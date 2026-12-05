@@ -15,8 +15,8 @@ command:
       en-us: Welcome Messages
       pt-br: Mensagens de Boas-Vindas
     description:
-      en-us: A warm welcome for new members
-      pt-br: Boas-vindas para novos membros
+      en-us: I greet every new member with a message
+      pt-br: Recebo cada novo membro com uma mensagem
 
   stats:
     title:
@@ -31,8 +31,24 @@ command:
         pt-br: ✅ Enviei $count mensagens de boas-vindas nos últimos $days dias!
 
 ui:
-  # open: texts the welcome service draws itself -> a text
-  texts:
-    banner_title:
-      en-us: Welcome
-      pt-br: Welcome
+  # open: error names -> an error block
+  errors:
+    preview_needs_image:
+      title:
+        en-us: Custom image required
+        pt-br: Imagem personalizada obrigatória
+      message:
+        en-us: Oops! To preview with this banner design, I need your custom image first. Send it with **Upload image** and try again! 🐶
+        pt-br: Ops! Para pré-visualizar com esse design de banner, preciso da sua imagem personalizada antes. Envie em **Enviar imagem** e tente de novo! 🐶
+
+  announcement:
+    defaults:
+      title:
+        en-us: A new member has joined! 🎉
+        pt-br: Um novo membro chegou! 🎉
+      description:
+        en-us: Welcome {user} to {server}!;Look who just arrived! {user};{user} just arrived!
+        pt-br: "{usuario} bem-vindo ao {servidor}!;Olha quem chegou! {usuario};{usuario} acabou de chegar!"
+      footer:
+        en-us: Have fun!
+        pt-br: Divirta-se!

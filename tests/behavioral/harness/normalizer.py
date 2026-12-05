@@ -6,12 +6,17 @@ Rules:
   ids explicitly provided by production code appear as "action";
 - session-coded ids (`k:<session>:<revision>:<action>`, the new engine's
   codec) are excluded the same way: they change on every render by design;
-- timestamps are dropped; URLs reduced to their basename.
+- an id a view makes its own (`<name>:<view id>`) appears as its `<name>`;
+- timestamps are dropped; URLs reduced to their basename;
+- the word joiner that keeps a heading's hyphenated word whole is dropped, as
+  invisible as an id.
 """
 import os
 from typing import Any, Dict, List, Optional
 
 import discord
+
+from app.constants import Style
 
 
 def _basename(url: Optional[str]) -> Optional[str]:
@@ -43,12 +48,24 @@ def is_session_coded(custom_id: Optional[str]) -> bool:
     return bool(custom_id) and custom_id.startswith(SESSION_ID_PREFIX)
 
 
+def named_custom_id(item: Any, custom_id: Optional[str]) -> Optional[str]:
+    """`custom_id` without the `:<view id>` the view of `item` ends it with to make
+    it its own, a part as random as a generated id."""
+    view = getattr(item, "view", None)
+    if custom_id is None or view is None:
+        return custom_id
+
+    return custom_id.removesuffix(f":{view.id}")
+
+
 def _provided_custom_id(item: Any) -> Optional[str]:
     if not getattr(item, "_provided_custom_id", False):
         return None
+
     if is_session_coded(item.custom_id):
         return None
-    return item.custom_id
+
+    return named_custom_id(item, item.custom_id)
 
 
 _SELECT_KINDS = (
@@ -101,9 +118,11 @@ def normalize_item(item: Any) -> Optional[Dict[str, Any]]:
                          discord.ui.MentionableSelect)):
         return _normalize_select(item)
     if isinstance(item, discord.ui.TextDisplay):
-        return {"type": "text", "content": item.content}
+        return {"type": "text", "content": item.content.replace(Style.WORD_JOINER, "")}
+
     if isinstance(item, discord.ui.MediaGallery):
-        return {"type": "media", "count": len(item.items)}
+        return {"type": "media", "media": [_basename(entry.media.url) for entry in item.items]}
+
     if isinstance(item, discord.ui.Separator):
         return None  # purely visual
     if isinstance(item, discord.ui.Thumbnail):
@@ -141,6 +160,8 @@ def normalize_modal(modal: discord.ui.Modal) -> Dict[str, Any]:
                 "max_length": inner.max_length,
                 "default": inner.default or "",
             })
+        elif isinstance(inner, discord.ui.TextDisplay):
+            fields.append({"type": "textdisplay", "content": inner.content})
         else:
             fields.append({"type": type(inner).__name__.lower()})
     return {"title": modal.title, "fields": fields}

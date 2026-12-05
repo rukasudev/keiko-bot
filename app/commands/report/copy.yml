@@ -148,8 +148,8 @@ ui:
   errors:
     not_author:
       title:
-        en-us: Not Your Report
-        pt-br: Esse Report Não É Seu
+        en-us: Not your report
+        pt-br: Esse report não é seu
       message:
         en-us: "I'm sorry, but only the person who sent this report can answer my team here. If you found a problem too, send me your own with the `${context.commands.report}` command!"
         pt-br: "Sinto muito, mas só quem enviou esse report pode responder a minha equipe por aqui. Se você também encontrou um problema, me mande o seu com o comando `${context.commands.report}`!"

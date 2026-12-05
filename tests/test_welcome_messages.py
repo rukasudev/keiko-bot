@@ -3,6 +3,7 @@ message, its placeholders filled once, under the banner of the chosen design; an
 nothing at all when the welcome is not set up or its channel is gone."""
 
 import logging
+import os
 from types import SimpleNamespace
 from urllib.parse import urlparse
 from unittest.mock import AsyncMock
@@ -49,6 +50,31 @@ class TestWelcomeMessagesSend:
         assert [file.filename for file in welcome.attachments] == [
             Commands.WELCOME_BANNER_FILENAME
         ]
+
+    async def test_a_welcome_that_keeps_the_default_posts_keiko_s_texts(
+        self, deps, guild
+    ):
+        """Step 52 round 3: Padrão do Keiko posts Keiko's title, one of Keiko's
+        messages and Keiko's footer, in the server's language (pt-br here),
+        whatever the document still keeps."""
+        await set_up_welcome(deps, guild, title="Velho", messages=["Velha {user}"])
+        deps.mongo_client.guild.cogs.update_one(
+            {"cog": "welcome_messages"},
+            {"$set": {"options.welcome_messages_mode": "default"}},
+        )
+        new_member = create_member(guild, id=999, name="NewUser")
+
+        await send_welcome_message(new_member)
+
+        [welcome] = sent(guild)
+        embed = welcome.embeds[0]
+        assert embed.title == "Um novo membro chegou! 🎉"
+        assert embed.description in {
+            f"<@!999> bem-vindo ao {guild.name}!",
+            "Olha quem chegou! <@!999>",
+            "<@!999> acabou de chegar!",
+        }
+        assert "Divirta-se!" in (embed.footer.text or "")
 
     async def test_nothing_is_sent_when_the_welcome_is_not_set_up(self, guild):
         await send_welcome_message(create_member(guild, id=999, name="NewUser"))
@@ -139,6 +165,34 @@ class TestGenerateDesignPreviews:
         assert "custom_blur" in previews
         assert "custom_only" in previews
         assert urlparse(previews["custom_only"]).hostname == "cdn.discordapp.com"
+
+    @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+    async def test_the_custom_image_example_speaks_the_setup_language(
+        self, mock_banner, guild, monkeypatch, locale
+    ):
+        """The example of the custom image design is the GIF in the admin's language,
+        the same picture with its words translated."""
+        from app.commands.welcome.service import generate_design_previews
+
+        upload = AsyncMock(return_value="https://cdn.discordapp.com/attachments/1/2/x.gif")
+        monkeypatch.setattr(images, "upload_asset", upload)
+        member = create_member(guild, id=999, name="TestUser")
+
+        await generate_design_previews(member, ["custom_only"], "Welcome", locale=locale)
+
+        [path] = upload.await_args.args
+        assert path.endswith(f"app/assets/welcome/custom_only_preview.{locale}.gif")
+        assert os.path.isfile(path)
+
+    def test_the_custom_image_example_is_kept_in_every_language(self):
+        """Keiko uploads the example once at startup in each language a setup speaks."""
+        pictures = welcome_messages.FEATURE.pictures()
+
+        assert sorted(os.path.basename(path) for path in pictures) == [
+            "custom_only_preview.en-us.gif",
+            "custom_only_preview.pt-br.gif",
+        ]
+        assert all(os.path.isfile(path) for path in pictures)
 
     async def test_handles_unknown_design_key(
         self, mock_banner, guild

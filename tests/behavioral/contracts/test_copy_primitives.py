@@ -1,7 +1,8 @@
 """Shared contract: the primitives that read a copy block.
 
 `response_embed`, `response_error_embed`, `error_message`, `card_copy`,
-`announcement_embed`, `figure_lines` and the panel helpers of `GenericCogFeature`
+`state_text`, `announcement_embed`, `figure_lines` and the panel helpers of
+`GenericCogFeature`
 each read one typed block of a copy file (`app/core/i18n.py`),
 the overrides its facts choose in place. The blocks here come from
 `tests/helpers/copy.py`; `RecordsBrowser(copy=)` keeps its own contract in
@@ -14,7 +15,7 @@ import pytest
 from app.constants import KeikoIcons, Style
 from app.core.facts import facts
 from app.core.feature_health import Figure, figure_lines
-from app.core.i18n import CopyError
+from app.core.i18n import CopyError, state_text
 from app.core.utils import fill, ml
 from app.forms.features.feature import GenericCogFeature, OpenContext
 from app.forms.form.copy import error_message
@@ -159,6 +160,17 @@ def test_a_fact_the_block_reads_and_the_code_does_not_pass_is_refused(sample):
         response_embed("sample.ui.responses.check", "en-us", facts=_facts(who="a"))
 
 
+def test_a_state_text_reads_the_words_its_facts_choose(sample):
+    let_through = state_text(
+        "sample.ui.texts.verdict", "en-us", _facts(blocked=False, count=3)
+    )
+    blocked = state_text("sample.ui.texts.verdict", "pt-br", _facts(blocked=True, count=3))
+
+    assert (let_through, blocked) == ("I let 3 samples through", "Bloqueei a amostra")
+    with pytest.raises(CopyError, match="reads global.facts.count"):
+        state_text("sample.ui.texts.verdict", "en-us", _facts(blocked=True))
+
+
 def test_a_fact_no_catalog_declares_is_refused_at_render(sample):
     with pytest.raises(CopyError, match="sample.facts.colour is no fact of sample"):
         response_embed(
@@ -279,7 +291,18 @@ def _context(locale: str = "en-us") -> OpenContext:
 
 
 def test_a_panel_button_reads_the_button_block_of_its_aside(sample):
-    (button,) = _Sample().extra_buttons(_context("pt-br"))
+    """Each operation of `panel_asides` is a row of the panel's Actions: its name and
+    what it does read from `command.panel.actions.<aside>`, its button's copy from
+    `ui.buttons.<aside>`; the panel's row gets none of them."""
+    feature = _Sample()
+    (operation,) = feature.panel_actions(_context("pt-br"))
+    button = operation.button
+
+    assert feature.extra_buttons(_context("pt-br")) == ()
+    assert (operation.title, operation.description) == (
+        "Sincronizar amostras",
+        "Sincronizo cada amostra.",
+    )
 
     assert (button.label, button.action, button.emoji) == (
         "Sincronizar",
@@ -345,6 +368,7 @@ def test_a_feature_whose_copy_writes_no_panel_keeps_an_empty_panel():
     assert feature.panel_info(_context()) == ""
     assert feature.panel_info_title(_context()) == ""
     assert feature.extra_buttons(_context()) == ()
+    assert feature.panel_actions(_context()) == ()
 
 
 def test_the_figures_of_a_statistics_embed_read_their_labels(sample):
@@ -413,10 +437,14 @@ def _panel_asides():
 @pytest.mark.parametrize("key,aside", list(_panel_asides()))
 def test_every_panel_aside_a_feature_declares_writes_its_button(key, aside):
     from app.core import i18n
+    from app.forms.features.feature import PanelAction
     from app.ui.buttons import ButtonCopy
 
     button = i18n.block(f"{key}.ui.buttons.{aside}", ButtonCopy)
 
     assert button.description is not None, (
         f"write {key}.ui.buttons.{aside}.description for Help"
+    )
+    assert i18n.block(f"{key}.command.panel.actions.{aside}", PanelAction), (
+        f"write {key}.command.panel.actions.{aside} for the panel's Actions"
     )

@@ -25,6 +25,7 @@ from app.core.dates import (
 )
 from app.core.facts import Facts, facts
 from app.core.feature_health import Figure, figure_lines
+from app.core.i18n import state_text
 from app.core.mentions import mention_of
 from app.core.servers import save_server_setting, server_setting, set_feature_enabled
 from app.core.threads import to_thread
@@ -49,9 +50,9 @@ from app.forms.features.feature import (
     OpenContext,
     Opened,
 )
-from app.forms.form.form_yaml import CardStep
+from app.forms.form.form_yaml import CardStep, Section
 from app.forms.form.manager import FoundItem, PanelExtras, PanelPage
-from app.forms.form.responses.styles import format_value
+from app.forms.form.responses.styles import quoted
 from app.forms.form.responses.summary import PanelRow, option_label
 from app.integrations.reminders import schedule as reminders_service
 from app.ui.embed import announcement_embed
@@ -141,6 +142,7 @@ async def save_birthday_config(
     default_message: MessageChoice | None = None,
     updated_by: str | None = None,
     mention_roles: Sequence[str] = (),
+    self_registration: bool = True,
 ) -> Mapping[str, Any]:
     """Save the birthday configuration over the saved one, returning it as saved;
     a mention it does not know pings nobody."""
@@ -149,6 +151,7 @@ async def save_birthday_config(
         "channel": str(channel_id),
         "mention": chosen.kind,
         "mention_roles": list(chosen.roles),
+        "self_registration": bool(self_registration),
     }
     if notification_time is not None:
         options["notification_time"] = str(notification_time)
@@ -163,9 +166,17 @@ async def save_birthday_config(
     return await birthday_config(guild_id) or {}
 
 
-async def accepts_birthdays(guild_id: str) -> bool:
-    """Whether a guild takes birthdays: it is configured and its feature is on."""
-    return is_feature_on(await birthday_config(guild_id))
+def members_register(config: Mapping[str, Any] | None) -> bool:
+    """Whether a member may add their own birthday: the admin did not turn self
+    sign-up off."""
+    return (config or {}).get("self_registration") is not False
+
+
+def self_registration(value: Any, saved: bool = True) -> bool:
+    """The self sign-up a card's answer chose (`yes` or `no`), `saved` when it chose
+    neither."""
+    chosen = _first(value)
+    return saved if chosen not in ("yes", "no") else chosen == "yes"
 
 
 def default_birthday(mm_dd: str) -> BirthdayDocument:
@@ -496,7 +507,7 @@ async def birthday_manager_cog_data(
     zone = (
         await _server_zone(guild_id) if apply_defaults else await _saved_zone(guild_id)
     )
-    return {
+    document = {
         "guild_id": str(guild_id),
         commands_constants.ENABLED_KEY: is_feature_on(config),
         "channel": {
@@ -524,26 +535,15 @@ async def birthday_manager_cog_data(
             "values": [to_summary_composition(item) for item in items],
         },
     }
+    opened = "yes" if members_register(config) else "no"
+    return {**document, "self_registration": opened}
 
 
 async def save_birthday_config_changes(
     guild_id: str, changes: Mapping[str, Any], updated_by: str | None = None
 ) -> None:
     """Apply the edited settings on top of the saved birthday configuration."""
-    config_keys = {
-        "channel",
-        "mention",
-        "mention_roles",
-        "timezone",
-        "notification_time",
-        "default_message_mode",
-        "default_message_title",
-        "default_message_content",
-    }
     edited = document_values(changes)
-    if not config_keys.intersection(edited):
-        return
-
     config = await birthday_config(guild_id) or {}
     mention = mention_of(
         _first(edited["mention"]) if "mention" in edited else config.get("mention"),
@@ -564,6 +564,9 @@ async def save_birthday_config_changes(
         _default_message_from_changes(edited, config),
         updated_by=updated_by,
         mention_roles=mention.roles,
+        self_registration=self_registration(
+            edited.get("self_registration"), members_register(config)
+        ),
     )
 
 
@@ -589,7 +592,7 @@ def _default_message_label(
 ) -> str:
     mode = (default_message or {}).get("mode")
     key = "custom" if mode == "custom" else "default"
-    return str(ml(f"texts.modes.{key}", locale=locale))
+    return str(ml(f"texts.badges.{key}", locale=locale))
 
 
 def _default_message_from_values(mode: Any, title: Any, content: Any) -> MessageChoice:
@@ -613,14 +616,11 @@ def _default_message_from_changes(
 
 
 async def reschedule_birthdays(
-    guild_id: str, timezone_value: str, notification_time: str | None
+    guild_id: str, timezone_value: str, notification_time: str
 ) -> None:
-    """Move every birthday reminder of a guild to `timezone_value` at
-    `notification_time`, once per reminder."""
-    if not timezone_value or not notification_time:
-        return
-
-    moved = set()
+    """Move the reminder of every date of a guild's birthdays, each date its own, to
+    `timezone_value` at `notification_time`; a date still waiting for its reminder
+    is left to the repair pass."""
     for mm_dd in sorted(
         {item["date"] for item in await find_birthdays_by_guild(guild_id)}
     ):
@@ -633,10 +633,6 @@ async def reschedule_birthdays(
         await data().keiko_schedules.set_schedule_due(
             schedule_id, next_birthday_due(mm_dd, timezone_value, notification_time)
         )
-        if reminder_id in moved:
-            continue
-
-        moved.add(reminder_id)
         await to_thread(
             reminders_service.update_reminder,
             reminder_id,
@@ -688,7 +684,7 @@ async def birthday_settings_rows(
         PanelRow(
             key="timezone",
             title=labels["timezone"],
-            value=await _server_zone(guild_id),
+            value=_option_label("timezone", await _server_zone(guild_id), locale),
         ),
         PanelRow(
             key="notification_time",
@@ -709,7 +705,7 @@ async def birthday_settings_rows(
             key="reminders_birthday",
             title=_mb("command.panel.rows.next", locale),
             value=upcoming_lines,
-            style="bullet",
+            style="quote",
         ),
     ]
 
@@ -728,10 +724,16 @@ def _setting_labels(locale: str) -> dict[str, str]:
 
 
 def _mention_label(kind: str, locale: str) -> str:
+    return _option_label("mention", kind, locale)
+
+
+def _option_label(key: str, value: str, locale: str) -> str:
+    """The label the settings card gives `value` among the options of its section
+    `key`, or the value itself when it is none of them."""
     section = next(
-        section for section in _settings_card().sections if section.key == "mention"
+        section for section in _settings_card().sections if section.key == key
     )
-    return option_label(section.choices(), kind, locale) or kind
+    return option_label(section.choices(), value, locale) or value
 
 
 async def birthday_month_pages(
@@ -742,10 +744,7 @@ async def birthday_month_pages(
     title = _mb("command.panel.pages.title", locale)
     by_month: dict[int, list[Mapping[str, Any]]] = {}
     for item in await find_birthdays_by_guild(guild_id):
-        try:
-            month, _day = parse_mm_dd(str(item.get("date")))
-        except (TypeError, ValueError):
-            continue
+        month, _day = parse_mm_dd(str(item.get("date")))
         by_month.setdefault(month, []).append(item)
 
     pages = []
@@ -758,31 +757,53 @@ async def birthday_month_pages(
             f"- <@{item['user_id']}>: {format_mm_dd_label(item['date'], locale)}"
             for item in sorted(by_month[month], key=lambda item: str(item["date"]))
         )
-        pages.append(
-            PanelPage(title, lines, _mb("command.panel.pages.description", locale))
-        )
+        pages.append(PanelPage(title, lines))
     return pages or [PanelPage(title, (), _mb("command.panel.pages.empty", locale))]
 
 
 async def birthday_found_members(guild_id: str, locale: str) -> dict[str, FoundItem]:
-    """Each listed member's birthday messages, for the screen a search opens."""
+    """Each listed member's birthday message and picture as the member's card draws
+    them, for the screen a search opens: the message's name, whose it is, its title
+    and its text, then the picture's name and whose it is."""
     config = await birthday_config(guild_id) or {}
+    name = _member_card_section("message").label.get(locale)
+    picture = _member_card_section("image").label.get(locale)
     found: dict[str, FoundItem] = {}
     for item in await find_birthdays_by_guild(guild_id):
         source, title, content = message_source(item, config, locale)
-        label = _mb(f"command.panel.authors.{source}", locale)
-        block = format_value([title, content], "code-block", locale)
-        found[str(item.get("user_id"))] = FoundItem((f"💬 **{label}**{block}",))
+        lines = (f"**{name}**", f"-# {_whose(source, locale)}")
+        quoted_lines = (quoted(f"**{title}**"), quoted(content))
+        mode = (item.get("image") or {}).get("mode")
+        image = f"**{picture}:** {ml(f'texts.badges.{_badge(mode)}', locale)}"
+        found[str(item.get("user_id"))] = FoundItem(
+            ("\n".join((*lines, *quoted_lines, image)),)
+        )
     return found
+
+
+def _badge(mode: Any) -> str:
+    return "custom" if mode == "custom" else "default"
+
+
+def _member_card_section(key: str) -> Section:
+    composition = FEATURE.definition.composition
+    card = composition.steps[0] if composition else None
+    if not isinstance(card, CardStep):
+        raise TypeError("a birthday is the card of the list reminders_birthday")
+    return next(section for section in card.sections if section.key == key)
+
+
+def _whose(source: str, locale: str) -> str:
+    """The badge of a message: the member's own, the server's default or Keiko's."""
+    return state_text(
+        "reminders_birthday.ui.texts.author", locale, command_facts(source=source)
+    )
 
 
 def render_birthday_message(
     text: str, member_mention: str, guild_name: str, mm_dd: str, locale: str
 ) -> str:
     """A celebration text with the member, the server and the date filled in."""
-    if not text:
-        return text
-
     return fill_placeholders(
         text,
         {
@@ -960,6 +981,7 @@ async def setup_birthdays(
     default_message: MessageChoice | None = None,
     updated_by: str | None = None,
     mention_roles: Sequence[str] = (),
+    self_registration: bool = True,
 ) -> Mapping[str, Any]:
     """Save the birthday configuration in the server's zone, a new zone chosen here
     becoming the server's for new reminders; a new hour moves every reminder to it."""
@@ -974,14 +996,16 @@ async def setup_birthdays(
         default_message,
         updated_by,
         mention_roles,
+        self_registration,
     )
 
     if zone != previous_zone:
         await save_server_setting(
             guild_id, commands_constants.SERVER_TIMEZONE_KEY, zone
         )
-    if previous_config.get("notification_time") != config.get("notification_time"):
-        await reschedule_birthdays(guild_id, zone, config.get("notification_time"))
+    hour = config.get("notification_time")
+    if hour and previous_config.get("notification_time") != hour:
+        await reschedule_birthdays(guild_id, zone, hour)
     return config
 
 
@@ -1003,6 +1027,7 @@ async def save_setup_form(
         _default_message_from_responses(responses),
         updated_by=updated_by,
         mention_roles=mention.roles,
+        self_registration=self_registration(values.get("self_registration")),
     )
 
     saved_items = []

@@ -13,20 +13,25 @@ from typing import Any
 
 from app.constants import Emojis, KeikoIcons
 from app.core.conditions import Scope
+from app.core.emoji import leading_emoji, without_leading_emoji
 from app.core.facts import filled
 from app.forms.form import events as ev
 from app.forms.form.actions.action import (
     Context,
+    back_button,
     caption,
+    feature_name,
     footer_of,
     group_screen_of,
     label,
 )
 from app.forms.form.actions.configuration_card import pictured_members as on_card
+from app.forms.form.actions.configuration_card import setting_heading, setting_select
 from app.forms.form.actions.resume import kept
 from app.forms.form.components import (
     Button,
     ChoiceOption,
+    OptionSelect,
     Panel,
     PanelGroup,
     PanelPart,
@@ -37,10 +42,10 @@ from app.forms.form.effects import (
     Ack,
     Announce,
     Commit,
-    Dismiss,
     Finalize,
     Notice,
     Render,
+    ReturnToOpener,
     ShowError,
     Warn,
 )
@@ -57,7 +62,6 @@ from app.forms.form.form import (
     on_edit_requested,
     on_expired,
     on_item_removed,
-    on_keep_editing,
     on_member_chosen,
     on_member_confirmed,
     on_removal_confirmed,
@@ -70,17 +74,29 @@ from app.forms.form.form import (
     settle,
     steps_for,
 )
-from app.forms.form.form_state import Answer, FormSession, Status, raw_value
+from app.forms.form.form_state import (
+    Answer,
+    Edit,
+    EditItem,
+    FormSession,
+    Mode,
+    Status,
+    raw_value,
+)
 from app.forms.form.form_yaml import (
     CardStep,
+    ContentStep,
     FormDefinition,
     IntroStep,
     ListStep,
+    Option,
     PanelGroupSpec,
+    option_value,
     options_for,
     overridden_text,
     produced_keys,
 )
+from app.forms.form.profiles import Accounts, Looked, pictured_groups
 from app.forms.form.responses.responses import (
     document_answers,
     document_values,
@@ -95,17 +111,18 @@ from app.forms.form.responses.summary import (
     item_lines,
     item_name,
     kept_items,
-    labelled,
+    led_by_its_list,
     list_adder,
     listed,
     panel_groups,
     panel_rows,
     placed,
+    row_line,
+    row_picture,
     row_value,
     step_title,
     titled_items,
     unwrap,
-    without_leading_emoji,
 )
 
 
@@ -126,14 +143,27 @@ class FoundItem:
 
 
 @dataclass(frozen=True)
+class Operation:
+    """One of the feature's own operations: its name and what it does, which the
+    panel's Actions draw beside the button that runs it."""
+
+    title: str
+    description: str
+    button: Button
+
+
+@dataclass(frozen=True)
 class PanelExtras:
-    """What a feature adds to its panel: rows, pages, found items, buttons, state."""
+    """What a feature adds to its panel: rows, pages, found items, its views of the
+    settings (`extra_buttons`, on the panel's row) and its operations (`actions`,
+    the panel's Actions), and its state."""
 
     rows: Sequence[PanelRow] | None = None
     info: str = ""
     info_title: str = ""
     info_action: Button | None = None
     extra_buttons: Sequence[Button] = ()
+    actions: Sequence[Operation] = ()
     enabled: bool = True
     pages: tuple[PanelPage, ...] = ()
     found: Mapping[str, FoundItem] = field(default_factory=dict)
@@ -158,11 +188,6 @@ class PageTurned(ev.Event):
 @dataclass(frozen=True)
 class SearchRequested(ev.Event):
     """The admin asked to find one item of the list by its member."""
-
-
-@dataclass(frozen=True)
-class FromSetup(ev.Event):
-    """The panel opened on the message of the setup that just saved the feature."""
 
 
 @dataclass(frozen=True)
@@ -198,8 +223,9 @@ class Manager(Engine):
         """The saved document the panel shows."""
         return self.context.document
 
-    def rerender(self) -> None:
-        """Draw the panel again, or the screen of its own the admin is on."""
+    def rerender(self, saved: str = "") -> None:
+        """Draw the panel again, or the screen of its own the admin is on; the panel
+        says once that `saved`, the setting it names, was changed."""
         cursor = self.session.cursor or ""
         place, _, arg = cursor.partition(":")
         if place == "group":
@@ -210,16 +236,42 @@ class Manager(Engine):
             return
         if place == "found" and arg.isdigit() and self.found_screen(int(arg)):
             return
-        self.effects.append(Render(self.panel_screen()))
+        self.effects.append(Render(self.panel_screen(saved)))
 
-    def panel_screen(self) -> Screen:
-        """The whole panel over the saved document, on the page the admin turned to."""
+    def panel_screen(self, saved: str = "") -> Screen:
+        """The whole panel over the saved document, on the page the admin turned to,
+        saying once that `saved` was changed, with a grey Back last when it was drawn
+        over the screen that opened it."""
         cursor = self.session.cursor or ""
         place, _, arg = cursor.partition(":")
         page = int(arg) if place == "page" and arg.isdigit() else 0
-        return panel_screen(
-            self.definition, self.document, self.locale, self.panel, page
+        intro = self.definition.steps[0]
+        own = intro.app_emoji if isinstance(intro, IntroStep) else ""
+        screen = panel_screen(
+            self.definition,
+            self.document,
+            self.locale,
+            self.panel,
+            page,
+            self.context.accounts,
+            self.context.app_emojis.get(own, ""),
+            saved,
         )
+        if not self.context.back_to_opener:
+            return screen
+
+        return replace(screen, buttons=(*screen.buttons, back_button(self.locale)))
+
+    def open_child(
+        self,
+        mode: Mode,
+        answers: Mapping[str, Answer],
+        cursor: str | None = None,
+    ) -> None:
+        """Open a child session under the panel, keeping the name of what it edits."""
+        super().open_child(mode, answers, cursor)
+        named = edited_name(self.definition, mode, self.locale)
+        self.session = self.session.with_editing(named)
 
     def found_screen(self, index: int) -> bool:
         """Draw the item a search found, False when it is no longer saved."""
@@ -332,9 +384,7 @@ class Manager(Engine):
         if refusal.warning:
             self.effects.append(Warn(refusal.error_key, refusal.args or {}))
         else:
-            self.effects.append(
-                ShowError(refusal.error_key, refusal.args or {}, plain=refusal.plain)
-            )
+            self.effects.append(ShowError(refusal.error_key, refusal.args or {}))
         self.rerender()
         return True
 
@@ -350,17 +400,22 @@ class Manager(Engine):
         composition = self.definition.composition
         assert composition is not None and composition.last_item_warning is not None
         item = titled_items(composition, [self.stored_items()[index]], self.locale)[0]
-        heading = item_heading(step_title(composition, self.locale), index)
+        heading = item_heading(composition, index, self.locale)
         block = "\n".join((heading, *item_lines(item, self.locale)))
 
-        feature = without_leading_emoji(self.definition.steps[0].title.get(self.locale))
+        feature = feature_name(self.definition, self.locale)
         warning = composition.last_item_warning.get(self.locale)
         return filled(warning, {"item": block, "feature": feature})
 
     def edit_finished(self, answers: Mapping[str, Answer]) -> None:
-        """Save the edited settings, unless they leave the form's own rule unmet."""
+        """Save the edited settings, unless they leave the form's own rule unmet,
+        keeping the names of the ones that changed."""
         if self.refused_by_rule({key: answer.raw for key, answer in answers.items()}):
             return
+
+        named = changed_names(self.definition, self.document, answers, self.locale)
+        if named:
+            self.session = self.session.with_editing(named)
         self.commit_and_return("edit", {"answers": answers})
 
     def item_finished(
@@ -397,19 +452,90 @@ class Manager(Engine):
         self.effects.append(Render(screen))
 
 
+def edited_name(definition: FormDefinition, mode: Mode, locale: str) -> str:
+    """The name the panel gives what `mode` edits, without its emoji: a card's part,
+    a step, or an item and its number; empty for anything else."""
+    composition = definition.composition
+    if isinstance(mode, EditItem) and composition is not None:
+        return f"{step_title(composition.steps[0], locale)} #{mode.index + 1}"
+    if not isinstance(mode, Edit) or not mode.keys:
+        return ""
+
+    step = definition.step(mode.keys[0])
+    part = (
+        next((one for one in step.sections if one.key == mode.part), None)
+        if isinstance(step, CardStep)
+        else None
+    )
+    named = part.label.get(locale) if part is not None else step_title(step, locale)
+    return without_leading_emoji(named or feature_name(definition, locale))
+
+
+def changed_names(
+    definition: FormDefinition,
+    document: Mapping[str, Any],
+    answers: Mapping[str, Answer],
+    locale: str,
+) -> str:
+    """The names the panel gives the settings `answers` changes in `document`,
+    without their emoji, in the order the form declares them, joined."""
+    before = document_values(document)
+    defaults = {
+        key: value
+        for step in definition.steps
+        if isinstance(step, CardStep)
+        for key, value in step.defaults.items()
+    }
+    names: list[str] = []
+    for key, named in _setting_names(definition, locale).items():
+        answer = answers.get(key)
+        kept = before.get(key, defaults.get(key))
+        changed = answer is not None and _compared(answer.raw) != _compared(kept)
+        if changed and named not in names:
+            names.append(named)
+    if len(names) < 2:
+        return "".join(names)
+
+    return f"{', '.join(names[:-1])}{text('texts.list_and', locale)}{names[-1]}"
+
+
+def _compared(value: Any) -> tuple[str, ...]:
+    if isinstance(value, (list, tuple, set, frozenset)):
+        return tuple(sorted(str(item) for item in value))
+    return () if value is None or value == "" else (str(value),)
+
+
+def _setting_names(definition: FormDefinition, locale: str) -> dict[str, str]:
+    names: dict[str, str] = {}
+    for step in definition.steps:
+        if isinstance(step, CardStep):
+            for field in step.fields:
+                if not field.hidden:
+                    named = step.label_of(field).get(locale)
+                    names.setdefault(field.key, without_leading_emoji(named))
+        elif isinstance(step, ContentStep) and not isinstance(step, ListStep):
+            names.setdefault(step.key, without_leading_emoji(step_title(step, locale)))
+    return names
+
+
 def panel_screen(
     definition: FormDefinition,
     document: Mapping[str, Any],
     locale: str,
     panel: PanelExtras,
     page: int = 0,
+    accounts: Accounts | None = None,
+    emoji: str = "",
+    saved: str = "",
 ) -> Screen:
-    """The whole manager panel."""
+    """The whole manager panel, each looked-up value with the picture `accounts`
+    found for it, titled with the application `emoji` once one was uploaded, saying
+    once that `saved`, the setting it names, was just changed."""
     first = definition.steps[0]
-    title = first.title.get(locale)
-
-    if not panel.enabled:
-        title += f" ({text('texts.paused_suffix', locale)})"
+    named = first.title.get(locale)
+    named = f"{emoji} {without_leading_emoji(named)}" if emoji else named
+    paused = f" ({text('texts.paused_suffix', locale)})" if not panel.enabled else ""
+    title = f"{named}{paused}"
     rows = (
         placed(panel.rows, definition, locale)
         if panel.rows is not None
@@ -417,11 +543,17 @@ def panel_screen(
     )
     shown = [row for row in rows if not row.group_footer]
     empty = _empty_lists(definition, document)
-    grouped = panel_groups(shown, title, locale, empty, managed=True)
+    groups = panel_groups(shown, named, locale, empty, managed=True)
+    looked = Looked({}, accounts or {}, locale)
+    groups = pictured_groups(groups, definition, document, looked)
+    grouped, beside = _beside(definition, rows, groups)
+    grouped = _titled_settings(grouped, panel, locale)
     pages = _pages(definition, document, panel.pages, page, locale)
-    footer = _footer(definition, rows, locale, empty)
+    footer = _footer(definition, document, rows, locale, empty, beside, bool(pages))
     reached = [
-        _reached_by(definition, button) for group in footer for button in group.actions
+        _reached_by(definition, button)
+        for group in (*footer, *grouped)
+        for button in (*group.actions, *((group.button,) if group.button else ()))
     ]
     sections_cover = every_setting_has_a_button(
         definition, document, (*grouped, *pages), locale, rows, reached
@@ -431,10 +563,14 @@ def panel_screen(
         if isinstance(first, IntroStep) and first.panel
         else first.description
     )
+    intro = described.get(locale) if described else ""
+    if saved:
+        told = filled(text("texts.panel_saved", locale), {"setting": saved})
+        intro = f"{intro}\n\n{told}" if intro else told
     shown_panel = Panel(
         title=title,
-        intro=described.get(locale),
-        groups=(*grouped, *pages, *footer),
+        intro=intro,
+        groups=(*grouped, *pages, *footer, *_operations(panel, locale)),
         info=panel.info,
         info_title=panel.info_title,
         info_action=panel.info_action,
@@ -442,15 +578,21 @@ def panel_screen(
         edit_label=label("edit", locale),
         remove_label=label("remove_item", locale),
     )
-    inline = _draws_its_list(definition, (*grouped, *pages))
+    inline = _draws_its_list(definition, (*grouped, *pages, *footer))
 
+    buttons = panel_buttons(definition, document, locale, panel, sections_cover, inline)
     return Screen(
         components=(shown_panel,),
-        buttons=panel_buttons(
-            definition, document, locale, panel, sections_cover, inline
-        ),
+        buttons=_without_its_emoji(buttons, leading_emoji(named)),
         flavour="components_v2",
         layout_footer=first.footer.get(locale) if first.footer else "",
+    )
+
+
+def _without_its_emoji(buttons: Sequence[Button], emoji: str) -> tuple[Button, ...]:
+    return tuple(
+        replace(button, emoji=None) if emoji and button.emoji == emoji else button
+        for button in buttons
     )
 
 
@@ -477,7 +619,42 @@ def _draws_its_list(definition: FormDefinition, groups: Sequence[PanelGroup]) ->
     if screened is not None and screened.collapsed:
         return True
     add = f"add:{composition.key}"
-    return any(part.action == add for group in groups for part in group.parts)
+    actions = [part.action for group in groups for part in group.parts]
+    actions += [button.action for group in groups for button in group.actions]
+    actions += [
+        button.action
+        for group in groups
+        for part in group.parts
+        for button in part.actions
+    ]
+    return add in actions
+
+
+def _beside(
+    definition: FormDefinition,
+    rows: Sequence[PanelRow],
+    groups: Sequence[PanelGroup],
+) -> tuple[tuple[PanelGroup, ...], frozenset[str]]:
+    drawn = list(groups)
+    moved: set[str] = set()
+    for key, spec in definition.groups.items():
+        target = spec.button.beside if spec.button else None
+        footer = next((row for row in rows if row.group == key), None)
+        if target is None or footer is None or not footer.group_footer:
+            continue
+        keys = {row.key for row in rows if row.group == target}
+        index = next(
+            (place for place, group in enumerate(drawn) if keys & set(group.keys)),
+            None,
+        )
+        if index is None:
+            continue
+        button = Button(
+            footer.group_footer, f"edit:group:{key}", emoji=footer.group_icon
+        )
+        drawn[index] = replace(drawn[index], button=button)
+        moved.add(key)
+    return tuple(drawn), frozenset(moved)
 
 
 def _pages(
@@ -498,14 +675,18 @@ def _pages(
 
     if len(pages) > 1:
         last = len(pages) - 1
+        previous, following = label("previous_page", locale), label("next_page", locale)
         actions = (
-            Button("", f"page:{max(index - 1, 0)}", emoji="◀️", disabled=index == 0),
-            Button(
-                "", f"page:{min(index + 1, last)}", emoji="▶️", disabled=index == last
-            ),
+            Button(previous, f"page:{max(index - 1, 0)}", disabled=index == 0),
+            Button(following, f"page:{min(index + 1, last)}", disabled=index == last),
         )
     if composition is None:
         return (PanelGroup(None, heading, (*head, *shown.lines), actions=actions),)
+
+    if composition.search is not None:
+        body = (*head, *shown.lines)
+        keys = (composition.key,)
+        return (PanelGroup(None, heading, body, actions=actions, keys=keys),)
 
     count = len(items_of(document, composition.key))
     add = list_adder(composition, count, f"add:{composition.key}", locale)
@@ -525,17 +706,17 @@ def _pages(
 
 def _footer(
     definition: FormDefinition,
+    document: Mapping[str, Any],
     rows: Sequence[PanelRow],
     locale: str,
     empty: frozenset[str],
+    beside: frozenset[str] = frozenset(),
+    paged: bool = False,
 ) -> tuple[PanelGroup, ...]:
     buttons: list[Button] = []
     composition = definition.composition
-    if (
-        composition is not None
-        and composition.search is not None
-        and composition.key not in empty
-    ):
+    searched = composition is not None and composition.search is not None
+    if composition is not None and searched and composition.key not in empty:
         buttons.append(
             Button(
                 label("search", locale),
@@ -544,8 +725,13 @@ def _footer(
                 description=caption("search", locale),
             )
         )
+    if composition is not None and searched and paged:
+        count = len(items_of(document, composition.key))
+        buttons.append(list_adder(composition, count, f"add:{composition.key}", locale))
     entries: dict[str, Button] = {}
     for row in rows:
+        if row.group in beside:
+            continue
         if row.group_footer and row.group and row.group not in entries:
             entries[row.group] = Button(
                 row.group_footer, f"edit:group:{row.group}", emoji=row.group_icon
@@ -556,6 +742,37 @@ def _footer(
     return (PanelGroup(None, "", (), actions=tuple(buttons)),)
 
 
+def _titled_settings(
+    groups: Sequence[PanelGroup], panel: PanelExtras, locale: str
+) -> tuple[PanelGroup, ...]:
+    if not panel.actions or not groups or groups[0].heading:
+        return tuple(groups)
+
+    heading = f"### {text('texts.panel_actions.settings', locale)}"
+    first = groups[0]
+    titled = replace(first, heading=heading, lines=(heading, *first.lines))
+    return (titled, *groups[1:])
+
+
+def _operations(panel: PanelExtras, locale: str) -> tuple[PanelGroup, ...]:
+    if not panel.actions:
+        return ()
+
+    heading = f"### {text('texts.panel_actions.title', locale)}"
+    parts = tuple(
+        PanelPart(
+            operation.button.action,
+            (f"**{operation.title}**", f"-# {operation.description}"),
+            operation.button.label,
+            operation.button.action,
+            operation.button.emoji or "",
+            description=operation.button.description,
+        )
+        for operation in panel.actions
+    )
+    return (PanelGroup(None, heading, (heading,), parts),)
+
+
 def panel_buttons(
     definition: FormDefinition,
     document: Mapping[str, Any],
@@ -564,8 +781,9 @@ def panel_buttons(
     sections_cover: bool,
     inline: bool = False,
 ) -> tuple[Button, ...]:
-    """Every manager button in the order the panel shows them."""
-    buttons: list[Button] = []
+    """Every manager button in the order the panel shows them, the views of the
+    settings the feature adds first."""
+    buttons: list[Button] = list(panel.extra_buttons)
 
     if not sections_cover:
         buttons.append(_button("edit", "edit", "📝", locale))
@@ -573,24 +791,23 @@ def panel_buttons(
         buttons.append(_button("pause", "lifecycle:pause", "⏸️", locale))
     else:
         buttons.append(_button("unpause", "lifecycle:unpause", "▶️", locale))
-    buttons.append(_button("disable", "lifecycle:disable", "🚫", locale))
+    buttons.append(_button("disable", "lifecycle:disable", "⏹️", locale))
     composition = definition.composition
 
     if composition is not None and not inline:
         count = len(items_of(document, composition.key))
         if count < composition.items.max:
-            buttons.append(_button("add", "add", "➕", locale))
+            buttons.append(_button("add", "add", Emojis.ADD_EMOJI, locale))
         if count > kept_items(composition) and composition.search is None:
             buttons.append(_button("remove", "remove", "🗑️", locale))
     buttons.append(_button("history", "aside:history", "📜", locale))
-    buttons.extend(panel.extra_buttons)
     buttons.append(_button("stats", "aside:stats", "📊", locale))
     buttons.append(_button("help", "aside:help", "🙋", locale))
 
     return tuple(buttons)
 
 
-def _button(key: str, action: str, emoji: str, locale: str) -> Button:
+def _button(key: str, action: str, emoji: str | None, locale: str) -> Button:
     return Button(
         label(key, locale), action, "secondary", emoji, description=caption(key, locale)
     )
@@ -603,7 +820,9 @@ def group_screen(
     key: str,
     panel: PanelExtras | None = None,
 ) -> Screen:
-    """One heading's settings on a screen of their own, with their own buttons."""
+    """One heading's settings on a screen of their own, with their own buttons; a
+    collapsed heading's settings first, each picked among its options on its select,
+    then its list."""
     built = panel.rows if panel is not None else None
     rows = [
         replace(row, group_screen=False)
@@ -616,10 +835,19 @@ def group_screen(
     ]
     title = next((row.group_title for row in rows if row.group_title), key)
     icon = next((row.group_icon for row in rows if row.group_icon), "")
+    rows = led_by_its_list(rows, title)
+    collapsed = any(row.group_collapsed for row in rows)
+    if collapsed:
+        rows = sorted(rows, key=lambda row: row.composition is not None)
     values = {name: unwrap(value) for name, value in document.items()}
     blocks: list[PanelGroup] = []
     shared: dict[str, int] = {}
     for row in rows:
+        select = _setting_select(definition, row, locale) if collapsed else None
+        if select is not None:
+            line = setting_heading(row.title)
+            blocks.append(PanelGroup(None, "", (line,), select=select, joined=True))
+            continue
         owner = _opened_with(definition, row)
         if owner is None:
             blocks += _group_blocks(definition, row, locale, title)
@@ -628,12 +856,12 @@ def group_screen(
             block = blocks[shared[owner]]
             part = block.parts[0]
             line = _group_line(row, locale)
-            blocks[shared[owner]] = replace(
-                block, parts=(replace(part, lines=(*part.lines, line)),)
-            )
+            media = part.media or row_picture(row)
+            grown = replace(part, lines=(*part.lines, line), media=media)
+            blocks[shared[owner]] = replace(block, parts=(grown,))
             continue
         shared[owner] = len(blocks)
-        part = PanelPart(owner, (_group_line(row, locale),))
+        part = PanelPart(owner, (_group_line(row, locale),), media=row_picture(row))
         blocks.append(PanelGroup(None, "", (), (part,)))
     return group_screen_of(
         f"{icon} {title}".strip(),
@@ -644,13 +872,27 @@ def group_screen(
     )
 
 
+def _setting_select(
+    definition: FormDefinition, row: PanelRow, locale: str
+) -> OptionSelect | None:
+    return next(
+        (
+            setting_select(step, section, unwrap(row.value), locale)
+            for step in definition.steps
+            if isinstance(step, CardStep)
+            for section in step.sections
+            if section.keys.value == row.key and section.picks_one_option()
+        ),
+        None,
+    )
+
+
 def _opened_with(definition: FormDefinition, row: PanelRow) -> str | None:
     if row.style == "composition" or _toggled(definition, row.key):
         return None
-    if row.target and "/" not in row.target:
-        return row.target
     if row.target:
-        return None
+        return None if row.edit_label else row.target
+
     return next(
         (step.key for step in definition.steps if row.key in produced_keys(step)), None
     )
@@ -666,9 +908,7 @@ def _toggled(definition: FormDefinition, key: str) -> bool:
 
 
 def _group_line(row: PanelRow, locale: str) -> str:
-    value, is_block = row_value(row, locale)
-    icon = row.icon or Emojis.FRISBEE_EMOJI
-    return f"{icon} {labelled(row.title, value, chr(10) if is_block else ' ')}"
+    return row_line(row, *row_value(row, locale))
 
 
 def _group_intro(
@@ -687,7 +927,8 @@ def _group_blocks(
 ) -> list[PanelGroup]:
     if row.style == "composition" and row.composition is not None:
         return group_list(row, locale, title, row.group_collapsed)
-    icon = row.icon or Emojis.FRISBEE_EMOJI
+
+    icon = "" if row.group_plain else row.icon or Emojis.FRISBEE_EMOJI
     options = options_for(definition.steps, row.key)
     if options and _toggled(definition, row.key):
         chosen = [str(found) for found in listed(unwrap(row.value))]
@@ -699,13 +940,14 @@ def _group_blocks(
             )
             for option in options
         )
-        heading = f"{icon} **{row.title}:**"
+        heading = f"{icon} **{row.title}:**".strip()
         return [
             PanelGroup(None, "", (heading,), choices=choices, choice_target=row.key)
         ]
-    value, is_block = row_value(row, locale)
-    line = f"{icon} {labelled(row.title, value, chr(10) if is_block else ' ')}"
-    part = PanelPart(row.target or row.key, (line,), row.edit_label)
+
+    line = row_line(row, *row_value(row, locale))
+    target = row.target or row.key
+    part = PanelPart(target, (line,), row.edit_label, media=row_picture(row))
     return [PanelGroup(None, "", (), (part,))]
 
 
@@ -743,7 +985,7 @@ def found_screen(
             Button(label("remove", locale), f"remove_this:{target}", "danger", "🗑️"),
         ),
         keys=(target,),
-        media=picture,
+        thumbnail=picture,
     )
     first = definition.steps[0]
     shown = Panel(title=title, intro="", groups=(block,))
@@ -761,17 +1003,33 @@ def _on_started(manager: Manager) -> None:
     manager.emit("feature.manager_opened", enabled=manager.panel.enabled)
 
 
-def _on_from_setup(manager: Manager) -> None:
-    manager.session = manager.session.at(None).with_change_saved()
-    manager.effects.append(Render(manager.panel_screen()))
-
-
 def _on_drafted(manager: Manager) -> None:
     event = manager.event
     assert isinstance(event, ev.Drafted)
+    options = {key: options_for(manager.definition.steps, key) for key in event.changes}
+    if manager.in_group_screen() and options and all(options.values()):
+        _save_picked(manager, options, event.changes)
+        return
+
     answers = {key: Answer(value) for key, value in event.changes.items()}
     manager.session = manager.session.with_answers(answers)
     manager.effects.append(Ack())
+
+
+def _save_picked(
+    manager: Manager,
+    options: Mapping[str, tuple[Option, ...] | None],
+    changes: Mapping[str, Any],
+) -> None:
+    chosen = {
+        key: option_value(options[key] or (), listed(picked)[0] if picked else None)
+        for key, picked in changes.items()
+    }
+    if manager.refused_by_rule(chosen):
+        return
+
+    answers = {key: Answer(value) for key, value in chosen.items()}
+    manager.save("edit", {"answers": answers})
 
 
 def _on_picker_closed(manager: Manager) -> None:
@@ -785,15 +1043,14 @@ def _on_picker_closed(manager: Manager) -> None:
     manager.rerender()
 
 
-def _on_child_finished(manager: Manager) -> None:
-    event = manager.event
-    assert isinstance(event, ev.ChildFinished)
-    if not event.discarded:
-        on_child_finished(manager)
+def _on_back(manager: Manager) -> None:
+    if not manager.context.back_to_opener:
+        manager.redraw()
         return
-    manager.session = manager.session.with_status(Status.ACTIVE)
-    manager.effects.append(Dismiss())
-    manager.rerender()
+
+    ended = Status.COMPLETED if manager.session.changes_saved else Status.CANCELLED
+    manager.session = manager.session.with_status(ended)
+    manager.effects.append(ReturnToOpener())
 
 
 def _on_item_removal_requested(manager: Manager) -> None:
@@ -844,7 +1101,9 @@ def _on_lifecycle(manager: Manager) -> None:
         manager.redraw()
         return
     state = "active" if manager.panel.enabled else "paused"
-    screen = delete_screen(manager.locale, manager.context.command, state)
+    footer = footer_of(manager.definition.steps[0], manager.locale)
+    named = feature_name(manager.definition, manager.locale)
+    screen = delete_screen(manager.locale, named, state, footer)
     manager.session = manager.session.with_status(Status.AWAITING, awaiting="disable")
     manager.effects.append(Render(screen))
 
@@ -862,11 +1121,12 @@ def _on_commit_succeeded(manager: Manager) -> None:
     event = manager.event
     assert isinstance(event, ev.CommitSucceeded)
     if manager.session.awaiting in ("quiet", "panel"):
+        edited = manager.session.editing if event.kind in ("edit", "edit_item") else ""
         manager.session = manager.session.with_status(Status.ACTIVE)
         manager.session = manager.session.with_change_saved()
         if (manager.session.cursor or "").startswith("found:"):
             manager.session = manager.session.at(None)
-        manager.rerender()
+        manager.rerender(edited)
         if event.kind in ("pause", "unpause"):
             manager.effects.append(Announce(FINAL_KIND[event.kind]))
         return
@@ -895,11 +1155,10 @@ def _on_commit_failed(manager: Manager) -> None:
 
 HANDLERS: dict[type[ev.Event], Callable[[Manager], None]] = {
     ev.Started: _on_started,
-    FromSetup: _on_from_setup,
     ev.Answered: on_member_confirmed,
     ev.Drafted: _on_drafted,
     ev.PickerClosed: _on_picker_closed,
-    ev.KeepEditing: on_keep_editing,
+    ev.Back: _on_back,
     ev.EditRequested: on_edit_requested,
     ev.AddRequested: on_add_requested,
     ev.RemoveRequested: on_remove_requested,
@@ -910,7 +1169,7 @@ HANDLERS: dict[type[ev.Event], Callable[[Manager], None]] = {
     ev.RemovalConfirmed: on_removal_confirmed,
     ev.MemberChosen: on_member_chosen,
     ev.ItemRemoved: on_item_removed,
-    ev.ChildFinished: _on_child_finished,
+    ev.ChildFinished: on_child_finished,
     ev.ScreenRequested: on_screen_requested,
     PageTurned: _on_page_turned,
     SearchRequested: _on_search_requested,

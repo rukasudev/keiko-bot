@@ -9,7 +9,9 @@ built: decode, lock, prefetch, decide, run.
 from __future__ import annotations
 
 import asyncio
+import os
 import time
+from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
@@ -19,13 +21,15 @@ import discord
 
 from app import logger
 from app.constants import Commands as commands_constants
-from app.constants import DiscordLimits
+from app.constants import DBConfigs, DiscordLimits
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
-from app.core import analytics, i18n, members, metrics
+from app.core import analytics, app_emojis, i18n, images, members, metrics
 from app.core.commands import GLOBAL
+from app.core.emoji import ServerEmoji
 from app.core.facts import facts, owner_of
 from app.core.servers import interaction_language, server_settings
+from app.core.threads import to_thread
 from app.core.trace import trace_scope
 from app.core.utils import (
     get_command_by_key,
@@ -34,20 +38,30 @@ from app.core.utils import (
     speak,
 )
 from app.forms.discord import observability
-from app.forms.discord.interactions import REOPEN, ComponentId, decode, to_event
+from app.forms.discord.interactions import OPENERS, ComponentId, decode, to_event
 from app.forms.discord.transitions import (
     Answering,
+    Back,
     EffectFailed,
     Ending,
     Executor,
     Surface,
     closed_payload,
+    draw_over,
+    draws_only,
     expire_surface,
     hold,
     message_surface,
     release,
+    tell_done,
 )
-from app.forms.discord.views import Dispatcher, Ids, walk
+from app.forms.discord.views import (
+    Dispatcher,
+    Ids,
+    PendingUpload,
+    setup_pictures,
+    walk,
+)
 from app.forms.features import feature_for, feature_keys
 from app.forms.features.feature import (
     AsideAction,
@@ -55,6 +69,7 @@ from app.forms.features.feature import (
     DuplicateItem,
     FeatureModule,
     FollowUp,
+    JobDone,
     ListChanged,
     OpenContext,
     Opened,
@@ -66,12 +81,11 @@ from app.forms.form.components import Card, Gallery
 from app.forms.form.copy import text
 from app.forms.form.effects import (
     OpenChild,
-    OpenPanel,
     Render,
     ResumeChild,
     ResumeParent,
 )
-from app.forms.form.form import Decision, decide, shown_answers
+from app.forms.form.form import Decision, decide, setup_step, shown_answers
 from app.forms.form.form_state import (
     FormSession,
     InMemorySessionStore,
@@ -83,7 +97,7 @@ from app.forms.form.form_state import (
     new_session,
 )
 from app.forms.form.form_yaml import registry
-from app.forms.form.lookups import Lookup, lookup_for
+from app.forms.form.lookups import Lookup, lookup_for, pictured_lookups
 from app.ui.embed import (
     Response,
     response_card,
@@ -109,11 +123,11 @@ class Session:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     cooldowns: dict[str, float] = field(default_factory=dict)
     previews: asyncio.Task[Mapping[str, str]] | None = None
-    drawn_from: str = ""
-    journey_waits: bool = False
+    draw_previews: asyncio.Event = field(default_factory=asyncio.Event)
+    drawn_from: tuple[str, ...] | None = None
     settings: Mapping[str, Any] = field(default_factory=dict)
     ending: Ending | None = None
-    back: Ending | None = None
+    back: Back | None = None
 
     async def ready_previews(
         self, wait: bool, budget: float = view_constants.PREVIEW_WAIT_SECONDS
@@ -129,6 +143,8 @@ class Session:
         if not self.previews.done() and not wait:
             return {}
 
+        self.draw_previews.set()
+
         try:
             return dict(await asyncio.wait_for(asyncio.shield(self.previews), budget))
         except (Exception, asyncio.TimeoutError):
@@ -142,6 +158,21 @@ class Session:
         """Stop what still runs for this session."""
         if self.previews is not None and not self.previews.done():
             self.previews.cancel()
+
+
+Asked = tuple[FollowUp, AsideAction]
+
+
+@dataclass
+class Asking:
+    """The questions a setup's save left, asked one at a time over the setup's own
+    message before it ends there, and the ones answered yes so far."""
+
+    session: FormSession
+    saved: ev.Event
+    pending: list[Asked]
+    said_yes: list[Asked] = field(default_factory=list)
+    clicked: discord.Interaction | None = None
 
 
 def _draws_a_gallery(decision: Decision) -> bool:
@@ -189,14 +220,106 @@ class MemberPictures(Mapping[str, str]):
         return sum(1 for _ in self)
 
 
+def server_emojis(guild: Any) -> tuple[ServerEmoji, ...]:
+    """The server's own emojis, each with whether Keiko can use it there."""
+    return tuple(
+        ServerEmoji(
+            str(emoji.id), emoji.name, bool(emoji.animated), bool(emoji.is_usable())
+        )
+        for emoji in getattr(guild, "emojis", None) or ()
+    )
+
+
+def server_names(guild: Any) -> dict[str, str]:
+    """The name of each of the server's roles and text channels, by id."""
+    held = [
+        *(getattr(guild, "roles", None) or ()),
+        *(getattr(guild, "text_channels", None) or ()),
+    ]
+    return {str(item.id): str(item.name) for item in held}
+
+
 async def pictures_for(guild: Any, member_ids: Sequence[str]) -> MemberPictures:
     """The pictures of `member_ids`, from the API for a member no cache holds."""
-    found: dict[str, str] = {}
-    for member_id in member_ids:
-        member = await members.find(guild, member_id)
-        if member is not None:
-            found[member_id] = str(member.display_avatar.url)
-    return MemberPictures(guild, found)
+    found = await asyncio.gather(
+        *(members.find(guild, member_id) for member_id in member_ids)
+    )
+    pictures = {
+        member_id: str(member.display_avatar.url)
+        for member_id, member in zip(member_ids, found)
+        if member is not None
+    }
+    return MemberPictures(guild, pictures)
+
+
+Place = tuple[str, str]
+"""Where an account was looked up: the server and the form."""
+
+
+class KeptAccounts:
+    """What a feature's lookup found for an account, by server and form, service and
+    value, kept a while and `DBConfigs.ACCOUNT_LOOKUP_SIZE` at most, the least
+    recently read going first."""
+
+    def __init__(self) -> None:
+        self._kept: OrderedDict[
+            tuple[Place, str, str], tuple[float, Mapping[str, Any]]
+        ] = OrderedDict()
+        self._by_place: dict[Place, dict[tuple[Place, str, str], None]] = {}
+
+    def __len__(self) -> int:
+        """How many answers are kept."""
+        return len(self._kept)
+
+    def get(self, place: Place, service: str, value: str) -> Mapping[str, Any] | None:
+        """The answer kept for the value, None once it expired or was never kept."""
+        key = (place, service, value.lower())
+        held = self._kept.get(key)
+        if held is None or held[0] <= time.monotonic():
+            return None
+
+        self._kept.move_to_end(key)
+        return held[1]
+
+    def of(self, place: Place) -> dict[str, dict[str, Mapping[str, Any]]]:
+        """Every answer still kept for the server's form, by value then service."""
+        now = time.monotonic()
+        found: dict[str, dict[str, Mapping[str, Any]]] = {}
+        for key in self._by_place.get(place, {}):
+            until, answer = self._kept[key]
+            if until > now:
+                found.setdefault(key[2], {})[key[1]] = answer
+        return found
+
+    def keep(
+        self, place: Place, service: str, value: str, answer: Mapping[str, Any]
+    ) -> None:
+        """Keep the answer for `DBConfigs.ACCOUNT_LOOKUP_SECONDS`, dropping the least
+        recently read past the size."""
+        key = (place, service, value.lower())
+        self._kept[key] = (time.monotonic() + DBConfigs.ACCOUNT_LOOKUP_SECONDS, answer)
+        self._kept.move_to_end(key)
+        self._by_place.setdefault(place, {})[key] = None
+        while len(self._kept) > DBConfigs.ACCOUNT_LOOKUP_SIZE:
+            self._forget(next(iter(self._kept)))
+
+    def drop_expired(self, now: float | None = None) -> None:
+        """Forget every answer kept past its time."""
+        moment = time.monotonic() if now is None else now
+        for key in [key for key, (until, _) in self._kept.items() if until <= moment]:
+            self._forget(key)
+
+    def clear(self) -> None:
+        """Forget every answer."""
+        self._kept.clear()
+        self._by_place.clear()
+
+    def _forget(self, key: tuple[Place, str, str]) -> None:
+        del self._kept[key]
+        place = self._by_place[key[0]]
+        del place[key]
+        if not place:
+            del self._by_place[key[0]]
 
 
 class Runtime:
@@ -207,6 +330,7 @@ class Runtime:
         self.sessions: dict[str, Session] = {}
         self.answering: dict[int, Answering] = {}
         self.claimed: dict[int, float] = {}
+        self.accounts = KeptAccounts()
         self.dispatcher = Dispatcher(self.handle)
 
     def reset(self) -> None:
@@ -216,6 +340,7 @@ class Runtime:
         self.store = InMemorySessionStore()
         self.sessions.clear()
         self.claimed.clear()
+        self.accounts.clear()
 
     async def open_feature(
         self,
@@ -223,20 +348,21 @@ class Runtime:
         key: str,
         source: str | None = None,
         ending: Ending | None = None,
-        back: Ending | None = None,
+        back: Back | None = None,
     ) -> None:
         """Open `key` as its setup or its manager."""
         locale = await interaction_language(interaction)
         guild = interaction.guild
         member = interaction.user
         guild_id = str(getattr(guild, "id", interaction.guild_id))
-        answering = self._clocked(interaction)
         opening = Opening(key, source, ending, back)
 
-        try:
-            await self._open(interaction, opening, locale, guild, member, guild_id)
-        finally:
-            self._unclocked(answering)
+        with metrics.counting_discord_requests():
+            answering = self._clocked(interaction)
+            try:
+                await self._open(interaction, opening, locale, guild, member, guild_id)
+            finally:
+                self._unclocked(answering)
 
         metrics.record_interaction(*answering.outcome())
 
@@ -252,8 +378,11 @@ class Runtime:
         key = opening.key
         feature = feature_for(key)
         settings = await server_settings(guild_id)
+        prefix = str(settings[commands_constants.SERVER_PREFIX_KEY])
         opened = await feature.open(
-            OpenContext(guild_id, str(interaction.user.id), locale, guild, member)
+            OpenContext(
+                guild_id, str(interaction.user.id), locale, guild, member, prefix
+            )
         )
 
         if opened.refusal:
@@ -262,9 +391,8 @@ class Runtime:
             return
         definition = registry.get(key)
         mode = Manage() if opened.document is not None else Setup()
-        ending = opening.ending if isinstance(mode, Setup) else None
-        back = opening.back if isinstance(mode, Setup) else None
-        launched = ending is not None or back is not None
+        back = opening.back
+        launched = (opening.ending or back) is not None
         origin = Origin(guild_id, str(interaction.user.id), locale)
         session = new_session(
             (definition.key, definition.version),
@@ -286,13 +414,15 @@ class Runtime:
                 interaction.client, key, interaction.locale
             ),
             settings=settings,
-            ending=ending,
+            ending=opening.ending,
             back=back,
         )
         state = self.sessions[session.id]
 
         if opened.pending_previews is not None:
-            state.previews = asyncio.ensure_future(opened.pending_previews)
+            state.previews = asyncio.ensure_future(
+                _drawn_once(state.draw_previews, opened.pending_previews)
+            )
         observability.open_journey(
             session, state.command_name, state.source, state.is_admin
         )
@@ -300,6 +430,8 @@ class Runtime:
             await self._apply(interaction, session, ev.Started(str(interaction.id)))
         except EffectFailed as failed:
             raise failed.error from None
+        finally:
+            state.draw_previews.set()
 
     async def handle(
         self, interaction: discord.Interaction, custom_id: str, payload: Any
@@ -308,8 +440,10 @@ class Runtime:
         component = decode(custom_id)
         if component is None:
             return
-        if component.action == REOPEN:
-            await self.reopen(interaction, component.arg or "")
+
+        if component.action in OPENERS:
+            source = OPENERS[component.action]
+            await self.reopen(interaction, component.arg or "", source)
             return
         if self._claim(interaction):
             await self._handle_claimed(interaction, component, payload)
@@ -318,7 +452,7 @@ class Runtime:
         """A control or modal reached by its custom id alone: the expired message on
         it when its form is over, nothing while a live view still answers it."""
         component = decode(custom_id)
-        if component is None or component.action == REOPEN:
+        if component is None or component.action in OPENERS:
             return
         session = self.store.get(component.session_id)
         if self._over(session) and self._claim(interaction):
@@ -350,22 +484,28 @@ class Runtime:
             return
         state = self.sessions[session.id]
         speak(interaction, session.origin.locale)
-        answering = self._clocked(interaction)
-        try:
-            await self._handle_locked(interaction, component, session, payload, state)
-        except EffectFailed as failed:
-            metrics.record_interaction("failed", failed.error)
-            return
-        except Exception as error:
-            metrics.record_interaction("failed", error)
-            raise
-        finally:
-            self._unclocked(answering)
+        with metrics.counting_discord_requests():
+            answering = self._clocked(interaction)
+            try:
+                await self._handle_locked(
+                    interaction, component, session, payload, state
+                )
+            except EffectFailed as failed:
+                metrics.record_interaction("failed", failed.error)
+                return
+            except Exception as error:
+                metrics.record_interaction("failed", error)
+                raise
+            finally:
+                self._unclocked(answering)
 
         metrics.record_interaction(*answering.outcome())
 
-    async def reopen(self, interaction: discord.Interaction, key: str) -> None:
-        """Open `key` again from the button of its expired message, for an admin."""
+    async def reopen(
+        self, interaction: discord.Interaction, key: str, source: str = "expired_button"
+    ) -> None:
+        """Open `key` from the button of its expired message or of its activation,
+        for an admin, counted under `source`."""
         if key not in feature_keys():
             locale = await interaction_language(interaction)
             notice = text("texts.notices.closed", locale)
@@ -376,7 +516,8 @@ class Runtime:
             embed = response_embed("commands.responses.admin_only", locale)
             await interaction.response.send_message(embed=embed, ephemeral=True)
             return
-        await run_feature_command(interaction, key, "expired_button")
+
+        await run_feature_command(interaction, key, source)
 
     def _clocked(self, interaction: discord.Interaction) -> Answering:
         answering = Answering(interaction)
@@ -408,9 +549,14 @@ class Runtime:
                 return
             awaiting = current.awaiting or ""
             section = awaiting if awaiting.startswith("section:") else None
-            event = to_event(interaction, component, payload, current.cursor, section)
             try:
-                await self._apply(interaction, current, event)
+                if isinstance(payload, PendingUpload):
+                    await self._hold(interaction, state)
+                    payload = await payload.resolved()
+                event = to_event(
+                    interaction, component, payload, current.cursor, section
+                )
+                await self._apply(interaction, current, event, clicked=True)
             finally:
                 await release(state.surface, self._answering(interaction))
 
@@ -445,6 +591,7 @@ class Runtime:
         session: FormSession,
         lookup: Lookup | None = None,
         event: ev.Event | None = None,
+        looked: Awaitable[Mapping[str, Mapping[str, Any]]] | None = None,
     ) -> Context:
         state = self.sessions[session.id]
         opened = state.opened
@@ -453,28 +600,22 @@ class Runtime:
         settings = state.settings
         prefix = str(settings[commands_constants.SERVER_PREFIX_KEY])
 
+        opening = self._looking(session)
         if lookup is not None:
-            external = await state.feature.prefetch(
-                lookup,
-                OpenContext(
-                    session.origin.guild_id,
-                    session.origin.user_id,
-                    session.origin.locale,
-                    state.guild,
-                    state.member,
-                    prefix=prefix,
-                ),
-            )
+            external = await (looked or self._looked_up(session, lookup))
         parent_values: Mapping[str, Any] = {}
         parent = self.store.get(session.parent_id) if session.parent_id else None
+        opened_on = None
 
         if parent is not None:
             from app.forms.form.responses.responses import document_values
 
-            shown = shown_answers(
-                registry.get(*parent.definition), parent, Context(document=document)
-            )
+            parent_definition = registry.get(*parent.definition)
+            shown = shown_answers(parent_definition, parent, Context(document=document))
             parent_values = {**document_values(document), **_flat(shown)}
+            opened_on = setup_step(
+                parent_definition, parent, Context(document=document)
+            )
         items = _items(session, parent, document)
         context = Context(
             now=_now(),
@@ -491,16 +632,89 @@ class Runtime:
             values=opened.values,
             previews=await state.ready_previews(False),
             member_pictures=MemberPictures(state.guild),
+            app_emojis=app_emojis.every(),
+            server_emojis=server_emojis(state.guild),
+            names=server_names(state.guild),
             back_to_opener=state.back is not None,
+            opened_on=opened_on,
         )
         definition = registry.get(*session.definition)
         pictured = manager.pictured_members(definition, session, context, event)
+        answers = [session.values(), *((parent.values(),) if parent else ())]
+        wanted = pictured_lookups(definition, answers, document)
+        member_pictures, accounts = await asyncio.gather(
+            pictures_for(state.guild, pictured),
+            self._accounts(state, _place(session), wanted, opening),
+        )
         return replace(
-            context, member_pictures=await pictures_for(state.guild, pictured)
+            context,
+            member_pictures=member_pictures,
+            accounts=accounts,
+            previews=await state.ready_previews(False),
         )
 
+    def _looking(self, session: FormSession) -> OpenContext:
+        state = self.sessions[session.id]
+        return OpenContext(
+            session.origin.guild_id,
+            session.origin.user_id,
+            session.origin.locale,
+            state.guild,
+            state.member,
+            prefix=str(state.settings[commands_constants.SERVER_PREFIX_KEY]),
+        )
+
+    async def _looked_up(
+        self, session: FormSession, lookup: Lookup
+    ) -> Mapping[str, Mapping[str, Any]]:
+        state = self.sessions[session.id]
+        found = await state.feature.prefetch(lookup, self._looking(session))
+        self._kept(_place(session), lookup.value, found)
+        return found
+
+    async def _accounts(
+        self,
+        state: Session,
+        place: Place,
+        lookups: Sequence[Lookup],
+        opening: OpenContext,
+    ) -> dict[str, Mapping[str, Mapping[str, Any]]]:
+        found = self.accounts.of(place)
+
+        async def held_for(lookup: Lookup) -> dict[str, Mapping[str, Any]]:
+            held = {
+                service: answer
+                for service in lookup.services
+                if (answer := self.accounts.get(place, service, lookup.value))
+                is not None
+            }
+            missing = tuple(name for name in lookup.services if name not in held)
+            if missing:
+                fetched = await state.feature.prefetch(
+                    Lookup(missing, lookup.value), opening
+                )
+                held.update(self._kept(place, lookup.value, fetched))
+            return held
+
+        answers = await asyncio.gather(*(held_for(lookup) for lookup in lookups))
+        for lookup, held in zip(lookups, answers):
+            found.setdefault(lookup.value.lower(), {}).update(held)
+        return {value: dict(services) for value, services in found.items()}
+
+    def _kept(
+        self, place: Place, value: str, fetched: Mapping[str, Mapping[str, Any]]
+    ) -> Mapping[str, Mapping[str, Any]]:
+        for service, answer in fetched.items():
+            if not answer.get("unavailable"):
+                self.accounts.keep(place, service, value, answer)
+        return fetched
+
     async def _apply(
-        self, interaction: discord.Interaction, session: FormSession, event: ev.Event
+        self,
+        interaction: discord.Interaction,
+        session: FormSession,
+        event: ev.Event,
+        clicked: bool = False,
     ) -> None:
         state = self.sessions[session.id]
         definition = registry.get(*session.definition)
@@ -516,9 +730,15 @@ class Runtime:
             is_admin=state.is_admin,
         ):
             lookup = lookup_for(definition, session, event)
+            looked = None
             if lookup is not None:
-                await self._hold(interaction, state)
-            context = await self._context(session, lookup, event)
+                looked = asyncio.ensure_future(self._looked_up(session, lookup))
+                try:
+                    await self._hold(interaction, state)
+                except BaseException:
+                    looked.cancel()
+                    raise
+            context = await self._context(session, lookup, event, looked)
             decision = self._decide(definition, session, event, context)
             if state.previews_pending() and _draws_previews(decision, definition):
                 await self._hold(interaction, state)
@@ -543,7 +763,12 @@ class Runtime:
             observability.emit(
                 decision, decision.session, state.source, state.friction, state.is_admin
             )
-            await self._run(interaction, decision)
+            try:
+                await self._run(interaction, decision)
+            except EffectFailed:
+                if clicked and _never_shown(interaction, decision):
+                    self.store.restore(session, decision.session)
+                raise
 
     async def _redrawn(
         self,
@@ -554,17 +779,22 @@ class Runtime:
         context: Context,
         decision: Decision,
     ) -> Decision:
-        """Draw the designs again when the picture they are drawn over changed."""
+        """Draw the designs again when an answer they are drawn from changed since the
+        session opened on them."""
         state = self.sessions[session.id]
-        key = definition.background()
-        if not key or not _draws_previews(decision, definition):
+        keys = definition.drawn_from()
+        if not keys:
             return decision
+
         values = _flat(shown_answers(definition, decision.session, context))
-        background = str(values.get(key) or "")
-        if not background or background == state.drawn_from:
+        drawn = tuple(str(values.get(key) or "") for key in keys)
+        if state.drawn_from is None:
+            state.drawn_from = drawn
+        if drawn == state.drawn_from or not _draws_previews(decision, definition):
             return decision
+
         await self._hold(interaction, state)
-        state.drawn_from = background
+        state.drawn_from = drawn
         state.previews = asyncio.ensure_future(
             state.feature.previews_for(values, self._open_context(session))
         )
@@ -599,6 +829,7 @@ class Runtime:
             session.origin.locale,
             state.guild,
             state.member,
+            prefix=str(state.settings[commands_constants.SERVER_PREFIX_KEY]),
         )
 
     async def _run(self, interaction: discord.Interaction, decision: Decision) -> None:
@@ -649,12 +880,7 @@ class Runtime:
     async def _continue(
         self, interaction: discord.Interaction, session: FormSession, effect: Any
     ) -> None:
-        """Open a child on the same message, hand a child's result to its parent, or
-        send the panel a setup saved."""
         state = self.sessions[session.id]
-        if isinstance(effect, OpenPanel):
-            await self._open_panel(interaction, session)
-            return
         if isinstance(effect, OpenChild):
             child = effect.session
             self.store.create(child)
@@ -670,6 +896,8 @@ class Runtime:
                 friction=state.friction,
                 lock=state.lock,
                 previews=state.previews,
+                draw_previews=state.draw_previews,
+                drawn_from=state.drawn_from,
                 settings=state.settings,
             )
             state.surface.replace_next = (
@@ -702,7 +930,6 @@ class Runtime:
             effect.answers,
             effect.index,
             effect.cancelled,
-            effect.discarded,
         )
         await self._apply(interaction, parent, event)
 
@@ -716,11 +943,6 @@ class Runtime:
         """Run the feature's commit and feed its outcome back to the engine."""
         state = self.sessions[session.id]
         outcome_id = f"commit:{session.id}:{session.revision}"
-        if state.journey_waits:
-            state.journey_waits = False
-            observability.open_journey(
-                session, state.command_name, state.source, state.is_admin
-            )
         message = interaction.message
         when = (
             (message.edited_at or message.created_at) if message is not None else _now()
@@ -753,31 +975,113 @@ class Runtime:
         observability.saved_change(session, kind)
         if isinstance(session.mode, Manage):
             await self._reopen(session)
-        await self._apply(
-            interaction,
-            session,
-            ev.CommitSucceeded(outcome_id, None, kind, result.written),
-        )
-        if result.asks is not None:
-            await self._ask_after(interaction, session, result.asks)
+        saved = ev.CommitSucceeded(outcome_id, None, kind, result.written)
+        asked = _confirmed_asides(state.feature, result.asks)
+        if asked and kind == "setup":
+            await self._ask_next(interaction, Asking(session, saved, asked))
+            return
+
+        await self._apply(interaction, session, saved)
+        await self._ask_after(interaction, session, asked)
 
     async def _ask_after(
-        self, interaction: discord.Interaction, session: FormSession, asks: FollowUp
+        self,
+        interaction: discord.Interaction,
+        session: FormSession,
+        asked: Sequence[Asked],
     ) -> None:
-        """Ask the question a save left, below what the save drew."""
-        action = self.sessions[session.id].feature.asides().get(asks.aside)
-        if action is None or not action.confirm:
+        for follow_up, action in asked:
+            await self._ask_before(
+                interaction,
+                session,
+                follow_up.aside,
+                action,
+                follow_up.question or action.confirm or "",
+                follow_up.target,
+                values=follow_up.values,
+                see_all=follow_up.see_all,
+            )
+
+    async def _ask_next(self, interaction: discord.Interaction, asking: Asking) -> None:
+        asking.clicked = interaction
+        if not asking.pending:
+            await self._settle(interaction, asking)
             return
-        await self._ask_before(
-            interaction,
-            session,
-            asks.aside,
-            action,
-            action.confirm,
-            asks.target,
-            values=asks.values,
-            see_all=asks.see_all,
+
+        follow_up, action = asking.pending.pop(0)
+        locale = asking.session.origin.locale
+
+        async def yes(answer: discord.Interaction) -> None:
+            asking.said_yes.append((follow_up, action))
+            await self._ask_next(answer, asking)
+
+        async def later(answer: discord.Interaction) -> None:
+            await self._ask_next(answer, asking)
+
+        async def unanswered() -> None:
+            asking.pending.clear()
+            if asking.clicked is not None:
+                await self._ask_next(asking.clicked, asking)
+
+        view = question_card(
+            follow_up.question or action.confirm or "",
+            locale,
+            follow_up.values,
+            _see_all_button(follow_up.see_all, locale),
+            yes,
+            later,
+            unanswered,
         )
+        state = self.sessions[asking.session.id]
+        await draw_over(state.surface, self._answering(interaction), view)
+
+    async def _settle(self, interaction: discord.Interaction, asking: Asking) -> None:
+        session = asking.session
+        state = self.sessions[session.id]
+        locale = session.origin.locale
+        shown = [
+            await self._shown(session, locale, follow_up.target)
+            for follow_up, _action in asking.said_yes
+        ]
+        answering = self._clocked(interaction)
+
+        try:
+            async with state.lock:
+                current = self.store.get(session.id) or session
+                await self._apply(interaction, current, asking.saved)
+        except EffectFailed as failed:
+            metrics.record_interaction("failed", failed.error)
+            return
+        finally:
+            self._unclocked(answering)
+        for (follow_up, action), responses in zip(asking.said_yes, shown):
+            if action.job is None:
+                await action.handler(interaction, responses)
+                continue
+            done = await self._done(
+                session, follow_up.aside, action, interaction, responses
+            )
+            await tell_done(state.surface, interaction, done)
+
+    async def _done(
+        self,
+        session: FormSession,
+        name: str,
+        action: AsideAction,
+        interaction: discord.Interaction,
+        responses: Sequence[Mapping[str, Any]],
+    ) -> JobDone:
+        assert action.job is not None
+        try:
+            return await action.job(interaction, responses)
+        except Exception as error:
+            logger.error(
+                f"form {session.key} job {name} failed: {error!r}",
+                log_type=logconstants.COMMAND_ERROR_TYPE,
+                context=observability.error_context(session),
+                exc_info=True,
+            )
+            return JobDone(failure=text("texts.job_failed", session.origin.locale))
 
     async def _reopen(self, session: FormSession) -> None:
         """Read the feature again, so the next screen shows what is saved now."""
@@ -804,34 +1108,6 @@ class Runtime:
             reopened.pending_previews.close()
 
         return replace(reopened, previews=state.opened.previews, pending_previews=None)
-
-    async def _open_panel(
-        self, interaction: discord.Interaction, session: FormSession
-    ) -> None:
-        """Send the panel of what the setup saved as a new message, a new session."""
-        state = self.sessions[session.id]
-        opened = await self._read_again(session)
-
-        if opened is None or opened.document is None or opened.refusal:
-            return
-        panel = new_session(
-            session.definition,
-            Manage(),
-            session.origin,
-            ttl_seconds=view_constants.LONG_TIMEOUT_SECONDS,
-        )
-        self.store.create(panel)
-        self.sessions[panel.id] = replace(
-            state,
-            opened=opened,
-            surface=Surface(),
-            friction=observability.Friction(),
-            lock=asyncio.Lock(),
-            cooldowns={},
-            journey_waits=True,
-        )
-        state.previews = None
-        await self._apply(interaction, panel, manager.FromSetup(f"panel:{panel.id}"))
 
     async def _aside(
         self,
@@ -901,11 +1177,6 @@ class Runtime:
         values: Mapping[str, str | bool] | None = None,
         see_all: Callable[[Any], Awaitable[None]] | None = None,
     ) -> None:
-        """Run a side action only once the admin confirms what it will do, its text
-        reading `values` when given, else what the action counts, with a See all
-        before Cancel when `see_all` opens what the text cuts short, on a card when
-        its copy asks for one."""
-        from app.ui.buttons import GenericButton
         from app.ui.confirm_action import ConfirmActionCard, ConfirmActionView
 
         state = self.sessions[session.id]
@@ -918,32 +1189,23 @@ class Runtime:
                 return
             if action.cooldown:
                 _cool(state, name)
-            await view.close(answer)
+            if isinstance(view, ConfirmActionView):
+                await view.close(answer)
             await action.handler(answer, await self._shown(session, locale, target))
+            if not answer.response.is_done():
+                await view.close(answer)
 
         if values is None and action.confirm_values:
             values = await action.confirm_values(
                 state.opened.document or {}, locale, state.guild
             )
-        filled = facts(owner_of(question), **(values or {}))
-        more = (
-            (
-                GenericButton(
-                    text("buttons.see_all.label", locale),
-                    see_all,
-                    discord.ButtonStyle.grey,
-                    emoji="🔎",
-                ),
-            )
-            if see_all is not None
-            else ()
-        )
+        more = _see_all_button(see_all, locale)
         shown: dict[str, Any]
         if i18n.block(question, Response).card:
-            card = response_card(question, locale, image=True, facts=filled)
-            view = ConfirmActionCard(card, confirmed, locale, more=more)
+            view = question_card(question, locale, values or {}, more, confirmed)
             shown = {"view": view}
         else:
+            filled = facts(owner_of(question), **(values or {}))
             embed = response_embed(question, locale, image=True, facts=filled)
             view = ConfirmActionView(confirmed, locale, more=more)
             shown = {"embed": embed, "view": view}
@@ -984,7 +1246,7 @@ class Runtime:
         self, interaction: discord.Interaction, session: FormSession
     ) -> None:
         from app.core.cogs import find_changes
-        from app.core.manager import parse_history_data
+        from app.core.manager import change_label, parse_history_data
         from app.ui.records import RecordsBrowser
 
         locale = session.origin.locale
@@ -995,10 +1257,12 @@ class Runtime:
             ),
             to_fields=parse_history_data,
             copy="commands.records.history",
-            facts=facts(GLOBAL, command_name=name),
+            facts=facts(
+                GLOBAL, command_name=name, feature=change_label(session.key, locale)
+            ),
             locale=locale,
         )
-        await browser.send(interaction)
+        await browser.send_card(interaction)
 
     async def expire_stale(
         self, now: datetime | None = None
@@ -1062,11 +1326,16 @@ class Runtime:
     async def sweep(self, now: datetime | None = None) -> None:
         """Expire what nobody finished and forget what already ended."""
         moment = now or _now()
+        self.accounts.drop_expired()
         await self.expire_stale(moment)
         for session_id in self.store.forget_closed(moment):
             state = self.sessions.pop(session_id, None)
             if state is not None:
                 state.forget()
+
+
+def _place(session: FormSession) -> Place:
+    return (session.origin.guild_id, session.key)
 
 
 def _failure_reason(error: Exception, session: FormSession, kind: str) -> str:
@@ -1095,6 +1364,59 @@ def _cool(state: Session, name: str) -> None:
 
 def _cooldown_embed(locale: str) -> discord.Embed:
     return response_embed("commands.responses.cooldown", locale)
+
+
+def _confirmed_asides(feature: FeatureModule, asks: Sequence[FollowUp]) -> list[Asked]:
+    asides = feature.asides()
+    return [
+        (asked, asides[asked.aside])
+        for asked in asks
+        if asked.aside in asides and asides[asked.aside].confirm
+    ]
+
+
+def _see_all_button(
+    see_all: Callable[[Any], Awaitable[None]] | None, locale: str
+) -> tuple[discord.ui.Item[Any], ...]:
+    from app.ui.buttons import GenericButton
+
+    if see_all is None:
+        return ()
+
+    label = text("buttons.see_all.label", locale)
+    return (GenericButton(label, see_all, discord.ButtonStyle.grey, emoji="🔎"),)
+
+
+def question_card(
+    question: str,
+    locale: str,
+    values: Mapping[str, str | bool],
+    more: Sequence[discord.ui.Item[Any]],
+    on_confirm: Callable[[discord.Interaction], Awaitable[None]],
+    on_cancel: Callable[[discord.Interaction], Awaitable[None]] | None = None,
+    on_timeout: Callable[[], Awaitable[None]] | None = None,
+) -> Any:
+    """The card of the Response block `question`, its text reading `values`, with its
+    yes, the `more` items and its later in one row below it."""
+    from app.ui.confirm_action import ConfirmActionCard
+
+    asking = i18n.block(question, Response)
+    filled = facts(owner_of(question), **values)
+    card = response_card(question, locale, image=True, facts=filled)
+    answers = (
+        (asking.answers.now.get(locale), asking.answers.later.get(locale))
+        if asking.answers is not None
+        else None
+    )
+    return ConfirmActionCard(
+        card,
+        on_confirm,
+        locale,
+        more=more,
+        answers=answers,
+        on_cancel=on_cancel,
+        on_timeout=on_timeout,
+    )
 
 
 def _items(
@@ -1126,7 +1448,7 @@ class Opening:
     key: str
     source: str | None = None
     ending: Ending | None = None
-    back: Ending | None = None
+    back: Back | None = None
 
 
 def _surface(interaction: discord.Interaction) -> Surface:
@@ -1156,6 +1478,22 @@ async def _answer_with(answering: Answering, embed: discord.Embed) -> None:
     await interaction.followup.send(embed=embed, ephemeral=True)
 
 
+async def _drawn_once(
+    allowed: asyncio.Event, drawing: Awaitable[Mapping[str, str]]
+) -> Mapping[str, str]:
+    try:
+        await allowed.wait()
+    except asyncio.CancelledError:
+        if asyncio.iscoroutine(drawing):
+            drawing.close()
+        raise
+    return await drawing
+
+
+def _never_shown(interaction: discord.Interaction, decision: Decision) -> bool:
+    return not interaction.response.is_done() and draws_only(decision.effects)
+
+
 def _flat(answers: Mapping[str, Any]) -> dict[str, Any]:
     """Every answer as a value, a card's draft expanded into its own keys."""
     values: dict[str, Any] = {}
@@ -1179,10 +1517,21 @@ async def open_feature(
     key: str,
     source: str | None = None,
     ending: Ending | None = None,
-    back: Ending | None = None,
+    back: Back | None = None,
 ) -> None:
     """Open the feature `key` for the interaction, on the process runtime."""
     await RUNTIME.open_feature(interaction, key, source, ending, back)
+
+
+async def keep_setup_pictures() -> int:
+    """Upload once every picture a setup screen draws and every file a feature's
+    screens draw by link, so no screen has to send one; how many it uploaded."""
+    files = sorted(
+        {path for key in feature_keys() for path in feature_for(key).pictures()}
+    )
+    owned = [images.Asset(path, os.path.basename(path), path) for path in files]
+    painted = await to_thread(setup_pictures)
+    return await images.shelve_all([*painted, *owned])
 
 
 async def run_feature_command(
@@ -1190,7 +1539,7 @@ async def run_feature_command(
     command_key: str,
     source: str,
     ending: Ending | None = None,
-    back: Ending | None = None,
+    back: Back | None = None,
 ) -> None:
     """Open a feature from a button under its own trace, recording its source."""
     analytics.mark_source(interaction, source)

@@ -3,34 +3,43 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from typing import Any
 
-from app.constants import KeikoIcons, Style, ViewConstants
+from app.constants import KeikoIcons, ViewConstants
 from app.core.conditions import Scope, count_of
+from app.core.emoji import ServerEmoji, leading_emoji, without_leading_emoji
+from app.core.facts import filled
 from app.core.tokens import Token, resolved
 from app.forms.form.components import (
     Button,
-    Component,
     DesignCard,
-    Field,
+    Frame,
     Gallery,
     Panel,
     PanelGroup,
     Screen,
+    SetupPlace,
 )
 from app.forms.form.copy import optional_text, text
-from app.forms.form.form_state import EditItem, FormSession
+from app.forms.form.form_state import AddItem, Edit, EditItem, FormSession
 from app.forms.form.form_yaml import (
+    CardStep,
     ContentStep,
     Design,
     FormDefinition,
+    IntroStep,
     Step,
     overridden_text,
 )
 from app.forms.form.responses.styles import token_text
-from app.forms.form.responses.summary import ResponseView, responses, step_title
+from app.forms.form.responses.summary import (
+    ResponseView,
+    item_heading,
+    responses,
+    step_title,
+)
 
 NO_FORM = FormDefinition(key="", steps=())
 
@@ -57,15 +66,17 @@ class Context:
     values: Mapping[str, str] = field(default_factory=dict)
     previews: Mapping[str, str] = field(default_factory=dict)
     member_pictures: Mapping[str, str] = field(default_factory=dict)
+    accounts: Mapping[str, Mapping[str, Mapping[str, Any]]] = field(
+        default_factory=dict
+    )
+    app_emojis: Mapping[str, str] = field(default_factory=dict)
+    server_emojis: tuple[ServerEmoji, ...] = ()
+    names: Mapping[str, str] = field(default_factory=dict)
     can_go_back: bool = False
     back_to_opener: bool = False
     done_saves: bool = False
     item_index: int | None = None
-
-
-THUMBNAILS: dict[str, str] = {
-    "review": KeikoIcons.IMAGE_03,
-}
+    opened_on: tuple[int, int] | None = None
 
 
 def label(key: str, locale: str) -> str:
@@ -78,14 +89,18 @@ def caption(key: str, locale: str) -> str:
     return optional_text(f"buttons.{key}.description", locale)
 
 
+def block_labels(described: bool, locale: str) -> tuple[str, str]:
+    """The Choose and the Chosen of options drawn as blocks, when every option
+    explains itself, or none for a grid of buttons named by their options."""
+    if not described:
+        return "", ""
+
+    return label("choose", locale), label("chosen", locale)
+
+
 def confirm_button(locale: str) -> Button:
     """The green Confirm."""
     return Button(label("confirm", locale), "confirm", "success")
-
-
-def cancel_button(locale: str) -> Button:
-    """The red Cancel, always last."""
-    return Button(label("cancel", locale), "cancel", "danger")
 
 
 def back_button(locale: str) -> Button:
@@ -93,13 +108,66 @@ def back_button(locale: str) -> Button:
     return Button(label("back", locale), "back", "secondary")
 
 
-def step_buttons(locale: str, context: Context, *extra: Button) -> tuple[Button, ...]:
-    """The step's own buttons, then Back when possible, then Cancel."""
-    buttons: list[Button] = list(extra)
-    if context.can_go_back:
+def configure_button(locale: str) -> Button:
+    """The blue Configure that leaves a setup's intro for its first step."""
+    return Button(label("configure", locale), "confirm", "primary")
+
+
+def next_button(locale: str) -> Button:
+    """The blue Next that answers a step and shows the one after it."""
+    return Button(label("done", locale), "done", "primary")
+
+
+def preview_button(locale: str) -> Button:
+    """The grey Preview of what the settings will post."""
+    return Button(
+        label("preview", locale),
+        "aside:preview",
+        "secondary",
+        "👁️",
+        description=caption("preview", locale),
+    )
+
+
+def feature_name(definition: FormDefinition, locale: str) -> str:
+    """The feature's name, its intro's title without the emoji, in `locale`."""
+    intro = next(
+        (step for step in definition.steps if isinstance(step, IntroStep)), None
+    )
+    return without_leading_emoji(intro.title.get(locale)) if intro else ""
+
+
+def setup_buttons(
+    place: SetupPlace, locale: str, *, back: bool, preview: bool = False
+) -> tuple[Button, ...]:
+    """The buttons under a setup's intro or its last screen, never a Cancel:
+    Configure on the intro, Preview when declared then Confirm on the last screen,
+    each followed by Back when `back` says it has somewhere to go."""
+    if place == "intro":
+        buttons = [configure_button(locale)]
+    else:
+        buttons = [preview_button(locale)] if preview else []
+        buttons.append(confirm_button(locale))
+    if back:
         buttons.append(back_button(locale))
-    buttons.append(cancel_button(locale))
     return tuple(buttons)
+
+
+def card_buttons(
+    context: Context, previewed: bool = False, back: bool = False
+) -> tuple[Button, ...]:
+    """The buttons under a step's card, never a Cancel: its Preview first when the
+    card declares one, then a blue Next, or a green Confirm when the step saves, then
+    Back when it has somewhere to go (`back`, or a step, the intro or the screen it
+    was opened from)."""
+    locale = context.locale
+    if context.done_saves:
+        moving = Button(label("confirm", locale), "done", "success")
+    else:
+        moving = next_button(locale)
+    own = (preview_button(locale), moving) if previewed else (moving,)
+    behind = (back_button(locale),) if back or context.can_go_back else ()
+    return (*own, *behind)
 
 
 def views(session: FormSession, context: Context) -> tuple[ResponseView, ...]:
@@ -155,6 +223,9 @@ def description_of(step: Step, session: FormSession, context: Context) -> str:
     described = overridden_text(
         step.description, overrides, "description", context.scope
     )
+    if described is None:
+        return ""
+
     return apply_tokens(described.get(context.locale), session, context).rstrip()
 
 
@@ -167,6 +238,106 @@ def title_of(step: Step, locale: str, scope: Scope | None = None) -> str:
 def footer_of(step: Step, locale: str) -> str:
     """The step footer, empty when the step has none."""
     return step.footer.get(locale) if step.footer else ""
+
+
+def heading(title: str, emoji: str | None) -> str:
+    """A setup screen's subtitle: its text, then its emoji."""
+    return f"{title} {emoji}" if emoji else title
+
+
+def heading_of(step: Step, locale: str, scope: Scope | None = None) -> str:
+    """The step's subtitle on its setup screen, its emoji after its title."""
+    return heading(step_title(step, locale, scope), step.emoji)
+
+
+def setup_frame(
+    definition: FormDefinition,
+    session: FormSession,
+    context: Context,
+    counter: tuple[int, int] | None = None,
+) -> Frame | None:
+    """The frame of every setup screen of `definition`, read from its intro: the
+    command's emoji and name, its description and its picture, and `counter`."""
+    intro = next(
+        (step for step in definition.steps if isinstance(step, IntroStep)), None
+    )
+    if intro is None:
+        return None
+
+    locale = context.locale
+    named = intro.title.get(locale)
+    own = context.app_emojis.get(intro.app_emoji)
+    emoji = own or intro.emoji or leading_emoji(named)
+    feature = {"feature": feature_name(definition, locale)}
+    title = filled(text("texts.setup_frame.title", locale), feature)
+    described = description_of(intro, session, context)
+    edited = _edited(definition, session, locale) if context.document else ""
+    if edited:
+        title = edited
+        described = filled(text("texts.setup_frame.editing", locale), feature)
+    return Frame(
+        title=f"{emoji} {title}" if emoji else title,
+        description=described,
+        thumbnail=KeikoIcons.BY_NAME[intro.thumbnail],
+        counter=counter,
+    )
+
+
+def _edited(definition: FormDefinition, session: FormSession, locale: str) -> str:
+    mode, composition = session.mode, definition.composition
+    if isinstance(mode, (AddItem, EditItem)) and composition is not None:
+        if isinstance(mode, EditItem) and composition.edit == "item":
+            return item_heading(composition, mode.index, locale).removeprefix("### ")
+
+        return step_title(composition.steps[0], locale)
+
+    if not isinstance(mode, Edit) or not mode.keys:
+        return ""
+
+    step = next((one for one in definition.steps if one.key == mode.keys[0]), None)
+    if isinstance(step, CardStep) and mode.part:
+        part = next((one for one in step.sections if one.key == mode.part), None)
+        if part is not None:
+            return without_leading_emoji(part.label.get(locale))
+
+    return without_leading_emoji(step_title(step, locale)) if step else ""
+
+
+def counted_footer(footer: str, counter: tuple[int, int] | None, locale: str) -> str:
+    """`footer` with the step of how many before it (`• Passo 2 de 4 | ...`), as it
+    is without a counter or when the screen draws no footer."""
+    if counter is None or not footer:
+        return footer
+
+    number, count = counter
+    values = {
+        "step_number": number,
+        "step_count": count,
+        "closing": footer.removeprefix("• "),
+    }
+    return filled(text("texts.setup_frame.step", locale), values)
+
+
+def in_frame(screen: Screen, frame: Frame, locale: str) -> Screen:
+    """`screen` drawn as a card inside `frame`, its footer counted, under its own
+    title and description when it heads the frame; a screen with no footer counts
+    no step; a modal stays a modal, since Discord draws it."""
+    if screen.flavour == "modal":
+        return screen
+
+    footer = screen.layout_footer or screen.footer
+    if not footer:
+        frame = replace(frame, counter=None)
+    if screen.heads_frame:
+        frame = replace(frame, title=screen.title, description=screen.description)
+        screen = replace(screen, title="", description="")
+    return replace(
+        screen,
+        flavour="components_v2",
+        frame=frame,
+        footer="",
+        layout_footer=counted_footer(footer, frame.counter, locale),
+    )
 
 
 def group_screen_of(
@@ -191,34 +362,6 @@ def group_screen_of(
         buttons=(Button(label("back", locale), "picker_back"),),
         flavour="components_v2",
         layout_footer=footer,
-    )
-
-
-def step_screen(
-    step: Step,
-    session: FormSession,
-    context: Context,
-    *,
-    buttons: Sequence[Button],
-    components: Sequence[Component] = (),
-    fields: Sequence[Field] = (),
-    description: str | None = None,
-) -> Screen:
-    """The embed screen of a step: title, description, footer, thumbnail."""
-    return Screen(
-        title=title_of(step, context.locale, context.scope),
-        description=(
-            description_of(step, session, context)
-            if description is None
-            else description
-        ),
-        footer=footer_of(step, context.locale),
-        fields=tuple(fields),
-        components=tuple(components),
-        buttons=tuple(buttons),
-        flavour="embed",
-        thumbnail=THUMBNAILS.get(step.type, KeikoIcons.IMAGE_01),
-        color=Style.BACKGROUND_COLOR,
     )
 
 

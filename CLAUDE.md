@@ -194,6 +194,13 @@ dollar; `{name}` is only an admin's template variable. The loader and the form c
 refuse a typo, naming the closest name (`docs/commands.md`, "The token syntax";
 code-style rule 29).
 
+Before changing any setup or panel screen (the setup frame, a field, the review, the
+panel, a dialog, a question, a notice Keiko posts), read `docs/design-system.md`: each
+component and flow with its rule, when to use it, its options and the YAML key or
+helper that draws it; its section 17 catalogs what each field style is for, so a new
+command picks the style that fits its data. The skill keeps the words; the design
+system keeps the pieces.
+
 A text that changes with the state is written in the YAML, never picked in code: the
 block keeps its default fields and an `overrides` list, each item a `when` rule (the
 forms' grammar, on facts addressed `<owner>.facts.<name>`) and the fields it replaces;

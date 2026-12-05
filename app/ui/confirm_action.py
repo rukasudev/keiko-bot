@@ -1,4 +1,4 @@
-from typing import Any, Awaitable, Callable, Optional, Sequence
+from typing import Any, Awaitable, Callable, Optional, Sequence, Tuple
 
 import discord
 
@@ -66,27 +66,46 @@ class ConfirmActionView(discord.ui.View):
         self.stop()
 
 
+Answered = Callable[[discord.Interaction], Awaitable[None]]
+Redraw = Callable[[discord.ui.Container[Any]], Awaitable[None]]
+
+
 class ConfirmActionCard(discord.ui.LayoutView):
     """A question drawn as a Components V2 card, with Confirm, the `more` items and
-    Cancel in one row below it, that keeps its card once answered."""
+    Cancel in one row below it, answered once; `answers` (now and later) turn them
+    into a blue now and a grey later. Cancel takes the question away unless
+    `on_cancel` answers it, and `on_timeout` runs when nobody answers in time. Its
+    buttons' ids end in the view's own id, so two cards never share a click."""
 
     def __init__(
         self,
         card: discord.ui.Container[Any],
-        on_confirm: Callable[[discord.Interaction], Awaitable[None]],
+        on_confirm: Answered,
         locale: str,
         more: Sequence[discord.ui.Item[Any]] = (),
+        answers: Optional[Tuple[str, str]] = None,
+        on_cancel: Optional[Answered] = None,
+        on_timeout: Optional[Callable[[], Awaitable[None]]] = None,
     ) -> None:
         super().__init__(timeout=view_constants.SHORT_TIMEOUT_SECONDS)
         self._on_confirm = on_confirm
+        self._on_cancel = on_cancel or take_away
+        self._on_late = on_timeout
+        self._answered = False
         self.locale = locale
+        now, later = answers or (
+            ml("buttons.confirm.label", locale=locale),
+            ml("buttons.cancel.label", locale=locale),
+        )
         confirm: discord.ui.Button[Any] = discord.ui.Button(
-            label=ml("buttons.confirm.label", locale=locale),
-            style=discord.ButtonStyle.green,
+            label=now,
+            style=discord.ButtonStyle.primary if answers else discord.ButtonStyle.green,
+            custom_id=f"card_confirm:{self.id}",
         )
         cancel: discord.ui.Button[Any] = discord.ui.Button(
-            label=ml("buttons.cancel.label", locale=locale),
-            style=discord.ButtonStyle.red,
+            label=later,
+            style=discord.ButtonStyle.secondary if answers else discord.ButtonStyle.red,
+            custom_id=f"card_cancel:{self.id}",
         )
         confirm.callback = self._confirmed
         cancel.callback = self._cancelled
@@ -105,12 +124,62 @@ class ConfirmActionCard(discord.ui.LayoutView):
         if notice is not None:
             await interaction.followup.send(embed=notice, ephemeral=True)
 
+    async def on_timeout(self) -> None:
+        """Hand the question nobody answered to `on_timeout`, once."""
+        if self._on_late is not None and not self._answered:
+            self._answered = True
+            await self._on_late()
+
     async def _confirmed(self, interaction: discord.Interaction) -> None:
-        speak(interaction, self.locale)
-        await self._on_confirm(interaction)
-        self.stop()
+        await self._answer(interaction, self._on_confirm)
 
     async def _cancelled(self, interaction: discord.Interaction) -> None:
+        await self._answer(interaction, self._on_cancel)
+
+    async def _answer(
+        self, interaction: discord.Interaction, answered: Answered
+    ) -> None:
         speak(interaction, self.locale)
-        await self.close(interaction)
+        if self._answered:
+            await interaction.response.defer()
+            return
+
+        self._answered = True
+        await answered(interaction)
         self.stop()
+
+
+async def take_away(interaction: discord.Interaction) -> None:
+    """Take away the message the click came from."""
+    await interaction.response.defer()
+    await interaction.delete_original_response()
+
+
+async def answer_with(
+    interaction: discord.Interaction, card: discord.ui.Container[Any]
+) -> Redraw:
+    """Draw `card` as the answer to the click: over the message clicked while nothing
+    answered the click yet (the question a yes answers), else on a message of its
+    own; what it returns draws the next card in the same place."""
+    if not interaction.response.is_done():
+        await interaction.response.edit_message(view=_shown(card))
+
+        async def over_the_question(again: discord.ui.Container[Any]) -> None:
+            await interaction.edit_original_response(view=_shown(again))
+
+        return over_the_question
+
+    message = await interaction.followup.send(
+        view=_shown(card), ephemeral=True, wait=True
+    )
+
+    async def on_its_message(again: discord.ui.Container[Any]) -> None:
+        await message.edit(view=_shown(again))
+
+    return on_its_message
+
+
+def _shown(card: discord.ui.Container[Any]) -> discord.ui.LayoutView:
+    view = discord.ui.LayoutView()
+    view.add_item(card)
+    return view

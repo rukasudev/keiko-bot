@@ -13,6 +13,7 @@ import base64
 import json
 import logging
 import threading
+from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlsplit
 
@@ -22,7 +23,9 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from app import integrations
 from app.commands.kick.cog import KickResyncLoop
-from app.constants import Commands
+from app.core import app_emojis
+from tests.mocks.discord import FakeEmoji
+from app.constants import Commands, Style
 from app.core import dispatch
 from app.core.commands import WebhookReply
 from app.core.utils import fill, ml
@@ -46,6 +49,7 @@ FIRST = "01JDKICK0000000000000000A1"
 SECOND = "01JDKICK0000000000000000B2"
 THIRD = "01JDKICK0000000000000000C3"
 ANNOUNCEMENT = "notifications_kick.ui.announcement"
+WATCH = "notifications_kick.ui.buttons.watch.label"
 THUMBNAIL = "https://images.kick.com/video_thumbnails/xqcow/live.webp"
 
 
@@ -599,14 +603,15 @@ def notices(guild):
 
 
 def footer(status, duration=None):
-    """The status line of a live notice, as the shared copy writes it in English."""
+    """The status line of a live notice, as the shared copy writes it in English,
+    alone: a posted live notice's footer carries no "• " before it."""
     if status == "online":
         line = copy_text("commands.live_notice.footer", "en-us")
     elif duration:
         line = copy_text("commands.live_notice.overrides.0.footer", "en-us", duration=duration)
     else:
         line = copy_text("commands.live_notice.overrides.1.footer", "en-us")
-    return f"• {line}"
+    return line
 
 
 async def announced(followers, payload, message_id):
@@ -655,8 +660,68 @@ async def test_a_live_whose_channel_kick_cannot_show_is_announced_from_its_event
         [notice] = notices(guild)
         embed = notice.embeds[0]
         assert (embed.title, embed.image.url) == ("Live now", None)
-        streamer = ml(f"{ANNOUNCEMENT}.fields.streamer", "en-us")
-        assert (streamer, "xQc") in [(field.name, field.value) for field in embed.fields]
+        assert embed.author.name == "xQc"
+
+
+@pytest.mark.behavioral
+async def test_a_live_notice_names_its_streamer_beside_kicks_logo_over_a_watch_button(
+    deps, followers
+):
+    """The notice is Kick's colour, names the streamer above the live's title beside
+    Kick's own logo, sent along as a file, and ends with a link button that opens
+    the live, with no emoji until Keiko is given its Kick emoji."""
+    await announced(followers, live(), FIRST)
+
+    for guild in followers.both:
+        [notice] = notices(guild)
+        embed = notice.embeds[0]
+        [logo] = notice.attachments
+        assert embed.colour.value == Commands.KICK_COLOR
+        assert (embed.author.name, embed.author.icon_url) == (
+            "xQc",
+            f"attachment://{logo.filename}",
+        )
+        assert Path(logo.fp.name) == Style.PLATFORM_LOGOS_ROOT / "kick.png"
+        [button] = notice.view.children
+        assert (button.label, button.url, button.emoji) == (
+            ml(WATCH, "en-us"),
+            "https://kick.com/xqcow",
+            None,
+        )
+
+
+@pytest.mark.behavioral
+async def test_a_channel_that_takes_no_files_still_gets_the_live_without_the_logo(
+    deps, followers
+):
+    """Without Attach Files in its channel a server still gets the notice, the
+    streamer named and the button under it, only Kick's logo left out."""
+    for guild in followers.both:
+        guild.text_channels[0].denied.add("attach_files")
+
+    await announced(followers, live(), FIRST)
+
+    for guild in followers.both:
+        [notice] = notices(guild)
+        author = notice.embeds[0].author
+        assert (notice.attachments, author.name, author.icon_url) == ([], "xQc", None)
+        assert [button.label for button in notice.view.children] == [ml(WATCH, "en-us")]
+
+
+@pytest.mark.behavioral
+async def test_the_watch_button_wears_the_kick_emoji_once_keiko_is_given_it(
+    deps, followers
+):
+    """The bot's own application emojis reach the notice: the one uploaded as
+    `kick` sits on the Watch button."""
+    app_emojis.keep(
+        [FakeEmoji("kick", 1310000000000000001), FakeEmoji("twitch", 1310000000000000002)]
+    )
+
+    await announced(followers, live(), FIRST)
+
+    [button] = notices(followers.both[0])[0].view.children
+    assert (button.emoji.name, button.emoji.id) == ("kick", 1310000000000000001)
 
 
 @pytest.mark.behavioral

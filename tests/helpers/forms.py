@@ -35,7 +35,6 @@ STREAMER_CARD_FORM = {
             "title": both_locales("Card"),
             "description": both_locales("card"),
             "required": {"all": ["streamer"]},
-            "header": {"title": both_locales("Card")},
             "fields": [{"key": "streamer", "label": both_locales("Streamer")}],
             "sections": [
                 {

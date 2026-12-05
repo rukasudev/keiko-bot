@@ -1,7 +1,7 @@
 """YouTube lives: the saved notices, the channels the fake YouTube knows, and the
 card's steps (the channel, the youtuber, the messages)."""
 
-from tests.behavioral.flows.common import GUILD_ID, seed_document
+from tests.behavioral.flows.common import GUILD_ID, KEPT_DEFAULT, seed_document, write_message
 from tests.behavioral.flows.youtube import known_channels
 
 FORM = "notifications_youtube_live"
@@ -17,7 +17,8 @@ def notification(channel: str, youtuber: str) -> dict:
         "channel": {"value": channel, "title": "Canal de Texto", "style": "channel"},
         "youtuber": {"value": youtuber, "title": "Youtuber"},
         "notification_messages": {"value": [MESSAGE], "title": "Mensagens de Notificação",
-                                  "style": "bullet"},
+                                  "style": "code-block"},
+        "notification_messages_mode": dict(KEPT_DEFAULT),
         "mention": dict(EVERYONE),
     }
 
@@ -59,10 +60,8 @@ async def submit_youtuber(scenario, name):
 
 
 async def submit_messages(scenario):
-    """The messages section opened and one message typed."""
-    await scenario.click("customize:messages")
-    first = scenario.pending_modal_fields()[0]
-    await scenario.submit_modal({first: "{youtuber} ao vivo: {stream_link}"})
+    """The admin's own messages picked, and the first one typed."""
+    await write_message(scenario, "notification_messages_mode", "{youtuber} ao vivo: {stream_link}")
 
 
 def seed(deps):

@@ -3,8 +3,16 @@ import ast
 from pathlib import Path
 from typing import Set
 
+from app.core.tokens import admin_names
+
 
 LIVE_VARIABLES = ("item_key", "link_variable")
+
+
+def spelt(name: str, locale: str) -> str:
+    """The variable `name` as Keiko's copy writes it for an admin reading `locale`,
+    in braces: its Portuguese name in pt-br when it has one, else its own."""
+    return "{" + (admin_names(name)[-1] if locale == "pt-br" else name) + "}"
 
 
 def filled_names(folder: Path) -> Set[str]:

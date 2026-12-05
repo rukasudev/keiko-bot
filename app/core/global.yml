@@ -6,6 +6,9 @@ facts:
   channel:
     type: text
     description: A channel a line names, as its mention.
+  closing:
+    type: text
+    description: The closing line of a setup screen without its bullet, as the step counter writes it after the step.
   collections:
     type: number
     description: How many collections a database backup holds.
@@ -30,15 +33,18 @@ facts:
   documents:
     type: number
     description: How many documents a database backup holds.
+  jobs_done:
+    type: text
+    description: What the work a setup's yes asked for did, the clause the activation's sentence ends with, empty while it runs.
   duration:
     type: text
     description: How long a live lasted, formatted for the reader.
   emoji:
     type: text
-    description: The emoji of the parent group a line or a title names, as /setup shows it beside the group.
+    description: The emoji of the parent group or the command a line or a title names, as /setup shows it beside its name.
   feature:
     type: text
-    description: The name of the feature a list's last-item warning turns off, the intro's title without its emoji.
+    description: The name of the feature a text names (the title of every setup screen, the feature a list's last-item warning turns off), the intro's title without its emoji.
   feature_state:
     type: enum
     values: [not_configured, paused, active]
@@ -49,12 +55,18 @@ facts:
   files:
     type: number
     description: How many files an upload was split into.
+  first:
+    type: number
+    description: The place of the first value a button of a per-value field opens, counted from one.
   item:
     type: text
     description: The item a list screen names, as the panel draws it, on the search's screen and in the last-item warning.
   items:
     type: text
     description: The items a removal question names, one bullet each.
+  last:
+    type: number
+    description: The place of the last value a button of a per-value field opens, counted from one.
   live_status:
     type: enum
     values: [online, offline]
@@ -77,9 +89,18 @@ facts:
   name:
     type: text
     description: The name a line or a title names, of a command or of a parent group, in the reader's language.
+  page_count:
+    type: number
+    description: How many pages a paged card turns through, for the counter of its footer.
+  page_number:
+    type: number
+    description: Which page of a paged card is on show, counted from one, for the counter of its footer.
   permission:
     type: text
     description: The name of a Discord permission Keiko is missing.
+  picked:
+    type: text
+    description: The value picked on a select that a per-value field gives a text to, as plain text in its modal's label (a role as `@Valorant`), and as the card draws it in its error (a role's mention).
   prefix:
     type: text
     description: The server's chat prefix.
@@ -93,6 +114,12 @@ facts:
   roles:
     type: text
     description: The roles a line names, joined in one line.
+  server_emoji:
+    type: text
+    description: One of the server's own emojis Keiko can use, by its name (`:valorant:`), for a line that offers the server's emojis.
+  setting:
+    type: text
+    description: The name of the setting a panel's edit just saved, as the panel names it, without its emoji.
   skipped_collections:
     type: text
     description: The collections a database backup left out for their size, each in backticks, joined in one line.
@@ -105,9 +132,18 @@ facts:
   span_years_max:
     type: number
     description: The most years a time span may last in all.
+  step_count:
+    type: number
+    description: How many steps a setup walks in order now, for the counter of its footer.
+  step_number:
+    type: number
+    description: Which of the steps a setup walks in order a screen is on, for the counter of its footer.
   thousands:
     type: text
     description: A count in thousands, for a floor written in Portuguese ("5 mil+").
+  typed:
+    type: text
+    description: What the admin typed in the field whose value a validator refused, for its error to name it.
   user:
     type: text
     description: A member a line names, as a mention.
@@ -124,7 +160,7 @@ context:
     type: text
     each: command
     public: true
-    description: The slash command of each command, in the reader's language and with its `/` (`/setup`, `/configurar`), read from the command's own `slash` copy.
+    description: The slash command of each command, in the reader's language and with its `/` (`/setup`, `/configurar`), read from the command's own `slash` copy; a folder's other slash command is `<command>.<name>` of its `slash.commands` (`/aniversário`), a context menu none.
   groups:
     type: text
     each: group

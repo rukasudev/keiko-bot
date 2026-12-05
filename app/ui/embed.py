@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -11,7 +12,7 @@ from pydantic import Field, model_validator
 
 from app.constants import KeikoIcons as icons
 from app.constants import Style as constants
-from app.core import i18n
+from app.core import app_emojis, i18n
 from app.core.commands import Open, Text
 from app.core.conditions import Override
 from app.core.facts import Facts
@@ -89,6 +90,22 @@ class ResponseField(CopyBlock):
     )
 
 
+class ResponseAnswers(CopyBlock):
+    """The two buttons of a question that asks now or later, in place of Confirm and
+    Cancel."""
+
+    now: CopyText = Field(
+        description="The blue button that runs it now.",
+        examples=[{"en-us": "Yes", "pt-br": "Sim"}],
+        json_schema_extra={"role": "copy"},
+    )
+    later: CopyText = Field(
+        description="The grey button that leaves it for later.",
+        examples=[{"en-us": "Later", "pt-br": "Depois"}],
+        json_schema_extra={"role": "copy"},
+    )
+
+
 class Response(CopyBlock):
     """One embed Keiko answers with, drawn by `response_embed`: an answer, a
     `ConfirmActionView` question or the confirmation of a panel aside, which `card`
@@ -137,6 +154,13 @@ class Response(CopyBlock):
         "save asks).",
         json_schema_extra={"role": "visual"},
     )
+    answers: ResponseAnswers | None = Field(
+        None,
+        description="The question's two buttons when it asks now or later, a blue "
+        "now and a grey later in place of the green Confirm and the red Cancel (the "
+        "question a setup's save asks); only a block with `card` writes it.",
+        json_schema_extra={"role": "structure"},
+    )
     footer: CopyText | None = Field(
         None,
         description="The closing subtext line: absent draws the standard /report "
@@ -174,6 +198,8 @@ class Response(CopyBlock):
         written = [self.info, *(override.info for override in self.overrides)]
         if not self.card and any(note is not None for note in written):
             raise ValueError("`info` closes a card: the block writes `card: true`")
+        if not self.card and self.answers is not None:
+            raise ValueError("`answers` label a card's buttons: write `card: true`")
         return self
 
 
@@ -191,6 +217,21 @@ class ErrorBlock(CopyBlock):
         "code fills.",
         json_schema_extra={"role": "copy"},
     )
+    refusal: Literal["embed", "field"] = Field(
+        "embed",
+        description="How a form tells the error when it refuses what the admin "
+        "did: `embed`, the red embed under 🚨; `field`, the message alone on a plain "
+        "line under the screen, with no title, no red and no report line.",
+        examples=["field"],
+        json_schema_extra={"role": "visual"},
+    )
+
+
+def is_field_refusal(error_key: str) -> bool:
+    """Whether the error block `error_key` declares that a form tells it on a plain
+    line under the screen."""
+    named = error_key if "." in error_key else f"errors.{error_key}"
+    return i18n.block(named, ErrorBlock).refusal == "field"
 
 
 class AnnouncementDefaults(CopyBlock):
@@ -203,7 +244,13 @@ class AnnouncementDefaults(CopyBlock):
         json_schema_extra={"role": "copy"},
     )
     description: Text = Field(
-        description="The announcement's body, an admin template like the title.",
+        description="The announcement's body, an admin template like the title; "
+        "several bodies separated by `;` are picked at random, one per post.",
+        json_schema_extra={"role": "copy"},
+    )
+    footer: Text | None = Field(
+        None,
+        description="The announcement's footer, an admin template like the title.",
         json_schema_extra={"role": "copy"},
     )
 
@@ -230,6 +277,24 @@ class Announcement(CopyBlock):
         "wrote none (a celebration).",
         json_schema_extra={"role": "structure"},
     )
+    message: Text | None = Field(
+        None,
+        description="Keiko's own message, posted above the announcement while the "
+        "admin keeps the default (a live or a video notice), an admin template filled "
+        "like what the admin writes.",
+        examples=[{"en-us": "It's live! {link}", "pt-br": "Está ao vivo! {link}"}],
+        json_schema_extra={"role": "copy"},
+    )
+
+
+class CardRowOverride(Override):
+    """What a card row draws while a rule holds, in place of its own body."""
+
+    description: CopyText | None = Field(
+        None,
+        description="The body drawn while the rule holds; absent keeps the row's.",
+        json_schema_extra={"role": "copy"},
+    )
 
 
 class CardRow(CopyBlock):
@@ -249,6 +314,12 @@ class CardRow(CopyBlock):
         None,
         description="The placeholder of the select drawn under the row.",
         json_schema_extra={"role": "copy"},
+    )
+    overrides: tuple[CardRowOverride, ...] = Field(
+        (),
+        description="The body drawn while a rule on the facts the code passes holds, "
+        "the first item whose rule holds winning.",
+        json_schema_extra={"role": "conditions"},
     )
 
 
@@ -389,10 +460,13 @@ def response_card(
     image: bool = False,
     *,
     facts: Facts | None = None,
+    thumbnail: str = "",
 ) -> discord.ui.Container[Any]:
     """The Components V2 card of the Response block `multilang_key`: its title and
-    body, beside Keiko's picture when `image`, its closing note after a divider and the
-    footer its copy decides, with the overrides its `facts` choose in place."""
+    body, beside `thumbnail` or, when `image`, Keiko's picture, its closing note after
+    a divider and the footer its copy decides, with the overrides its `facts` choose
+    in place; the title is a screen's heading when the block asks a question (`card`),
+    and a message's smaller one otherwise."""
     copy, values = i18n.resolved(multilang_key, Response, facts)
     language = parse_locale(locale)
     body = copy.description
@@ -401,7 +475,8 @@ def response_card(
         frame,
         fill(copy.title.get(language), **values),
         fill(body.get(language), **values) if body else "",
-        icons.IMAGE_01 if image else "",
+        thumbnail or (icons.IMAGE_01 if image else ""),
+        small=not copy.card,
     )
 
     if copy.info:
@@ -424,9 +499,12 @@ def announcement_embed(
     url: str | None = None,
     colour: int | discord.Colour | None = None,
     thumbnail: str = "",
+    author: str = "",
+    author_url: str = "",
 ) -> discord.Embed:
-    """What a command posts in a server channel: the content, its picture and footer,
-    and inline `fields` labelled by the Announcement block `copy`."""
+    """What a command posts in a server channel: the account it is about above the
+    title, the content, its picture and footer, and inline `fields` labelled by the
+    Announcement block `copy`."""
     embed = discord.Embed(
         title=title,
         color=colour or int(constants.BACKGROUND_COLOR, base=16),
@@ -434,6 +512,8 @@ def announcement_embed(
         url=url,
     )
 
+    if author:
+        embed.set_author(name=author, url=author_url or None)
     if thumbnail:
         embed.set_thumbnail(url=thumbnail)
     if footer:
@@ -450,6 +530,79 @@ def announcement_embed(
     embed.set_image(url=image)
 
     return embed
+
+
+def takes_files(channel: Any) -> bool:
+    """Whether Keiko may attach a file to what it sends in `channel` of a server."""
+    me = channel.guild.me if channel.guild is not None else None
+    return me is not None and bool(channel.permissions_for(me).attach_files)
+
+
+def platform_logo(embed: discord.Embed, platform: str) -> discord.File:
+    """Draw `platform`'s logo (`<platform>.png` under `Style.PLATFORM_LOGOS_ROOT`)
+    beside the name `embed` shows above its title; the logo's file, which the message
+    sends along."""
+    logo = constants.PLATFORM_LOGOS_ROOT / f"{platform}.png"
+    embed.set_author(
+        name=embed.author.name,
+        url=embed.author.url,
+        icon_url=f"attachment://{logo.name}",
+    )
+    return discord.File(logo, filename=logo.name)
+
+
+@dataclass(frozen=True)
+class PlatformLink:
+    """Where an announcement's content airs on a streaming platform: the platform,
+    which names the logo beside the account the embed names (`<platform>.png` under
+    `Style.PLATFORM_LOGOS_ROOT`) and the application emoji of the link button (the
+    bot's own emoji uploaded under that name), the link and the button's label."""
+
+    platform: str
+    url: str
+    label: str
+
+    def button(self) -> discord.ui.Button[discord.ui.View]:
+        """The link button under the announcement, with the platform's application
+        emoji once one was uploaded under its name."""
+        return discord.ui.Button(
+            style=discord.ButtonStyle.link,
+            label=self.label,
+            url=self.url,
+            emoji=app_emojis.named(self.platform),
+        )
+
+    def view(self) -> discord.ui.View:
+        """The row under the announcement: its link button alone."""
+        view: discord.ui.View = discord.ui.View(timeout=None)
+        view.add_item(self.button())
+        return view
+
+    def logo(self, embed: discord.Embed) -> discord.File:
+        """Draw the platform's logo beside the account `embed` names above its title;
+        the logo's file, which the message sends along."""
+        return platform_logo(embed, self.platform)
+
+    async def post(
+        self,
+        channel: Any,
+        content: str | None,
+        embed: discord.Embed,
+        mentions: discord.AllowedMentions,
+    ) -> discord.Message:
+        """Post `content` over `embed` in `channel` with the link button under them
+        and, where the channel takes files, the logo beside the account."""
+        view = self.view()
+        attaches = takes_files(channel)
+        logo = {"file": self.logo(embed)} if attaches and embed.author.name else {}
+        message: discord.Message = await channel.send(
+            content=content,
+            embed=embed,
+            view=view,
+            allowed_mentions=mentions,
+            **logo,
+        )
+        return message
 
 
 def response_error_embed(
@@ -474,6 +627,49 @@ def response_error_embed(
         with_footer(embed, standard_footer(locale))
 
     return embed
+
+
+def response_error_card(
+    error_key: str,
+    locale: str | discord.Locale,
+    *,
+    facts: Facts | None = None,
+    warning: bool = False,
+) -> discord.ui.Container[Any]:
+    """The card of an error block, the same title and message `response_error_embed`
+    draws, closed by the standard line: red under 🚨, or Keiko's yellow warning under
+    ⚠️ when `warning`."""
+    named = error_key if "." in error_key else f"errors.{error_key}"
+    block, values = i18n.resolved(named, ErrorBlock, facts)
+    language = parse_locale(locale)
+    sign, colour = (
+        ("⚠️", constants.WARNING_COLOR) if warning else ("🚨", constants.RED_COLOR)
+    )
+    return message_card(
+        f"{sign} {fill(block.title.get(language), **values)}",
+        fill(block.message.get(language), **values),
+        standard_footer(locale),
+        discord.Colour(int(colour, 16)),
+    )
+
+
+def message_card(
+    title: str,
+    description: str,
+    footer: str = "",
+    accent: discord.Colour | None = None,
+    notes: Sequence[str] = (),
+) -> discord.ui.Container[Any]:
+    """A message's card: its title, under the smaller heading every message Keiko
+    tells outside a setup and a panel wears, its text, then its `notes` in one block
+    under a divider, closed by `footer` when there is one."""
+    frame = card_frame(accent)
+    card_header(frame, title, description, small=True)
+    if notes:
+        card_row(frame, "\n".join(notes))
+    if footer:
+        card_footer(frame, footer)
+    return frame
 
 
 @dataclass(frozen=True)
@@ -503,10 +699,23 @@ def card_copy(
     )
 
 
+def card_row_text(key: str, locale: str | discord.Locale, facts: Facts) -> str:
+    """The body of the CardRow block `key`, with the override `facts` choose and its
+    `$name`s filled from them."""
+    row, values = i18n.resolved(key, CardRow, facts)
+    return fill(row.description.get(parse_locale(locale)), **values)
+
+
 def card_frame(accent: discord.Colour | None = None) -> discord.ui.Container[Any]:
     """The frame of a card, in the house colour unless told otherwise."""
     colour = accent or discord.Colour(int(constants.BACKGROUND_COLOR, 16))
     return discord.ui.Container(accent_colour=colour)
+
+
+def whole_words(heading: str) -> str:
+    """`heading` with each hyphen inside a word joined to the word after it, so
+    Discord breaks the line before a hyphenated word, never after its hyphen."""
+    return re.sub(r"(?<=\w)-(?=\w)", f"-{constants.WORD_JOINER}", heading)
 
 
 def card_header(
@@ -515,9 +724,13 @@ def card_header(
     intro: str = "",
     thumbnail: str = "",
     note: str = "",
+    *,
+    small: bool = False,
 ) -> None:
-    """The `## title` block, its intro and a subtext note, with a picture beside it."""
-    lines = [f"## {title}"]
+    """The title block, its intro and a subtext note, with a picture beside it: a
+    screen's `## ` heading, or a message's `### ` when `small`."""
+    heading = "###" if small else "##"
+    lines = [f"{heading} {whole_words(title)}"]
     if intro:
         lines.append(intro)
     if note:
@@ -531,14 +744,26 @@ def card_header(
         frame.add_item(discord.ui.TextDisplay(line))
 
 
+def chosen_picture(choice: str, guild: Any, custom: str = "") -> str:
+    """The picture a message Keiko posts wears beside its title, as the admin chose
+    it: the server's icon for `server` (none while the server has no icon), the
+    `custom` image they uploaded for `custom`, and none for anything else."""
+    if choice == "server" and guild.icon is not None:
+        return str(guild.icon.url)
+
+    return custom if choice == "custom" else ""
+
+
 def card_row(
     frame: discord.ui.Container[Any],
     body: str,
-    accessory: discord.ui.Button[Any] | None = None,
+    accessory: discord.ui.Button[Any] | discord.ui.Thumbnail[Any] | None = None,
     separated: bool = True,
 ) -> None:
-    """One block of text with its button beside it, under a separator by default."""
-    if separated:
+    """One block of text with its button or its picture beside it, under a separator
+    by default, never a second one right under another."""
+    last = frame.children[-1] if frame.children else None
+    if separated and not isinstance(last, discord.ui.Separator):
         frame.add_item(discord.ui.Separator())
     if accessory is None:
         frame.add_item(discord.ui.TextDisplay(body))

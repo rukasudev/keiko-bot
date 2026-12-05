@@ -54,6 +54,23 @@ def test_a_modal_without_external_needs_asks_for_nothing():
     assert lookup_for(definition, session, pick) is None
 
 
+def test_an_answer_naming_a_section_that_opens_no_modal_looks_nothing_up():
+    """Typed inputs that name a card section opening no modal (the mode's choice, a
+    submit left over from another screen) ask for no lookup: only a modal's own
+    inputs are ever looked up."""
+    definition = REGISTRY.get("block_links")
+    session = _session(definition, Setup(), "link_settings")
+    card = next(step for step in definition.steps if step.key == "link_settings")
+    index = next(
+        position
+        for position, section in enumerate(card.sections)
+        if section.opened_modal() is None
+    )
+    event = ev.Answered("e1", None, f"section:{index}", {"inputs": ["youtube.com"]})
+
+    assert lookup_for(definition, session, event) is None
+
+
 def test_a_text_modal_asks_for_the_services_its_lookup_answers_name():
     raw = {
         "steps": [

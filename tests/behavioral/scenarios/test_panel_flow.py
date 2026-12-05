@@ -19,10 +19,11 @@ feature cannot be read again only the activation embed stays.
 import pytest
 
 from app.constants import ViewConstants
-from app.core.commands import command_for
-from app.core.utils import ml
+from app.core.manager import change_label
+from app.core.utils import fill, ml
 from app.data import data
 from app.forms.features import feature_for
+from tests.helpers.activation import card_lines
 from tests.behavioral.flows import twitch
 from tests.behavioral.flows.birthdays import (
     birthday_guild,
@@ -30,10 +31,15 @@ from tests.behavioral.flows.birthdays import (
     complete_settings_card,
     seed_config,
 )
-from tests.behavioral.flows.common import GUILD_ID, open_manager, seed_document
+from tests.behavioral.flows.common import (
+    GUILD_ID,
+    open_manager,
+    panel_after_the_setup,
+    seed_document,
+    write_message,
+)
 from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import seed_cog
-from tests.helpers.slash_tree import synced_tree
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("manager_form")]
 
@@ -110,9 +116,9 @@ def _names(recorded):
 
 
 async def _block_links_command():
-    """The command a lifecycle message names, as a member types it, in bold."""
-    [path] = (await synced_tree()).path_of(command_for("block_links").cogs, LOCALE)
-    return f"**{path.removeprefix('/')}**"
+    """The feature a lifecycle message names in bold: its own name, the one /setup
+    gives it, never its slash path (step 52 round 4, X-1)."""
+    return f"**{change_label('block_links', LOCALE)}**"
 
 
 async def _told(scenario, kind: str) -> None:
@@ -245,9 +251,9 @@ async def test_add_item_runs_real_subform_and_appends(scenario_factory, deps):
     await scenario.click("add")
     await twitch.pick_channel(scenario)
     await twitch.submit_streamer(scenario, "cellbit")
-    await scenario.click("customize:messages")
-    first = scenario.pending_modal_fields()[0]
-    await scenario.submit_modal({first: "@everyone {streamer} on! {stream_link}"})
+    await write_message(
+        scenario, "notification_messages_mode", "@everyone {streamer} on! {stream_link}"
+    )
     await scenario.click("done")
 
     scenario.expect_component(label_or_action="pause")
@@ -384,6 +390,29 @@ async def test_edit_card_updates_answer_and_upgrades_legacy_shape(
     assert document["allowed_links"]["values"] == ["youtube.com"]
 
 
+async def test_an_edit_saved_on_the_panel_says_once_which_setting_changed(
+    scenario_factory, deps
+):
+    """Lucas (step 52 round 7): the panel drawn right after an edit says under its
+    description which setting changed, by the name the panel gives it, and where
+    every change is listed; the next drawing of the panel drops the line, and a
+    pause says nothing there."""
+    scenario = await _panel(scenario_factory, deps, BLOCK_LINKS_COG)
+    named = copy_text("block_links.form.steps.link_settings.sections.answer.label", LOCALE)
+    saved = fill(ml("texts.panel_saved", locale=LOCALE), setting=named)
+
+    await scenario.click("section:link_settings")
+    await scenario.click("customize:answer")
+    await scenario.submit_modal({"resposta": "Resposta nova"})
+    await scenario.click("done")
+
+    assert saved in _last_screen(scenario)
+
+    await scenario.click("pause")
+
+    assert saved not in _last_screen(scenario)
+
+
 def test_edit_conditional_step_is_hidden_when_condition_unmet():
     """The edit picker leaves out steps whose `when` the saved document does
     not satisfy (a "later" gate hides the list it gates)."""
@@ -452,13 +481,14 @@ async def test_a_role_keiko_cannot_give_picked_from_its_own_edit_saves_nothing(
     )
 
 
-# ------------------------------------------------------ the panel after a setup
+# ------------------------------------------------------ the end of a setup
 
 
-async def test_the_panel_left_untouched_is_not_an_abandoned_setup(
+async def test_an_activation_left_untouched_is_not_an_abandoned_setup(
     scenario_factory, deps, analytics_events, stories
 ):
-    """The panel carries the save of the setup it follows: its expiry adds nothing."""
+    """The setup ends on its activation, which sends no panel (step 52 round 4): its
+    expiry adds nothing to what the setup recorded."""
     scenario = await _birthdays_set_up(scenario_factory, birthday_guild())
     told = list(stories)
     recorded = len(analytics_events)
@@ -470,10 +500,11 @@ async def test_the_panel_left_untouched_is_not_an_abandoned_setup(
     await scenario.finish()
 
 
-async def test_a_member_added_from_that_panel_tells_a_story_of_its_own(
+async def test_a_member_added_from_the_panel_after_a_setup_tells_a_story_of_its_own(
     scenario_factory, deps, stories
 ):
     scenario = await _birthdays_set_up(scenario_factory, birthday_guild())
+    await panel_after_the_setup(scenario)
     await scenario.click("add")
     await scenario.select_option("Amiga", target="user")
     await complete_member_card(scenario, LOCALE)
@@ -481,35 +512,8 @@ async def test_a_member_added_from_that_panel_tells_a_story_of_its_own(
 
     results = [(story[2], story[3]) for story in stories]
     assert [result for result, _ in results[:2]] == ["in progress", "saved"]
-    assert results[2:] == [("in progress", ()), ("added", ("➕ item added",))], (
-        "the panel's story opens with its first save and ends as that save"
+    ended, steps = results[-1]
+    assert ended == "added" and steps[-1] == "➕ item added", (
+        "the panel's story is its own and ends as its save"
     )
-    await scenario.finish()
-
-
-async def test_a_panel_that_cannot_be_read_leaves_the_activation_embed(
-    scenario_factory, deps, stories, monkeypatch
-):
-    """The settings are saved either way: when the feature cannot be read again,
-    the activation embed stays and no panel follows it."""
-    feature = feature_for(BIRTHDAYS)
-    reads = {"count": 0}
-    original = feature.open
-
-    async def open_once(context):
-        reads["count"] += 1
-        if reads["count"] > 1:
-            raise RuntimeError("the database is away")
-        return await original(context)
-
-    monkeypatch.setattr(feature, "open", open_once)
-    scenario = await _birthdays_set_up(scenario_factory, birthday_guild())
-
-    activated = ml("commands.responses.enabled.title", locale=LOCALE)
-    shown = [(event.get("embed") or {}).get("title") for event in scenario.outputs]
-    assert activated in shown, "the activation embed stays"
-    assert not [
-        session for session in scenario.sessions if session.mode.kind == "manage"
-    ], "no panel is sent"
-    assert [story[2] for story in stories] == ["in progress", "saved"]
     await scenario.finish()

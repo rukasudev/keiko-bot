@@ -142,10 +142,10 @@ class MockYouTubeAPI:
         return None
 
     def get_channel_info(self, channel_id: str) -> Optional[Dict[str, Any]]:
-        """Retorna informacoes do canal."""
+        """The channel's snippet, as the real client answers it."""
         self.get_channel_info_calls.append(channel_id)
         channel = self._channels.get(channel_id)
-        return channel.to_dict() if channel else None
+        return channel.to_dict()["snippet"] if channel else None
 
     def get_channel_by_handle(self, username: str) -> Optional[Dict[str, Any]]:
         """The channel behind a handle, with its snippet and uploads playlist."""

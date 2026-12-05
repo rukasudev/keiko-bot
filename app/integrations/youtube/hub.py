@@ -165,20 +165,26 @@ def _kept_until(renewed_at: datetime) -> datetime:
 
 
 async def find_channel(handle: str) -> Account:
-    """The YouTube channel behind a handle, and its picture."""
-    found = await to_thread(bot.youtube.get_channel_id_from_username, handle)
-    image = await to_thread(_channel_picture, found) if found else ""
-    return Account(found, image)
+    """The YouTube channel behind a handle, its picture and page, in one
+    request."""
+    channel = await to_thread(bot.youtube.get_channel_by_handle, handle) or {}
+    found = channel.get("id")
+    if not found:
+        return Account(found, "")
+
+    snippet = channel.get("snippet") or {}
+    named = str(snippet.get("customUrl") or f"@{handle.lstrip('@')}")
+    return Account(
+        found,
+        _channel_picture(snippet),
+        f"https://www.youtube.com/{named}",
+    )
 
 
-def _channel_picture(channel_id: str) -> str:
-    try:
-        snippet = bot.youtube.get_channel_info(channel_id) or {}
-        thumbnails = snippet.get("thumbnails") or {}
-        picture = thumbnails.get("medium") or thumbnails.get("default") or {}
-        return str(picture.get("url") or "")
-    except Exception:
-        return ""
+def _channel_picture(snippet: Mapping[str, Any]) -> str:
+    thumbnails = snippet.get("thumbnails") or {}
+    picture = thumbnails.get("medium") or thumbnails.get("default") or {}
+    return str(picture.get("url") or "")
 
 
 async def channel_with_latest_upload(

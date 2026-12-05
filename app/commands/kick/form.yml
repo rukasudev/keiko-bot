@@ -5,18 +5,20 @@ steps:
       en-us: 🟩 Kick Lives
       pt-br: 🟩 Kick Lives
     description:
-      en-us: Enabling this feature allows me to notify when your favorite streamer goes live on Kick!
-      pt-br: Ativar esta função faz com que eu notifique quando seu streamer favorito entrar ao vivo na Kick!
+      en-us: I let the server know whenever your favorite streamers go live on Kick!
+      pt-br: Eu aviso no servidor sempre que seus streamers favoritos entram ao vivo na Kick!
     panel:
       description: ${ref.streamers_panel_description}
+    app_emoji: kick
+    media: intros/kick.gif
 
   - type: list
     key: notifications
     title: ${ref.notifications}
     description:
-      en-us: "Do you want to add more streamers? Add more streamers to be notified when they go live on Kick! (Max: 3)"
-      pt-br: "Deseja adicionar mais streamers? Adicione mais streamers para ser notificado quando eles entrarem ao vivo na Kick! (Máx: 3)"
-    emoji: ":busts_in_silhouette:"
+      en-us: The streamers I follow, up to 3.
+      pt-br: Os streamers que eu acompanho, até 3.
+    emoji: 🔔
     items:
       max: 3
       min: 1
@@ -24,18 +26,13 @@ steps:
         key: streamer
     edit: item
     remove: item
-    counter: ${ref.set_up_counter}
+    counter: ${ref.counter}
     last_item_warning: ${ref.last_streamer_warning}
     steps:
       - type: card
         key: notification
-        title:
-          en-us: Kick Streamer
-          pt-br: Streamer da Kick
-        description: ${ref.streamer_card_description}
-        emoji: 🟩
-        header:
-          thumbnail: default
+        title: ${ref.notification}
+        emoji: 🔔
         preview:
           required:
             all: [streamer]
@@ -44,22 +41,17 @@ steps:
           all: [channel, streamer, mention_roles]
         fields:
           - key: channel
-            description: ${ref.live_channel_description}
           - key: streamer
-            description:
-              en-us: The streamer's name on Kick.
-              pt-br: O nome do streamer na Kick.
           - key: mention
-            description: ${ref.notification_mention_description}
           - key: mention_roles
-            description: ${ref.roles_i_mention_description}
           - key: notification_messages
-            description: ${ref.live_messages_description}
+          - key: notification_messages_mode
+            hidden: true
         sections:
           - type: channel_select
             key: channel
             emoji: 📺
-            label: ${ref.text_channel}
+            label: ${ref.channel}
             keys:
               value: channel
             screen:
@@ -70,6 +62,9 @@ steps:
             label: ${ref.streamer}
             keys:
               value: streamer
+            image: streamer_avatar
+            about:
+              link: streamer_link
             button:
               label: ${ref.choose_streamer}
             modal:
@@ -93,12 +88,10 @@ steps:
                   max_length: 25
                   normalize:
                     name: handle
-            fills:
-              into: notification_messages
-              # open: {token} names in that text -> a template with {value}
-              tokens:
-                streamer: "{value}"
-                stream_link: https://kick.com/{value}
+            # open: hidden answer keys -> service.field of the lookup
+            lookup_answers:
+              streamer_avatar: kick.profile_image
+              streamer_link: kick.link
           - type: value_select
             key: mention
             emoji: 📣
@@ -136,42 +129,36 @@ steps:
                 emoji: 🏷️
                 label: ${ref.roles_i_mention}
                 placeholder: ${ref.roles_placeholder}
-          - type: modal_input
+          - type: messages
             key: messages
             emoji: 💬
             label: ${ref.notification_messages}
-            description:
-              en-us: "One of the messages is picked at random each time. You can use:\n- `{streamer}`: the streamer's name on Kick\n- `{stream_link}`: the live link"
-              pt-br: "Uma das mensagens é sorteada a cada vez. Você pode usar:\n- `{streamer}`: o nome do streamer na Kick\n- `{stream_link}`: o link da live"
             keys:
               value: notification_messages
+              mode: notification_messages_mode
+            screen:
+              description:
+                en-us: "When there's more than one, I pick one at random for each live. You can use:\n- `{streamer}`: the streamer's name on Kick\n- `{stream_link}`: the live link"
+                pt-br: "Quando houver mais de uma, eu sorteio uma a cada live. Você pode usar:\n- `{streamer}`: o nome do streamer na Kick\n- `{link_da_live}`: o link da live"
             button:
               label: ${ref.edit_messages}
-            format: code_block
+            default: notifications_kick.ui.announcement.message
+            max: 3
             modal:
-              title: ${ref.notification_messages}
-              inputs:
-                - label: ${ref.random_message_1}
-                  max_length: 100
-                  multiline: true
-                  normalize:
-                    name: without_group_mentions
-                - label: ${ref.random_message_2}
-                  max_length: 100
-                  required: false
-                  multiline: true
-                  normalize:
-                    name: without_group_mentions
-                - label: ${ref.random_message_3}
-                  max_length: 100
-                  required: false
-                  multiline: true
-                  normalize:
-                    name: without_group_mentions
+              title: ${ref.notification_message}
+              input:
+                label: ${ref.message}
+                placeholder: ${ref.live_message_placeholder}
+                description:
+                  en-us: "Use {streamer} for the name and {stream_link} for the live link."
+                  pt-br: "Use {streamer} para o nome e {link_da_live} para o link da live."
+                max_length: 100
+                multiline: true
+                normalize:
+                  name: without_group_mentions
         # open: state keys of the card -> a value or a text
         defaults:
           mention: everyone
-          notification_messages: ${ref.streamer_live_message}
 
   - type: review
     key: confirm

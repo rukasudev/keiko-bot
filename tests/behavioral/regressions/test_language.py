@@ -117,7 +117,9 @@ async def twitch_status(deps, guild):
 
     channel, guild_data, notification, stream_info, user_info = twitch_notice(guild)
     await announce_live(LIVES, live_of(stream_info, user_info), guild_data, notification)
-    await show_status(LIVES, guild_data, notification, "gaules", "offline", "2h")
+    await show_status(
+        LIVES, guild_data, notification, ("gaules", "gaules"), "offline", "2h"
+    )
     return channel.get_last_embed().footer.text, (
         "commands.live_notice.overrides.0.footer"
     )
@@ -322,12 +324,12 @@ GREETING = {
     "pt-br": {
         "buttons": ["Configurar", "Ajuda"],
         "language": "🇧🇷 Português",
-        "category": "🔔 **Notificações:** Twitch Lives, Kick Lives, YouTube Vídeos, Lembretes de Aniversário e YouTube Lives.",
+        "category": "🔔 **Notificações:** Lembretes de Aniversário, Twitch Lives, Kick Lives, YouTube Vídeos e YouTube Lives.",
     },
     "en-us": {
         "buttons": ["Setup", "Help"],
         "language": "🇺🇸 English",
-        "category": "🔔 **Notifications:** Twitch Lives, Kick Lives, YouTube Videos, Birthday Reminders and YouTube Lives.",
+        "category": "🔔 **Notifications:** Birthday Reminders, Twitch Lives, Kick Lives, YouTube Videos and YouTube Lives.",
     },
 }
 
@@ -400,7 +402,7 @@ async def test_an_en_us_admin_sees_english_fields_after_a_pt_br_run(
     deps.redis_client.flushdb()
 
     scenario = await welcome.open_card(scenario_factory, "en-us")
-    await scenario.click("customize:messages")
+    await welcome.open_title(scenario)
 
     assert welcome.TITLE_FIELD["en-us"] in scenario.pending_modal_fields()
 
@@ -411,8 +413,8 @@ LOCALES = ("en-us", "pt-br")
 @pytest.mark.parametrize(
     "locale,title",
     [
-        ("en-us", "🚨 Auto Roles Disabled"),
-        ("pt-br", "🚨 Cargos Automáticos Desativados"),
+        ("en-us", "🚨 Auto Roles disabled"),
+        ("pt-br", "🚨 Cargos Automáticos desativados"),
     ],
 )
 async def test_the_roles_sync_of_a_server_without_the_feature_shows_its_real_title(
@@ -426,11 +428,13 @@ async def test_the_roles_sync_of_a_server_without_the_feature_shows_its_real_tit
     `deactivated`): the error wrote
     only its `message`, and `response_error_embed` reads `<error>.title` and
     `<error>.message`, so the missing title came back as its own key. Shared behaviour:
-    `response_error_embed` (`app/ui/embed.py`), which every command and the form adapter
-    call with an error key. Consumer that exposed it: `set_on_default_roles_sync` in
-    `app/commands/roles/service.py`. Guaranteed: that embed shows its real title in both
-    locales, and every error key `app/` passes to `response_error_embed` as a literal, or
-    under a literal prefix, resolves both its title and its message in both locales.
+    `response_error_embed` and `response_error_card` (`app/ui/embed.py`), which every
+    command and the form adapter call with an error key (the sync answers a card since
+    step 52 round 4). Consumer that exposed it: `set_on_default_roles_sync` in
+    `app/commands/roles/service.py`. Guaranteed: that error shows its real title in both
+    locales, and every error key `app/` passes to `response_error_embed` or
+    `response_error_card` as a literal, or under a literal prefix, resolves both its title
+    and its message in both locales.
     """
     from app.commands.roles import service
 
@@ -440,12 +444,13 @@ async def test_the_roles_sync_of_a_server_without_the_feature_shows_its_real_tit
 
     await service.set_on_default_roles_sync(interaction)
 
-    embed = interaction.followup.send.await_args.kwargs["embed"]
-    assert embed.title == title
-    assert "default_roles" not in embed.title and ".title" not in embed.title
-    assert embed.color.value == int(Style.RED_COLOR, 16)
-    message = ml("default_roles.ui.errors.deactivated.message", locale)
-    assert embed.description.startswith(f"{message}\n")
+    view = interaction.followup.send.await_args.kwargs["view"]
+    [card] = view.children
+    shown, described, *_footer = card_texts(view)
+    assert shown == f"### {title}"
+    assert "default_roles" not in shown and ".title" not in shown
+    assert card.accent_colour.value == int(Style.RED_COLOR, 16)
+    assert described == ml("default_roles.ui.errors.deactivated.message", locale)
 
 
 def _error_keys():
@@ -457,7 +462,7 @@ def _error_keys():
             func = node.func
             name = func.attr if isinstance(func, ast.Attribute) else ""
             name = func.id if isinstance(func, ast.Name) else name
-            if name != "response_error_embed":
+            if name not in ("response_error_embed", "response_error_card"):
                 continue
             where = f"{path.relative_to(APP.parent)}:{node.lineno}"
             argument = node.args[0]
@@ -533,16 +538,19 @@ def test_every_error_a_command_writes_draws_its_real_title(block, locale):
     validators name by its block. Consumer that exposed it: the default roles
     panel (`DefaultRolesFeature.open`). Guaranteed: every block a command writes
     under `errors` is an error with a title and a message, so it draws with its
-    real title; a text that is no error lives in the block that draws it.
+    real title; a text that is no error lives in the block that draws it. An error
+    that names what was refused (the streamer typed) draws with that fact given.
     """
-    from app.ui.embed import response_error_embed
+    from app.core.facts import owner_of
+    from app.ui.embed import ErrorBlock, response_error_embed
 
     loaded = i18n.keys(locale)
     missing = [
         part for part in ("title", "message")
         if not isinstance(loaded.get(f"{block}.{part}"), str)
     ]
-    embed = response_error_embed(block, locale)
+    needed = i18n.needs(i18n.block(block, ErrorBlock), owner_of(block))
+    embed = response_error_embed(block, locale, facts={fact: "x" for fact in needed})
 
     assert missing == [], f"{block} is no error: it writes no {missing}"
     assert block not in (embed.title or "") and ".title" not in (embed.title or "")

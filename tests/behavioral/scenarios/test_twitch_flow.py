@@ -17,13 +17,20 @@ import json
 
 import discord
 import pytest
+import requests
 
 from app.constants import KeikoIcons
 from app.core.commands import setup_features
 from app.core.utils import command_text, ml
 from app.data import data, wait
+from tests.helpers.components import card_texts
 from tests.behavioral.flows import twitch, youtube
-from tests.behavioral.flows.common import GUILD_ID, open_manager, seed_document
+from tests.behavioral.flows.common import (
+    GUILD_ID,
+    open_manager,
+    seed_document,
+    write_message,
+)
 from tests.behavioral.harness.copy_keys import copy_text
 
 pytestmark = pytest.mark.behavioral
@@ -69,9 +76,7 @@ async def _card_to_review(scenario, streamer, messages=None):
     await twitch.pick_channel(scenario)
     await twitch.submit_streamer(scenario, streamer)
     if messages:
-        await scenario.click("customize:messages")
-        fields = scenario.pending_modal_fields()
-        await scenario.submit_modal(dict(zip(fields, messages)))
+        await write_message(scenario, "notification_messages_mode", *messages)
     await scenario.click("done")
 
 
@@ -97,32 +102,6 @@ def _only(document=twitch.ENABLED):
             "values": [twitch.notification("100", "gaules")],
         },
     }
-
-
-async def test_the_card_shows_the_picture_of_the_streamer_just_typed(
-    scenario_factory, deps
-):
-    """Lucas: once the streamer is typed, show their picture on the card. The
-    picture comes from the same lookup that validates the nick, and it is never
-    saved with the item. Since beta.2 (P3) it sits under the streamer section,
-    like the welcome banner under its field, and the header keeps Keiko's."""
-    scenario = await twitch.open_card(scenario_factory, deps, LOCALE)
-    await twitch.submit_streamer(scenario, "gaules")
-
-    scenario.expect_message(components_v2=True)
-    items = list(scenario.current_message.view.walk_children())
-    gallery = [
-        entry.media.url
-        for item in items
-        if isinstance(item, discord.ui.MediaGallery)
-        for entry in item.items
-    ]
-    thumbnails = [
-        item.media.url for item in items if isinstance(item, discord.ui.Thumbnail)
-    ]
-    assert any("gaules.jpg" in url for url in gallery), gallery
-    assert thumbnails == [KeikoIcons.IMAGE_01], thumbnails
-    await scenario.finish()
 
 
 async def test_the_message_preview_walks_through_every_text():
@@ -180,11 +159,35 @@ async def test_a_streamer_typed_with_an_at_sign_is_found_and_saved_without_it(
     await scenario.finish()
 
 
+async def test_a_twitch_outage_while_the_streamer_is_looked_up_shows_the_generic_error(
+    scenario_factory, deps, outside_dev, monkeypatch
+):
+    """Broke as (PR #72 architecture review): Twitch's account lookup read a Twitch
+    that did not answer as a login with no account, so the card said the streamer
+    does not exist. Shared behaviour: the Twitch account lookup
+    (`app/integrations/twitch/accounts.py`) under `SubscriptionFeature.prefetch`.
+    Consumer that exposed it: notifications_twitch, beside StreamElements. Guaranteed:
+    the card shows the generic error, as Kick's does, and nothing is subscribed."""
+    scenario = await twitch.open_card(scenario_factory, deps, LOCALE)
+    await twitch.pick_channel(scenario)
+
+    def twitch_is_down(login):
+        raise requests.ConnectionError("Twitch did not answer")
+
+    monkeypatch.setattr(deps.twitch, "get_user_info", twitch_is_down)
+    await twitch.submit_streamer(scenario, "gaules")
+
+    scenario.expect_error(ml("errors.generic.message", locale=LOCALE))
+    assert deps.twitch.subscribe_calls == []
+    await scenario.finish()
+
+
 async def test_an_item_card_saves_the_item_the_notifier_reads(
     scenario_factory, deps, outside_dev
 ):
-    """The notifier reads channel.value, streamer.value and a ;-joined
-    notification_messages.value it splits: the item card must save exactly that."""
+    """The notifier reads channel.value, streamer.value and the
+    notification_messages.value it splits, a list since step 52 round 3, with the
+    mode that says they are the admin's own: the item card must save exactly that."""
     scenario = await twitch.open_card(scenario_factory, deps, LOCALE)
     await _card_to_review(
         scenario,
@@ -199,9 +202,11 @@ async def test_an_item_card_saves_the_item_the_notifier_reads(
     [item] = document["notifications"]["values"]
     assert item["streamer"]["value"] == "gaules"
     assert str(item["channel"]["value"]).isdigit()
-    assert item["notification_messages"]["value"] == (
-        "{streamer} on! {stream_link};Corre, {streamer}!"
-    )
+    assert item["notification_messages"]["value"] == [
+        "{streamer} on! {stream_link}",
+        "Corre, {streamer}!",
+    ]
+    assert item["notification_messages_mode"]["value"] == "custom"
     assert "notification" not in item
     await scenario.finish()
 
@@ -218,9 +223,10 @@ async def test_a_new_notice_starts_on_everyone_and_writes_it_in_front(
 
     notice = _items()[0]
     assert notice["mention"]["_raw_value"] == "everyone"
-    assert notice["notification_messages"]["value"] == (
-        "gaules está ao vivo! https://twitch.tv/gaules"
-    ), "the message keeps no @everyone of its own"
+    assert notice["notification_messages"]["value"] == [
+        "{streamer} está ao vivo! {link_da_live}"
+    ], "the message keeps no @everyone of its own"
+    assert notice["notification_messages_mode"]["value"] == "default"
     await scenario.finish()
 
 
@@ -271,7 +277,7 @@ async def test_the_panel_lists_the_roles_only_while_the_notice_mentions_them(
     scenario = await open_manager(scenario_factory, deps, LOCALE, feature.FORM, seed)
 
     panel = "\n".join(_texts(scenario))
-    assert f"📣 **{_section('mention')}:** {_option(option)}" in panel
+    assert f"**{_section('mention')}:** {_option(option)}" in panel
     assert (f"**{roles_line}:** <@&201>" in panel) is lists_roles
     assert (roles_line in panel) is lists_roles
     await scenario.finish()
@@ -291,15 +297,16 @@ async def test_editing_an_item_from_its_own_edit_moves_the_subscription(
     await scenario.finish()
 
 
-async def test_editing_the_streamer_of_a_saved_item_rewrites_its_messages(
+async def test_editing_the_streamer_of_a_saved_item_keeps_its_messages(
     scenario_factory, deps
 ):
-    """tw-5 (beta.2): when the streamer changes on a saved item, the old name and
-    link written in its messages become the new ones, like in the setup."""
-    written = "gaules está ao vivo! https://twitch.tv/gaules"
+    """tw-5 (beta.2) rewrote the old name and link written in a saved item's messages;
+    since step 52 round 3 the messages keep their variables (data/0010 puts Keiko's
+    back), so a new streamer leaves them as they are and the sender fills its name."""
+    written = "{streamer} está ao vivo! {link_da_live}"
     notice = {
         **twitch.notification("100", "gaules"),
-        "notification_messages": {"value": written, "style": "bullet"},
+        "notification_messages": {"value": [written], "style": "code-block"},
     }
     document = {
         **twitch.ENABLED,
@@ -313,9 +320,7 @@ async def test_editing_the_streamer_of_a_saved_item_rewrites_its_messages(
 
     item = _items()[0]
     assert item["streamer"]["value"] == "cellbit"
-    assert item["notification_messages"]["value"] == (
-        "cellbit está ao vivo! https://twitch.tv/cellbit"
-    )
+    assert item["notification_messages"]["value"] == [written]
     await scenario.finish()
 
 
@@ -357,15 +362,17 @@ async def test_removing_the_only_streamer_asks_and_turns_twitch_off(
     scenario.expect_message(
         title_contains=copy_text("commands.responses.remove.overrides.1.title", LOCALE)
     )
-    [warning] = scenario.current_message.embeds
+    question = scenario.current_message
+    assert question.flags.components_v2 and not question.embeds, "a red card"
+    _title, warning, *_rest = card_texts(question.view)
     head, tail = copy_text(
         "notifications_twitch.form.steps.notifications.last_item_warning",
         LOCALE,
         feature=command_text(feature, "command.setup.label", LOCALE),
     ).split("$item")
-    assert warning.description.startswith(head)
-    assert warning.description.endswith(tail)
-    assert f"**{_section('streamer')}:** gaules" in warning.description
+    assert warning.startswith(head)
+    assert warning.endswith(tail)
+    assert f"**{_section('streamer')}**\n> gaules" in warning
     await scenario.click("remove_items")
 
     assert wait(data().guild_cogs.find_cog_by_guild_id(GUILD_ID, twitch.FORM)) is None

@@ -125,7 +125,9 @@ reached as `data().<database>_<collection>` (`data().guild_cogs`,
 `{guild_id, enabled, **options, state: {...}}`, and splits it back on a write, so a
 feature module never names `options`. What Keiko learns on its own goes through
 `data().guild_cogs.set_cog_state(guild_id, cog, fields)`. The birthday config keeps the form's keys
-(`channel`, `notification_time`, `mention`, `mention_roles`, `default_message`; the old
+(`channel`, `notification_time`, `mention`, `mention_roles`, `default_message`,
+`self_registration`, whether a member adds their own birthday with `/birthday`, `true`
+unless the admin closed it, `data/0013`; the old
 `mention_everyone` stays one release, unread, since `data/0008`); its time zone is the
 server's. Who a notice pings is its own field too: each Twitch and YouTube item keeps
 `mention` (`none`, `everyone`, `here` or `roles`) and, for roles, `mention_roles`, and
@@ -182,8 +184,12 @@ hex string Keiko writes in the saved menu's own `state` (`{menu_id}`, never an a
 of the form) when the menu is added and keeps when it is edited. A save posts the
 menu, or edits its message where it still is and posts it again when someone deleted
 it; removing the menu or turning the feature off deletes the message and its
-document. `posted_message` and `delete_posted` (`app/core/posted.py`) find and
-delete such a message for any command, by its key and subject.
+document. A menu of reactions keeps the emoji the admin chose for each role in its
+item, `emojis` (`{value: {<role id>: <emoji>}}`: a character emoji, or a server's as
+`<:name:id>`), a role it does not name wearing the number of its place; Keiko reacts
+with each one and finds a member's reaction's role by it, a server's emoji by its id.
+`posted_message` and `delete_posted` (`app/core/posted.py`) find and delete such a
+message for any command, by its key and subject.
 
 One schedule per server and date holds the reminder every birthday on that date
 shares, so a date cannot get a second reminder. A reminder from before each server
@@ -230,6 +236,8 @@ that starts again.
 |---|---|---|---|
 | `cache:` | a copy of a document or an answer | `cache:cog:{guild_id}:{cog}` (`DBConfigs.CACHE_COG_KEY`) | 5 min, 1 min when the server has none |
 | | | `cache:stream_elements:commands:{channel_id}` (`Commands.CACHE_STREAM_ELEMENTS_COMMANDS`) | 24 h, 5 min with no command |
+| | | `cache:picture:{digest}` (`DBConfigs.CACHE_PICTURE_KEY`), the link one of Keiko's own pictures (a step strip, an intro GIF) was uploaded to, by the digest of its content, so a restart draws the same link | while the link stays good to draw: its `ex=` less an hour, about 23 h |
+| | | `cache:reply:{guild_id}:{subject}:{user_id}` (`ViewConstants.REDIS_KEPT_REPLY`), the token of a member's click on a public message (a role menu, by its id) and the private reply it sent, so the member's next click edits that reply (`app/core/replies.py`) | 14 min (`ViewConstants.KEPT_REPLY_SECONDS`), under the 15 Discord keeps a click's token |
 | `claim:` | this was done once already | `claim:twitch:live:{streamer}:{started_at}` (`Commands.REDIS_TWITCH_LIVE_CLAIM`) | 24 h |
 | | | `claim:youtube:video:{video_id}` (`Commands.REDIS_YOUTUBE_VIDEO_CLAIM`) | 7 d |
 | | | `claim:youtube:live:{video_id}` (`Commands.REDIS_YOUTUBE_LIVE_CLAIM`), whichever of the hub's notice and the due pass sees the live first | 7 d |
@@ -278,11 +286,11 @@ its indexes (`docs/migrations.md`), and the query-plan test proves every query o
 | XP and levels | `guild.cogs`: XP per message, ignored channels, roles per level | `guild.levels` (hot): xp, level; index `{guild_id, xp: -1}` for the ranking | `activity`: `level.reached` | the cooldown and the XP summed in memory, one batched `$inc` about every 10 s |
 | Server blacklist | `guild.cogs`: words, members, the action | none | `activity`: `message.blocked` | the rules compiled in memory, as Block Links does |
 | Keiko blacklist | none | `keiko.blocklist`: `user:{id}` or `guild:{id}`, the reason, until when | `changes`: who blocked | the whole list in memory, reloaded every minute |
-| Role by time (inside Auto Roles, `default_roles`) | `guild.cogs`: the rungs in `options.role_ladder` (up to 5, a time and one role each, the time an amount of days, weeks, months or years stored as the span `time` (`P7D`, `P3W`, `P5M`, `P1Y`), kept shortest first and one per calendar span), each with its own start in the item's `state.since`, the moment from which a member who reaches it counts: written as the rung is saved (a setup, an Add, or an edit that changes its time, kept by any other edit), cleared when the admin says yes to giving it at once, kept when they say no; a rung with no start counts every member, and `data/0009` gives a document from before the ladder its empty `role_ladder` | none: the time counts calendar days, weeks, months and years from Discord's `joined_at` in the server's zone (a month too short for the day ending on its last day), so a member who leaves and comes back starts again | `activity`: `value.delivered` per member moved to a rung | `keiko.schedules`: `role_ladder:{guild_id}`, due at the server's next midnight in its time zone, moved there by each pass and on every save (a save keeps a pass already due, so one just after midnight never puts off the day's pass), dropped when paused, deleted or left without rungs; the passes due together run `Commands.DEFAULT_ROLES_LADDER_SERVERS_AT_ONCE` servers at a time |
+| Role by time (inside Auto Roles, `default_roles`) | `guild.cogs`: the rungs in `options.role_ladder` (up to 5, a time and one role each, the time an amount of days, weeks, months or years stored as the span `time` (`P7D`, `P3W`, `P5M`, `P1Y`), kept shortest first and one per calendar span), each with its own start in the item's `state.since`, the moment from which a member who reaches it counts: written as the rung is saved (a setup, an Add, or an edit that changes its time, kept by any other edit), cleared when the admin says yes to giving it at once, kept when they say no; a rung with no start counts every member, and `data/0009` gives a document from before the ladder its empty `role_ladder`; whether a member stacks every time role reached in `options.role_ladder_accumulate` (`{style: "boolean", values: bool}`, off by default: only the highest stays, the others are taken), which `data/0014` gives a document from before the choice, off | none: the time counts calendar days, weeks, months and years from Discord's `joined_at` in the server's zone (a month too short for the day ending on its last day), so a member who leaves and comes back starts again | `activity`: `value.delivered` per member moved to a rung | `keiko.schedules`: `role_ladder:{guild_id}`, due at the server's next midnight in its time zone, moved there by each pass and on every save (a save keeps a pass already due, so one just after midnight never puts off the day's pass), dropped when paused, deleted or left without rungs; the passes due together run `Commands.DEFAULT_ROLES_LADDER_SERVERS_AT_ONCE` servers at a time |
 | Warnings | `guild.cogs` | `guild.members`: the warning count | `activity`: a warning, with the reason | `keiko.schedules` when a warning expires |
 | Giveaways | `guild.cogs` | `guild.messages`: the post; `guild.entries` (hot): who entered | `activity`: the winner drawn | `keiko.schedules`: the end |
 | Tickets | `guild.cogs` | `guild.messages`: the panel; `guild.tickets`: the open tickets | `activity`: opened, closed | none |
-| Reaction roles | `guild.cogs`: up to three menus (channel, title, text, mode, roles), each with its id in its `state` | `guild.messages`: each posted menu, by menu id | `value.delivered`: a role given | none |
+| Reaction roles | `guild.cogs`: up to three menus (channel, title, text, footer, image, mode, roles, and `reply`, the message a member who picks a role gets, with `reply_mode`: Keiko's (`default`), the admin's own (`custom`) or none, `data/0012`), each with its id in its `state` | `guild.messages`: each posted menu, by menu id | `value.delivered`: a role given | none |
 
 Notifications for a new streaming platform follow Twitch. Take Kick
 (`notifications_kick`, `app/commands/kick/`):

@@ -47,6 +47,7 @@ async def test_a_completed_setup_ends_as_saved(scenario_factory, story):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.click("done")
+    await scenario.click("done")
     await scenario.confirm()
 
     session = only(story)
@@ -61,6 +62,7 @@ async def test_a_saved_setup_reads_as_a_summary_of_what_was_configured(
 ):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
 
@@ -79,22 +81,24 @@ async def test_one_session_produces_one_message_not_one_per_click(
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.click("done")
+    await scenario.click("done")
     await scenario.confirm()
 
     assert len(story) == 1, "every click must edit the same message"
     await scenario.finish()
 
 
-async def test_discarding_with_the_button_ends_as_discarded(scenario_factory, story):
+async def test_walking_away_from_a_setup_ends_as_abandoned_at_its_step(
+    scenario_factory, story
+):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.select_option("allow_all", target="mode")
-    await scenario.click("cancel")
-    await scenario.click("Descartar tudo")
+    await scenario.leave()
 
     session = only(story)
-    assert session["result"] == "discarded"
-    assert any("discarded at" in line for line in session["lines"])
+    assert session["result"] == "abandoned"
+    assert not any("discarded at" in line for line in session["lines"])
     await scenario.finish()
 
 
@@ -117,6 +121,7 @@ async def test_a_timeout_after_a_save_does_not_reopen_the_story(
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.click("done")
+    await scenario.click("done")
     await scenario.confirm()
 
     await scenario.expire()
@@ -134,6 +139,7 @@ async def test_a_validation_failure_shows_the_field_not_what_was_typed(
     await scenario.confirm()
     await scenario.click("customize:answer")
     await scenario.submit_modal({"resposta": secret})
+    await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
 

@@ -1,8 +1,8 @@
 """Behavioral scenarios: what every form's card does, whichever command draws it.
 
-Cancelar asks only when there is something to lose: with nothing answered the
-setup closes at once as a discard, otherwise it asks to keep or discard, with the
-keep button in grey (PR15 round 5, k03b; round 6, m08).
+No setup screen has a Cancelar (step 52): Voltar walks back one step, the first
+step's to the intro, and a setup the admin walks away from expires as abandoned,
+with nothing saved and nothing asked.
 
 A list drawn inside the card or the panel adds beside its title, removes several
 items after one confirmation that names them, and previews each item on its own;
@@ -34,6 +34,7 @@ from app.forms.form.form_yaml import CardStep, ListStep, registry
 from tests.behavioral.flows import birthdays, block_links, twitch
 from tests.behavioral.flows.common import GUILD_ID
 from tests.behavioral.harness import locators
+from tests.helpers.components import card_texts
 from tests.mocks.discord import create_guild, create_member
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("form_engine")]
@@ -69,75 +70,45 @@ def _names(recorded):
     return [event["type"] for event in recorded]
 
 
-# --------------------------------------------------------------------- cancel
-
-
-def _confirmations(scenario, locale):
-    title = ml("commands.responses.discard.title", locale)
-    return [
-        event
-        for event in scenario.outputs
-        if (event.get("embed") or {}).get("title", "").endswith(title)
-    ]
+# -------------------------------------------------------------------- leaving
 
 
 @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
-@pytest.mark.parametrize("on_card", [False, True], ids=["intro", "card"])
-async def test_cancel_with_nothing_answered_closes_at_once(
-    scenario_factory, analytics_events, locale, on_card
+async def test_back_on_the_first_step_shows_the_intro_and_ends_nothing(
+    scenario_factory, analytics_events, locale
 ):
     scenario = await scenario_factory(locale=locale).start("block_links")
-    if on_card:
-        await scenario.confirm()
+    assert [button.label for button in _buttons(scenario)] == [
+        ml("buttons.configure.label", locale)
+    ]
+    await scenario.confirm()
+    await scenario.select_option("allow_all", target="mode")
     session_id = scenario.session.id
 
-    await scenario.cancel()
+    await scenario.go_back()
 
-    assert not _confirmations(scenario, locale), "nothing to lose, nothing asked"
-    scenario.expect_status("cancelled", session_id)
-    assert not [button for button in _buttons(scenario) if not button.disabled]
-    assert "setup.discarded" in _names(analytics_events)
+    scenario.expect_step("form")
+    scenario.expect_status("active", session_id)
+    assert "setup.discarded" not in _names(analytics_events)
+    assert "setup.step_back" in _names(analytics_events)
     await scenario.finish()
 
 
-async def test_cancel_after_an_answer_asks_to_keep_or_discard(
-    scenario_factory, analytics_events
+async def test_a_setup_left_alone_ends_as_abandoned_and_saves_nothing(
+    scenario_factory, analytics_events, deps
 ):
     scenario = await scenario_factory(locale=LOCALE).start("block_links")
     await scenario.confirm()
     await scenario.select_option("allow_all", target="mode")
     session_id = scenario.session.id
 
-    await scenario.cancel()
+    await scenario.leave()
 
-    assert _confirmations(scenario, LOCALE)
-    scenario.expect_status("awaiting", session_id)
-    await scenario.click(ml("buttons.discard.label", LOCALE))
-    scenario.expect_status("cancelled", session_id)
-    assert "setup.discarded" in _names(analytics_events)
-    await scenario.finish()
-
-
-@pytest.mark.parametrize(
-    "locale,title",
-    [("pt-br", "🚨 Descartar Configurações?"), ("en-us", "🚨 Discard Settings?")],
-)
-async def test_the_confirmation_asks_to_discard_and_keeps_editing_in_grey(
-    scenario_factory, locale, title
-):
-    """The confirmation is named after what it does, and continuing is not the green,
-    primary-looking choice (PR15 round 6, m08)."""
-    scenario = await scenario_factory(locale=locale).start("block_links")
-    await scenario.confirm()
-    await scenario.select_option("allow_all", target="mode")
-
-    await scenario.cancel()
-
-    assert _confirmations(scenario, locale)
-    assert ml("commands.responses.discard.title", locale) == title
-    keep = next(b for b in _buttons(scenario) if b.label == ml("buttons.keep.label", locale))
-    assert keep.style == discord.ButtonStyle.secondary
-    await scenario.click(ml("buttons.discard.label", locale))
+    scenario.expect_status("expired", session_id)
+    assert "setup.abandoned" in _names(analytics_events)
+    assert "setup.discarded" not in _names(analytics_events)
+    found = {"guild_id": GUILD_ID}
+    assert scenario.get_persisted("guild", "block_links", found) is None
     await scenario.finish()
 
 
@@ -154,7 +125,7 @@ async def test_each_streamer_on_the_panel_previews_its_own_announcement(
 
     preview = _shown(_sent(scenario)[-1])
     assert "cellbit" in preview and "gaules" not in preview
-    assert ml("notifications_twitch.ui.announcement.samples.description", LOCALE) in preview
+    assert ml("notifications_twitch.ui.announcement.samples.title", LOCALE) in preview
     scenario.expect_component(label_or_action="aside:preview:notifications$0")
     await scenario.finish()
 
@@ -200,15 +171,14 @@ async def test_the_summary_removes_several_items_at_once(scenario_factory):
     """The birthday list this ran on left the setup (bd-3); the block links
     summary keeps the contract: one confirmation names every item chosen.
     Since bl-7 the links are added on the card, and the review removes them."""
-    link = block_links.LINK_FIELD[LOCALE]
-    scenario = await block_links.open_card(scenario_factory, LOCALE)
+    scenario = await block_links.open_optionals(scenario_factory, LOCALE)
     await scenario.click(block_links.EXCEPTIONS)
     await scenario.click(block_links.CUSTOM_LINKS)
-    await scenario.submit_modal({link: "meusite.com.br"})
+    await block_links.add_link(scenario, "meusite.com.br", LOCALE)
     await scenario.go_back()
     await scenario.click("done")
     await scenario.click("add:custom_links")
-    await scenario.submit_modal({link: "docs.example.org"})
+    await block_links.add_link(scenario, "docs.example.org", LOCALE)
 
     await scenario.click("remove:custom_links")
     await scenario.select_option(["custom_links$0", "custom_links$1"])
@@ -225,12 +195,11 @@ async def test_the_card_removes_the_links_it_lists_and_stays_on_screen(
 ):
     """bl-7: the card's own list removes too, and the screen that draws it stays
     in front (the exceptions screen since round 5 E)."""
-    link = block_links.LINK_FIELD[LOCALE]
-    scenario = await block_links.open_card(scenario_factory, LOCALE)
+    scenario = await block_links.open_optionals(scenario_factory, LOCALE)
     await scenario.click(block_links.EXCEPTIONS)
     for typed in ("meusite.com.br", "docs.example.org"):
         await scenario.click(block_links.CUSTOM_LINKS)
-        await scenario.submit_modal({link: typed})
+        await block_links.add_link(scenario, typed, LOCALE)
 
     await scenario.click("remove:custom_links")
     await scenario.select_option(["custom_links$1"])
@@ -261,13 +230,14 @@ async def test_a_birthday_found_by_search_is_removed_from_its_own_screen(
     await scenario.finish()
 
 
-async def test_the_birthday_panel_lists_the_next_birthdays_as_bullets(
+async def test_the_birthday_panel_quotes_the_next_birthdays_under_their_title(
     scenario_factory, deps
 ):
     """Broke as: the counts block read "Próximos aniversários: 1. <@555>: 12 de
     maio" and "2. <@777>: 12 de junho" on a bare next line, a numbered text glued
-    to its label, while every other list of the panel is bullets under its title
-    (P4). The next birthdays are a list of values, drawn like one."""
+    to its label (P4). The next birthdays are a list of values, drawn like one:
+    since step 52 (the owner's drawing of the panel) each one is a quote under the
+    bare bold title, one per line."""
     scenario = await birthdays.open_manager(
         scenario_factory, deps, LOCALE, members=("555", "777")
     )
@@ -276,7 +246,7 @@ async def test_the_birthday_panel_lists_the_next_birthdays_as_bullets(
     first, second = (format_mm_dd_label(day, LOCALE) for day in ("05-12", "06-12"))
     panel = _shown(scenario.outputs[-1])
     assert (
-        f"**{label}:**\\n- <@555>: {first}\\n- <@777>: {second}" in panel
+        f"**{label}**\\n> <@555>: {first}\\n> <@777>: {second}" in panel
     ), panel
     await scenario.finish()
 
@@ -285,10 +255,10 @@ async def test_a_birthday_search_opens_the_member_with_picture_and_messages(
     scenario_factory, deps
 ):
     """N2 and B5 (round 3): picking the member on Pesquisar opens them at once,
-    with no Confirmar, under the member's title and a separator: the birthday, the
-    messages that will celebrate them, then their picture big below (the screen
-    itself is the `reminders_birthday/manager_search` golden). The picture is the
-    member's own, read from the server's members."""
+    with no Confirmar, under the member's title and a separator: the birthday and
+    the messages that will celebrate them, their picture small beside them since
+    step 52 round 2 (the screen itself is the `reminders_birthday/manager_search`
+    golden). The picture is the member's own, read from the server's members."""
     scenario = await birthdays.open_manager(
         scenario_factory, deps, LOCALE, members=("555", "777")
     )
@@ -297,12 +267,13 @@ async def test_a_birthday_search_opens_the_member_with_picture_and_messages(
     await scenario.select_option("Amiga")
 
     drawn = list(scenario.current_message.view.children[0].children)
-    assert [type(item).__name__ for item in drawn[:4]] == [
-        "TextDisplay", "Separator", "TextDisplay", "MediaGallery"
+    assert [type(item).__name__ for item in drawn[:3]] == [
+        "TextDisplay", "Separator", "Section"
     ]
-    assert [item.media.url for item in drawn[3].items] == [
+    assert not any(isinstance(item, discord.ui.MediaGallery) for item in drawn)
+    assert drawn[2].accessory.media.url == (
         "https://cdn.discordapp.com/avatars/777/fake.png"
-    ], "the picture is the member's own, read from the server's members"
+    ), "the picture is the member's own, read from the server's members"
     scenario.expect_component(label_or_action="remove_this:reminders_birthday$1")
     await scenario.finish()
 
@@ -323,7 +294,9 @@ async def _twitch_messages(scenario_factory, deps):
     scenario = await twitch.open_card(scenario_factory, deps, LOCALE)
     await twitch.pick_channel(scenario)
     await twitch.submit_streamer(scenario, "gaules")
-    return scenario, "customize:messages"
+    await scenario.select_option("custom", target="notification_messages_mode")
+    await scenario.click("customize:messages")
+    return scenario, "customize:messages$0"
 
 
 async def _birthday_message(scenario_factory, deps):
@@ -335,15 +308,8 @@ async def _birthday_message(scenario_factory, deps):
 @pytest.mark.parametrize("card,typed,saved", [
     pytest.param(
         _twitch_messages,
-        (
-            "@everyone {streamer} ao vivo <@&201>",
-            "<@777>, olha o {streamer}: {stream_link}",
-            "@here",
-        ),
-        {
-            "notification_messages":
-                "{streamer} ao vivo;<@777>, olha o {streamer}: {stream_link}",
-        },
+        ("@everyone <@777>, olha o {streamer} ao vivo <@&201>",),
+        {"notification_messages": ["<@777>, olha o {streamer} ao vivo"]},
         id="twitch_notice",
     ),
     pytest.param(
@@ -389,9 +355,9 @@ async def test_a_message_without_a_typed_mention_is_saved_quietly(
         {scenario.pending_modal_fields()[0]: "{streamer} ao vivo! {stream_link}"}
     )
 
-    assert scenario.card_state["notification_messages"] == (
+    assert scenario.card_state["notification_messages"] == [
         "{streamer} ao vivo! {stream_link}"
-    )
+    ]
     assert _told_mention_removed(scenario) == []
     await scenario.finish()
 
@@ -444,7 +410,7 @@ async def test_an_expired_setup_opens_its_setup_again(scenario_factory, deps):
 
     await scenario.expire()
 
-    assert EXPIRED_LINE in message.embeds[0].description
+    assert EXPIRED_LINE in card_texts(message.view)
     reopen = _reopen_of(message)
     assert reopen.item.label == ml("buttons.reopen.label", locale=LOCALE)
     assert reopen.feature == "default_roles"

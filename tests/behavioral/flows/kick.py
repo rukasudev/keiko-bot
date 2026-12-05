@@ -1,7 +1,7 @@
 """Kick lives: the saved notices, the channels the fake Kick knows, and the card's
 steps (the channel, the streamer, the messages)."""
 
-from tests.behavioral.flows.common import GUILD_ID, seed_document
+from tests.behavioral.flows.common import GUILD_ID, KEPT_DEFAULT, seed_document, write_message
 
 FORM = "notifications_kick"
 
@@ -17,7 +17,8 @@ def notification(channel: str, streamer: str) -> dict:
         "channel": {"value": channel, "title": "Canal de Texto", "style": "channel"},
         "streamer": {"value": streamer, "title": "Streamer"},
         "notification_messages": {"value": [MESSAGE], "title": "Mensagens de Notificação",
-                                  "style": "bullet"},
+                                  "style": "code-block"},
+        "notification_messages_mode": dict(KEPT_DEFAULT),
         "mention": dict(EVERYONE),
     }
 
@@ -65,10 +66,8 @@ async def submit_streamer(scenario, name):
 
 
 async def submit_messages(scenario):
-    """The messages section opened and one message typed."""
-    await scenario.click("customize:messages")
-    first = scenario.pending_modal_fields()[0]
-    await scenario.submit_modal({first: "{streamer} entrou ao vivo na Kick: {stream_link}"})
+    """The admin's own messages picked, and the first one typed."""
+    await write_message(scenario, "notification_messages_mode", "{streamer} entrou ao vivo na Kick: {stream_link}")
 
 
 def seed(deps):

@@ -3,8 +3,9 @@
 `app/forms/` imports `discord` only under `discord/`, the form engine
 imports nothing else from `app` except `app.forms`, `app.constants`, the
 pure calendar of `app.core.calendar`, the pure command registry of
-`app.core.commands`, the `when` grammar of `app.core.conditions`, the facts
-and the context of `app.core.facts`, the one text syntax of `app.core.tokens`
+`app.core.commands`, the `when` grammar of `app.core.conditions`, the leading
+emoji of `app.core.emoji`, the facts and the context of `app.core.facts`, the one
+text syntax of `app.core.tokens`
 and the copy loader of `app.core.i18n` (a shared block's overrides), no
 module names a command key, no module blocks the event loop, and no comment
 tells a story.
@@ -40,6 +41,7 @@ PLATFORM_READS = (
     "app.core.calendar",
     "app.core.commands",
     "app.core.conditions",
+    "app.core.emoji",
     "app.core.facts",
     "app.core.i18n",
     "app.core.tokens",
@@ -47,6 +49,7 @@ PLATFORM_READS = (
 FORM_YAML = os.path.join(SETTINGS, "form", "form_yaml.py")
 CALENDAR = os.path.join(ROOT, "app", "core", "calendar.py")
 TOKENS = os.path.join(ROOT, "app", "core", "tokens.py")
+EMOJI = os.path.join(ROOT, "app", "core", "emoji.py")
 REGISTRY = os.path.join(ROOT, "app", "core", "commands.py")
 WORDS = {"id"}
 
@@ -96,7 +99,9 @@ def test_the_platform_imports_nothing_internal_but_itself_and_constants():
     assert offenders == []
 
 
-@pytest.mark.parametrize("path", [CALENDAR, TOKENS], ids=["calendar", "tokens"])
+@pytest.mark.parametrize(
+    "path", [CALENDAR, TOKENS, EMOJI], ids=["calendar", "tokens", "emoji"]
+)
 def test_the_pure_modules_the_platform_reads_import_only_the_standard_library(path):
     source = _source(path)
     assert IMPORTS_APP.findall(source) == []

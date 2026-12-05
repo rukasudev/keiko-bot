@@ -21,7 +21,8 @@ def _component_line(component: Dict[str, Any]) -> str:
     if kind == "text":
         return f"[text \"{_short(component.get('content'))}\"]"
     if kind == "media":
-        return f"[media x{component.get('count')}]"
+        return f"[media {' '.join(component.get('media') or [])}]"
+
     children = component.get("children")
     if children is not None:
         inner = " ".join(_component_line(c) for c in children)

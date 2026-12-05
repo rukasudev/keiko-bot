@@ -33,16 +33,16 @@ command:
 
   setup:
     label:
-      en-us: Block Links
-      pt-br: Bloquear Links
+      en-us: Link Blocking
+      pt-br: Bloqueio de Links
     description:
-      en-us: Keeps unwanted links out of your server
-      pt-br: Bloqueia links indesejados no servidor
+      en-us: I block the links you don't want in your server
+      pt-br: Bloqueio os links que você não quer no servidor
 
   stats:
     title:
-      en-us: 📊 Block Links Statistics
-      pt-br: 📊 Estatísticas de Bloquear Links
+      en-us: 📊 Link Blocking Statistics
+      pt-br: 📊 Estatísticas de Bloqueio de Links
     delivered:
       one:
         en-us: ✅ I blocked 1 link in the last $days days!
@@ -74,11 +74,20 @@ command:
   panel:
     info:
       title:
-        en-us: 🔎 Why did a link get through?
-        pt-br: 🔎 Por que um link passou?
+        en-us: Why did a link get through?
+        pt-br: Por que um link passou?
       description:
         en-us: "Right click the message, pick **Apps** and then **Check Link Blocking**: I show you which rule allowed or blocked every link in it!"
         pt-br: "Clique com o botão direito na mensagem, escolha **Apps** e depois **Validar Bloqueio de Link**: eu te mostro qual regra liberou ou bloqueou cada link dela!"
+    # open: the feature's operations -> its name and what it does
+    actions:
+      blocked_list:
+        title:
+          en-us: Links I blocked
+          pt-br: Links que eu bloqueei
+        description:
+          en-us: I show you every link I deleted, and you can filter them by member.
+          pt-br: Te mostro cada link que eu apaguei, e você pode filtrar por membro.
 
 ui:
   # open: list names -> a records list

@@ -369,6 +369,11 @@ def _members(each: str) -> dict[str, dict[str, str]]:
             found[command.key] = {
                 locale: _slash_path(named, locale) for locale in LOCALES
             }
+        for name, other in (slash.get("commands") or {}).items():
+            if "description" in other and "name" in other:
+                found[f"{command.key}.{name}"] = {
+                    locale: _slash_path((other["name"],), locale) for locale in LOCALES
+                }
     return found
 
 

@@ -91,7 +91,8 @@ contents in the report beyond what a finding needs):
   layers reach a command only through the registry, a command's copy and form live in
   its folder's bilingual `copy.yml` and `form.yml`, a command is declared once; rule 27:
   every YAML type is its own schema, every field described, open nodes `Open[T]` under
-  one `# open:` line, the reference `docs/yaml-reference.html` regenerated). Audit the
+  one `# open:` line, the reference `docs/yaml-reference.html` regenerated; rule 30: a
+  blank line between a block that returns and the code after it). Audit the
   scope against every rule in it; these came from real review comments and repeat
   findings.
 - `docs/commands.md`, "The copy schema and the primitives that read it" — read whenever

@@ -18,11 +18,11 @@ from tests.behavioral.flows.birthdays import (
     seed_config,
     type_day,
 )
-from tests.behavioral.flows.common import cancel_discard, cancel_keep
+from tests.behavioral.flows.common import abandon, back_to_intro
 from tests.behavioral.golden.paths import golden_book, golden_path
 from tests.behavioral.golden.paths.common import register_lifecycle
 
-golden_book(FORM, rendered=("form.panel", "form.review"))
+golden_book(FORM, rendered=("form.panel", "review"))
 
 
 @golden_path(FORM, "setup_happy", locales=("pt-br", "en-us"))
@@ -43,21 +43,21 @@ async def setup_validation_error_and_recover(scenario_factory, deps, locale):
     return scenario
 
 
-@golden_path(FORM, "setup_cancel_keep")
-async def setup_cancel_keep(scenario_factory, deps, locale):
+@golden_path(FORM, "setup_back_to_intro")
+async def setup_back_to_intro(scenario_factory, deps, locale):
     scenario = await open_setup(scenario_factory, locale)
     await scenario.confirm()
     await scenario.select_option("general", target="channel")
-    await cancel_keep(scenario, locale)
+    await back_to_intro(scenario)
     return scenario
 
 
-@golden_path(FORM, "setup_cancel_discard")
-async def setup_cancel_discard(scenario_factory, deps, locale):
+@golden_path(FORM, "setup_abandoned")
+async def setup_abandoned(scenario_factory, deps, locale):
     scenario = await open_setup(scenario_factory, locale)
     await scenario.confirm()
     await scenario.select_option("general", target="channel")
-    await cancel_discard(scenario, locale)
+    await abandon(scenario)
     return scenario
 
 

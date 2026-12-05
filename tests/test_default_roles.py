@@ -257,12 +257,15 @@ class TestDefaultRolesSync:
     """The sync button's messages."""
 
     async def test_the_sync_result_reads_like_keiko(self, deps, guild):
-        """Broke as: a bare green embed with no picture, no footer and no numbers."""
+        """Broke as: a bare green embed with no picture, no footer and no numbers.
+        Since step 52 round 4 both are cards in Keiko's blue, beside her picture and
+        closed by the report line."""
         from unittest.mock import AsyncMock, MagicMock
 
         from app.commands.roles import service
         from app.constants import KeikoIcons, Style
         from app.ui.embed import standard_footer
+        from tests.helpers.components import card_texts
 
         await moderations.default_roles(deps.mongo_client, str(guild.id), user_roles=["202"])
         create_member(guild, id=1, name="Ana")
@@ -277,14 +280,16 @@ class TestDefaultRolesSync:
 
         await service.set_on_default_roles_sync(interaction)
 
-        waiting = interaction.followup.send.call_args.kwargs["embed"]
-        result = message.edit.call_args.kwargs["embed"]
-        for embed in (waiting, result):
-            assert embed.color.value == int(Style.BACKGROUND_COLOR, 16)
-            assert embed.thumbnail.url == KeikoIcons.IMAGE_01
-            assert standard_footer("pt-br") in embed.description
+        waiting = interaction.followup.send.call_args.kwargs["view"]
+        result = message.edit.call_args.kwargs["view"]
+        for view in (waiting, result):
+            [card] = view.children
+            [section, *_rest] = card.children
+            assert card.accent_colour.value == int(Style.BACKGROUND_COLOR, 16)
+            assert section.accessory.media.url == KeikoIcons.IMAGE_01
+            assert card_texts(view)[-1] == f"-# {standard_footer('pt-br')}"
         synced = ml("default_roles.ui.responses.synced.description", "pt-br")
-        assert result.description.startswith(fill(synced, members=2, bots=0)), (
+        assert card_texts(result)[1].startswith(fill(synced, members=2, bots=0)), (
             "only the member roles are configured, so no bot got one"
         )
 
@@ -370,6 +375,32 @@ class TestTheRolesByTime:
 
         assert roles_of(climber) == ["Moderator"], (
             "the 30 days role given, the 7 and the 90 days ones taken"
+        )
+        assert roles_of(newcomer) == [], "below the first rung nothing changes"
+
+    async def test_a_ladder_that_stacks_gives_every_role_reached_and_takes_none(
+        self, deps, guild
+    ):
+        """The owner's mark (step 52 round 5, v29): the roles by time could only
+        replace each other. Guaranteed: with "Acumular cargos por tempo" on, a member
+        gets the role of every rung reached and keeps the ones held; with it off
+        (`test_a_member_keeps_only_the_role_of_the_highest_rung_reached`), only the
+        highest stays."""
+        await moderations.default_roles(
+            deps.mongo_client,
+            str(guild.id),
+            rungs=[(7, "202"), (30, "201"), (90, "200")],
+            accumulate=True,
+        )
+        climber = create_member(
+            guild, id=712, name="Ju", roles=["Member"], joined_at=joined(40)
+        )
+        newcomer = create_member(guild, id=713, name="Kai", joined_at=joined(2))
+
+        await climb_now(guild.id)
+
+        assert sorted(roles_of(climber)) == ["Member", "Moderator"], (
+            "the 7 and the 30 days roles held, the 90 days one not reached"
         )
         assert roles_of(newcomer) == [], "below the first rung nothing changes"
 

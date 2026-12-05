@@ -1,25 +1,21 @@
-"""A grid of option buttons."""
+"""A choice of options drawn as buttons, or as blocks when each option explains
+itself, the current one blue, then Next."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
 
-from app.constants import Style
 from app.forms.form.actions import Refusal
 from app.forms.form.actions.action import (
     Context,
-    confirm_button,
-    step_buttons,
-    step_screen,
+    block_labels,
+    card_buttons,
+    description_of,
+    footer_of,
+    heading_of,
 )
-from app.forms.form.components import (
-    Choice,
-    ChoiceOption,
-    Field,
-    Screen,
-)
-from app.forms.form.copy import text
+from app.forms.form.components import Choice, ChoiceOption, Screen
 from app.forms.form.form_state import Answer, FormSession
 from app.forms.form.form_yaml import SingleChoiceStep
 
@@ -33,34 +29,36 @@ def _selected(step: SingleChoiceStep, session: FormSession) -> list[str]:
 
 
 def render(step: Any, session: FormSession, context: Context) -> Screen:
-    """The options as buttons under the step embed."""
+    """The step's subtitle and line, its options as buttons with the chosen one
+    blue, or one block per option over its sentence when every option declares
+    one, then Next and Back; a press only marks the option."""
     locale = context.locale
     selected = _selected(step, session)
     options = tuple(
         ChoiceOption(
             label=option.label.get(locale),
             value=str(option.value),
-            style=option.style or "secondary",
+            style="primary"
+            if str(option.value) in selected
+            else option.style or "secondary",
             selected=str(option.value) in selected,
+            description=option.description.get(locale) if option.description else "",
         )
         for option in step.options
     )
-    selected_word = text("texts.selected", locale)
-    fields = tuple(
-        Field(f":flying_disc: {selected_word} #{index}", option.label)
-        for index, option in enumerate(
-            (option for option in options if option.selected), start=1
-        )
+    choose, chosen = block_labels(
+        all(option.description for option in step.options), locale
     )
-    own = () if step.auto_confirm else (confirm_button(locale),)
-
-    return step_screen(
-        step,
-        session,
-        context,
-        components=(Choice(step.key, options, step.auto_confirm),),
-        buttons=step_buttons(locale, context, *own),
-        fields=fields,
+    choice = Choice(
+        step.key, options, button_label=choose, chosen_label=chosen, slot=step.key
+    )
+    return Screen(
+        title=heading_of(step, locale, context.scope),
+        description=description_of(step, session, context),
+        components=(choice,),
+        buttons=card_buttons(context),
+        flavour="components_v2",
+        layout_footer=footer_of(step, locale),
     )
 
 
@@ -87,6 +85,3 @@ def parse(
     if len(typed) == 1:
         return {step.key: Answer(typed[0])}
     return {step.key: Answer(typed)}
-
-
-BACKGROUND = Style.BACKGROUND_COLOR

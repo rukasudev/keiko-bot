@@ -26,7 +26,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.data import wait
+from app.data import data, wait
 from app.core import servers as moderations_service
 from app.integrations.reminders import schedule as reminders_service
 from app.commands.birthdays import service as reminders_birthdays
@@ -139,6 +139,28 @@ def test_a_new_hour_moves_each_birthday_once_in_the_servers_zone(deps, birthdays
     assert saved_zone(deps) == LISBON
 
 
+def test_a_new_hour_leaves_a_date_still_waiting_for_its_reminder_to_the_repair(
+    deps, birthdays
+):
+    """A date whose reminder could not be created yet keeps waiting for the repair
+    pass, which creates it at the hour configured then; the new hour moves only the
+    reminders that exist."""
+    saved_birthday(GUILD, "557", "09-09", reminder_id=None)
+
+    wait(reminders_birthdays.save_birthday_config_changes(
+        GUILD, {"notification_time": {"values": ["10:00"]}}
+    ))
+
+    waiting = wait(data().keiko_schedules.find_schedule(
+        reminders_birthdays.birthday_schedule_id(GUILD, "09-09")
+    ))
+    assert sorted(birthdays.updates) == [
+        ("4001", SAO_PAULO, "10:00"),
+        ("4002", SAO_PAULO, "10:00"),
+    ]
+    assert waiting["reminder_id"] is None and waiting.get("due_at") is None
+
+
 def test_a_new_zone_and_hour_together_move_each_birthday_once(deps, birthdays):
     wait(reminders_birthdays.setup_birthdays(GUILD, "100", False, LISBON, "10:00"))
 
@@ -151,11 +173,20 @@ def test_a_new_zone_and_hour_together_move_each_birthday_once(deps, birthdays):
 
 
 def test_the_birthday_card_shows_the_servers_zone(deps, birthdays):
+    """Broke as: the birthday panel's Configurações screen read the server's zone
+    as its IANA name, "America/Sao_Paulo", where the card that set it reads "🇧🇷
+    Brasil (UTC-3)". Shared behaviour: none, the birthday rows the feature builds.
+    Consumer that exposed it: reminders_birthday (step 52 round 2 review).
+    Guaranteed: the panel names the server's zone by the card's own option."""
     document = wait(reminders_birthdays.birthday_manager_cog_data(GUILD))
     rows = wait(reminders_birthdays.birthday_settings_rows(GUILD, "pt-br"))
+    card = reminders_birthdays.FEATURE.definition.step("birthday_config")
+    zone = next(section for section in card.sections if section.key == "timezone")
+    label = next(o.label for o in zone.choices() if o.value == SAO_PAULO)
 
     assert document["timezone"] == SAO_PAULO
-    assert next(row for row in rows if row.key == "timezone").value == SAO_PAULO
+    shown = next(row for row in rows if row.key == "timezone").value
+    assert shown == label.get("pt-br")
 
 
 def test_the_zone_chosen_in_the_birthday_setup_is_the_servers_zone(deps, api):

@@ -3,7 +3,7 @@ channel."""
 
 import random
 from dataclasses import dataclass
-from typing import Any, List, Mapping, Optional, Sequence
+from typing import Any, List, Mapping, Optional, Sequence, Tuple
 
 import discord
 
@@ -19,8 +19,8 @@ from app.core.trace import Outcome, fan_out
 from app.core.utils import (
     destination,
     fill_placeholders,
+    kept_messages,
     ml,
-    split_messages,
     values_of,
 )
 from app.data import data, wait
@@ -30,7 +30,7 @@ from app.forms import item_values, items_of
 from app.forms.features.subscriptions import SubscriptionFeature
 from app.integrations.youtube import hub
 from app.integrations.youtube.client import VideoNotice
-from app.ui.embed import announcement_embed
+from app.ui.embed import PlatformLink, announcement_embed
 from app.ui.message_preview import MessagePreviewView
 
 
@@ -80,6 +80,11 @@ class VideoAnnouncement:
     def video_id(self) -> str:
         """The id of the video being announced."""
         return str(self.video.get("id"))
+
+    @property
+    def shown(self) -> str:
+        """The channel's name as YouTube shows it, the handle when it shows none."""
+        return str(self.channel.get("title") or self.youtuber)
 
 
 def prepare_video_announcement(
@@ -181,26 +186,25 @@ async def deliver_video(
     guild_data: Mapping[str, Any],
     notification: Mapping[str, Any],
 ) -> None:
-    """Post the announcement in the channel one server chose for it, pinging only who
-    the notice mentions."""
+    """Post the announcement in the channel one server chose for it, with its link
+    button, pinging only who the notice mentions."""
     notice = item_values(notification)
     mention = mention_of(notice.get("mention"), notice.get("mention_roles"))
     guild, channel = destination(guild_data.get("guild_id"), notice.get("channel"))
+    locale = await server_language(guild.id)
     message = compose_notification_message(
-        notice, announcement.youtuber, announcement.video_id
+        notice, announcement.shown, announcement.video_id, locale
     )
     embed = create_video_notification_embed(
         announcement.video_id,
         announcement.video.get("snippet") or {},
         announcement.channel,
-        await server_language(guild.id),
+        locale,
     )
 
     try:
-        await channel.send(
-            content=mention.before(message),
-            embed=embed,
-            allowed_mentions=mention.allowed,
+        await watch_on_youtube(video_url(announcement.video_id), locale).post(
+            channel, mention.before(message), embed, mention.allowed
         )
     except discord.Forbidden as error:
         analytics.record_permission_failure(
@@ -217,16 +221,17 @@ def create_video_notification_embed(
     youtuber_info: Mapping[str, Any],
     locale: str = "en-us",
 ) -> discord.Embed:
-    """The embed of a video announcement: its picture, title, tags and channel."""
+    """The embed of a video announcement: its channel above its title, its picture,
+    description and tags, in YouTube's colour."""
     video_thumbnails = video_info.get("thumbnails") or {}
     video_thumbnail = video_thumbnails.get("maxres") or video_thumbnails.get("high")
     channel_thumbnails = youtuber_info.get("thumbnails") or {}
     picture = channel_thumbnails.get("high") or channel_thumbnails.get("default") or {}
-    description = youtuber_info.get("description") or ""
+    handle = str(youtuber_info.get("customUrl") or "")
 
     return announcement_embed(
         video_info.get("title"),
-        description.split("\n")[0],
+        None,
         image=(video_thumbnail or {}).get("url") or None,
         copy="notifications_youtube_video.ui.announcement",
         locale=locale,
@@ -234,32 +239,50 @@ def create_video_notification_embed(
             "description": (video_info.get("description") or "").split("\n")[0],
             "tags": ", ".join((video_info.get("tags") or [])[:3]),
         },
-        url=f"https://www.youtube.com/watch?v={video_id}",
-        colour=discord.Color.red(),
+        url=video_url(video_id),
+        colour=discord.Colour(constants.YOUTUBE_COLOR),
         thumbnail=str(picture.get("url") or ""),
+        author=str(youtuber_info.get("title") or handle),
+        author_url=f"https://www.youtube.com/{handle}" if handle else "",
     )
+
+
+def video_url(video_id: str) -> str:
+    """Where a video is watched."""
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
+def watch_on_youtube(link: str, locale: str) -> PlatformLink:
+    """The link button of a video announcement, opening `link`."""
+    label = ml("notifications_youtube_video.ui.buttons.watch.label", locale)
+    return PlatformLink("youtube", link, label)
 
 
 async def send_notification_preview(
     interaction: discord.Interaction, responses: List[Document]
 ) -> None:
     """The video announcement as it will arrive, one written message per click, its
-    mention written but pinging nobody."""
+    mention written but pinging nobody, over its embed and its link button."""
     values = values_of(responses)
     youtuber = str(values.get("youtuber") or "")
-    video_link = f"https://www.youtube.com/@{youtuber}"
+    channel_link = f"https://www.youtube.com/@{youtuber}"
+    locale = str(interaction.locale)
     mention = mention_of(values.get("mention"), values.get("mention_roles"))
+    embed, shown = await build_preview_embed(youtuber, locale)
     texts = [
-        mention.before(parse_streamer_message(message, youtuber, video_link)) or ""
-        for message in split_messages(values.get("notification_messages"))
+        mention.before(parse_streamer_message(message, shown, channel_link)) or ""
+        for message in video_messages(values, locale)
     ]
-    embed = await build_preview_embed(youtuber, str(interaction.locale))
-    await MessagePreviewView(texts, interaction.locale, embed).send(interaction)
+    watch = watch_on_youtube(channel_link, locale)
+    await MessagePreviewView(texts, interaction.locale, embed, watch).send(interaction)
 
 
-async def build_preview_embed(youtuber: str, locale: str) -> Optional[discord.Embed]:
+async def build_preview_embed(
+    youtuber: str, locale: str
+) -> Tuple[Optional[discord.Embed], str]:
     """The very embed a new video announcement carries, drawn for this channel with an
-    example video."""
+    example video, and the channel's name as YouTube shows it, the handle when it
+    shows none."""
     try:
         channel, latest = await hub.channel_with_latest_upload(youtuber)
     except Exception as error:
@@ -267,11 +290,11 @@ async def build_preview_embed(youtuber: str, locale: str) -> Optional[discord.Em
             f"Could not draw the youtube preview of {youtuber}: {error}",
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
-        return None
+        return None, youtuber
 
     youtuber_info = (channel or {}).get("snippet")
     if not youtuber_info:
-        return None
+        return None, youtuber
 
     video_info = {
         "title": ml(
@@ -282,18 +305,28 @@ async def build_preview_embed(youtuber: str, locale: str) -> Optional[discord.Em
         ),
         "thumbnails": (latest or {}).get("thumbnails") or {},
     }
-    return create_video_notification_embed("", video_info, youtuber_info, locale)
+    embed = create_video_notification_embed("", video_info, youtuber_info, locale)
+    return embed, str(youtuber_info.get("title") or youtuber)
+
+
+def video_messages(notice: Mapping[str, Any], locale: str) -> List[str]:
+    """The messages a notice picks from: the admin's own, or Keiko's default in
+    `locale` while the notice keeps it."""
+    default = ml("notifications_youtube_video.ui.announcement.message", locale)
+    return kept_messages(
+        notice.get("notification_messages"),
+        notice.get("notification_messages_mode"),
+        default,
+    )
 
 
 def compose_notification_message(
-    notice: Mapping[str, Any], youtuber: str, video_id: str
+    notice: Mapping[str, Any], youtuber: str, video_id: str, locale: str
 ) -> str:
     """One of the notice's messages, picked at random, filled for this video."""
-    messages = split_messages(notice.get("notification_messages"))
-    video_link = f"https://www.youtube.com/watch?v={video_id}"
-    random_message = random.choice(messages or [""])
+    random_message = random.choice(video_messages(notice, locale))
 
-    return parse_streamer_message(random_message, youtuber, video_link)
+    return parse_streamer_message(random_message, youtuber, video_url(video_id))
 
 
 def parse_streamer_message(message: str, youtuber: str, video_link: str) -> str:

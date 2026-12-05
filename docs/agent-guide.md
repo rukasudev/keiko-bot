@@ -13,6 +13,7 @@ change touches.
 | A new or changed test | `.claude/rules/testing.md` (where it goes, how it drives Keiko, what it asserts), then `docs/form-scenario-testing.md` for the harness's actions |
 | A new command, or a change to one command's folder | `docs/commands.md` |
 | A form, a card, a panel, the engine | `docs/form-configuration.md` §3 (schema and step types), §5 (extension points) and §6 (feature modules); §7 for the Discord adapter |
+| A setup or panel screen, a dialog, a question, a posted notice | `docs/design-system.md` (each component, when to use it and the key that draws it; section 17, the catalog, for which field style fits which data in a new command), then the skill below for its words |
 | Text a user sees | `.claude/skills/keiko-writing-style/SKILL.md`, the copy block of the primitive that draws it in `docs/commands.md`, and "The token syntax" there for any value the text does not hold |
 | Any YAML key (a form, a copy, a shared copy file, the vocabulary, the catalog) | `docs/yaml-reference.html`, the reference generated from the schemas (`make docs` after a change) |
 | A metric, an event or a log line | `docs/analytics.md` |

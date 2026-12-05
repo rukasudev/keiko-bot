@@ -9,6 +9,7 @@ screens:
         - {type: text, content: '## ⟨default_roles.form.steps.form.title⟩'}
         - {type: text, content: ⟨default_roles.form.steps.form.panel.description⟩}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: '### ⟨texts.panel_actions.settings⟩'}
       - type: section
         children:
         - {type: text, content: '👥 **⟨vocabulary.texts.roles_for_members⟩:** <@&202>'}
@@ -21,90 +22,69 @@ screens:
         children:
         - {type: text, content: '⏳ **⟨vocabulary.texts.roles_by_time⟩:** ⟨texts.empty_value⟩'}
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '### ⟨texts.panel_actions.title⟩'}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            **⟨default_roles.command.panel.actions.sync.title⟩**
+            -# ⟨default_roles.command.panel.actions.sync.description⟩
+        - {type: button, label: ⟨default_roles.ui.buttons.sync.label⟩, style: secondary, disabled: false}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.pause.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.disable.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.history.label⟩, style: secondary, disabled: false}
-      - {type: button, label: ⟨default_roles.ui.buttons.sync.label⟩, style: secondary, disabled: false}
       - {type: button, label: ⟨buttons.stats.label⟩, style: secondary, disabled: false}
-    - type: actionrow
-      children:
       - {type: button, label: ⟨buttons.help.label⟩, style: secondary, disabled: false}
     components_v2: true
     rendered:
       pt-br:
       - '## 👩‍🎓 Cargos Automáticos'
       - Dou estes cargos automaticamente para quem entra no servidor, e cada cargo por tempo quando o membro completa o tempo dele no servidor.
-      - 👥 **Cargos para Membros:** <@&202>
+      - '### Configurações'
+      - 👥 **Cargos para membros:** <@&202>
       - Editar
-      - 🤖 **Cargos para Bots:** <@&201>
+      - 🤖 **Cargos para bots:** <@&201>
       - Editar
       - ⏳ **Cargos por tempo no servidor:** Em branco
       - Editar
+      - '### Ações'
+      - |-
+        **Sincronizar cargos**
+        -# Dou os cargos para membros e os cargos para bots a quem já está no servidor.
+      - Sincronizar
       - -# • Use o comando `/reportar` para me contar um bug
       - Pausar
       - Desativar
       - Histórico
-      - Sincronizar
       - Estatísticas
       - Ajuda
-  form.panel+start_command:
-    from: form.panel
-    changes:
-    - set components.0.children.2.children.0.content: 🤖 **⟨vocabulary.texts.roles_for_bots⟩:** ⟨texts.empty_value⟩
   form.panel+pause:
     from: form.panel
     changes:
     - set components.0.children.0.children.0.content: '## ⟨default_roles.form.steps.form.title⟩ (⟨texts.paused_suffix⟩)'
-    - add components.0.children.1: {type: text, content: '### ⟨default_roles.form.steps.form.title (no emoji)⟩'}
     - set components.1.children.0.label: ⟨buttons.unpause.label⟩
-  form.panel+continue:
+  form.panel+start_command:
     from: form.panel
     changes:
-    - add components.0.children.1:
-        type: section
-        children:
-        - {type: text, content: '🤖 **⟨vocabulary.texts.roles_for_bots⟩:** <@&201>'}
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-    - drop components.0.children.3: null
-    rendered:
-      en-us:
-      - '## 👩‍🎓 Auto Roles'
-      - I give these roles automatically to everyone who joins the server, and each time role once a member reaches its time in the server.
-      - 🤖 **Roles for Bots:** <@&201>
-      - Edit
-      - 👥 **Roles for Members:** <@&202>
-      - Edit
-      - ⏳ **Roles by time in the server:** Empty
-      - Edit
-      - -# • Use the `/report` command to tell me a bug
-      - Pause
-      - Disable
-      - History
-      - Sync
-      - Statistics
-      - Help
-  form.panel+continue@setup_with_a_rung:
-    from: form.panel
-    changes:
-    - set components.0.children.1.children.0.content: 🤖 **⟨vocabulary.texts.roles_for_bots⟩:** ⟨texts.empty_value⟩
     - set components.0.children.2.children.0.content: 👥 **⟨vocabulary.texts.roles_for_members⟩:** ⟨texts.empty_value⟩
-    - set components.0.children.3.children.0.content: '⏳ **⟨vocabulary.texts.roles_by_time⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«5»⟩'
+  form.panel+default_roles=Member:
+    from: form.panel
+    changes:
+    - set components.0.children.0.children.1.content: |-
+        ⟨default_roles.form.steps.form.panel.description⟩
+
+        ⟨texts.panel_saved: setting=«⟨vocabulary.texts.roles_for_members⟩»⟩
   form.panel+default_roles=Moderator:
     from: form.panel
     changes:
-    - set components.0.children.1.children.0.content: 👥 **⟨vocabulary.texts.roles_for_members⟩:** <@&201>
-  form.panel+continue@setup_gives_the_roles_now:
-    from: form.panel
-    changes:
-    - add components.0.children.1:
-        type: section
-        children:
-        - {type: text, content: '🤖 **⟨vocabulary.texts.roles_for_bots⟩:** ⟨texts.empty_value⟩'}
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-    - drop components.0.children.3: null
+    - set components.0.children.0.children.1.content: |-
+        ⟨default_roles.form.steps.form.panel.description⟩
+
+        ⟨texts.panel_saved: setting=«⟨vocabulary.texts.roles_for_members⟩»⟩
+    - set components.0.children.2.children.0.content: 👥 **⟨vocabulary.texts.roles_for_members⟩:** <@&201>
   roles_by_time.screen:
     ephemeral: true
     components:
@@ -113,12 +93,13 @@ screens:
       - type: section
         children:
         - {type: text, content: '## ⏳ ⟨vocabulary.texts.roles_by_time⟩'}
-        - {type: text, content: ⟨default_roles.form.steps.default_roles_config.sections.ladder_screen.screen.description⟩}
+        - {type: text, content: ⟨default_roles.form.groups.ladder.screen.description⟩}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: section
         children:
-        - {type: text, content: ⟨texts.empty_value⟩}
+        - {type: text, content: '**⟨vocabulary.texts.roles⟩ (⟨vocabulary.texts.counter: count=«0»; max=«5»⟩)**'}
         - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
+      - {type: text, content: ⟨texts.empty_value⟩}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
@@ -127,56 +108,33 @@ screens:
   roles_by_time.screen+done:
     from: roles_by_time.screen
     changes:
-    - set components.0.children.1.children.0.content: '⟨vocabulary.texts.set_up_counter: count=«1»; max=«5»⟩'
-    - add components.0.children.2:
-        type: text
-        content: |-
-          📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩:** ⟨texts.time_units.days: count=«7»⟩
-          🏷️ **⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.label⟩:** <@&202>
-    - add components.0.children.3:
-        type: actionrow
-        children:
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-        - {type: button, label: ⟨buttons.remove.label⟩, style: secondary, disabled: false}
-  roles_by_time.screen+edit:group:ladder:
-    from: roles_by_time.screen
-    changes:
-    - set components.0.children.0.children.1.content: ⟨default_roles.form.groups.ladder.screen.description⟩
-  roles_by_time.screen+done@manager_add_rung:
-    from: roles_by_time.screen
-    changes:
-    - set components.0.children.0.children.1.content: ⟨default_roles.form.groups.ladder.screen.description⟩
-    - set components.0.children.1.children.0.content: '⟨vocabulary.texts.set_up_counter: count=«1»; max=«5»⟩'
-    - add components.0.children.2:
-        type: text
-        content: |-
-          📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩:** ⟨texts.time_units.days: count=«30»⟩
-          🏷️ **⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.label⟩:** <@&201>
+    - set components.0.children.1.children.0.content: '**⟨vocabulary.texts.roles⟩ (⟨vocabulary.texts.counter: count=«1»; max=«5»⟩)**'
+    - set components.0.children.2.content: '⟨default_roles.form.steps.role_ladder.items.name: role:role=«<@&201>»; time:time_span=«30 dias»⟩'
     - add components.0.children.3:
         type: actionrow
         children:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
         - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
-  rung:
+  rung.editing:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⏳ ⟨default_roles.form.steps.role_ladder.steps.rung.title⟩'}
-        - {type: text, content: ⟨default_roles.form.steps.role_ladder.steps.rung.description⟩}
+        - {type: text, content: '## 👩‍🎓 ⟨default_roles.form.steps.role_ladder.steps.rung.title⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
-      - type: text
-        content: |-
-          📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩**
-          > ⟨texts.empty_value⟩
-      - type: actionrow
+      - type: section
         children:
+        - type: text
+          content: |-
+            📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩** ⟨texts.setup_frame.required_mark⟩
+            > ⟨texts.empty_value⟩
         - {type: button, label: ⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.button.label⟩, style: secondary, disabled: false}
       - type: text
         content: |-
-          🏷️ **⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.label⟩**
+          🏷️ **⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.label⟩** ⟨texts.setup_frame.required_mark⟩
           > ⟨texts.empty_value⟩
       - type: actionrow
         children:
@@ -184,142 +142,147 @@ screens:
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
-      - {type: button, label: ⟨buttons.done.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  rung+modal_submit:
-    from: rung
+  rung.editing+modal_submit:
+    from: rung.editing
     changes:
-    - set components.0.children.1.content: |-
-        📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩**
-        > ⟨texts.time_units.days: count=«7»⟩
-  rung+role=Member:
-    from: rung
-    changes:
-    - set components.0.children.1.content: |-
-        📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩**
-        > ⟨texts.time_units.days: count=«7»⟩
-    - set components.0.children.3.content: |-
-        🏷️ **⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.label⟩**
-        > <@&202>
-  rung+add:role_ladder:
-    from: rung
-    changes:
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  rung+modal_submit@manager_add_rung:
-    from: rung
-    changes:
-    - set components.0.children.1.content: |-
+    - set components.0.children.1.children.0.content: |-
         📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩**
         > ⟨texts.time_units.days: count=«30»⟩
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
-  rung+role=Moderator:
-    from: rung
+  rung.editing+role=Moderator:
+    from: rung.editing
     changes:
-    - set components.0.children.1.content: |-
+    - set components.0.children.1.children.0.content: |-
         📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩**
         > ⟨texts.time_units.days: count=«30»⟩
-    - set components.0.children.3.content: |-
+    - set components.0.children.2.content: |-
         🏷️ **⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.label⟩**
         > <@&201>
-    - set components.1.children.0.label: ⟨buttons.confirm.label⟩
   time.amount:
     modal:
       title: 📅 ⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩
       fields:
-      - {label: ⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.modal.inputs.amount.label⟩, required: true, style: short, max_length: 3, default: ''}
       - type: select
-  delete:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.delete.title⟩
-      description: '⟨commands.responses.delete.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»⟩'
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
-  disabled:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.disabled.title⟩
-      description: |-
-        ⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
-  roles_for_members.screen:
+      - {label: ⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.modal.inputs.amount.label⟩, required: true, style: short, max_length: 3, default: ''}
+  roles_for_bots.editing:
     ephemeral: true
     components:
     - type: container
       children:
-      - {type: text, content: '## 👥 ⟨vocabulary.texts.roles_for_members⟩'}
-      - {type: text, content: ⟨default_roles.form.steps.default_roles_config.sections.default_roles.screen.description⟩}
+      - type: section
+        children:
+        - {type: text, content: '## 👩‍🎓 ⟨vocabulary.texts.roles_for_bots⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: text
+        content: |-
+          ## Cargos para bots 🤖
+          ⟨default_roles.form.steps.default_roles_config.sections.default_roles_bot.screen.description⟩
       - type: actionrow
         children:
-        - {type: role_select, placeholder: ⟨default_roles.form.steps.default_roles_config.sections.default_roles.selects.default_roles.placeholder⟩, min: 0, max: 25, disabled: false}
+        - {type: role_select, placeholder: ⟨vocabulary.texts.roles_for_bots⟩, min: 0, max: 25, disabled: false}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  screen:
+  roles_for_bots.editing+default_roles_bot=Moderator:
+    from: roles_for_bots.editing
+    changes:
+    - set components.0.children.1.content: |-
+        👥 **⟨vocabulary.texts.roles_for_members⟩** ⟨texts.setup_frame.required_mark⟩
+        > ⟨texts.empty_value⟩
+    - add components.0.children.2:
+        type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨vocabulary.texts.roles_for_members⟩, min: 1, max: 25, disabled: false}
+    - add components.0.children.3:
+        type: text
+        content: |-
+          🤖 **⟨vocabulary.texts.roles_for_bots⟩** ⟨texts.setup_frame.optional_mark⟩
+          > <@&201>
+    - add components.1.children.0: {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+  required_fields:
     ephemeral: true
-    components:
-    - {type: button, label: '|<', style: success, disabled: false}
-    - {type: button, label: <, style: primary, disabled: false}
-    - {type: button, label: '>', style: primary, disabled: false}
-    - {type: button, label: '>|', style: success, disabled: false}
-    components_v2: false
-  changes.history:
-    ephemeral: true
-    embed:
-      title: ⟨commands.records.changes.title⟩
-      description: '⟨commands.records.history.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»⟩'
-      fields:
-      - {name: 1. ⟨commands.records.history.lines.edited⟩, value: '<@555> · <t:1767263400:f>', inline: false}
-      - {name: 2. ⟨commands.records.history.lines.enabled⟩, value: '<@555> · <t:1767259800:f>', inline: false}
-      footer: • ⟨texts.page⟩ 1 / 1
-      color: 5216249
-      thumbnail: KEIKO_NERD.png
-      image: null
-    components:
-    - {type: button, label: '|<', style: success, disabled: true}
-    - {type: button, label: <, style: primary, disabled: true}
-    - {type: button, label: '>', style: primary, disabled: true}
-    - {type: button, label: '>|', style: success, disabled: true}
-    components_v2: false
-  keep_one_field:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.keep_one_field.title⟩
-      description: |-
-        ⟨commands.responses.keep_one_field.description: fields=«**⟨vocabulary.texts.roles_for_members⟩**, **⟨vocabulary.texts.roles_for_bots⟩** e **⟨vocabulary.texts.roles_by_time⟩**»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 16705372
-      thumbnail: null
-      image: null
+    content: '⟨errors.required_fields.message: fields=«**⟨vocabulary.texts.roles_for_members⟩**»⟩'
     components: []
     components_v2: false
+  delete:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.delete.title⟩'}
+        - {type: text, content: '⟨commands.responses.delete.description: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.pause.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  disabled:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  roles_for_members.editing:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 👩‍🎓 ⟨vocabulary.texts.roles_for_members⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: text
+        content: |-
+          ## Cargos para membros 👥
+          ⟨default_roles.form.steps.default_roles_config.sections.default_roles.screen.description⟩
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨vocabulary.texts.roles_for_members⟩, min: 1, max: 25, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  changes.history:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.records.changes.title⟩'}
+        - {type: text, content: '⟨commands.records.history.description: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - type: text
+        content: |-
+          **1. ⟨commands.records.history.lines.edited⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767263400:f>»; user=«<@555>»⟩
+      - type: text
+        content: |-
+          **2. ⟨commands.records.history.lines.enabled⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
   paused:
     ephemeral: true
     embed:
       title: ⟨commands.responses.paused.title⟩
       description: |-
-        ⟨commands.responses.paused.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+        ⟨commands.responses.paused.description: date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
 
         -# ⟨vocabulary.fallbacks.footer⟩
       fields: []
@@ -334,7 +297,7 @@ screens:
     embed:
       title: ⟨commands.responses.unpaused.title⟩
       description: |-
-        ⟨commands.responses.unpaused.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+        ⟨commands.responses.unpaused.description: date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
 
         -# ⟨vocabulary.fallbacks.footer⟩
       fields: []
@@ -346,236 +309,405 @@ screens:
     components_v2: false
   form:
     ephemeral: true
-    embed:
-      title: ⟨default_roles.form.steps.form.title⟩
-      description: |-
-        ⟨default_roles.form.steps.form.description⟩
-
-        :pencil: **⟨texts.settings_heading⟩**
-
-        :flying_disc: **⟨vocabulary.texts.roles_for_bots⟩:** ⟨default_roles.form.steps.default_roles_config.fields.default_roles_bot.description⟩
-        :flying_disc: **⟨vocabulary.texts.roles_for_members⟩:** ⟨default_roles.form.steps.default_roles_config.fields.default_roles.description⟩
-        :flying_disc: **⟨vocabulary.texts.roles_by_time⟩:** ⟨default_roles.form.steps.role_ladder.description⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
     components:
-    - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-    - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
-    components_v2: false
-  form.default_roles_config:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 👩‍🎓 ⟨texts.setup_frame.title: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨default_roles.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-1-of-3.png
+      - type: media
+        media:
+        - roles.pt-br.gif
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«1»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.configure.label⟩, style: primary, disabled: false}
+    components_v2: true
+  form+start_command:
+    from: form
+    changes:
+    - set components.0.children.2.media.0: roles.en-us.gif
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«1»⟩'
+  roles_for_members:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⟨default_roles.form.steps.form.title⟩'}
-        - {type: text, content: ⟨default_roles.form.steps.default_roles_config.description⟩}
+        - {type: text, content: '## 👩‍🎓 ⟨texts.setup_frame.title: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨default_roles.form.steps.form.description⟩}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
       - type: text
         content: |-
-          🤖 **⟨vocabulary.texts.roles_for_bots⟩**
+          👥 **⟨vocabulary.texts.roles_for_members⟩** ⟨texts.setup_frame.required_mark⟩
           > ⟨texts.empty_value⟩
       - type: actionrow
         children:
-        - {type: role_select, placeholder: ⟨default_roles.form.steps.default_roles_config.sections.default_roles_bot.selects.default_roles_bot.placeholder⟩, min: 0, max: 25, disabled: false}
+        - {type: role_select, placeholder: ⟨vocabulary.texts.roles_for_members⟩, min: 1, max: 25, disabled: false}
       - type: text
         content: |-
-          👥 **⟨vocabulary.texts.roles_for_members⟩**
+          🤖 **⟨vocabulary.texts.roles_for_bots⟩** ⟨texts.setup_frame.optional_mark⟩
           > ⟨texts.empty_value⟩
       - type: actionrow
         children:
-        - {type: role_select, placeholder: ⟨default_roles.form.steps.default_roles_config.sections.default_roles.selects.default_roles.placeholder⟩, min: 0, max: 25, disabled: false}
-      - {type: text, content: '⏳ **⟨vocabulary.texts.roles_by_time⟩:** ⟨texts.empty_value⟩'}
+        - {type: role_select, placeholder: ⟨vocabulary.texts.roles_for_bots⟩, min: 0, max: 25, disabled: false}
+      - type: text
+        content: |-
+          ⏳ **⟨vocabulary.texts.roles_by_time⟩** ⟨texts.setup_frame.optional_mark⟩
+          > ⟨texts.empty_value⟩
       - type: actionrow
         children:
-        - {type: button, label: ⟨vocabulary.texts.configure⟩, style: secondary, disabled: false}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+        - {type: button, label: ⟨buttons.configure.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
     - type: actionrow
       children:
-      - {type: button, label: ⟨buttons.done.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
-  form.default_roles_config+default_roles=Member:
-    from: form.default_roles_config
+  roles_for_members+default_roles=Member:
+    from: roles_for_members
     changes:
-    - set components.0.children.3.content: |-
-        👥 **⟨vocabulary.texts.roles_for_members⟩**
-        > <@&202>
-  form.default_roles_config+default_roles_bot=Moderator:
-    from: form.default_roles_config
-    changes:
-    - set components.0.children.1.content: |-
-        🤖 **⟨vocabulary.texts.roles_for_bots⟩**
-        > <@&201>
-    - set components.0.children.3.content: |-
-        👥 **⟨vocabulary.texts.roles_for_members⟩**
-        > <@&202>
-  form.default_roles_config+Descartar_tudo:
-    from: form.default_roles_config
-    changes:
-    - drop components.0.children.2.children: null
-    - set components.0.children.2.type: text
     - set components.0.children.2.content: |-
         👥 **⟨vocabulary.texts.roles_for_members⟩**
         > <@&202>
-    - drop components.0.children.3: null
-    - drop components.0.children.3: null
-    - drop components.0.children.4: null
-    - drop components.1: null
-  form.default_roles_config+back:
-    from: form.default_roles_config
+  roles_for_members+continue:
+    from: roles_for_members
     changes:
-    - set components.0.children.5.content: |-
-        ⏳ **⟨vocabulary.texts.roles_by_time⟩:**
+    - set components.0.children.8.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  roles_for_members+default_roles=Member@setup_happy:
+    from: roles_for_members
+    changes:
+    - set components.0.children.2.content: |-
+        👥 **⟨vocabulary.texts.roles_for_members⟩**
+        > <@&202>
+    - set components.0.children.8.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  roles_for_members+default_roles_bot=Moderator:
+    from: roles_for_members
+    changes:
+    - set components.0.children.2.content: |-
+        👥 **⟨vocabulary.texts.roles_for_members⟩**
+        > <@&202>
+    - set components.0.children.4.content: |-
+        🤖 **⟨vocabulary.texts.roles_for_bots⟩** ⟨texts.setup_frame.optional_mark⟩
+        > <@&201>
+    - set components.0.children.8.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  roles_for_members+default_roles_bot=Moderator@setup_happy:
+    from: roles_for_members
+    changes:
+    - set components.0.children.2.content: |-
+        👥 **⟨vocabulary.texts.roles_for_members⟩**
+        > <@&202>
+    - set components.0.children.4.content: |-
+        🤖 **⟨vocabulary.texts.roles_for_bots⟩** ⟨texts.setup_frame.optional_mark⟩
+        > <@&201>
+  roles_for_members+back:
+    from: roles_for_members
+    changes:
+    - set components.0.children.2.content: |-
+        👥 **⟨vocabulary.texts.roles_for_members⟩**
+        > <@&202>
+    - set components.0.children.6.content: |-
+        ⏳ **⟨vocabulary.texts.roles_by_time⟩** ⟨texts.setup_frame.optional_mark⟩
         - ⟨default_roles.form.steps.role_ladder.items.name: role:role=«<@&202>»; time:time_span=«7 days»⟩
-  form.default_roles_config+back@setup_with_a_rung:
-    from: form.default_roles_config
+        > **⟨default_roles.form.steps.default_roles_config.sections.ladder_accumulate.label⟩:** ⟨texts.boolean.no⟩
+    - set components.0.children.8.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  roles_for_members+back@setup_with_a_rung:
+    from: roles_for_members
     changes:
-    - set components.0.children.5.content: |-
-        ⏳ **⟨vocabulary.texts.roles_by_time⟩:**
+    - set components.0.children.2.content: |-
+        👥 **⟨vocabulary.texts.roles_for_members⟩**
+        > <@&202>
+    - set components.0.children.6.content: |-
+        ⏳ **⟨vocabulary.texts.roles_by_time⟩** ⟨texts.setup_frame.optional_mark⟩
         - ⟨default_roles.form.steps.role_ladder.items.name: role:role=«<@&202>»; time:time_span=«7 dias»⟩
-  discard:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.discard.title⟩
-      description: ⟨commands.responses.discard.description⟩
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.keep.label⟩, style: secondary, disabled: false}
-    - {type: button, label: ⟨buttons.discard.label⟩, style: danger, disabled: false}
-    components_v2: false
-  sync_existing:
-    ephemeral: true
-    embed:
-      title: 🔄 ⟨default_roles.form.steps.sync_existing.title⟩
-      description: |-
-        ⟨default_roles.form.steps.sync_existing.description: bots_count=«0»; default_roles=«one»; default_roles:role=«<@&202>»; default_roles_bot=«one»; default_roles_bot:role=«<@&201>»; members_count=«1»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
-    components:
-    - {type: button, label: ⟨texts.boolean.yes⟩, style: primary, disabled: false}
-    - {type: button, label: ⟨texts.boolean.no⟩, style: secondary, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
-    components_v2: false
-  sync_existing+done:
-    from: sync_existing
-    changes:
-    - set embed.description: |-
-        ⟨default_roles.form.steps.sync_existing.description: bots_count=«0»; default_roles=«one»; default_roles:role=«<@&202>»; default_roles_bot=«one»; default_roles_bot:role=«⟨texts.empty_value⟩»; members_count=«1»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-  form.review:
+        > **⟨default_roles.form.steps.default_roles_config.sections.ladder_accumulate.label⟩:** ⟨texts.boolean.no⟩
+  review:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⟨default_roles.form.steps.form.title⟩'}
-        - {type: text, content: '⟨vocabulary.fallbacks.review_description: command=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»⟩'}
-        - {type: thumbnail, media: KEIKO_BOLO.png}
-      - type: section
-        children:
-        - {type: text, content: '🤖 **⟨vocabulary.texts.roles_for_bots⟩:** <@&201>'}
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - {type: text, content: '## ⟨texts.setup_frame.review_title⟩'}
+        - {type: text, content: '⟨vocabulary.fallbacks.review_description: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-3-of-3.png
       - type: section
         children:
         - {type: text, content: '👥 **⟨vocabulary.texts.roles_for_members⟩:** <@&202>'}
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
       - type: section
         children:
-        - {type: text, content: '⏳ **⟨vocabulary.texts.roles_by_time⟩:** ⟨texts.empty_value⟩'}
-        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+        - {type: text, content: '🤖 **⟨vocabulary.texts.roles_for_bots⟩** ⟨texts.setup_frame.optional_mark⟩: ⟨texts.empty_value⟩'}
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: section
+        children:
+        - {type: text, content: '⏳ **⟨vocabulary.texts.roles_by_time⟩** ⟨texts.setup_frame.optional_mark⟩: ⟨texts.empty_value⟩'}
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'}
     - type: actionrow
       children:
       - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
     rendered:
-      en-us:
-      - '## 👩‍🎓 Auto Roles'
-      - Here's a summary of your choices so far. All set for me to turn on the `/moderations roles auto` command with the settings below? ✅
-      - 🤖 **Roles for Bots:** <@&201>
-      - Edit
-      - 👥 **Roles for Members:** <@&202>
-      - Edit
-      - ⏳ **Roles by time in the server:** Empty
-      - Add
-      - -# • Use the `/report` command to tell me a bug
-      - Confirm
-      - Cancel
       pt-br:
-      - '## 👩‍🎓 Cargos Automáticos'
-      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar o comando `/moderações cargos automáticos` com as configurações abaixo? ✅
-      - 🤖 **Cargos para Bots:** <@&201>
+      - '## ✅ Tudo certo?'
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Cargos Automáticos** com as configurações abaixo? 🐶
+      - 👥 **Cargos para membros:** <@&202>
       - Editar
-      - 👥 **Cargos para Membros:** <@&202>
+      - '🤖 **Cargos para bots** (opcional): Em branco'
       - Editar
-      - ⏳ **Cargos por tempo no servidor:** Em branco
-      - Adicionar
-      - -# • Use o comando `/reportar` para me contar um bug
+      - '⏳ **Cargos por tempo no servidor** (opcional): Em branco'
+      - Editar
+      - -# • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug
       - Confirmar
-      - Cancelar
-  form.review+pick:True:
-    from: form.review
+      - Voltar
+  review+done:
+    from: review
     changes:
-    - set components.0.children.1.children.0.content: 🤖 **⟨vocabulary.texts.roles_for_bots⟩:** ⟨texts.empty_value⟩
-  form.review+done:
-    from: form.review
+    - set components.0.children.3.children.0.content: '🤖 **⟨vocabulary.texts.roles_for_bots⟩** ⟨texts.setup_frame.optional_mark⟩: <@&201>'
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«3»⟩'
+    rendered:
+      en-us:
+      - '## ✅ All set?'
+      - Here's a summary of your choices so far. All set for me to turn on the **Auto Roles** feature with the settings below? 🐶
+      - 👥 **Roles for members:** <@&202>
+      - Edit
+      - '🤖 **Roles for bots** (optional): <@&201>'
+      - Edit
+      - '⏳ **Roles by time in the server** (optional): Empty'
+      - Edit
+      - -# • Step 3 of 3 | Use the `/report` command to tell me a bug
+      - Confirm
+      - Back
+  review+done@setup_happy:
+    from: review
     changes:
-    - set components.0.children.1.children.0.content: 🤖 **⟨vocabulary.texts.roles_for_bots⟩:** ⟨texts.empty_value⟩
-    - set components.0.children.2.children.0.content: 👥 **⟨vocabulary.texts.roles_for_members⟩:** ⟨texts.empty_value⟩
-    - set components.0.children.3.children.0.content: '⏳ **⟨vocabulary.texts.roles_by_time⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«5»⟩'
-    - add components.0.children.4: {type: text, content: '- ⟨default_roles.form.steps.role_ladder.items.name: role:role=«<@&202>»; time:time_span=«7 days»⟩'}
-    - add components.0.children.5:
-        type: actionrow
+    - set components.0.children.3.children.0.content: '🤖 **⟨vocabulary.texts.roles_for_bots⟩** ⟨texts.setup_frame.optional_mark⟩: <@&201>'
+  review+done@setup_with_a_rung:
+    from: review
+    changes:
+    - set components.0.children.4.children.0.content: |-
+        ⏳ **⟨vocabulary.texts.roles_by_time⟩** ⟨texts.setup_frame.optional_mark⟩:
+        - ⟨default_roles.form.steps.role_ladder.items.name: role:role=«<@&202>»; time:time_span=«7 days»⟩
+        > **⟨default_roles.form.steps.default_roles_config.sections.ladder_accumulate.label⟩:** ⟨texts.boolean.no⟩
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«3»⟩'
+  review+done@setup_with_a_rung#2:
+    from: review
+    changes:
+    - set components.0.children.4.children.0.content: |-
+        ⏳ **⟨vocabulary.texts.roles_by_time⟩** ⟨texts.setup_frame.optional_mark⟩:
+        - ⟨default_roles.form.steps.role_ladder.items.name: role:role=«<@&202>»; time:time_span=«7 dias»⟩
+        > **⟨default_roles.form.steps.default_roles_config.sections.ladder_accumulate.label⟩:** ⟨texts.boolean.no⟩
+  give_now:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
         children:
-        - {type: button, label: ⟨buttons.remove.label⟩, style: secondary, disabled: false}
-    - add components.1.children.0: {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-  form.review+done@setup_with_a_rung:
-    from: form.review
+        - {type: text, content: '## ⟨default_roles.ui.responses.give_now.title⟩'}
+        - {type: text, content: '⟨default_roles.ui.responses.give_now.description: bots=«<@&201>»; bots_count=«0»; members=«<@&202>»; members_count=«1»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨texts.boolean.yes⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨default_roles.ui.responses.give_now.answers.later⟩, style: secondary, disabled: false}
+    components_v2: true
+  give_now+continue:
+    from: give_now
     changes:
-    - set components.0.children.1.children.0.content: 🤖 **⟨vocabulary.texts.roles_for_bots⟩:** ⟨texts.empty_value⟩
-    - set components.0.children.2.children.0.content: 👥 **⟨vocabulary.texts.roles_for_members⟩:** ⟨texts.empty_value⟩
-    - set components.0.children.3.children.0.content: '⏳ **⟨vocabulary.texts.roles_by_time⟩:** ⟨vocabulary.texts.set_up_counter: count=«1»; max=«5»⟩'
-    - add components.0.children.4: {type: text, content: '- ⟨default_roles.form.steps.role_ladder.items.name: role:role=«<@&202>»; time:time_span=«7 dias»⟩'}
-    - add components.0.children.5:
-        type: actionrow
-        children:
-        - {type: button, label: ⟨buttons.remove.label⟩, style: secondary, disabled: false}
-    - add components.1.children.0: {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+    - set components.0.children.0.children.1.content: '⟨default_roles.ui.responses.give_now.overrides.0.description: members=«<@&202>»; members_count=«2»⟩'
+  give_now+continue@setup_gives_the_roles_now:
+    from: give_now
+    changes:
+    - set components.0.children.0.children.1.content: '⟨default_roles.ui.responses.give_now.overrides.0.description: members=«<@&202>»; members_count=«1»⟩'
   enabled:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.enabled.title⟩
-      description: |-
-        ⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.open_panel.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  enabled+continue:
+    from: enabled
+    changes:
+    - set components.0.children.1.content: '⟨commands.responses.enabled.overrides.0.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; jobs_done=«⟨default_roles.ui.texts.done.synced⟩»; user=«<@555>»⟩'
+  enabled+continue@setup_with_a_rung:
+    from: enabled
+    changes:
+    - set components.0.children.1.content: '⟨commands.responses.enabled.overrides.0.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; jobs_done=«⟨default_roles.ui.texts.done.synced⟩ ⟨default_roles.ui.texts.done.climbed⟩»; user=«<@555>»⟩'
+  screen:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 👩‍🎓 ⟨texts.setup_frame.title: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨default_roles.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: text
+        content: |-
+          ## Roles by time in the server ⏳
+          ⟨default_roles.form.steps.default_roles_config.sections.ladder_screen.screen.description⟩
+      - type: section
+        children:
+        - {type: text, content: '**⟨vocabulary.texts.roles⟩ (⟨vocabulary.texts.counter: count=«0»; max=«5»⟩)**'}
+        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
+      - {type: text, content: ⟨texts.empty_value⟩}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  screen+done:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 👩‍🎓 ⟨texts.setup_frame.title: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨default_roles.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: text
+        content: |-
+          ## Roles by time in the server ⏳
+          ⟨default_roles.form.steps.default_roles_config.sections.ladder_screen.screen.description⟩
+      - {type: text, content: '**⟨default_roles.form.steps.default_roles_config.sections.ladder_accumulate.label⟩**'}
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨default_roles.form.steps.default_roles_config.sections.ladder_accumulate.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨texts.boolean.yes⟩, value: 'True', default: false}
+          - {label: ⟨texts.boolean.no⟩, value: 'False', default: true}
+      - type: section
+        children:
+        - {type: text, content: '**⟨vocabulary.texts.roles⟩ (⟨vocabulary.texts.counter: count=«1»; max=«5»⟩)**'}
+        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '⟨default_roles.form.steps.role_ladder.items.name: role:role=«<@&202>»; time:time_span=«7 days»⟩'}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  screen+customize:ladder_screen:
+    from: screen
+    changes:
+    - set components.0.children.2.content: |-
+        ## Cargos por tempo no servidor ⏳
+        ⟨default_roles.form.steps.default_roles_config.sections.ladder_screen.screen.description⟩
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'
+  screen+done@setup_with_a_rung:
+    from: screen+done
+    changes:
+    - set components.0.children.2.content: |-
+        ## Cargos por tempo no servidor ⏳
+        ⟨default_roles.form.steps.default_roles_config.sections.ladder_screen.screen.description⟩
+    - set components.0.children.6.content: '⟨default_roles.form.steps.role_ladder.items.name: role:role=«<@&202>»; time:time_span=«7 dias»⟩'
+    - set components.0.children.8.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'
+  time:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 👩‍🎓 ⟨texts.setup_frame.title: feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨default_roles.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: section
+        children:
+        - type: text
+          content: |-
+            📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩** ⟨texts.setup_frame.required_mark⟩
+            > ⟨texts.empty_value⟩
+        - {type: button, label: ⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.button.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          🏷️ **⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.label⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.selects.role.placeholder⟩, min: 1, max: 1, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  time+modal_submit:
+    from: time
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩**
+        > ⟨texts.time_units.days: count=«7»⟩
+  time+role=Member:
+    from: time
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩**
+        > ⟨texts.time_units.days: count=«7»⟩
+    - set components.0.children.3.content: |-
+        🏷️ **⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.label⟩**
+        > <@&202>
+  time+add:role_ladder:
+    from: time
+    changes:
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'
+  time+modal_submit@setup_with_a_rung:
+    from: time
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩**
+        > ⟨texts.time_units.days: count=«7»⟩
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'
+  time+role=Member@setup_with_a_rung:
+    from: time
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        📅 **⟨default_roles.form.steps.role_ladder.steps.rung.sections.time.label⟩**
+        > ⟨texts.time_units.days: count=«7»⟩
+    - set components.0.children.3.content: |-
+        🏷️ **⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.label⟩**
+        > <@&202>
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'
   ladder_confirm:
     ephemeral: true
     components:
@@ -586,93 +718,61 @@ screens:
         - {type: text, content: '## ⟨default_roles.ui.responses.ladder_confirm.title⟩'}
         - type: text
           content: |-
-            ⟨default_roles.ui.responses.ladder_confirm.description: groups=«<@&202> (1)
+            ⟨default_roles.ui.responses.ladder_confirm.description: groups=«<@&202>: more than 7 days (1)
             - <@771> (joined on May 2, 2026): 10 days»⟩
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
-      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨texts.boolean.yes⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨default_roles.ui.responses.give_now.answers.later⟩, style: secondary, disabled: false}
     components_v2: true
   ladder_confirm+continue:
     from: ladder_confirm
     changes:
-    - drop components.1: null
-  ladder_confirm+continue@setup_with_a_rung:
-    from: ladder_confirm
-    changes:
     - set components.0.children.0.children.1.content: |-
-        ⟨default_roles.ui.responses.ladder_confirm.description: groups=«<@&202> (1)
+        ⟨default_roles.ui.responses.ladder_confirm.description: groups=«<@&202>: mais de 7 dias (1)
         - <@771> (entrou em 02/05/2026): 10 dias»⟩
-  ladder_confirm+continue@setup_with_a_rung#2:
-    from: ladder_confirm
-    changes:
-    - set components.0.children.0.children.1.content: |-
-        ⟨default_roles.ui.responses.ladder_confirm.description: groups=«<@&202> (1)
-        - <@771> (entrou em 02/05/2026): 10 dias»⟩
-    - drop components.1: null
-  ladder_giving:
-    ephemeral: true
-    embed:
-      title: ⟨default_roles.ui.responses.ladder_giving.title⟩
-      description: |-
-        ⟨default_roles.ui.responses.ladder_giving.description⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
-    components: []
-    components_v2: false
-  ladder_given:
-    ephemeral: true
-    embed:
-      title: ⟨default_roles.ui.responses.ladder_given.title⟩
-      description: |-
-        ⟨default_roles.ui.responses.ladder_given.description: climbed=«1»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
-    components: []
-    components_v2: false
 flows:
   manager_add_rung.pt-br:
   - start_command default_roles "pt-br":
     - send M1 form.panel
   - click edit:group:ladder:
-    - edit M1 roles_by_time.screen+edit:group:ladder
+    - edit M1 roles_by_time.screen
   - click add:role_ladder:
-    - send M2 rung+add:role_ladder
+    - send M2 rung.editing
     - delete M1
   - click customize:time:
     - modal time.amount
   - 'modal_submit {"Quanto tempo (só o número)": "30", "Em dias, semanas, meses ou anos?": "days"}':
-    - edit M2 rung+modal_submit@manager_add_rung
+    - edit M2 rung.editing+modal_submit
   - select role ["Moderator"]:
-    - edit M2 rung+role=Moderator
+    - edit M2 rung.editing+role=Moderator
   - click done:
-    - edit M2 roles_by_time.screen+done@manager_add_rung
+    - edit M2 roles_by_time.screen+done
+  manager_asks_for_member_roles.pt-br:
+  - start_command default_roles "pt-br":
+    - send M1 form.panel+start_command
+  - click section:default_roles_config/default_roles_bot:
+    - send M2 roles_for_bots.editing
+    - delete M1
+  - select default_roles_bot ["Moderator"]:
+    - edit M2 roles_for_bots.editing+default_roles_bot=Moderator
+    - send M3 required_fields (delete_after 10)
+  - select default_roles ["Member"]:
+    - edit M2 form.panel+default_roles=Member
   manager_disable.pt-br:
   - start_command default_roles "pt-br":
     - send M1 form.panel
   - click disable:
-    - send M2 delete
-    - delete M1
+    - edit M1 delete
   - click delete_all:
-    - send M3 disabled
-    - delete M2
+    - edit M1 disabled
   manager_edit_one_step.pt-br:
   - start_command default_roles "pt-br":
     - send M1 form.panel
   - click section:default_roles_config/default_roles:
-    - send M2 roles_for_members.screen
+    - send M2 roles_for_members.editing
     - delete M1
   - select default_roles ["Moderator"]:
     - edit M2 form.panel+default_roles=Moderator
@@ -680,17 +780,7 @@ flows:
   - start_command default_roles "pt-br":
     - send M1 form.panel
   - click history:
-    - send M2 screen
-    - edit M2 changes.history
-  manager_keeps_one_setting.pt-br:
-  - start_command default_roles "pt-br":
-    - send M1 form.panel+start_command
-  - click section:default_roles_config/default_roles:
-    - send M2 roles_for_members.screen
-    - delete M1
-  - select default_roles []:
-    - send M3 keep_one_field
-    - edit M2 form.panel+start_command
+    - send M2 changes.history
   manager_pause.pt-br:
   - start_command default_roles "pt-br":
     - send M1 form.panel
@@ -703,148 +793,129 @@ flows:
   - click unpause:
     - edit M1 form.panel
     - send M2 unpaused (delete_after 5)
-  setup_cancel_discard.pt-br:
+  setup_abandoned.pt-br:
   - start_command default_roles "pt-br":
     - send M1 form
   - click continue:
-    - send M2 form.default_roles_config
-    - delete M1
+    - edit M1 roles_for_members
   - select default_roles ["Member"]:
-    - edit M2 form.default_roles_config+default_roles=Member
-  - click cancel:
-    - send M3 discard
-  - click Descartar tudo:
-    - edit M2 form.default_roles_config+Descartar_tudo
-    - delete M3
-  setup_cancel_keep.pt-br:
+    - edit M1 roles_for_members+default_roles=Member
+  - dismiss
+  - expire
+  setup_back_to_intro.pt-br:
   - start_command default_roles "pt-br":
     - send M1 form
   - click continue:
-    - send M2 form.default_roles_config
-    - delete M1
+    - edit M1 roles_for_members
   - select default_roles ["Member"]:
-    - edit M2 form.default_roles_config+default_roles=Member
-  - click cancel:
-    - send M3 discard
-  - click Continuar configurando:
-    - delete M3
+    - edit M1 roles_for_members+default_roles=Member
+  - click back:
+    - edit M1 form
+  - click configure:
+    - edit M1 roles_for_members
   setup_gives_the_roles_now.pt-br:
   - start_command default_roles "pt-br":
     - send M1 form
   - click continue:
-    - send M2 form.default_roles_config
-    - delete M1
+    - edit M1 roles_for_members
   - select default_roles ["Member"]:
-    - edit M2 form.default_roles_config+default_roles=Member
+    - edit M1 roles_for_members+default_roles=Member
   - click done:
-    - send M3 sync_existing+done
-    - delete M2
-  - click pick:True:
-    - send M4 form.review+pick:True
-    - delete M3
+    - edit M1 review
   - click continue:
-    - send M5 enabled
-    - delete M4
-    - send M6 form.panel+continue@setup_gives_the_roles_now
+    - edit M1 give_now+continue@setup_gives_the_roles_now
+  - click continue:
+    - edit M1 enabled
+    - edit M1 enabled+continue
   setup_happy.en-us:
   - start_command default_roles "en-us":
-    - send M1 form
+    - send M1 form+start_command
   - click continue:
-    - send M2 form.default_roles_config
-    - delete M1
+    - edit M1 roles_for_members+continue
   - select default_roles ["Member"]:
-    - edit M2 form.default_roles_config+default_roles=Member
+    - edit M1 roles_for_members+default_roles=Member@setup_happy
   - select default_roles_bot ["Moderator"]:
-    - edit M2 form.default_roles_config+default_roles_bot=Moderator
+    - edit M1 roles_for_members+default_roles_bot=Moderator
   - click done:
-    - send M3 sync_existing
-    - delete M2
-  - click pick:False:
-    - send M4 form.review
-    - delete M3
+    - edit M1 review+done
   - click continue:
-    - send M5 enabled
-    - delete M4
-    - send M6 form.panel+continue
+    - edit M1 give_now
+  - click cancel:
+    - edit M1 enabled
   setup_happy.pt-br:
   - start_command default_roles "pt-br":
     - send M1 form
   - click continue:
-    - send M2 form.default_roles_config
-    - delete M1
+    - edit M1 roles_for_members
   - select default_roles ["Member"]:
-    - edit M2 form.default_roles_config+default_roles=Member
+    - edit M1 roles_for_members+default_roles=Member
   - select default_roles_bot ["Moderator"]:
-    - edit M2 form.default_roles_config+default_roles_bot=Moderator
+    - edit M1 roles_for_members+default_roles_bot=Moderator@setup_happy
   - click done:
-    - send M3 sync_existing
-    - delete M2
-  - click pick:False:
-    - send M4 form.review
-    - delete M3
+    - edit M1 review+done@setup_happy
   - click continue:
-    - send M5 enabled
-    - delete M4
-    - send M6 form.panel+continue
+    - edit M1 give_now
+  - click cancel:
+    - edit M1 enabled
   setup_with_a_rung.en-us:
   - start_command default_roles "en-us":
-    - send M1 form
+    - send M1 form+start_command
   - click continue:
-    - send M2 form.default_roles_config
-    - delete M1
+    - edit M1 roles_for_members+continue
+  - select default_roles ["Member"]:
+    - edit M1 roles_for_members+default_roles=Member@setup_happy
   - click customize:ladder_screen:
-    - edit M2 roles_by_time.screen
+    - edit M1 screen
   - click add:role_ladder:
-    - edit M2 rung
+    - edit M1 time
   - click customize:time:
     - modal time.amount
   - 'modal_submit {"How long (just the number)": "7", "In days, weeks, months or years?": "days"}':
-    - edit M2 rung+modal_submit
+    - edit M1 time+modal_submit
   - select role ["Member"]:
-    - edit M2 rung+role=Member
+    - edit M1 time+role=Member
   - click done:
-    - edit M2 roles_by_time.screen+done
+    - edit M1 screen+done
   - click back:
-    - edit M2 form.default_roles_config+back
+    - edit M1 roles_for_members+back
   - click done:
-    - edit M2 form.review+done
+    - edit M1 review+done@setup_with_a_rung
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.panel+continue@setup_with_a_rung
-    - send M5 ladder_confirm
+    - edit M1 give_now+continue
   - click continue:
-    - edit M5 ladder_confirm+continue
-    - send M6 ladder_giving
-    - edit M6 ladder_given
+    - edit M1 ladder_confirm
+  - click continue:
+    - edit M1 enabled
+    - edit M1 enabled+continue
+    - edit M1 enabled+continue@setup_with_a_rung
   setup_with_a_rung.pt-br:
   - start_command default_roles "pt-br":
     - send M1 form
   - click continue:
-    - send M2 form.default_roles_config
-    - delete M1
+    - edit M1 roles_for_members
+  - select default_roles ["Member"]:
+    - edit M1 roles_for_members+default_roles=Member
   - click customize:ladder_screen:
-    - edit M2 roles_by_time.screen
+    - edit M1 screen+customize:ladder_screen
   - click add:role_ladder:
-    - edit M2 rung
+    - edit M1 time+add:role_ladder
   - click customize:time:
     - modal time.amount
   - 'modal_submit {"Quanto tempo (só o número)": "7", "Em dias, semanas, meses ou anos?": "days"}':
-    - edit M2 rung+modal_submit
+    - edit M1 time+modal_submit@setup_with_a_rung
   - select role ["Member"]:
-    - edit M2 rung+role=Member
+    - edit M1 time+role=Member@setup_with_a_rung
   - click done:
-    - edit M2 roles_by_time.screen+done
+    - edit M1 screen+done@setup_with_a_rung
   - click back:
-    - edit M2 form.default_roles_config+back@setup_with_a_rung
+    - edit M1 roles_for_members+back@setup_with_a_rung
   - click done:
-    - edit M2 form.review+done@setup_with_a_rung
+    - edit M1 review+done@setup_with_a_rung#2
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 form.panel+continue@setup_with_a_rung
-    - send M5 ladder_confirm+continue@setup_with_a_rung
+    - edit M1 give_now+continue
   - click continue:
-    - edit M5 ladder_confirm+continue@setup_with_a_rung#2
-    - send M6 ladder_giving
-    - edit M6 ladder_given
+    - edit M1 ladder_confirm+continue
+  - click continue:
+    - edit M1 enabled
+    - edit M1 enabled+continue
+    - edit M1 enabled+continue@setup_with_a_rung

@@ -1,0 +1,25 @@
+steps:
+  - type: intro
+    key: form
+    title: {en-us: "🧪 Fixture", pt-br: "🧪 Fixture"}
+    description: {en-us: intro, pt-br: intro}
+  - type: card
+    key: card
+    title: {en-us: Card, pt-br: Card}
+    description: {en-us: card, pt-br: card}
+    sections:
+      - type: design_select
+        key: design
+        emoji: "🎨"
+        label: {en-us: Design, pt-br: Design}
+        keys:
+          value: design
+        options:
+          - value: plain
+            label: {en-us: Plain, pt-br: Simples}
+            description: {en-us: A plain banner, pt-br: Um banner simples}
+        paints: [banner_title]
+  - type: review
+    key: confirm
+    title: {en-us: "ok?", pt-br: "ok?"}
+    description: {en-us: review, pt-br: review}

@@ -2,11 +2,14 @@
 the server's prefix gets one reply, answered from the day's cache; every copy names the
 server's prefix; an outage warns once; and the command list asked in chat never pages past
 its ends."""
+import asyncio
+import threading
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
+import requests
 from discord.ext import commands
 
 from app.bot import server_command_prefix
@@ -19,11 +22,13 @@ from app.data import data, wait
 from app.exceptions import StreamElementsUnavailable
 from app.integrations.stream_elements import StreamElementsClient
 from tests.behavioral.flows.stream_elements import (
-    DEFAULT_AVATAR,
     ask,
+    choose_streamer,
     english_guild,
     member_without_a_picture,
+    submit_streamer,
 )
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.behavioral.harness.locators import walk_items
 from tests.generators.moderations import recorded_server, seed_cog
 from tests.mocks.database import fake_store
@@ -40,6 +45,7 @@ pytestmark = [pytest.mark.behavioral, pytest.mark.regression]
 
 
 OWN_AVATAR = "https://cdn.discordapp.com/avatars/111/a1b2c3.png"
+STREAM_ELEMENTS_ICON = "attachment://streamelements.png"
 REPLY = "The streamer uses a Logitech G Pro!"
 
 
@@ -84,10 +90,10 @@ async def test_a_member_with_the_default_avatar_gets_the_reply(deps, streamer_co
     the line).
 
     Guaranteed: a command with the server's prefix (the configured `ke!` until its
-    admin saves another, PR15) is answered with the picture of whoever asked, default
-    or not, and a footer in the server's language; no other prefix is answered; the
-    reply, the setup form and the review's "My version" all name the server's prefix,
-    whatever it is.
+    admin saves another, PR15) is answered whoever asked, a picture of their own or
+    not (StreamElements' icon beside the command since step 52 round 5), with a footer
+    in the server's language; no other prefix is answered; the reply, the setup form
+    and the review's "My version" all name the server's prefix, whatever it is.
     """
     guild = english_guild()
 
@@ -95,22 +101,33 @@ async def test_a_member_with_the_default_avatar_gets_the_reply(deps, streamer_co
 
     embed = reply_of(message)
     assert embed.author.name == "!mouse"
-    assert embed.author.icon_url == DEFAULT_AVATAR
+    assert embed.author.icon_url == STREAM_ELEMENTS_ICON
     assert embed.description == REPLY
     assert embed.footer.text.startswith("• ")
     assert "ks!commands" in embed.footer.text
     assert "gaules" in embed.footer.text
 
 
-async def test_a_member_with_a_picture_of_their_own_gets_the_reply(deps, streamer_commands):
+async def test_a_reply_wears_stream_elements_icon_whoever_asked(deps, streamer_commands):
+    """The owner's mark (step 52 round 4, v93): Keiko's answer to `ks!mouse` drew the
+    picture of the member who asked beside `!mouse`. Guaranteed: the picture beside
+    the command is StreamElements' icon, the file sent with the reply, whatever
+    picture the member has; in a channel that takes no files the reply comes with no
+    picture beside the command, never the member's."""
     guild = english_guild()
     member = create_member(guild, id=111, name="TestUser")
     member.avatar = SimpleNamespace(url=OWN_AVATAR)
     member._avatar_url = OWN_AVATAR
 
     message = await ask(deps.bot, guild, member)
+    sent = message._reply.await_args.kwargs
+    guild.text_channels[0].denied.add("attach_files")
+    refused = (await ask(deps.bot, guild, member))._reply.await_args.kwargs
 
-    assert reply_of(message).author.icon_url == OWN_AVATAR
+    assert sent["embed"].author.icon_url == STREAM_ELEMENTS_ICON
+    assert sent["file"].filename == "streamelements.png"
+    assert refused["embed"].author.icon_url is None
+    assert "file" not in refused
 
 
 async def test_the_reply_footer_speaks_the_language_of_the_server(deps, streamer_commands):
@@ -505,8 +522,8 @@ async def test_the_setup_names_the_servers_prefix(deps, scenario_factory):
 
     await scenario.start("stream_elements_commands")
 
-    intro = scenario.current_message.embeds[0].description
-    assert "**kk!**" in intro and "`kk!mouse`" in intro
+    intro = scenario.rendered_summary
+    assert "`kk!`" in intro and "`kk!mouse`" in intro
     assert "ks!" not in intro and "ke!" not in intro
 
 
@@ -526,21 +543,21 @@ async def test_my_version_names_the_servers_prefix(deps, scenario_factory, monke
 
     await scenario.start("stream_elements_commands")
     await scenario.confirm()
-    await scenario.submit_modal({scenario.pending_modal_fields()[0]: "gaules"})
+    await choose_streamer(scenario, "gaules")
 
     review = scenario.transcript
     assert "`kk!mouse`" in review, "My version names the server's prefix"
     assert "ks!" not in review and "ke!" not in review
 
 
-COUNTED = "Comandos ativos"
+COUNTED = ml("stream_elements_commands.command.panel.info.title", "pt-br")
 
 
 async def _review_after_naming(scenario_factory, deps):
     deps.twitch.add_user("shroud", user_id="37402112")
     scenario = await scenario_factory(locale="pt-br").start("stream_elements_commands")
     await scenario.confirm()
-    await scenario.submit_modal({scenario.pending_modal_fields()[0]: "shroud"})
+    await choose_streamer(scenario, "shroud")
     return scenario
 
 
@@ -574,10 +591,124 @@ async def test_an_unreachable_stream_elements_leaves_no_count_on_the_review(
 async def test_a_reachable_stream_elements_counts_the_commands_on_the_review(
     scenario_factory, deps
 ):
+    """The review counts the loaded commands in a block of its own, under the
+    streamer, as round 3 drew it (step 52 round 5, v97)."""
     scenario = await _review_after_naming(scenario_factory, deps)
 
     review = scenario.rendered_summary
     assert f"{COUNTED}:** 2" in review
+    await scenario.finish()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param({"channel": {"_id": "se1"}, "commands": []}, id="no_command"),
+        pytest.param(
+            {"channel": {"_id": "se1"}, "commands": [{"enabled": False}]},
+            id="every_command_off",
+        ),
+        pytest.param(
+            {"channel": {"statusCode": 404, "error": "Not Found"}, "commands": []},
+            id="no_stream_elements_channel",
+        ),
+    ],
+)
+async def test_a_streamer_without_commands_is_refused_on_the_streamer_step(
+    scenario_factory, deps, monkeypatch, answer
+):
+    """The owner's mark (step 52 round 4, C4): a streamer with no active command on
+    StreamElements, or no StreamElements at all, set up a feature that would never
+    answer. Guaranteed: Keiko says why on a message of its own, the streamer is not
+    kept, and Next stays on the streamer step."""
+    deps.twitch.add_user("gaules", user_id="181077473")
+    monkeypatch.setattr(
+        StreamElementsClient, "get_channel_info", staticmethod(lambda name: answer["channel"])
+    )
+    monkeypatch.setattr(
+        StreamElementsClient,
+        "get_chat_commands",
+        staticmethod(lambda channel_id: answer["commands"]),
+    )
+    scenario = await scenario_factory(locale="pt-br").start("stream_elements_commands")
+    await scenario.confirm()
+
+    await submit_streamer(scenario, "gaules")
+    await scenario.click("done")
+
+    title = ml("stream_elements_commands.ui.errors.no_commands.title", "pt-br")
+    told = [
+        event for event in scenario.outputs
+        if title in ((event.get("embed") or {}).get("title") or "")
+    ]
+    assert told, "the admin never read why the streamer was refused"
+    named = copy_text(
+        "stream_elements_commands.ui.errors.no_commands.message", "pt-br", typed="gaules"
+    )
+    assert named in told[0]["embed"]["description"], "the error names the streamer"
+    assert "gaules" not in scenario.rendered_summary
+    scenario.expect_step("streamer")
+    await scenario.finish()
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_no_commands_warning_reads_its_title_in_sentence_case(
+    scenario_factory, deps, monkeypatch, locale
+):
+    """Broke as: the warning of a streamer with no active command read "Streamer Sem
+    Comandos", every word capitalized, while Keiko's other warnings read as a
+    sentence ("Cargos que não consigo dar"). Shared behaviour: none, the command's
+    copy. Consumer that exposed it: stream_elements_commands (step 52 round 4).
+    Guaranteed: in both languages the title starts with a capital and every word
+    after it is lowercase."""
+    deps.twitch.add_user("gaules", user_id="181077473")
+    monkeypatch.setattr(
+        StreamElementsClient, "get_channel_info", staticmethod(lambda name: {"_id": "se1"})
+    )
+    monkeypatch.setattr(
+        StreamElementsClient, "get_chat_commands", staticmethod(lambda channel_id: [])
+    )
+    scenario = await scenario_factory(locale=locale).start("stream_elements_commands")
+    await scenario.confirm()
+
+    await submit_streamer(scenario, "gaules")
+
+    message = copy_text(
+        "stream_elements_commands.ui.errors.no_commands.message", locale, typed="gaules"
+    )
+    told = [
+        (event.get("embed") or {}).get("title") or ""
+        for event in scenario.outputs
+        if message in ((event.get("embed") or {}).get("description") or "")
+    ]
+    assert told, "the admin never read why the streamer was refused"
+    first, *rest = told[0].removeprefix("🚨 ").split()
+    assert first[0].isupper(), told[0]
+    assert all(word == word.lower() for word in rest), told[0]
+    await scenario.finish()
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_panel_names_the_prefix_and_one_of_the_streamers_commands(
+    scenario_factory, deps, stream_elements_on, locale
+):
+    """The owner's mark (step 52 round 4, C4): the panel did not say how to call a
+    command. Guaranteed: the loaded commands read the server's prefix and one of the
+    streamer's own commands on it."""
+    recorded_server(deps.mongo_client, create_guild().id, prefix="kk!")
+
+    scenario = await scenario_factory(locale=locale).start_manager(
+        "stream_elements_commands", PANEL
+    )
+
+    told = copy_text(
+        "stream_elements_commands.command.panel.info.description",
+        locale,
+        count=1,
+        prefix="kk!",
+        example="kk!mouse",
+    )
+    assert told in scenario.rendered_summary
     await scenario.finish()
 
 
@@ -771,7 +902,144 @@ async def _open_the_command_list(scenario_factory, locale="pt-br"):
     await scenario.click(ml(
         "stream_elements_commands.ui.buttons.commands.label", locale
     ))
-    return [event for event in scenario.outputs if event.get("kind") == "send"][-1]
+    sent = ("send", "followup_send")
+    return [event for event in scenario.outputs if event.get("kind") in sent][-1]
+
+
+async def test_the_command_list_is_answered_before_stream_elements_is_asked(
+    scenario_factory, deps, stream_elements_on, monkeypatch
+):
+    """Broke as (step 52 round 4, performance review): the panel's Commands button
+    asked StreamElements for the list before it answered the click, and gave up the
+    first answer to do so, so a StreamElements slower than Discord's three seconds
+    lost the click with "Unknown interaction" (10062). Shared behaviour: a records
+    list and its pages sent as the followup of a deferred click (`RecordsBrowser.send`,
+    `PaginationView.send`). Consumer that exposed it: stream_elements_commands.
+    Guaranteed: the click is answered while StreamElements is still being asked,
+    and the list arrives once it answers."""
+    asked, answer = threading.Event(), threading.Event()
+
+    def slow(channel_id):
+        asked.set()
+        answer.wait(5)
+        return [{"command": "mouse", "reply": REPLY, "enabled": True}]
+
+    scenario = await scenario_factory(locale="pt-br").start_manager(
+        "stream_elements_commands", PANEL
+    )
+    deps.redis_client.delete(
+        Commands.CACHE_STREAM_ELEMENTS_COMMANDS.format(channel_id="se-gaules")
+    )
+    monkeypatch.setattr(StreamElementsClient, "get_chat_commands", staticmethod(slow))
+    label = ml("stream_elements_commands.ui.buttons.commands.label", "pt-br")
+    seen = len(scenario.outputs)
+
+    click = asyncio.ensure_future(scenario.click(label))
+    for _ in range(200):
+        if asked.is_set():
+            break
+        await asyncio.sleep(0.005)
+    kinds = [event["kind"] for event in scenario.outputs[seen:]]
+    answer.set()
+    await click
+
+    assert asked.is_set(), "StreamElements was never asked"
+    assert "defer" in kinds, f"nothing answered the click while waiting: {kinds}"
+    listed = [event for event in scenario.outputs[seen:] if event["kind"] == "followup_send"]
+    assert listed and listed[-1]["ephemeral"] is True
+
+
+async def test_a_typed_streamer_costs_one_twitch_request(scenario_factory, deps):
+    """Broke as (step 52 round 4, performance review): the streamer modal asked
+    Twitch's `/users?login=` twice, once for the id and once for the picture.
+    Guaranteed: one Twitch request per streamer typed."""
+    deps.twitch.add_user("shroud", user_id="37402112")
+    scenario = await scenario_factory(locale="pt-br").start("stream_elements_commands")
+    await scenario.confirm()
+    deps.twitch.get_user_info_calls.clear()
+
+    await submit_streamer(scenario, "shroud")
+
+    assert deps.twitch.get_user_info_calls == ["shroud"]
+    await scenario.finish()
+
+
+async def test_twitch_and_stream_elements_are_asked_at_once(
+    scenario_factory, deps, monkeypatch
+):
+    """Broke as (step 52 round 4, performance review): the streamer modal asked
+    Twitch, then StreamElements, one after the other (2.3 to 3.4 seconds measured).
+    Guaranteed: StreamElements is asked while Twitch has not answered yet."""
+    deps.twitch.add_user("shroud", user_id="37402112")
+    stream_elements_asked = threading.Event()
+    twitch_saw = []
+    looking_up = deps.twitch.get_user_info
+
+    def slow_twitch(login):
+        twitch_saw.append(stream_elements_asked.wait(2))
+        return looking_up(login)
+
+    def channel(name):
+        stream_elements_asked.set()
+        return {"_id": f"se-{name}"}
+
+    monkeypatch.setattr(deps.twitch, "get_user_info", slow_twitch)
+    monkeypatch.setattr(StreamElementsClient, "get_channel_info", staticmethod(channel))
+    scenario = await scenario_factory(locale="pt-br").start("stream_elements_commands")
+    await scenario.confirm()
+
+    await submit_streamer(scenario, "shroud")
+
+    assert twitch_saw == [True], "Twitch answered before StreamElements was asked"
+    await scenario.finish()
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(requests.ConnectionError("Twitch did not answer"), id="no_answer"),
+        pytest.param(requests.HTTPError("Twitch's users answered 503"), id="error_answer"),
+    ],
+)
+async def test_a_twitch_outage_on_the_streamer_step_is_told_as_an_outage(
+    scenario_factory, deps, monkeypatch, failure
+):
+    """Broke as (PR #72 architecture review): StreamElements kept its own copy of the
+    Twitch account lookup, which read any Twitch failure as a streamer with no id, so
+    during a Twitch outage the admin was told the streamer does not exist, and the card
+    kept that answer, so trying again said the same.
+
+    Shared behaviour: the Twitch account lookup (`app/integrations/twitch/accounts.py`)
+    and the lookup answer that marks a failed service unavailable
+    (`app/forms/features/subscriptions.py`), read by the `registered_and_found`
+    validators. Consumer that exposed it: stream_elements_commands.
+
+    Guaranteed: a Twitch that does not answer, or answers with an error, shows the
+    generic error and never "streamer not found", and once Twitch answers again the same
+    name is found.
+    """
+    deps.twitch.add_user("gaules", user_id="181077473")
+    answering = deps.twitch.get_user_info
+
+    def twitch_is_down(login):
+        raise failure
+
+    monkeypatch.setattr(deps.twitch, "get_user_info", twitch_is_down)
+    scenario = await scenario_factory(locale="pt-br").start("stream_elements_commands")
+    await scenario.confirm()
+
+    await submit_streamer(scenario, "gaules")
+
+    scenario.expect_error(ml("errors.generic.message", "pt-br"))
+    not_found = ml("errors.streamer_not_found.message", "pt-br")
+    told = [str((event.get("embed") or {}).get("description")) for event in scenario.outputs]
+    assert not any(not_found in text for text in told), "the outage read as not found"
+
+    monkeypatch.setattr(deps.twitch, "get_user_info", answering)
+    await submit_streamer(scenario, "gaules")
+
+    assert scenario.answers.get("streamer") == "gaules"
+    await scenario.finish()
 
 
 async def test_the_commands_button_sits_beside_the_loaded_commands(
@@ -863,6 +1131,29 @@ async def test_ke_commands_tells_a_failure_from_an_empty_list(
     empty = await ask(deps.bot, guild, member, "ks!commands")
 
     assert empty._reply.await_count == 0, "an empty list is not a failure"
+
+
+async def test_ke_commands_still_lists_the_commands_while_twitch_is_down(
+    deps, streamer_commands, monkeypatch
+):
+    """Broke as (PR #72 architecture review): the chat list asked Twitch for the
+    streamer's picture with a Twitch lookup of its own and let its failure end the
+    reply, so a Twitch outage left `ks!commands` unanswered. Shared behaviour: the
+    Twitch account lookup (`app/integrations/twitch/accounts.py`). Consumer that
+    exposed it: stream_elements_commands. Guaranteed: the list comes from
+    StreamElements and still answers, only without the streamer's picture."""
+
+    def twitch_is_down(login):
+        raise requests.ConnectionError("Twitch did not answer")
+
+    monkeypatch.setattr(deps.twitch, "get_user_info", twitch_is_down)
+    guild = english_guild()
+
+    message = await ask(deps.bot, guild, member_without_a_picture(guild), "ks!commands")
+
+    listed = reply_of(message)
+    assert "!mouse" in [field.name for field in listed.fields]
+    assert listed.thumbnail.url is None
 
 
 async def test_a_failure_leaves_one_warning_per_streamer(
@@ -1023,3 +1314,22 @@ async def test_a_list_of_one_page_offers_no_arrow(deps, mock_cache, monkeypatch)
     message = await ask(deps.bot, guild, member_without_a_picture(guild), "ks!commands")
 
     assert _arrows(message._reply.await_args.kwargs["view"]) == [True, True, True, True]
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+def test_the_review_and_the_panel_name_the_loaded_commands_alike(locale):
+    """Broke as: the review counted the streamer's commands as "Comandos ativos"
+    and the panel headed the same count "Comandos carregados". Shared behaviour:
+    the review's `lines` of the form and the panel's info title of the copy.
+    Consumer that exposed it: stream_elements_commands (step 52 round 3 critic,
+    N5). Guaranteed: the review and the panel give the streamer's commands one
+    name."""
+    from app.forms.form.form_yaml import registry
+
+    review = registry.get("stream_elements_commands").steps[-1]
+    [counted] = [
+        line for line in review.lines if line.answer == "stream_elements_commands_count"
+    ]
+    title = ml("stream_elements_commands.command.panel.info.title", locale)
+
+    assert counted.label.get(locale) == title

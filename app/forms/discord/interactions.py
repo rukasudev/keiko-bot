@@ -33,9 +33,13 @@ class ComponentId:
         return f"{self.action}:{self.arg}" if self.arg is not None else self.action
 
 
-def encode(session_id: str, revision: int, action: str, arg: str | None = None) -> str:
-    """The custom_id of a component rendered at `revision`, within Discord's limit."""
-    parts = [PREFIX, session_id, str(revision), action]
+def encode(
+    session_id: str, revision: int, action: str, arg: str | None = None, copy: int = 0
+) -> str:
+    """The custom_id of a component rendered at `revision`, within Discord's limit;
+    `copy` tells apart the same action drawn again on one message."""
+    stamp = f"{revision}.{copy}" if copy else str(revision)
+    parts = [PREFIX, session_id, stamp, action]
     if arg is not None:
         parts.append(arg)
     custom_id = ":".join(parts)
@@ -49,10 +53,14 @@ def decode(custom_id: str | None) -> ComponentId | None:
     if not custom_id:
         return None
     parts = custom_id.split(":", 4)
-    if len(parts) < 4 or parts[0] != PREFIX or not parts[2].isdigit():
+    revision, _, copy = parts[2].partition(".") if len(parts) > 2 else ("", "", "")
+    if len(parts) < 4 or parts[0] != PREFIX or not revision.isdigit():
+        return None
+
+    if copy and not copy.isdigit():
         return None
     arg = parts[4] if len(parts) == 5 else None
-    return ComponentId(parts[1], int(parts[2]), parts[3], arg)
+    return ComponentId(parts[1], int(revision), parts[3], arg)
 
 
 def is_ours(custom_id: str | None) -> bool:
@@ -73,8 +81,11 @@ class Picked:
 
 LIFECYCLE = ("pause", "unpause", "disable")
 REOPEN = "reopen"
-REOPEN_TEMPLATE = rf"{PREFIX}:[^:]+:\d+:{REOPEN}:[a-z0-9_]+"
-LATE_TEMPLATE = rf"{PREFIX}:[^:]+:\d+:(?!{REOPEN}(?::|$))[^:]+(?::.*)?"
+OPEN_PANEL = "open_panel"
+OPENERS = {REOPEN: "expired_button", OPEN_PANEL: "activation_button"}
+OPENED = rf"(?:{REOPEN}|{OPEN_PANEL})"
+REOPEN_TEMPLATE = rf"{PREFIX}:[^:]+:\d+(?:\.\d+)?:{OPENED}:[a-z0-9_]+"
+LATE_TEMPLATE = rf"{PREFIX}:[^:]+:\d+(?:\.\d+)?:(?!{OPENED}(?::|$))[^:]+(?::.*)?"
 
 
 def event_id_of(interaction: Any) -> str:
@@ -122,7 +133,9 @@ def to_event(
             picked.warned,
         )
     if action in SECTIONS:
-        return SECTIONS[action](event_id, revision, cursor or "", int(arg or 0))
+        index, entry = ev.section_of(arg or "0")
+        return SECTIONS[action](event_id, revision, cursor or "", index, entry)
+
     if action in CHOSEN:
         return CHOSEN[action](event_id, revision, _first(payload))
     if action == "targets":
@@ -181,9 +194,6 @@ def _every(payload: Any) -> tuple[str, ...]:
 
 SIMPLE: dict[str, type[ev.Event]] = {
     "back": ev.Back,
-    "cancel": ev.Cancel,
-    "keep": ev.KeepEditing,
-    "discard": ev.DiscardConfirmed,
     "add": ev.AddRequested,
     "remove": ev.RemoveRequested,
     "picker_back": ev.PickerClosed,

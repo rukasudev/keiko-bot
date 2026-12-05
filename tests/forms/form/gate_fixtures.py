@@ -16,7 +16,6 @@ GATED_LIST_FORM = {
             "key": "add_now",
             "hidden": True,
             "required": True,
-            "auto_confirm": True,
             "format": "boolean",
             "title": text("Add one now?"),
             "description": text("now or later"),

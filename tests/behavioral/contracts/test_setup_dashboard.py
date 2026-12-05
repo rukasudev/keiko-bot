@@ -11,11 +11,13 @@ once an eighth feature came (PR15): the card is now paged by category,
 Guaranteed: a Components V2 card with Keiko's picture beside a dog-titled
 header of two lines (the title and a one-sentence intro); its first page has
 the server settings row, then one row per category in the order /configurar
-declares, each a one-line brief and some of its commands beside a primary
-Configurar; a category page lists only that category's features in declared
-order, every row its name plus one subtext line with what it does and its
-command, with no status circles; its status reads in its title; the button
-reads Manage once set up and Set up otherwise; a server with everything set
+declares, each its name over one subtext line with how many of its features
+are on and what it does, beside a grey Abrir (round 4 of step 52, the card
+language of the setup); a category page lists only that category's features in
+declared order, a divider between two, every row its name plus one subtext line
+with its state as a word (no emoji beside the name) and what it does, its page
+in the footer; the button reads Manage once set up and Set up otherwise; a
+server with everything set
 up is congratulated in the intro; every page, even with thirteen paused
 features in one category, stays inside Discord's limits in both locales with
 room to spare; a row button opens the feature through the setup_dashboard
@@ -24,6 +26,7 @@ greeting's dashboard button sends the same card, beside its language select
 and its Help button, while the feature buttons of older greetings keep
 answering.
 """
+from collections import Counter
 from dataclasses import replace
 from itertools import cycle, islice
 
@@ -47,7 +50,7 @@ from app.core import analytics, i18n
 from app.core.commands import PARENT_GROUPS, setup_features
 from app.core.manager import change_label
 from app.core.utils import command_text, fill, join_names, ml
-from app.ui.embed import card_copy
+from app.ui.embed import card_copy, card_row_text
 from tests.behavioral.flows import birthdays
 from tests.behavioral.flows.block_links import ENABLED as BLOCK_LINKS
 from tests.behavioral.flows.common import seed_document, seed_history
@@ -55,9 +58,10 @@ from tests.behavioral.flows.roles import ENABLED as DEFAULT_ROLES
 from tests.behavioral.flows.twitch import ENABLED as TWITCH
 from tests.behavioral.flows.welcome import ENABLED as WELCOME
 from tests.behavioral.harness.copy_keys import copy_text
+from tests.helpers.activation import setup_row_text
 from tests.behavioral.harness.locators import walk_items
 from tests.generators.moderations import recorded_server, seed_cog
-from tests.helpers.components import button_labels, card_texts
+from tests.helpers.components import EMOJI, button_labels, card_texts
 from tests.helpers.discord_limits import MAX_COMPONENTS, assert_within_limits
 from tests.helpers.permissions import EVERYTHING, guild
 from tests.helpers.slash_tree import synced_tree
@@ -180,30 +184,20 @@ def slash(spec, locale):
     return f"/{group} {subgroup} {name}"
 
 
-def category_row(category, specs, locale):
-    """A category's row on the first page: its name, its brief, then up to three of
-    its commands and how many it left out."""
-    shown = specs[: ViewConstants.SETUP_CATEGORY_EXAMPLES]
-    lines = [
-        f"{PARENT_GROUPS[category]} **{ml(f'{TEXTS}.categories.{category}', locale)}**",
-        ml(f"{TEXTS}.briefs.{category}", locale),
-        "",
-        ml(f"{TEXTS}.top_commands", locale),
-        *[f"- `{slash(spec, locale)}`" for spec in shown],
-    ]
-    if len(specs) > len(shown):
-        lines.append(f"- {fill(ml('texts.and_more', locale), count=len(specs) - len(shown))}")
-    return "\n".join(lines)
-
-
-def feature_row(spec, locale, state=None):
-    """A feature's row on its category page: its name and status, then what it does
-    and its command as subtext."""
-    name = label(spec, locale)
-    if state is not None:
-        name = f"{name} {ml(f'{TEXTS}.states.{state}', locale)}"
-    description = command_text(spec, "command.setup.description", locale)
-    return f"{spec.emoji} **{name}**\n-# {description} · `{slash(spec, locale)}`"
+def category_row(category, specs, locale, active=0):
+    """A category's row on the first page: its name, then how many of its features
+    are on and its brief as one subtext line, as the copy writes it."""
+    return card_row_text(
+        "setup.ui.cards.dashboard.rows.category",
+        locale,
+        command_facts(
+            emoji=PARENT_GROUPS[category],
+            name=ml(f"{TEXTS}.categories.{category}", locale),
+            brief=ml(f"{TEXTS}.briefs.{category}", locale),
+            active=active,
+            total=len(specs),
+        ),
+    )
 
 
 def in_category(category):
@@ -237,7 +231,7 @@ def beside(scenario, command_key):
 
 async def turn_to(scenario, command_key):
     """The category's pages turned until the row of `command_key` shows."""
-    following = ml("setup.ui.buttons.next.label", scenario.locale_str)
+    following = ml("buttons.next_page.label", scenario.locale_str)
     while not any(
         getattr(row.accessory, "command_key", None) == command_key
         for row in rows(scenario.current_message.view)
@@ -283,74 +277,58 @@ async def test_the_setup_screen_is_a_components_v2_card_with_keiko_on_the_right(
 async def test_the_first_page_lists_the_server_settings_then_each_category(
     configured, locale
 ):
-    """Lucas (PR15 rounds 2 to 4): the server settings come first, and each
-    category says what it does, then, after a blank line, names up to three of
-    its most used commands; a category with every command listed has no
-    closing line."""
+    """Lucas (PR15 rounds 2 to 4): the server settings come first; since round 4
+    of step 52 (option A of the /setup design) each category is one line under
+    its name, how many of its features are on and what it does, beside a grey
+    Abrir, with no list of commands."""
     view = await dashboard(locale)
+    on = {"moderations": 1}
 
     assert text_of(rows(view)[0]).split("\n")[0] == ml(
         "setup.ui.cards.dashboard.rows.settings.title", locale
     )
     assert [text_of(row) for row in rows(view)[1:]] == [
-        category_row(category, in_category(category), locale)
+        category_row(category, in_category(category), locale, on.get(category, 0))
         for category in PARENT_GROUPS
         if in_category(category)
     ]
-    start = ml("setup.ui.buttons.start.label", locale)
-    assert all(
-        row.accessory.label == start
-        and row.accessory.style is discord.ButtonStyle.primary
-        for row in rows(view)
-    ), "every row opens through a primary Configurar"
+    assert [row.accessory.label for row in rows(view)] == [
+        ml("setup.ui.buttons.start.label", locale),
+        *[ml("setup.ui.buttons.open.label", locale)] * (len(rows(view)) - 1),
+    ]
+    assert {row.accessory.style for row in rows(view)} == {
+        discord.ButtonStyle.secondary
+    }, "every row's button is grey, as an item's on a setup card"
 
 
 @pytest.mark.parametrize("locale", LOCALES)
-async def test_a_category_row_says_how_many_more_commands_it_has(
-    deps, monkeypatch, locale
+@pytest.mark.parametrize(
+    "states,active",
+    [
+        pytest.param(("pending",) * 4, 0, id="none-on"),
+        pytest.param(("configured", "pending", "paused", "pending"), 1, id="one-on"),
+        pytest.param(("configured", "configured", "paused", "pending"), 2, id="two-on"),
+    ],
+)
+async def test_a_category_row_counts_its_features_that_are_on(
+    deps, monkeypatch, locale, states, active
 ):
-    """Lucas (PR15 round 4): "e mais" alone did not say how many commands
-    were left out, and it closed even a category whose commands were all listed;
-    since round 7 (ux-556) it reads as plain text with the words of
-    `texts.and_more`."""
-    moved = [spec for spec, _state in listed(monkeypatch, 5, "pending")]
+    """A paused feature is set up but not on: the row counts only the ones on, in
+    the words the copy picks for none, one and more."""
+    rows_on = [
+        (replace(spec, category="moderations"), state)
+        for spec, state in zip(setup_features(), states)
+    ]
+
+    async def answered(guild_id):
+        return rows_on
+
+    monkeypatch.setattr(setup, "_states", answered)
+    moved = [spec for spec, _state in rows_on]
 
     row = text_of(rows(await dashboard(locale))[1])
 
-    assert row == category_row("moderations", moved, locale)
-    assert row.split("\n")[-1] == f"- {fill(ml('texts.and_more', locale), count=2)}"
-
-
-@pytest.mark.parametrize("locale", LOCALES)
-async def test_one_more_command_is_told_in_the_singular(deps, monkeypatch, locale):
-    listed(monkeypatch, 4, "pending")
-
-    closing = text_of(rows(await dashboard(locale))[1]).split("\n")[-1]
-
-    assert closing == f"- {fill(ml('texts.and_more', locale), count=1)}"
-
-
-@pytest.mark.parametrize("locale", LOCALES)
-async def test_a_category_with_every_command_listed_has_no_closing_line(
-    deps, monkeypatch, locale
-):
-    moved = [spec for spec, _state in listed(monkeypatch, 3, "pending")]
-
-    closing = text_of(rows(await dashboard(locale))[1]).split("\n")[-1]
-
-    assert closing == f"- `{slash(moved[-1], locale)}`"
-
-
-@pytest.mark.parametrize("locale", LOCALES)
-async def test_every_category_names_one_to_three_of_its_commands(configured, locale):
-    heading = ml(f"{TEXTS}.top_commands", locale)
-    for row in rows(await dashboard(locale))[1:]:
-        _name, _brief, blank, title, *examples = text_of(row).split("\n")
-        assert (blank, title) == ("", heading)
-        named = [line for line in examples if line.startswith("- `/")]
-        assert 1 <= len(named) <= 3, examples
-        assert all(line.endswith("`") for line in named)
-        assert len(examples) - len(named) <= 1, "at most one closing line"
+    assert row == category_row("moderations", moved, locale, active)
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -384,16 +362,46 @@ async def test_a_category_page_lists_only_its_features_in_declared_order(
     assert "reminders_birthday" in [spec.key for spec in in_category("notifications")]
 
 
-async def test_every_row_is_its_name_and_one_subtext_line_with_its_command(configured):
+async def test_every_row_is_its_name_and_one_subtext_line(configured):
     for category in PARENT_GROUPS:
         for section in rows(await page(category)):
             spec = feature(section.accessory.command_key)
             name_line, subtext, *rest = text_of(section).split("\n")
-            assert label(spec) in name_line
+            assert name_line == f"{spec.emoji} **{label(spec)}**", "one emoji, no mark"
             assert subtext.startswith("-# "), "what it does reads as quiet subtext"
             assert command_text(spec, "command.setup.description", "pt-br") in subtext
-            assert "`/" in subtext, "the command still teaches the shortcut"
             assert rest == [], "no health line on the row"
+
+
+def drawn_emojis(view):
+    """The emojis a page draws: in its texts and on its buttons."""
+    drawn = [emoji for text in card_texts(view) for emoji in EMOJI.findall(text)]
+    for item in walk_items(view):
+        if isinstance(item, discord.ui.Button):
+            drawn += EMOJI.findall(item.label or "")
+            drawn += [str(item.emoji)] if item.emoji else []
+    return drawn
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+async def test_no_page_draws_an_emoji_twice(configured, locale):
+    """Broke as: the Notificações page drew ▶️ on its YouTube Vídeos row and on its
+    Próxima button, the page turns wearing the arrows a feature also wears. Shared
+    behaviour: the page turns of `category_view`. Consumer that exposed it:
+    notifications_youtube_video (step 52 round 4 critic, SB-1). Guaranteed: no page
+    of /configurar draws the same emoji twice, its texts and its buttons alike."""
+    pages = [await dashboard(locale)]
+    for category in PARENT_GROUPS:
+        count = -(-len(in_category(category)) // ViewConstants.SETUP_PAGE_SIZE)
+        pages += [await page(category, locale, number) for number in range(count)]
+
+    twice = [
+        f"{emoji} x{count}"
+        for view in pages
+        for emoji, count in Counter(drawn_emojis(view)).items()
+        if count > 1
+    ]
+    assert not twice, twice
 
 
 async def test_no_row_repeats_its_status_as_a_coloured_circle(configured):
@@ -404,19 +412,17 @@ async def test_no_row_repeats_its_status_as_a_coloured_circle(configured):
 
 @pytest.mark.parametrize("locale", LOCALES)
 async def test_each_feature_says_its_status_in_its_title(configured, locale):
-    """Lucas (PR15 round 3): the status reads in the title as an emoji, ✅ when
-    on and ⏸️ when paused; a feature not set up has none, and the subtext is
-    only what it does and its command."""
+    """Lucas (PR15 round 3) put the status in the title as an emoji; round 4 of
+    step 52 writes it as a word before what the feature does (two emojis on one
+    line read as noise): Ativa, Pausada, none while not set up."""
     by_key = {row.accessory.command_key: row for row in rows(await page("moderations", locale))}
     expected = {
-        "welcome_messages": feature_row(feature("welcome_messages"), locale, "configured"),
-        "default_roles": feature_row(feature("default_roles"), locale),
-        "block_links": feature_row(feature("block_links"), locale, "paused"),
+        "welcome_messages": setup_row_text("welcome_messages", locale, "configured"),
+        "default_roles": setup_row_text("default_roles", locale),
+        "block_links": setup_row_text("block_links", locale, "paused"),
     }
 
     assert {key: text_of(by_key[key]) for key in expected} == expected
-    assert ml(f"{TEXTS}.states.configured", locale) == "✅"
-    assert ml(f"{TEXTS}.states.paused", locale) == "⏸️"
 
 
 async def test_the_button_reads_manage_when_set_up_and_set_up_otherwise(configured):
@@ -475,7 +481,7 @@ async def test_the_first_page_of_a_crowded_server_fits_discord(crowded, deps, lo
 @pytest.mark.parametrize("locale", LOCALES)
 async def test_the_category_page_a_setup_ends_on_fits_discord(crowded, deps, locale):
     speaks(locale)
-    view = await category_page(GUILD_ID, "moderations", activated="reminders_birthday")
+    view = await category_page(GUILD_ID, "moderations", changed="reminders_birthday")
 
     assert_within_limits(view, f"category page after a setup {locale}")
     assert len(list(walk_items(view))) <= MAX_COMPONENTS - 5
@@ -562,18 +568,22 @@ async def test_a_birthdays_setup_from_configurar_ends_on_the_notifications(
     await scenario.confirm()
     await scenario.finish()
 
-    shown = card_texts(scenario.current_message.view)
     name = ml(f"{TEXTS}.categories.notifications", "pt-br")
-    assert shown[0] == f"## {PARENT_GROUPS['notifications']} {name}"
+    heading = f"## {PARENT_GROUPS['notifications']} {name}"
+    [page] = [
+        message
+        for message in scenario.live_messages
+        if card_texts(message.view)[0] == heading
+    ]
     row = text_of(
         next(
             row
-            for row in rows(scenario.current_message.view)
+            for row in rows(page.view)
             if row.accessory.command_key == birthdays.FORM
         )
     )
-    assert row == feature_row(feature(birthdays.FORM), "pt-br", "activated")
-    assert scenario.live_messages == [scenario.current_message], "one message"
+    assert row == setup_row_text(birthdays.FORM, "pt-br", "activated")
+    assert len(scenario.live_messages) == 2, "the page and the activation card"
 
 
 @pytest.mark.parametrize(
@@ -642,7 +652,7 @@ async def test_stream_elements_commands_is_listed_on_setup(deps):
     by_key = {row.accessory.command_key: row for row in rows(view)}
 
     row = by_key["stream_elements_commands"]
-    assert text_of(row) == feature_row(feature("stream_elements_commands"), "pt-br")
+    assert text_of(row) == setup_row_text("stream_elements_commands", "pt-br")
 
 
 async def help_opened(scenario):
@@ -1170,10 +1180,9 @@ async def test_an_old_greeting_feature_button_opens_its_feature(scenario_factory
     answer = last_answer(scenario)
     scenario.expect_mode("setup")
     assert answer["ephemeral"] is True
-    assert label(feature("default_roles")) in answer["embed"]["title"]
-    assert [button["label"] for button in answer["components"]] == [
-        ml("buttons.confirm.label", "pt-br"),
-        ml("buttons.cancel.label", "pt-br"),
+    scenario.expect_message(title_contains=label(feature("default_roles")))
+    assert button_labels(scenario.current_message) == [
+        ml("buttons.configure.label", "pt-br"),
     ]
 
 

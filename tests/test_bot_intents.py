@@ -2,8 +2,10 @@
 
 `discord.Intents.all()` asked for presences, a privileged intent nothing reads,
 and for every event type the code ignores. Guaranteed: presences stay off, what
-the code does read (its guilds, their members, messages and their text) stays
-on, and no code reads a member's presence, so leaving it off costs nothing.
+the code does read (its guilds, their members, messages and their text, and the
+reactions members add to a server's messages, which a role menu of reactions
+reads since step 52 round 9) stays on, and no code reads a member's presence,
+so leaving it off costs nothing.
 """
 import os
 import re
@@ -32,12 +34,13 @@ def test_what_the_code_reads_is_requested():
 
     assert intents.guilds and intents.members
     assert intents.guild_messages and intents.message_content
+    assert intents.guild_reactions
 
 
 def test_events_nobody_listens_to_are_not_requested():
     intents = gateway_intents()
 
-    assert not (intents.voice_states or intents.typing or intents.reactions)
+    assert not (intents.voice_states or intents.typing or intents.dm_reactions)
     assert not (intents.invites or intents.webhooks or intents.integrations)
     assert not (intents.moderation or intents.emojis_and_stickers)
     assert not (intents.guild_scheduled_events or intents.auto_moderation)

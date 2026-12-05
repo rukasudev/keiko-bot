@@ -15,6 +15,7 @@ if TYPE_CHECKING:
 
 Flavour = Literal["embed", "components_v2", "modal"]
 Style = Literal["primary", "secondary", "success", "danger"]
+SetupPlace = Literal["intro", "last"]
 
 
 @dataclass(frozen=True)
@@ -42,12 +43,13 @@ class ChoiceOption:
 
 @dataclass(frozen=True)
 class Choice:
-    """A grid of option buttons, or one block per option beside its own button."""
+    """A grid of option buttons, or one block per option beside its own button, the
+    chosen option's reading `chosen_label`."""
 
     step_key: str
     options: tuple[ChoiceOption, ...]
-    auto_confirm: bool = False
     button_label: str = ""
+    chosen_label: str = ""
     slot: str | None = None
 
 
@@ -82,7 +84,7 @@ class OptionSelect:
 
 @dataclass(frozen=True)
 class Input:
-    """One text input of a modal."""
+    """One text input of a modal, and the line under its label."""
 
     label: str
     key: str | None = None
@@ -91,6 +93,7 @@ class Input:
     required: bool = True
     max_length: int = 40
     multiline: bool = False
+    description: str = ""
 
 
 @dataclass(frozen=True)
@@ -158,7 +161,10 @@ class CardHeader:
 
 @dataclass(frozen=True)
 class SectionView:
-    """One rendered card section: heading, description, preview, its controls."""
+    """One rendered card section: heading, description, preview, its controls, a
+    picture drawn under them (`media`), whether its one button sits beside its lines
+    (`beside`), and a looked-up value's picture beside them with its `about` lines,
+    its button then on a row under them."""
 
     index: int
     key: str
@@ -168,6 +174,9 @@ class SectionView:
     media: str | None = None
     description: str = ""
     controls: tuple[Picker | OptionSelect | Choice, ...] = ()
+    beside: bool = False
+    thumbnail: str = ""
+    about: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -181,7 +190,9 @@ class Card:
 
 @dataclass(frozen=True)
 class PanelPart:
-    """A field or a list of a group: its lines, its button, a list's items below."""
+    """A field or a list of a group: its lines, its button, the picture it shows, a
+    list's items below, and a looked-up value's picture beside its lines with its
+    `about` lines, its button then on a row under them."""
 
     target: str
     lines: tuple[str, ...]
@@ -192,6 +203,9 @@ class PanelPart:
     actions: tuple[Button, ...] = ()
     disabled: bool = False
     description: str = ""
+    media: str = ""
+    thumbnail: str = ""
+    about: tuple[str, ...] = ()
 
     @property
     def button(self) -> str:
@@ -201,7 +215,12 @@ class PanelPart:
 
 @dataclass(frozen=True)
 class PanelGroup:
-    """A group of panel lines and the step whose button edits them."""
+    """A group of panel lines and the step whose button edits them, or the `button`
+    that sits beside its heading in place of that Edit; a picture under its lines
+    (`media`) or a person's, small beside them (`thumbnail`); the `select` of declared
+    options its setting is picked on, under its lines; `apart` draws a divider above a
+    block with no heading of its own, and `joined` none above a block of lines alone
+    that reads on from the row above it."""
 
     key: str | None
     heading: str
@@ -212,6 +231,11 @@ class PanelGroup:
     choice_target: str = ""
     keys: tuple[str, ...] = ()
     media: str = ""
+    button: Button | None = None
+    thumbnail: str = ""
+    apart: bool = False
+    joined: bool = False
+    select: OptionSelect | None = None
 
 
 @dataclass(frozen=True)
@@ -251,8 +275,25 @@ class Field:
 
 
 @dataclass(frozen=True)
+class Frame:
+    """The head and foot every setup screen draws from its form: the command's title
+    beside its picture, what it does, and which step of how many the screen is, which
+    its footer counts and its step strip draws."""
+
+    title: str
+    description: str
+    thumbnail: str
+    counter: tuple[int, int] | None = None
+
+
+@dataclass(frozen=True)
 class Screen:
-    """A whole message: copy, components and buttons, in one flavour."""
+    """A whole message: copy, components and buttons, in one flavour; inside a
+    `frame`, its `title` and `description` are the step's subtitle and its line, or
+    the frame's own title and description when the screen `heads_frame` (the
+    review); `media` is a file the message sends, drawn under the frame's
+    description and its step strip (the intro's picture); a modal draws its
+    `description` as a line above its inputs."""
 
     title: str = ""
     description: str = ""
@@ -267,6 +308,9 @@ class Screen:
     modal_title: str = ""
     keep_previous: bool = False
     layout_footer: str = ""
+    frame: Frame | None = None
+    heads_frame: bool = False
+    media: str = ""
 
     @property
     def is_layout(self) -> bool:

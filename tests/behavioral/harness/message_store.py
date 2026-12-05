@@ -4,14 +4,16 @@ Message ids come from a monotonic counter and are exposed in normalized
 output as stable aliases (M1, M2, ...) so two identical runs produce
 identical output.
 """
+import copy
 import datetime
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 import discord
 from discord.components import _component_factory
 
 from tests.behavioral.harness import normalizer
+from tests.mocks.discord import refuse_duplicate_custom_ids
 
 FIXED_MESSAGE_TIME = datetime.datetime(2026, 1, 1, 12, 0, 0,
                                        tzinfo=datetime.timezone.utc)
@@ -45,6 +47,64 @@ def reject_embed_on_layout_message(message: "FakeMessage", embed, content) -> No
     )
 
 
+class FakeAttachment(NamedTuple):
+    """One file a message carries, as Discord keeps it: its name and its bytes."""
+
+    filename: str
+    data: bytes
+
+
+def uploaded(item) -> FakeAttachment:
+    """What Discord keeps of one entry of `files` or `attachments`: a `discord.File`
+    read whole, or an attachment the message already carried, kept as it is."""
+    if isinstance(item, FakeAttachment):
+        return item
+
+    item.reset()
+    data = item.fp.read()
+    item.close()
+    return FakeAttachment(item.filename, data)
+
+
+def _attachment_names(node) -> List[str]:
+    """Every `attachment://<name>` a component payload draws a picture from."""
+    if isinstance(node, dict):
+        found = []
+        for value in node.values():
+            found += _attachment_names(value)
+        return found
+
+    if isinstance(node, list):
+        return [name for item in node for name in _attachment_names(item)]
+
+    if isinstance(node, str) and node.startswith("attachment://"):
+        return [node.removeprefix("attachment://")]
+
+    return []
+
+
+def refuse_pictures_without_their_file(view, attachments) -> None:
+    """A picture drawn from `attachment://<name>` shows the file of that name the
+    message carries, kept or uploaded with the same request; Discord has nothing to
+    show otherwise, and the fake refuses the message so a test sees the screen that
+    lost its file."""
+    if view is None or not hasattr(view, "to_components"):
+        return
+
+    carried = {attachment.filename for attachment in attachments}
+    missing = sorted(set(_attachment_names(view.to_components())) - carried)
+    if missing:
+        raise discord.HTTPException(
+            SimpleNamespace(status=400, reason="Bad Request"),
+            {"code": 50035, "message": "Invalid Form Body", "errors": {
+                "components": {"_errors": [{
+                    "code": "UNFURLED_MEDIA_ITEM_ATTACHMENT_NOT_FOUND",
+                    "message": f"No attachment named {', '.join(missing)}",
+                }]},
+            }},
+        )
+
+
 def _walk_view_items(view) -> List[Any]:
     """Depth-first over a view's items, containers and section accessories
     included. Local copy of locators.walk_items to keep this module a leaf."""
@@ -63,14 +123,53 @@ def _walk_view_items(view) -> List[Any]:
     return items
 
 
+def _answered_by_the_bot(item: Any) -> bool:
+    """A button or a select whose click reaches the bot; a link opens a page, and a
+    card's text, divider or picture takes no click."""
+    return item.is_dispatchable()
+
+
+class Request(NamedTuple):
+    """One call the bot made to Discord: its API, as `discord_refuses` names it, and
+    the names of the files it uploaded."""
+
+    api: str
+    uploads: Tuple[str, ...] = ()
+
+
+def uploads_of(files=(), attachments=MISSING) -> Tuple[str, ...]:
+    """The names of the files a call uploads: every entry of `files`, and the
+    `discord.File` entries of `attachments` (an attachment kept is not uploaded)."""
+    items = list(files or ()) + ([] if is_missing(attachments) else list(attachments))
+    return tuple(item.filename for item in items if isinstance(item, discord.File))
+
+
+class Drawn(NamedTuple):
+    """One message state the bot sent or edited: its event of `events`, its
+    components as the payload Discord received, copied at that moment, and the files
+    the message carried then, by name."""
+
+    event: Dict[str, Any]
+    components: List[Dict[str, Any]]
+    files: Dict[str, bytes] = {}
+
+
 class FakeMessage:
-    def __init__(self, store: "MessageStore", message_id: int, embeds, view, ephemeral: bool):
+    def __init__(self, store: "MessageStore", message_id: int, embeds, view, ephemeral: bool,
+                 files=()):
         self.store = store
         self.id = message_id
         self.embeds = list(embeds or [])
         self.view = view
         self.ephemeral = ephemeral
+        # The files it carries: sent with it, then kept or replaced by each edit.
+        self.attachments: List[FakeAttachment] = [uploaded(item) for item in files]
         self.deleted = False
+        # Its plain text, and the interaction token a followup was sent with.
+        self.content: Optional[str] = None
+        self.sent_with: Optional[str] = None
+        # The admin closed it (Discord's "Dismiss message"): the bot was told nothing.
+        self.dismissed = False
         # Fixed, deterministic timestamp: real Discord messages always carry
         # created_at, and engine code strftime()s it. Never wall-clock.
         self.created_at = FIXED_MESSAGE_TIME
@@ -84,6 +183,80 @@ class FakeMessage:
         # message -> item at send/edit time and reads `item.view` live at
         # dispatch. Mutating a view later does NOT change the message.
         self.registered_items = _walk_view_items(view)
+        # Its reactions, in the order first added: who added each emoji, and the bot's own.
+        self._reactions: Dict[str, Dict[str, Any]] = {}
+
+    @property
+    def reactions(self) -> List[Any]:
+        """Its reactions as `discord.Message.reactions` lists them: each emoji, how
+        many added it, whether the bot did (`me`), and the members who did."""
+        return [
+            SimpleNamespace(emoji=emoji, count=len(added["users"]) + added["me"],
+                            me=added["me"], user_ids=list(added["users"]))
+            for emoji, added in self._reactions.items()
+            if added["me"] or added["users"]
+        ]
+
+    def reacted(self, emoji: str, user_id: int) -> None:
+        """A member added `emoji` (the scenario's `react`)."""
+        added = self._reactions.setdefault(emoji, {"me": False, "users": []})
+        if user_id not in added["users"]:
+            added["users"].append(user_id)
+
+    def unreacted(self, emoji: str, user_id: int) -> None:
+        """A member took their `emoji` back (the scenario's `unreact`)."""
+        added = self._reactions.get(emoji, {"users": []})
+        if user_id in added["users"]:
+            added["users"].remove(user_id)
+
+    async def add_reaction(self, emoji) -> None:
+        """The bot adds `emoji` to the message, once."""
+        self.store.requested("message.add_reaction")
+        self.store.refused("message.add_reaction")
+        if "add_reactions" in getattr(self.channel, "denied", set()):
+            raise discord.Forbidden(
+                SimpleNamespace(status=403, reason="Forbidden"),
+                {"code": 50013, "message": "Missing Permissions"},
+            )
+        self._reactions.setdefault(str(emoji), {"me": False, "users": []})["me"] = True
+        self.store.record("reaction_add", message=self.id, target=str(emoji))
+
+    async def remove_reaction(self, emoji, member) -> None:
+        """The bot takes `emoji` from `member`, or its own: taking a member's needs
+        Manage Messages in the channel (403 without it, as on Discord), and Discord
+        then reports the removal as a raw event the scenario delivers."""
+        self.store.requested("message.remove_reaction")
+        self.store.refused("message.remove_reaction")
+        added = self._reactions.get(str(emoji), {"me": False, "users": []})
+        if member is getattr(getattr(self.channel, "guild", None), "me", None):
+            added["me"] = False
+            self.store.record("reaction_remove", message=self.id, target=str(emoji))
+            return
+        if "manage_messages" in getattr(self.channel, "denied", set()):
+            raise discord.Forbidden(
+                SimpleNamespace(status=403, reason="Forbidden"),
+                {"code": 50013, "message": "Missing Permissions"},
+            )
+        if member.id not in added["users"]:
+            return
+        added["users"].remove(member.id)
+        self.store.record("reaction_remove", message=self.id, target=str(emoji),
+                          values=str(member.id))
+        self.store.taken_reactions.append((self, str(emoji), member))
+
+    async def clear_reaction(self, emoji) -> None:
+        """The bot takes every reaction of `emoji` off the message, its own and the
+        members', which needs Manage Messages in the channel (403 without it, as on
+        Discord); Discord reports it as one cleared emoji, no member's removal."""
+        self.store.requested("message.clear_reaction")
+        self.store.refused("message.clear_reaction")
+        if "manage_messages" in getattr(self.channel, "denied", set()):
+            raise discord.Forbidden(
+                SimpleNamespace(status=403, reason="Forbidden"),
+                {"code": 50013, "message": "Missing Permissions"},
+            )
+        self._reactions.pop(str(emoji), None)
+        self.store.record("reaction_clear", message=self.id, target=str(emoji))
 
     @property
     def jump_url(self) -> str:
@@ -100,13 +273,14 @@ class FakeMessage:
         built = (_component_factory(data) for data in self.view.to_components())
         return [component for component in built if component is not None]
 
-    async def edit(self, *, content=None, embed=MISSING, view=MISSING, **kwargs):
+    async def edit(self, *, content=None, embed=MISSING, view=MISSING,
+                   attachments=MISSING, **kwargs):
         """The bot editing its own message outside any interaction (a timeout)."""
         if self.deleted:
             raise discord.NotFound(
                 SimpleNamespace(status=404), {"code": 10008, "message": "Unknown Message"}
             )
-        self.apply_edit(embed=embed, view=view, content=content)
+        self.apply_edit(embed=embed, view=view, content=content, attachments=attachments)
         self.store.record("edit", message=self.id, embeds=self.embeds, view=self.view,
                           ephemeral=self.ephemeral)
         return self
@@ -135,11 +309,25 @@ class FakeMessage:
             embeds=[kwargs["embed"]] if kwargs.get("embed") else None,
         )
 
-    def apply_edit(self, embed=MISSING, view=MISSING, content=None) -> None:
+    def apply_edit(self, embed=MISSING, view=MISSING, content=None,
+                   attachments=MISSING) -> None:
+        """An edit as Discord applies it: what is not passed stays, `attachments`
+        replaces every file the message carries, and a view that draws a picture
+        from a file the message would not carry is refused, changing nothing."""
         reject_embed_on_layout_message(self, embed, content)
-        if embed is not MISSING:
+        if not is_missing(view):
+            refuse_duplicate_custom_ids(view)
+        carried = (
+            self.attachments if is_missing(attachments)
+            else [uploaded(item) for item in attachments]
+        )
+        refuse_pictures_without_their_file(self.view if is_missing(view) else view, carried)
+        self.attachments = carried
+        if content is not None:
+            self.content = content
+        if not is_missing(embed):
             self.embeds = [embed] if embed is not None else []
-        if view is not MISSING:
+        if not is_missing(view):
             self.view = view
             self.flags.components_v2 = isinstance(view, discord.ui.LayoutView)
             # An edit that carries a view re-registers it — and view=None
@@ -153,6 +341,8 @@ class MessageStore:
         self.messages: Dict[int, FakeMessage] = {}
         self.aliases: Dict[int, str] = {}
         self.events: List[Dict[str, Any]] = []
+        # Every message state the bot drew, with the payload Discord received.
+        self.drawn: List[Drawn] = []
         self.pending_modal: Optional[discord.ui.Modal] = None
         # The message each modal was opened from: its submit carries that message.
         self.modal_messages: Dict[int, Optional[FakeMessage]] = {}
@@ -160,6 +350,14 @@ class MessageStore:
         self.step_provider: Callable[[], Optional[str]] = lambda: None
         # What Discord refuses next, by API name: the error and how many more times.
         self.refusals: Dict[str, List[Any]] = {}
+        # Every call the bot made to Discord, refused ones included, oldest first.
+        self.requests: List[Request] = []
+        # The reactions the bot took from members, whose removal Discord reports next.
+        self.taken_reactions: List[Any] = []
+
+    def requested(self, api: str, uploads: Tuple[str, ...] = ()) -> None:
+        """Keep one call the bot made to Discord, before Discord answers it."""
+        self.requests.append(Request(api, uploads))
 
     def refuse(self, api: str, error: Exception, times: Optional[int]) -> None:
         """Answer the next `times` calls of `api` (every one when None) with `error`."""
@@ -185,9 +383,12 @@ class MessageStore:
             self.aliases[message_id] = f"M{len(self.aliases) + 1}"
         return self.aliases[message_id]
 
-    def create(self, embeds, view, ephemeral: bool) -> FakeMessage:
+    def create(self, embeds, view, ephemeral: bool, files=()) -> FakeMessage:
+        refuse_duplicate_custom_ids(view)
+        uploads = [uploaded(item) for item in files]
+        refuse_pictures_without_their_file(view, uploads)
         self._next_id += 1
-        message = FakeMessage(self, self._next_id, embeds, view, ephemeral)
+        message = FakeMessage(self, self._next_id, embeds, view, ephemeral, uploads)
         self.messages[message.id] = message
         self.alias(message.id)
         return message
@@ -219,17 +420,29 @@ class MessageStore:
             event["modal"] = normalizer.normalize_modal(modal)
         event.update(extra)
         self.events.append(event)
+        if view is not None or embeds:
+            payload = view.to_components() if view is not None else []
+            shown = self.messages.get(message)
+            files = {
+                attachment.filename: attachment.data
+                for attachment in (shown.attachments if shown is not None else ())
+            }
+            self.drawn.append(Drawn(event, copy.deepcopy(payload), files))
         return event
 
     @property
     def current(self) -> Optional[FakeMessage]:
         """The message the user would act on next: the newest live message
-        that shows components (plain notices, e.g. delete_after errors, do not
-        steal focus from the actionable view). "Shows" is judged by what was
+        that shows components the bot answers (plain notices, e.g. delete_after
+        errors, a card with nothing to click, and a notice whose only buttons are
+        links, which open a page, do not steal focus from the actionable view). "Shows" is judged by what was
         registered at send/edit time, not by the view's current children: a
         view mutated after sending still displays its old buttons on Discord."""
         live = [m for m in self.messages.values() if not m.deleted]
-        with_view = [m for m in live if m.registered_items]
+        with_view = [
+            m for m in live
+            if any(_answered_by_the_bot(item) for item in m.registered_items)
+        ]
         if with_view:
             return with_view[-1]
         return live[-1] if live else None

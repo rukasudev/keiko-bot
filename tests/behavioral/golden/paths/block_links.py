@@ -1,7 +1,7 @@
-"""Block links: configuration card (mode, answer, "Adicionar exceções?"), the
-exceptions screen its Configurar opens (exempt channels and roles, popular
-websites and the custom links in block-all; channels and roles in allow-all,
-where the blocked links stay on the card), review."""
+"""Block links: configuration card (mode, answer), its optionals page ("Adicionar
+exceções?"), the exceptions screen its Configurar opens (exempt channels and
+roles, popular websites and the custom links in block-all; channels and roles in
+allow-all, where the blocked links sit beside them), review."""
 from tests.behavioral.flows.block_links import (
     ANSWER_FIELD,
     CHANNEL_EXCEPTIONS,
@@ -9,22 +9,25 @@ from tests.behavioral.flows.block_links import (
     DOMAIN_OPTION,
     EXCEPTIONS,
     FORM,
-    LINK_FIELD,
+    add_link,
     open_card,
+    open_optionals,
     seed,
     seed_paused,
+    type_link,
 )
-from tests.behavioral.flows.common import cancel_discard, cancel_keep, open_manager
+from tests.behavioral.flows.common import abandon, back_to_intro, open_manager
 from tests.behavioral.golden.paths import golden_book, golden_path
 from tests.behavioral.golden.paths.common import register_lifecycle
 
-golden_book(FORM, rendered=("form.panel", "form.review"))
+golden_book(FORM, rendered=("form.panel", "review"))
 
 
 @golden_path(FORM, "setup_happy", locales=("pt-br", "en-us"))
 async def setup_happy(scenario_factory, deps, locale):
     scenario = await scenario_factory(locale=locale).start_command(FORM)
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click(EXCEPTIONS)
     await scenario.select_option("general", target="allowed_chats")
     await scenario.go_back()
@@ -37,11 +40,11 @@ async def setup_happy(scenario_factory, deps, locale):
 async def setup_custom_links(scenario_factory, deps, locale):
     scenario = await open_card(scenario_factory, locale)
     await scenario.select_option("allow_all", target="mode")
-    await scenario.click(CUSTOM_LINKS)
-    await scenario.submit_modal({LINK_FIELD[locale]: "bit.ly/golpe"})
-    await scenario.click(DOMAIN_OPTION[locale])
-    await scenario.click(CUSTOM_LINKS)
-    await scenario.submit_modal({LINK_FIELD[locale]: "spam.com"})
+    await scenario.click("customize:blocked_links")
+    await add_link(scenario, "bit.ly/golpe", locale, DOMAIN_OPTION[locale])
+    await scenario.click("customize:blocked_links")
+    await add_link(scenario, "spam.com", locale)
+    await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
     return scenario
@@ -49,12 +52,16 @@ async def setup_custom_links(scenario_factory, deps, locale):
 
 @golden_path(FORM, "setup_exceptions_screen", locales=("pt-br", "en-us"))
 async def setup_exceptions_screen(scenario_factory, deps, locale):
-    scenario = await open_card(scenario_factory, locale)
+    scenario = await open_optionals(scenario_factory, locale)
     await scenario.click(EXCEPTIONS)
     await scenario.select_option("general", target="allowed_chats")
     await scenario.select_option(["youtube.com"], target="allowed_links")
     await scenario.go_back()
+    await scenario.go_back()
     await scenario.select_option("allow_all", target="mode")
+    await scenario.click("customize:blocked_links")
+    await add_link(scenario, "spam.com", locale)
+    await scenario.click("done")
     await scenario.click(CHANNEL_EXCEPTIONS)
     await scenario.go_back()
     await scenario.click("done")
@@ -71,13 +78,12 @@ async def setup_choose_mode(scenario_factory, deps, locale):
 
 @golden_path(FORM, "setup_validation_error_and_recover")
 async def setup_validation_error_and_recover(scenario_factory, deps, locale):
-    scenario = await open_card(scenario_factory, locale)
+    scenario = await open_optionals(scenario_factory, locale)
     await scenario.click(EXCEPTIONS)
     await scenario.click(CUSTOM_LINKS)
-    await scenario.submit_modal({LINK_FIELD[locale]: "isso nao e um link"})
-    await scenario.click("customize:link")
-    await scenario.submit_modal({LINK_FIELD[locale]: "https://meusite.com.br/promo/"})
-    await scenario.click(DOMAIN_OPTION[locale])
+    await type_link(scenario, "isso nao e um link", locale)
+    promo = "https://meusite.com.br/promo/"
+    await add_link(scenario, promo, locale, DOMAIN_OPTION[locale])
     return scenario
 
 
@@ -85,30 +91,31 @@ async def setup_validation_error_and_recover(scenario_factory, deps, locale):
 async def setup_back(scenario_factory, deps, locale):
     scenario = await scenario_factory(locale=locale).start_command(FORM)
     await scenario.confirm()
+    await scenario.click("done")
     await scenario.click(EXCEPTIONS)
     await scenario.select_option(["youtube.com"], target="allowed_links")
     await scenario.click(CUSTOM_LINKS)
-    await scenario.submit_modal({LINK_FIELD[locale]: "youtube.com/watch?v=abc123"})
+    await add_link(scenario, "youtube.com/watch?v=abc123", locale)
     await scenario.go_back()
-    await scenario.submit_modal({LINK_FIELD[locale]: "spam.com"})
+    await add_link(scenario, "spam.com", locale)
     await scenario.go_back()
     await scenario.click("done")
     return scenario
 
 
-@golden_path(FORM, "setup_cancel_keep")
-async def setup_cancel_keep(scenario_factory, deps, locale):
+@golden_path(FORM, "setup_back_to_intro")
+async def setup_back_to_intro(scenario_factory, deps, locale):
     scenario = await open_card(scenario_factory, locale)
     await scenario.select_option("allow_all", target="mode")
-    await cancel_keep(scenario, locale)
+    await back_to_intro(scenario)
     return scenario
 
 
-@golden_path(FORM, "setup_cancel_discard")
-async def setup_cancel_discard(scenario_factory, deps, locale):
+@golden_path(FORM, "setup_abandoned")
+async def setup_abandoned(scenario_factory, deps, locale):
     scenario = await open_card(scenario_factory, locale)
     await scenario.select_option("allow_all", target="mode")
-    await cancel_discard(scenario, locale)
+    await abandon(scenario)
     return scenario
 
 
@@ -126,7 +133,7 @@ async def manager_edit_one_step(scenario_factory, deps, locale):
 async def manager_add_item(scenario_factory, deps, locale):
     scenario = await open_manager(scenario_factory, deps, locale, FORM, seed)
     await scenario.click("add")
-    await scenario.submit_modal({LINK_FIELD[locale]: "spam.example.com"})
+    await add_link(scenario, "spam.example.com", locale)
     return scenario
 
 

@@ -1,9 +1,13 @@
 """What every form's setup records and ends with: the setups to walk, the
-activation embed, a scenario on a server of a given id, and the events, story and
-audit record a setup leaves, compared without what varies between runs."""
+activation card, a feature's row on its /setup category page, a scenario on a server
+of a given id, and the events, story and audit record a setup leaves, compared without
+what varies between runs."""
 import pytest
 
-from app.core.utils import ml
+from app.commands.setup.service import command_facts
+from app.core.commands import setup_feature
+from app.core.utils import command_text, ml
+from app.ui.embed import card_row_text
 from tests.behavioral.golden.paths import all_paths
 from tests.mocks.discord import create_guild
 
@@ -18,13 +22,37 @@ SETUPS = [
 VOLATILE = ("duration_ms", "duration_bucket", "ms_on_step")
 
 
-def activation_embeds(scenario, locale):
-    """The activation embeds the scenario showed, in `locale`."""
-    title = ml("commands.responses.enabled.title", locale=locale)
+def setup_row_text(command_key, locale, state="pending"):
+    """The row /setup's category page draws for `command_key` in `state`, as the copy
+    writes it: its name, then its state and what it does as subtext."""
+    spec = setup_feature(command_key)
+    facts = command_facts(
+        emoji=spec.emoji,
+        name=command_text(spec, "command.setup.label", locale),
+        brief=command_text(spec, "command.setup.description", locale),
+        state=state,
+    )
+    return card_row_text("setup.ui.cards.category.rows.feature", locale, facts)
+
+
+def card_lines(components):
+    """Every line of text a recorded Components V2 message shows, top to bottom."""
+    lines = []
+    for component in components:
+        if component.get("type") == "text":
+            lines += (component.get("content") or "").split("\n")
+        lines += card_lines(component.get("children") or [])
+    return lines
+
+
+def activation_cards(scenario, locale):
+    """The activation cards the scenario showed, in `locale`."""
+    title = f"### {ml('commands.responses.enabled.title', locale=locale)}"
     return [
         event
         for event in scenario.outputs
-        if (event.get("embed") or {}).get("title") == title
+        if event.get("components_v2")
+        and title in card_lines(event.get("components") or [])
     ]
 
 

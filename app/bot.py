@@ -26,7 +26,7 @@ from app.integrations.notion import NotionIntegration
 from app.integrations.reminders.client import ReminderWebhook
 from app.integrations.twitch.client import TwitchClient
 from app.integrations.youtube.client import YoutubeClient
-from app.core import analytics, debug_logs, metrics, threads
+from app.core import analytics, app_emojis, debug_logs, metrics, threads
 from app.core.trace import trace_scope
 from app.core.utils import cogs_manager, startup_extensions
 from app.data import bind_loop, data
@@ -34,7 +34,8 @@ from app.translator import Translator
 
 
 def gateway_intents() -> discord.Intents:
-    """The gateway events Keiko reads: its guilds, their members, messages and their text.
+    """The gateway events Keiko reads: its guilds, their members, messages and their text,
+    and the reactions on a server's messages (a role menu of reactions).
 
     No presences: nothing reads a member's status or activity, only the bot's own.
     Members come with their events; `app.core.members` finds any other one.
@@ -43,6 +44,7 @@ def gateway_intents() -> discord.Intents:
         guilds=True,
         members=True,
         guild_messages=True,
+        guild_reactions=True,
         dm_messages=True,
         message_content=True,
     )
@@ -89,11 +91,13 @@ def default_mentions() -> discord.AllowedMentions:
 
 
 def discord_latency() -> aiohttp.TraceConfig:
-    """Times every request discord.py sends to Discord, as the `discord` dependency."""
+    """Times every request discord.py sends to Discord, as the `discord` dependency,
+    and counts it for the interaction it belongs to."""
     trace = aiohttp.TraceConfig()
 
-    async def started(_session: Any, request: SimpleNamespace, _params: Any) -> None:
+    async def started(_session: Any, request: SimpleNamespace, params: Any) -> None:
         request.started = time.perf_counter()
+        metrics.count_discord_request(params)
 
     async def ended(_session: Any, request: SimpleNamespace, _params: Any) -> None:
         metrics.record_dependency_latency("discord", time.perf_counter() - request.started)
@@ -152,6 +156,7 @@ class DiscordBot(Bot):
 
         await cogs_manager(self, "load", startup_extensions())
         await self.tree.set_translator(Translator(self))
+        await app_emojis.load(self)
 
     async def close(self) -> None:
         """Close the gateway and the cogs, let the pool calls and the changes under way

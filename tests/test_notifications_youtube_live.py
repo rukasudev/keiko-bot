@@ -93,14 +93,15 @@ def notices(guild):
 
 
 def footer(status, duration=None):
-    """The status line of a live notice, as the shared copy writes it in English."""
+    """The status line of a live notice, as the shared copy writes it in English,
+    alone: a posted live notice's footer carries no "• " before it."""
     if status == "online":
         line = copy_text("commands.live_notice.footer", "en-us")
     elif duration:
         line = copy_text("commands.live_notice.overrides.0.footer", "en-us", duration=duration)
     else:
         line = copy_text("commands.live_notice.overrides.1.footer", "en-us")
-    return f"• {line}"
+    return line
 
 
 async def schedule_of(video_id=LIVE):
@@ -112,7 +113,9 @@ async def test_a_live_that_starts_is_announced_in_every_server_that_follows_it(
 ):
     """The notice names the channel and the live, links to both, shows when the live
     started (Discord writes it in each reader's time) and is kept to be marked ended
-    later."""
+    later; a notice that keeps Keiko's message posts it in the server's language,
+    `{youtuber}` filled with the channel's name as YouTube shows it (step 52 round 3
+    critic, M7: it filled the handle, which the screens never call the channel)."""
     started = NOW - timedelta(minutes=3)
     on_air(youtube, started=started)
 
@@ -122,7 +125,7 @@ async def test_a_live_that_starts_is_announced_in_every_server_that_follows_it(
     for guild in servers.both:
         [notice] = notices(guild)
         embed = notice.embeds[0]
-        assert notice.content.endswith(f"pewdiepie está ao vivo! {LINK}")
+        assert notice.content.endswith(f"PewDiePie is live! {LINK}")
         assert (embed.url, embed.timestamp) == (LINK, started)
         assert embed.footer.text == footer("online")
         assert (embed.author.name, embed.author.url) == (
@@ -391,3 +394,29 @@ async def test_the_end_of_a_live_keiko_never_announced_changes_nothing(
     assert response.status_code == 204
     assert youtube.google.reads == ["videos"]
     assert notices(servers.first) == [] and notices(servers.second) == []
+
+
+async def test_a_live_preview_names_the_channel_as_youtube_shows_it(deps, monkeypatch):
+    """Broke as: the Preview of a live notice filled `{youtuber}` with the handle,
+    "pewdiepie", while the notice the server gets reads the channel's name. Shared
+    behaviour: the live Preview of `app/core/lives.py` (`send_preview`), which the
+    Twitch, Kick and YouTube lives share. Consumer that exposed it:
+    notifications_youtube_live (step 52 round 3 critic, M7). Guaranteed: the
+    Preview names the channel as the notice will, its name as YouTube shows it."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from app.commands.youtube_live.service import send_notification_preview
+
+    channel = {"snippet": {"title": "PewDiePie", "customUrl": "@pewdiepie"}}
+    monkeypatch.setattr(deps.youtube, "get_channel_by_handle", lambda _name: channel)
+    interaction = MagicMock()
+    interaction.locale = "en-US"
+    interaction.followup.send = AsyncMock()
+
+    await send_notification_preview(interaction, [
+        {"key": "youtuber", "value": "pewdiepie"},
+        {"key": "notification_messages", "value": "{youtuber} is live!"},
+    ])
+
+    content = interaction.followup.send.await_args.kwargs["content"]
+    assert content.startswith("PewDiePie is live!")

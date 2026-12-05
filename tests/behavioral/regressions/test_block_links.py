@@ -102,13 +102,15 @@ async def test_failed_validation_in_first_composition_step_does_not_skip_it(
     beta.2 (tw-10) the retry is the Edit of the card that shows the refusal."""
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
+    await scenario.click("done")                          # the optionals page
     await scenario.click("customize:exceptions")           # Configurar the exceptions
     await scenario.click("customize:own_links")           # the list's Add (bl-7)
-    await scenario.submit_modal({"Digite o link ou site": "não é link"})
+    await scenario.click("customize:link")                # the link card's Editar
+    await scenario.submit_modal({"Link ou site": "não é link"})
 
     scenario.expect_step("link")
     await scenario.click("customize:link")           # retry from the refusal
-    scenario.expect_modal(title_contains="Link ou Site")
+    scenario.expect_modal(title_contains="Link ou site")
     defaults = [field.default for field in scenario.pending_modal.children]
     assert defaults == ["não é link"], defaults
     await scenario.finish()
@@ -557,3 +559,216 @@ async def test_the_link_check_closes_with_the_report_line_where_markdown_renders
     assert len(steps) == 3
     assert (closing.name, closing.value) == ("\u200b", f"-# • {line}")
     assert not closing.inline
+
+
+
+def _block(components, heading):
+    """The texts and the button labels of the block `heading` opens, up to the next
+    heading or the footer, read off a drawn card."""
+    card = next(part for part in components if part["type"] == "container")
+    texts, labels, inside = [], [], False
+    for part in card["children"]:
+        children = part.get("children") or [part]
+        shown = [child["content"] for child in children if child["type"] == "text"]
+        first = shown[0] if shown else ""
+        if inside and first.startswith(("### ", "-# ")):
+            break
+        inside = inside or first.startswith(heading)
+        if inside:
+            texts += shown
+            labels += [child["label"] for child in children if child["type"] == "button"]
+    return "\n".join(texts), labels
+
+
+def _setup_lines(view):
+    """The lines a setup screen draws under its subtitle, its footer left out."""
+    from tests.helpers.components import card_texts
+
+    texts = card_texts(view)
+    subtitle = [index for index, text in enumerate(texts) if text.startswith("## ")][1]
+    return [
+        line
+        for text in texts[subtitle + 1:]
+        for line in text.split("\n")
+        if not line.startswith("-# ")
+    ]
+
+
+def _settings_lines(components, locale):
+    """The lines a drawn review or panel shows under its settings' headings
+    (Configurações Gerais and Exceções), the headings left out."""
+    from tests.behavioral.harness.copy_keys import copy_text
+
+    wanted = {
+        f"### {copy_text('block_links.form.steps.link_settings.title', locale)}",
+        f"### {copy_text('vocabulary.texts.exceptions', locale)}",
+    }
+    card = next(part for part in components if part["type"] == "container")
+    lines, heading = [], ""
+    for part in card["children"]:
+        for child in part.get("children") or [part]:
+            if child["type"] != "text":
+                continue
+            for line in child["content"].split("\n"):
+                if line.startswith(("### ", "-# ")):
+                    heading = line
+                elif heading in wanted and line.strip():
+                    lines.append(line)
+    return lines
+
+
+def _listed_under(lines, label):
+    """The lines right under the line that names `label`, up to the next label."""
+    start = next(index for index, line in enumerate(lines) if f"**{label}" in line)
+    listed = []
+    for line in lines[start + 1:]:
+        if "**" in line:
+            break
+        listed.append(line)
+    return listed
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_review_draws_each_exception_beside_its_own_button(
+    scenario_factory, locale
+):
+    """Broke as: round 4 of step 52 drew Exceções on the review as one block of plain
+    lines beside a single Editar, each website by its name, and the owner marked the
+    review and the panel worse than round 3's ("antes estava muito melhor").
+    Shared behaviour: a root group that opens a screen of its own, drawn by the
+    summaries (`summary.panel_groups`) on the review (`resume.render`) and on the
+    panel, and a multi select's values on both (`summary.row_value`). Consumer that
+    exposed it: block_links (step 52 round 5, v105 and v106). Guaranteed: under the
+    review's Exceções the channels and roles sit beside their Editar, the popular
+    websites beside an Adicionar, each its address in code (`youtube.com`), and the
+    custom links beside theirs, every line led by its emoji, as round 3 drew them;
+    the panel draws the same lines under Exceções beside one Editar, whose screen
+    lights the websites saved."""
+    from tests.behavioral.flows import block_links as flow
+    from tests.behavioral.harness.copy_keys import copy_text
+    from tests.helpers.components import EMOJI
+
+    heading = f"### {copy_text('vocabulary.texts.exceptions', locale)}"
+    edit, add = ml("buttons.edit.label", locale), ml("buttons.add.label", locale)
+    scenario = await flow.open_optionals(scenario_factory, locale)
+    await scenario.click(flow.EXCEPTIONS)
+    await scenario.select_option(["youtube.com", "twitch.tv"], target="allowed_links")
+    await scenario.click("back")
+    await scenario.click("done")
+    scenario.expect_step("confirm")
+
+    drawn = scenario.expect_message(components_v2=True)["components"]
+    reviewed, buttons = _block(drawn, heading)
+    assert buttons == [edit, add, add], buttons
+    assert "- `youtube.com`" in reviewed and "- `twitch.tv`" in reviewed, reviewed
+    labelled = [line for line in reviewed.split("\n") if "**" in line]
+    assert labelled and all(EMOJI.match(line) for line in labelled), labelled
+    await scenario.confirm()
+    document = scenario.get_persisted("guild", flow.FORM, {"guild_id": GUILD_ID})
+    await scenario.finish()
+
+    panel = await scenario_factory(locale=locale).start_manager(flow.FORM, document)
+    shown, beside = _block(panel.expect_message(components_v2=True)["components"], heading)
+    assert beside[0] == edit and "- `youtube.com`" in shown, (shown, beside)
+    await panel.click("edit:group:exceptions")
+    lit = [
+        item.label
+        for item in panel.current_message.view.walk_children()
+        if isinstance(item, discord.ui.Button)
+        and item.style is discord.ButtonStyle.success
+    ]
+    assert lit == ["YouTube", "Twitch"], "the websites saved are on, by their names"
+    await panel.finish()
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_a_block_of_settings_keeps_an_emoji_on_each_line_under_its_heading(
+    scenario_factory, locale
+):
+    """Broke as: round 4 of step 52 took the emoji off every line under a heading, on
+    the setup under its subtitles, the review and the panel ("**Modo de bloqueio:**
+    Bloquear todos"), and the owner asked them back: the rule of no emoji under a
+    heading holds only for blocks that repeat (each menu, each notice, each list
+    item). Shared behaviour: a card drawn under a subtitle (`configuration_card`,
+    the card's own, a group's screen, the optionals page) and a block of the review
+    and the panel under its heading (`summary.panel_groups`). Consumer that exposed
+    it: block_links and the birthday review (step 52 round 5, the calibration).
+    Guaranteed: every label of a settings block reads with its emoji in front, on
+    every setup screen, the review and the panel."""
+    from tests.behavioral.flows import block_links as flow
+    from tests.helpers.components import EMOJI
+
+    scenario = await flow.open_card(scenario_factory, locale)
+    shown = {"general settings": _setup_lines(scenario.current_message.view)}
+    await scenario.click("done")
+    shown["optionals page"] = _setup_lines(scenario.current_message.view)
+    await scenario.click(flow.EXCEPTIONS)
+    await scenario.select_option(["youtube.com"], target="allowed_links")
+    shown["exceptions"] = _setup_lines(scenario.current_message.view)
+    await scenario.click("back")
+    await scenario.click("done")
+    scenario.expect_step("confirm")
+    shown["review"] = _settings_lines(
+        scenario.expect_message(components_v2=True)["components"], locale
+    )
+    await scenario.confirm()
+    document = scenario.get_persisted("guild", flow.FORM, {"guild_id": GUILD_ID})
+    await scenario.finish()
+    panel = await scenario_factory(locale=locale).start_manager(flow.FORM, document)
+    shown["panel"] = _settings_lines(
+        panel.expect_message(components_v2=True)["components"], locale
+    )
+    await panel.finish()
+
+    bare = {
+        screen: [line for line in lines if line.startswith("**")]
+        for screen, lines in shown.items()
+    }
+    assert all(any(EMOJI.match(line) for line in lines) for lines in shown.values())
+    assert bare == {screen: [] for screen in shown}, bare
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_popular_websites_read_by_name_on_the_setup_and_by_address_after(
+    scenario_factory, locale
+):
+    """Broke as: round 4 of step 52 listed the popular websites as plain bullets by
+    their names ("- YouTube") on the setup, the review and the panel, and the owner
+    asked the screens of round 3 back. Shared behaviour: a multi select's value on its
+    setup screen (`configuration_card`) and in the summaries (`summary.row_value`),
+    in the format it declares and the style it saves (data/0015). Consumer that
+    exposed it: block_links (step 52 round 5, v103 to v106). Guaranteed: the
+    exceptions' screen quotes the websites picked by name on one line ("> YouTube,
+    Twitch"), and the review and the panel list each one by its address in code
+    ("- `youtube.com`")."""
+    from tests.behavioral.flows import block_links as flow
+    from tests.behavioral.harness.copy_keys import copy_text
+
+    sections = "block_links.form.steps.link_settings.sections"
+    label = copy_text(f"{sections}.allowed_links.label", locale)
+    sites = ("youtube.com", "twitch.tv")
+    names = [copy_text(f"{sections}.allowed_links.options.{site}.label", locale) for site in sites]
+    scenario = await flow.open_optionals(scenario_factory, locale)
+    await scenario.click(flow.EXCEPTIONS)
+    await scenario.select_option(list(sites), target="allowed_links")
+    on_setup = _listed_under(_setup_lines(scenario.current_message.view), label)
+    await scenario.click("back")
+    await scenario.click("done")
+    scenario.expect_step("confirm")
+    reviewed = _listed_under(
+        _settings_lines(scenario.expect_message(components_v2=True)["components"], locale),
+        label,
+    )
+    await scenario.confirm()
+    document = scenario.get_persisted("guild", flow.FORM, {"guild_id": GUILD_ID})
+    await scenario.finish()
+    panel = await scenario_factory(locale=locale).start_manager(flow.FORM, document)
+    on_panel = _listed_under(
+        _settings_lines(panel.expect_message(components_v2=True)["components"], locale),
+        label,
+    )
+    await panel.finish()
+
+    addresses = [f"- `{site}`" for site in sites]
+    assert on_setup[0] == f"> {', '.join(names)}", on_setup
+    assert (reviewed, on_panel) == (addresses, addresses)

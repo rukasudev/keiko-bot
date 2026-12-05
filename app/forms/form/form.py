@@ -8,7 +8,7 @@ older screen is stale, a closed session answers nothing but a notice.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any, TypeVar
 
@@ -25,9 +25,11 @@ from app.forms.form.actions import (
 )
 from app.forms.form.actions.action import (
     Context,
-    back_button,
     confirm_button,
+    footer_of,
+    in_frame,
     label,
+    setup_frame,
 )
 from app.forms.form.components import (
     Button,
@@ -41,14 +43,11 @@ from app.forms.form.effects import (
     Ack,
     Announce,
     Commit,
-    Confirm,
-    Dismiss,
     Effect,
     Finalize,
     Notice,
     OpenChild,
     OpenModal,
-    OpenPanel,
     Render,
     ResumeChild,
     ResumeParent,
@@ -78,6 +77,7 @@ from app.forms.form.form_yaml import (
     ListStep,
     Step,
     TextStep,
+    card_screens_of,
     listed_on_cards,
     produced_keys,
 )
@@ -103,7 +103,6 @@ FINAL_KIND = {
     "unpause": "unpaused",
     "disable": "disabled",
 }
-NOT_ON_BACK = ("text",)
 
 
 @dataclass(frozen=True)
@@ -147,6 +146,45 @@ def steps_for(definition: FormDefinition, mode: Mode) -> tuple[Step, ...]:
 def _depends_on(step: Step, keys: set[str]) -> bool:
     rule = step.when if isinstance(step, ContentStep) else None
     return any(leaf.key in keys for leaf in leaves(rule))
+
+
+def walked_steps(
+    definition: FormDefinition, scope: Scope, paged: Collection[str] = ()
+) -> tuple[str, ...]:
+    """The keys of the steps a setup walks in order now, the intro and the review
+    included, a card of `paged` twice since its optionals page follows it: a step
+    only the panel shows, a hidden gate, a list a card draws and a step whose rule
+    fails now are left out."""
+    on_cards = listed_on_cards(definition.steps)
+    walked = tuple(
+        step.key
+        for step in definition.steps
+        if not isinstance(step, ContentStep)
+        or not (
+            step.hidden
+            or step.appears_in == "panel"
+            or step.key in on_cards
+            or not evaluate(step.when, scope)
+        )
+    )
+    return tuple(page for key in walked for page in (key,) * (1 + (key in paged)))
+
+
+def step_of(
+    definition: FormDefinition,
+    key: str | None,
+    scope: Scope,
+    paged: Collection[str] = (),
+    optionals: bool = False,
+) -> tuple[int, int] | None:
+    """Which of the screens a setup walks now the step `key` is on, its optionals
+    page when `optionals` and the card is one of `paged`, and how many there are;
+    None for a step the setup does not walk."""
+    walked = walked_steps(definition, scope, paged)
+    if key not in walked:
+        return None
+
+    return walked.index(key) + 1 + (optionals and key in paged), len(walked)
 
 
 class Engine(ABC):
@@ -215,10 +253,14 @@ class Engine(ABC):
 
         return Decision(
             session,
-            tuple(self.effects),
+            self.stamped(tuple(self.effects)),
             tuple(self.rules),
             tuple(self.analytics),
         )
+
+    def stamped(self, effects: tuple[Effect, ...]) -> tuple[Effect, ...]:
+        """The effects as they leave the engine: every screen drawn as it is."""
+        return effects
 
     @abstractmethod
     def rerender(self) -> None:
@@ -283,6 +325,48 @@ class Form(Engine):
         super().__init__(definition, session, event, context)
         self.steps = steps_for(definition, session.mode)
         self.context = replace(self.context, steps=self.steps)
+
+    def stamped(self, effects: tuple[Effect, ...]) -> tuple[Effect, ...]:
+        """The effects with every screen they draw inside the setup's frame, the one
+        place a form's screens get their title, picture, description and counter."""
+        if not any(isinstance(effect, Render) for effect in effects):
+            return effects
+
+        frame = setup_frame(
+            self.definition, self.session, self.step_context(), self.counter()
+        )
+        if frame is None:
+            return effects
+
+        return tuple(
+            Render(in_frame(effect.screen, frame, self.locale))
+            if isinstance(effect, Render)
+            else effect
+            for effect in effects
+        )
+
+    def counter(self) -> tuple[int, int] | None:
+        """Which step of how many the screen is on while the feature has nothing
+        saved: the step on show, or the one its parent setup is on; None once saved,
+        since the panel's edits count no step."""
+        if self.context.document:
+            return None
+
+        context = self.step_context()
+        paged = [
+            step.key
+            for step in self.definition.steps
+            if isinstance(step, CardStep)
+            and configuration_card.has_optionals(step, self.session, context)
+        ]
+        shown = step_of(
+            self.definition,
+            self.session.cursor,
+            self.scope(),
+            paged,
+            self.session.on_optionals,
+        )
+        return shown or self.context.opened_on
 
     def scope(self) -> Scope:
         """The values rules see: the document, then the answers, then the parent."""
@@ -353,44 +437,28 @@ class Form(Engine):
         return None
 
     def previous_key(self, before: int) -> str | None:
-        """The step Back lands on from position `before`, None at the start.
-
-        A screen wins over a modal: Back skips the modal steps when a screen
-        comes before them, and reopens the nearest modal when nothing else does.
-        """
-        modal: str | None = None
+        """The step Back lands on from position `before`, the intro included; None
+        on the first step of the steps in play."""
         for index in range(before - 1, -1, -1):
-            step = self.steps[index]
-            if step.type == "intro":
-                break
-            if not self.allowed(step):
-                continue
-            if step.type in NOT_ON_BACK:
-                modal = modal or step.key
-                continue
-            return step.key
-        return modal
+            if self.allowed(self.steps[index]):
+                return self.steps[index].key
+
+        return None
 
     def can_go_back(self, key: str | None) -> bool:
-        """True when Back has somewhere to go from `key`."""
-        return self.previous_key(self.index(key)) is not None
+        """True when Back has somewhere to go from `key`: an earlier step, the
+        session this one was opened from, or whoever opened the setup."""
+        if self.previous_key(self.index(key)) is not None:
+            return True
+
+        return self.session.parent_id is not None or self.returns_to_opener(key)
 
     def returns_to_opener(self, key: str | None) -> bool:
         """True when Back on `key` gives the message back to whoever opened it."""
         return self.context.back_to_opener and key == self.next_key(-1)
 
-    def framed(self, key: str | None, screen: Screen) -> Screen:
-        """The screen of `key`, its Cancel a Back when Back returns to the opener."""
-        if not self.returns_to_opener(key):
-            return screen
-        buttons = tuple(
-            back_button(self.locale) if button.action == "cancel" else button
-            for button in screen.buttons
-        )
-        return replace(screen, buttons=buttons)
-
     def show(self, key: str) -> None:
-        """Render the step at `key` on the current message, or open its modal."""
+        """Render the step at `key` on the current message."""
         step = self.step(key)
         assert step is not None
         if isinstance(step, ListStep):
@@ -401,13 +469,8 @@ class Form(Engine):
         screen = registry()[step.type].render(
             step, self.session, self.screen_context(key)
         )
-        screen = self.framed(key, screen)
         self.session = self.session.at(key)
-
-        if screen.flavour == "modal":
-            self.effects.append(OpenModal(screen, "modal", key))
-        else:
-            self.effects.append(Render(screen))
+        self.effects.append(Render(screen))
         self.emit(
             "setup.step_viewed",
             step_key=key,
@@ -448,8 +511,8 @@ class Form(Engine):
             ShowError(
                 refusal.error_key,
                 refusal.args or {},
-                refusal.plain,
-                refusal.delete_after,
+                delete_after=refusal.delete_after,
+                warning=refusal.warning,
             )
         )
 
@@ -502,15 +565,8 @@ class Form(Engine):
         if step is None or isinstance(step, ListStep):
             return
         context = self.screen_context(key)
-        drawn = registry()[step.type].render(step, self.session, context)
-        screen = self.framed(key, drawn)
-
-        if screen.flavour == "modal" and self.session.refused_on(step.key):
-            screen = modal.refused_screen(step, self.session, context)
-        if screen.flavour == "modal":
-            self.effects.append(OpenModal(screen, "modal", step.key))
-        else:
-            self.effects.append(Render(screen))
+        screen = registry()[step.type].render(step, self.session, context)
+        self.effects.append(Render(screen))
 
     def ensure_composition_answer(self) -> None:
         """A setup that walks its list always lists it, even with no item yet."""
@@ -631,8 +687,19 @@ class Form(Engine):
             return
         self.show(self.review_key() or cursor or "")
 
-    def open_group(self, _key: str) -> None:
-        """A heading's own screen saves as it goes: a setup never offers it."""
+    def open_group(self, key: str) -> None:
+        """A heading's Edit on the review: the setup back on the card group shown that
+        draws what the heading lists, on its own screen and page, walking on from
+        that card."""
+        scope = self.scope()
+        for card, holder in card_screens_of(self.steps, key):
+            if evaluate(holder.when, scope):
+                optional = configuration_card.optionals_of(card, self.step_context())
+                session = self.session.at(card.key).paging(holder.key in optional)
+                self.session = session.opening(holder.key)
+                self.rerender()
+                return
+
         self.redraw()
 
 
@@ -644,15 +711,14 @@ def _recorded_action(step: Step) -> str:
     return "composition" if step.type == "list" else step.type
 
 
-def panel_embed(definition: FormDefinition, locale: str) -> Screen:
-    """The embed a picker of the review or of the panel starts from."""
+def picker_base(definition: FormDefinition, locale: str) -> Screen:
+    """The card a picker of the review or of the panel starts from: the feature's
+    title and intro beside Keiko's picture, and its footer."""
     first = definition.steps[0]
-    return Screen(
-        title=first.title.get(locale),
-        description=first.description.get(locale),
-        footer=first.footer.get(locale) if first.footer else "",
-        thumbnail=KeikoIcons.IMAGE_01,
-        color=Style.BACKGROUND_COLOR,
+    return _card(
+        first.title.get(locale),
+        first.description.get(locale) if first.description else "",
+        first.footer.get(locale) if first.footer else "",
     )
 
 
@@ -664,7 +730,8 @@ def picker_screen(
     locale: str,
     action: str = "target",
 ) -> Screen:
-    """An embed with one select over `options`, up to `most` of them, and a way back."""
+    """The card `base` with one select over `options`, up to `most` of them, and a
+    way back."""
     select = OptionSelect(
         "",
         placeholder,
@@ -673,14 +740,23 @@ def picker_screen(
         min(max(most, 1), max(len(options), 1)),
         action=action,
     )
-    return Screen(
-        title=base.title,
-        description=base.description,
-        footer=base.footer,
-        thumbnail=base.thumbnail,
-        color=base.color,
+    return replace(
+        base,
         components=(select,),
         buttons=(Button(label("back", locale), "picker_back"),),
+    )
+
+
+def _card(
+    title: str, description: str, footer: str = "", color: str = Style.BACKGROUND_COLOR
+) -> Screen:
+    return Screen(
+        title=title,
+        description=description,
+        thumbnail=KeikoIcons.IMAGE_01,
+        color=color,
+        flavour="components_v2",
+        layout_footer=footer,
     )
 
 
@@ -700,12 +776,13 @@ def member_picker_screen(
     step = next(step for step in composition.steps if unique in produced_keys(step))
     copy = f"commands.responses.{question}"
     back = Button(label("back", locale), "picker_back")
-    return Screen(
-        title=text(f"{copy}.title", locale),
-        description=text(f"{copy}.description", locale),
-        footer=step.footer.get(locale) if step.footer else "",
-        thumbnail=KeikoIcons.IMAGE_01,
-        color=Style.BACKGROUND_COLOR,
+    screen = _card(
+        text(f"{copy}.title", locale),
+        text(f"{copy}.description", locale),
+        step.footer.get(locale) if step.footer else "",
+    )
+    return replace(
+        screen,
         components=(
             Picker(
                 "",
@@ -721,8 +798,12 @@ def member_picker_screen(
     )
 
 
-def removal_screen(locale: str, names: Sequence[str], warning: str = "") -> Screen:
-    """Remove the chosen items of a list, or go back; a `warning` asks to wait first."""
+def removal_screen(
+    locale: str, names: Sequence[str], warning: str = "", footer: str = ""
+) -> Screen:
+    """The red card that removes the chosen items of a list, or goes back, closed by
+    `footer`; a `warning` asks to wait first. Its title carries the bin, so its
+    Remover carries none."""
     removing = "last" if warning else "many" if len(names) > 1 else "one"
     copy = block_texts(
         "commands.responses.remove",
@@ -734,44 +815,34 @@ def removal_screen(locale: str, names: Sequence[str], warning: str = "") -> Scre
         ),
         locale,
     )
-    return Screen(
-        title=copy["title"],
-        description=copy["description"],
-        color=Style.RED_COLOR,
+    return replace(
+        _card(copy["title"], copy["description"], footer, Style.RED_COLOR),
         buttons=(
-            Button(label("remove", locale), "remove_items", "danger", "🗑️"),
+            Button(label("remove", locale), "remove_items", "danger"),
             Button(label("back", locale), "picker_back"),
         ),
     )
 
 
-def delete_screen(locale: str, command: str, state: str) -> Screen:
-    """Disable the feature and delete its settings, or go back, naming what is lost."""
+def delete_screen(locale: str, feature: str, state: str, footer: str = "") -> Screen:
+    """The red card that disables `feature` and deletes its settings, pauses it
+    instead while it is on (in blue), or goes back, naming what is lost, closed by
+    `footer`."""
     copy = block_texts(
         "commands.responses.delete",
-        facts(GLOBAL, command_name=command, feature_state=state),
+        facts(GLOBAL, feature=feature, feature_state=state),
         locale,
     )
-    return Screen(
-        title=copy["title"],
-        description=copy["description"],
-        color=Style.RED_COLOR,
-        buttons=(
-            Button(label("delete_all", locale), "confirm_lifecycle:disable", "danger"),
-            Button(label("back", locale), "picker_back"),
-        ),
+    pause = (Button(label("pause", locale), "lifecycle:pause", "primary", "⏸️"),)
+    delete = Button(
+        label("delete_all", locale), "confirm_lifecycle:disable", "danger", "🗑️"
     )
-
-
-def discard_screen(locale: str) -> Screen:
-    """Keep or discard, on a message of its own."""
-    return Screen(
-        title=text("commands.responses.discard.title", locale),
-        description=text("commands.responses.discard.description", locale),
-        color=Style.RED_COLOR,
+    return replace(
+        _card(copy["title"], copy["description"], footer, Style.RED_COLOR),
         buttons=(
-            Button(label("keep", locale), "keep", "secondary"),
-            Button(label("discard", locale), "discard", "danger"),
+            delete,
+            *(pause if state == "active" else ()),
+            Button(label("back", locale), "picker_back"),
         ),
     )
 
@@ -867,7 +938,7 @@ def _pick(
         engine.redraw()
         return
 
-    base = panel_embed(engine.definition, engine.locale)
+    base = picker_base(engine.definition, engine.locale)
     placeholder = text(f"texts.placeholders.{awaiting}", engine.locale)
     engine.session = engine.session.with_status(Status.AWAITING, awaiting=awaiting)
     engine.effects.append(
@@ -891,7 +962,9 @@ def confirm_removal(engine: Engine, indexes: Sequence[int], warning: str = "") -
     chosen = tuple(dict.fromkeys(indexes))
     names = _names(engine, chosen)
     engine.session = engine.session.with_chosen(chosen)
-    engine.effects.append(Render(removal_screen(engine.locale, names, warning)))
+    footer = footer_of(engine.definition.steps[0], engine.locale)
+    screen = removal_screen(engine.locale, names, warning, footer)
+    engine.effects.append(Render(screen))
 
 
 def on_add_requested(engine: Engine) -> None:
@@ -985,7 +1058,7 @@ def on_member_confirmed(engine: Engine) -> None:
     drafted = engine.session.answers.get("member")
     chosen = list(drafted.raw) if drafted and isinstance(drafted.raw, list) else []
     if not chosen:
-        engine.effects.append(ShowError("selection_required", {}, True, 5))
+        engine.effects.append(ShowError("selection_required", delete_after=5))
         return
     if awaiting.endswith("remove"):
         _choose_members(engine, [str(user_id) for user_id in chosen])
@@ -1004,7 +1077,7 @@ def on_member_chosen(engine: Engine) -> None:
 
 
 def _not_found(engine: Engine) -> None:
-    engine.effects.append(ShowError("member_not_found", plain=True, delete_after=None))
+    engine.effects.append(ShowError("member_not_found", delete_after=None))
 
 
 def _choose_member(engine: Engine, user_id: str) -> None:
@@ -1060,13 +1133,6 @@ def on_child_finished(engine: Engine) -> None:
         engine.edit_finished(answers)
         return
     engine.item_finished(event, answers)
-
-
-def on_keep_editing(engine: Engine) -> None:
-    """The admin kept what a confirmation would have thrown away."""
-    engine.session = engine.session.with_status(Status.ACTIVE)
-    engine.effects.append(Dismiss())
-    engine.emit("setup.discard_recovered", step_key=engine.session.cursor)
 
 
 def on_aside(engine: Engine) -> None:
@@ -1132,7 +1198,7 @@ def _open_part(form: Form, mode: Edit) -> None:
             ),
             None,
         )
-        if index is None:
+        if index is None or configuration_card.opens_screen(step.sections[index]):
             form.rerender()
             return
         _open_section(form, step, index)
@@ -1142,7 +1208,17 @@ def _open_part(form: Form, mode: Edit) -> None:
 
 def _is_part_edit(form: Form) -> bool:
     mode = form.session.mode
-    return isinstance(mode, Edit) and mode.part is not None
+    if not isinstance(mode, Edit) or mode.part is None:
+        return False
+
+    step = form.step(mode.keys[0])
+    if not isinstance(step, CardStep):
+        return True
+
+    return not any(
+        section.key == mode.part and configuration_card.opens_screen(section)
+        for section in step.sections
+    )
 
 
 def _finish_part(form: Form, step: Step) -> None:
@@ -1173,9 +1249,6 @@ def _on_answered(form: Form) -> None:
         on_member_confirmed(form)
         return
     step = form.step(form.session.cursor)
-    if step is not None and step.type in NOT_ON_BACK and step.key != event.step_key:
-        form.rerender()
-        return
     if step is None or step.key != event.step_key:
         form.redraw()
         return
@@ -1188,13 +1261,40 @@ def _on_answered(form: Form) -> None:
     if isinstance(parsed, Refusal):
         form.refuse(parsed, step)
         return
+
+    if _opens_optionals(form, step):
+        _show_optionals(form, step)
+        return
+
+    if isinstance(step, TextStep) and event.payload is not None:
+        form.session = form.session.with_answers(parsed)
+        form.rerender()
+        form.effects.extend(Announce(kind) for kind in modal.told(step, event.payload))
+        return
+
     form.session = form.session.with_answers(parsed)
     form.emit(
         "setup.step_completed", step_key=step.key, step_action=_recorded_action(step)
     )
     form.advance(form.index(step.key))
-    if isinstance(step, TextStep):
-        form.effects.extend(Announce(kind) for kind in modal.told(step, event.payload))
+
+
+def _opens_optionals(form: Form, step: Step | None) -> bool:
+    if not isinstance(step, CardStep) or form.session.on_optionals:
+        return False
+
+    return configuration_card.has_optionals(step, form.session, form.step_context())
+
+
+def _show_optionals(form: Form, step: Step) -> None:
+    form.session = form.session.at(step.key).paging(True)
+    form.rerender()
+    form.emit(
+        "setup.step_viewed",
+        step_key=step.key,
+        step_action="optionals",
+        step_index=form.index(step.key),
+    )
 
 
 def _on_aside(form: Form) -> None:
@@ -1206,7 +1306,7 @@ def _on_aside(form: Form) -> None:
             step, form.session, form.step_context()
         )
         if refusal is not None:
-            form.effects.append(ShowError(refusal.error_key, plain=refusal.plain))
+            form.effects.append(ShowError(refusal.error_key, warning=True))
             return
     on_aside(form)
 
@@ -1221,6 +1321,7 @@ def _on_drafted(form: Form) -> None:
     if isinstance(step, CardStep):
         refused = _roles_refused(event.refused, form.locale)
         if refused is not None and not any(event.changes.values()):
+            form.session = form.session.renewed()
             _draw_again(form, step)
             _warn_of_refused_roles(form, step, refused)
             return
@@ -1242,12 +1343,13 @@ def _roles_refused(refused: tuple[tuple[str, str], ...], locale: str) -> Warn | 
     if not refused:
         return None
     block = "commands.responses.roles_not_assignable"
-    lines = "\n".join(
+    lines = [
         filled(text(f"{block}.lines.{why}", locale), {"role": role})
         for role, why in refused
-    )
+    ]
+    warning = lines[0] if len(lines) == 1 else "\n".join(f"- {line}" for line in lines)
     above = any(why == "above" for _role, why in refused)
-    return Warn(block, {"warning": lines, "above_keiko": above})
+    return Warn(block, {"warning": warning, "above_keiko": above})
 
 
 def _warn_of_refused_roles(form: Form, step: CardStep, warning: Warn) -> None:
@@ -1285,8 +1387,15 @@ def _draft_card(form: Form, step: CardStep, event: ev.Drafted) -> None:
     if picking is not None:
         _open_section(form, step, picking)
     else:
+        _close_the_picker(form)
         _redraw_or_finish(form, step)
     _warn_of_powerful_roles(form, step, event)
+
+
+def _close_the_picker(form: Form) -> None:
+    awaiting = form.session.awaiting or ""
+    if awaiting.startswith("section:") and not _is_part_edit(form):
+        form.session = form.session.with_status(Status.ACTIVE)
 
 
 def _warn_of_powerful_roles(form: Form, step: CardStep, event: ev.Drafted) -> None:
@@ -1320,14 +1429,30 @@ def _on_section_opened(form: Form) -> None:
     event = form.event
     assert isinstance(event, ev.SectionOpened)
     step = form.step(form.session.cursor)
-    if step is not None and step.type == "text" and step.key == event.step_key:
-        screen = registry()[step.type].render(step, form.session, form.step_context())
+    if isinstance(step, TextStep) and step.key == event.step_key:
+        screen = modal.modal_screen(step, form.session, form.step_context())
         form.effects.append(OpenModal(screen, "modal", step.key))
         return
     if not isinstance(step, CardStep) or step.key != event.step_key:
         form.redraw()
         return
+
+    if event.entry is not None:
+        _open_entry(form, step, event.index, event.entry)
+        return
+
     _open_section(form, step, event.index)
+
+
+def _open_entry(form: Form, step: CardStep, index: int, entry: str) -> None:
+    screen = configuration_card.open_entry(
+        step, index, entry, form.session, form.step_context()
+    )
+    if screen is None:
+        form.redraw()
+        return
+
+    form.effects.append(OpenModal(screen, "modal", f"section:{index}${entry}"))
 
 
 def _open_section(form: Form, step: CardStep, index: int) -> None:
@@ -1335,7 +1460,8 @@ def _open_section(form: Form, step: CardStep, index: int) -> None:
     if section.adds_to():
         form.open_child(AddItem(), {})
         return
-    if section.holds():
+
+    if configuration_card.opens_screen(section):
         form.session = form.session.opening(section.key)
         form.rerender()
         return
@@ -1368,9 +1494,14 @@ def _on_section_changed(form: Form) -> None:
     if not isinstance(step, CardStep):
         form.redraw()
         return
-    index = int(str(event.step_key).split(":", 1)[1])
+
+    index, entry = ev.section_of(str(event.step_key))
+    payload = event.payload
+    if entry is not None:
+        typed = payload.get("inputs") if isinstance(payload, Mapping) else payload
+        payload = {"inputs": typed, "entry": entry}
     changes = configuration_card.apply_change(
-        step, index, event.payload, form.session, form.step_context()
+        step, index, payload, form.session, form.step_context()
     )
 
     if isinstance(changes, Refusal):
@@ -1390,8 +1521,16 @@ def _on_section_reset(form: Form) -> None:
     if not isinstance(step, CardStep):
         form.redraw()
         return
-    changes = configuration_card.reset_section(step, event.index)
-    answer = configuration_card.draft(step, changes, form.session, form.step_context())
+
+    context = form.step_context()
+    changes = configuration_card.reset_section(
+        step, event.index, form.session, context, event.entry
+    )
+    if isinstance(changes, Refusal):
+        form.refuse(changes, step)
+        return
+
+    answer = configuration_card.draft(step, changes, form.session, context)
     form.session = form.session.with_answer(step.key, answer)
     form.rerender()
 
@@ -1410,11 +1549,21 @@ def _on_picker_closed(form: Form) -> None:
 
 
 def _on_back(form: Form) -> None:
+    if form.session.on_optionals:
+        form.session = form.session.paging(False)
+        form.emit("setup.step_back", step_key=form.session.cursor)
+        form.rerender()
+        return
+
     current = form.index(form.session.cursor)
     previous = form.previous_key(current)
 
     if previous is None and form.returns_to_opener(form.session.cursor):
-        _discard(form, ReturnToOpener())
+        _back_to_opener(form)
+        return
+
+    if previous is None and form.session.parent_id is not None:
+        _back_to_parent(form, form.session.parent_id)
         return
     if previous is None:
         form.effects.append(Ack())
@@ -1428,35 +1577,36 @@ def _on_back(form: Form) -> None:
             forgotten.extend(produced_keys(step))
     form.session = form.session.without(tuple(forgotten))
     form.emit("setup.step_back", step_key=form.session.cursor)
-    form.show(previous)
+    _show_again(form, previous)
 
 
-def _on_cancel(form: Form) -> None:
-    if _holds_nothing(form):
-        _discard(form, Finalize("discarded"))
+def _show_again(form: Form, key: str) -> None:
+    landing = form.step(key)
+    items = form.composition_items()
+    if isinstance(landing, ListStep) and items:
+        last = len(items) - 1
+        form.open_child(EditItem(last), form.item_seed(last), cursor=key)
         return
-    form.session = form.session.with_status(Status.AWAITING, awaiting="discard")
-    form.effects.append(Confirm(discard_screen(form.locale)))
+
+    if _opens_optionals(form, landing):
+        assert landing is not None
+        _show_optionals(form, landing)
+        return
+
+    form.show(key)
 
 
-def _holds_nothing(form: Form) -> bool:
-    context = form.context
-    return not (form.session.answers or context.parent_values or context.document)
-
-
-def _on_discard_confirmed(form: Form) -> None:
-    _discard(form, Finalize("discarded"))
-
-
-def _discard(form: Form, closing: Effect) -> None:
-    parent_id = form.session.parent_id
+def _back_to_parent(form: Form, parent_id: str) -> None:
+    mode = form.session.mode
+    index = mode.index if isinstance(mode, EditItem) else None
     form.session = form.session.with_status(Status.CANCELLED)
-    if parent_id is not None:
-        kind = form.session.mode.kind
-        form.effects.append(ResumeParent(parent_id, kind, {}, discarded=True))
-        return
+    form.effects.append(ResumeParent(parent_id, mode.kind, {}, index, cancelled=True))
+
+
+def _back_to_opener(form: Form) -> None:
+    form.session = form.session.with_status(Status.CANCELLED)
     form.emit("setup.discarded", step_key=form.session.cursor)
-    form.effects.append(closing)
+    form.effects.append(ReturnToOpener())
 
 
 def _on_item_removal_requested(form: Form) -> None:
@@ -1474,8 +1624,9 @@ def _on_item_removal_requested(form: Form) -> None:
 def _on_child_finished(form: Form) -> None:
     event = form.event
     assert isinstance(event, ev.ChildFinished)
-    if event.discarded:
-        _discard(form, Finalize("discarded"))
+    if event.cancelled and isinstance(form.step(form.session.cursor), ListStep):
+        form.session = form.session.with_status(Status.ACTIVE)
+        _on_back(form)
         return
     on_child_finished(form)
 
@@ -1501,7 +1652,6 @@ def _on_commit_succeeded(form: Form) -> None:
     assert isinstance(event, ev.CommitSucceeded)
     on_saved(form, event.kind)
     if event.kind == "setup":
-        form.effects.append(OpenPanel())
         form.emit(
             "setup.completed",
             configured_steps=configured_steps(form.steps, form.session.answers),
@@ -1525,9 +1675,6 @@ HANDLERS: dict[type[ev.Event], Callable[[Form], None]] = {
     ev.SectionReset: _on_section_reset,
     ev.PickerClosed: _on_picker_closed,
     ev.Back: _on_back,
-    ev.Cancel: _on_cancel,
-    ev.KeepEditing: on_keep_editing,
-    ev.DiscardConfirmed: _on_discard_confirmed,
     ev.ReviewConfirmed: _on_review_confirmed,
     ev.EditRequested: on_edit_requested,
     ev.AddRequested: on_add_requested,
@@ -1593,7 +1740,7 @@ def _rejected(engine: Engine, reason: str) -> Decision:
     engine.redraw()
     drew = any(not isinstance(effect, Ack) for effect in engine.effects)
     after = session.rendered() if drew else session
-    return Decision(after, tuple(engine.effects), rejected=reason)
+    return Decision(after, engine.stamped(tuple(engine.effects)), rejected=reason)
 
 
 def _ran_out(session: FormSession) -> bool:
@@ -1640,6 +1787,17 @@ def shown_answers(
             state = configuration_card.state_of(step, session, form.step_context())
             answers[step.key] = Answer(None, state)
     return answers
+
+
+def setup_step(
+    definition: FormDefinition,
+    session: FormSession,
+    context: Context | None = None,
+) -> tuple[int, int] | None:
+    """Which step of how many a setup's screen is on, the counter its children's
+    screens read; None once the feature is saved."""
+    counted = ev.ScreenRequested("counted")
+    return Form(definition, session, counted, context or Context()).counter()
 
 
 def decide(

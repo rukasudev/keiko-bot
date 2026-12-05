@@ -1,0 +1,39 @@
+steps:
+  - type: intro
+    key: form
+    title: {en-us: "🧪 Fixture", pt-br: "🧪 Fixture"}
+    description: {en-us: intro, pt-br: intro}
+  - type: card
+    key: card
+    title: {en-us: Card, pt-br: Card}
+    sections:
+      - key: kind
+        emoji: "🧩"
+        type: value_select
+        label: {en-us: Kind, pt-br: Tipo}
+        keys:
+          value: kind
+        options:
+          - {label: {en-us: A, pt-br: A}, value: a}
+          - {label: {en-us: B, pt-br: B}, value: b}
+      - key: text
+        emoji: "🔤"
+        type: modal_input
+        label: {en-us: Text, pt-br: Texto}
+        keys:
+          value: text
+        modal:
+          title: {en-us: Text, pt-br: Texto}
+          inputs:
+            - key: text
+              label: {en-us: Text, pt-br: Texto}
+    defaults:
+      kind: a
+    default_overrides:
+      - when:
+          key: kind
+          is: b
+        defaults:
+          text: {en-us: B text, pt-br: Texto B}
+  - type: review
+    key: confirm

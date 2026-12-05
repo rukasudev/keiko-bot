@@ -81,7 +81,7 @@ is specific to it.
 
 | Seam | File | Events it produces |
 |---|---|---|
-| `observability.emit`, from `Decision.analytics` | `app/forms/discord/observability.py` | every `setup.*` and `feature.*_opened` event a form produces: `feature.setup_opened`, `feature.manager_opened`, `setup.step_viewed`, `setup.step_completed`, `setup.step_back`, `setup.validation_failed`, `setup.required_missing`, `setup.completed`, `setup.discarded`, `setup.discard_recovered`, `setup.abandoned` |
+| `observability.emit`, from `Decision.analytics` | `app/forms/discord/observability.py` | every `setup.*` and `feature.*_opened` event a form produces: `feature.setup_opened`, `feature.manager_opened`, `setup.step_viewed`, `setup.step_completed`, `setup.step_back`, `setup.validation_failed`, `setup.required_missing`, `setup.completed`, `setup.discarded`, `setup.abandoned` |
 | `GenericCogFeature.commit` | `app/forms/features/feature.py` | every lifecycle change a form causes (see below) |
 | `pause_features`, `change_setting` | `app/core/servers.py`, `app/commands/setup/service.py` | the changes made outside a form: Keiko pausing a server's features as it leaves (`actor.kind` `bot`), a server setting on the /setup settings screen |
 | `run_feature_command` | `app/forms/discord/callbacks.py` | `command.invoked` from any entry button |
@@ -488,7 +488,14 @@ process is scraped. Keiko's own:
 | `keiko_webhook_refusals_total` | `route` (the URL rule, never the path a request typed), `status` (the 4xx it was answered with) | the refusal hook of `app/integrations/http.py` |
 | `keiko_dependency_latency_seconds` (a histogram, buckets `Dependencies.LATENCY_BUCKETS`) | `dependency` (one of `Dependencies.NAMES`: `mongo`, `redis`, `discord`, `twitch`, `youtube`, `reminders`, `notion`, `translate`, `stream_elements`, `kick`) | every call, answered or not: the shared HTTP client (`app/integrations/__init__.py`) for the HTTP services, `MongoLatency` (a pymongo command listener on the async Mongo client) and `TimedRedis` with its `TimedPipeline`, one call per round trip (`app/__init__.py`), `discord_latency` (the aiohttp trace discord.py sends its requests through, `app/bot.py`), and `metrics.timed("translate")` around the language detection, which brings its own HTTP client |
 | `keiko_form_*` | see `observability.py` | the form adapter |
+| `keiko_interaction_first_answer_age_seconds` (a histogram, buckets `Dependencies.FIRST_ANSWER_AGE_BUCKETS`) | `kind` (`command`, `component`, `modal`, `other`) | the form adapter's first answer (`Answering.first`), once it came back from Discord: how much of Discord's three seconds the interaction had used, measured from its snowflake time (`interaction.created_at`) |
+| `keiko_interaction_discord_requests` (a histogram, buckets `Dependencies.INTERACTION_REQUESTS_BUCKETS`) | `route` (`Dependencies.DISCORD_ROUTES`: `callback`, `original_get`, `followup_send`, `followup_edit`, `followup_delete`, `channel_send`, `attachments_refresh`, else `other`; read from the method and the path's shape, never an id) | `metrics.counting_discord_requests` around each form interaction (`open_feature`, a click), fed by `discord_latency`; every route is observed once per interaction, 0 when unused, so `_sum / _count` reads requests per interaction |
 | `keiko_held_entries` (a gauge read at every scrape) | `structure` (`form_sessions`, `journeys`, `settings_cache`, `images`, `analytics_queue`, `debug_logs_queue`, `discord_messages`, `discord_members`, `recent_members`) | `watch_held_entries` in `app/core/monitoring.py`, when the heartbeat cog loads; a count that cannot be read is NaN |
+
+The two interaction probes read, per route, the requests one interaction sends,
+`sum by (route) (rate(keiko_interaction_discord_requests_sum[1h])) / sum by (route) (rate(keiko_interaction_discord_requests_count[1h]))`,
+and the share of first answers that came back after two seconds,
+`1 - sum(rate(keiko_interaction_first_answer_age_seconds_bucket{le="2.0"}[1h])) / sum(rate(keiko_interaction_first_answer_age_seconds_count[1h]))`.
 
 `PrometheusCog` adds the library's own, among them `discord_connected{shard}` (1
 while the gateway is up) and `discord_event_on_interaction_total{shard,
@@ -979,7 +986,7 @@ A session that went wrong keeps every step:
 User @rukasu · Guild `1` · Source `slash` · Admin `yes` · 52s · failure
 `00:18:10` `/moderations block links` started
 `00:18:10` setup opened
-`00:18:10` step: 🚫 Block Links (intro)
+`00:18:10` step: 🚫 Link Blocking (intro)
 `00:18:16` step: Link Settings (card)
 `00:18:53` step: Permissions (multi_pick)
 `00:18:57` step: ✅ Alright? (review)
@@ -1102,14 +1109,11 @@ from the decision's `Finalize`), through `observability.ended_as`. The
 story from staying `⏳ in progress` in memory when they never reach the journey
 (`ANALYTICS_ENABLED=false`).
 
-The panel every setup sends below its activation embed is a manage session
-of its own, on a message of its own, that adds nothing to the setup's records: it emits no
-`feature.manager_opened` (the admin opened no manager), it counts the setup's
-save as its first change, so leaving it untouched never reads as
-`setup.abandoned`, and its journey opens only with the first change it saves
-(`Session.journey_waits`, opened in `Runtime._commit`), so an activation still
-posts one message, and an add from that panel posts its own, which ends as
-that add.
+A setup ends on its activation card and sends no panel (step 52 round 4): the
+panel its Abrir painel do comando opens is a manager opened as the slash command
+opens one, counted under the source `activation_button`, with its own
+`feature.manager_opened` and its own story; the setup's records end with the
+activation.
 
 The same pass forgets closed sessions past their deadline, with their adapter
 state, so the store no longer grows for the life of the process. Before the

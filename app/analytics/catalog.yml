@@ -6,6 +6,7 @@ sources:
   - setup_dashboard
   - help_button
   - expired_button
+  - activation_button
   - manager
   - context_menu
   - webhook
@@ -132,8 +133,8 @@ events:
   setup.discarded:
     version: 1
     collection: interactions
-    description: The user explicitly discarded a configuration in progress.
-    recorded_in: app/forms/discord/observability.py — emit, from Decision.analytics (_on_discard_confirmed)
+    description: The user gave a configuration in progress back to whoever opened it, with Voltar on its intro (a setup opened from /configurar); a setup has no Cancelar, so one left alone ends as setup.abandoned.
+    recorded_in: app/forms/discord/observability.py — emit, from Decision.analytics (_back_to_opener)
     actor: user
     props:
       - step_key
@@ -153,20 +154,6 @@ events:
     collection: interactions
     description: The view timed out with the configuration unfinished.
     recorded_in: app/forms/discord/observability.py — emit, from Decision.analytics (_on_expired)
-    actor: user
-    props:
-      - step_key
-      - steps_viewed
-      - validation_failures
-      - back_count
-      - duration_ms
-      - duration_bucket
-
-  setup.discard_recovered:
-    version: 1
-    collection: interactions
-    description: The user opened the discard prompt and chose to keep the setup.
-    recorded_in: app/forms/discord/observability.py — emit, from Decision.analytics (_on_keep_editing)
     actor: user
     props:
       - step_key

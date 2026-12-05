@@ -27,6 +27,7 @@ STYLES: tuple[str, ...] = (
     "mm_dd",
     "time_span",
     "composition",
+    "quote",
 )
 WORDED: tuple[str, ...] = ("mm_dd", "time_span")
 SAVED_AS: dict[str, str] = {
@@ -72,9 +73,18 @@ def worded(value: Any, style: str | None, locale: str) -> str:
     return str(value)
 
 
+def quoted(value: str) -> str:
+    """`value` as a Discord quote, every line of it marked, not only its first."""
+    return "\n".join(f"> {line}" for line in value.split("\n"))
+
+
 def _lines(items: Sequence[str], style: str) -> str:
     if not items:
         return ""
+
+    if style == "quote" or (style == "code-block" and len(items) == 1):
+        return "".join(f"\n{quoted(item)}" for item in items)
+
     if style == "code-block":
         return "\n```" + "\n".join(f"• {item}" for item in items) + "```"
     if style == "numbered":
@@ -89,7 +99,8 @@ def format_single(value: Any, style: str | None, locale: str) -> str:
     if style == "boolean-mode":
         return format_boolean(value == "custom", locale)
     if value in ("default", "custom"):
-        return text(f"texts.modes.{value}", locale) or str(value)
+        return text(f"texts.badges.{value}", locale) or str(value)
+
     if style == "boolean":
         return format_boolean(value, locale)
     if style == "mm_dd":
@@ -108,6 +119,10 @@ def format_single(value: Any, style: str | None, locale: str) -> str:
         return mentions[style](value)
     if style in ("bullet", "code-block", "numbered"):
         return _lines([part.lstrip() for part in str(value).split(";")], style)
+
+    if style == "quote":
+        return _lines([str(value)], style)
+
     return str(value)
 
 
@@ -116,7 +131,8 @@ def format_list(values: Sequence[Any], style: str | None) -> str:
     mentions = {"channel": "<#{}>", "role": "<@&{}>", "user": "<@{}>"}
     if style in mentions:
         return ", ".join(mentions[style].format(value) for value in values)
-    if style in ("code", "bullet", "code-block", "numbered"):
+
+    if style in ("code", "bullet", "code-block", "numbered", "quote"):
         return _lines([str(value) for value in values], style)
     return ", ".join(str(value) for value in values)
 

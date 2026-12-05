@@ -20,7 +20,7 @@ ENABLED = {
 }
 PAUSED = {**ENABLED, "enabled": False}
 
-LINK_FIELD = {"pt-br": "Digite o link ou site", "en-us": "Type the link or website"}
+LINK_FIELD = {"pt-br": "Link ou site", "en-us": "Link or website"}
 ANSWER_FIELD = {"pt-br": "Digite minha resposta", "en-us": "Type my answer"}
 DOMAIN_OPTION = {"pt-br": "option:🌐 Todos os links desse site",
                  "en-us": "option:🌐 Every link from this website"}
@@ -35,6 +35,33 @@ async def open_card(scenario_factory, locale):
     scenario = await scenario_factory(locale=locale).start_command(FORM)
     await scenario.confirm()
     return scenario
+
+
+async def open_optionals(scenario_factory, locale):
+    """The setup opened, its intro confirmed and the card's essentials left as they
+    are: its optionals page on screen, where the exceptions wait."""
+    scenario = await open_card(scenario_factory, locale)
+    await scenario.click("done")
+    return scenario
+
+
+async def type_link(scenario, link, locale="pt-br"):
+    """`link` typed in the link's modal, opened from the link's card first when none
+    is pending, and submitted: the card shows it, or tells why not."""
+    if scenario.pending_modal is None:
+        await scenario.click("customize:link")
+    await scenario.submit_modal({LINK_FIELD[locale]: link})
+
+
+async def add_link(scenario, link, locale="pt-br", reach=None):
+    """`link` typed on the link's card, accepted, then Next: the question of how far
+    the rule goes, or the card the link was added from; with `reach` (an `option:`
+    target) the question is answered too, then Next."""
+    await type_link(scenario, link, locale)
+    await scenario.click("done")
+    if reach is not None:
+        await scenario.click(reach)
+        await scenario.click("done")
 
 
 def seed(deps):

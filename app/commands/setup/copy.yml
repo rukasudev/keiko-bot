@@ -1,20 +1,31 @@
 # open: fact names -> a fact the code passes
 facts:
+  active:
+    type: number
+    description: How many features of a category are set up and on.
   all_configured:
     type: boolean
     description: Whether every feature /setup offers is set up in the server.
+  brief:
+    type: text
+    description: What a category or a feature does, in one line.
   categories:
     type: text
     description: The greeting's line per category, joined.
+  change:
+    type: enum
+    values: [none, enabled, disabled]
+    description: Whether a category page is drawn right after one of its features was turned on or off from it, and which.
   features:
     type: text
     description: The features of a category, joined in one phrase.
-  page:
+  state:
+    type: enum
+    values: [pending, activated, configured, paused]
+    description: Where a feature stands on its row of a category page, not set up yet, just turned on, on or paused.
+  total:
     type: number
-    description: The page of a category shown, counted from one.
-  pages:
-    type: number
-    description: How many pages a category takes.
+    description: How many features a category holds.
   value:
     type: text
     description: The value a server setting holds, as the card shows it.
@@ -52,8 +63,25 @@ ui:
             en-us: ⚙️ **Server Settings**
             pt-br: ⚙️ **Configurações do Servidor**
           description:
-            en-us: Here you pick the language, the time zone and the prefix I use in this server
-            pt-br: Aqui você escolhe o idioma, o fuso horário e o prefixo que eu uso neste servidor
+            en-us: "-# Language, time zone and prefix"
+            pt-br: "-# Idioma, fuso horário e prefixo"
+        category:
+          description:
+            en-us: "$emoji **$name**\n-# $active of $total on · $brief"
+            pt-br: "$emoji **$name**\n-# $active de $total ativas · $brief"
+          overrides:
+            - when:
+                key: setup.facts.active
+                is: 0
+              description:
+                en-us: "$emoji **$name**\n-# None on · $brief"
+                pt-br: "$emoji **$name**\n-# Nenhuma ativa · $brief"
+            - when:
+                key: setup.facts.active
+                is: 1
+              description:
+                en-us: "$emoji **$name**\n-# 1 of $total on · $brief"
+                pt-br: "$emoji **$name**\n-# 1 de $total ativa · $brief"
     category:
       title:
         en-us: $emoji $name
@@ -61,9 +89,44 @@ ui:
       description:
         en-us: Pick a feature to set up or manage!
         pt-br: Escolha uma funcionalidade para configurar ou gerenciar!
-      note:
-        en-us: Page $page of $pages
-        pt-br: Página $page de $pages
+      overrides:
+        - when:
+            key: setup.facts.change
+            is: enabled
+          description:
+            en-us: "Pick a feature to set up or manage!\n\n✨ Yay, the **$feature** feature was turned on successfully!"
+            pt-br: "Escolha uma funcionalidade para configurar ou gerenciar!\n\n✨ Ebaa, a funcionalidade **$feature** foi ativada com sucesso!"
+        - when:
+            key: setup.facts.change
+            is: disabled
+          description:
+            en-us: "Pick a feature to set up or manage!\n\nThe **$feature** feature was turned off successfully!"
+            pt-br: "Escolha uma funcionalidade para configurar ou gerenciar!\n\nA funcionalidade **$feature** foi desativada com sucesso!"
+      # open: row names -> a CardRow
+      rows:
+        feature:
+          description:
+            en-us: "$emoji **$name**\n-# $brief"
+            pt-br: "$emoji **$name**\n-# $brief"
+          overrides:
+            - when:
+                key: setup.facts.state
+                is: activated
+              description:
+                en-us: "$emoji **$name**\n-# Just turned on · $brief"
+                pt-br: "$emoji **$name**\n-# Ativada agora · $brief"
+            - when:
+                key: setup.facts.state
+                is: configured
+              description:
+                en-us: "$emoji **$name**\n-# On · $brief"
+                pt-br: "$emoji **$name**\n-# Ativa · $brief"
+            - when:
+                key: setup.facts.state
+                is: paused
+              description:
+                en-us: "$emoji **$name**\n-# Paused · $brief"
+                pt-br: "$emoji **$name**\n-# Pausada · $brief"
     settings:
       title:
         en-us: ⚙️ Server Settings
@@ -75,22 +138,22 @@ ui:
       rows:
         language:
           description:
-            en-us: "🌐 **Language**\n> $value\n-# The language I speak in this server"
-            pt-br: "🌐 **Idioma**\n> $value\n-# A língua que eu falo neste servidor"
+            en-us: "🌐 **Language**\nThe language I speak in this server\n> $value"
+            pt-br: "🌐 **Idioma**\nA língua que eu falo neste servidor\n> $value"
           placeholder:
             en-us: Change language
             pt-br: Alterar idioma
         timezone:
           description:
-            en-us: "🕒 **Time zone**\n> $value\n-# The time zone I follow in new reminders, like birthday ones"
-            pt-br: "🕒 **Fuso horário**\n> $value\n-# O fuso que eu sigo nos novos lembretes, como os de aniversário"
+            en-us: "🕒 **Time zone**\nThe time zone I follow in new reminders, like birthday ones\n> $value"
+            pt-br: "🕒 **Fuso horário**\nO fuso que eu sigo nos novos lembretes, como os de aniversário\n> $value"
           placeholder:
             en-us: Change time zone
             pt-br: Alterar fuso horário
         prefix:
           description:
-            en-us: "⌨️ **Prefix**\n> $value\n-# With this prefix I answer commands like `${prefix}ping` in the chat. Everything else lives in the slash (/) commands."
-            pt-br: "⌨️ **Prefixo**\n> $value\n-# Com esse prefixo eu respondo no chat a comandos como `${prefix}ping`. O resto fica nos comandos com barra (/)."
+            en-us: "⌨️ **Prefix**\nI answer commands like `${prefix}ping` in the chat\n> $value"
+            pt-br: "⌨️ **Prefixo**\nEu respondo no chat a comandos como `${prefix}ping`\n> $value"
           placeholder:
             en-us: Change prefix
             pt-br: Alterar prefixo
@@ -119,9 +182,6 @@ ui:
 
   # open: text names -> a text, or a table of texts
   texts:
-    top_commands:
-      en-us: "Most used commands:"
-      pt-br: "Comandos mais usados:"
     greeting_category:
       en-us: $emoji **$name:** $features.
       pt-br: $emoji **$name:** $features.
@@ -142,22 +202,11 @@ ui:
         en-us: I welcome new members, give them roles and keep an eye on links in the server
         pt-br: Recebo novos membros, dou cargos a eles e cuido dos links do servidor
       notifications:
-        en-us: I let the server know when your favorite creators go live or post, and when it's a member's birthday
-        pt-br: Aviso o servidor quando seus criadores favoritos entram ao vivo ou postam, e quando é aniversário de algum membro
+        en-us: I let the server know when your creators go live or post, and on birthdays
+        pt-br: Aviso quando seus criadores entram ao vivo ou postam, e nos aniversários
       integrations:
         en-us: I connect the server to other platforms, like StreamElements
         pt-br: Conecto o servidor a outras plataformas, como o StreamElements
-    # open: a feature's state on its row -> the mark after its name
-    states:
-      activated:
-        en-us: (Just Turned On 🎉)
-        pt-br: (Recentemente Ativado 🎉)
-      configured:
-        en-us: ✅
-        pt-br: ✅
-      paused:
-        en-us: ⏸️
-        pt-br: ⏸️
     # open: time zone slugs of Commands.SERVER_TIMEZONES -> the zone's label
     timezones:
       brazil:
@@ -224,40 +273,36 @@ ui:
   errors:
     refused_prefix:
       title:
-        en-us: Prefix Not Saved
-        pt-br: Prefixo Não Salvo
+        en-us: Prefix not saved
+        pt-br: Prefixo não salvo
       message:
         en-us: I'm sorry, but I couldn't save that prefix. Please pick it again in the menu!
         pt-br: Desculpe, mas não consegui salvar esse prefixo. Escolha de novo no menu, por favor!
     refused_language:
       title:
-        en-us: Language Not Saved
-        pt-br: Idioma Não Salvo
+        en-us: Language not saved
+        pt-br: Idioma não salvo
       message:
         en-us: I'm sorry, but I couldn't save that language. Please pick it again in the menu!
         pt-br: Desculpe, mas não consegui salvar esse idioma. Escolha de novo no menu, por favor!
     refused_timezone:
       title:
-        en-us: Time Zone Not Saved
-        pt-br: Fuso Horário Não Salvo
+        en-us: Time zone not saved
+        pt-br: Fuso horário não salvo
       message:
         en-us: I'm sorry, but I couldn't save that time zone. Please pick it again in the menu!
         pt-br: Desculpe, mas não consegui salvar esse fuso horário. Escolha de novo no menu, por favor!
 
   # open: button names -> a ButtonCopy
   buttons:
-    previous:
-      label:
-        en-us: Previous
-        pt-br: Anterior
-    next:
-      label:
-        en-us: Next
-        pt-br: Próxima
     start:
       label:
         en-us: Set up
         pt-br: Configurar
+    open:
+      label:
+        en-us: Open
+        pt-br: Abrir
     manage:
       label:
         en-us: Manage

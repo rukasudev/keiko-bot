@@ -16,6 +16,7 @@ from app.core.utils import (
     format_datetime_output,
     get_message_links,
     inside_quote,
+    kept_messages,
     list_roles_id,
     postable_file,
     quoted_lines,
@@ -313,6 +314,22 @@ class TestSplitMessages:
     @pytest.mark.parametrize("stored", [None, "", [], [" "]])
     def test_nothing_saved_reads_as_no_message(self, stored):
         assert split_messages(stored) == []
+
+
+class TestKeptMessages:
+    """Step 52 round 3: a sender posts Keiko's default while the saved mode keeps
+    it, the admin's own messages otherwise; a notice saved before the mode existed
+    keeps posting what it saved."""
+
+    def test_the_default_mode_posts_keiko_s_message_whatever_was_saved(self):
+        assert kept_messages(["Bora!"], "default", "Ao vivo!") == ["Ao vivo!"]
+
+    @pytest.mark.parametrize("mode", ["custom", None])
+    def test_the_saved_messages_are_posted_otherwise(self, mode):
+        assert kept_messages("Bora!;Vem!", mode, "Ao vivo!") == ["Bora!", "Vem!"]
+
+    def test_nothing_saved_posts_keiko_s_message(self):
+        assert kept_messages(None, "custom", "Ao vivo!") == ["Ao vivo!"]
 
 
 class TestFormatDatetimeOutput:

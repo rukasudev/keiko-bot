@@ -31,17 +31,30 @@ from app.core.utils import (
     destination,
     fill_placeholders,
     format_datetime_output,
-    split_messages,
+    kept_messages,
+    ml,
     values_of,
 )
 from app.data import data
-from app.forms import item_values, items_of
+from app.forms import item_values, items_of, without_scheme
+from app.ui.embed import PlatformLink
 from app.ui.message_preview import MessagePreviewView
 
 Status = Literal["online", "offline"]
 Followers = Sequence[Mapping[str, Any]]
 Notice = tuple[Mapping[str, Any], Mapping[str, Any]]
-PreviewEmbed = Callable[[str, str], Awaitable[discord.Embed | None]]
+
+
+@dataclass(frozen=True)
+class LivePreview:
+    """The embed a live's Preview draws for an account, and the name its messages
+    call the account, the account itself when left empty."""
+
+    embed: discord.Embed | None
+    shown: str = ""
+
+
+PreviewEmbed = Callable[[str, str], Awaitable[LivePreview]]
 
 
 class LiveNoticeOverride(Override):
@@ -77,9 +90,9 @@ class LiveNoticeCopy(CopyBlock):
 class LiveNotices:
     """Where one streaming command keeps its live notices: its key, the item key that
     names the followed account (and the variable its messages name it with), the
-    platform its last live is kept under, the flow its logs carry, how long a live
-    stays claimed, where an account's lives are watched (`{name}` the account) and
-    the variable its messages name that link with."""
+    platform its last live is kept under and its notices are drawn for, the flow its
+    logs carry, how long a live stays claimed, where an account's lives are watched
+    (`{name}` the account) and the variable its messages name that link with."""
 
     key: str
     item_key: str
@@ -93,6 +106,12 @@ class LiveNotices:
         """Where the lives of the account `name` are watched."""
         return self.live_link.format(name=name)
 
+    def watch(self, link: str, locale: str) -> PlatformLink:
+        """The link button of a notice, opening `link`, with the command's
+        `ui.buttons.watch` label in `locale`."""
+        label = ml(f"{self.key}.ui.buttons.watch.label", locale)
+        return PlatformLink(self.platform, link, label)
+
 
 @dataclass(frozen=True)
 class Live:
@@ -104,11 +123,18 @@ class Live:
     embed: Callable[[str], discord.Embed]
     link: str
     subject: str = ""
+    shown: str = ""
 
     @property
     def saved_as(self) -> str:
         """The subject the notice of this live is saved under in `guild.messages`."""
         return self.subject or self.name
+
+    @property
+    def called(self) -> str:
+        """What the notice's messages call the account: its name as the platform
+        shows it when the command read one, the account otherwise."""
+        return self.shown or self.name
 
 
 def claim_the_live(claim: str, seconds: int, name: str) -> bool:
@@ -214,17 +240,20 @@ async def announce_live(
     notification: Mapping[str, Any],
 ) -> None:
     """Post a live in the channel one server chose for it, in that server's language,
-    pinging only who the notice mentions, and keep the message to edit later."""
+    with its link button, pinging only who the notice mentions, and keep the message
+    to edit later."""
     notice = item_values(notification)
     mention = mention_of(notice.get("mention"), notice.get("mention_roles"))
     guild, channel = destination(guild_data.get("guild_id"), notice.get("channel"))
-    embed = live.embed(await server_language(guild.id))
+    locale = await server_language(guild.id)
+    written = one_message(notices, notice, live.called, live.link, locale)
 
     try:
-        message = await channel.send(
-            content=mention.before(one_message(notices, notice, live.name, live.link)),
-            embed=embed,
-            allowed_mentions=mention.allowed,
+        message = await notices.watch(live.link, locale).post(
+            channel,
+            mention.before(written),
+            live.embed(locale),
+            mention.allowed,
         )
     except discord.Forbidden as error:
         analytics.record_permission_failure(guild.id, notices.key, error)
@@ -304,7 +333,7 @@ async def update_notification_status(
             (
                 guild_data.get("guild_id"),
                 show_status(
-                    notices, guild_data, item, subject or name, status, duration
+                    notices, guild_data, item, (name, subject or name), status, duration
                 ),
             )
             for guild_data, item in notices_of(notices, followers, name)
@@ -318,11 +347,15 @@ async def show_status(
     notices: LiveNotices,
     guild_data: Mapping[str, Any],
     notification: Mapping[str, Any],
-    subject: str,
+    live: tuple[str, str],
     status: Status,
     duration: str | None,
 ) -> bool:
-    """Write the status on the notice one server got; False when that notice is gone."""
+    """Write the status on the notice one server got, under the live's account and
+    the subject its notice is saved under, its watch button gone while the live is
+    over and back, to the account's lives, once it is on again; False when that
+    notice is gone."""
+    name, subject = live
     guild, channel = destination(
         guild_data.get("guild_id"), item_values(notification).get("channel")
     )
@@ -331,9 +364,9 @@ async def show_status(
         return False
 
     locale = await server_language(guild.id)
-    footer = stream_status(status, locale, duration)
-    message.embeds[0].set_footer(text=f"• {footer}")
-    await message.edit(embed=message.embeds[0])
+    embed = with_status(message.embeds[0], status, locale, duration)
+    watch = notices.watch(notices.link(name), locale)
+    await message.edit(embed=embed, view=None if status == "offline" else watch.view())
     return True
 
 
@@ -356,10 +389,18 @@ def stream_status(status: Status, locale: str, duration: str | None = None) -> s
     )["footer"]
 
 
+def with_status(
+    embed: discord.Embed, status: Status, locale: str, duration: str | None = None
+) -> discord.Embed:
+    """`embed` with the live's status as its footer, alone, with no "• " before it."""
+    embed.set_footer(text=stream_status(status, locale, duration))
+    return embed
+
+
 def notice_message(notices: LiveNotices, message: str, name: str, link: str) -> str:
     """One message of a notice with the account and the live link filled in, the link
     added unless the message already writes it."""
-    written = re.sub(r"^https?://(www\.)?", "", link)
+    written = without_scheme(link)
     linked = bool(name) and re.search(
         rf"{re.escape(written)}(?![\w-])", message, flags=re.IGNORECASE
     )
@@ -370,12 +411,29 @@ def notice_message(notices: LiveNotices, message: str, name: str, link: str) -> 
     )
 
 
+def notice_messages(
+    notices: LiveNotices, notice: Mapping[str, Any], locale: str
+) -> list[str]:
+    """The messages a notice picks from: the admin's own, or Keiko's default in
+    `locale` while the notice keeps it."""
+    default = ml(f"{notices.key}.ui.announcement.message", locale)
+    return kept_messages(
+        notice.get("notification_messages"),
+        notice.get("notification_messages_mode"),
+        default,
+    )
+
+
 def one_message(
-    notices: LiveNotices, notice: Mapping[str, Any], name: str, link: str
+    notices: LiveNotices,
+    notice: Mapping[str, Any],
+    name: str,
+    link: str,
+    locale: str,
 ) -> str:
     """One of the notice's messages, picked at random, filled for this live."""
-    messages = split_messages(notice.get("notification_messages"))
-    return notice_message(notices, random.choice(messages or [""]), name, link)
+    messages = notice_messages(notices, notice, locale)
+    return notice_message(notices, random.choice(messages), name, link)
 
 
 async def send_preview(
@@ -385,17 +443,23 @@ async def send_preview(
     embed: PreviewEmbed,
 ) -> None:
     """The live notice as it will arrive, one written message per click, its mention
-    written but pinging nobody, under the embed `embed` draws for the account."""
+    written but pinging nobody, over the embed `embed` draws for the account and its
+    link button."""
     values = values_of([dict(response) for response in responses])
     name = str(values.get(notices.item_key) or "")
     link = notices.link(name)
+    locale = str(interaction.locale)
     mention = mention_of(values.get("mention"), values.get("mention_roles"))
+    drawn = await embed(name, locale)
     texts = [
-        mention.before(notice_message(notices, message, name, link)) or ""
-        for message in split_messages(values.get("notification_messages"))
+        mention.before(notice_message(notices, message, drawn.shown or name, link))
+        or ""
+        for message in notice_messages(notices, values, locale)
     ]
-    drawn = await embed(name, str(interaction.locale))
-    await MessagePreviewView(texts, interaction.locale, drawn).send(interaction)
+    watch = notices.watch(link, locale)
+    await MessagePreviewView(texts, interaction.locale, drawn.embed, watch).send(
+        interaction
+    )
 
 
 def _named(notices: LiveNotices, name: str) -> dict[str, Any]:

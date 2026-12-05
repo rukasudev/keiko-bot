@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel
 from app.core.commands import Command, Open, commands
 from app.core.facts import FactSpec
 from app.core.feature_health import Stats
-from app.core.i18n import CopyBlock, CopyText
+from app.core.i18n import CopyBlock, CopyText, StateText
 from app.core.lives import LiveNoticeCopy
 from app.core.utils import SetupRow
 from app.forms.features.feature import Panel
@@ -23,6 +23,10 @@ from app.ui.records import Records
 Texts = Open[CopyText | Open[CopyText]]
 """Texts no primitive draws, each read by its owner's own code: a plain chat line, a
 badge, or a table keyed by a closed vocabulary in code (one level, no deeper)."""
+
+CommandTexts = Open[CopyText | StateText | Open[CopyText]]
+"""A command's texts no primitive draws: the shared `Texts`, or a text that changes
+with the state its command's facts choose (`StateText`, read by `state_text`)."""
 
 
 class CommandPlaces(CopyBlock):
@@ -63,7 +67,7 @@ class CommandUi(CopyBlock):
         description="The Components V2 cards the command draws, keyed by the screen.",
         json_schema_extra={"role": "structure"},
     )
-    texts: Texts = Field(
+    texts: CommandTexts = Field(
         default_factory=dict,
         description="Texts no primitive draws, read by the command's own code.",
         json_schema_extra={"role": "structure"},

@@ -23,8 +23,8 @@ live_notice:
 responses:
   admin_only:
     title:
-      en-us: ⚠️ Admin Only
-      pt-br: ⚠️ Apenas Admins
+      en-us: ⚠️ Admin only
+      pt-br: ⚠️ Apenas admins
     description:
       en-us: "Sorry, commands like `${context.groups.moderations}` and `${context.groups.notifications}` need the **Manage Server** permission! 🔧\n\nAsk someone on the server's team who has it to set them up. They can also use `${context.commands.setup}` to manage everything in one place ✨"
       pt-br: "Desculpe, comandos como `${context.groups.moderations}` e `${context.groups.notifications}` precisam da permissão **Gerenciar servidor**! 🔧\n\nPeça para alguém da equipe do servidor que tenha essa permissão configurar. Essa pessoa também pode usar `${context.commands.setup}` para gerenciar tudo em um só lugar ✨"
@@ -47,25 +47,32 @@ responses:
     footer: null
   enabled:
     title:
-      en-us: 🎉 Command enabled successfully!
+      en-us: 🎉 Feature enabled successfully!
       pt-br: 🎉 Funcionalidade ativada com sucesso!
     description:
-      en-us: "I turned on the **$command_name** command on $date, as $user asked! 🚀\n\nTo make changes or disable it, just use `/$command_name` or `${context.commands.setup}` 🔄"
-      pt-br: "Ativei o comando **$command_name** em $date, a pedido de $user! 🚀\n\nPara fazer alterações ou desativar o comando, use o comando `/$command_name` ou `${context.commands.setup}` 🔄"
+      en-us: "I turned on the **$feature** feature on $date, as $user asked! 🚀\n\nTo make changes or disable it, just use `/$command_name` or `${context.commands.setup}` 🔄"
+      pt-br: "Ativei a funcionalidade **$feature** em $date, a pedido de $user! 🚀\n\nPara fazer alterações ou desativar, use `/$command_name` ou `${context.commands.setup}` 🔄"
+    overrides:
+      - when:
+          key: global.facts.jobs_done
+          present: true
+        description:
+          en-us: "I turned on the **$feature** feature on $date, as $user asked! $jobs_done 🚀\n\nTo make changes or disable it, just use `/$command_name` or `${context.commands.setup}` 🔄"
+          pt-br: "Ativei a funcionalidade **$feature** em $date, a pedido de $user! $jobs_done 🚀\n\nPara fazer alterações ou desativar, use `/$command_name` ou `${context.commands.setup}` 🔄"
   paused:
     title:
       en-us: ⏸️ Command paused successfully!
       pt-br: ⏸️ Comando pausado com sucesso!
     description:
-      en-us: Command **$command_name** paused on $date by $user
-      pt-br: Comando **$command_name** pausado em $date por $user
+      en-us: Command **$feature** paused on $date by $user
+      pt-br: Comando **$feature** pausado em $date por $user
   unpaused:
     title:
       en-us: ▶️ Command unpaused successfully!
       pt-br: ▶️ Comando despausado com sucesso!
     description:
-      en-us: Command **$command_name** unpaused on $date by $user
-      pt-br: Comando **$command_name** despausado em $date por $user
+      en-us: Command **$feature** unpaused on $date by $user
+      pt-br: Comando **$feature** despausado em $date por $user
   mention_removed:
     title:
       en-us: 📣 I removed the mention from the text!
@@ -87,19 +94,19 @@ responses:
           key: global.facts.above_keiko
           is: true
         description:
-          en-us: "$warning\n\nTo let me give a role that is above mine, drag my role above it in **Server Settings > Roles** and pick the role again! 🐶"
-          pt-br: "$warning\n\nPara eu conseguir dar um cargo que está acima do meu, arraste o meu cargo para cima dele em **Configurações do Servidor > Cargos** e escolha o cargo de novo! 🐶"
+          en-us: "$warning\n\nTo let me give a role that is above mine, drag the **Keiko** role above it in **Server Settings > Roles** and pick the role again! 🐶"
+          pt-br: "$warning\n\nPara eu conseguir dar um cargo que está acima do meu, arraste o cargo **Keiko** para cima dele em **Configurações do Servidor > Cargos** e escolha o cargo de novo! 🐶"
     # open: why Keiko refused a role -> its line
     lines:
       above:
-        en-us: "- The <@&$role> role is above mine, so I can't assign it"
-        pt-br: "- O cargo <@&$role> está acima do meu, então não consigo atribuí-lo"
+        en-us: "The <@&$role> role is above mine, so I can't assign it"
+        pt-br: "O cargo <@&$role> está acima do meu, então não consigo atribuí-lo"
       managed:
-        en-us: "- The <@&$role> role is managed by a bot or an integration, so I can't assign it"
-        pt-br: "- O cargo <@&$role> é controlado por um bot ou integração, então não consigo atribuí-lo"
+        en-us: "The <@&$role> role is managed by a bot or an integration, so I can't assign it"
+        pt-br: "O cargo <@&$role> é controlado por um bot ou integração, então não consigo atribuí-lo"
       everyone:
-        en-us: "- Everyone already has the `@everyone` role, so I don't need to assign it"
-        pt-br: "- Todo mundo já tem o cargo `@everyone`, então não preciso atribuí-lo"
+        en-us: "Everyone already has the `@everyone` role, so I don't need to assign it"
+        pt-br: "Todo mundo já tem o cargo `@everyone`, então não preciso atribuí-lo"
   powerful_roles:
     title:
       en-us: ⚠️ Heads up!
@@ -118,26 +125,26 @@ responses:
     tone: warning
   delete:
     title:
-      en-us: 🗑️ Delete this command's settings?
-      pt-br: 🗑️ Apagar as configurações desse comando?
+      en-us: 🚨 Delete this command's settings?
+      pt-br: 🚨 Apagar as configurações desse comando?
     description:
-      en-us: "When you click **Disable and delete** below, the **$command_name** command is turned off and **everything set up right now is deleted**. To turn the command on again, you'll need to set it up from scratch!! 🚨\n\nJust need a break? Use ⏸️ Pause and the command stops for a while, and I'll keep everything just the way it is!"
-      pt-br: "Ao clicar em **Desativar e apagar** abaixo, o comando **$command_name** é desativado e **tudo que está configurado agora é apagado**. Para ativar o comando de novo, você vai precisar configurar ele do zero!! 🚨\n\nSó quer dar um tempo? Use o ⏸️ Pausar e o comando para momentaneamente e eu guardo tudo do jeitinho que está!"
+      en-us: "The **$feature** command will be turned off and **everything set up right now will be deleted**.\n\nIf you just need a break, you can **pause** the command for a while and I'll keep everything just the way it is! 🐶"
+      pt-br: "O comando **$feature** será desativado e **tudo que está configurado agora será apagado**.\n\nSe quiser só dar um tempo, você pode **pausar** o comando momentaneamente e eu guardo tudo do jeitinho que está! 🐶"
     footer: null
     overrides:
       - when:
           key: global.facts.feature_state
           is: paused
         description:
-          en-us: When you click **Disable and delete** below, the **$command_name** command is turned off and **everything set up right now is deleted**. To turn the command on again, you'll need to set it up from scratch!! 🚨
-          pt-br: Ao clicar em **Desativar e apagar** abaixo, o comando **$command_name** é desativado e **tudo que está configurado agora é apagado**. Para ativar o comando de novo, você vai precisar configurar ele do zero!! 🚨
+          en-us: "The **$feature** command will be turned off and **everything set up right now will be deleted**."
+          pt-br: "O comando **$feature** será desativado e **tudo que está configurado agora será apagado**."
   disabled:
     title:
-      en-us: 🚫 Command disabled successfully!
-      pt-br: 🚫 Comando desativado com sucesso!
+      en-us: 🚫 Feature disabled successfully!
+      pt-br: 🚫 Funcionalidade desativada com sucesso!
     description:
-      en-us: "Command **$command_name** disabled and deleted on $date by $user\n\nIf you need to turn it on again, just run `/$command_name` or `${context.commands.setup}`!"
-      pt-br: "Comando **$command_name** desativado e apagado em $date por $user\n\nSe precisar ativar de novo, é só rodar `/$command_name` ou `${context.commands.setup}`!"
+      en-us: "Feature **$feature** disabled and deleted on $date by $user\n\nIf you need to turn it on again, just run `/$command_name` or `${context.commands.setup}`!"
+      pt-br: "Funcionalidade **$feature** desativada e apagada em $date por $user\n\nSe precisar ativar de novo, é só rodar `/$command_name` ou `${context.commands.setup}`!"
   edit_member:
     title:
       en-us: 👤 Select a member to edit
@@ -186,14 +193,6 @@ responses:
         description:
           en-us: $warning
           pt-br: $warning
-  discard:
-    title:
-      en-us: 🚨 Discard Settings?
-      pt-br: 🚨 Descartar Configurações?
-    description:
-      en-us: If you cancel now, I'll close this message and everything we configured so far will be lost. To configure it again, you'll need to start over. Are you sure you want to discard everything?
-      pt-br: Se você cancelar agora, vou encerrar esta mensagem e tudo o que configuramos até aqui será perdido. Para configurar de novo, você precisará começar do zero. Tem certeza de que quer descartar tudo?
-    footer: null
 
 # open: what each list shows -> a list
 records:
@@ -202,8 +201,8 @@ records:
   history:
     title: ${ref.changes_history}
     description:
-      en-us: "See the history of changes made to the feature **$command_name**:"
-      pt-br: "Veja o histórico de alterações feitas na funcionalidade **$command_name**:"
+      en-us: "See the history of changes made to the **$feature** feature:"
+      pt-br: "Veja o histórico de alterações feitas na funcionalidade **$feature**:"
     # open: the change each line tells -> a line template
     lines:
       enabled:

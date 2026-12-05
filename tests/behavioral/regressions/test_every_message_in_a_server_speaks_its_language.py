@@ -30,7 +30,7 @@ import pytest
 from app.decorators import keiko_admin_only
 from app.core.servers import interaction_language
 from app.core.utils import ml
-from app.forms.form.form_yaml import registry
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server
 from tests.mocks.discord import (
     MockInteraction,
@@ -70,9 +70,12 @@ async def test_a_form_speaks_the_servers_language(scenario_factory, deps, server
 
     await scenario.start("default_roles")
 
-    intro = registry.get("default_roles").steps[0].title
-    assert intro.get(server) in scenario.transcript
-    assert intro.get(OTHER[server]) not in scenario.transcript
+    def framed(locale):
+        named = ml("default_roles.command.setup.label", locale)
+        return copy_text("texts.setup_frame.title", locale, feature=named)
+
+    assert framed(server) in scenario.transcript
+    assert framed(OTHER[server]) not in scenario.transcript
     assert scenario.session.origin.locale == server
 
 

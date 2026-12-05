@@ -4,7 +4,9 @@ from dataclasses import replace
 
 import pytest
 
+from app.constants import Emojis
 from app.core.commands import GLOBAL
+from app.core.emoji import without_leading_emoji
 from app.core.facts import facts
 from app.core.utils import fill, ml
 from app.forms.form import events as ev
@@ -28,7 +30,6 @@ from app.forms.form.form_state import (
     new_session,
 )
 from app.forms.form.manager import (
-    FromSetup,
     Lifecycle,
     LifecycleConfirmed,
     PageTurned,
@@ -37,14 +38,15 @@ from app.forms.form.manager import (
     SearchRequested,
 )
 from app.forms.form.responses.responses import to_document
-from app.forms.form.responses.styles import empty_value, format_value
+from app.forms.form.responses.styles import empty_value, format_value, quoted
 from app.forms.form.responses.summary import (
     PanelRow,
     panel_groups,
     panel_rows,
     row_value,
-    without_leading_emoji,
+    unwrap,
 )
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.forms.replay import (
     NOW,
     ORIGIN,
@@ -164,7 +166,9 @@ def test_an_empty_list_of_a_declared_group_offers_add_instead_of_edit():
         "Free a website",
         ml("buttons.add.label", locale="pt-br"),
     ]
-    assert parts[1].emoji == "➕" and not parts[1].actions, "nothing to remove yet"
+    assert parts[1].emoji == Emojis.ADD_EMOJI and not parts[1].actions, (
+        "the add emoji, and nothing to remove yet"
+    )
 
 
 def _block_links_list():
@@ -255,14 +259,15 @@ def test_the_code_style_keeps_one_value_inline_and_a_list_in_a_block():
     assert "```" not in format_value(["a", "b"], "bullet", "pt-br")
 
 
-def test_message_texts_read_in_a_code_block_and_names_as_bullets():
-    """R2 (beta.2 round 2): a list of message texts reads inside a code block
-    of `• ` lines again, one or several, while a list of names keeps its
-    Markdown bullets."""
+def test_message_texts_read_in_a_code_block_and_one_message_quoted():
+    """R2 (beta.2 round 2): several message texts read inside a code block of `• `
+    lines, while a list of names keeps its Markdown bullets. Step 52 round 6 (v40):
+    one message reads quoted, every line of it, as a message to the member does."""
     expected = "\n```• Oi {user}\n• Olá```"
     assert format_value(["Oi {user}", "Olá"], "code-block", "pt-br") == expected
     assert format_value("Oi {user}; Olá", "code-block", "pt-br") == expected
-    assert format_value(["Oi"], "code-block", "pt-br") == "\n```• Oi```"
+    assert format_value(["Oi"], "code-block", "pt-br") == "\n> Oi"
+    assert format_value(["Oi\n{link}"], "code-block", "pt-br") == "\n> Oi\n> {link}"
     assert format_value(["a.com", "b.com"], "bullet", "pt-br") == "\n- a.com\n- b.com"
 
 
@@ -275,10 +280,11 @@ def _panel_text(panel) -> str:
     return "\n".join(lines)
 
 
-def test_a_saved_list_of_messages_reads_in_a_code_block_on_the_panel():
+def test_a_saved_list_of_messages_reads_in_the_style_the_form_declares():
     """R2: a document saved before the messages had their own style keeps the
     old `bullet` style; the panel reads the style the form declares, so the
-    messages of every item come in a code block and the names stay bullets."""
+    messages of every item read as messages, one of them quoted (step 52 round 6),
+    never as a bullet of names."""
     from tests.behavioral.flows.twitch import ENABLED, MESSAGE
 
     _definition, panel = start(
@@ -286,7 +292,7 @@ def test_a_saved_list_of_messages_reads_in_a_code_block_on_the_panel():
     )
     drawn = _panel_text(screen(panel).components[0])
 
-    assert f"```• {MESSAGE}```" in drawn, drawn
+    assert quoted(MESSAGE) in drawn, drawn
     assert f"- {MESSAGE}" not in drawn, drawn
 
 
@@ -320,22 +326,6 @@ BLOCK_LINKS_DOC = {
 }
 
 
-def test_the_panel_a_saved_setup_opens_is_the_panel_and_reports_no_opening():
-    """The setup already told its story: the panel it hands over to adds no event."""
-    context = Context(document=BLOCK_LINKS_DOC)
-    definition, opened = start("block_links", Manage(), context=context)
-    fresh = new_session(
-        (definition.key, definition.version), Manage(), ORIGIN, ttl_seconds=60, now=NOW
-    )
-
-    handed = decided(definition, fresh, evt(FromSetup), context)
-
-    assert screen(handed) == screen(opened)
-    assert [name for name, _ in opened.analytics] == ["feature.manager_opened"]
-    assert handed.analytics == ()
-    assert handed.session.changes_saved == 1, "it never ends as an abandoned setup"
-
-
 def test_the_manager_renders_the_panel_with_grouped_settings():
     definition, decision = start(
         "block_links", Manage(), context=Context(document=BLOCK_LINKS_DOC)
@@ -354,7 +344,7 @@ def test_the_manager_renders_the_panel_with_grouped_settings():
     )
     block_all = next(o.label for o in mode.options if o.value == "block_all")
     line = f"**{mode.label.get('pt-br')}:** {without_leading_emoji(block_all.pt_br)}"
-    assert line in panel.groups[0].lines[1]
+    assert line in panel.groups[0].lines[1], "its value beside its label (round 3)"
     buttons = screen(decision).buttons
     assert [b.action for b in buttons] == [
         "lifecycle:pause",
@@ -366,14 +356,17 @@ def test_the_manager_renders_the_panel_with_grouped_settings():
     assert [b.style for b in buttons] == ["secondary"] * 5
     assert (buttons[1].label, buttons[1].emoji) == (
         ml("buttons.disable.label", "pt-br"),
-        "🚫",
+        "⏹️",
     )
 
 
 def test_the_block_links_lists_are_named_after_the_mode_in_force():
     """bl-4 (beta.2): blocking all, the custom links are the allowed ones under
-    "Exceções"; blocking some, they are the blocked ones under "Links
-    bloqueados", and the edit and remove pickers name them the same way."""
+    "Exceções"; blocking some, they are the blocked ones, "Links bloqueados", and
+    the edit and remove pickers name them the same way. Since step 52 round 3 the
+    review and the panel group what the card groups: blocking some, the blocked
+    links are a block of their own, and Exceções holds the channels and the roles,
+    as the card's Exceções does."""
     from app.forms.form.manager import group_screen
     from app.forms.form.responses.summary import edit_options, remove_options
 
@@ -382,14 +375,18 @@ def test_the_block_links_lists_are_named_after_the_mode_in_force():
         "block_links", Manage(), context=Context(document=blocking_some)
     )
     panel = screen(decision).components[0]
-    blocked = _exceptions().overrides[0].title.get("pt-br")
     blocked_links = _list("block_links").overrides[0].title.get("pt-br")
-    group = next(g for g in panel.groups if blocked in g.heading)
+    group = next(
+        g
+        for g in panel.groups
+        if any(f"**{blocked_links}" in line for part in g.parts for line in part.lines)
+    )
     body = "\n".join(line for part in group.parts for line in part.lines)
 
     opened = group_screen(definition, blocking_some, "pt-br", "exceptions")
-    assert opened.components[0].title == f"{_exceptions().emoji} {blocked}"
-    assert f"**{blocked_links}:**" in body, body
+    exceptions = _exceptions().title.get("pt-br")
+    assert opened.components[0].title == f"{_exceptions().emoji} {exceptions}"
+    assert exceptions not in group.heading, group.heading
     assert _row_titles("block_links", BLOCK_LINKS_DOC)["allowed_links"] not in body
     edited = edit_options(definition, blocking_some, "pt-br")
     listed = [option.label for option in edited if "$" in option.value]
@@ -401,16 +398,14 @@ def test_the_block_links_lists_are_named_after_the_mode_in_force():
     ], "Remove lists the links themselves (P4)"
 
 
-def test_a_collapsed_group_screen_is_the_panel_screen_on_the_setup_too():
-    """The owner's mark (PR10 round 4, s19): the setup drew the time roles' screen
-    its own way, one Remove under the items. A collapsed group's screen is drawn one
-    way: for the same items the setup shows the panel's blocks, the count beside Add
-    and each item with its Edit and Remove, and the panel's Back; only Remove's colour
-    differs, grey on the setup as every setup's is, red on the panel (round 5)."""
-    rungs = tuple(
-        {"time": Answer(f"P{days}D"), "role": Answer(str(200 + index))}
-        for index, days in enumerate((1, 3, 7))
-    )
+def rungs_max(definition):
+    """The most time roles the auto roles' ladder holds."""
+    return definition.step("role_ladder").items.max
+
+
+def _ladder_screens(rungs=()):
+    """The time roles' screen of auto roles holding `rungs`, on the setup and on the
+    panel, both over the same answers, the stacking choice on Não."""
     definition, started = start("default_roles", answers={"role_ladder": Answer(rungs)})
     card = definition.step("default_roles_config")
     [group] = [
@@ -423,44 +418,102 @@ def test_a_collapsed_group_screen_is_the_panel_screen_on_the_setup_too():
     setup = screen(decided(definition, on_card.session, opened))
 
     document = to_document(definition.steps, on_card.session.answers, "pt-br")
+    if not rungs:
+        document["role_ladder"] = {"style": "composition", "values": []}
+    document["role_ladder_accumulate"] = {"style": "boolean", "values": False}
     saved = Context(document=document)
     _, panel = start("default_roles", Manage(), context=saved)
     edit = evt(ev.EditRequested, target="group:ladder")
     drawn = screen(decided(definition, panel.session, edit, saved))
+    return definition, setup, drawn
 
-    assert _greyed(drawn.components[0].groups) == setup.components[0].groups
+
+def _subtitle(count, definition):
+    """The time roles' subtitle on their screen, holding `count` of them."""
+    held = copy_text("vocabulary.texts.counter", "pt-br", count=count, max=5)
+    assert rungs_max(definition) == 5
+    return f"**{copy_text('vocabulary.texts.roles', 'pt-br')} ({held})**"
+
+
+def test_a_collapsed_group_screen_is_the_panel_screen_on_the_setup_too():
+    """The owner's mark (PR10 round 4, s19): the setup drew the time roles' screen
+    its own way, one Remove under the items. A collapsed group's screen is drawn one
+    way: for the same items the setup shows the panel's blocks and the panel's Back.
+    Since the round 5 marks (n01, v29) the stacking choice comes first, its label over
+    its own select on Não, then the list's subtitle with its count, "Cargos (3 de 5)",
+    beside Add, then each item with its Edit and red Remove; the screen's title
+    carries no count. Remove was grey on the setup and red on the panel (round 5);
+    step 52 paints it red on both."""
+    rungs = tuple(
+        {"time": Answer(f"P{days}D"), "role": Answer(str(200 + index))}
+        for index, days in enumerate((1, 3, 7))
+    )
+    definition, setup, drawn = _ladder_screens(rungs)
+    stacking = definition.step("default_roles_config").sections[-1]
+    assert setup.components[0].groups == drawn.components[0].groups
     assert setup.buttons == drawn.buttons
-    blocks = setup.components[0].groups
-    actions = [button.action for block in blocks for button in block.actions]
+
+    setting, head, *items = setup.components[0].groups
+    label = stacking.label.get("pt-br")
+    assert setting.lines == (f"**{label}**",)
+    assert setting.select is not None and setting.select.slot == stacking.keys.value
+    words = [ml(f"texts.boolean.{word}", "pt-br") for word in ("yes", "no")]
+    assert [option.label for option in setting.select.options] == words
+    assert [option.selected for option in setting.select.options] == [False, True]
+    assert head.lines == (_subtitle(3, definition),)
+    assert head.button is not None and head.button.action == "add:role_ladder"
+    for shown in (setup, drawn):
+        assert "(" not in shown.components[0].title, "the count reads on the list"
+    actions = [button.action for block in items for button in block.actions]
     assert actions == [
         action
         for index in range(3)
         for action in (f"edit:role_ladder${index}", f"remove_this:role_ladder${index}")
     ]
-    removes = [b for block in blocks for b in block.actions if "remove" in b.action]
-    panel_removes = [
-        b
-        for block in drawn.components[0].groups
-        for b in block.actions
-        if "remove" in b.action
-    ]
-    assert {b.style for b in removes} == {"secondary"}
-    assert {b.style for b in panel_removes} == {"danger"}
+    removes = [b for block in items for b in block.actions if "remove" in b.action]
+    assert {b.style for b in removes} == {"danger"}
 
 
-def _greyed(groups):
-    return tuple(
-        replace(
-            group,
-            actions=tuple(
-                replace(b, style="secondary")
-                if b.action.startswith("remove_this:")
-                else b
-                for b in group.actions
-            ),
+def test_an_empty_list_keeps_add_beside_its_subtitle_on_the_screen_titled_like_it():
+    """Broke as: the owner's mark (step 52 round 6, n01): with no time role yet, the
+    time roles' screen drew Adicionar beside "Em branco", while once one was added it
+    stood alone above the items. Shared behaviour: a list on the screen of a group
+    titled like it (`item_groups` and `group_list` in `summary.py`), on the setup and
+    on the panel. Consumer that exposed it: default_roles' time roles. Guaranteed:
+    empty or filled, Add sits beside the list's subtitle with its count, "Cargos (0
+    de 5)" while empty (the round 5 marks' layout), a divider above it, and an empty
+    list reads the empty value on its own line right under it, as an item would
+    read, the same on the setup and the panel."""
+    import discord
+
+    from app.forms.discord.views import layout_of
+
+    definition, setup, drawn = _ladder_screens()
+    for shown in (setup, drawn):
+        groups = shown.components[0].groups
+        at = next(
+            index
+            for index, group in enumerate(groups)
+            if group.button is not None and group.button.action == "add:role_ladder"
         )
-        for group in groups
-    )
+        head, empty = groups[at], groups[at + 1]
+        assert head.lines == (_subtitle(0, definition),)
+        assert head.button is not None and head.button.action == "add:role_ladder"
+        assert empty.lines == (empty_value("pt-br"),)
+        assert (empty.parts, empty.actions) == ((), ())
+        view = layout_of(shown, lambda action, arg=None: f"k:s:1:{action}:{arg}", None)
+        items = list(view.children[0].children)
+        [row] = [
+            index
+            for index, item in enumerate(items)
+            if isinstance(item, discord.ui.Section)
+            and getattr(item.accessory, "custom_id", "") == "k:s:1:add:role_ladder"
+        ]
+        assert isinstance(items[row - 1], discord.ui.Separator), "a divider above"
+        under = items[row + 1]
+        assert isinstance(under, discord.ui.TextDisplay), "no divider under Add"
+        assert under.content == empty_value("pt-br")
+    assert setup.components[0].groups == drawn.components[0].groups
 
 
 def test_a_section_edit_opens_a_child_over_that_step_seeded_from_the_document():
@@ -725,17 +778,25 @@ def test_every_visible_step_is_a_panel_group_with_its_own_edit():
     assert group.key == "welcome_config"
     assert [part.target for part in group.parts] == [
         "welcome_config/channel",
-        "welcome_config/design",
         "welcome_config/messages",
+        "welcome_config/design",
     ]
     assert "edit" not in [b.action for b in drawn.buttons]
 
 
 def test_every_panel_line_leads_with_its_icon_or_the_frisbee():
+    """A line leads with its icon, under a heading too: block links' general settings
+    and its exceptions alike (step 52 round 5, the owner's calibration); only a group
+    of plain lines, a summary of counts, draws none."""
     _drawn, panel = _panel("block_links", BLOCK_LINKS_DOC)
-    lines = [line for group in panel.groups for line in group.lines]
+    lines = [
+        line
+        for group in panel.groups
+        for text in (*group.lines, *(line for p in group.parts for line in p.lines))
+        for line in text.split("\n")
+    ]
     titles = _row_titles("block_links", BLOCK_LINKS_DOC)
-    mode = next(line for line in lines if f"**{titles['mode']}:**" in line)
+    mode = next(line for line in lines if f"**{titles['mode']}:** " in line)
     assert mode.startswith("🚦 ")
     chats = next(line for line in lines if f"**{titles['allowed_chats']}:**" in line)
     assert chats.startswith("#️⃣ ")
@@ -772,8 +833,10 @@ def test_feature_rows_group_by_the_step_that_owns_their_key():
     assert summary.heading == f"### {summary_title.get('pt-br')}"
     assert not any("Canal" in line for line in summary.lines), "Configurar holds them"
     footer = [button.action for button in footer_group.actions]
-    assert footer == ["search", "edit:group:settings"], (
-        "the settings open from Configurar, the list from Pesquisar"
+    assert footer == ["search"], "the list opens from Pesquisar"
+    assert summary.button is not None
+    assert summary.button.action == "edit:group:settings", (
+        "the settings open from Configurações, beside the summary's heading"
     )
     assert "edit" not in [b.action for b in drawn.buttons]
 
@@ -991,6 +1054,24 @@ def test_a_part_edit_opens_only_that_section_picker():
     assert started.session.awaiting == "section:0"
 
 
+def test_a_part_edit_picker_opens_on_the_saved_value():
+    """Broke as: the welcome panel's Editar beside the channel opened a channel
+    select on its placeholder, "Selecione um canal...", although #welcome was
+    saved, while the card draws its select on the saved channel. Shared behaviour:
+    the picker a part edit opens (`_channel_picker` of `configuration_card.py`, and
+    the member and value pickers beside it). Consumer that exposed it:
+    welcome_messages (step 52 round 3 critic, N11). Guaranteed: a select a part
+    edit opens shows the saved value as its current choice."""
+    from tests.forms.form.card_fixtures import WELCOME_LIKE_DOC
+
+    definition, parent, context = _part_manager()
+    _opened, started = open_part(definition, parent, context, "welcome_card/channel")
+
+    picker = screen(started).components[0]
+    saved = unwrap(WELCOME_LIKE_DOC["channel"])
+    assert isinstance(picker, Picker) and picker.selected == (str(saved),), picker
+
+
 def test_a_part_edit_modal_is_the_first_answer_to_the_click():
     definition, parent, context = _part_manager()
     _opened, started = open_part(definition, parent, context, "welcome_card/messages")
@@ -1036,23 +1117,6 @@ def test_back_from_a_part_edit_redraws_the_panel_without_committing():
     )
     assert not [e for e in back.effects if isinstance(e, Commit)]
     assert isinstance(screen(back).components[0], Panel)
-
-
-def test_discarding_an_edit_from_the_panel_removes_the_question_and_commits_nothing():
-    definition, parent, context = _part_manager()
-    opened, _started = open_part(definition, parent, context, "welcome_card/channel")
-
-    discarded = decided(
-        definition,
-        opened.session,
-        evt(ev.ChildFinished, child_mode="edit", answers={}, discarded=True),
-        context,
-    )
-
-    assert kinds(discarded) == ["Dismiss", "Render"]
-    assert isinstance(screen(discarded).components[0], Panel)
-    assert discarded.session.status is Status.ACTIVE
-    assert discarded.session.changes_saved == 0
 
 
 def test_a_part_edit_that_leaves_the_card_incomplete_shows_the_whole_card():
@@ -1215,7 +1279,9 @@ def test_an_item_saved_by_the_old_pause_reads_like_any_other():
     definition, panel, context = _twitch_panel_of(document)
 
     _head, _first, second = screen(panel).components[0].groups
-    assert second.heading == f"### {_list('notifications_twitch').title.pt_br} #2"
+    assert (
+        second.heading == f"### {_list('notifications_twitch').steps[0].title.pt_br} #2"
+    )
     assert [button.action for button in second.actions] == [
         "edit:notifications$1",
         "aside:preview:notifications$1",
@@ -1400,14 +1466,14 @@ TITLE_COUNTS = [
 
 
 def _count_line(form, locale, count):
-    """The list's title line: its emoji, its title and the counter its form writes."""
+    """The list's title line: its emoji, its title and, beside it, the counter its
+    form writes."""
     listed = _list(form)
     counter = fill(listed.counter.get(locale), count=count, max=listed.items.max)
     return f"{listed.emoji} **{listed.title.get(locale)}:** {counter}"
 
 
 def _started_in(locale, form, mode=Setup(), answers=None, context=None):
-    from dataclasses import replace
 
     definition = REGISTRY.get(form)
     origin = replace(ORIGIN, locale=locale)
@@ -1424,8 +1490,8 @@ def _started_in(locale, form, mode=Setup(), answers=None, context=None):
 
 @pytest.mark.parametrize("form,locale", TITLE_COUNTS)
 def test_the_list_title_counts_its_items_of_its_most_on_the_panel(form, locale):
-    """A2 (round 4): the title line itself carries the items saved of the most
-    the list holds, in the words the form declares, with no quote under it."""
+    """A2 (round 4): the title carries the items saved of the most the list holds,
+    in the words the form declares, beside it again since round 3 of step 52."""
     from tests.behavioral.flows import module_of
 
     paths = module_of(form)
@@ -1443,7 +1509,7 @@ def test_the_list_title_counts_its_items_of_its_most_on_the_panel(form, locale):
 
 @pytest.mark.parametrize("form,locale", TITLE_COUNTS)
 def test_the_setup_summary_counts_the_list_like_the_panel(form, locale):
-    """A2 (round 4): the setup's summary draws the same title line, no quote."""
+    """A2 (round 4): the setup's summary draws the same title and count."""
     from app.forms.form.form_state import Answer
 
     item_key = "streamer" if form == "notifications_twitch" else "youtuber"
@@ -1466,7 +1532,6 @@ def test_the_setup_summary_counts_the_list_like_the_panel(form, locale):
         for line in part.lines
     ]
     assert _count_line(form, locale, count=2) in lines
-    assert not any(shown.startswith(">") for shown in lines)
 
 
 EMPTY_LINKS_DOC = {
@@ -1492,11 +1557,12 @@ def test_a_list_with_no_items_is_never_opened_by_an_edit():
     shown = screen(opened)
     view = shown.components[0]
     parts = [part for group in view.groups for part in group.parts]
-    assert [part.button for part in parts] == ["add:custom_links"], (
+    listed = [part for part in parts if "custom_links" in part.button]
+    assert [part.button for part in listed] == ["add:custom_links"], (
         "there is no item to edit yet, only one to add"
     )
-    assert _list("block_links").title.get("pt-br") in parts[0].lines[0]
-    assert empty_value("pt-br") in parts[0].lines[0]
+    assert _list("block_links").title.get("pt-br") in listed[0].lines[0]
+    assert empty_value("pt-br") in listed[0].lines[0]
     actions = [button.action for group in view.groups for button in group.actions]
     assert "remove:custom_links" not in actions, "nothing to remove"
 
@@ -1561,12 +1627,11 @@ def _birthday_panel():
 
 
 def _page(decision):
-    return next(
-        part
-        for group in screen(decision).components[0].groups
-        for part in group.parts
-        if part.action == "add:reminders_birthday"
-    )
+    """The block of the page on show, its heading first and its arrows: a list the
+    panel searches draws its Add after Search, not beside the page's heading."""
+    panel = screen(decision).components[0]
+    listed = ("reminders_birthday",)
+    return [group for group in panel.groups if group.keys == listed][-1]
 
 
 def test_the_pages_of_the_panel_turn_with_the_arrows_and_stay_on_a_redraw():
@@ -1735,12 +1800,13 @@ def test_remove_shows_from_one_item_or_from_two_when_the_list_is_needed():
 
 
 @pytest.mark.parametrize("popular", [None, "", [], "youtube.com", ["youtube.com"]])
-def test_an_add_button_on_the_review_always_carries_the_plus(popular):
+def test_an_add_button_on_the_review_never_wears_the_edit_pencil(popular):
     """Broke as: the block links review drew the popular websites' "Adicionar"
     with ✏️ while the custom links beside it drew "➕ Adicionar": the emoji came
     from the value being a list, so nothing chosen yet (or one site) read as an
-    edit. An Add label carries ➕ whatever the setting holds."""
-    from dataclasses import replace
+    edit. An Add label is drawn the same whatever the setting holds: since round 5
+    of step 52 with the application emoji the owner uploads as `adicionar` (round 4
+    dropped the ➕, which could not be read on the grey button)."""
 
     from app.forms.form.responses.summary import panel_rows
     from tests.forms.replay import REGISTRY
@@ -1763,6 +1829,6 @@ def test_an_add_button_on_the_review_always_carries_the_plus(popular):
     ]
 
     assert len(parts) == 2, [part.lines for part in parts]
-    assert {part.emoji for part in parts} == {"➕"}, [
+    assert {part.emoji for part in parts} == {Emojis.ADD_EMOJI}, [
         (part.lines, part.emoji) for part in parts
     ]

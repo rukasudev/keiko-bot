@@ -224,7 +224,7 @@ async def test_a_youtube_notice_pings_exactly_the_mention_its_admin_chose(
 
     assert parsed(default, sent) == expected
     assert sent["content"] == (
-        f"{prefix}pewdiepie posted https://www.youtube.com/watch?v=video-1"
+        f"{prefix}PewDiePie posted https://www.youtube.com/watch?v=video-1"
     )
 
 
@@ -242,7 +242,7 @@ async def test_a_mention_typed_in_a_youtube_message_pings_nobody_and_reads_as_te
     assert broadcast(default, sent) == BROADCASTS[mention]
     assert pings_nobody_typed(default, sent)
     assert sent["content"] == (
-        f"{prefix}{AS_SENT} pewdiepie posted https://www.youtube.com/watch?v=video-1"
+        f"{prefix}{AS_SENT} PewDiePie posted https://www.youtube.com/watch?v=video-1"
     )
 
 

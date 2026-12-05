@@ -27,8 +27,8 @@ command:
       en-us: StreamElements Commands
       pt-br: Comandos do StreamElements
     description:
-      en-us: Answers StreamElements commands in chat
-      pt-br: Responde aos comandos do StreamElements no chat
+      en-us: I answer StreamElements commands here in the chat
+      pt-br: Respondo aos comandos do StreamElements aqui no chat
 
   stats:
     title:
@@ -45,11 +45,11 @@ command:
   panel:
     info:
       title:
-        en-us: 💡 Commands loaded
-        pt-br: 💡 Comandos carregados
+        en-us: Commands loaded
+        pt-br: Comandos carregados
       description:
-        en-us: I answer **$count** commands from `$streamer`.
-        pt-br: Respondo a **$count** comandos de `$streamer`.
+        en-us: I answer **$count** commands.
+        pt-br: Respondo a **$count** comandos.
       overrides:
         - when:
             key: stream_elements_commands.facts.api_reachable
@@ -80,10 +80,17 @@ ui:
 
   # open: error names -> an error block
   errors:
+    no_commands:
+      title:
+        en-us: Streamer without commands
+        pt-br: Streamer sem comandos
+      message:
+        en-us: I'm sorry, but I found no active command in `$typed`'s StreamElements. Create the commands there or pick another streamer, then try again!
+        pt-br: Sinto muito, mas não encontrei nenhum comando ativo no StreamElements de `$typed`. Crie os comandos por lá ou escolha outro streamer, e tente de novo!
     unavailable:
       title:
-        en-us: StreamElements Unavailable
-        pt-br: StreamElements Indisponível
+        en-us: StreamElements unavailable
+        pt-br: StreamElements indisponível
       message:
         en-us: I'm sorry, but I couldn't reach StreamElements right now to fetch the commands. Please try again later.
         pt-br: Desculpe, mas não consegui falar com o StreamElements agora para buscar os comandos. Por favor, tente de novo mais tarde.

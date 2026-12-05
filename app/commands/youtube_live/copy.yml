@@ -15,8 +15,8 @@ command:
       en-us: YouTube Lives
       pt-br: YouTube Lives
     description:
-      en-us: Notifies you when your channels go live on YouTube
-      pt-br: Avisa quando seus canais entram ao vivo no YouTube
+      en-us: I let the server know when your channels go live on YouTube
+      pt-br: Aviso no servidor quando seus canais entram ao vivo no YouTube
 
   stats:
     title:
@@ -35,27 +35,38 @@ ui:
   errors:
     youtuber_already_registered:
       title:
-        en-us: Channel Already Registered
-        pt-br: Canal Já Registrado
+        en-us: Youtuber already set up
+        pt-br: Youtuber já configurado
       message:
-        en-us: I'm sorry, but this channel's live notifications are already set up on this server. Pick another channel and try again!
-        pt-br: Sinto muito, mas a notificação das lives desse canal já está configurada neste servidor. Escolha outro canal e tente de novo!
+        en-us: This youtuber is already on the list! To change anything about them, click **Back**, then **Edit** on their notification. 🐶
+        pt-br: Esse youtuber já está na lista! Para mudar alguma coisa dele, clique em **Voltar** e depois em **Editar** na notificação dele. 🐶
+      refusal: field
     youtuber_not_found:
       title:
-        en-us: Channel Not Found
-        pt-br: Canal Não Encontrado
+        en-us: Channel not found
+        pt-br: Canal não encontrado
       message:
         en-us: I'm sorry, but I couldn't find that channel on YouTube. Check the name and try again!
         pt-br: Sinto muito, mas não encontrei esse canal no YouTube. Confira o nome e tente de novo!
     preview_needs_youtuber:
       title:
-        en-us: YouTube Channel Required
-        pt-br: Canal do YouTube Obrigatório
+        en-us: YouTube channel required
+        pt-br: Canal do YouTube obrigatório
       message:
         en-us: Oops! You need to pick the YouTube channel before I can show the preview. Pick one on the card and try again! 🐶
         pt-br: Ops! Você precisa escolher o canal do YouTube antes de eu mostrar a pré-visualização. Escolha um no card e tente de novo! 🐶
 
+  # open: button names -> a ButtonCopy
+  buttons:
+    watch:
+      label:
+        en-us: Watch on YouTube
+        pt-br: Assistir no YouTube
+
   announcement:
+    message:
+      en-us: "{youtuber} is live! {stream_link}"
+      pt-br: "{youtuber} está ao vivo! {link_da_live}"
     # open: the part each sample stands for -> the sample a preview draws
     samples:
       title:

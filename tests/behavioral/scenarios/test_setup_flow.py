@@ -7,21 +7,33 @@ language and only an admin changes anything, and a setup started here ends back 
 the category page that holds the feature, marked as just turned on, while the
 first screen of that setup offers Voltar back to the page it came from.
 """
+
 from dataclasses import replace
 from itertools import cycle, islice
 
 import discord
 import pytest
 
-from app.commands.setup.service import category_page, open_setup_dashboard, settings_screen
+from app.commands.setup.service import (
+    PARENT_GROUPS,
+    category_page,
+    command_facts,
+    open_setup_dashboard,
+    settings_screen,
+)
 from app.constants import Commands
 from app.core import cache
 from app.core.commands import setup_features
-from app.core.utils import command_text, ml
+from app.core.utils import command_text, fill, ml
 from app.data import data
-from tests.behavioral.flows.common import GUILD_ID
+from app.core.emoji import without_leading_emoji
+from app.ui.embed import card_copy, standard_footer
+from tests.behavioral.flows import roles
+from tests.behavioral.flows.common import GUILD_ID, seed_document
 from tests.behavioral.harness import locators
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server, seed_cog
+from tests.helpers.activation import activation_cards, card_lines, setup_row_text
 from tests.mocks.discord import create_guild, create_member
 
 pytestmark = pytest.mark.behavioral
@@ -32,7 +44,6 @@ SETTINGS = f"{BASE}.ui.cards.settings"
 BACK = ml("buttons.back.label", LOCALE)
 MANAGE = ml(f"{BASE}.ui.buttons.manage.label", LOCALE)
 ACTIVATED = ml("commands.responses.enabled.title", LOCALE)
-JUST_TURNED_ON = ml(f"{BASE}.ui.texts.states.activated", LOCALE)
 ACTIVATION_LINE = ml("commands.responses.enabled.description", LOCALE).split("**")[0]
 
 
@@ -110,8 +121,9 @@ def _category_title(name, locale=LOCALE):
 
 
 def _page_note(page, pages, locale=LOCALE):
-    note = ml(f"{BASE}.ui.cards.category.note", locale)
-    return note.replace("$pages", str(pages)).replace("$page", str(page))
+    closing = standard_footer(locale).removeprefix("• ")
+    note = ml("texts.page_footer", locale)
+    return fill(note, page_number=page, page_count=pages, closing=closing)
 
 
 def _feature_name(key, locale=LOCALE):
@@ -152,11 +164,14 @@ async def test_the_first_page_opens_a_category_turns_its_pages_and_comes_back(
     assert any(_page_note(1, 2) in text for text in _texts(message))
     assert not any(f"{_page_note(1, 2)}s" in text for text in _texts(message))
     assert len(_sections(message)) == 4
-    assert [event["kind"] for event in scenario.outputs[-2:]] == ["defer", "edit_original"]
-    previous = _button(message, ml(f"{BASE}.ui.buttons.previous.label", LOCALE))
+    assert [event["kind"] for event in scenario.outputs[-2:]] == [
+        "defer",
+        "edit_original",
+    ]
+    previous = _button(message, ml("buttons.previous_page.label", LOCALE))
     assert previous.disabled and previous.style is discord.ButtonStyle.primary
 
-    following = ml(f"{BASE}.ui.buttons.next.label", LOCALE)
+    following = ml("buttons.next_page.label", LOCALE)
     await scenario.click(_button(message, following))
 
     assert len(_sections(message)) == 2
@@ -171,14 +186,27 @@ async def test_the_first_page_opens_a_category_turns_its_pages_and_comes_back(
     assert len([event for event in scenario.outputs if event["kind"] == "send"]) == 1
 
 
-@pytest.mark.parametrize("label,title,description", [
-    ("buttons.help.label", "help.ui.records.commands.title",
-     "help.ui.records.commands.description"),
-    ("buttons.history.label", "setup.ui.records.history.title",
-     "setup.ui.records.history.empty"),
-    ("setup.ui.buttons.permissions.label", "setup.ui.responses.permissions.title",
-     "setup.ui.responses.permissions.empty"),
-], ids=["help", "history", "permissions"])
+@pytest.mark.parametrize(
+    "label,title,description",
+    [
+        (
+            "buttons.help.label",
+            "help.ui.records.commands.title",
+            "help.ui.records.commands.description",
+        ),
+        (
+            "buttons.history.label",
+            "setup.ui.records.history.title",
+            "setup.ui.records.history.empty",
+        ),
+        (
+            "setup.ui.buttons.permissions.label",
+            "setup.ui.responses.permissions.title",
+            "setup.ui.responses.permissions.empty",
+        ),
+    ],
+    ids=["help", "history", "permissions"],
+)
 async def test_each_card_button_answers_privately_with_its_screen(
     scenario_factory, deps, label, title, description
 ):
@@ -256,7 +284,8 @@ def _saved(deps):
 
 def _selects(message):
     return [
-        item for item in locators.walk_items(message.view)
+        item
+        for item in locators.walk_items(message.view)
         if isinstance(item, discord.ui.Select)
     ]
 
@@ -268,41 +297,50 @@ def _placeholders(locale):
     ]
 
 
-async def test_the_settings_screen_quotes_each_value_under_its_name(scenario_factory, deps):
+async def test_the_settings_screen_quotes_each_value_under_its_name(
+    scenario_factory, deps
+):
     """Lucas (PR15 round 2, e12 and e17): values read as quotes, as the
-    configuration cards show them, each with one line on what it is for."""
+    configuration cards show them, each with one line on what it is for; since
+    round 4 of step 52 that line sits right under the name, as on a setup card,
+    and since round 5 the value keeps its flag in front of it, as round 3 drew it
+    (the owner: "volte com os emojis")."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = await _open_settings(scenario)
 
     assert _texts(message)[2:5] == [
-        "🌐 **Idioma**\n> 🇧🇷 Português\n-# A língua que eu falo neste servidor",
-        "🕒 **Fuso horário**\n> 🇧🇷 Brasil (UTC-3)\n"
-        "-# O fuso que eu sigo nos novos lembretes, como os de aniversário",
-        "⌨️ **Prefixo**\n> `ks!`\n-# Com esse prefixo eu respondo no chat a comandos"
-        " como `ks!ping`. O resto fica nos comandos com barra (/).",
+        "🌐 **Idioma**\nA língua que eu falo neste servidor\n> 🇧🇷 Português",
+        "🕒 **Fuso horário**\n"
+        "O fuso que eu sigo nos novos lembretes, como os de aniversário\n"
+        "> 🇧🇷 Brasil (UTC-3)",
+        "⌨️ **Prefixo**\nEu respondo no chat a comandos como `ks!ping`\n> `ks!`",
     ]
 
 
-@pytest.mark.parametrize("locale,line", [
-    (
-        "pt-br",
-        "⌨️ **Prefixo**\n> `k?`\n-# Com esse prefixo eu respondo no chat a comandos"
-        " como `k?ping`. O resto fica nos comandos com barra (/).",
-    ),
-    (
-        "en-us",
-        "⌨️ **Prefix**\n> `k?`\n-# With this prefix I answer commands like `k?ping`"
-        " in the chat. Everything else lives in the slash (/) commands.",
-    ),
-])
-async def test_the_prefix_line_names_the_servers_own_prefix(scenario_factory, deps, locale, line):
+@pytest.mark.parametrize(
+    "locale,line",
+    [
+        (
+            "pt-br",
+            "⌨️ **Prefixo**\nEu respondo no chat a comandos como `k?ping`\n> `k?`",
+        ),
+        (
+            "en-us",
+            "⌨️ **Prefix**\nI answer commands like `k?ping` in the chat\n> `k?`",
+        ),
+    ],
+)
+async def test_the_prefix_line_names_the_servers_own_prefix(
+    scenario_factory, deps, locale, line
+):
     recorded_server(deps.mongo_client, GUILD_ID, language=locale, prefix="k?")
     cache.reset()
 
     view = await settings_screen(GUILD_ID)
 
     texts = [
-        item.content for item in locators.walk_items(view)
+        item.content
+        for item in locators.walk_items(view)
         if isinstance(item, discord.ui.TextDisplay)
     ]
     assert texts[4] == line
@@ -315,11 +353,17 @@ async def test_the_settings_screen_has_no_mention_row(scenario_factory, deps):
     message = await _open_settings(scenario)
 
     assert not any("@everyone" in text for text in _texts(message))
-    assert not [select for select in _selects(message) if isinstance(select, discord.ui.RoleSelect)]
+    assert not [
+        select
+        for select in _selects(message)
+        if isinstance(select, discord.ui.RoleSelect)
+    ]
     assert [select.placeholder for select in _selects(message)] == _placeholders(LOCALE)
 
 
-async def test_the_prefix_is_picked_from_the_closed_list_in_order(scenario_factory, deps):
+async def test_the_prefix_is_picked_from_the_closed_list_in_order(
+    scenario_factory, deps
+):
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = await _open_settings(scenario)
 
@@ -329,18 +373,23 @@ async def test_the_prefix_is_picked_from_the_closed_list_in_order(scenario_facto
     assert _labels(message) == [BACK], "no modal to type a prefix"
 
 
-@pytest.mark.parametrize("target,value,key,shown", [
-    ("language", "en-us", Commands.SERVER_LANGUAGE_KEY, "> 🇺🇸 English"),
-    ("timezone", "Asia/Tokyo", Commands.SERVER_TIMEZONE_KEY, "> 🇯🇵 Japão (UTC+9)"),
-    ("prefix", "ke?", Commands.SERVER_PREFIX_KEY, "> `ke?`"),
-])
+@pytest.mark.parametrize(
+    "target,value,key,shown",
+    [
+        ("language", "en-us", Commands.SERVER_LANGUAGE_KEY, "> 🇺🇸 English"),
+        ("timezone", "Asia/Tokyo", Commands.SERVER_TIMEZONE_KEY, "> 🇯🇵 Japão (UTC+9)"),
+        ("prefix", "ke?", Commands.SERVER_PREFIX_KEY, "> `ke?`"),
+    ],
+)
 async def test_the_settings_screen_saves_a_value_and_draws_it_again(
     scenario_factory, deps, analytics_events, target, value, key, shown
 ):
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = await _open_settings(scenario)
 
-    await scenario.select_option(value, target=ml(f"{SETTINGS}.rows.{target}.placeholder", LOCALE))
+    await scenario.select_option(
+        value, target=ml(f"{SETTINGS}.rows.{target}.placeholder", LOCALE)
+    )
 
     assert _saved(deps)[key] == value
     assert scenario.current_message is message
@@ -371,13 +420,15 @@ async def test_a_new_language_redraws_the_settings_screen_in_it_at_once(
     texts = _texts(message)
     assert ml(f"{SETTINGS}.title", "en-us") in texts[0]
     assert texts[2:5] == [
-        "🌐 **Language**\n> 🇺🇸 English\n-# The language I speak in this server",
-        "🕒 **Time zone**\n> 🇧🇷 Brazil (UTC-3)\n"
-        "-# The time zone I follow in new reminders, like birthday ones",
-        "⌨️ **Prefix**\n> `ks!`\n-# With this prefix I answer commands like `ks!ping`"
-        " in the chat. Everything else lives in the slash (/) commands.",
+        "🌐 **Language**\nThe language I speak in this server\n> 🇺🇸 English",
+        "🕒 **Time zone**\n"
+        "The time zone I follow in new reminders, like birthday ones\n"
+        "> 🇧🇷 Brazil (UTC-3)",
+        "⌨️ **Prefix**\nI answer commands like `ks!ping` in the chat\n> `ks!`",
     ]
-    assert [select.placeholder for select in _selects(message)] == _placeholders("en-us")
+    assert [select.placeholder for select in _selects(message)] == _placeholders(
+        "en-us"
+    )
     assert _labels(message) == [ml("buttons.back.label", "en-us")]
 
 
@@ -424,10 +475,7 @@ async def test_a_category_row_is_its_name_and_what_it_does_without_a_health_line
     await scenario.click(_beside(message, _category("moderations")))
 
     row = _text(_beside_section(message, _feature_name("block_links")))
-    assert row == (
-        "🚫 **Bloquear Links ✅**\n"
-        "-# Bloqueia links indesejados no servidor · `/moderações bloquear links`"
-    )
+    assert row == setup_row_text("block_links", LOCALE, "configured")
 
 
 async def test_a_paused_feature_offers_no_despausar_on_its_category_page(
@@ -446,15 +494,23 @@ async def test_a_paused_feature_offers_no_despausar_on_its_category_page(
 
 
 async def _set_up_default_roles(scenario):
+    """Auto roles set up from its intro, the roles left for later on the question
+    the save asks on the setup's own message: that message, which the save gives
+    back once answered."""
     await scenario.confirm()
-    await scenario.select_option("Member", target="default_roles")
-    await scenario.click("done")
-    await scenario.click("pick:False")
+    await roles.done_with_member_roles(scenario)
+    drawn_on = scenario.current_message
     await scenario.confirm()
+    await scenario.cancel()
+    return drawn_on
 
 
-def _title_line(message, key):
-    return _text(_beside_section(message, _feature_name(key))).split("\n")[0]
+def _state_line(message, key):
+    return _text(_beside_section(message, _feature_name(key))).split("\n")[1]
+
+
+def _state_of(state, key="default_roles"):
+    return setup_row_text(key, LOCALE, state).split("\n")[1]
 
 
 async def test_a_setup_from_configurar_ends_on_its_category_marked_just_turned_on(
@@ -462,45 +518,124 @@ async def test_a_setup_from_configurar_ends_on_its_category_marked_just_turned_o
 ):
     """Lucas (PR15 round 3, item 4): no "Ativei" line and no suggestion on the
     first page; the admin lands back on the category page that holds the
-    feature, whose title says it was just turned on, for that render only."""
+    feature, whose row says it was just turned on, for that render only."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
     await scenario.click(_beside(scenario.current_message, _category("moderations")))
-    await scenario.click(_beside(scenario.current_message, _feature_name("default_roles")))
+    await scenario.click(
+        _beside(scenario.current_message, _feature_name("default_roles"))
+    )
 
-    await _set_up_default_roles(scenario)
+    message = await _set_up_default_roles(scenario)
 
-    message = scenario.current_message
-    assert scenario.live_messages == [message], "the admin keeps one message"
+    assert message in scenario.live_messages, "the admin keeps the setup's message"
     texts = _texts(message)
     assert _category_title("moderations") in texts[0], "the category page"
-    assert JUST_TURNED_ON in _title_line(message, "default_roles")
+    assert _state_line(message, "default_roles") == _state_of("activated")
     assert _beside(message, _feature_name("default_roles")).label == MANAGE
     assert not any(ACTIVATION_LINE in text or text.startswith("💡") for text in texts)
     assert not [
-        event for event in scenario.outputs
+        event
+        for event in scenario.outputs
         if (event.get("embed") or {}).get("title") == ACTIVATED
     ]
     assert await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, "default_roles")
 
-    await scenario.click(_button(message, BACK))
-    await scenario.click(_beside(message, _category("moderations")))
+    await scenario.click(_button(message, BACK), on=message)
+    await scenario.click(_beside(message, _category("moderations")), on=message)
 
-    assert JUST_TURNED_ON not in _title_line(message, "default_roles"), "not stored"
-    assert "✅" in _title_line(message, "default_roles")
+    assert _state_line(message, "default_roles") == _state_of("configured"), "not stored"
+
+
+def _category_description(change, key="default_roles", category="moderations"):
+    facts = command_facts(
+        emoji=PARENT_GROUPS[category],
+        name=_category_title(category),
+        change=change,
+        feature=_feature_name(key) if change != "none" else "",
+    )
+    return card_copy(f"{BASE}.ui.cards.category", LOCALE, facts).description
+
+
+def _feedback_cards(scenario, key):
+    title = ml(f"commands.responses.{key}.title", LOCALE)
+    return [
+        message
+        for message in scenario.live_messages
+        if any(title in text for text in _texts(message))
+    ]
+
+
+async def test_configurar_tells_a_feature_turned_on_changed_and_off_where_it_happened(
+    scenario_factory, deps
+):
+    """Lucas (step 52 round 7): turned on from /configurar, the category page says so
+    once under its description and the activation card goes to the chat on a message
+    of its own; an edit saved on the panel says so once under the panel's
+    description, with no message; turned off from that panel, its message becomes the
+    category page saying so once, and the deactivation card goes to the chat."""
+    scenario = await _configurar(_admin_scenario(scenario_factory))
+    await scenario.click(_beside(scenario.current_message, _category("moderations")))
+    await scenario.click(
+        _beside(scenario.current_message, _feature_name("default_roles"))
+    )
+
+    page = await _set_up_default_roles(scenario)
+
+    assert _category_description("enabled") in _texts(page)
+    [activation] = activation_cards(scenario, LOCALE)
+    [told] = _feedback_cards(scenario, "enabled")
+    assert told is not page and told.ephemeral
+    assert activation["message"] == scenario.alias(told)
+
+    await scenario.click(_button(page, BACK), on=page)
+    await scenario.click(_beside(page, _category("moderations")), on=page)
+
+    assert _category_description("none") in _texts(page), "said once"
+    assert _category_description("enabled") not in _texts(page)
+
+    await scenario.click(_beside(page, _feature_name("default_roles")), on=page)
+    await scenario.click("section:default_roles_config/default_roles")
+    before = len(scenario.live_messages)
+    await scenario.select_option("Moderator", target="default_roles")
+
+    named = copy_text(
+        "default_roles.form.steps.default_roles_config.sections.default_roles.label",
+        LOCALE,
+    )
+    saved = fill(ml("texts.panel_saved", LOCALE), setting=without_leading_emoji(named))
+    panel = scenario.current_message
+    assert any(saved in text for text in _texts(panel))
+    assert len(scenario.live_messages) == before, "an edit sends no message"
+
+    await scenario.click("section:default_roles_config/default_roles")
+    await scenario.go_back()
+
+    assert not any(saved in text for text in _texts(scenario.current_message))
+
+    panel = scenario.current_message
+    await scenario.click("disable")
+    await scenario.click("delete_all")
+
+    assert _category_description("disabled") in _texts(panel)
+    [told] = _feedback_cards(scenario, "disabled")
+    assert told is not panel and told.ephemeral
+    assert not await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, "default_roles")
+    await scenario.finish()
 
 
 async def test_the_ending_opens_the_page_of_its_category_that_holds_the_feature(
     scenario_factory, six_moderations
 ):
     activated = six_moderations[-1][0].key
-    view = await category_page(GUILD_ID, "moderations", activated=activated)
+    view = await category_page(GUILD_ID, "moderations", changed=activated)
 
     texts = "\n".join(
-        item.content for item in locators.walk_items(view)
+        item.content
+        for item in locators.walk_items(view)
         if isinstance(item, discord.ui.TextDisplay)
     )
-    assert _page_note(2, 2) in texts
-    assert f"{_feature_name(activated)} {JUST_TURNED_ON}" in texts
+    assert _page_note(2, 2) in texts.split("\n")[-1], "the page reads in the footer"
+    assert setup_row_text(activated, LOCALE, "activated") in texts
 
 
 async def test_the_last_setup_left_ends_on_its_category_then_the_first_page_congratulates(
@@ -513,37 +648,82 @@ async def test_the_last_setup_left_ends_on_its_category_then_the_first_page_cong
             _configure(deps, spec.key)
     scenario = await _configurar(_admin_scenario(scenario_factory))
     await scenario.click(_beside(scenario.current_message, _category("moderations")))
-    await scenario.click(_beside(scenario.current_message, _feature_name("default_roles")))
+    await scenario.click(
+        _beside(scenario.current_message, _feature_name("default_roles"))
+    )
 
-    await _set_up_default_roles(scenario)
+    message = await _set_up_default_roles(scenario)
 
-    texts = _texts(scenario.current_message)
+    texts = _texts(message)
     assert _category_title("moderations") in texts[0]
     assert not any(ACTIVATION_LINE in text or "tudo" in text.lower() for text in texts)
-    assert JUST_TURNED_ON in _title_line(scenario.current_message, "default_roles")
+    assert _state_line(message, "default_roles") == _state_of("activated")
 
-    await scenario.click(_button(scenario.current_message, BACK))
+    await scenario.click(_button(message, BACK), on=message)
 
-    assert _texts(scenario.current_message)[:2] == [
+    assert _texts(message)[:2] == [
         "## 🐶 Configuração do Servidor",
         "Parabéns, tudo configurado por aqui! Use os botões para ajustar o que quiser ✨",
     ]
 
 
-async def test_a_setup_from_its_own_command_still_ends_on_its_panel(scenario_factory, deps):
+async def test_a_setup_from_its_own_command_still_ends_on_its_activation(
+    scenario_factory, deps
+):
+    """A setup started from its own slash command ends on the activation card, its
+    button the way to the panel (step 52 round 4); /configurar's page is not drawn."""
     scenario = await _admin_scenario(scenario_factory).start_command("default_roles")
 
     await _set_up_default_roles(scenario)
 
     assert [
-        event for event in scenario.outputs
-        if (event.get("embed") or {}).get("title") == ACTIVATED
+        event
+        for event in scenario.outputs
+        if f"### {ACTIVATED}" in card_lines(event.get("components") or [])
     ]
-    scenario.expect_mode("manage")
+    assert not [s for s in scenario.sessions if s.mode.kind == "manage"]
     assert not any(
         ml(f"{BASE}.ui.cards.dashboard.title", LOCALE) in text
-        for text in _texts(scenario.current_message)
+        for message in scenario.live_messages
+        for text in _texts(message)
     )
+
+
+def _panel_buttons(message):
+    opener = ml("buttons.open_panel.label", LOCALE)
+    return [
+        item
+        for item in locators.walk_items(message.view)
+        if isinstance(item, discord.ui.DynamicItem) and item.item.label == opener
+    ]
+
+
+async def test_the_activation_offers_its_panel_only_to_a_setup_from_its_own_command(
+    scenario_factory, deps
+):
+    """Lucas (step 52 round 8): the activation card a setup from /configurar sends to
+    the chat has no "Abrir painel do comando", since the category page it handed back
+    already opens the panel; a setup from its own slash command keeps the button."""
+    configured = await _configurar(_admin_scenario(scenario_factory))
+    await configured.click(
+        _beside(configured.current_message, _category("moderations"))
+    )
+    await configured.click(
+        _beside(configured.current_message, _feature_name("default_roles"))
+    )
+    await _set_up_default_roles(configured)
+    [told] = _feedback_cards(configured, "enabled")
+
+    elsewhere = _admin_scenario(scenario_factory)
+    elsewhere.guild.id = int(GUILD_ID) + 1
+    recorded_server(deps.mongo_client, elsewhere.guild.id)
+    own = await elsewhere.start_command("default_roles")
+    activation = await _set_up_default_roles(own)
+
+    assert _panel_buttons(told) == []
+    assert len(_panel_buttons(activation)) == 1
+    await configured.finish()
+    await own.finish()
 
 
 async def test_voltar_on_a_setups_first_screen_returns_to_the_page_it_came_from(
@@ -555,7 +735,7 @@ async def test_voltar_on_a_setups_first_screen_returns_to_the_page_it_came_from(
     scenario = await _configurar(_admin_scenario(scenario_factory))
     await scenario.click(_beside(scenario.current_message, _category("moderations")))
     await scenario.click(
-        _button(scenario.current_message, ml(f"{BASE}.ui.buttons.next.label", LOCALE))
+        _button(scenario.current_message, ml("buttons.next_page.label", LOCALE))
     )
 
     await scenario.click(_sections(scenario.current_message)[0].accessory)
@@ -570,4 +750,60 @@ async def test_voltar_on_a_setups_first_screen_returns_to_the_page_it_came_from(
     assert _category_title("moderations") in texts[0], "the category page"
     assert any(_page_note(2, 2) in text for text in texts), "on the page it came from"
     assert scenario.live_messages == [message], "the admin keeps one message"
+    await scenario.finish()
+
+
+async def _managed_from_configurar(scenario_factory, deps):
+    """Cargos Automáticos saved, then Gerenciar beside it on the Moderação page of
+    /configurar: the scenario and the /configurar message."""
+    seed_document(deps, "default_roles", roles.ENABLED)
+    scenario = await _configurar(_admin_scenario(scenario_factory))
+    page = scenario.current_message
+    await scenario.click(_beside(page, _category("moderations")), on=page)
+    await scenario.click(_beside(page, _feature_name("default_roles")), on=page)
+    return scenario, page
+
+
+async def test_gerenciar_draws_the_panel_over_the_page_and_voltar_draws_the_page_again(
+    scenario_factory, deps
+):
+    """Lucas (step 52 round 8, A): Gerenciar draws the feature's panel over the
+    category page, as Configurar draws a setup there, with a grey Voltar last in its
+    row, which closes the panel quietly and draws the page it came from again; the
+    admin keeps one message throughout."""
+    scenario, page = await _managed_from_configurar(scenario_factory, deps)
+    session_id = scenario.session.id
+
+    scenario.expect_mode("manage")
+    assert scenario.current_message is page, "the panel is drawn over the page"
+    assert _labels(page)[-1] == BACK
+    assert _button(page, BACK).style is discord.ButtonStyle.secondary
+
+    await scenario.click(_button(page, BACK), on=page)
+
+    assert _category_title("moderations") in _texts(page)[0], "the category page"
+    assert _beside(page, _feature_name("default_roles")).label == MANAGE
+    assert scenario.live_messages == [page], "the admin keeps one message"
+    scenario.expect_status("cancelled", session_id)
+    await scenario.finish()
+
+
+async def test_desativar_on_the_panel_gerenciar_drew_turns_it_back_into_the_page(
+    scenario_factory, deps
+):
+    """Lucas (step 52 round 8, A): Desativar e apagar on the panel Gerenciar drew over
+    the category page turns that same message back into the page, saying once that
+    the feature was turned off, and the deactivation card goes to the chat on a
+    message of its own; no other message is left."""
+    scenario, page = await _managed_from_configurar(scenario_factory, deps)
+
+    await scenario.click("disable")
+    await scenario.click("delete_all")
+
+    assert _category_description("disabled") in _texts(page)
+    [told] = _feedback_cards(scenario, "disabled")
+    assert told is not page and told.ephemeral
+    assert [message for message in scenario.live_messages if message is not told] == [
+        page
+    ], "the panel was drawn over the page, never on a message of its own"
     await scenario.finish()

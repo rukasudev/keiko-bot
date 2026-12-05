@@ -1,9 +1,22 @@
 """What a Discord message shows, read off its components: the texts of a Components V2
-card, top to bottom, and the labels of the buttons a message carries."""
+card, top to bottom, the titles it shows, the labels of the buttons a message
+carries, the options it draws as blocks, and the emojis a text draws."""
+
+import re
 
 import discord
 
-from tests.behavioral.harness.locators import walk_items
+from tests.behavioral.harness.locators import block_name, walk_items
+
+
+EMOJI = re.compile(
+    "(?:[\U0001F1E6-\U0001F1FF]{2}|[#*0-9]\uFE0F?\u20E3"
+    "|(?:[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF]\uFE0F?"
+    "|[\u2190-\u21FF\u25A0-\u25FF]\uFE0F)"
+    "(?:\u200D[\U0001F000-\U0001FAFF\u2600-\u27BF]\uFE0F?)*)"
+)
+"""One emoji Discord draws as a picture: a flag, a keycap, a pictograph, or an
+arrow or a shape (▶️, ↩️) written with its emoji variation."""
 
 
 def card_texts(view):
@@ -13,6 +26,21 @@ def card_texts(view):
     ]
 
 
+def shown_titles(message):
+    """The titles a message shows: its embeds', the `## ` headings of its card, and
+    the `### ` title a message's card opens with."""
+    titles = [embed.title or "" for embed in message.embeds or []]
+    texts = card_texts(message.view) if message.view is not None else []
+    if texts and texts[0].startswith("### "):
+        titles.append(texts[0].removeprefix("### ").split("\n", 1)[0])
+    titles += [
+        text.removeprefix("## ").split("\n", 1)[0]
+        for text in texts
+        if text.startswith("## ")
+    ]
+    return titles
+
+
 def button_labels(message):
     """The label of each button `message` carries, in the order it shows them."""
     return [
@@ -20,3 +48,13 @@ def button_labels(message):
         for item in message.registered_items
         if isinstance(item, discord.ui.Button)
     ]
+
+
+def option_blocks(message):
+    """Each option `message` draws as a block, by the name it opens with, mapped to
+    the label and the colour of the button beside it."""
+    return {
+        block_name(item): (item.label, item.style.name)
+        for item in walk_items(message.view)
+        if isinstance(item, discord.ui.Button) and block_name(item)
+    }

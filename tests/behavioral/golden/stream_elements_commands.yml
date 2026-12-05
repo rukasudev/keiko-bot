@@ -11,7 +11,10 @@ screens:
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: section
         children:
-        - {type: text, content: '🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** shroud'}
+        - type: text
+          content: |-
+            👤 **⟨vocabulary.texts.streamer⟩**
+            > shroud
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
       - type: section
         children:
@@ -30,28 +33,15 @@ screens:
       - {type: button, label: ⟨buttons.help.label⟩, style: secondary, disabled: false}
     components_v2: true
     rendered:
-      en-us:
-      - '## 🎮 StreamElements Commands'
-      - I answer this streamer's StreamElements commands here on Discord.
-      - 🎮 **Streamer:** shroud
-      - Edit
-      - |-
-        ### 💡 Commands loaded
-        I couldn't reach StreamElements right now, but I'll fetch each response as soon as someone uses a command.
-      - Commands
-      - -# • Use the `/report` command to tell me a bug
-      - Pause
-      - Disable
-      - History
-      - Statistics
-      - Help
       pt-br:
       - '## 🎮 Comandos do StreamElements'
       - Respondo aos comandos do StreamElements deste streamer aqui no Discord.
-      - 🎮 **Streamer:** shroud
+      - |-
+        👤 **Streamer**
+        > shroud
       - Editar
       - |-
-        ### 💡 Comandos carregados
+        ### Comandos carregados
         Não consegui falar com o StreamElements agora, mas busco a resposta assim que alguém usar um comando.
       - Comandos
       - -# • Use o comando `/reportar` para me contar um bug
@@ -65,94 +55,154 @@ screens:
     changes:
     - set components.0.children.0.children.0.content: '## ⟨stream_elements_commands.ui.records.commands.title⟩ (⟨texts.paused_suffix⟩)'
     - set components.1.children.0.label: ⟨buttons.unpause.label⟩
-  commands.panel+modal_submit:
+  commands.panel+start_command:
     from: commands.panel
     changes:
-    - set components.0.children.1.children.1.disabled: true
-    - set components.0.children.2.children.1.disabled: true
-    - set components.1.children.0.disabled: true
-    - set components.1.children.1.disabled: true
-    - set components.1.children.2.disabled: true
-    - set components.1.children.3.disabled: true
-    - set components.1.children.4.disabled: true
-  commands.panel+modal_submit@manager_edit_one_step:
+    - drop components.0.children.1.children.1.label: null
+    - drop components.0.children.1.children.1.style: null
+    - drop components.0.children.1.children.1.disabled: null
+    - set components.0.children.1.children.1.type: text
+    - set components.0.children.1.children.1.content: '[twitch.tv/shroud](https://www.twitch.tv/shroud)'
+    - add components.0.children.1.children.2: {type: text, content: -# ⟨texts.check_picture⟩}
+    - add components.0.children.1.children.3: {type: thumbnail, media: shroud.jpg}
+    - add components.0.children.2:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+  commands.panel+done:
     from: commands.panel
     changes:
-    - set components.0.children.1.children.0.content: 🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** gaules
+    - set components.0.children.0.children.1.content: |-
+        ⟨stream_elements_commands.form.steps.form.panel.description⟩
+
+        ⟨texts.panel_saved: setting=«⟨vocabulary.texts.streamer⟩»⟩
+    - set components.0.children.1.children.0.content: |-
+        👤 **⟨vocabulary.texts.streamer⟩**
+        > gaules
+    - drop components.0.children.1.children.1.label: null
+    - drop components.0.children.1.children.1.style: null
+    - drop components.0.children.1.children.1.disabled: null
+    - set components.0.children.1.children.1.type: text
+    - set components.0.children.1.children.1.content: '[twitch.tv/gaules](https://www.twitch.tv/gaules)'
+    - add components.0.children.1.children.2: {type: text, content: -# ⟨texts.check_picture⟩}
+    - add components.0.children.1.children.3: {type: thumbnail, media: gaules.jpg}
+    - add components.0.children.2:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
   delete:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.delete.title⟩
-      description: '⟨commands.responses.delete.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»⟩'
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
     components:
-    - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
-    - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
-    components_v2: false
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.delete.title⟩'}
+        - {type: text, content: '⟨commands.responses.delete.description: feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.pause.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
   disabled:
     ephemeral: true
-    embed:
-      title: ⟨commands.responses.disabled.title⟩
-      description: |-
-        ⟨commands.responses.disabled.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  streamer.editing:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎮 ⟨vocabulary.texts.streamer⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            👤 **⟨vocabulary.texts.streamer⟩**
+            ⟨stream_elements_commands.form.steps.streamer.description⟩
+            > shroud
+        - type: text
+          content: |-
+            -# [twitch.tv/shroud](https://www.twitch.tv/shroud)
+            -# ⟨texts.check_picture⟩
+        - {type: thumbnail, media: shroud.jpg}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  streamer.editing+modal_submit:
+    from: streamer.editing
+    changes:
+    - set components.0.children.2.children.0.disabled: true
+    - set components.1.children.0.disabled: true
+    - set components.1.children.1.disabled: true
+  streamer.editing+modal_submit@manager_edit_one_step:
+    from: streamer.editing
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        👤 **⟨vocabulary.texts.streamer⟩**
+        ⟨stream_elements_commands.form.steps.streamer.description⟩
+        > gaules
+    - set components.0.children.1.children.1.content: |-
+        -# [twitch.tv/gaules](https://www.twitch.tv/gaules)
+        -# ⟨texts.check_picture⟩
+    - set components.0.children.1.children.2.media: gaules.jpg
   streamer:
     modal:
-      title: ⟨notifications_twitch.ui.announcement.fields.streamer⟩
+      title: 👤 ⟨vocabulary.texts.streamer⟩
       fields:
-      - {label: ⟨stream_elements_commands.form.steps.streamer.label⟩, required: true, style: short, max_length: 30, default: ''}
-  streamer+section:streamer:
-    from: streamer
-    changes:
-    - set modal.fields.0.default: shroud
+      - {label: ⟨vocabulary.texts.streamer⟩, required: true, style: short, max_length: 30, default: ''}
   streamer+customize:streamer:
     from: streamer
     changes:
+    - set modal.fields.0.default: shroud
+  streamer+customize:streamer@setup_validation_error_and_recover:
+    from: streamer
+    changes:
     - set modal.fields.0.default: naoexiste
-  screen:
-    ephemeral: true
-    components:
-    - {type: button, label: '|<', style: success, disabled: false}
-    - {type: button, label: <, style: primary, disabled: false}
-    - {type: button, label: '>', style: primary, disabled: false}
-    - {type: button, label: '>|', style: success, disabled: false}
-    components_v2: false
   changes.history:
     ephemeral: true
-    embed:
-      title: ⟨commands.records.changes.title⟩
-      description: '⟨commands.records.history.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»⟩'
-      fields:
-      - {name: 1. ⟨commands.records.history.lines.edited⟩, value: '<@555> · <t:1767263400:f>', inline: false}
-      - {name: 2. ⟨commands.records.history.lines.enabled⟩, value: '<@555> · <t:1767259800:f>', inline: false}
-      footer: • ⟨texts.page⟩ 1 / 1
-      color: 5216249
-      thumbnail: KEIKO_NERD.png
-      image: null
     components:
-    - {type: button, label: '|<', style: success, disabled: true}
-    - {type: button, label: <, style: primary, disabled: true}
-    - {type: button, label: '>', style: primary, disabled: true}
-    - {type: button, label: '>|', style: success, disabled: true}
-    components_v2: false
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.records.changes.title⟩'}
+        - {type: text, content: '⟨commands.records.history.description: feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - type: text
+        content: |-
+          **1. ⟨commands.records.history.lines.edited⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767263400:f>»; user=«<@555>»⟩
+      - type: text
+        content: |-
+          **2. ⟨commands.records.history.lines.enabled⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
   paused:
     ephemeral: true
     embed:
       title: ⟨commands.responses.paused.title⟩
       description: |-
-        ⟨commands.responses.paused.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+        ⟨commands.responses.paused.description: date=«<t:1767268800:f>»; feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»; user=«<@555>»⟩
 
         -# ⟨vocabulary.fallbacks.footer⟩
       fields: []
@@ -167,7 +217,7 @@ screens:
     embed:
       title: ⟨commands.responses.unpaused.title⟩
       description: |-
-        ⟨commands.responses.unpaused.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
+        ⟨commands.responses.unpaused.description: date=«<t:1767268800:f>»; feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»; user=«<@555>»⟩
 
         -# ⟨vocabulary.fallbacks.footer⟩
       fields: []
@@ -177,109 +227,32 @@ screens:
       image: null
     components: []
     components_v2: false
-  commands.form:
-    ephemeral: true
-    embed:
-      title: ⟨stream_elements_commands.ui.records.commands.title⟩
-      description: |-
-        ⟨stream_elements_commands.form.steps.form.description: prefix=«ks!»⟩
-
-        :pencil: **⟨texts.settings_heading⟩**
-
-        :flying_disc: **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** ⟨stream_elements_commands.form.steps.streamer.description⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: KEIKO_DEFAULT.png
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-    - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
-    components_v2: false
-  commands.form+modal_submit:
-    from: commands.form
-    changes:
-    - set components.0.disabled: true
-    - set components.1.disabled: true
-  commands.confirm:
+  form:
     ephemeral: true
     components:
     - type: container
       children:
       - type: section
         children:
-        - {type: text, content: '## ⟨stream_elements_commands.ui.records.commands.title⟩'}
-        - {type: text, content: '⟨stream_elements_commands.form.steps.confirm.description: prefix=«ks!»; streamer=«shroud»⟩'}
-        - {type: thumbnail, media: KEIKO_BOLO.png}
-      - type: section
-        children:
-        - {type: text, content: '🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** shroud'}
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
-      - {type: media, count: 1}
-      - {type: text, content: '💡 **⟨stream_elements_commands.form.steps.confirm.lines.0.label⟩:** 2'}
-      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+        - {type: text, content: '## 🎮 ⟨texts.setup_frame.title: feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»⟩'}
+        - {type: text, content: '⟨stream_elements_commands.form.steps.form.description: prefix=«ks!»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-1-of-3.png
+      - type: media
+        media:
+        - stream_elements.pt-br.gif
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«1»⟩'}
     - type: actionrow
       children:
-      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.configure.label⟩, style: primary, disabled: false}
     components_v2: true
-    rendered:
-      en-us:
-      - '## 🎮 StreamElements Commands'
-      - Whenever someone uses a command with the **ks!** prefix, I fetch the response in `shroud`'s StreamElements and send it in chat!
-      - 🎮 **Streamer:** shroud
-      - Edit
-      - 💡 **Active commands:** 2
-      - -# • Use the `/report` command to tell me a bug
-      - Confirm
-      - Cancel
-      pt-br:
-      - '## 🎮 Comandos do StreamElements'
-      - Sempre que alguém usar um comando com o prefixo **ks!**, eu busco a resposta no StreamElements de `shroud` e envio no chat!
-      - 🎮 **Streamer:** shroud
-      - Editar
-      - 💡 **Comandos ativos:** 2
-      - -# • Use o comando `/reportar` para me contar um bug
-      - Confirmar
-      - Cancelar
-  commands.confirm+Descartar_tudo:
-    from: commands.confirm
+  form+start_command:
+    from: form
     changes:
-    - drop components.0.children.1.children: null
-    - set components.0.children.1.type: text
-    - set components.0.children.1.content: 🎮 **⟨notifications_twitch.ui.announcement.fields.streamer⟩:** shroud
-    - drop components.1: null
-  discard:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.discard.title⟩
-      description: ⟨commands.responses.discard.description⟩
-      fields: []
-      footer: null
-      color: 16711680
-      thumbnail: null
-      image: null
-    components:
-    - {type: button, label: ⟨buttons.keep.label⟩, style: secondary, disabled: false}
-    - {type: button, label: ⟨buttons.discard.label⟩, style: danger, disabled: false}
-    components_v2: false
-  enabled:
-    ephemeral: true
-    embed:
-      title: ⟨commands.responses.enabled.title⟩
-      description: |-
-        ⟨commands.responses.enabled.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»; date=«<t:1767268800:f>»; user=«<@555>»⟩
-
-        -# ⟨vocabulary.fallbacks.footer⟩
-      fields: []
-      footer: null
-      color: 5216249
-      thumbnail: null
-      image: null
-    components: []
-    components_v2: false
+    - set components.0.children.2.media.0: stream_elements.en-us.gif
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«1»⟩'
   streamer.card:
     ephemeral: true
     components:
@@ -287,25 +260,180 @@ screens:
       children:
       - type: section
         children:
-        - {type: text, content: '## ⟨notifications_twitch.ui.announcement.fields.streamer⟩'}
-        - {type: text, content: ⟨stream_elements_commands.form.steps.streamer.description⟩}
+        - {type: text, content: '## 🎮 ⟨texts.setup_frame.title: feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»⟩'}
+        - {type: text, content: '⟨stream_elements_commands.form.steps.form.description: prefix=«ks!»⟩'}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
-      - type: text
-        content: |-
-          🎮 **⟨stream_elements_commands.form.steps.streamer.label⟩**
-          > naoexiste
-      - type: actionrow
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: section
         children:
-        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - type: text
+          content: |-
+            👤 **⟨vocabulary.texts.streamer⟩** ⟨texts.setup_frame.required_mark⟩
+            ⟨stream_elements_commands.form.steps.streamer.description⟩
+            > ⟨texts.empty_value⟩
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
     - type: actionrow
       children:
-      - {type: button, label: ⟨buttons.cancel.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
     components_v2: true
   streamer.card+modal_submit:
     from: streamer.card
     changes:
-    - set components.0.children.2.children.0.disabled: true
+    - set components.0.children.2.children.1.disabled: true
     - set components.1.children.0.disabled: true
+    - set components.1.children.1.disabled: true
+  streamer.card+modal_submit@setup_abandoned:
+    from: streamer.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        👤 **⟨vocabulary.texts.streamer⟩**
+        ⟨stream_elements_commands.form.steps.streamer.description⟩
+        > shroud
+    - drop components.0.children.2.children.1.label: null
+    - drop components.0.children.2.children.1.style: null
+    - drop components.0.children.2.children.1.disabled: null
+    - set components.0.children.2.children.1.type: text
+    - set components.0.children.2.children.1.content: |-
+        -# [twitch.tv/shroud](https://www.twitch.tv/shroud)
+        -# ⟨texts.check_picture⟩
+    - add components.0.children.2.children.2: {type: thumbnail, media: shroud.jpg}
+    - add components.0.children.3:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+  streamer.card+continue:
+    from: streamer.card
+    changes:
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  streamer.card+modal_submit@setup_happy:
+    from: streamer.card
+    changes:
+    - set components.0.children.2.children.1.disabled: true
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+    - set components.1.children.0.disabled: true
+    - set components.1.children.1.disabled: true
+  streamer.card+modal_submit@setup_happy#2:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🎮 ⟨texts.setup_frame.title: feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»⟩'}
+        - {type: text, content: '⟨stream_elements_commands.form.steps.form.description: prefix=«ks!»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: section
+        children:
+        - type: text
+          content: |-
+            👤 **⟨vocabulary.texts.streamer⟩**
+            ⟨stream_elements_commands.form.steps.streamer.description⟩
+            > shroud
+        - type: text
+          content: |-
+            -# [twitch.tv/shroud](https://www.twitch.tv/shroud)
+            -# ⟨texts.check_picture⟩
+        - {type: thumbnail, media: shroud.jpg}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨vocabulary.texts.choose_streamer⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  review.confirm:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨texts.setup_frame.review_title⟩'}
+        - {type: text, content: '⟨stream_elements_commands.form.steps.confirm.description: prefix=«ks!»; streamer=«shroud»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-3-of-3.png
+      - type: section
+        children:
+        - type: text
+          content: |-
+            👤 **⟨vocabulary.texts.streamer⟩**
+            > shroud
+        - {type: text, content: '[twitch.tv/shroud](https://www.twitch.tv/shroud)'}
+        - {type: text, content: -# ⟨texts.check_picture⟩}
+        - {type: thumbnail, media: shroud.jpg}
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          💡 **⟨stream_elements_commands.command.panel.info.title⟩:** 2
+          ✨ **⟨stream_elements_commands.form.steps.confirm.lines.1.label⟩:** `!mouse`, `!setup`
+          🦴 **⟨stream_elements_commands.form.steps.confirm.lines.2.label⟩:** `ks!mouse`, `ks!setup`
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+    rendered:
+      pt-br:
+      - '## ✅ Tudo certo?'
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu responder aos comandos de `shroud` com o prefixo `ks!`? 🐶
+      - |-
+        👤 **Streamer**
+        > shroud
+      - -# Confira pela foto se é este mesmo
+      - Editar
+      - |-
+        💡 **Comandos carregados:** 2
+        ✨ **Alguns deles:** `!mouse`, `!setup`
+        🦴 **Versão do Keiko:** `ks!mouse`, `ks!setup`
+      - -# • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug
+      - Confirmar
+      - Voltar
+  review.confirm+done:
+    from: review.confirm
+    changes:
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«3»⟩'
+    rendered:
+      en-us:
+      - '## ✅ All set?'
+      - Here's a summary of your choices so far. All set for me to answer `shroud`'s commands with the `ks!` prefix? 🐶
+      - |-
+        👤 **Streamer**
+        > shroud
+      - -# Check the picture to make sure it's the right one
+      - Edit
+      - |-
+        💡 **Commands loaded:** 2
+        ✨ **Some of them:** `!mouse`, `!setup`
+        🦴 **Keiko's version:** `ks!mouse`, `ks!setup`
+      - -# • Step 3 of 3 | Use the `/report` command to tell me a bug
+      - Confirm
+      - Back
+  enabled:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.open_panel.label⟩, style: secondary, disabled: false}
+    components_v2: true
   streamer_not_found:
     ephemeral: true
     embed:
@@ -326,26 +454,27 @@ flows:
   - start_command stream_elements_commands "pt-br":
     - send M1 commands.panel
   - click disable:
-    - send M2 delete
-    - delete M1
+    - edit M1 delete
   - click delete_all:
-    - send M3 disabled
-    - delete M2
+    - edit M1 disabled
   manager_edit_one_step.pt-br:
   - start_command stream_elements_commands "pt-br":
-    - send M1 commands.panel
+    - send M1 commands.panel+start_command
   - click section:streamer:
-    - modal streamer+section:streamer
-  - 'modal_submit {"Username do streamer": "gaules"}':
-    - edit M1 commands.panel+modal_submit
-    - send M2 commands.panel+modal_submit@manager_edit_one_step
+    - send M2 streamer.editing
     - delete M1
+  - click customize:streamer:
+    - modal streamer+customize:streamer
+  - 'modal_submit {"Streamer": "gaules"}':
+    - edit M2 streamer.editing+modal_submit
+    - edit M2 streamer.editing+modal_submit@manager_edit_one_step
+  - click done:
+    - edit M2 commands.panel+done
   manager_history.pt-br:
   - start_command stream_elements_commands "pt-br":
     - send M1 commands.panel
   - click history:
-    - send M2 screen
-    - edit M2 changes.history
+    - send M2 changes.history
   manager_pause.pt-br:
   - start_command stream_elements_commands "pt-br":
     - send M1 commands.panel
@@ -358,71 +487,75 @@ flows:
   - click unpause:
     - edit M1 commands.panel
     - send M2 unpaused (delete_after 5)
-  setup_cancel_discard.pt-br:
+  setup_abandoned.pt-br:
   - start_command stream_elements_commands "pt-br":
-    - send M1 commands.form
+    - send M1 form
   - click continue:
+    - edit M1 streamer.card
+  - click customize:streamer:
     - modal streamer
-  - 'modal_submit {"Username do streamer": "shroud"}':
-    - edit M1 commands.form+modal_submit
-    - send M2 commands.confirm
-    - delete M1
-  - click cancel:
-    - send M3 discard
-  - click Descartar tudo:
-    - edit M2 commands.confirm+Descartar_tudo
-    - delete M3
-  setup_cancel_keep.pt-br:
+  - 'modal_submit {"Streamer": "shroud"}':
+    - edit M1 streamer.card+modal_submit
+    - edit M1 streamer.card+modal_submit@setup_abandoned
+  - dismiss
+  - expire
+  setup_back_to_intro.pt-br:
   - start_command stream_elements_commands "pt-br":
-    - send M1 commands.form
+    - send M1 form
   - click continue:
+    - edit M1 streamer.card
+  - click customize:streamer:
     - modal streamer
-  - 'modal_submit {"Username do streamer": "shroud"}':
-    - edit M1 commands.form+modal_submit
-    - send M2 commands.confirm
-    - delete M1
-  - click cancel:
-    - send M3 discard
-  - click Continuar configurando:
-    - delete M3
+  - 'modal_submit {"Streamer": "shroud"}':
+    - edit M1 streamer.card+modal_submit
+    - edit M1 streamer.card+modal_submit@setup_abandoned
+  - click back:
+    - edit M1 form
+  - click configure:
+    - edit M1 streamer.card
   setup_happy.en-us:
   - start_command stream_elements_commands "en-us":
-    - send M1 commands.form
+    - send M1 form+start_command
   - click continue:
+    - edit M1 streamer.card+continue
+  - click customize:streamer:
     - modal streamer
-  - 'modal_submit {"Streamer username": "shroud"}':
-    - edit M1 commands.form+modal_submit
-    - send M2 commands.confirm
-    - delete M1
+  - 'modal_submit {"Streamer": "shroud"}':
+    - edit M1 streamer.card+modal_submit@setup_happy
+    - edit M1 streamer.card+modal_submit@setup_happy#2
+  - click done:
+    - edit M1 review.confirm+done
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 commands.panel
+    - edit M1 enabled
   setup_happy.pt-br:
   - start_command stream_elements_commands "pt-br":
-    - send M1 commands.form
+    - send M1 form
   - click continue:
+    - edit M1 streamer.card
+  - click customize:streamer:
     - modal streamer
-  - 'modal_submit {"Username do streamer": "shroud"}':
-    - edit M1 commands.form+modal_submit
-    - send M2 commands.confirm
-    - delete M1
+  - 'modal_submit {"Streamer": "shroud"}':
+    - edit M1 streamer.card+modal_submit
+    - edit M1 streamer.card+modal_submit@setup_abandoned
+  - click done:
+    - edit M1 review.confirm
   - click continue:
-    - send M3 enabled
-    - delete M2
-    - send M4 commands.panel
+    - edit M1 enabled
   setup_validation_error_and_recover.pt-br:
   - start_command stream_elements_commands "pt-br":
-    - send M1 commands.form
+    - send M1 form
   - click continue:
-    - modal streamer
-  - 'modal_submit {"Username do streamer": "naoexiste"}':
-    - edit M1 commands.form+modal_submit
-    - send M2 streamer.card
-    - delete M1
-    - send M3 streamer_not_found (delete_after 10)
+    - edit M1 streamer.card
   - click customize:streamer:
-    - modal streamer+customize:streamer
-  - 'modal_submit {"Username do streamer": "shroud"}':
-    - edit M2 streamer.card+modal_submit
-    - edit M2 commands.confirm
+    - modal streamer
+  - 'modal_submit {"Streamer": "naoexiste"}':
+    - edit M1 streamer.card+modal_submit
+    - edit M1 streamer.card
+    - send M2 streamer_not_found (delete_after 10)
+  - click customize:streamer:
+    - modal streamer+customize:streamer@setup_validation_error_and_recover
+  - 'modal_submit {"Streamer": "shroud"}':
+    - edit M1 streamer.card+modal_submit
+    - edit M1 streamer.card+modal_submit@setup_abandoned
+  - click done:
+    - edit M1 review.confirm

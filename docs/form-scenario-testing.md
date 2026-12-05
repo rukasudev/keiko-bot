@@ -27,7 +27,7 @@ On failure, the assertion message carries the full transcript:
 
 ```text
 [01] USER start "block_links" values=pt-br
-[02] BOT  send M1 ephemeral | embed ":no_entry_sign: Bloquear links" ...
+[02] BOT  send M1 ephemeral | embed "🚫 Bloqueio de Links" ...
        components: [button "Confirmar" success] [button "Cancelar" danger]
 [03] USER click M1 "continue"
 [04] BOT  defer
@@ -74,14 +74,16 @@ User actions (each mints a fresh interaction, like Discord):
 | Method | Notes |
 |---|---|
 | `click(target)` | see locator semantics below |
-| `select_option(values, target=None)` | names/ids resolve against the mock guild; `target` optional when one select is on screen |
+| `select_option(values, target=None)` | names/ids resolve against the mock guild; `target` optional when one select is on screen; a select Keiko routes by its custom id alone (a `DynamicItem` wrapping it, a member's own select of a role menu) is found by its placeholder and closed with the values in the interaction's data, routed through the dynamic items as Discord delivers it |
 | `submit_modal({label: value}, *, modal=None)` | matches the modal's input labels (exact, then contains); a field inside a `Label` is matched by the Label's text, a select takes an option's label or value, a file upload takes a filename and gets `fake_attachment(filename)`; `modal=` sends a modal opened earlier that a later one replaced as pending; the submit carries the message whose button opened the modal, as Discord sends it, whatever the bot posted since (a modal a command opened carries the message on screen); what `on_submit` raises reaches the modal's own `on_error`, as discord.py routes it, and a modal with discord.py's default `on_error` raises it in the test |
 | `dismiss_modal()` | the user closes the modal without submitting — Discord tells the bot nothing, the message that opened it stays on screen |
 | `submit_file_upload(filename=, content=, size=, width=, height=, content_type=)` | submits a pending upload modal with a fake attachment (async `read()` runs for real), described the way Discord describes one: a small 800 x 400 PNG by default, any of the four overridden to send a file a validator refuses |
 | `pending_modal_fields()` | labels of the pending modal's inputs, selects and uploads included (useful to build the dict for `submit_modal`) |
 | `pending_modal_inputs()` | the pending modal's inputs in order, selects and uploads included, to read what the admin is offered (a `max_length`, a default, the options) |
-| `dismiss(message=None)` | the admin closes an ephemeral message (Discord's "Dismiss message"), the current one by default: it leaves the screen and the bot is told nothing |
+| `dismiss(message=None)` | the admin closes an ephemeral message (Discord's "Dismiss message"), the current one by default: it leaves the screen and the bot is told nothing, so its next edit of that message gets Discord's 404 (10008, `discord.NotFound`) |
 | `confirm()` / `cancel()` / `go_back()` | aliases for the generic buttons |
+| `configure()` | the intro's one button, Configurar: the setup's first step |
+| `leave()` | the admin walks away from a setup, the only way out of one (no setup screen has a Cancelar): the message is dismissed and the session's deadline passes with nobody clicking, so nothing is saved and the setup ends abandoned |
 | `click(target, on=, at=, interaction=)` | `target` is a locator target or a component from `component()`; `on` clicks a message other than the current one, `at` dates the click (`interaction.created_at`), `interaction` delivers one built by `interaction()` (the same click twice, two clicks racing) |
 | `component(target, on=None)` | the button or select a target names, as the admin sees it now; clicking it later presses that very component even after the message was drawn again (a stale click) |
 | `interaction(on=None, target=None, at=None)` | the interaction Discord would send, not sent: a slash command's with nothing given, a click on `target` of `on` otherwise; hand it to `click(..., interaction=)` or to an entry point the scenario does not open (`open_setup_dashboard`, `run_feature_command`, a records browser) |
@@ -91,9 +93,12 @@ User actions (each mints a fresh interaction, like Discord):
 | `click_after_restart(target, on=, interaction=)` | a click that lands when no view holds its message (after `restart()`, or once the view timed out), routed as discord.py routes it: through the dynamic items the bot registers (`registered_items()`, the forms' and every command's `dynamic_items`), rebuilt from the message; returns the interaction |
 | `submit_modal_after_restart()` | the pending modal submitted once its form is gone: it reaches `Events.on_interaction`, as on Discord; returns the interaction |
 | `click_custom_id(custom_id, on=None)` | a click Discord delivers by its custom id alone to a bot that holds no view for it (a control drawn before a restart, or before a release removed its feature), routed through the dynamic items; `on=None` when there is no message to edit; returns the interaction |
+| `start_up()` | Keiko's process becomes ready on the scenario's server (a deploy, a restart): each command's ready hook runs through the shared listener (`Events.commands_ready`, which `on_ready` runs once per process) |
+| `react(message, emoji, member=None)` / `unreact(...)` | `member` (the scenario's user by default) adds or takes back a reaction on a message, delivered as Discord tells Keiko: a raw event through the shared listener (`Events.on_raw_reaction_add` / `_remove`, the member on an added one only), then every reaction Keiko took from a member meanwhile, as Discord reports that removal; a message keeps its `reactions` (each `emoji`, `count`, `me` for Keiko's own and the members' `user_ids`), Keiko adds its own with `add_reaction` and takes one with `remove_reaction`, refused with 403 when the channel denies `add_reactions` or, for a member's, `manage_messages` |
 | `expiry_loop_pass()` | one pass of the bot's expiry loop (`Events.sweep_forms`) a session's lifetime from now: what nobody touched since expires, what ended is forgotten, a failing pass is logged and never raised; like `sweep()`, the latest click's token is taken as alive |
 | `with later(seconds):` | the clock reads `seconds` later for what runs inside: a session's deadline, the fifteen minutes Discord honours an interaction token, a cooldown, the expiry loop's pass |
 | `discord_refuses(api, error=None, times=None)` | Discord answers the next `times` calls of `api` (every one when None) with `error` (a 500 by default) instead of doing them: `response.send_message`, `response.defer`, `response.edit_message`, `response.send_modal`, `followup.send`, `followup.edit_message`, `followup.delete_message`, `edit_original_response`, `delete_original_response`; each refusal is a `refused` event |
+| `interaction().token` | every interaction carries its own Discord token (`token`, `application_id`), and its followups post with it: a followup webhook given an earlier interaction's token edits only what that interaction sent, any other message answering Discord's 10008, as a member's reply kept and edited in place by a later click needs (`app/core/replies.py`); a message keeps its `content`, which a `followup_edit` event records |
 | `scenario.latency = seconds` | every first answer minted afterwards takes that long to reach Discord, and `is_done()` turns true only when it arrives; a second first answer sent meanwhile gets 40060 (`discord.HTTPException`), as on Discord; pair it with a short `ViewConstants.DEFER_AFTER_SECONDS` to race the late-answer clock |
 | `finish()` | lets any task the flow scheduled settle, the work a feature started in the background (`in_background`, after a save or a yes) included, for a few seconds at most; call at the end of card/design flows, and before asserting on what that work did (yielding to the loop a few times is not enough: the work waits on threads) |
 | `open_from(card, source=, ending=, back=)` | every later command opens from a button on `card`, a caller's screen (a /setup row): the card is sent first (`scenario.launcher`), then the feature opens with the `source`, `ending` and `back` that caller passes |
@@ -107,15 +112,25 @@ given), `expect_status(status, session=None)` (the session whose id
 was read from `scenario.session.id`, or the one on screen, stands as `status`:
 `"cancelled"`, `"awaiting"`...), `expect_message(kind=, title_contains=,
 description_contains=, content_contains=, ephemeral=, components_v2=,
-has_component=)`, `expect_component(label_or_action=, disabled=)`,
+has_component=)` (the title is the embed's, or a Components V2 card's first `## `
+heading: on a setup screen, the frame's "Configurando ..."), `expect_component(label_or_action=, disabled=)`,
 `expect_error(text)`, `expect_modal(title_contains=, field_labels=)`,
 `expect_configuration_values(*values)` (manager summary),
 `expect_persisted(db, collection, filter, subset)` /
 `expect_not_persisted(...)` / `get_persisted(...)`.
 
 Introspection: `scenario.outputs` (normalized events), `scenario.transcript`,
-`scenario.current_message`, `scenario.db`, and three views of the engine's
-state, read from the session store through the ids on screen:
+`scenario.current_message` (the newest live message showing a component the bot
+answers: a notice whose only buttons are links, such as a live notice's preview of
+one message, opens a page and leaves the focus where it was; its `attachments`, the
+files it carries now), `scenario.db`, `scenario.drawn` (every message state
+the bot sent or edited, oldest first, a `Drawn(event, components, files)` each: its event
+of `outputs`, its components as the payload Discord received, copied at that
+moment, with the custom ids and separators `outputs` leaves out, and the files the
+message carried then, by name; what a contract
+on Discord's own limits, a screen's exact layout or the picture of its step strip
+reads), and three views of the
+engine's state, read from the session store through the ids on screen:
 
 - `scenario.session` — the `FormSession` in front of the admin: the one
   behind the current message, or the child it opened when that child shows
@@ -128,6 +143,11 @@ state, read from the session store through the ids on screen:
   for, in the engine's store or in what the adapter holds beside it (a session
   one half forgot and the other kept leaks);
 - `scenario.pending_modal` — the modal waiting for a submit, or None;
+- `scenario.requests` — every call the bot made to Discord, oldest first, refused
+  ones included, a `Request(api, uploads)` each: the API as `discord_refuses`
+  names it (`original_response` too) and the names of the files it uploaded (an
+  edit that keeps the message's files uploads none); a send answers with its
+  message as the callback's `resource`, as discord.py 2.7 does;
 - `scenario.live_messages` — every message still on screen, oldest first, and
   `scenario.alias(message)` — the name (`M1`, `M2`...) `outputs` gives it;
 - `await scenario.fill_tokens(text)` — `text` with its `${...}` tokens filled
@@ -158,11 +178,14 @@ imports another one.
 Resolution order: explicit `custom_id` → localized button label
 (case-insensitive) → semantic alias. Every component the platform draws
 carries a `k:<session>:<revision>:<action>[:<arg>]` id, and aliases resolve
-to the `action[:arg]` part, so a target is locale-independent:
+to the `action[:arg]` part, so a target is locale-independent. An id a view
+makes its own (`card_confirm:<view id>`, so two copies of the view never share
+a click) is matched by the name before its view's id:
 
 | Target | Resolves to |
 |---|---|
 | `continue` / `confirm` | the green confirm button (`confirm`) |
+| `configure` | the intro's Configurar (`confirm`), never a card section's Configurar |
 | `cancel` | `cancel` |
 | `back` | `back`, `picker_back` |
 | `done` | the card's Done (`done`) |
@@ -170,7 +193,7 @@ to the `action[:arg]` part, so a target is locale-independent:
 | `pause` / `unpause` / `disable` | `lifecycle:<action>` |
 | `help` / `preview` / `history` | `aside:<action>` |
 | `customize:<section key>` / `reset:<section key>` | the button that opens or resets the card section with that key (`customize:exceptions`, `customize:streamer`); a refused modal step drawn as a one-field card is keyed by its step (`customize:link`). Never a position |
-| `option:<label>` | an options-grid button by label |
+| `option:<label>` | an options-grid button by label, or the Choose beside the block option whose bold name is `<label>` (a single choice whose options each explain themselves) |
 | `design:<value>` | the design gallery entry whose `value` is `<value>` |
 | `section:<step_key>` | the manager panel section that edits `<step_key>` (they all share the "Edit" label) |
 
@@ -182,7 +205,7 @@ the YAML select key (e.g. `allowed_chats`).
 
 What a message shows is the snapshot taken when it was sent or edited
 (`FakeMessage.registered_items`), not a view object's current children.
-Three real behaviors fall out of that model:
+Five real behaviors fall out of that model:
 
 - a click on a component whose message was replaced fails the scenario
   with the real `View interaction referencing unknown view for item ...`
@@ -193,7 +216,23 @@ Three real behaviors fall out of that model:
 - a message sent as a Components V2 container refuses `content` and
   `embed` on edit with the real `50035` (`discord.HTTPException`), and
   keeps what it showed — the flag is fixed at send time, so the executor's
-  send-then-delete replacement is exercised here exactly as on Discord.
+  send-then-delete replacement is exercised here exactly as on Discord;
+- a followup send answers None, the message sent all the same, unless it is
+  called with `wait=True`, as discord.py's `Webhook.send` does, so code that
+  reads the message it sent (its id, its `delete`) fails offline as on Discord
+  when it did not wait for it;
+- a message carries the files it was sent with (`files`, `file`) as its
+  `attachments` (`FakeAttachment(filename, data)`), kept by an edit that does not
+  pass `attachments` and all replaced by one that does; a send or an edit whose
+  view draws a picture from `attachment://<name>` the message would not carry is
+  refused with `50035` and changes nothing, so a setup screen that loses the file
+  of its step strip fails the scenario that drew it.
+
+A modal is checked the same way when it is sent: one whose `Label` wraps a text
+input that still carries a label of its own is refused with the real `50035`
+("Cannot set label on a TextInput in a Label component", `refuse_labelled_inputs`
+in `tests/mocks/discord.py`) and never opens, so the scenario finds no pending
+modal.
 
 Dispatch calls the clicked component's own `callback`, the way discord.py's
 `ViewStore` does; every component the renderer draws routes that callback
@@ -211,7 +250,7 @@ await scenario.click("customize:exceptions")                 # the section's own
 await scenario.select_option("general", target="allowed_chats")
 await scenario.go_back()                                     # back on the card
 await scenario.click("customize:own_links")                  # the list's Add: its modal
-await scenario.submit_modal({"Digite o link ou site": "spam.com"})
+await scenario.submit_modal({"Link ou site": "spam.com"})
 await scenario.click("done")               # validates the card's `required` and advances
 ```
 
@@ -235,10 +274,11 @@ One event per Discord API call (never coalesced), shape:
 ```
 
 Unstable data never appears: message ids become `M1, M2, ...` aliases,
-session-coded custom_ids are omitted, timestamps are dropped, URLs reduced
-to basenames. Two identical runs produce identical `outputs` (enforced by
-`test_harness.py`). Assert on the normalized dicts, with the `expect_*`
-helpers, or against a golden book (below).
+session-coded custom_ids are omitted, an id a view makes its own keeps only
+its name, timestamps are dropped, URLs reduced to basenames. Two identical
+runs produce identical `outputs` (enforced by `test_harness.py`). Assert on
+the normalized dicts, with the `expect_*` helpers, or against a golden book
+(below).
 
 ## Golden books
 

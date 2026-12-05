@@ -20,6 +20,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from app.core.commands import command_for
+from tests.helpers.components import card_texts
 from tests.helpers.slash_tree import synced_tree
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.regression]
@@ -44,8 +45,8 @@ async def test_the_roles_sync_of_a_server_without_the_feature_names_its_real_com
 
     await service.set_on_default_roles_sync(interaction)
 
-    description = interaction.followup.send.await_args.kwargs["embed"].description
-    message, _closing = description.split("\n-# ", 1)
+    view = interaction.followup.send.await_args.kwargs["view"]
+    _title, message, *_footer = card_texts(view)
     registered = tree.path_of(command_for("default_roles").cogs, locale)
     assert len(registered) == 1
     assert NAMED.findall(message) == registered
