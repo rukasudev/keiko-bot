@@ -1,8 +1,10 @@
 """The generated docs pages: `docs/index.html`, the index of every doc,
 `docs/yaml-reference.html`, the YAML reference, generated from the root model of every
 type in `YAML_TYPES`, from the files of each type and from the Portuguese of
-`translations.yml`, and `docs/design-system.html` with its files in
-`docs/design-system/` (`scripts/keiko/designdoc`).
+`translations.yml`, with its English text per type for agents in
+`docs/yaml-reference/<type>.md`, and `docs/design-system.html` with its data in
+`docs/design-system/`, its text for agents in `docs/design-system.md` and a text per
+component in `docs/design-system/components/<id>.md` (`scripts/keiko/designdoc`).
 
     make docs                                    # writes every page into docs/
     python -m scripts.keiko docs --check         # exit 1 when a page is stale
@@ -18,7 +20,7 @@ from pathlib import Path
 
 from scripts.keiko.yamldoc.files import Reading, read_file
 from scripts.keiko.yamldoc.index import REFERENCE, index
-from scripts.keiko.yamldoc.page import Documented, render
+from scripts.keiko.yamldoc.page import TEXTS, Documented, reference_texts, render
 from scripts.keiko.yamldoc.schema import read_schema
 from scripts.keiko.yamldoc.translations import load_translations
 
@@ -65,9 +67,11 @@ def docs_index(
 def pages() -> dict[str, str | bytes]:
     """Every file `make docs` writes, by its path in `docs/`."""
     design = _design_pages()
+    documents = [documented(kind) for kind in YAML_TYPES]
     return {
         INDEX: docs_index(written=_texts(design)),
-        REFERENCE: reference(),
+        REFERENCE: render(documents, load_translations()),
+        **reference_texts(documents),
         **design,
     }
 
@@ -87,8 +91,8 @@ def _texts(built: Mapping[str, str | bytes]) -> dict[str, str]:
 
 
 def write(folder: Path) -> list[Path]:
-    """Write every page into `folder`, remove the design site's files no build writes
-    any more, and return the paths written."""
+    """Write every page into `folder`, remove the files of the design site and of the
+    reference's texts that no build writes any more, and return the paths written."""
     folder.mkdir(parents=True, exist_ok=True)
     built = pages()
     for path in _leftovers(folder, built):
@@ -152,8 +156,9 @@ def _leftovers(folder: Path, built: dict[str, str | bytes]) -> list[Path]:
 
     return sorted(
         path
-        for path in (folder / FOLDER).glob("*")
-        if path.relative_to(folder).as_posix() not in built
+        for owned in (FOLDER, TEXTS)
+        for path in (folder / owned).rglob("*")
+        if path.is_file() and path.relative_to(folder).as_posix() not in built
     )
 
 

@@ -1,6 +1,6 @@
 """Golden books: what each canonical path shows, pinned to one file per form.
 
-A golden is the definition of "the admin sees the same thing" (review II.3):
+A golden is the definition of "the admin sees the same thing":
 a later run of the same path must reproduce it exactly. A change to what an
 admin sees is listed in `docs/ux-changes.md` first, and the books are
 re-recorded once, at the end of the change

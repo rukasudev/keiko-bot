@@ -89,11 +89,25 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     for path in written:
         print(f"created {path.relative_to(ROOT)}")
-    print(
-        f"next: add `{arguments.name}` to COMMANDS in app/commands/__init__.py, "
+    print(next_steps(arguments.name, arguments.form))
+    return 0
+
+
+def next_steps(name: str, form: bool) -> str:
+    """What the author of the command `name` does after the scaffold."""
+    steps = (
+        f"next: add `{name}` to COMMANDS in app/commands/__init__.py, "
         "write the copy, then run the tests (docs/commands.md)"
     )
-    return 0
+    if not form:
+        return steps
+
+    return (
+        f"{steps}\n"
+        "the form: pick each field's style from app/design/styles.yml and each "
+        "screen's components from docs/design-system.md, never a look of its own "
+        '(CLAUDE.md, "Building a screen from the design system")'
+    )
 
 
 if __name__ == "__main__":

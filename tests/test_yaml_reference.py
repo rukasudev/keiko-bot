@@ -2,7 +2,10 @@
 current, every field of every schema says what it does and names its role, the
 generator shows what a reader needs of each field (its role, its type, its rules, a
 real example), and every text has a current Portuguese in
-`scripts/keiko/yamldoc/translations.yml`.
+`scripts/keiko/yamldoc/translations.yml`. Its English text for agents,
+`docs/yaml-reference/<type>.md`, is current for every type, gives every model the type
+reaches a heading of its own and every union a table of the value that picks each
+kind, and keeps each line short enough to read.
 
 The models still being rewritten are listed in `UNDESCRIBED` by type; a listed model
 whose fields are all described fails, so the list only shrinks. The types not
@@ -23,10 +26,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from scripts.keiko.yamldoc import DOCS, reference  # noqa: E402
+from scripts.keiko.yamldoc import DOCS, current, documented, reference  # noqa: E402
 from scripts.keiko.yamldoc.files import read_file  # noqa: E402
 from scripts.keiko.yamldoc.index import REFERENCE  # noqa: E402
-from scripts.keiko.yamldoc.page import Documented, payload, render  # noqa: E402
+from scripts.keiko.yamldoc.page import (  # noqa: E402
+    Documented,
+    payload,
+    reference_text,
+    reference_texts,
+    render,
+    text_file,
+)
 from scripts.keiko.yamldoc.schema import ROLES, read_schema  # noqa: E402
 from scripts.keiko.yamldoc.translations import (  # noqa: E402
     Translations,
@@ -39,11 +49,11 @@ from app.core.commands import YAML_TYPES, YamlType  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
-UNDESCRIBED: dict[str, frozenset[str]] = {
-}
+UNDESCRIBED: dict[str, frozenset[str]] = {}
 
 UNTRANSLATED: frozenset[str] = frozenset()
 
+LONGEST_LINE = 1000
 FLOW_PATH = "fixtures/demo/flow.yml"
 FLOW_PT = """\
 flow.yml/Flow.version:
@@ -62,6 +72,12 @@ def _schemas():
             yield pytest.param(kind.name, read_schema(model), id=kind.name)
 
 
+def _agent_texts():
+    for kind in YAML_TYPES:
+        document = documented(kind)
+        yield pytest.param(document, reference_text(document), id=kind.name)
+
+
 def _texts():
     for kind in YAML_TYPES:
         model = kind.model()
@@ -76,6 +92,32 @@ def test_the_yaml_reference_is_current():
     current = page.read_text(encoding="utf-8") if page.exists() else ""
 
     assert current == reference(), "docs/yaml-reference.html is stale: run make docs"
+
+
+def test_every_type_has_its_current_text_for_agents():
+    texts = reference_texts([documented(kind) for kind in YAML_TYPES])
+    stale = [name for name, said in texts.items() if not current(DOCS / name, said)]
+
+    assert set(texts) == {text_file(kind.name) for kind in YAML_TYPES}
+    assert not stale, f"docs/{stale} is stale: run make docs"
+
+
+@pytest.mark.parametrize("document, said", list(_agent_texts()))
+def test_every_model_a_type_reaches_is_a_heading_of_its_text(document, said):
+    schema = document.schema
+    headings = re.findall(r"^## (.+)$", said, re.M)
+    unions = re.findall(r"^### (.+)$", said, re.M)
+
+    assert set(schema.reached) <= set(headings)
+    assert len(headings) == len(set(headings))
+    assert set(schema.kinds_reached) <= set(unions)
+
+
+@pytest.mark.parametrize("document, said", list(_agent_texts()))
+def test_no_line_of_a_text_for_agents_is_too_long_to_read(document, said):
+    longest = max(said.splitlines(), key=len)
+
+    assert len(longest) <= LONGEST_LINE, f"{document.kind.name}: {longest[:80]}"
 
 
 @pytest.mark.parametrize("name, schema", list(_schemas()))
@@ -370,6 +412,29 @@ def test_the_page_embeds_the_payload_it_draws_and_fetches_nothing():
     )
     assert not re.search(r"""(src|href)=["']?(https?:)?//""", page)
     assert "@import" not in page
+
+
+def test_the_text_for_agents_shows_each_key_its_rules_and_the_kind_each_value_picks():
+    said = reference_text(_documented())
+    rows = {
+        cells[0]: cells[1:]
+        for line in said.splitlines()
+        if (cells := [cell.strip() for cell in line.strip("|").split(" | ")])
+        and line.startswith("| `")
+    }
+
+    assert said.startswith("# flow.yml (generated)\n")
+    assert "A flow of `screens`." in said
+    assert (
+        "`fixtures/*/flow.yml`" in said and "`tests.helpers.yaml_schemas:Flow`" in said
+    )
+    assert rows["`version`"] == ["number", "`1`", "The version a session is pinned to."]
+    assert rows["`steps`"][:2] == ["list of one Step", "required"]
+    assert rows["`lines`"][2].endswith("Rules: minimum 1, maximum 5.")
+    assert rows["`options`"][2].endswith("Rules: minItems 1.")
+    assert rows["`intro`"] == ["IntroStep"]
+    assert rows["`pick`"] == ["PickStep"]
+    assert "pt-br: Oi" not in said and "A versão" not in said
 
 
 def test_the_reference_is_the_same_every_time_it_is_built():

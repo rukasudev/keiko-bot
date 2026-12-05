@@ -36,35 +36,37 @@ key. How the change then reaches the database is in `docs/migrations.md`.
 
 ## The layout
 
-The new database ships in two pull requests. The code reads a collection once the
-pull request in the "arrives" column is merged, and the collections in the "today"
-column until then. The old ones stay one release after the copy (expand, then
-contract) and a later schema file drops them.
+| database | collection | one document per | holds |
+|---|---|---|---|
+| `keiko` | `settings` | Keiko (one document) | `options`: presence, the prefix of a new server, Keiko's owner, the operator server and channels |
+| `keiko` | `integrations` | integration | `options`: on or off, the settings it needs |
+| `keiko` | `subscriptions` | external account Keiko follows (`twitch:{login}`, `youtube:{handle}`, `kick:{slug}`) | `state`: the last live, the hub confirmation, Kick's broadcaster id and subscription id |
+| `keiko` | `schedules` | thing set for a time | a reminder on the reminders API, or a job due on Keiko's own loop at its `due_at` (a YouTube hub renewal, a live's next check, the roles by time daily pass) |
+| `guild` | `settings` | server | `options`: language, time zone, prefix; `state`: owner, Keiko present, joined, left |
+| `guild` | `cogs` | server and cog | `enabled`, `options` (what the form saved), `state` (what Keiko learned, `schema_version` included) |
+| `guild` | `members` | server and member | `options`: the birthday; `state`: what Keiko keeps about the member |
+| `guild` | `messages` | message Keiko posted and will edit | the cog, the subject, the channel, the message id |
+| `guild` | `logs` | log record | the debug logs, with the full traceback; 30 days (`docs/releasing.md`, "Reading the logs") |
+| `guild` | `logs_files` | one mark (`_id: "retention"`) | how far back the logs files channel holds none of Keiko's files past their age (`docs/releasing.md`, "What the logs files channel keeps") |
+| `guild` | `analytics_archives` | month posted as a file (`_id` the month, `2026-09`) | `posted_at`, `events`, `files`; kept, twelve a year (below, "The monthly archive") |
+| `events` | `changes` | change | what changed in a config, in the server settings or in Keiko's presence; written at once, kept forever |
+| `events` | `activity` | thing a command did | a blocked link, a delivery Discord refused, a greeting; written in the batch, 90 days |
+| `events` | `interactions` | thing someone asked for | a command, a button, a setup, a failure; written in the batch, 90 days |
+| `analytics` | `counts` | server and month | how many of each event type, day by day; 400 days after its last update |
+| `analytics` | `lifetime` | server | setups, value delivered, errors, size; 365 days after Keiko left the server |
+| `analytics` | `keiko` | Keiko-wide counter | totals across every server; kept, since they name no server and no member |
+| `traces` | `runs` | unit of work that failed, logged an error or took over 2 s, and form session that failed or lasted over 15 min | the trace with its bounded lines, written in the batch; 30 days |
+| `migrations` | `changelog`, `lock` | applied file; the one lock | the ledger and the lock of `docs/migrations.md` |
 
-| database | collection | one document per | holds | today | arrives |
-|---|---|---|---|---|---|
-| `keiko` | `settings` | Keiko (one document) | `options`: presence, the prefix of a new server, Keiko's owner, the operator server and channels | `configs.data`, `configs.admin` | database PR 1 |
-| `keiko` | `integrations` | integration | `options`: on or off, the settings it needs | `configs.integrations` | database PR 1 |
-| `keiko` | `subscriptions` | external account Keiko follows (`twitch:{login}`, `youtube:{handle}`, `kick:{slug}`) | `state`: the last live, the hub confirmation, Kick's broadcaster id and subscription id | `audit.notifications_twitch`, part of `audit.reminders` | database PR 1 |
-| `keiko` | `schedules` | thing set for a time | a reminder on the reminders API, or a job due on Keiko's own loop at its `due_at` (a YouTube hub renewal, a live's next check, the roles by time daily pass) | the birthday and YouTube `reminder_id`s | database PR 1 |
-| `guild` | `settings` | server | `options`: language, time zone, prefix; `state`: owner, Keiko present, joined, left | `guild.moderations` without the feature flags | database PR 1 |
-| `guild` | `cogs` | server and cog | `enabled`, `options` (what the form saved), `state` (what Keiko learned, `schema_version` included) | the seven `guild.{cog}` collections | database PR 1 |
-| `guild` | `members` | server and member | `options`: the birthday; `state`: what Keiko keeps about the member | `reminders.birthdays` | database PR 1 |
-| `guild` | `messages` | message Keiko posted and will edit | the cog, the subject, the channel, the message id | `notifications.notifications_twitch` | database PR 1 |
-| `events` | `changes` | change | what changed in a config, in the server settings or in Keiko's presence; written at once, kept forever | the seven `events.{cog}`, `events.settings` | database PR 2 |
-| `events` | `activity` | thing a command did | a blocked link, a delivery Discord refused, a greeting; written in the batch, 90 days | `guild.blocked_links`, part of `guild.analytics_events` | database PR 2 |
-| `events` | `interactions` | thing someone asked for | a command, a button, a setup, a failure; written in the batch, 90 days | the rest of `guild.analytics_events`, `audit.errors` | database PR 2 |
-| `analytics` | `counts` | server and month | how many of each event type, day by day | `guild.analytics_guild_month` | database PR 2 |
-| `analytics` | `lifetime` | server | setups, value delivered, errors, size | `guild.analytics_guild_profile` | database PR 2 |
-| `analytics` | `keiko` | Keiko-wide counter | totals across every server | `guild.block_links_totals` | database PR 2 |
-| `traces` | `runs` | unit of work that failed or took over 2 s | the trace, written in the batch | new | database PR 2 |
-| `migrations` | `changelog`, `lock` | applied file; the one lock | the ledger and the lock of `docs/migrations.md` | the same | database PR 1 |
-
-Only the analytics writer writes to `analytics`. Log lines (`guild.logs`, 30 days)
-do not move: they leave Mongo for a log service in a later pull request.
-`guild.analytics_archives` and `guild.logs_files` stay where they are until database
-PR 2 moves them to `keiko.schedules`. The Stream Elements channel id is not a
-subscription: it stays in the feature's `guild.cogs` document, under `state`.
+Only the analytics writer writes to `analytics`. The Stream Elements channel id is
+not a subscription: it stays in the feature's `guild.cogs` document, under `state`.
+The bot no longer reads the collections of v0.9 the data migrations copied from
+(`guild.moderations` and the seven `guild.{cog}`, `configs.*`, `audit.*`,
+`reminders.birthdays`, `notifications.*`, the `events.{cog}`,
+`guild.analytics_events`, `guild.analytics_guild_month`,
+`guild.analytics_guild_profile`, `guild.blocked_links`, `guild.block_links_totals`);
+dropping one is a schema file of its own, once no deployed version reads it
+(`docs/migrations.md`, "The rules").
 
 ## The documents
 
@@ -188,7 +190,11 @@ document. A menu of reactions keeps the emoji the admin chose for each role in i
 item, `emojis` (`{value: {<role id>: <emoji>}}`: a character emoji, or a server's as
 `<:name:id>`), a role it does not name wearing the number of its place; Keiko reacts
 with each one and finds a member's reaction's role by it, a server's emoji by its id.
-`posted_message` and `delete_posted` (`app/core/posted.py`) find and delete such a
+A menu saved with no kind, no side image or no emoji per role
+(`options.menus.values[].kind`, `picture`, `emojis`) reads as a menu of a select with
+no image beside its title, each role wearing its number on a menu of reactions
+(`menu_of` in `app/commands/reaction_roles/service.py`), so those fields need no
+migration. `posted_message` and `delete_posted` (`app/core/posted.py`) find and delete such a
 message for any command, by its key and subject.
 
 One schedule per server and date holds the reminder every birthday on that date
@@ -213,18 +219,109 @@ events.changes | events.activity | events.interactions
 ```
 
 One call writes every event: `analytics.record(type, guild_id=, cog=, actor=,
-props=, session_id=)` (`app/core/analytics.py`, `docs/analytics.md` section 1).
+props=, session_id=)` (`app/core/analytics.py`, `docs/analytics.md` §1).
 A change is written at once and kept; activity and interactions are written in
 the analytics writer's batch and expire 90 days after `ts`; a type whose
 collection is `none` (`value.delivered`) has no document and is only counted.
 `app/data/events/{changes,activity,interactions}.py` read and delete them by
 server, cog, type, time and actor, every read with its Mongo limit, and never
 name a command: a command's prop paths (`props.host` for the sites block links
-counts) stay in its service.
+counts) stay in its service. A history reads at most `EVENTS_HISTORY_READ_LIMIT`,
+the /admin guild timeline `ANALYTICS_TIMELINE_READ_LIMIT` from each collection, and
+a report the newest `ANALYTICS_REPORT_READ_LIMIT` events of its type. Counts by type,
+by site or by member are aggregations (`count_by_field`), never a read of
+every document.
 
 `analytics.counts` is one document per server and month, with the day's counts
 inside it: `{_id: "{guild}|2026-11", guild_id, month, days: {"10": {"link_blocked|block_links": 4}}}`
 (the type loses its dots, which an update path would read as nesting).
+
+## Analytics storage
+
+`analytics.keiko` holds, per month, `day:YYYY-MM` (every server summed, by day) and
+`commands:YYYY-MM` (each command's calls, failures, error types and latency buckets,
+by the edges `Commands.COMMAND_LATENCY_EDGES_MS`), and the tallies the catalog
+declares: `blocked:total` and `blocked:site:{host}` (`{_id, host, blocked}`), one
+for each `link.blocked`. A
+site is the full host as it was blocked (`www.` dropped, subdomains kept), never a
+path or a link. Per site and per member a server keeps only its `link.blocked`
+activity of the last 90 days, which disabling block links deletes; its all-time
+total is its lifetime's `features.block_links.value_count`.
+
+`analytics.lifetime` is what every dashboard reads, so a screen costs one document
+instead of a collection scan. It is also the frozen snapshot `guild.removed`
+reports, which is why that event is emitted **before** `remove_all_cache_by_guild`
+runs in `on_guild_remove`. The writer advances it as each event's `lifetime` block
+in the catalog declares (`docs/analytics.md` §4); the admins a server had are kept
+once each, up to `Commands.ANALYTICS_LIFETIME_ADMINS_MAX`, in `admins_count`.
+
+### The current size of a server
+
+`guild.joined` carries the size bucket of the day Keiko joined. Once a day
+(`Analytics.measure_guild_sizes`, `app/core/jobs.py`, at
+`ANALYTICS_ARCHIVE_HOUR:ANALYTICS_ARCHIVE_MINUTE` UTC) every guild Keiko is in
+that has a lifetime gets `size_bucket` (the same `bucket_size` vocabulary:
+`<50`, `50-500`, `500-5k`, `5k+`) and `size_measured_at` on it, in one bulk write
+off the loop (`analytics_writer.record_guild_sizes`), so a report can compare large
+servers with small ones. It is a measurement, not an event: nothing goes to the
+event collections or the queue, and the lifetime is written through the same
+`lifetime_operation` the writer uses, with `upsert=False`. It never creates a
+lifetime: a lifetime is still born from a guild's first event, so the reports keep
+counting the guilds they counted, and a guild `/admin forget` erased stays
+erased. A guild whose member count Discord does not report is left as it was.
+
+### The monthly archive
+
+Activity and interactions live 90 days, then only the daily counts remain, so each
+month also leaves as a file a funnel can be rebuilt from (changes are kept for good
+and not archived). The `Analytics` cog (`Analytics.archive_months`,
+`app/core/logs_archive.py`) runs a pass every day at the same hour and posts, oldest
+first, every complete month no pass has posted whose first day the raw events still
+reach (`logs_archive.months_to_archive`), on the logs files channel: one message in
+Keiko's voice (`texts.admin_logs.monthly_events`) with the file attached, then the
+month's mark in `guild.analytics_archives`. A day the bot was down, a pass that failed, or a
+month that failed alone (it never holds the months after it) is caught up by the
+next pass while the month's first day is inside the 90 days; a month that
+started earlier has already lost its first events and is left. A month without
+events posts nothing.
+
+A month goes out at least once, not exactly once: a pass that fails after a file
+went out posts the whole month again on the next pass. Both copies hold the same events, but each hashes
+the sessions under its own key (below), so read one copy, never the two together.
+
+Keiko keeps for good only what names no server and no member; anything that
+does keeps a TTL. So the archive leaves without identity
+(`archive.without_identity`): of each activity and interaction, merged oldest
+first, it keeps `_id`, `ts`, `type`, `cog`, the actor's `kind` (never its id),
+`session_id` (hashed, see below), `props` and `v`
+(`Commands.ANALYTICS_ARCHIVE_FIELDS`), and drops `guild_id`, `trace_id` and any
+other field, so a Discord id added to the envelope later (a channel, a message,
+an interaction, an owner) never reaches the file; it also drops every property
+whose name ends in `_id` and every property the catalog lists in `private_props` (a
+blocked link's address). The catalog declares no property that names a person or
+a server, so the file rebuilds a funnel without telling servers apart.
+
+The session id leaves only as a keyed hash: the daily log exports on the same
+channel carry the stored one next to the guild and user ids, so the archive
+writes `blake2b(session_id, key, digest_size=8)` instead, under a key drawn for
+each monthly pass (`secrets.token_bytes`) and never stored. A session still groups
+its events inside a month's file, but no line matches a stored session id or
+another pass's hash, and the daily exports a line could be matched to by its `ts`
+are deleted after 90 days.
+
+Though it names no one, the file is sealed to the age public key the daily
+backup uses too (`logs_archive.seal`, SSM `/keiko/backup/age_public_key`,
+`BACKUP_AGE_PUBLIC_KEY` locally), and only the private key, which the bot never
+holds, opens it. Without a valid public key nothing is read or posted, the log
+channel says why, and every month still inside the 90 days is posted by the
+first pass after the key exists.
+
+The file is `keiko_events_<YYYY-MM>.jsonl.gz.age`: gzipped relaxed Extended JSON
+Lines, one event per line, oldest first, each read by its catalog version `v`. The logs tool ingests only `.log` and `.jsonl.gz` from that channel, so it
+never takes the archive for log records. A month over the channel's upload limit
+once sealed (`logs_archive.plaintext_limit`) is split in halves of the month, as
+many times as it takes, into `keiko_events_<YYYY-MM>_<n>-of-<total>.jsonl.gz.age`.
+Opening one is `docs/releasing.md`, "Backup and restore".
 
 ## Redis
 
