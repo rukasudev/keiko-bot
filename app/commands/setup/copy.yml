@@ -12,6 +12,9 @@ facts:
   categories:
     type: text
     description: The greeting's line per category, joined.
+  checked:
+    type: number
+    description: How many set-up features the permissions screen checks.
   change:
     type: enum
     values: [none, enabled, disabled]
@@ -19,6 +22,9 @@ facts:
   features:
     type: text
     description: The features of a category, joined in one phrase.
+  problems:
+    type: text
+    description: What Keiko is missing for one feature, a line each, or the line that all is good.
   state:
     type: enum
     values: [pending, activated, configured, paused]
@@ -157,6 +163,33 @@ ui:
           placeholder:
             en-us: Change prefix
             pt-br: Alterar prefixo
+    permissions:
+      place:
+        en-us: "`${context.commands.setup}` › Permissions"
+        pt-br: "`${context.commands.setup}` › Permissões"
+      title:
+        en-us: 🩺 Keiko's Permissions
+        pt-br: 🩺 Permissões do Keiko
+      description:
+        en-us: "I checked what I need for each configured feature:"
+        pt-br: "Conferi o que eu preciso para cada funcionalidade configurada:"
+      overrides:
+        - when:
+            key: setup.facts.checked
+            is: 0
+          description:
+            en-us: No feature is set up yet, so there is nothing for me to check. Set one up and come back!
+            pt-br: Nenhuma funcionalidade configurada ainda, então não tenho o que conferir. Configure uma e volte aqui!
+      # open: row names -> a CardRow
+      rows:
+        feature:
+          description:
+            en-us: "$emoji **$name**\n$problems"
+            pt-br: "$emoji **$name**\n$problems"
+        ok:
+          description:
+            en-us: ✅ All good here
+            pt-br: ✅ Tudo certo por aqui
     greeting:
       title:
         en-us: 🐶 Hello, I'm Keiko!
@@ -250,25 +283,6 @@ ui:
         en-us: No changes recorded here yet. Set up a feature and it shows up in this list!
         pt-br: Ainda não tem nenhuma mudança registrada por aqui. Configure uma funcionalidade e ela aparece nesta lista!
 
-  # open: response names -> a Response
-  responses:
-    permissions:
-      title:
-        en-us: 🩺 Keiko's Permissions
-        pt-br: 🩺 Permissões do Keiko
-      description:
-        en-us: "I checked what I need for each configured feature:"
-        pt-br: "Conferi o que eu preciso para cada funcionalidade configurada:"
-      footer: null
-      empty:
-        en-us: No feature is set up yet, so there is nothing for me to check. Set one up and come back!
-        pt-br: Nenhuma funcionalidade configurada ainda, então não tenho o que conferir. Configure uma e volte aqui!
-      # open: line names -> a line template
-      lines:
-        ok:
-          en-us: ✅ All good here
-          pt-br: ✅ Tudo certo por aqui
-
   # open: error names -> an ErrorBlock
   errors:
     refused_prefix:
@@ -308,11 +322,6 @@ ui:
       label:
         en-us: Manage
         pt-br: Gerenciar
-    permissions:
-      label:
-        en-us: Permissions
-        pt-br: Permissões
-      emoji: 🩺
     dashboard:
       label:
         en-us: Setup

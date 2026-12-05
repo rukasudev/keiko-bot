@@ -19,11 +19,12 @@ from app.core.servers import set_feature_enabled
 from app.core.utils import ml
 from app.commands.birthdays.service import save_birthday_config
 from app.commands.setup import service as setup_service
-from app.commands.setup.service import category_page, permission_report
+from app.commands.setup.service import category_page, permissions_screen
 from app.forms.features import feature_for
 from app.forms.features.feature import CommitContext, OpenContext
 from app.forms.form.form_state import Answer
 from tests.helpers.activation import setup_row_text
+from tests.helpers.components import card_rows
 from tests.helpers.permissions import EVERYTHING
 from tests.helpers.permissions import guild as server
 from tests.behavioral.flows.common import delete_feature
@@ -384,12 +385,13 @@ async def test_the_permissions_report_checks_the_features_that_are_on(deps):
     seed_cog(deps.mongo_client, "default_roles", dict(AUTO_ROLES))
     seed_cog(deps.mongo_client, "block_links", {**BLOCK_LINKS, "enabled": False})
 
-    embed = await permission_report(
+    view = await permissions_screen(
         server({100: EVERYTHING}, {201: 1, 202: 2}), GUILD_ID, "555", "pt-br"
     )
 
-    checked = [field.name for field in embed.fields]
-    assert checked == ["👩‍🎓 " + ml("default_roles.command.setup.label", "pt-br")], (
+    checked = [row.split("\n", 1)[0] for row in card_rows(view)]
+    label = ml("default_roles.command.setup.label", "pt-br")
+    assert checked == [f"👩‍🎓 **{label}**"], (
         "the report must check what is on, and not a paused feature"
     )
 

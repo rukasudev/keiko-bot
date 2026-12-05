@@ -95,7 +95,7 @@ def clickable_items(surface: Any) -> List[Any]:
 def clickable_targets(surface: Any) -> List[str]:
     """Human-readable list of what could be clicked, for error messages."""
     targets = []
-    for item in clickable_items(surface):
+    for item in map(wrapped, clickable_items(surface)):
         if isinstance(item, discord.ui.Button):
             provided = getattr(item, "_provided_custom_id", False)
             custom = named_custom_id(item, item.custom_id) if provided else None
@@ -215,9 +215,10 @@ def find_button(surface: Any, target: str, locale,
         if isinstance(item, discord.ui.Button) and codec_matches(item, codec_targets):
             return item
     for item in items:
-        if not isinstance(item, discord.ui.Button):
+        shown = wrapped(item)
+        if not isinstance(shown, discord.ui.Button):
             continue
-        if (item.label or "").lower() in lowered:
+        if (shown.label or "").lower() in lowered:
             return item
     if target.startswith("option:"):
         for item in items:

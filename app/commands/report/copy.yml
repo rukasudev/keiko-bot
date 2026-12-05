@@ -97,6 +97,7 @@ ui:
         en-us: "📝 Your ticket has been created! [Ticket ID: #$ticket]"
         pt-br: "📝 Seu ticket foi criado! [Ticket ID: #$ticket]"
       footer: ${ref.support_footer}
+      actions: [support]
       # open: field names -> a ResponseField
       fields:
         command:
@@ -135,6 +136,7 @@ ui:
           description:
             en-us: "❓ **I need details:** I want to understand what happened better. My team would like to know:\n\n> $question\n\nTap **Answer** below to tell me! 💌"
             pt-br: "❓ **Preciso de detalhes:** quero entender melhor o que aconteceu. Minha equipe quer saber:\n\n> $question\n\nToque em **Responder** abaixo para me contar! 💌"
+      actions: [support]
     answered:
       title:
         en-us: 📨 Answer sent!

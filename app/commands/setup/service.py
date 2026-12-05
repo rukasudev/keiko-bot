@@ -2,6 +2,7 @@
 each of their buttons opens, and the greeting that leads a new server to it."""
 
 import asyncio
+from dataclasses import replace
 from math import ceil
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
@@ -46,7 +47,6 @@ from app.ui.buttons import (
     SupportButton,
     button_look,
     button_style,
-    copy_button,
 )
 from app.ui.embed import (
     CardMessage,
@@ -101,40 +101,57 @@ async def send_history(interaction: discord.Interaction) -> None:
     await browser.send(interaction)
 
 
-async def permission_report(
+async def permissions_screen(
     guild: Any, guild_id: str, user_id: str, locale: str
-) -> discord.Embed:
-    """Keiko's missing permissions for each configured feature, as an embed."""
+) -> discord.ui.LayoutView:
+    """Keiko's missing permissions for each configured feature, a /setup page that
+    says where it lives above its title, then Voltar to the first page."""
     from app.forms.features import saved_settings
 
     configured = [
         spec for spec, state in await _states(guild_id) if state == "configured"
     ]
-    embed = response_embed(
-        "setup.ui.responses.permissions",
-        locale,
-        empty=not configured,
-        thumbnail=design.picture("nerd"),
+    copy = card_copy(
+        "setup.ui.cards.permissions", locale, command_facts(checked=len(configured))
     )
+    nerd = design.picture("nerd")
+    card = replace(component_frame("setup_dashboard"), thumbnail=nerd)
+    card_header(card.container, copy.title, copy.description, nerd, place=copy.place)
     for spec in configured:
         views = await saved_settings(spec.key, guild_id, user_id, locale, guild)
         problems = feature_problems(spec, views, guild, locale)
-        embed.add_field(
-            name=f"{spec.emoji} {change_label(spec.key, locale)}",
-            value="\n".join(problems)
-            or ml("setup.ui.responses.permissions.lines.ok", locale),
-            inline=False,
+        ok = ml("setup.ui.cards.permissions.rows.ok.description", locale)
+        body = card_row_text(
+            "setup.ui.cards.permissions.rows.feature",
+            locale,
+            command_facts(
+                emoji=spec.emoji,
+                name=change_label(spec.key, locale),
+                problems="\n".join(problems) or ok,
+            ),
         )
-    return embed
+        card_row(card.container, body)
+    _footer(card.container, copy.footer)
+    return SetupView(card, _navigation("back", show_first_page, locale))
 
 
-async def send_permissions(interaction: discord.Interaction) -> None:
-    """The permissions report for the server, privately."""
+async def show_permissions(interaction: discord.Interaction) -> None:
+    """Turn the /setup card into its permissions page."""
     locale = await interaction_language(interaction)
-    embed = await permission_report(
+    view = await permissions_screen(
         interaction.guild, _guild_id(interaction), str(interaction.user.id), locale
     )
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.response.edit_message(view=view)
+
+
+async def open_permissions(interaction: discord.Interaction, _about: str) -> None:
+    """The permissions page on a message of its own, opened by the button a message
+    carries; its Voltar draws the /setup first page there."""
+    locale = await interaction_language(interaction)
+    view = await permissions_screen(
+        interaction.guild, _guild_id(interaction), str(interaction.user.id), locale
+    )
+    await interaction.response.send_message(view=view, ephemeral=True)
 
 
 async def _state(guild_id: str, command_key: str) -> str:
@@ -220,7 +237,7 @@ def _card_buttons(locale: str) -> List[discord.ui.Item[Any]]:
     return [
         _below("help", _open_commands, locale),
         _below("history", send_history, locale),
-        copy_button("setup.ui.buttons.permissions", send_permissions, locale),
+        _below("permissions", show_permissions, locale),
         SupportButton(locale),
     ]
 

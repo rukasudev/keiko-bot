@@ -27,6 +27,7 @@ from app.constants import DiscordLimits
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import analytics, cache, members, trace
+from app.core.app_commands import feature_path
 from app.core.calendar import (
     calendar_span,
     span_days,
@@ -73,6 +74,7 @@ from app.forms.form.responses.styles import empty_value
 from app.forms.form.responses.summary import unwrap
 from app.ui.confirm_action import Redraw, answer_with
 from app.ui.embed import response_card, response_error_card
+from app.ui.message_actions import action_row, error_items, said
 from app.ui.records import RecordsBrowser
 
 SavedRoles = Union[List[str], str, None]
@@ -208,7 +210,8 @@ async def job_done(
 ) -> JobDone:
     """Run a setup's job and tell it: its clause under `default_roles.ui.texts.done`,
     or its failure line when there is no work to run or the work raised."""
-    failed = JobDone(failure=ml(f"default_roles.ui.texts.done.{failure}", locale))
+    line = said(f"default_roles.ui.texts.done.{failure}", locale)
+    failed = JobDone(failure=line.text, actions=line.actions)
     if work is None:
         return failed
 
@@ -536,7 +539,9 @@ class DefaultRolesFeature(GenericCogFeature):
         )
         redraw = await answer_with(interaction, giving)
         context = _commit_context(interaction, guild, config)
-        self.in_background(self.climb_from_scratch(redraw, time, context), context)
+        about = feature_path(interaction.client, self.key)
+        climbing = self.climb_from_scratch(redraw, time, context, about)
+        self.in_background(climbing, context)
 
     async def climbed_roles(self, interaction: discord.Interaction) -> JobDone:
         """Give every time role to the members already past it, after a setup's yes:
@@ -568,14 +573,21 @@ class DefaultRolesFeature(GenericCogFeature):
         return await climb_ladder(context.guild, document, now, zone)
 
     async def climb_from_scratch(
-        self, redraw: Redraw, time: Optional[str], context: CommitContext
+        self,
+        redraw: Redraw,
+        time: Optional[str],
+        context: CommitContext,
+        about: str = "",
     ) -> None:
         """Clear the asked rungs' start, then give each member past them their role,
-        and say how many climbed; a failure is told with the generic error."""
+        and say how many climbed; a failure is told with the generic error and the
+        buttons it names, a report `about` this command among them."""
         try:
             climbed = await self.climbed_from_scratch(time, context)
         except Exception:
-            await redraw(response_error_card("generic", context.locale))
+            failed = response_error_card("generic", context.locale)
+            items = error_items("generic", context.locale, admin=False, about=about)
+            await redraw(failed, *action_row(items))
             raise
 
         given = response_card(

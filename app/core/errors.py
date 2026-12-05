@@ -6,9 +6,11 @@ from discord.ext import commands
 from app import logger
 from app.bot import DiscordBot
 from app.ui.embed import response_error_embed
+from app.ui.message_actions import carrying, error_items
 from app.constants import LogTypes as logconstants
 from app.exceptions import ErrorContext
 from app.core import analytics, metrics, utils
+from app.core.app_commands import english_path
 from app.core.trace import trace_scope
 from app.types.cogs import Cog
 
@@ -95,14 +97,25 @@ class Errors(Cog, name="errors"):
     async def send_default_error_message(
         self, interaction: discord.Interaction
     ) -> None:
-        """The generic error in the person's language; an answer Discord refuses is logged."""
+        """The generic error in the person's language, with the buttons it names (a
+        report about the command that failed, the support server); an answer Discord
+        refuses is logged."""
         embed = response_error_embed("generic", interaction.locale)
+        items = error_items(
+            "generic",
+            utils.parse_locale(interaction.locale),
+            admin=utils.is_guild_admin(interaction.user),
+            about=english_path(interaction.command),
+        )
+        shown = carrying(items)
 
         try:
             if interaction.response.is_done():
-                await interaction.edit_original_response(embed=embed)
+                await interaction.edit_original_response(embed=embed, **shown)
             else:
-                await interaction.response.send_message(embed=embed, ephemeral=True)
+                await interaction.response.send_message(
+                    embed=embed, ephemeral=True, **shown
+                )
         except discord.HTTPException as answer_error:
             logger.warn(
                 f"Could not tell the person a command failed: "

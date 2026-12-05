@@ -12,6 +12,7 @@ drawn_by:
 copy_keys:
 - errors.required_fields
 - errors.fill_one_field
+- errors.item_already_listed
 - errors.item_already_registered
 - errors.streamer_already_registered
 anatomy:
@@ -21,9 +22,10 @@ anatomy:
   copy_keys:
   - errors.required_fields
   - errors.fill_one_field
+  - errors.item_already_listed
   - errors.item_already_registered
   - errors.streamer_already_registered
-  says: One plain sentence under the card that removes itself, naming the fields, or pointing at the item already on the list.
+  says: One plain sentence under the card that removes itself, naming the fields, or the field to pick another item in.
 # open: a row of the refusal -> its buttons, in order
 rows: {}
 # open: variant names -> how a screen comes to draw it
@@ -44,6 +46,11 @@ rules:
   pinned_by:
   - tests/behavioral/regressions/test_panel.py::test_each_duplicate_birthday_is_told_once_and_the_next_member_is_not
   - tests/behavioral/regressions/test_panel.py::test_each_duplicate_streamer_is_told_once_and_the_next_streamer_is_not
+- says: A value is refused where it is entered (code-style rule 31). An item a list already holds is refused on the card that adds or edits one, as its key is entered, the field empty again, or its modal opened again on what was typed; the line names the field to pick another one in ("Esse membro já está na lista! Escolha outro em **Membro**. 🐶", `errors.item_already_listed`); a notice's streamer or youtuber is refused in its modal, the line pointing at the card's own button; a save that lost a race tells `errors.item_already_registered` on the screen drawn again.
+  pinned_by:
+  - tests/behavioral/contracts/test_a_value_is_refused_where_it_is_entered.py::test_a_value_the_list_holds_is_refused_on_the_card_it_is_entered_on
+  - tests/behavioral/regressions/test_birthdays.py::test_a_member_already_on_the_list_is_refused_when_picked_on_the_add_card
+  - tests/behavioral/scenarios/test_panel_flow.py::test_the_refusal_of_a_streamer_already_listed_points_at_the_cards_button
 dont:
 - Never tell a refusal inside the card.
 in_code: 'Whether a value is refused comes from its validator, the step''s rules and the list''s unique key; the adapter tells it as a plain line when its error block writes `refusal: field` (is_field_refusal). A command that will not run for a member draws the error card instead (response_error_card), as /aniversário does while self sign-up is off. A refusal wears no picture of its own: a card drawn as one (response_card(..., component="refusal")) wears only the picture its caller passes, which its screen names as its own. The page sets the text roles.'

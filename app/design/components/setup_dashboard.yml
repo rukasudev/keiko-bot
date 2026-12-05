@@ -22,7 +22,8 @@ copy_keys:
 - setup.ui.buttons.start
 - setup.ui.buttons.open
 - setup.ui.buttons.manage
-- setup.ui.buttons.permissions
+- setup.ui.cards.permissions
+- buttons.permissions
 - setup.ui.buttons.dashboard
 - buttons.help
 - buttons.history
@@ -33,6 +34,12 @@ copy_keys:
 - texts.page_footer
 - vocabulary.fallbacks.footer
 anatomy:
+- id: place
+  kind: text
+  role: secondary
+  copy_keys:
+  - setup.ui.cards.permissions
+  says: Only on a page a message's button opens away from /setup (the permissions page), above the title, where the page lives, "`/configurar` › Permissões".
 - id: title
   kind: text
   role: title
@@ -87,7 +94,9 @@ rows:
     emoji: 📚
     says: First under the first page's card, and after Configurar on the greeting; it opens the command list.
   - name: history
-    says: After Ajuda under the first page's card, the server's changes across every feature; Permissões, /setup's own button, and the Suporte link follow it.
+    says: After Ajuda under the first page's card, the server's changes across every feature.
+  - name: permissions
+    says: After Histórico, it draws the permissions page over the first page; the Suporte link follows it.
 # open: variant names -> how a screen comes to draw it
 variants:
   first_page:
@@ -98,6 +107,8 @@ variants:
     says: A category with more features than a page holds (ViewConstants.SETUP_PAGE_SIZE) shows them a page at a time, the blue Anterior and Próxima before Voltar, the one leading nowhere turned off, and the page counted in the footer.
   settings:
     says: 'The server settings: one row per value, the value quoted under what it is for, its select under it, then a grey Voltar.'
+  permissions:
+    says: 'Keiko''s permissions: a `-#` line above the title says where the page lives (`/configurar` › Permissões), Keiko''s nerd picture beside the title, one row per set-up feature with what Keiko is missing for it or "✅ Tudo certo por aqui", then a grey Voltar that draws the first page; drawn over the first page by its Permissões, and on a message of its own by the Permissões a message carries (message_actions), its Voltar still drawing the first page there.'
   greeting:
     says: 'What a server gets when Keiko joins, in its language: the card with the tricks of each category, then its language select, the blue 🔧 Configurar and the grey 📚 Ajuda.'
 rules:

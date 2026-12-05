@@ -3514,3 +3514,117 @@ form.yml/ValueTextsSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section is never
     required.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida nunca é obrigatória.
+copy.yml/ActionText:
+  en-us: "A line that tells the reader to do something by hand, and the buttons its message carries to do it."
+  pt-br: "Uma linha que pede para fazer algo à mão, e os botões que a mensagem dela leva para fazer isso."
+copy.yml/ActionText.text:
+  en-us: "The line, which keeps naming the way to do it by hand; `$name` marks a value the code fills ($count, $days)."
+  pt-br: "A linha, que continua dizendo como fazer à mão; `$name` marca um valor que o código preenche ($count, $days)."
+copy.yml/ActionText.actions:
+  en-us: "The buttons the line's message carries, in the order of the design catalog's `message_actions` row."
+  pt-br: "Os botões que a mensagem da linha leva, na ordem da linha `message_actions` do catálogo de design."
+copy.yml/Card.place:
+  en-us: "The subtext line above the title that says where the screen lives, for a screen a message's button opens away from its home; none when left out."
+  pt-br: "A linha de texto secundário acima do título que diz onde a tela fica, para uma tela que o botão de uma mensagem abre longe da casa dela; nenhuma quando omitida."
+copy.yml/ErrorBlock.actions:
+  en-us: "The buttons the error carries that do what its message tells the reader to do by hand (`/reportar`, `/suporte`, Editar on the item a refusal names), in the order of the design catalog's `message_actions` row; none when left out."
+  pt-br: "Os botões que o erro leva e que fazem o que a mensagem dele pede para fazer à mão (`/reportar`, `/suporte`, Editar no item que uma recusa nomeia), na ordem da linha `message_actions` do catálogo de design; nenhum quando omitido."
+copy.yml/Response.actions:
+  en-us: "The buttons the message carries that do what its text tells the reader to do by hand (its footer's `/suporte`), in the order of the design catalog's `message_actions` row; none when left out."
+  pt-br: "Os botões que a mensagem leva e que fazem o que o texto dela pede para fazer à mão (o `/suporte` do rodapé), na ordem da linha `message_actions` do catálogo de design; nenhum quando omitido."
+languages/commands.yml/Response.actions:
+  en-us: "The buttons the message carries that do what its text tells the reader to do by hand (its footer's `/suporte`), in the order of the design catalog's `message_actions` row; none when left out."
+  pt-br: "Os botões que a mensagem leva e que fazem o que o texto dela pede para fazer à mão (o `/suporte` do rodapé), na ordem da linha `message_actions` do catálogo de design; nenhum quando omitido."
+languages/errors.yml/ErrorBlock.actions:
+  en-us: "The buttons the error carries that do what its message tells the reader to do by hand (`/reportar`, `/suporte`, Editar on the item a refusal names), in the order of the design catalog's `message_actions` row; none when left out."
+  pt-br: "Os botões que o erro leva e que fazem o que a mensagem dele pede para fazer à mão (`/reportar`, `/suporte`, Editar no item que uma recusa nomeia), na ordem da linha `message_actions` do catálogo de design; nenhum quando omitido."
+languages/texts.yml/ActionText:
+  en-us: "A line that tells the reader to do something by hand, and the buttons its message carries to do it."
+  pt-br: "Uma linha que pede para fazer algo à mão, e os botões que a mensagem dela leva para fazer isso."
+languages/texts.yml/ActionText.text:
+  en-us: "The line, which keeps naming the way to do it by hand; `$name` marks a value the code fills ($count, $days)."
+  pt-br: "A linha, que continua dizendo como fazer à mão; `$name` marca um valor que o código preenche ($count, $days)."
+languages/texts.yml/ActionText.actions:
+  en-us: "The buttons the line's message carries, in the order of the design catalog's `message_actions` row."
+  pt-br: "Os botões que a mensagem da linha leva, na ordem da linha `message_actions` do catálogo de design."
+languages/errors.yml/All:
+  en-us: "True when every rule holds."
+  pt-br: "Vale quando todas as regras valem."
+languages/errors.yml/All.all:
+  en-us: "The rules that must all hold."
+  pt-br: "As regras que precisam valer todas."
+languages/errors.yml/AnyOf:
+  en-us: "True when at least one rule holds."
+  pt-br: "Vale quando pelo menos uma regra vale."
+languages/errors.yml/AnyOf.any:
+  en-us: "The rules one of which must hold."
+  pt-br: "As regras das quais uma precisa valer."
+languages/errors.yml/Count:
+  en-us: "Bounds on how many values an answer holds."
+  pt-br: "Limites de quantos valores uma resposta guarda."
+languages/errors.yml/Count.max:
+  en-us: "The most values the rule accepts."
+  pt-br: "O máximo de valores que a regra aceita."
+languages/errors.yml/Count.min:
+  en-us: "The fewest values the rule accepts."
+  pt-br: "O mínimo de valores que a regra aceita."
+languages/errors.yml/Leaf:
+  en-us: "One test on one key of the scope chain, with exactly one operator."
+  pt-br: "Um teste sobre uma chave da cadeia de escopos, com exatamente um operador."
+languages/errors.yml/Leaf.count:
+  en-us: "Holds while the number of values is within these bounds."
+  pt-br: "Vale enquanto o número de valores está dentro destes limites."
+languages/errors.yml/Leaf.in:
+  en-us: "Holds while the value is one of these."
+  pt-br: "Vale enquanto o valor é um destes."
+languages/errors.yml/Leaf.is:
+  en-us: "Holds while the value equals this one."
+  pt-br: "Vale enquanto o valor é igual a este."
+languages/errors.yml/Leaf.key:
+  en-us: "The value the rule tests: in a form, an answer key, behind `parent.` or `item.` for an outer session or a list item, or `items.count`; in a copy file, a fact by its address (`<owner>.facts.<name>`)."
+  pt-br: "O valor que a regra testa: num form, uma chave de resposta, atrás de `parent.` ou `item.` para uma sessão externa ou um item de lista, ou `items.count`; num arquivo de copy, um fato pelo endereço dele (`<owner>.facts.<name>`)."
+languages/errors.yml/Leaf.matches:
+  en-us: "Holds while the value matches this regular expression."
+  pt-br: "Vale enquanto o valor bate com esta expressão regular."
+languages/errors.yml/Leaf.not_in:
+  en-us: "Holds while the value is none of these."
+  pt-br: "Vale enquanto o valor não é nenhum destes."
+languages/errors.yml/Leaf.present:
+  en-us: "Holds while the value is filled, or while it is empty when `false`."
+  pt-br: "Vale enquanto o valor está preenchido, ou enquanto está vazio quando `false`."
+languages/errors.yml/Not:
+  en-us: "True when the rule does not hold."
+  pt-br: "Vale quando a regra não vale."
+languages/errors.yml/Not.not:
+  en-us: "The rule that must not hold."
+  pt-br: "A regra que não pode valer."
+copy.yml/ErrorOverride:
+  en-us: "What an error says while a rule holds, in place of its own words."
+  pt-br: "O que um erro diz enquanto uma regra vale, no lugar das próprias palavras."
+copy.yml/ErrorOverride.title:
+  en-us: "The title drawn while the rule holds; absent keeps the error's."
+  pt-br: "O título desenhado enquanto a regra vale; se ausente, mantém o do erro."
+copy.yml/ErrorOverride.message:
+  en-us: "The message drawn while the rule holds; absent keeps the error's."
+  pt-br: "A mensagem desenhada enquanto a regra vale; se ausente, mantém a do erro."
+copy.yml/ErrorBlock.overrides:
+  en-us: "The title or message drawn while a rule on the facts the code passes holds, the first item whose rule holds winning (an item already on the list, once its Editar sits under the line)."
+  pt-br: "O título ou a mensagem desenhados enquanto uma regra sobre os fatos que o código passa vale; o primeiro item cuja regra vale vence (um item que já está na lista, quando o Editar dele fica embaixo da linha)."
+copy.yml/ErrorOverride.when:
+  en-us: "The rule under which this item's fields replace the block's."
+  pt-br: "A regra sob a qual os campos deste item substituem os do bloco."
+languages/errors.yml/ErrorOverride:
+  en-us: "What an error says while a rule holds, in place of its own words."
+  pt-br: "O que um erro diz enquanto uma regra vale, no lugar das próprias palavras."
+languages/errors.yml/ErrorOverride.title:
+  en-us: "The title drawn while the rule holds; absent keeps the error's."
+  pt-br: "O título desenhado enquanto a regra vale; se ausente, mantém o do erro."
+languages/errors.yml/ErrorOverride.message:
+  en-us: "The message drawn while the rule holds; absent keeps the error's."
+  pt-br: "A mensagem desenhada enquanto a regra vale; se ausente, mantém a do erro."
+languages/errors.yml/ErrorBlock.overrides:
+  en-us: "The title or message drawn while a rule on the facts the code passes holds, the first item whose rule holds winning (an item already on the list, once its Editar sits under the line)."
+  pt-br: "O título ou a mensagem desenhados enquanto uma regra sobre os fatos que o código passa vale; o primeiro item cuja regra vale vence (um item que já está na lista, quando o Editar dele fica embaixo da linha)."
+languages/errors.yml/ErrorOverride.when:
+  en-us: "The rule under which this item's fields replace the block's."
+  pt-br: "A regra sob a qual os campos deste item substituem os do bloco."

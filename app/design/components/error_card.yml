@@ -34,7 +34,7 @@ anatomy:
   role: secondary
   copy_keys:
   - vocabulary.fallbacks.footer
-  says: A divider and the standard report line.
+  says: A divider and the standard report line, left out when the card carries Reportar o problema or Suporte (message_actions).
 # open: a row of the error -> its buttons, in order
 rows: {}
 # open: variant names -> how a screen comes to draw it
@@ -60,6 +60,11 @@ rules:
   pinned_by:
   - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_card_draws_two_dividers_in_a_row
 - says: Every error and warning title is in sentence case in both locales; only a feature's or a platform's name keeps its capitals ("Imagem personalizada obrigatória", "Canal do YouTube obrigatório").
+- says: An error whose message points to `/reportar` or `/suporte` carries Reportar o problema, about the command that failed, and the Suporte link under it, for anyone (message_actions).
+  pinned_by:
+  - tests/behavioral/contracts/test_message_actions.py::test_a_failed_command_offers_anyone_its_report_and_the_support_server
+  - tests/behavioral/contracts/test_message_actions.py::test_a_setup_that_cannot_save_ends_on_the_error_with_its_report
+  - tests/behavioral/scenarios/test_roles_flow.py::test_the_generic_error_the_ladder_question_turns_into_offers_the_report
 do:
 - Write an error as "I'm sorry, but ..." / "Sinto muito, mas ..." or "Oops! ..." / "Ops! ..." with how to recover.
 dont:

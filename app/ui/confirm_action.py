@@ -1,4 +1,4 @@
-from typing import Any, Awaitable, Callable, Optional, Sequence, Tuple
+from typing import Any, Awaitable, Callable, Optional, Protocol, Sequence, Tuple
 
 import discord
 
@@ -74,7 +74,15 @@ class ConfirmActionView(discord.ui.View):
 
 
 Answered = Callable[[discord.Interaction], Awaitable[None]]
-Redraw = Callable[[NamedCard], Awaitable[None]]
+
+
+class Redraw(Protocol):
+    """What draws the next card of a question where the question was, with the rows
+    of buttons under it."""
+
+    def __call__(self, card: NamedCard, *rows: discord.ui.Item[Any]) -> Awaitable[None]:
+        """Draw `card` and `rows` where the question was."""
+        ...
 
 
 class ConfirmActionCard(CardMessage):
@@ -167,12 +175,15 @@ async def take_away(interaction: discord.Interaction) -> None:
 async def answer_with(interaction: discord.Interaction, card: NamedCard) -> Redraw:
     """Draw `card` as the answer to the click: over the message clicked while nothing
     answered the click yet (the question a yes answers), else on a message of its
-    own; what it returns draws the next card in the same place."""
+    own; what it returns draws the next card, and the rows under it, in the same
+    place."""
     if not interaction.response.is_done():
         await interaction.response.edit_message(view=_shown(card))
 
-        async def over_the_question(again: NamedCard) -> None:
-            await interaction.edit_original_response(view=_shown(again))
+        async def over_the_question(
+            again: NamedCard, *rows: discord.ui.Item[Any]
+        ) -> None:
+            await interaction.edit_original_response(view=_shown(again, *rows))
 
         return over_the_question
 
@@ -180,11 +191,11 @@ async def answer_with(interaction: discord.Interaction, card: NamedCard) -> Redr
         view=_shown(card), ephemeral=True, wait=True
     )
 
-    async def on_its_message(again: NamedCard) -> None:
-        await message.edit(view=_shown(again))
+    async def on_its_message(again: NamedCard, *rows: discord.ui.Item[Any]) -> None:
+        await message.edit(view=_shown(again, *rows))
 
     return on_its_message
 
 
-def _shown(card: NamedCard) -> CardMessage:
-    return CardMessage(card)
+def _shown(card: NamedCard, *rows: discord.ui.Item[Any]) -> CardMessage:
+    return CardMessage(card, *rows)

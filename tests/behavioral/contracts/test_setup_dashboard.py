@@ -42,7 +42,7 @@ from app.commands.setup.service import (
     command_facts,
     greeting_views,
     open_setup_dashboard,
-    permission_report,
+    permissions_screen,
     setup_dashboard,
 )
 from app.constants import Commands, ViewConstants
@@ -62,7 +62,7 @@ from tests.behavioral.harness.copy_keys import copy_text
 from tests.helpers.activation import setup_row_text
 from tests.behavioral.harness.locators import walk_items
 from tests.generators.moderations import recorded_server, seed_cog
-from tests.helpers.components import EMOJI, button_labels, card_texts
+from tests.helpers.components import EMOJI, button_labels, card_rows, card_texts
 from tests.helpers.discord_limits import MAX_COMPONENTS, assert_within_limits
 from tests.helpers.permissions import EVERYTHING, guild
 from tests.helpers.slash_tree import synced_tree
@@ -639,7 +639,7 @@ async def test_the_card_ends_with_help_history_permissions_and_support(configure
     assert [(button.label, button.emoji.name) for button in buttons] == [
         (ml("buttons.help.label", "pt-br"), "📚"),
         (ml("buttons.history.label", "pt-br"), "📜"),
-        (ml("setup.ui.buttons.permissions.label", "pt-br"), "🩺"),
+        (ml("buttons.permissions.label", "pt-br"), "🩺"),
         (ml("buttons.support.label", "pt-br"), "💬"),
     ]
     support = buttons[-1]
@@ -851,7 +851,7 @@ async def test_the_history_lists_the_server_settings_changed_on_the_settings_scr
     assert fields[0]["value"].startswith("<@555> · <t:")
 
 
-PERMISSIONS_BASE = "setup.ui.responses.permissions"
+PERMISSIONS_BASE = "setup.ui.cards.permissions"
 PROBLEMS = "texts.permissions"
 
 
@@ -864,19 +864,24 @@ def configure(deps, *documents):
 
 
 async def report(server, locale="pt-br"):
-    return await permission_report(
+    return await permissions_screen(
         guild=server, guild_id=GUILD_ID, user_id="555", locale=locale
     )
 
 
 def field_name(command_key, locale="pt-br"):
     spec = feature(command_key)
-    return f"{spec.emoji} {label(spec, locale)}"
+    return f"{spec.emoji} **{label(spec, locale)}**"
 
 
-def field_of(embed, command_key, locale="pt-br"):
+def checked_rows(view):
+    """Each feature the permissions page checks: its name line and what it says."""
+    return [tuple(row.split("\n", 1)) for row in card_rows(view)]
+
+
+def field_of(view, command_key, locale="pt-br"):
     name = field_name(command_key, locale)
-    return next(field.value for field in embed.fields if field.name == name)
+    return next(said for shown, said in checked_rows(view) if shown == name)
 
 
 def names(permission, locale="pt-br"):
@@ -884,7 +889,7 @@ def names(permission, locale="pt-br"):
 
 
 def fine(locale="pt-br"):
-    return ml(f"{PERMISSIONS_BASE}.lines.ok", locale)
+    return ml(f"{PERMISSIONS_BASE}.rows.ok.description", locale)
 
 
 @pytest.fixture
@@ -919,10 +924,10 @@ async def test_a_server_where_keiko_has_everything_reads_as_fine(everything_conf
     the exempt channels and roles of block links need nothing; and a server with
     nothing set up is told there is nothing to check yet.
     """
-    embed = await report(guild(FULL_CHANNELS, LOW_ROLES))
+    view = await report(guild(FULL_CHANNELS, LOW_ROLES))
 
     checked = ["welcome_messages", "default_roles", "block_links", "notifications_twitch"]
-    assert [(field.name, field.value) for field in embed.fields] == [
+    assert checked_rows(view) == [
         (field_name(key), fine()) for key in checked
     ], "only configured features are checked, in declared order"
     declared = [spec.key for spec in setup_features()]
@@ -965,24 +970,25 @@ async def test_a_role_above_keiko_and_a_missing_server_permission_are_reported(
 async def test_the_exempt_channels_and_roles_of_block_links_need_nothing(deps):
     configure(deps, ("block_links", BLOCK_LINKS))
 
-    embed = await report(guild({100: set()}, {201: 99}))
+    view = await report(guild({100: set()}, {201: 99}))
 
-    assert field_of(embed, "block_links") == fine()
+    assert field_of(view, "block_links") == fine()
 
 
 async def test_block_links_without_manage_messages_is_reported(deps):
     configure(deps, ("block_links", BLOCK_LINKS))
 
-    embed = await report(guild({100: set()}, server=EVERYTHING - {"manage_messages"}))
+    view = await report(guild({100: set()}, server=EVERYTHING - {"manage_messages"}))
 
-    assert names("manage_messages") in field_of(embed, "block_links")
+    assert names("manage_messages") in field_of(view, "block_links")
 
 
 async def test_a_server_with_nothing_set_up_has_nothing_to_check(deps):
-    embed = await report(guild({}))
+    view = await report(guild({}))
 
-    assert embed.fields == []
-    assert embed.description == ml(f"{PERMISSIONS_BASE}.empty", "pt-br")
+    assert checked_rows(view) == []
+    empty = card_copy(PERMISSIONS_BASE, "pt-br", command_facts(checked=0)).description
+    assert empty in card_texts(view)[2], "the intro says there is nothing to check"
 
 
 def greeting_texts(locale):

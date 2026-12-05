@@ -49,6 +49,9 @@ facts:
     type: enum
     values: [not_configured, paused, active]
     description: Whether a feature is set up in the server, and whether it is on.
+  field:
+    type: text
+    description: The label of the field a refusal points at, as the card draws it.
   fields:
     type: text
     description: The settings a form still needs before it can be saved, joined in one line.
@@ -67,6 +70,10 @@ facts:
   last:
     type: number
     description: The place of the last value a button of a per-value field opens, counted from one.
+  listing:
+    type: enum
+    values: [member, item]
+    description: What the list a refusal names holds, a member of the server or any other item, for the words of the refusal.
   live_status:
     type: enum
     values: [online, offline]
