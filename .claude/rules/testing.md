@@ -37,14 +37,14 @@ refactor that keeps the guarantee never edits it. The layers are in
    `docs/form-scenario-testing.md`: `start`, `start_command`, `open_from`, `run`, `post`,
    `click`, `select_option`, `submit_modal`, `submit_file_upload`, `confirm`,
    `configure`, `cancel`, `go_back`, `dismiss`, `leave`, `interaction()`,
-   `click_after_restart`, `click_custom_id`, `react`, `unreact`, `start_up`, `expire`, `sweep`,
+   `click_after_restart`, `click_custom_id`, `react`, `unreact`, `expire`, `sweep`,
    `expiry_loop_pass`,
    `later`, `discord_refuses`, `restart`, `finish`, the `expect_*` checks,
    `get_persisted`, `card_state`, `answers`, `outputs`, `drawn`, `sessions`,
    `held_sessions`, `live_messages`, `pending_modal_inputs`, `fill_tokens`, and the flows
    of `tests/behavioral/flows/` and the helpers of `tests/helpers/`.
-7. Never touch `scenario._mint`, `scenario.store`, `RUNTIME`, `_modal_inputs`,
-   `locators.dispatch_click`, `current_message.deleted = ...` or discord.py internals
+7. Never touch `scenario.store`, `RUNTIME`, `locators.dispatch_click`,
+   `current_message.deleted = ...` or discord.py internals
    (`__discord_ui_compiled_template__`, `DynamicItem.__subclasses__`). If a test needs one,
    add a public action to the harness first, in the same change, with its self-test in
    `tests/behavioral/test_harness.py` and its row in `docs/form-scenario-testing.md`, and

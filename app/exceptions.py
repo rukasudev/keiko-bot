@@ -67,16 +67,6 @@ class ErrorContext:
         )
 
 
-class KeikoError(Exception):
-    """Base exception com contexto enriquecido para debug."""
-
-    def __init__(self, message: str, context: ErrorContext, original: Exception = None):
-        self.message = message
-        self.context = context
-        self.original = original
-        super().__init__(message)
-
-
 class DestinationNotFound(Exception):
     """The guild or channel Keiko was asked to post in is not there any more."""
 

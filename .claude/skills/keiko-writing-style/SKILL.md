@@ -57,8 +57,8 @@ question.
 
 Keep each line to one sentence. If an option needs a caveat, it belongs in that option's
 line, not in a trailing paragraph. Give the option a `style:` (`success` / `danger`) when one
-choice is the permissive one and the other the strict one: the card picker and the options
-step both paint the button from it.
+choice is the permissive one and the other the strict one: the options step paints its
+button from it (a select option has no button).
 
 **On a setup screen the three parts move onto the controls.** The question is the step's
 one line (the setup screen standard, below); each option's sentence is that option's own
@@ -90,16 +90,19 @@ alcance da regra?" is the model (step 52 round 8, the owner's Q7):
 The three-part prose (question, one line per option, closing invitation) stays for a
 screen outside the setup that still explains options its buttons name only by label.
 
-**Exception: block options.** A card picker, and a single choice step, whose options each declare a `description`
+**Exception: block options.** A single choice step whose options each declare a `description`
 draws every option as its own block (the label in bold, the description under it, a
-**Choose** / **Escolher** button beside it, primary and reading **Chosen** / **Escolhido** on the current choice (`buttons.chosen`, round 13) and painted by the option's `style` otherwise) under a divider. The block links modes declare `style: primary` on both, so their two Choose buttons read the same blue and neither mode looks like the wrong one.
+**Choose** / **Escolher** button beside it, primary and reading **Chosen** / **Escolhido** on the current choice (`buttons.chosen`, round 13) and painted by the option's `style` otherwise) under a divider.
 There the title is the question and the blocks are the option lines: write each
 `description` as that option's one sentence, and add no option lines or closing invitation
-to the section's `screen.description`. On the card itself every pick is a select drawn on the card, so the
+to the section's `screen.description`. On a card every pick is a select, so the
 same `description` reads under its option's label in the dropdown (the block links modes,
-at most 100 characters); the blocks are the picker screen of a part edit. A yes or no on a
-card is two buttons, **Sim** / **Não** (**Yes** / **No**), the current one primary and the
-other secondary.
+at most 100 characters). A yes or no on a card is a select of **Sim** / **Não**
+(**Yes** / **No**), each option's sentence under its label when the answer needs one
+(Cargos Automáticos' **Acumular cargos por tempo**); two buttons Sim / Não belong only to
+a question Keiko asks (Buttons, below). The blocks of a single choice step, each with its
+**Escolher** (Bloqueio de Links' "Qual o alcance da regra?" for a custom link), are a
+different component: this rule is only about a yes or no.
 
 When the same step means different things depending on an earlier answer, do not write one
 sentence covering both cases: give it `overrides:` that replace its `description` (see
@@ -338,7 +341,7 @@ Clique em **Avançar** caso não queira configurá-las.
 - Use `description` for short bodies. Use `add_field(name=..., value=..., inline=False)` for stacked record-style content (DM reports, button caption lists, help indexes).
 - Closing line: the report line renders as `-# • {text}` subtext, always the last line of the embed, through `app.ui.embed.with_footer`: at the end of the description, or in a full-width field of its own under the fields when the embed has some. A `Response` block decides it: no `footer` draws the standard `/report` line, `footer: null` none, a text that text. An embed footer renders no markdown, so `/report` came out with its backticks showing. A domain footer that carries no markdown may still use `embed.set_footer(text=f"• {text}")`. The `"• "` prefix is mandatory either way.
 - Card screens (`configuration_card`) and the manager panel are Components V2 LayoutViews, not embeds: their footer comes from the step's `footer:` (the standard one when the step writes none) and renders as `-# {text}` subtext at the bottom of the container (`app/forms/discord/views.py`). On every setup screen the engine writes the step before it, `` • Passo 2 de 4 | Use o comando `/reportar` para me contar um bug ``; the panel and its screens, outside the setup, keep the plain report line. Pickers opened from a card keep the same footer. Pinned by the golden transcripts (`tests/behavioral/golden/`).
-- Thumbnail: `KeikoIcons.IMAGE_01` for branded responses; `KeikoIcons.ACTION_IMAGE.get(action)` for action-specific icons.
+- Thumbnail: `KeikoIcons.IMAGE_01` for branded responses; another of Keiko's pictures only where a screen names it (`KeikoIcons.IMAGE_03` on the resume screen).
 
 ### Buttons (`app/ui/buttons.py`)
 - `ButtonStyle.green` → Confirm / positive (the review's **Confirmar** / **Confirm**, the only green button of a setup)
@@ -469,7 +472,7 @@ Every rule below is about what a user sees; on the two operator surfaces named a
 - ALWAYS backtick slash commands, written as their context entry (`${context.commands.<key>}`).
 - ALWAYS provide both `en-us` and `pt-br` for new strings.
 - ALWAYS name the feature in a state change by its own name in bold (`**$feature**`, "Ativei a funcionalidade **Bloqueio de Links**"), its slash command only in backticks (`` `/$command_name` ``), and call it a **funcionalidade** / **feature** in the activation, the disable, the history and the review ("Funcionalidade ativada com sucesso!", "Funcionalidade desativada com sucesso!", "feitas na funcionalidade **Bloqueio de Links**", "ativar a funcionalidade **Bloqueio de Links**"), the owner's calibration of round 5; the disable question keeps the owner's own words ("O comando **Twitch Lives** será desativado...") and the pause its "Comando pausado".
-- ALWAYS reuse `commands.responses.{enabled,paused,unpaused,disabled}` for state changes: a pause and an unpause draw the panel again (its title says "(Pausado)" and its button **Despausar**) and send their message beside it on an ephemeral note that removes itself after `ViewConstants.ACTION_NOTICE_SECONDS`; do not invent new state-change copy.
+- ALWAYS reuse `commands.responses.{enabled,paused,unpaused,disabled}` for state changes: a pause and an unpause draw the panel again (its title says "(Pausado)" and its button **Despausar**) and send their message beside it on an ephemeral note that removes itself after `ViewConstants.ACTION_NOTICE_SECONDS`; do not invent new state-change copy. The one exception is the line `/setup`'s category page says once under its description when a feature was turned on or off ("✨ Ebaa, a funcionalidade **$feature** foi ativada com sucesso!", round 7).
 - ALWAYS reuse generic button keys from `app/languages/buttons.yml` when an existing label fits.
 - ALWAYS place the Cancel button last in a view outside the setup (own actions, then Back, then Cancel). A setup screen has no Cancel: Configurar on the intro, Avançar and Voltar on a step, Pré-visualizar, Confirmar and Voltar on the review.
 - ALWAYS use the choice layout (question, one line per option led by its emoji, closing invitation) when a step asks the user to pick between options; on a setup screen the question is the step's line and each option's sentence is its own `description`.

@@ -142,11 +142,6 @@ class MockRole:
     def mention(self) -> str:
         return f"<@&{self.id}>"
 
-    def is_bot_managed(self) -> bool:
-        """The role Discord gives a bot when it joins, as discord.Role answers."""
-        return self.bot_id is not None
-
-
 @dataclass
 class MockChannel:
     """Mock de discord.TextChannel.
@@ -292,19 +287,6 @@ class MockMember:
         for role in roles:
             if role in self.roles:
                 self.roles.remove(role)
-
-    def assert_roles_added(self, *expected_roles):
-        """Verifica que roles foram adicionadas."""
-        self._add_roles.assert_called()
-        added = self._add_roles.call_args[0]
-        for role in expected_roles:
-            assert any(r.name == role or r.id == role for r in added), \
-                f"Role '{role}' nao foi adicionada"
-
-    def assert_no_roles_added(self):
-        """Verifica que nenhuma role foi adicionada."""
-        self._add_roles.assert_not_called()
-
 
 @dataclass
 class ApiMember(MockMember):
@@ -487,11 +469,6 @@ class MockMessage:
         """Verifica que mensagem NAO foi deletada."""
         self._delete.assert_not_called()
 
-    def assert_edited(self):
-        """Verifica que mensagem foi editada."""
-        self._edit.assert_called()
-
-
 class MockInteraction:
     """Mock de discord.Interaction."""
 
@@ -592,16 +569,6 @@ class MockInteraction:
             if resp.get("embed"):
                 return resp["embed"]
         return None
-
-    def get_pending_modal(self):
-        return self._current_modal
-
-    def was_ephemeral_error_sent(self) -> bool:
-        """Verifica se uma mensagem de erro efemera foi enviada."""
-        for resp in self._responses:
-            if resp.get("type") == "send_message" and resp.get("ephemeral"):
-                return True
-        return False
 
     def assert_response_sent(self, response_type: str = None, ephemeral: bool = None):
         """Verifica que uma resposta foi enviada."""

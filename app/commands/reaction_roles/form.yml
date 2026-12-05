@@ -79,10 +79,6 @@ steps:
               pt-br: Tipo do menu
             keys:
               value: kind
-            screen:
-              title:
-                en-us: How do members take the menu's roles?
-                pt-br: Como os membros pegam os cargos do menu?
             placeholder:
               en-us: Choose the type
               pt-br: Escolher o tipo
@@ -168,10 +164,6 @@ steps:
               pt-br: Modo
             keys:
               value: mode
-            screen:
-              title:
-                en-us: How many roles of the menu can a member have?
-                pt-br: Quantos cargos do menu um membro pode ter?
             placeholder:
               en-us: Choose how many roles
               pt-br: Escolher quantos cargos
@@ -242,10 +234,6 @@ steps:
               pt-br: Imagem lateral do menu
             keys:
               value: picture
-            screen:
-              title:
-                en-us: Which image goes beside the menu's title?
-                pt-br: Qual imagem fica ao lado do título do menu?
             placeholder:
               en-us: Choose the image
               pt-br: Escolher a imagem

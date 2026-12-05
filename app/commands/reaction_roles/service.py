@@ -142,9 +142,7 @@ class MenuKind:
         """The lines the posted card adds under the menu's text, none by default."""
         return ""
 
-    def rows(
-        self, _menu: Menu, _listed: Listed, _locale: str
-    ) -> list[discord.ui.ActionRow[Any]]:
+    def rows(self, _menu: Menu, _locale: str) -> list[discord.ui.ActionRow[Any]]:
         """The controls under the posted card, none by default."""
         return []
 
@@ -162,12 +160,10 @@ class SelectKind(MenuKind):
     already picked (one at most on a menu of only one); closing it gives and takes
     the difference and says what they hold now, on that same private message."""
 
-    def rows(
-        self, menu: Menu, _listed: Listed, locale: str
-    ) -> list[discord.ui.ActionRow[Any]]:
+    def rows(self, menu: Menu, locale: str) -> list[discord.ui.ActionRow[Any]]:
         """The one button that opens the member's select."""
         label = ml("reaction_roles.ui.buttons.pick_roles.label", locale)
-        return _rows([PickRolesButton(menu.id, label)])
+        return [discord.ui.ActionRow(PickRolesButton(menu.id, label))]
 
     @staticmethod
     async def opened(interaction: discord.Interaction[Any], menu_id: str) -> None:
@@ -383,14 +379,6 @@ async def _take_back_reactions(
         _warn(f"No Manage Messages to take reactions back on the role menu {menu.id}")
 
 
-def _rows(items: Sequence[discord.ui.Item[Any]]) -> list[discord.ui.ActionRow[Any]]:
-    per_row = DiscordLimits.BUTTONS_PER_ROW
-    return [
-        discord.ui.ActionRow(*items[start : start + per_row])
-        for start in range(0, len(items), per_row)
-    ]
-
-
 def _warn(text: str) -> None:
     logger.warn(text, log_type=logconstants.COMMAND_WARN_TYPE)
 
@@ -398,7 +386,7 @@ def _warn(text: str) -> None:
 async def answer_failure(
     interaction: discord.Interaction[Any], error: Exception
 ) -> None:
-    """Log what failed on a menu or a member's panel and answer the member with the
+    """Log what failed on a menu or a member's select and answer the member with the
     generic error."""
     logger.error(
         f"Reaction roles control error: {type(error).__name__}: {error}",
@@ -535,7 +523,7 @@ async def menu_view(menu: Menu, guild: Any) -> discord.ui.LayoutView:
 
     view = discord.ui.LayoutView(timeout=None)
     view.add_item(frame)
-    for row in kind.rows(menu, listed, locale):
+    for row in kind.rows(menu, locale):
         view.add_item(row)
     return view
 

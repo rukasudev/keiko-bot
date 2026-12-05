@@ -4,20 +4,16 @@ Before this, the log showed the invocation and nothing else: the steps, the
 rejected value and the abandonment all happened inside button clicks, which
 open no trace. This suite pins the message that replaced that.
 """
-import logging
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
 from app.data import wait
 from app.constants import Commands as constants
 from app.core import analytics, journey
-from app.core.trace import Trace, trace_scope
+from app.core.trace import trace_scope
 import asyncio
 from datetime import datetime, timedelta, timezone
-from app.data.events import interactions
-from tests.helpers.loop import MIN_TICKS, TICK_SECONDS, blocking, slow, ticks_while
+from tests.helpers.loop import MIN_TICKS, TICK_SECONDS, slow, ticks_while
 from tests.generators.events import age_events, record_event
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("journey")]
@@ -248,7 +244,6 @@ def test_a_failure_is_published_immediately(published):
 
 def test_a_story_can_be_rebuilt_from_storage_for_the_refresh_button(deps):
     """Refreshing costs one read: the steps were never only in memory."""
-    from app.core import analytics_writer
 
     analytics.reset()
     journey.install()
@@ -298,7 +293,6 @@ def test_refreshing_a_stored_session_renders_without_a_timezone_clash(deps):
 
 
 def test_rebuilding_an_unfinished_session_reports_it_as_in_progress(deps):
-    from app.core import analytics_writer
 
     analytics.reset()
     journey.install()
@@ -440,7 +434,6 @@ def test_a_terminal_outcome_outranks_the_last_action(published):
     journey.record(event("feature.item_added"))
     journey.record(event("setup.discarded"))
 
-    from app import logger as logger_module
 
     story = published[-1]
     assert story["result"] == "discarded"

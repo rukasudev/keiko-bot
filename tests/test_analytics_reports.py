@@ -183,23 +183,6 @@ def test_the_screen_separates_discarded_from_expired():
     assert "the view timed out" in embed.description
 
 
-def test_a_single_session_can_be_read_on_its_own():
-    open_setup("d1")
-    view_step("d1", "custom_link", 1)
-    record_event(
-        "setup.validation_failed", guild_id="1", user_id="9", feature=FEATURE,
-        source="slash", session_id="d1", step_key="custom_link",
-        validation="validate_link", error_key="link-not-recognized",
-    )
-    flush()
-    age_session("d1", minutes=120)
-
-    session = wait(analytics_reports.setup_sessions(FEATURE))[0]
-    embed = admin_analytics.build_session_embed(session)
-    assert "custom_link" in embed.description
-    assert "link-not-recognized" in embed.description
-
-
 def test_a_configured_feature_with_no_delivery_is_reported_as_abandoned():
     record_event(
         "setup.completed", guild_id="1", user_id="9", feature="welcome_messages",
@@ -236,23 +219,6 @@ def test_permission_failures_are_counted_separately_from_deliveries():
     feature = profile["features"]["welcome_messages"]
     assert feature["value_count"] == 1
     assert feature["permission_failures"] == 1
-
-
-def test_feature_history_reports_what_a_pause_or_disable_should_carry():
-    record_event(
-        "setup.completed", guild_id="4", user_id="9", feature="block_links",
-        source="slash", session_id="s", duration_ms=1000, steps_viewed=3,
-    )
-    for _ in range(4):
-        record_event(
-            "link.blocked", guild_id="4", feature="block_links", host="spam.com",
-            mode="block_all", reason="blocked-no-rule", deleted=True,
-        )
-    flush()
-
-    history = wait(analytics_reports.feature_history("4", "block_links"))
-    assert history["value_events_since_enabled"] == 4
-    assert history["days_since_enabled"] == 0
 
 
 def test_a_blocked_link_is_one_activity_and_one_value_delivered():

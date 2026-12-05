@@ -40,7 +40,7 @@ def configurable_fields(feature: str) -> List[Dict[str, Any]]:
     fields: List[Dict[str, Any]] = []
 
     for step in registry.get(feature).steps:
-        if not isinstance(step, ContentStep) or step.hidden:
+        if not isinstance(step, ContentStep):
             continue
 
         defaults = step.defaults if isinstance(step, CardStep) else {}
@@ -247,16 +247,6 @@ async def command_usage(since: datetime) -> Tuple[Dict[str, int], Dict[str, int]
                 failures[name] = failures.get(name, 0) + (tallies.get("failed") or 0)
 
     return calls, failures
-
-
-async def feature_history(guild_id: str, feature: str) -> Dict[str, Any]:
-    """How long a feature has been on and how much value it delivered."""
-    profile = await data().analytics_lifetime.find_lifetime(guild_id) or {}
-    stats = (profile.get("features") or {}).get(feature) or {}
-    return {
-        "days_since_enabled": days_since(stats.get("completed_at")),
-        "value_events_since_enabled": stats.get("value_count") or 0,
-    }
 
 
 async def guild_snapshot(guild_id: str) -> Dict[str, Any]:
@@ -658,7 +648,3 @@ def _population(profiles: List[Dict[str, Any]]) -> Dict[str, Any]:
         "pct_with_value": round(100 * with_value / total),
         "avg_setups_completed": round(completed / total, 1),
     }
-
-
-def pipeline_health() -> Dict[str, int]:
-    return analytics.stats()

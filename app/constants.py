@@ -29,7 +29,6 @@ class DBConfigs:
 
     INTEGRATION_NOTION: Final[str] = "notion"
     INTEGRATION_NOTION_ENABLED: Final[bool] = "enabled"
-    INTEGRATION_NOTION_TOKEN: Final[str] = "token"
     INTEGRATION_NOTION_DATABASE_ID: Final[str] = "database_id"
 
     ADMIN_GUILD_ID: Final[str] = "admin_guild_id"
@@ -409,28 +408,6 @@ class CogsConstants:
 
 
 class FormConstants:
-    MODAL_ACTION_KEY: Final[str] = "modal"
-    OPTIONS_ACTION_KEY: Final[str] = "options"
-    ROLES_ACTION_KEY: Final[str] = "roles"
-    AVAILABLE_ROLES_ACTION_KEY: Final[str] = "available_roles"
-    CHANNELS_ACTION_KEY: Final[str] = "channels"
-    RESUME_ACTION_KEY: Final[str] = "resume"
-    FORM_ACTION_KEY: Final[str] = "form"
-    COMPOSITION_ACTION_KEY: Final[str] = "composition"
-    MULTI_SELECT_ACTION_KEY: Final[str] = "multi_select"
-    DESIGN_SELECT_ACTION_KEY: Final[str] = "design_select"
-    FILE_UPLOAD_ACTION_KEY: Final[str] = "file_upload"
-    USER_SELECT_ACTION_KEY: Final[str] = "user_select"
-    MONTH_SELECT_ACTION_KEY: Final[str] = "month_select"
-    SUMMARY_CARD_ACTION_KEY: Final[str] = "summary_card"
-    CONFIGURATION_CARD_ACTION_KEY: Final[str] = "configuration_card"
-
-    NO_ACTION_LIST: Final[List[str]] = [
-        FORM_ACTION_KEY,
-        RESUME_ACTION_KEY,
-        SUMMARY_CARD_ACTION_KEY,
-    ]
-
     TIME_SPAN_AMOUNT_MIN: Final[int] = 1
     TIME_SPAN_AMOUNT_MAX: Final[int] = 999
     TIME_SPAN_YEARS_MAX: Final[int] = 10
@@ -538,14 +515,10 @@ class KeikoIcons:
         "https://cdn.discordapp.com/attachments/927208560360820766/1246698992000307280/KEIKO_BOLO.png?ex=665d566a&is=665c04ea&hm=387e5a325c03d564fb8594db3dcc492980cb8357c345e9b1e1756df9184d0dde&"
     )
 
-    ICONS_LIST: List[str] = [IMAGE_01, IMAGE_02, IMAGE_03]
     BY_NAME: Dict[str, str] = {
         "default": IMAGE_01,
         "nerd": IMAGE_02,
         "cake": IMAGE_03,
-    }
-    ACTION_IMAGE: Dict[str, str] = {
-        FormConstants.RESUME_ACTION_KEY: IMAGE_03,
     }
 
 
@@ -579,7 +552,6 @@ class LogTypes:
 
     TRACE_TYPE: Final[str] = "trace"
     TRACE_TITLE: Final[str] = "🧵 Trace"
-    JOURNEY_TITLE: Final[str] = "🧭"
 
     # A line of one of these types publishes the trace that carries it.
     REPORTED_EVENT_TYPES: Final[frozenset] = frozenset({
@@ -591,8 +563,6 @@ class LogTypes:
     TRACE_LINE_MAX_LENGTH: Final[int] = 180
     TRACE_RESULT_SUCCESS: Final[str] = "success"
     TRACE_RESULT_FAILURE: Final[str] = "failure"
-    TRACE_RESULT_ABANDONED: Final[str] = "abandoned"
-    TRACE_RESULT_RUNNING: Final[str] = "running"
 
     LOG_TYPE_MAP: Final[Dict] = {
         APPLICATION_STARTUP_TYPE: (
@@ -641,7 +611,6 @@ class LogTypes:
 
 class Emojis:
     FRISBEE_EMOJI: Final[str] = ":flying_disc:"
-    EDIT_EMOJI: Final[str] = ":pencil:"
     ADD_EMOJI: Final[str] = ":adicionar:"
     STATUS_ICONS: Final[Dict[bool, str]] = {True: "\u2705", False: "\u274c"}
     KEYCAPS: Final[Tuple[str, ...]] = (

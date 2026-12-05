@@ -42,7 +42,7 @@ steps:
             en-us: Add
             pt-br: Adicionar
     sections:
-      - type: button_options
+      - type: value_select
         key: mode
         emoji: 🚦
         label:
@@ -50,10 +50,6 @@ steps:
           pt-br: Modo de bloqueio
         keys:
           value: mode
-        screen:
-          title:
-            en-us: How should I block links?
-            pt-br: Como devo bloquear os links?
         placeholder:
           en-us: Choose mode
           pt-br: Escolher modo
@@ -62,7 +58,6 @@ steps:
               en-us: 🔗 Block some
               pt-br: 🔗 Bloquear alguns
             value: allow_all
-            style: primary
             description:
               en-us: I let links through and block only the websites and links you pick.
               pt-br: Eu deixo os links passarem e bloqueio só os sites e links que você escolher.
@@ -70,7 +65,6 @@ steps:
               en-us: ⛔ Block all
               pt-br: ⛔ Bloquear todos
             value: block_all
-            style: primary
             description:
               en-us: I delete every link, and you can still allow some websites and links afterwards.
               pt-br: Eu apago todos os links, mas você ainda pode liberar alguns sites e links depois.

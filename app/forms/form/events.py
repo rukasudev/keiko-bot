@@ -136,13 +136,6 @@ class MemberChosen(Event):
 
 
 @dataclass(frozen=True)
-class ItemRemoved(Event):
-    """The item at `index` leaves the composition."""
-
-    index: int = 0
-
-
-@dataclass(frozen=True)
 class ScreenRequested(Event):
     """Show the current screen again (a modal dismissed, a parent clicked)."""
 

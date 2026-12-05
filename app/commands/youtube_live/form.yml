@@ -96,8 +96,6 @@ steps:
             label: ${ref.mention}
             keys:
               value: mention
-            screen:
-              title: ${ref.mention_screen_title}
             placeholder: ${ref.mention_placeholder}
             options:
               - label: ${ref.mention_none}

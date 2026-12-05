@@ -157,7 +157,6 @@ objects in it are typed `Any`.
 | `message_edited` | `MessageEdited(guild_id, channel_id, payload, client)` | On every edited message. |
 | `guild_joined` | `GuildJoined(guild_id, guild)` | When a server adds Keiko, after the join is recorded. |
 | `reaction_changed` | `ReactionChanged(guild_id, channel_id, message_id, user_id, emoji, added, guild, member)` | On every reaction a member adds to (`added`, with the `member`) or takes from (no member, as Discord reports it) a server's message, raw, so a message Keiko holds in no cache counts too; Keiko's own reactions and direct messages reach none (the `guild_reactions` intent, `gateway_intents` in `app/bot.py`; a role menu of reactions, step 52 round 9). |
-| `ready` | `BotReady(guilds)`, `guild(guild_id)` the server of an id Keiko is in | Once per process, when Keiko is ready, after the servers joined while it was down are recorded (`Events.commands_ready`, from `on_ready`): what a command does once with every server in hand (no command declares one today: reaction roles' redraw of the menus release/v1 posted left in step 52 round 11, since production never posted one). |
 | `persistent_views` | none | On ready: the views Keiko keeps listening to after a restart. |
 | `dynamic_items` | none | At startup: the `DynamicItem` classes Keiko routes by custom id alone, on any message (the report's status buttons on the ticket and the Answer button of its author's DM, Escolher meus cargos of a reaction roles menu and the member's own select of one). discord.py hands a dynamic item's exception to its own log and to nobody else, so its callback answers its own failures (`ReportStatusButton.on_error`, `ReportAnswerButton.on_error`: the error log and the generic error, privately). |
 
@@ -213,7 +212,7 @@ subgroups again from the registry without importing their modules again.
 command's key, so a failing hook is logged and the next one still runs:
 `member_joined`, `message_sent` (reads the prefix as the part `prefix` first, and a
 prefix it cannot read skips the prefix hooks),
-`message_edited`, `guild_joined`, `reaction_changed`, `bot_ready`. `persistent_views()` gathers the views;
+`message_edited`, `guild_joined`, `reaction_changed`. `persistent_views()` gathers the views;
 `dynamic_items()` gathers the routed items, which `registered_items()` (`app/bot.py`)
 registers in `setup_hook`;
 `reminder(fired)`, `webhook(event)` and `schedules(kind, due)` hand one item (or one
@@ -307,8 +306,7 @@ is always a fact. A `$` before anything else (`R$ 5`, `$5`) is text.
 - What a person types in a modal, in any field of any form, fills only the `{name}`
   variables that field's code fills, each value put in once (`templated` in
   `app/core/tokens.py`, behind `fill_placeholders` and a card's preview lines), and
-  only where the feature fills them: its previews, a `fills` of its card and the
-  message it sends; Keiko's tokens, their old spellings and every other brace show
+  only where the feature fills them: its previews and the message it sends; Keiko's tokens, their old spellings and every other brace show
   exactly as typed on every screen
   (`tests/behavioral/contracts/test_a_typed_answer_fills_only_its_own_variables.py`).
 

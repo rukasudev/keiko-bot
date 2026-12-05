@@ -125,7 +125,7 @@ def test_card_sections_hidden_by_their_rule_are_declared_on_state_keys():
 
 def test_single_choice_options_drive_the_typed_comparison():
     """Block links' add_custom gate is gone (bl-7); the contract runs on the
-    fixture form with the same hidden gate before a list."""
+    fixture form with the same gate before a list."""
     from tests.forms.form.gate_fixtures import gated_list
 
     definition = gated_list()

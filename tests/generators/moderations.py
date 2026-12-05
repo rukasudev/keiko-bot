@@ -18,7 +18,7 @@ Uso:
 """
 
 from datetime import datetime
-from typing import Any, List, Optional, Sequence, Tuple, Union
+from typing import List, Optional, Sequence, Tuple, Union
 
 from app.constants import DBConfigs
 from app.core.cache import forget_remembered
@@ -211,20 +211,7 @@ def seed_cog(db, cog, document) -> dict:
 # HELPERS
 # ============================================================================
 
-async def _insert_or_sync(collection, doc):
-    """Insere documento de forma assincrona."""
-    try:
-        await collection.insert_one(doc)
-    except TypeError:
-        # Fallback para mock sincrono
-        collection.insert_one(doc)
-
-
 # ============================================================================
 # CLEANUP
 # ============================================================================
 
-async def cleanup_guild(db, guild_id: str):
-    """Remove todos os dados de um guild de teste."""
-    db.guild.cogs.delete_many({"guild_id": guild_id})
-    db.guild.settings.delete_many({"_id": guild_id})

@@ -1,8 +1,9 @@
 """The admin's flows through each command, named once for every test that walks them.
 
-One module per command folder of `app/commands/` (`block_links`, `birthdays`,
-`roles`, `stream_elements`, `twitch`, `welcome`, `youtube`, `setup`) plus `common`
-for what every form shares. A module holds the command's saved documents (`FORM`,
+One module per command folder of `app/commands/` with a flow of its own
+(`birthdays`, `block_links`, `kick`, `reaction_roles`, `report`, `roles`,
+`stream_elements`, `twitch`, `welcome`, `youtube`, `youtube_live`) plus `common` for
+what every form shares. A module holds the command's saved documents (`FORM`,
 `ENABLED`, `PAUSED`), the seeds that put them in the mock Mongo, and one function per
 intention that takes more than a click (open the card, pick the channel, type the
 streamer). Tests and the golden drivers import these public names; a step added or

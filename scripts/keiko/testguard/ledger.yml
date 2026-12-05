@@ -6,7 +6,7 @@
 # when an entry names a test that does not exist.
 entries:
 - id: pb-001
-  test: tests/behavioral/contracts/test_a_typed_answer_fills_only_its_own_variables.py::test_an_account_fill_writes_each_variable_once
+  test: tests/core/test_tokens.py::test_an_admin_template_fills_each_of_its_variables_once_and_keeps_the_rest
   guarantee: each variable is filled once and what was put in stays as typed.
   broke: a card's `fills` wrote each variable one after another, so an account typed as `{stream_link}`
     was read again and both slots showed the link (the Twitch and YouTube account inputs).
@@ -1883,3 +1883,11 @@ entries:
     after the first answer went out through the followup webhook without `wait=True`, and
     discord.py answers such a send with None, the message sent all the same. Keiko then read
     the message it had sent: an edit opened fr…'
+- id: pb-270
+  test: tests/forms/form/test_manager.py::test_a_part_edit_of_a_select_drawn_on_the_card_opens_the_card_on_the_saved_value
+  guarantee: the Edit draws the card with that select on the saved value, and the pick on
+    it saves.
+  broke: 'once the value select lost its picker screen, the Edit beside its line saved the
+    feature unchanged and closed at once, drawing nothing. Shared behaviour: a part edit of
+    a section with no press of its own (`_open_section` of `form.py` read the empty change
+    `open_section` gives it as the admin''s pick…'

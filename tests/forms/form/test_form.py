@@ -115,7 +115,7 @@ def test_answering_moves_to_the_next_allowed_step_and_skips_the_others():
 
 def test_a_gate_answered_no_skips_the_list_it_gates():
     """Block links' add_custom gate is gone (bl-7); the gate contract runs on
-    the fixture form with the same hidden gate before a list."""
+    the fixture form with the same gate before a list."""
     from tests.forms.form.gate_fixtures import gated_list
 
     definition = gated_list()

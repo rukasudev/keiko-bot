@@ -90,8 +90,8 @@ is specific to it.
 | `GreetingsView.send` | `app/commands/setup/service.py` | `guild.greeting_sent` |
 
 The engine decides *which* event a decision produces (`Engine.show`,
-`Engine.refuse`, `_on_back`, `_on_commit_succeeded`, `_on_discard_confirmed`,
-`_on_expired` in `form.py`); the adapter decides *how* it is emitted, once,
+`Engine.refuse`, `_on_back`, `_on_commit_succeeded`, `_back_to_opener`,
+`on_expired` in `form.py`); the adapter decides *how* it is emitted, once,
 after the session is stored. `ms_on_step` and the friction counters are
 measured by the adapter (`Friction`), never by the engine, because the engine
 has no clock.
@@ -1260,8 +1260,8 @@ whose message is read for it, keeps it.
 `analytics_reports.config_usage(feature)` answers "which configuration options
 does nobody touch" by reading what is already stored:
 
-1. `parse_form_yaml_to_dict(feature)` enumerates every configurable key, and the
-   `defaults:` its step declares for them;
+1. `configurable_fields(feature)` enumerates every configurable key from the
+   compiled form, and the `defaults:` its step declares for them;
 2. `feature_config_states(feature)` (`app/core/cogs.py`) reads every guild's stored
    configuration **in the shape the form names it**;
 3. each field gets a fill rate, and a field whose **YAML declares its options**

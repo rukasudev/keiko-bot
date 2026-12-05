@@ -329,9 +329,14 @@ def test_the_counter_counts_only_the_steps_a_setup_walks_now():
 
     assert walked_steps(roles, Scope({})) == ("form", "default_roles_config", "confirm")
     assert walked_steps(birthdays, Scope({})) == ("form", "birthday_config", "confirm")
-    assert walked_steps(gated, Scope({"add_now": False})) == ("form", "confirm")
+    assert walked_steps(gated, Scope({"add_now": False})) == (
+        "form",
+        "add_now",
+        "confirm",
+    )
     assert walked_steps(gated, Scope({"add_now": True})) == (
         "form",
+        "add_now",
         "things",
         "confirm",
     )

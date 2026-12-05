@@ -264,15 +264,6 @@ async def pick_reply(scenario, mode: str):
     await scenario.select_option(mode, target="reply_mode")
 
 
-async def type_reply(scenario, reply: str):
-    """The menu's message to the user turned to the admin's own and `reply` typed in
-    its modal, opened from Editar under the select."""
-    await pick_reply(scenario, "custom")
-    await scenario.click("customize:reply")
-    [label] = scenario.pending_modal_fields()
-    await scenario.submit_modal({label: reply})
-
-
 async def open_panel(scenario_factory, deps, locale, seed_with=None, guild=None):
     """The menus saved (`seed_with` the document, ENABLED by default), then the panel
     opened on the menus' server."""
@@ -331,8 +322,8 @@ def seed_paused(deps):
 
 
 def answers(scenario) -> list:
-    """The private answers the member reads now, oldest first: their panel or their
-    select of a menu, with its text."""
+    """The private answers the member reads now, oldest first: their select of a
+    menu, with its text."""
     return [message for message in scenario.live_messages
             if message.ephemeral and message.content]
 

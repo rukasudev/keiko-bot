@@ -864,14 +864,14 @@ def test_feature_rows_without_keys_keep_the_global_edit():
     assert "edit" in [b.action for b in drawn.buttons]
 
 
-def _part_manager():
+def _part_manager(definition=None, document=None):
     from tests.forms.form.card_fixtures import WELCOME_LIKE_DOC, welcome_like_card
 
-    definition = welcome_like_card(by_field=True)
+    definition = definition or welcome_like_card(by_field=True)
     session = new_session(
         (definition.key, definition.version), Manage(), ORIGIN, ttl_seconds=60, now=NOW
     )
-    context = Context(document=WELCOME_LIKE_DOC)
+    context = Context(document=document or WELCOME_LIKE_DOC)
     panel = decided(definition, session, evt(ev.Started), context)
     return definition, panel.session, context
 
@@ -1070,6 +1070,47 @@ def test_a_part_edit_picker_opens_on_the_saved_value():
     picker = screen(started).components[0]
     saved = unwrap(WELCOME_LIKE_DOC["channel"])
     assert isinstance(picker, Picker) and picker.selected == (str(saved),), picker
+
+
+def test_a_part_edit_of_a_select_drawn_on_the_card_opens_the_card_on_the_saved_value():
+    """Broke as: once the value select lost its picker screen, the Edit beside its
+    line saved the feature unchanged and closed at once, drawing nothing. Shared
+    behaviour: a part edit of a section with no press of its own (`_open_section`
+    of `form.py` read the empty change `open_section` gives it as the admin's
+    pick). Consumer that exposed it: default roles' stacking row (PR #73
+    architecture review). Guaranteed: the Edit draws the card with that select on
+    the saved value, and the pick on it saves."""
+    from tests.forms.form.card_fixtures import DEPENDENTS_DOC, dependents_card
+
+    definition, parent, context = _part_manager(
+        dependents_card(by_field=True), DEPENDENTS_DOC
+    )
+    _opened, started = open_part(definition, parent, context, "site_card/mode")
+
+    assert kinds(started) == ["Render"], kinds(started)
+    assert started.session.status is Status.ACTIVE
+    card = screen(started).components[0]
+    assert isinstance(card, Card)
+    select = next(
+        control
+        for section in card.sections
+        for control in section.controls
+        if isinstance(control, OptionSelect) and control.slot == "mode"
+    )
+    assert [option.value for option in select.options if option.selected] == [
+        DEPENDENTS_DOC["mode"]
+    ]
+
+    chosen = decided(
+        definition,
+        started.session,
+        evt(ev.Drafted, step_key="site_card", changes={"mode": ["allow"]}),
+        context,
+    )
+    handed = next(
+        effect for effect in chosen.effects if isinstance(effect, ResumeParent)
+    )
+    assert handed.answers["mode"].raw == "allow"
 
 
 def test_a_part_edit_modal_is_the_first_answer_to_the_click():

@@ -34,7 +34,6 @@ from app.core import metrics
 from app.integrations.kick import KickClient
 from app.integrations.notion import NotionIntegration
 from app.integrations.reminders.client import ReminderWebhook
-from app.integrations.stream_elements import StreamElementsClient
 from app.integrations.twitch.client import TwitchClient
 from app.integrations.youtube.client import YoutubeClient
 from app.migrations import runner
@@ -160,9 +159,8 @@ def test_a_dependency_keiko_does_not_name_is_refused_before_anything_is_sent(web
     ("reminders", lambda bot: ReminderWebhook(bot).get_reminders()),
     ("notion", lambda bot: NotionIntegration(bot.config).create_report("t", "d", "c", "1", None)),
     ("notion", lambda bot: NotionIntegration(bot.config).update_status("0" * 32, "Resolvido")),
-    ("stream_elements", lambda bot: StreamElementsClient().send_chat_command("c", "!mouse")),
     ("kick", lambda bot: KickClient(bot).channels(["xqcow"])),
-], ids=["twitch", "youtube", "reminders", "notion", "notion-status", "stream_elements", "kick"])
+], ids=["twitch", "youtube", "reminders", "notion", "notion-status", "kick"])
 def test_every_integration_sends_through_the_shared_client(web, config, dependency, call):
     before = calls(dependency)
 

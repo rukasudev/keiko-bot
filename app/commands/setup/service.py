@@ -18,7 +18,6 @@ from app.core.commands import (
     Command,
     GuildJoined,
     ParentGroup,
-    command_for,
     opener,
     setup_features,
 )
@@ -128,14 +127,6 @@ async def send_permissions(interaction: discord.Interaction) -> None:
         interaction.guild, _guild_id(interaction), str(interaction.user.id), locale
     )
     await interaction.response.send_message(embed=embed, ephemeral=True)
-
-
-def _translated_command(command_key: str, locale: str) -> str:
-    command = command_for(command_key)
-    group = ml(f"texts.groups.{command.group}", locale)
-    subgroup = command_text(command, "command.slash.subgroup", locale)
-    name = command_text(command, "command.slash.name", locale)
-    return f"/{group} {subgroup} {name}"
 
 
 async def _state(guild_id: str, command_key: str) -> str:

@@ -615,8 +615,6 @@ def records_raw_choice(node: Any) -> bool:
     """
     if not isinstance(node, dict):
         return False
-    if node.get("type") == "boolean_toggle":
-        return True
     return bool(node.get("options"))
 
 
@@ -631,18 +629,6 @@ def bucket_duration(duration_ms: Optional[int]) -> Optional[str]:
     if minutes < 15:
         return "5-15m"
     return ">15m"
-
-
-def bucket_count(count: Optional[int]) -> Optional[str]:
-    if count is None:
-        return None
-    if count <= 1:
-        return "1"
-    if count <= 5:
-        return "2-5"
-    if count <= 20:
-        return "6-20"
-    return "21+"
 
 
 def bucket_size(size: Optional[int]) -> Optional[str]:

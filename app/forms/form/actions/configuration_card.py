@@ -8,7 +8,6 @@ is one `SectionKind` in `SECTION_KINDS`, the way each step kind is one `Kind`.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -22,7 +21,6 @@ from app.forms.form.actions import Refusal
 from app.forms.form.actions.action import (
     Context,
     apply_tokens,
-    block_labels,
     card_buttons,
     design_gallery,
     footer_of,
@@ -35,7 +33,6 @@ from app.forms.form.components import (
     Button,
     Card,
     CardHeader,
-    Choice,
     ChoiceOption,
     FileInput,
     Input,
@@ -51,8 +48,6 @@ from app.forms.form.components import (
 from app.forms.form.copy import text
 from app.forms.form.form_state import Answer, FormSession, Refused
 from app.forms.form.form_yaml import (
-    BooleanToggleSection,
-    ButtonOptionsSection,
     CardStep,
     ChannelSelectSection,
     DesignSection,
@@ -85,7 +80,6 @@ from app.forms.form.profiles import Pictured, profile, unpictured_page
 from app.forms.form.responses.responses import document_values
 from app.forms.form.responses.styles import (
     empty_value,
-    format_boolean,
     format_value,
     quoted,
     stored_style,
@@ -135,7 +129,7 @@ Change = Callable[
 Reset = Callable[[Any], Changes]
 Custom = Callable[[Any, Mapping[str, Any]], bool]
 Listed = tuple["ListStep | None", list[dict[str, Any]]]
-Control = Picker | OptionSelect | Choice
+Control = Picker | OptionSelect
 Controls = Callable[[Any, CardStep, Mapping[str, Any], Context], tuple[Control, ...]]
 Seed = Callable[[Any, CardStep, Mapping[str, Any], str], Changes]
 OwnScreen = Callable[
@@ -931,9 +925,11 @@ def open_section(
     """What pressing a section does: a screen to show, or a change to apply."""
     section = card.sections[index]
     state = state_of(card, session, context)
-    screen, changes = SECTION_KINDS[section.type].press(
-        section, card, index, state, context
-    )
+    press = SECTION_KINDS[section.type].press
+    if press is None:
+        return None, {}
+
+    screen, changes = press(section, card, index, state, context)
     refused = session.refused_on(f"section:{index}")
 
     if screen is not None and refused is not None and refused.inputs:
@@ -1079,13 +1075,8 @@ def reset_section(
     if entry is not None:
         return apply_change(card, index, {"removed": entry}, session, context)
 
-    kind = SECTION_KINDS[section.type]
-    reset = kind.reset(section)
-    if kind.seed is None:
-        return reset
-
-    state = {**state_of(card, session, context), **reset}
-    return {**reset, **kind.seed(section, card, state, context.locale)}
+    reset = SECTION_KINDS[section.type].reset
+    return reset(section) if reset is not None else {}
 
 
 def draft(
@@ -1193,10 +1184,6 @@ def unfilled(
     return missing, ()
 
 
-def _cleared(section: Section) -> Changes:
-    return {section.keys.value or "": None}
-
-
 def _value_preview(
     section: Section,
     state: Mapping[str, Any],
@@ -1215,15 +1202,17 @@ def _value_preview(
 
 @dataclass(frozen=True)
 class SectionKind:
-    """What a section type contributes: lines, press, change, reset, card controls,
-    whether the picture its lines show is a person's, drawn small beside them, the
-    state it starts from, the screen of its own entries, the modal of one, and the
-    buttons it draws under its lines in place of its one Edit."""
+    """What a section type contributes: what a press opens (none for a section drawn
+    only as its card controls), change, lines, Reset (none for a section without a
+    whole-section Reset), card controls, whether the picture its lines show is a
+    person's, drawn small beside them, the state it starts from, the screen of its
+    own entries, the modal of one, and the buttons it draws under its lines in place
+    of its one Edit."""
 
-    press: Press
+    press: Press | None
     change: Change
     preview: Preview = _value_preview
-    reset: Reset = _cleared
+    reset: Reset | None = None
     custom: Custom | None = None
     controls: Controls | None = None
     portrait: bool = False
@@ -1548,18 +1537,6 @@ def _channel_select(
     )
 
 
-def _member_picker(
-    section: UserSelectSection,
-    card: CardStep,
-    index: int,
-    state: Mapping[str, Any],
-    context: Context,
-) -> tuple[Screen | None, Changes | None]:
-    selected = picked_ids(state.get(section.keys.value or ""))
-    picker = _member_select(section, card, context.locale, selected)
-    return _picker_screen(card, section, context.locale, (picker,)), None
-
-
 def _member_controls(
     section: UserSelectSection,
     card: CardStep,
@@ -1609,7 +1586,7 @@ def _placeholder(section: Section, locale: str) -> str:
 
 
 def _options_select(
-    section: ValueSelectSection | ButtonOptionsSection | DesignSection,
+    section: ValueSelectSection | DesignSection,
     card: CardStep,
     state: Mapping[str, Any],
     context: Context,
@@ -1649,7 +1626,7 @@ def _picked(
 
 
 def _option_preview(
-    section: ValueSelectSection | ButtonOptionsSection,
+    section: ValueSelectSection,
     state: Mapping[str, Any],
     card: CardStep,
     session: FormSession,
@@ -1659,27 +1636,6 @@ def _option_preview(
     value = state.get(section.keys.value or "")
     label = without_leading_emoji(option_label(section.options, value, locale) or "")
     return ((f"> {label or _formatted(value, section.value_style(), locale)}",), None)
-
-
-def _value_picker(
-    section: ValueSelectSection,
-    card: CardStep,
-    index: int,
-    state: Mapping[str, Any],
-    context: Context,
-) -> tuple[Screen | None, Changes | None]:
-    locale = context.locale
-    key = section.keys.value or ""
-    current = [str(state.get(key))] if state.get(key) not in EMPTY else []
-    single = OptionSelect(
-        card.key,
-        _screen_title(section, locale),
-        _options(section.options, current, locale),
-        1,
-        1,
-        slot=key,
-    )
-    return _picker_screen(card, section, locale, (single,)), None
 
 
 def _value_change(
@@ -1713,52 +1669,6 @@ def _reset_dependents(
         context = ValidationContext(answers=candidate, params=rule.validation.params)
         if check.check(candidate.get(rule.key), context):
             changes[rule.key] = None
-
-
-def _option_buttons(
-    section: ButtonOptionsSection,
-    card: CardStep,
-    index: int,
-    state: Mapping[str, Any],
-    context: Context,
-) -> tuple[Screen | None, Changes | None]:
-    locale = context.locale
-    current = str(state.get(section.keys.value or ""))
-    choose, chosen = block_labels(
-        all(option.description for option in section.options), locale
-    )
-    choice = Choice(
-        card.key,
-        tuple(
-            ChoiceOption(
-                option.label.get(locale),
-                str(position),
-                option.style or "secondary",
-                str(option.value) == current,
-                option.description.get(locale) if option.description else "",
-            )
-            for position, option in enumerate(section.options)
-        ),
-        button_label=choose,
-        chosen_label=chosen,
-    )
-    return _picker_screen(card, section, locale, (choice,)), None
-
-
-def _option_pressed(
-    section: ButtonOptionsSection,
-    payload: Any,
-    state: Mapping[str, Any],
-    session: FormSession,
-    context: Context,
-) -> Changes:
-    key = section.keys.value or ""
-    if isinstance(payload, (list, tuple)):
-        return {key: str(payload[0])} if payload else {}
-    position = int(payload) if str(payload).isdigit() else -1
-    if 0 <= position < len(section.options):
-        return {key: str(section.options[position].value)}
-    return {key: str(payload)}
 
 
 def _values_preview(
@@ -1839,67 +1749,6 @@ def _values_change(
 ) -> Changes:
     chosen = payload if isinstance(payload, (list, tuple)) else [payload]
     return {section.keys.value or "": [str(value) for value in chosen]}
-
-
-def _boolean_preview(
-    section: BooleanToggleSection,
-    state: Mapping[str, Any],
-    card: CardStep,
-    session: FormSession,
-    context: Context,
-) -> Lines:
-    value = state.get(section.keys.value or "")
-    return ((f"> {format_boolean(bool(value), context.locale)}",), None)
-
-
-def _toggle(
-    section: BooleanToggleSection,
-    card: CardStep,
-    index: int,
-    state: Mapping[str, Any],
-    context: Context,
-) -> tuple[Screen | None, Changes | None]:
-    key = section.keys.value or ""
-    return None, {key: not bool(state.get(key))}
-
-
-def _toggled(
-    section: BooleanToggleSection,
-    payload: Any,
-    state: Mapping[str, Any],
-    session: FormSession,
-    context: Context,
-) -> Changes:
-    key = section.keys.value or ""
-    chosen = str(payload).lower()
-
-    if chosen in ("true", "false"):
-        return {key: chosen == "true"}
-    return {key: not bool(state.get(key))}
-
-
-def _yes_and_no(
-    section: BooleanToggleSection,
-    card: CardStep,
-    state: Mapping[str, Any],
-    context: Context,
-) -> tuple[Control, ...]:
-    key = section.keys.value or ""
-    current = bool(state.get(key))
-    options = tuple(
-        ChoiceOption(
-            format_boolean(value, context.locale),
-            str(value).lower(),
-            "primary" if value == current else "secondary",
-            value == current,
-        )
-        for value in (True, False)
-    )
-    return (Choice(card.key, options, slot=key),)
-
-
-def _switched_off(section: BooleanToggleSection) -> Changes:
-    return {section.keys.value or "": False}
 
 
 def _fields_preview(
@@ -2058,7 +1907,7 @@ def _fields_change(
         found = context.external.get(service, {})
         if name in found:
             changes[answer] = found[name]
-    return {**changes, **_filled(section, state, changes)}
+    return changes
 
 
 def _modal_choice(section: ModalInputSection, payload: Any) -> Changes:
@@ -2085,42 +1934,6 @@ def _modal_image(section: ModalInputSection, payload: Any) -> Changes | Refusal:
     if isinstance(url, Refusal) or not url:
         return url or {}
     return {section.keys.image or "": url}
-
-
-def _filled(
-    section: ModalInputSection, state: Mapping[str, Any], changes: Changes
-) -> Changes:
-    fills = section.fills
-    key = section.keys.value or ""
-    new = str(changes.get(key) or "")
-
-    if fills is None or not new:
-        return {}
-    target = changes.get(fills.into, state.get(fills.into))
-    if target in EMPTY:
-        return {}
-    old = str(state.get(key) or "")
-    return {fills.into: _rewritten(target, fills.tokens, old, new)}
-
-
-def _rewritten(body: Any, tokens: Mapping[str, str], old: str, new: str) -> Any:
-    if isinstance(body, (list, tuple)):
-        return [_rewritten(part, tokens, old, new) for part in body]
-    written = str(body)
-
-    if old and old.lower() != new.lower():
-        renderings = {
-            template.replace("{value}", old).lower(): template.replace("{value}", new)
-            for template in tokens.values()
-        }
-        longest = sorted(renderings, key=len, reverse=True)
-        bounded = re.compile(
-            r"(?<![\w.])(?:" + "|".join(map(re.escape, longest)) + r")(?!\w)",
-            flags=re.IGNORECASE,
-        )
-        written = bounded.sub(lambda match: renderings[match.group(0).lower()], written)
-    filled = {name: templated(form, {"value": new}) for name, form in tokens.items()}
-    return templated(written, filled)
 
 
 def _selects_preview(
@@ -2189,10 +2002,6 @@ def _selects_change(
         for slot, values in picked.items()
         if slot in keys
     }
-
-
-def _selects_cleared(section: SelectsSection) -> Changes:
-    return {select.key: [] for select in section.selects}
 
 
 def _design_preview(
@@ -2404,15 +2213,6 @@ def _messages_press(
         return None, {}
 
     return _message_modal(section, card, index, "0", state, context), None
-
-
-def _messages_reset(section: MessagesSection) -> Changes:
-    cleared = {part.key: None for _name, part in section.parts()}
-    return {
-        section.keys.mode or "": "default",
-        section.keys.value or "": None,
-        **cleared,
-    }
 
 
 def _part_block(
@@ -2779,20 +2579,17 @@ SECTION_KINDS: dict[str, SectionKind] = {
     ),
     "channel_select": SectionKind(_channel_picker, _picked, controls=_channel_controls),
     "user_select": SectionKind(
-        _member_picker,
-        _picked,
-        _member_preview,
+        press=None,
+        change=_picked,
+        preview=_member_preview,
         controls=_member_controls,
         portrait=True,
     ),
     "value_select": SectionKind(
-        _value_picker, _value_change, _option_preview, controls=_options_select
-    ),
-    "button_options": SectionKind(
-        _option_buttons, _option_pressed, _option_preview, controls=_options_select
-    ),
-    "boolean_toggle": SectionKind(
-        _toggle, _toggled, _boolean_preview, _switched_off, controls=_yes_and_no
+        press=None,
+        change=_value_change,
+        preview=_option_preview,
+        controls=_options_select,
     ),
     "modal_input": SectionKind(_fields_modal, _fields_change, _fields_preview),
     "multi_select": SectionKind(
@@ -2802,7 +2599,6 @@ SECTION_KINDS: dict[str, SectionKind] = {
         _selects_picker,
         _selects_change,
         _selects_preview,
-        _selects_cleared,
         controls=_selects_controls,
     ),
     "list": SectionKind(_opened_by_the_form, _unchanged, _list_preview),
@@ -2814,8 +2610,7 @@ SECTION_KINDS: dict[str, SectionKind] = {
         _messages_press,
         _messages_change,
         _messages_preview,
-        _messages_reset,
-        _messages_custom,
+        custom=_messages_custom,
         controls=_mode_select,
         seed=_messages_seed,
         screen=_messages_screen,

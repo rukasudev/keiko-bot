@@ -38,22 +38,6 @@ def complete_setup(guild_id, feature, session="s"):
     )
 
 
-def test_the_funnel_screen_shows_absolute_numbers_next_to_percentages():
-    complete_setup("1", "block_links")
-    analytics.record_value("1", "block_links")
-    flush()
-
-    embed = wait(admin_analytics.build_funnel_embed("block_links"))
-    assert "Setup opened** — 1" in embed.description
-    assert "Setup completed** — 1 (100%)" in embed.description
-    assert "Delivered value** — 1 (100%)" in embed.description
-
-
-def test_the_funnel_screen_survives_a_feature_nobody_touched():
-    embed = wait(admin_analytics.build_funnel_embed("welcome_messages"))
-    assert "Setup opened** — 0" in embed.description
-
-
 def test_the_friction_screen_ranks_the_steps_that_reject_people():
     for _ in range(3):
         record_event(

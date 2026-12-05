@@ -861,27 +861,6 @@ async def test_a_reaction_reaches_keiko_as_discord_reports_it(
     ]
 
 
-async def test_start_up_runs_each_commands_ready_hook_once_over_the_server(
-    scenario_factory, monkeypatch
-):
-    """`start_up` runs what each command does once Keiko's process is ready, through
-    the shared listener, with the scenario's server among the servers it is in."""
-    from app.core import dispatch
-
-    ready = []
-
-    async def bot_ready(_work, context):
-        ready.append([guild.id for guild in context.guilds])
-
-    monkeypatch.setattr(dispatch, "bot_ready", bot_ready)
-    scenario = scenario_factory()
-
-    await scenario.start_up()
-
-    assert ready == [[scenario.guild.id]]
-    assert scenario.outputs[-1]["kind"] == "start_up"
-
-
 async def test_the_expiry_loop_closes_what_nobody_touched_for_a_lifetime(
     scenario_factory,
 ):

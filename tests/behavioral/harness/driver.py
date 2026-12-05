@@ -175,7 +175,8 @@ class FormScenario:
         self.store.step_provider = self._current_step_key
 
     def _seed_document(self, command_key: str, cog_data: Dict[str, Any]) -> None:
-        """What the old manager received as an argument, the platform reads from Mongo."""
+        """The saved document of `command_key` stored for the server, enabled unless it
+        says otherwise."""
         document = copy.deepcopy(cog_data)
         document["guild_id"] = str(self.guild.id)
         document.setdefault("enabled", True)
@@ -243,16 +244,6 @@ class FormScenario:
         reaches the bot only through `click_after_restart`."""
         self.store.record("restart", actor="clock")
         RUNTIME.reset()
-
-    async def start_up(self) -> None:
-        """Keiko's process becomes ready on the scenario's server (a deploy, a
-        restart): what each command does once it is ready runs, through the shared
-        listener (`Events.commands_ready`, which `on_ready` runs once per process)."""
-        from app.core.events import Events
-
-        self.store.record("start_up", actor="clock")
-        bot = SimpleNamespace(user=BOT_USER, guilds=[self.guild])
-        await Events(bot).commands_ready()
 
     async def click_after_restart(
         self, target: Union[str, discord.ui.Item], *,

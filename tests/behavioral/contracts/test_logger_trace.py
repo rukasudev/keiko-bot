@@ -645,7 +645,6 @@ def sink():
 
 def stored_messages():
     wait(debug_logs.flush())
-    from app.data import logs as logs_data
 
     return [document["message"] for document in fake_store().guild.logs.find({})]
 
@@ -721,7 +720,6 @@ def test_a_quiet_trace_stores_its_lines_under_the_session_and_posts_nothing(sink
 
     assert trace.is_noteworthy is False
     wait(debug_logs.flush())
-    from app.data import logs as logs_data
 
     stored = [
         document

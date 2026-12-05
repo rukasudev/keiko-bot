@@ -46,7 +46,6 @@ from app.forms.form.responses.styles import (
     token_text,
     worded,
 )
-from app.forms.form.responses.transforms import transform
 
 BOOKKEEPING = (
     "_id",
@@ -124,9 +123,9 @@ def _single_choice_views(
     title = step.title.get(locale)
     if step.format:
         style = step.value_style()
-        return [ResponseView(step.key, title, answer.raw, style, step.hidden)]
+        return [ResponseView(step.key, title, answer.raw, style)]
     labels = _labels_for(step.options, answer.raw, locale)
-    return [ResponseView(step.key, title, labels, None, step.hidden, answer.raw)]
+    return [ResponseView(step.key, title, labels, raw=answer.raw)]
 
 
 def _text_views(step: TextStep, answer: Answer, locale: str) -> list[ResponseView]:
@@ -136,7 +135,6 @@ def _text_views(step: TextStep, answer: Answer, locale: str) -> list[ResponseVie
             step.title.get(locale),
             answer.raw,
             step.value_style(),
-            step.hidden,
         )
     ]
 
@@ -244,7 +242,7 @@ def configured_steps(
     """The steps a save configured, in declaration order, named by key only."""
     configured: list[str] = []
     for step in steps:
-        if not isinstance(step, ContentStep) or step.hidden:
+        if not isinstance(step, ContentStep):
             continue
         if any(_filled(answers.get(key)) for key in produced_keys(step)):
             configured.append(step.key)
@@ -253,13 +251,6 @@ def configured_steps(
 
 def _filled(answer: Answer | None) -> bool:
     return answer is not None and answer.raw not in (None, "", [], (), {})
-
-
-def transformed_value(step: TextStep | CardStep, parts: Mapping[str, Any]) -> Any:
-    """The stored value of a step's parts under its transform, if any."""
-    declared = step.transform
-    rule = transform(declared.name) if declared else None
-    return rule.read(parts) if rule else None
 
 
 @dataclass(frozen=True)
@@ -303,7 +294,7 @@ def _step_titles(
     return {
         step.key: step_title(step, locale, scope)
         for step in steps
-        if isinstance(step, ContentStep) and not step.hidden
+        if isinstance(step, ContentStep)
     }
 
 
@@ -379,7 +370,7 @@ def groups(
     headings = _declared_headings(definition, locale, scope)
     held = _held(definition.steps, scope)
     for step in definition.steps:
-        if not isinstance(step, ContentStep) or step.hidden:
+        if not isinstance(step, ContentStep):
             continue
         title = step_title(step, locale, scope)
         group = {"group": step.key, "group_title": title, "group_icon": step.emoji}

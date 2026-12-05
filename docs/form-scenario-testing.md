@@ -44,9 +44,8 @@ opens from what is saved in the mock Mongo, exactly as in production.
 - `await scenario_factory(locale=...).start(command_key)` — nothing saved:
   the setup form.
 - `await ....start_manager(command_key, cog_data)` — seeds `cog_data` as the
-  guild's document (deep-copied, `guild_id` forced to the scenario's guild)
-  and marks the feature enabled in `moderations`, then opens the manager
-  panel.
+  guild's document (deep-copied, `guild_id` forced to the scenario's guild,
+  `enabled` true unless it says otherwise), then opens the manager panel.
 - `await ....start_command(command_key)` — opens the command with whatever
   the scenario seeded before; the platform routes to the setup form or to
   the manager. The golden paths use only this entry point.
@@ -93,7 +92,6 @@ User actions (each mints a fresh interaction, like Discord):
 | `click_after_restart(target, on=, interaction=)` | a click that lands when no view holds its message (after `restart()`, or once the view timed out), routed as discord.py routes it: through the dynamic items the bot registers (`registered_items()`, the forms' and every command's `dynamic_items`), rebuilt from the message; returns the interaction |
 | `submit_modal_after_restart()` | the pending modal submitted once its form is gone: it reaches `Events.on_interaction`, as on Discord; returns the interaction |
 | `click_custom_id(custom_id, on=None)` | a click Discord delivers by its custom id alone to a bot that holds no view for it (a control drawn before a restart, or before a release removed its feature), routed through the dynamic items; `on=None` when there is no message to edit; returns the interaction |
-| `start_up()` | Keiko's process becomes ready on the scenario's server (a deploy, a restart): each command's ready hook runs through the shared listener (`Events.commands_ready`, which `on_ready` runs once per process) |
 | `react(message, emoji, member=None)` / `unreact(...)` | `member` (the scenario's user by default) adds or takes back a reaction on a message, delivered as Discord tells Keiko: a raw event through the shared listener (`Events.on_raw_reaction_add` / `_remove`, the member on an added one only), then every reaction Keiko took from a member meanwhile, as Discord reports that removal; a message keeps its `reactions` (each `emoji`, `count`, `me` for Keiko's own and the members' `user_ids`), Keiko adds its own with `add_reaction` and takes one with `remove_reaction`, refused with 403 when the channel denies `add_reactions` or, for a member's, `manage_messages` |
 | `expiry_loop_pass()` | one pass of the bot's expiry loop (`Events.sweep_forms`) a session's lifetime from now: what nobody touched since expires, what ended is forgotten, a failing pass is logged and never raised; like `sweep()`, the latest click's token is taken as alive |
 | `with later(seconds):` | the clock reads `seconds` later for what runs inside: a session's deadline, the fifteen minutes Discord honours an interaction token, a cooldown, the expiry loop's pass |

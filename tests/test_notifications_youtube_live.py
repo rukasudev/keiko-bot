@@ -15,7 +15,6 @@ import pytest
 
 from app.constants import Commands
 from app.core.jobs import hand_due_schedules
-from app.core.utils import fill, ml
 from app.data import data
 from app.data.keiko.schedules import schedule_id
 from tests.behavioral.harness.copy_keys import copy_text

@@ -17,7 +17,6 @@ from app.core.utils import (
     get_message_links,
     inside_quote,
     kept_messages,
-    list_roles_id,
     postable_file,
     quoted_lines,
     send_dm,
@@ -218,46 +217,6 @@ class TestCheckTwoListsIntersection:
 
         # Assert
         assert result is False
-
-
-class TestListRolesId:
-    """Testes para conversao de roles em IDs."""
-
-    def test_converts_roles_to_string_ids(self):
-        """
-        Verifica que roles sao convertidos para lista de IDs em string.
-
-        Input: Lista de roles com IDs numericos
-        Output: Lista de strings com os IDs
-        """
-        # Arrange
-        role1 = MagicMock()
-        role1.id = 123
-        role2 = MagicMock()
-        role2.id = 456
-        roles = [role1, role2]
-
-        # Act
-        result = list_roles_id(roles)
-
-        # Assert
-        assert result == ["123", "456"]
-
-    def test_handles_empty_list(self):
-        """
-        Verifica que lista vazia retorna lista vazia.
-
-        Input: Lista vazia de roles
-        Output: Lista vazia
-        """
-        # Arrange
-        roles = []
-
-        # Act
-        result = list_roles_id(roles)
-
-        # Assert
-        assert result == []
 
 
 class TestSplitJoinedMessages:

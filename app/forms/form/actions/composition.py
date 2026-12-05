@@ -20,9 +20,3 @@ def parse(
 ) -> Mapping[str, Answer]:
     """A composition is answered by its child sessions, never by a payload."""
     return {}
-
-
-def items_of(session: FormSession, key: str) -> tuple[Mapping[str, Answer], ...]:
-    """The items answered under the composition `key`, possibly none."""
-    answer = session.answers.get(key)
-    return tuple(answer.raw) if answer and answer.raw else ()

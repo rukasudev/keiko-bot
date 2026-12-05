@@ -42,7 +42,7 @@ REVIEW = {
     "description": text("review"),
 }
 MODE = {
-    "type": "button_options",
+    "type": "value_select",
     "key": "mode",
     "emoji": "🚦",
     "label": text("Mode"),
@@ -219,18 +219,19 @@ def test_a_required_or_seeded_section_is_essential_and_one_that_can_stay_empty_w
             _select("seeded"),
             _select("free"),
             {
-                "type": "boolean_toggle",
-                "key": "toggle",
-                "emoji": "🔘",
-                "label": text("Toggle"),
-                "keys": {"value": "toggle"},
+                "type": "file_upload",
+                "key": "picture",
+                "emoji": "🖼️",
+                "label": text("Picture"),
+                "keys": {"image": "picture", "mode": "picture_mode"},
+                "modal": {"title": text("Picture")},
             },
             required={"all": ["needed"]},
             defaults={"seeded": "a"},
         )
     )
 
-    assert optional == {"free"}, "a yes or no always reads one, so it never waits"
+    assert optional == {"free"}, "a picture kept default always reads one, never waits"
 
 
 def test_a_card_that_asks_for_no_optionals_page_keeps_every_section_on_itself():

@@ -84,7 +84,7 @@ A single choice still waits for Avançar. A list command (Twitch, YouTube, YouTu
   - Use `description` for: a single message, a short body with one CTA, instructional copy, error messages.
   - Use `add_field(inline=False)` for: stacked record-style content (report DMs at `embed.py:120-129`), command/button caption lists (`buttons.py:333-347` Help embed), multi-section help.
 - **Footer:** Always prefixed with `"• "` when set, except the status line of a posted live notice (Kick, Twitch and YouTube lives), `🟢 Ao vivo` / `🔴 Live encerrada | ⌛️ Duração: 2h`, which stands alone (`lives.with_status`): it is the live's state, not a closing line. The closing line of an embed is `-# • {text}` subtext drawn by `with_footer` (`app/ui/embed.py`), always its last line: at the end of the description, or in a full-width field of its own under the fields when the embed has some; a `Response` block without `footer` draws the standard `/report` line, `footer: null` none. Standard form footer: `` • Passo N de M | Use o comando `/reportar` para me contar um bug `` on every setup screen, the engine writing the step before `fallbacks.footer` of `app/forms/vocabulary.yml` on every step that writes none; the panel and its screens keep the plain report line.
-- **Thumbnail:** Use `KeikoIcons.IMAGE_01` for branded responses, or `KeikoIcons.ACTION_IMAGE.get(action)` for action-specific icons (`embed.py:23-24`).
+- **Thumbnail:** Use `KeikoIcons.IMAGE_01` for branded responses; another of Keiko's pictures only where a screen names it (`KeikoIcons.IMAGE_03` on the resume screen, `app/forms/form/actions/resume.py`).
 
 ### Buttons
 | Purpose | Style | Source |
@@ -353,7 +353,7 @@ The intro draws the "Configurando" title over that description and one **Configu
 24. USE `Style.BACKGROUND_COLOR` (`4F97F9`) by default; `Style.RED_COLOR` (`ff0000`) only for errors.
 25. USE `description` for short bodies; `add_field(inline=False)` only for record-style stacks (DM reports, captions, help indexes).
 26. CLOSE a response through its copy's `footer` (absent: the standard `/report` line; `null`: none), which `with_footer` draws as the last `-# • ` subtext line; `embed.set_footer(text=f"• ...")` only for a footer with no markdown (an announcement's status), keeping the bullet prefix.
-27. USE `KeikoIcons.IMAGE_01` for branded thumbnails unless an action-specific icon exists in `KeikoIcons.ACTION_IMAGE`.
+27. USE `KeikoIcons.IMAGE_01` for branded thumbnails unless the screen names another of Keiko's pictures (`KeikoIcons.IMAGE_03` on the resume screen).
 
 **Buttons**
 28. Confirm = `green`, Cancel and per-item Remove = `red`, Avançar/selected/a now-or-later question's Sim = `primary`, Voltar/its Depois = `secondary`, everything else = `gray`/`grey`.

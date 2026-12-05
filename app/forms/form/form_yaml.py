@@ -693,22 +693,6 @@ class InputsModal(ModalSpec):
         return len(self.inputs) + (self.select is not None) + (self.upload is not None)
 
 
-class Fills(Node):
-    """Copy a typed value writes into another key of its card."""
-
-    into: str = Field(
-        description="The state key whose text the value is written into.",
-        json_schema_extra={"role": "data"},
-    )
-    tokens: Open[str] = _open(
-        "{token} names in that text -> a template with {value}",
-        "Each `{token}` of the text becomes its template with the typed value, and a "
-        "value typed earlier is rewritten.",
-        required=True,
-        role="behavior",
-    )
-
-
 class About(Node):
     """The lines a pictured value reads beside its picture: the answer that holds the
     page the account lives on, drawn as a link over a line asking to check the
@@ -850,10 +834,6 @@ class SectionBase(Node):
     def looked_up(self) -> Mapping[str, str]:
         """The values of the section's lookup it keeps as answers."""
         return {}
-
-    def filled(self) -> Fills | None:
-        """The copy the section writes into another key, None for most sections."""
-        return None
 
     def picks(self) -> tuple[Select, ...]:
         """The native selects the section's picker holds, none for most sections."""
@@ -1089,7 +1069,7 @@ class ChannelSelectSection(ScreenSection):
         return "channel"
 
 
-class UserSelectSection(ScreenSection):
+class UserSelectSection(SectionBase):
     """One member chosen on a native member select, the member's picture under it."""
 
     type: Literal["user_select"] = Field(
@@ -1121,7 +1101,7 @@ class UserSelectSection(ScreenSection):
         return "user"
 
 
-class ValueSelectSection(PlaceheldSection, ScreenSection):
+class ValueSelectSection(PlaceheldSection):
     """One value chosen on a select of declared options."""
 
     type: Literal["value_select"] = Field(
@@ -1152,48 +1132,6 @@ class ValueSelectSection(PlaceheldSection, ScreenSection):
         return 2
 
 
-class ButtonOptionsSection(PlaceheldSection, ScreenSection):
-    """One value chosen on a row of buttons."""
-
-    type: Literal["button_options"] = Field(
-        description="Draws one value picked on a row of buttons.",
-        json_schema_extra={"role": "identity"},
-    )
-    options: tuple[Option, ...] = Field(
-        description="The values to pick among.",
-        json_schema_extra={"role": "structure"},
-    )
-
-    def choices(self) -> tuple[Option, ...]:
-        """The declared options."""
-        return self.options
-
-    def controls_drawn(self) -> int:
-        """The options select and its row."""
-        return 2
-
-
-class BooleanToggleSection(SectionBase):
-    """A yes or no chosen on two buttons."""
-
-    type: Literal["boolean_toggle"] = Field(
-        description="Draws a yes or no picked on two buttons.",
-        json_schema_extra={"role": "identity"},
-    )
-
-    def controls_drawn(self) -> int:
-        """The yes and no buttons and their row."""
-        return 3
-
-    def value_style(self) -> str:
-        """A yes or no reads as one."""
-        return "boolean"
-
-    def keeps_a_default(self) -> bool:
-        """A yes or no is never empty: it reads no until it is switched on."""
-        return True
-
-
 class ModalInputSection(PressedSection):
     """One text typed into a modal."""
 
@@ -1210,12 +1148,6 @@ class ModalInputSection(PressedSection):
     modal: InputsModal = Field(
         description="The modal the value is typed in.",
         json_schema_extra={"role": "structure"},
-    )
-    fills: Fills | None = Field(
-        None,
-        description="Writes the accepted value into another key's text, for a name "
-        "typed once that the messages repeat.",
-        json_schema_extra={"role": "behavior"},
     )
     lookup_answers: Open[str] = _open(
         "hidden answer keys -> service.field of the lookup",
@@ -1276,10 +1208,6 @@ class ModalInputSection(PressedSection):
     def looked_up(self) -> Mapping[str, str]:
         """The lookup values kept as answers, by answer key."""
         return self.lookup_answers
-
-    def filled(self) -> Fills | None:
-        """The copy the typed value writes into another key of the card."""
-        return self.fills
 
     def value_style(self) -> str | None:
         """The style of the declared format of the typed value."""
@@ -1747,8 +1675,6 @@ Section = Annotated[
         ChannelSelectSection,
         UserSelectSection,
         ValueSelectSection,
-        ButtonOptionsSection,
-        BooleanToggleSection,
         ModalInputSection,
         MultiSelectSection,
         SelectsSection,
@@ -1801,12 +1727,6 @@ class StepBase(Node):
 class ContentStep(StepBase):
     """What every step between the intro and the review declares."""
 
-    hidden: bool = Field(
-        False,
-        description="Keeps the answer off the review, the panel and the intro, for a "
-        "question that only steers the flow.",
-        json_schema_extra={"role": "conditions"},
-    )
     appears_in: Appearance = Field(
         "everywhere",
         description="Where the step is asked: in the setup and on the panel, or only "
@@ -2581,14 +2501,6 @@ Step = Annotated[
     Field(discriminator="type"),
 ]
 
-STEP_TYPES: tuple[str, ...] = (
-    "intro",
-    "text",
-    "single_choice",
-    "card",
-    "list",
-    "review",
-)
 SILENT = ("intro", "review")
 
 
@@ -2791,13 +2703,6 @@ class FormDefinition(FormFile):
         for step in self.steps:
             if step.key == key:
                 return step
-        raise KeyError(key)
-
-    def index_of(self, key: str) -> int:
-        """The position of the top-level step with `key`."""
-        for index, step in enumerate(self.steps):
-            if step.key == key:
-                return index
         raise KeyError(key)
 
     @property
@@ -3456,14 +3361,6 @@ def _check_section_keys(
                 "about",
                 f"{unknown or about!r} needs a picture and lookup answers of the card",
             )
-        fills = section.filled()
-        if fills is not None and fills.into not in state_keys:
-            raise CompileError(
-                definition.key,
-                card.key,
-                "fills",
-                f"{fills.into!r} is no state key of the card",
-            )
         texted = section.texts_for()
         if texted and texted not in state_keys:
             raise CompileError(
@@ -3854,10 +3751,6 @@ class DefinitionRegistry:
         if key not in self._latest:
             self._register(compile_form(key, self.source.load(key)))
         return self._definitions[(key, version or self._latest[key])]
-
-    def keys(self) -> tuple[str, ...]:
-        """Every form key loaded so far."""
-        return tuple(sorted(self._latest))
 
 
 registry = DefinitionRegistry()

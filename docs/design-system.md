@@ -216,9 +216,9 @@ ephemeral message below the card, never inside it.
 
 | Field | YAML `type` (a card section) | Control on the card | Value |
 |---|---|---|---|
-| Select | `value_select`, `button_options` | a select of the options | the option's label, quoted |
+| Select | `value_select` | a select of the options | the option's label, quoted |
 | Multi-select | `multi_select` | a select that takes several | the labels on one quoted line |
-| Yes or no | `boolean_toggle` | two buttons Sim / Não | Sim or Não |
+| Yes or no | `value_select` of Sim and Não | a select of the two options | Sim or Não |
 | Channel | `channel_select` | a channel select | `> #canal` |
 | Roles, channels | `selects` (`type: channels`, `roles`, `assignable_roles`) | one native select each | `> @cargo` |
 | Member | `user_select` | a member select | `> @membro` |
@@ -243,18 +243,16 @@ ephemeral message below the card, never inside it.
   the option is its word alone: Cargos por Reação's **Tipo do menu**, **Modo** and
   **Imagem lateral do menu** read "Menu de seleção", "Vários cargos", "Foto do
   servidor" (round 13). The field's label keeps its emoji either way.
-- **Use it for.** One value out of a closed list (`value_select`); a list whose part-edit
-  screen should draw one block per option with an Escolher button (`button_options`,
-  the Bloqueio de Links modes).
-- **Option blocks.** A `single_choice` step, or a `button_options` part edit, whose
-  options each declare a `description` draws one block per option: the label in bold
+- **Use it for.** One value out of a closed list (`value_select`), each option's
+  sentence under its label when it needs one (the Bloqueio de Links modes).
+- **Option blocks.** A `single_choice` step whose options each declare a `description` draws one block per option: the label in bold
   over its sentence, **Escolher** beside it. The chosen option's button reads
   **Escolhido** / **Chosen** and turns blue; the others keep **Escolher** in their
   `style`, grey by default (`buttons.choose`, `buttons.chosen`, `block_labels` in
   `actions/action.py`). Bloqueio de Links' "Qual o alcance da regra?" is the one such
   step today (round 13); pinned by `test_the_reach_question_marks_the_chosen_option`.
-- **Options.** `options` (`label`, `value`, `description`, `style`), `placeholder`,
-  `screen: {title, description}` for the part-edit screen, `dependents` (a key cleared
+- **Options.** `options` (`label`, `value`, `description`), `placeholder`,
+  `dependents` (a key cleared
   when the new value makes it invalid). A label that starts with a flag or an emoji has
   it moved into the option's emoji field (`select_option` in `app/ui/select.py`), so
   Windows draws the flag as a picture and not as two letters.
@@ -290,10 +288,9 @@ ephemeral message below the card, never inside it.
 
 ### 3.3 Yes or no
 
-- **Rule.** Two buttons on the card, **Sim** and **Não**, the current one blue (primary),
-  the other grey.
-- **Produced by.** `boolean_toggle` (`BooleanToggleSection`). A select of Sim / Não with
-  explained options (3.1) is the choice when each answer needs a sentence.
+- **Rule.** A select of **Sim** and **Não** (3.1), each option's sentence under its
+  label when the answer needs one (Cargos Automáticos' **Acumular cargos por tempo**).
+- **Produced by.** `value_select` with two options, `true` and `false`.
 
 ### 3.4 Channel, role and member selects
 
@@ -362,7 +359,7 @@ ephemeral message below the card, never inside it.
   ```text
   **Conteúdo do menu**
   > **Título:** Escolha seus cargos
-  > **Descrição:** Clique nos botões para pegar ou largar um cargo!
+  > **Descrição:** Clique em Escolher meus cargos para pegar ou largar um cargo!
   ```
 
 ### 3.7 Image upload: "Imagem/GIF"
@@ -1018,7 +1015,7 @@ keys are in section 3 and in `docs/yaml-reference.html`.
 |---|---|---|---|---|---|
 | A channel, a role, a member | a native select, the pick quoted under the label (`> #lives`) | one line beside the label, `📺 **Canal:** #lives`; several roles comma separated | a mention is short and Discord draws it as a pill, so one line reads it as a fact | `welcome/form.yml` `channel`; `roles/form.yml` `default_roles`; `reaction_roles/form.yml` `roles` | the value is something the server already has (3.4) |
 | Yes or no, or one of a few options | a select, each option's sentence under its label in the dropdown; the value quoted with no emoji | one line, `**Modo:** Vários cargos` | the choice is made in the dropdown, where each option explains itself; once made, the word alone says it | `birthdays/form.yml` `self_registration`, `timezone`; `reaction_roles/form.yml` `kind`, `mode`, `picture`; `roles/form.yml` `ladder_accumulate` | a closed list of short answers; emoji on the options only for a flag or a step drawn around them (3.1) |
-| A choice each option of which needs a sentence | its own screen of option blocks: the label in bold over its sentence, **Escolher** beside it, **Escolhido** and blue on the chosen one | the item reads its typed value alone (the link); the reach is not drawn | the question echoes what the admin just typed, and a button beside each sentence maps the line to the answer | `block_links/form.yml` `match_type` (`single_choice`); `mode` (`button_options`, its part edit) | the answer changes how an earlier value is read (3.1, "Option blocks") |
+| A choice each option of which needs a sentence | its own screen of option blocks: the label in bold over its sentence, **Escolher** beside it, **Escolhido** and blue on the chosen one | the item reads its typed value alone (the link); the reach is not drawn | the question echoes what the admin just typed, and a button beside each sentence maps the line to the answer | `block_links/form.yml` `match_type` (`single_choice`) | the answer changes how an earlier value is read (3.1, "Option blocks") |
 | One typed value | quoted under the label, its button beside it | quoted under the bare bold label, `💬 **Minha resposta ao bloquear**` over `> Nada de links aqui! :p` | free text may be long and carry markdown; a quote keeps the admin's words apart from Keiko's | `block_links/form.yml` `answer`; `twitch/form.yml` `streamer`; `roles/form.yml` `time` | a name, a short reply, a number (3.5) |
 | A text of several parts | one quoted line per part, `> **Título:** ...` | the same lines | each part keeps its own label, so a title is never read as the body | `reaction_roles/form.yml` `message`; `birthdays/form.yml` `default_message` | a title and a body, or parts with an optional footer (3.6) |
 | A list of names | `**Label:** N de M` with **Adicionar** beside it, a bullet per item, `Em branco` while empty | bullets under `**Label:**`, a link in backticks | the counter tells the room left; bullets read names one under another | `block_links/form.yml` `custom_links`, `allowed_links`; `birthdays/form.yml` `reminders_birthday` | each item is one value (3.9) |

@@ -113,10 +113,6 @@ def opened_and_completed(guild_id, session):
     )
 
 
-def percentages(text):
-    return [int(share) for share in re.findall(r"\((\d+)%\)", text)]
-
-
 def refusing(name):
     def refuse(*_args, **_kwargs):
         raise AssertionError(f"the overview called {name}")
@@ -453,11 +449,9 @@ def test_no_step_of_the_funnel_holds_more_servers_than_the_setups_opened(deps):
     )
     wait(analytics.flush())
 
-    description = wait(admin_analytics.build_funnel_embed(FEATURE)).description
+    description = wait(admin_analytics.build_all_funnels_embed()).description
 
-    assert percentages(description) and max(percentages(description)) <= 100, description
-    assert "**Setup opened** — 3 (100%)" in description
-    assert "**Delivered value** — 2 (67%)" in description
+    assert f"**{FEATURE}** — opened 3 · completed 2 · delivered 2" in description
 
 
 def test_a_feature_turned_off_and_on_again_counts_as_active(deps):

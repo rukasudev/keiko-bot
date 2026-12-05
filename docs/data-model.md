@@ -43,10 +43,10 @@ contract) and a later schema file drops them.
 
 | database | collection | one document per | holds | today | arrives |
 |---|---|---|---|---|---|
-| `keiko` | `settings` | Keiko (one document) | `options`: presence, the prefix of a new server, the operator server and channels | `configs.data`, `configs.admin` | database PR 1 |
+| `keiko` | `settings` | Keiko (one document) | `options`: presence, the prefix of a new server, Keiko's owner, the operator server and channels | `configs.data`, `configs.admin` | database PR 1 |
 | `keiko` | `integrations` | integration | `options`: on or off, the settings it needs | `configs.integrations` | database PR 1 |
 | `keiko` | `subscriptions` | external account Keiko follows (`twitch:{login}`, `youtube:{handle}`, `kick:{slug}`) | `state`: the last live, the hub confirmation, Kick's broadcaster id and subscription id | `audit.notifications_twitch`, part of `audit.reminders` | database PR 1 |
-| `keiko` | `schedules` | thing set for a time | a reminder on the reminders API; later a periodic job with its cursor | the birthday and YouTube `reminder_id`s | database PR 1 |
+| `keiko` | `schedules` | thing set for a time | a reminder on the reminders API, or a job due on Keiko's own loop at its `due_at` (a YouTube hub renewal, a live's next check, the roles by time daily pass) | the birthday and YouTube `reminder_id`s | database PR 1 |
 | `guild` | `settings` | server | `options`: language, time zone, prefix; `state`: owner, Keiko present, joined, left | `guild.moderations` without the feature flags | database PR 1 |
 | `guild` | `cogs` | server and cog | `enabled`, `options` (what the form saved), `state` (what Keiko learned, `schema_version` included) | the seven `guild.{cog}` collections | database PR 1 |
 | `guild` | `members` | server and member | `options`: the birthday; `state`: what Keiko keeps about the member | `reminders.birthdays` | database PR 1 |
