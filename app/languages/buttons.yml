@@ -22,8 +22,8 @@ disable:
     en-us: Disable
     pt-br: Desativar
   description:
-    en-us: Disable the feature and reset the settings
-    pt-br: Desativa a funcionalidade e reseta as configurações
+    en-us: Disable the feature and delete its settings
+    pt-br: Desativa a funcionalidade e apaga as configurações
 
 delete_all:
   label:
@@ -69,8 +69,8 @@ preview:
     en-us: Preview
     pt-br: Pré-visualizar
   description:
-    en-us: Preview the feature settings
-    pt-br: Pré-visualiza as configurações da funcionalidade
+    en-us: See how the message will look in the server
+    pt-br: Mostra como a mensagem vai chegar no servidor
 
 previous_page:
   label:
@@ -143,21 +143,21 @@ history:
     en-us: History
     pt-br: Histórico
   description:
-    en-us: See the history of changes made to the feature settings
-    pt-br: Veja o histórico de alterações feitas nas configurações da funcionalidade
+    en-us: See every change made to the feature
+    pt-br: Mostra todas as mudanças feitas na funcionalidade
 
 stats:
   label:
     en-us: Statistics
     pt-br: Estatísticas
   description:
-    en-us: See the numbers of the feature
-    pt-br: Veja os números da funcionalidade
+    en-us: See the feature's numbers
+    pt-br: Mostra os números da funcionalidade
 
 select:
   label:
     en-us: Select
-    pt-br: Selecionar
+    pt-br: Escolher
 
 choose:
   label:

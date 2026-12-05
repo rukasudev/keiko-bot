@@ -56,7 +56,7 @@ screens:
         📄 **Rodapé**
         > Divirta-se!
       - Editar
-      - 🎨 **Design do banner:** Imagem do servidor de fundo
+      - 🎨 **Design do banner:** Fundo com a imagem do servidor
       - Editar
       - -# • Use o comando `/reportar` para me contar um bug
       - Pré-visualizar
@@ -175,7 +175,7 @@ screens:
         content: |-
           💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
           > **⟨vocabulary.texts.title⟩:** Um novo membro chegou! 🎉
-          ```• {usuario} bem-vindo ao {servidor}!
+          ```• Boas-vindas ao {servidor}, {usuario}!
           • Olha quem chegou! {usuario}
           • {usuario} acabou de chegar!```
           > **⟨vocabulary.texts.footer⟩:** Divirta-se!
@@ -236,7 +236,7 @@ screens:
         - {type: text, content: '## 🎉 ⟨vocabulary.texts.channel⟩'}
         - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨welcome_messages.form.steps.form.title (no emoji)⟩»⟩'}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
-      - {type: text, content: '## Onde devo dar boas-vindas aos novos membros? 📺'}
+      - {type: text, content: '## Onde eu dou boas-vindas aos novos membros? 📺'}
       - type: actionrow
         children:
         - {type: channel_select, placeholder: ⟨texts.placeholders.channel⟩, min: 1, max: 1, disabled: false}
@@ -355,7 +355,7 @@ screens:
         content: |-
           💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
           > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
-          ```• {usuario} bem-vindo ao {servidor}!
+          ```• Boas-vindas ao {servidor}, {usuario}!
           • Olha quem chegou! {usuario}
           • {usuario} acabou de chegar!```
           > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
@@ -519,7 +519,7 @@ screens:
         content: |-
           💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
           > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
-          ```• {usuario} bem-vindo ao {servidor}!
+          ```• Boas-vindas ao {servidor}, {usuario}!
           • Olha quem chegou! {usuario}
           • {usuario} acabou de chegar!```
           > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
@@ -574,7 +574,7 @@ screens:
     - set components.0.children.4.content: |-
         💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
         > **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        ```• {usuario} bem-vindo ao {servidor}!
+        ```• Boas-vindas ao {servidor}, {usuario}!
         • Olha quem chegou! {usuario}
         • {usuario} acabou de chegar!```
         > **⟨vocabulary.texts.footer⟩:** Leia as regras :)
@@ -584,7 +584,7 @@ screens:
     - set components.0.children.4.content: |-
         💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
         > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
-        ```• Welcome {user} to {server}!
+        ```• Welcome to {server}, {user}!
         • Look who just arrived! {user}
         • {user} just arrived!```
         > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
@@ -598,7 +598,7 @@ screens:
     - set components.0.children.4.content: |-
         💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
         > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
-        ```• Welcome {user} to {server}!
+        ```• Welcome to {server}, {user}!
         • Look who just arrived! {user}
         • {user} just arrived!```
         > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
@@ -612,7 +612,7 @@ screens:
     - set components.0.children.4.content: |-
         💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
         > **⟨vocabulary.texts.title⟩:** ⟨welcome_messages.ui.announcement.defaults.title⟩
-        ```• Welcome {user} to {server}!
+        ```• Welcome to {server}, {user}!
         • Look who just arrived! {user}
         • {user} just arrived!```
         > **⟨vocabulary.texts.footer⟩:** ⟨welcome_messages.ui.announcement.defaults.footer⟩
@@ -632,7 +632,7 @@ screens:
     - set components.0.children.4.content: |-
         💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
         > **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        ```• Welcome {user} to {server}!
+        ```• Welcome to {server}, {user}!
         • Look who just arrived! {user}
         • {user} just arrived!```
         > **⟨vocabulary.texts.footer⟩:** Leia as regras :)
@@ -664,7 +664,7 @@ screens:
     - set components.0.children.4.content: |-
         💬 **⟨welcome_messages.form.steps.welcome_config.sections.messages.label⟩**
         > **⟨vocabulary.texts.title⟩:** Bem-vindo, {user}!
-        ```• {usuario} bem-vindo ao {servidor}!
+        ```• Boas-vindas ao {servidor}, {usuario}!
         • Olha quem chegou! {usuario}
         • {usuario} acabou de chegar!```
         > **⟨vocabulary.texts.footer⟩:** Leia as regras :)
@@ -698,7 +698,7 @@ screens:
             📝 **⟨vocabulary.texts.title⟩**
             > ⟨welcome_messages.ui.announcement.defaults.title⟩
             💬 **⟨vocabulary.texts.messages⟩**
-            ```• {usuario} bem-vindo ao {servidor}!
+            ```• Boas-vindas ao {servidor}, {usuario}!
             • Olha quem chegou! {usuario}
             • {usuario} acabou de chegar!```
             📄 **⟨vocabulary.texts.footer⟩**
@@ -725,13 +725,13 @@ screens:
         📝 **Título**
         > Um novo membro chegou! 🎉
         💬 **Mensagens**
-        ```• {usuario} bem-vindo ao {servidor}!
+        ```• Boas-vindas ao {servidor}, {usuario}!
         • Olha quem chegou! {usuario}
         • {usuario} acabou de chegar!```
         📄 **Rodapé**
         > Divirta-se!
       - Editar
-      - 🎨 **Design do banner:** Imagem do servidor de fundo
+      - 🎨 **Design do banner:** Fundo com a imagem do servidor
       - Editar
       - -# • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug
       - Pré-visualizar
@@ -745,7 +745,7 @@ screens:
         📝 **⟨vocabulary.texts.title⟩**
         > Bem-vindo, {user}!
         💬 **⟨vocabulary.texts.messages⟩**
-        ```• {usuario} bem-vindo ao {servidor}!
+        ```• Boas-vindas ao {servidor}, {usuario}!
         • Olha quem chegou! {usuario}
         • {usuario} acabou de chegar!```
         📄 **⟨vocabulary.texts.footer⟩**
@@ -768,7 +768,7 @@ screens:
         📝 **⟨vocabulary.texts.title⟩**
         > Bem-vindo, {user}!
         💬 **⟨vocabulary.texts.messages⟩**
-        ```• Welcome {user} to {server}!
+        ```• Welcome to {server}, {user}!
         • Look who just arrived! {user}
         • {user} just arrived!```
         📄 **⟨vocabulary.texts.footer⟩**
@@ -784,7 +784,7 @@ screens:
         📝 **Title**
         > Bem-vindo, {user}!
         💬 **Messages**
-        ```• Welcome {user} to {server}!
+        ```• Welcome to {server}, {user}!
         • Look who just arrived! {user}
         • {user} just arrived!```
         📄 **Footer**
@@ -804,7 +804,7 @@ screens:
         📝 **⟨vocabulary.texts.title⟩**
         > Bem-vindo, {user}!
         💬 **⟨vocabulary.texts.messages⟩**
-        ```• {usuario} bem-vindo ao {servidor}!
+        ```• Boas-vindas ao {servidor}, {usuario}!
         • Olha quem chegou! {usuario}
         • {usuario} acabou de chegar!```
         📄 **⟨vocabulary.texts.footer⟩**
@@ -842,7 +842,7 @@ screens:
         children:
         - {type: text, content: '**⟨vocabulary.texts.messages⟩**'}
         - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: true}
-      - {type: text, content: '**1.** {usuario} bem-vindo ao {servidor}!'}
+      - {type: text, content: '**1.** Boas-vindas ao {servidor}, {usuario}!'}
       - type: actionrow
         children:
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
@@ -908,7 +908,7 @@ screens:
     - set components.0.children.2.content: |-
         ## Welcome message 💬
         ⟨welcome_messages.form.steps.welcome_config.sections.messages.screen.description⟩
-    - set components.0.children.6.content: '**1.** Welcome {user} to {server}!'
+    - set components.0.children.6.content: '**1.** Welcome to {server}, {user}!'
     - set components.0.children.8.content: '**2.** Look who just arrived! {user}'
     - set components.0.children.10.content: '**3.** {user} just arrived!'
     - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
@@ -921,7 +921,7 @@ screens:
     - set components.0.children.3.content: |-
         **⟨vocabulary.texts.title⟩**
         > Bem-vindo, {user}!
-    - set components.0.children.6.content: '**1.** Welcome {user} to {server}!'
+    - set components.0.children.6.content: '**1.** Welcome to {server}, {user}!'
     - set components.0.children.8.content: '**2.** Look who just arrived! {user}'
     - set components.0.children.10.content: '**3.** {user} just arrived!'
     - set components.0.children.14.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
@@ -934,7 +934,7 @@ screens:
     - set components.0.children.3.content: |-
         **⟨vocabulary.texts.title⟩**
         > Bem-vindo, {user}!
-    - set components.0.children.6.content: '**1.** Welcome {user} to {server}!'
+    - set components.0.children.6.content: '**1.** Welcome to {server}, {user}!'
     - set components.0.children.8.content: '**2.** Look who just arrived! {user}'
     - set components.0.children.10.content: '**3.** {user} just arrived!'
     - set components.0.children.12.content: |-
@@ -951,7 +951,7 @@ screens:
         **⟨vocabulary.texts.title⟩**
         > Bem-vindo, {user}!
     - set components.0.children.4.children.0.disabled: true
-    - set components.0.children.6.content: '**1.** Welcome {user} to {server}!'
+    - set components.0.children.6.content: '**1.** Welcome to {server}, {user}!'
     - set components.0.children.7.children.0.disabled: true
     - set components.0.children.7.children.1.disabled: true
     - set components.0.children.8.content: '**2.** Look who just arrived! {user}'

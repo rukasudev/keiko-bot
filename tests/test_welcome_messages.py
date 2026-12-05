@@ -70,7 +70,7 @@ class TestWelcomeMessagesSend:
         embed = welcome.embeds[0]
         assert embed.title == "Um novo membro chegou! 🎉"
         assert embed.description in {
-            f"<@!999> bem-vindo ao {guild.name}!",
+            f"Boas-vindas ao {guild.name}, <@!999>!",
             "Olha quem chegou! <@!999>",
             "<@!999> acabou de chegar!",
         }

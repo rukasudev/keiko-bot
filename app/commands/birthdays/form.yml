@@ -55,12 +55,12 @@ steps:
         key: timezone
         emoji: 🌎
         label:
-          en-us: Timezone
+          en-us: Time zone
           pt-br: Fuso horário
         keys:
           value: timezone
         placeholder:
-          en-us: Choose timezone
+          en-us: Choose time zone
           pt-br: Escolher fuso horário
         options:
           - label:
@@ -217,7 +217,7 @@ steps:
         modal:
           title:
             en-us: Customize Default Message
-            pt-br: Personalizar Mensagem Padrão
+            pt-br: Personalizar mensagem padrão
           labels:
             title: ${ref.title}
             description:
@@ -330,7 +330,7 @@ steps:
               value: month
             placeholder:
               en-us: Choose month
-              pt-br: Selecionar mês
+              pt-br: Escolher mês
             options:
               - label:
                   en-us: January
@@ -391,18 +391,18 @@ steps:
             key: day
             emoji: 🗓️
             label:
-              en-us: Birthday day
+              en-us: Day of the month
               pt-br: Dia do aniversário
             keys:
               value: day
             button:
               label:
                 en-us: Choose day
-                pt-br: Selecionar dia
+                pt-br: Escolher dia
             modal:
               title:
-                en-us: Birthday Day
-                pt-br: Dia do Aniversário
+                en-us: Day of the Month
+                pt-br: Dia do aniversário
               validation:
                 name: date
                 # open: the validator's params -> an answer key or a value
@@ -434,7 +434,7 @@ steps:
             modal:
               title:
                 en-us: Customize Message
-                pt-br: Personalizar Mensagem
+                pt-br: Personalizar mensagem
               labels:
                 title: ${ref.title}
                 description:
@@ -459,7 +459,7 @@ steps:
             modal:
               title:
                 en-us: Custom Image
-                pt-br: Imagem Personalizada
+                pt-br: Imagem personalizada
             validation:
               name: image
         # open: state keys of the card -> a value or a text
@@ -471,14 +471,14 @@ steps:
     key: confirm
     preview: true
     info:
-      en-us: Once you confirm, you add the birthdays on the panel, or each member adds their own with `${context.commands.reminders_birthday.personal}`!
+      en-us: Once you confirm, you can add the birthdays on the panel, or each member can add their own with `${context.commands.reminders_birthday.personal}`!
       pt-br: Depois de confirmar, você adiciona os aniversários pelo painel, ou cada membro adiciona o seu com `${context.commands.reminders_birthday.personal}`!
     overrides:
       - when:
           key: self_registration
           is: "no"
         info:
-          en-us: Once you confirm, you add the birthdays on the panel!
+          en-us: Once you confirm, you can add the birthdays on the panel!
           pt-br: Depois de confirmar, você adiciona os aniversários pelo painel!
 
 # open: group ids -> a panel group

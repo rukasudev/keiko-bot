@@ -141,7 +141,7 @@ rules:
 - says: 'The bottom row sits outside the card, every button grey, in this order: the feature''s views of the settings, 📝 Editar, ⏸️ Pausar or ▶️ Despausar, ⏹️ Desativar, Adicionar and 🗑️ Remover, 📜 Histórico, 📊 Estatísticas, 🙋 Ajuda.'
   pinned_by:
   - tests/behavioral/contracts/test_every_panel_opens_its_statistics.py::test_every_panel_draws_its_grey_disable_beside_pause_and_help_last
-- says: A button that would wear the emoji of the panel's title drops it (YouTube Vídeos' ▶️ on Despausar).
+- says: A button that would wear the emoji of the panel's title drops it (the ▶️ of Vídeos do YouTube on Despausar).
   pinned_by:
   - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_draws_an_emoji_twice
 - says: 'The panel has no Cancelar: its grey ⏹️ Desativar asks first on a red question.'

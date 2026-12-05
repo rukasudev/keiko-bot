@@ -12,7 +12,7 @@ texts:
     en-us: Blocked links
     pt-br: Links bloqueados
   changes_history:
-    en-us: 📜 Changes history
+    en-us: 📜 Change history
     pt-br: 📜 Histórico de alterações
   channel:
     en-us: Channel
@@ -42,16 +42,16 @@ texts:
     en-us: Footer
     pt-br: Rodapé
   last_streamer_warning:
-    en-us: "This is the only streamer set up:\n\n$item\n\nIf you remove it, the **$feature** feature will be **turned off** and you'll need to set it up again. Do you want to continue?"
+    en-us: "This is the only streamer set up:\n\n$item\n\nIf you remove it, the **$feature** feature will be **turned off** and you'll need to set it up again. Want to continue?"
     pt-br: "Esse é o único streamer configurado:\n\n$item\n\nSe você removê-lo, a funcionalidade **$feature** será **desativada** e você vai precisar configurá-la de novo. Quer continuar?"
   last_youtuber_warning:
-    en-us: "This is the only youtuber set up:\n\n$item\n\nIf you remove it, the **$feature** feature will be **turned off** and you'll need to set it up again. Do you want to continue?"
+    en-us: "This is the only youtuber set up:\n\n$item\n\nIf you remove it, the **$feature** feature will be **turned off** and you'll need to set it up again. Want to continue?"
     pt-br: "Esse é o único youtuber configurado:\n\n$item\n\nSe você removê-lo, a funcionalidade **$feature** será **desativada** e você vai precisar configurá-la de novo. Quer continuar?"
   later:
     en-us: Later
     pt-br: Depois
   live_message_placeholder:
-    en-us: "e.g. The live just started, come watch! {stream_link}"
+    en-us: "e.g. The stream just started, come watch! {stream_link}"
     pt-br: "ex: A live começou, vem assistir! {link_da_live}"
   mention:
     en-us: Mention
@@ -76,7 +76,7 @@ texts:
     pt-br: Eu posto sem marcar ninguém.
   mention_placeholder:
     en-us: Choose who I mention
-    pt-br: Escolher quem eu menciono
+    pt-br: Escolher quem eu marco
   mention_roles:
     en-us: Some roles
     pt-br: Alguns cargos
@@ -109,7 +109,7 @@ texts:
     pt-br: Notificações
   notifications_channel_title:
     en-us: Where should I send the notifications?
-    pt-br: Onde devo enviar as notificações?
+    pt-br: Onde eu mando as notificações?
   roles:
     en-us: Roles
     pt-br: Cargos
@@ -124,10 +124,10 @@ texts:
     pt-br: Cargos para membros
   roles_i_mention:
     en-us: Roles I mention
-    pt-br: Cargos que eu menciono
+    pt-br: Cargos que eu marco
   roles_i_mention_screen_title:
     en-us: Which roles should I mention?
-    pt-br: Quais cargos eu devo marcar?
+    pt-br: Quais cargos eu marco?
   roles_placeholder:
     en-us: Choose roles
     pt-br: Escolher cargos
@@ -141,7 +141,7 @@ texts:
     en-us: I let the server know when these streamers go live.
     pt-br: Aviso no servidor quando estes streamers entram ao vivo.
   support_footer:
-    en-us: If you need help, don't hesitate to call us on my official server with the `${context.commands.support}` command.
+    en-us: If you need help, don't hesitate to call me on my official server with the `${context.commands.support}` command.
     pt-br: Se precisar de ajuda, é só me chamar no meu servidor oficial com o comando `${context.commands.support}`.
   title:
     en-us: Title

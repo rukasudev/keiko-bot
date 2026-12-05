@@ -15,7 +15,7 @@ Variants:
 
 Rows:
 
-- `design`: `select` (Selecionar, primary)
+- `design`: `select` (Escolher, primary)
 - `screen`: `back` (Voltar, secondary)
 
 Options: the keys of `DesignSection`, in `docs/yaml-reference/form-yml.md`, "DesignSection".
