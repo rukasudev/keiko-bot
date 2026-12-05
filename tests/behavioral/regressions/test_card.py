@@ -18,6 +18,7 @@ import pytest
 
 from app.commands.stream_elements.service import StreamElementsFeature
 from app.constants import DiscordLimits, ViewConstants
+from app.core.design import colour
 from app.core import analytics
 from app.core.utils import ml
 from app.forms.discord import callbacks
@@ -644,9 +645,8 @@ async def test_roles_that_share_a_name_are_each_given_or_refused_on_their_own(
 
 def _warnings(scenario):
     """The bodies of the warning embeds Keiko sent, oldest first."""
-    from app.constants import Style
 
-    yellow = int(Style.WARNING_COLOR, 16)
+    yellow = int(colour("warning"), 16)
     return [
         event["embed"]["description"]
         for event in scenario.outputs
@@ -1413,8 +1413,8 @@ async def test_a_notice_keeps_the_variables_of_every_message_it_saves(
     admin typed kept `{streamer}`, so every screen showed the messages in two forms and
     the saved text held a name instead of the variable.
 
-    Shared behaviour: the seed of the `messages` section (`_default_messages`) and the
-    `fills` of the notices' cards. Consumer that exposed it: notifications_kick.
+    Shared behaviour: the seed of the `messages` section (`_default_messages`).
+    Consumer that exposed it: notifications_kick.
 
     Guaranteed: Keiko's message is saved as its template, like a message the admin
     types, and the step, the Mensagens screen, the review and the panel show every

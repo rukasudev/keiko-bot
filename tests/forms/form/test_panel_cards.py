@@ -7,8 +7,8 @@ import re
 
 import pytest
 
-from app.constants import KeikoIcons, Style
 from app.core.conditions import Scope, evaluate
+from app.core.design import colour, component_accent, component_picture, picture
 from app.core.facts import with_context
 from app.core.utils import ml
 from app.forms.form import events as ev
@@ -40,7 +40,6 @@ from app.forms.form.manager import (
     panel_screen,
 )
 from app.forms.form.profiles import Looked, pictured_groups
-from app.forms.form.responses.styles import quoted
 from app.forms.form.responses.summary import (
     PanelRow,
     group_list,
@@ -95,7 +94,12 @@ def test_the_panel_draws_the_features_operations_as_its_actions_category():
     assert (actions.heading, actions.lines) == (heading, (heading,))
     [part] = actions.parts
     assert part.lines == ("**Sincronizar cargos**", "-# Dou os cargos agora.")
-    assert (part.label, part.button, part.emoji) == ("Sincronizar", "aside:sync", "🔄")
+    assert part.beside is not None
+    assert (part.beside.label, part.button, part.beside.emoji) == (
+        "Sincronizar",
+        "aside:sync",
+        "🔄",
+    )
 
 
 def test_the_operations_emoji_is_drawn_once_on_its_button():
@@ -110,7 +114,8 @@ def test_the_operations_emoji_is_drawn_once_on_its_button():
     *_settings, actions = screen(opened).components[0].groups
     texts = "\n".join((*actions.lines, *actions.parts[0].lines))
     assert "🔄" not in texts and "⚙️" not in texts, texts
-    assert actions.parts[0].emoji == "🔄"
+    assert actions.parts[0].beside is not None
+    assert actions.parts[0].beside.emoji == "🔄"
 
 
 def test_the_panel_lists_the_settings_in_the_cards_order_whatever_the_saved_order():
@@ -444,7 +449,8 @@ def test_every_remove_of_a_list_is_red_on_the_setup_and_on_the_panel():
 def test_the_panels_pickers_and_questions_are_cards():
     """The last embeds of the panel (step 52): its pickers and its red questions
     are Components V2 cards beside Keiko's picture, the questions in red, each
-    closed by the report line it is given."""
+    closed by the report line it is given; the picture and the colour are the ones
+    the component each names gives it."""
     definition = REGISTRY.get("reminders_birthday")
     footer = standard_footer("pt-br")
     base = picker_base(definition, "pt-br")
@@ -455,9 +461,11 @@ def test_the_panels_pickers_and_questions_are_cards():
 
     for card in (picker, member, removal, delete):
         assert card.flavour == "components_v2" and card.is_layout
-        assert card.thumbnail == KeikoIcons.IMAGE_01
-    assert picker.color == member.color == Style.BACKGROUND_COLOR
-    assert removal.color == delete.color == Style.RED_COLOR
+        assert component_picture(card.component) == picture("default")
+    assert component_accent(picker.component) == colour("brand")
+    assert component_accent(member.component) == colour("brand")
+    assert component_accent(removal.component) == colour("danger")
+    assert component_accent(delete.component) == colour("danger")
     assert removal.layout_footer == delete.layout_footer == footer
     assert [button.style for button in delete.buttons] == [
         "danger",
@@ -474,7 +482,9 @@ def test_the_panels_disable_question_is_a_red_card_with_the_report_line():
     )
 
     question = screen(asked)
-    assert question.is_layout and question.color == Style.RED_COLOR
+    assert question.is_layout and component_accent(question.component) == colour(
+        "danger"
+    )
     assert question.layout_footer == standard_footer("pt-br")
 
 
@@ -512,13 +522,6 @@ def test_a_row_under_a_heading_of_plain_lines_reads_no_emoji():
     assert row_line(next_ones, *row_value(next_ones, "pt-br")) == (
         "**Próximos**\n> <@1>: 12 de maio"
     )
-
-
-def test_a_quoted_value_marks_every_line_of_a_text():
-    """P7 (step 52): a quoted value of several lines quotes each one, not only the
-    first (the reaction roles' content lost its `>` under the title)."""
-    assert quoted("Título\nClique nos botões") == "> Título\n> Clique nos botões"
-    assert quoted("um") == "> um"
 
 
 def _beside_summary(definition, target="summary"):

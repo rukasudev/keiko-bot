@@ -7,11 +7,13 @@ from typing import Any, Optional
 import discord
 
 from app import logger
-from app.constants import KeikoIcons as icons_constants
 from app.constants import LogTypes as logconstants
 from app.constants import Style as constants
 from app.constants import ViewConstants as view_constants
+from app.core import design
 from app.core.utils import fill, ml
+from app.ui.buttons import button_style
+from app.ui.embed import CardScreen, NamedCard
 from app.ui.select import Select
 
 
@@ -27,7 +29,8 @@ class PaginationView(discord.ui.View):
     """Fields shown `sep` per page, under one title, with arrows between pages: the
     answer to an interaction (`send`), or the reply to a chat message (`reply`); with
     `named` off each field draws its value under a blank name, its key only telling
-    the fields apart."""
+    the fields apart; beside `thumbnail`, Keiko's nerd picture when None and no
+    picture when empty."""
 
     def __init__(
         self,
@@ -38,7 +41,7 @@ class PaginationView(discord.ui.View):
         sep: int = 2,
         current_page: int = 1,
         *,
-        thumbnail: Optional[str] = icons_constants.IMAGE_02,
+        thumbnail: Optional[str] = None,
         locale: str = "",
         named: bool = True,
     ) -> None:
@@ -49,7 +52,7 @@ class PaginationView(discord.ui.View):
         self.current_page = current_page
         self.sep = sep
         self.select: Optional[PageSelect] = None
-        self.thumbnail = thumbnail
+        self.thumbnail = design.picture("nerd") if thumbnail is None else thumbnail
         self.locale = locale
         self.message: Optional[discord.Message] = None
 
@@ -90,7 +93,7 @@ class PaginationView(discord.ui.View):
         self.embed = discord.Embed(
             title=self.title,
             description=self.description,
-            color=int(constants.BACKGROUND_COLOR, base=16),
+            color=int(design.colour("brand"), base=16),
         )
 
         for item in data:
@@ -99,7 +102,7 @@ class PaginationView(discord.ui.View):
 
         locale = self.locale or self._answered().locale
         closing = page_counter(self.current_page, len(self.separated_data), locale)
-        self.embed.set_thumbnail(url=self.thumbnail)
+        self.embed.set_thumbnail(url=self.thumbnail or None)
         self.embed.set_footer(text=f"• {closing}")
         return self.embed
 
@@ -234,7 +237,7 @@ def paged_footer(footer: str, page: int, pages: int, locale: Any) -> str:
     )
 
 
-CardPage = tuple[discord.ui.Container[Any], Sequence[discord.File]]
+CardPage = tuple[NamedCard, Sequence[discord.File]]
 """One page of a paged card: the card, and the files its message sends."""
 Pages = tuple[Callable[[int], Awaitable[CardPage]], int]
 """What draws each page of a paged card, and how many pages there are."""
@@ -244,7 +247,8 @@ class CardPages(discord.ui.LayoutView):
     """A Components V2 card shown one page at a time: the page `draw` builds for each
     number, from 1 to `pages`, the `controls` rows under it and, with more than one
     page, the grey **Anterior** and **Próxima** last, in `locale`, each click answered
-    by drawing the page it asks for in place."""
+    by drawing the page it asks for in place; it keeps the screen its page's card
+    names."""
 
     def __init__(
         self,
@@ -258,13 +262,14 @@ class CardPages(discord.ui.LayoutView):
         self.pages = max(pages, 1)
         self.page = 1
         self.controls = tuple(controls)
+        self.screen: CardScreen | None = None
         self.arrows: discord.ui.ActionRow[Any] = discord.ui.ActionRow()
         for name, turn in (
             ("previous_page", lambda: self.page - 1),
             ("next_page", lambda: self.page + 1),
         ):
             label = ml(f"buttons.{name}.label", locale=locale)
-            self.arrows.add_item(self._arrow(label, turn))
+            self.arrows.add_item(self._arrow(name, label, turn))
 
     async def opened(self) -> Sequence[discord.File]:
         """Draw the first page on the view; the files its message sends."""
@@ -284,16 +289,20 @@ class CardPages(discord.ui.LayoutView):
         back.disabled = self.page <= 1  # type: ignore[attr-defined]
         forth.disabled = self.page >= self.pages  # type: ignore[attr-defined]
         self.clear_items()
-        self.add_item(card)
+        self.screen = card.screen()
+        self.add_item(card.container)
         for control in self.controls:
             self.add_item(control)
         if self.pages > 1:
             self.add_item(self.arrows)
         return files
 
-    def _arrow(self, label: str, turn: Callable[[], int]) -> discord.ui.Button[Any]:
+    def _arrow(
+        self, name: str, label: str, turn: Callable[[], int]
+    ) -> discord.ui.Button[Any]:
+        shown = design.look("records", "pages", name)
         arrow: discord.ui.Button[Any] = discord.ui.Button(
-            label=label, style=discord.ButtonStyle.secondary
+            label=label, style=button_style(shown.style), emoji=shown.emoji or None
         )
 
         async def clicked(interaction: discord.Interaction) -> None:

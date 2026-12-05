@@ -6,6 +6,7 @@ import discord
 from pydantic import Field
 
 from app.constants import Commands
+from app.core import design, i18n
 from app.core.i18n import CopyBlock, CopyText
 from app.core.servers import interaction_language
 from app.core.utils import ml
@@ -27,6 +28,44 @@ class ButtonCopy(CopyBlock):
     )
 
 
+class CommandButton(ButtonCopy):
+    """One of a command's own buttons: its copy and its look, which a button of
+    app/languages/buttons.yml takes from app/design/tokens.yml instead."""
+
+    style: design.ButtonStyle | None = Field(
+        None,
+        description="The button's colour: blue `primary`, green `success` or red "
+        "`danger`; grey when left out.",
+        json_schema_extra={"role": "visual"},
+    )
+    emoji: str | None = Field(
+        None,
+        description="The emoji before the button's label, `:name:` for one of "
+        "Keiko's application emojis; none when left out.",
+        examples=["🔄"],
+        json_schema_extra={"role": "visual"},
+    )
+
+
+def button_style(style: design.ButtonStyle) -> discord.ButtonStyle:
+    """The discord.py style of a button style the design catalog names."""
+    return discord.ButtonStyle[style]
+
+
+def button_look(block: str) -> design.ButtonLook:
+    """How the button of the ButtonCopy block `block` looks: a button of
+    app/languages/buttons.yml (`buttons.<name>`) as its token says, a command's own
+    button as its block writes."""
+    shared = block.removeprefix("buttons.")
+    if shared != block:
+        return design.button(shared)
+
+    written = i18n.block(block, CommandButton)
+    return design.ButtonLook(
+        **written.model_dump(include={"style", "emoji"}, exclude_none=True)
+    )
+
+
 class BackButton(discord.ui.Button):
     def __init__(
         self, view: discord.ui.View, embed: discord.Embed, locale: str | discord.Locale
@@ -35,7 +74,7 @@ class BackButton(discord.ui.Button):
         self.old_embed = embed
         super().__init__(
             label=ml("buttons.back.label", locale=locale),
-            style=discord.ButtonStyle.secondary,
+            style=button_style(design.button("back").style),
         )
 
     async def callback(self, interaction: discord.Interaction) -> Any:
@@ -48,11 +87,13 @@ class HistoryButton(discord.ui.Button):
     def __init__(self, callback: Callable, locale: str) -> None:
         self.callback = callback
         self.desc = ml("buttons.history.description", locale=locale)
+        shown = design.button("history")
         super().__init__(
             label=ml("buttons.history.label", locale=locale),
-            emoji="📜",
-            style=discord.ButtonStyle.grey,
+            emoji=shown.emoji or None,
+            style=button_style(shown.style),
         )
+
 
 class SupportButton(discord.ui.Button):
     """A link to Keiko's official server, where the team answers."""
@@ -60,17 +101,34 @@ class SupportButton(discord.ui.Button):
     def __init__(self, locale: str | discord.Locale) -> None:
         super().__init__(
             label=ml("buttons.support.label", locale=locale),
-            emoji="💬",
+            emoji=design.button("support").emoji or None,
             style=discord.ButtonStyle.link,
             url=Commands.SUPPORT_SERVER_URL,
         )
 
 
 class GenericButton(discord.ui.Button):
-    def __init__(self, label: str, callback: Callable, style: discord.ButtonStyle, **kwargs):
+    def __init__(
+        self, label: str, callback: Callable, style: discord.ButtonStyle, **kwargs
+    ):
         self.custom_callback = callback
         super().__init__(label=label, style=style, **kwargs)
 
     async def callback(self, interaction: discord.Interaction) -> Any:
         await interaction_language(interaction)
         await self.custom_callback(interaction)
+
+
+def copy_button(
+    block: str, callback: Callable, locale: str, **options: Any
+) -> GenericButton:
+    """The button of the ButtonCopy block `block` in `locale`, running `callback`:
+    its label, and its look as `button_look` reads it."""
+    shown = button_look(block)
+    return GenericButton(
+        ml(f"{block}.label", locale=locale),
+        callback,
+        button_style(shown.style),
+        emoji=shown.emoji or None,
+        **options,
+    )

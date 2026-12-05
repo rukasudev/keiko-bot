@@ -1,0 +1,88 @@
+name: Messages field
+summary: The messages Keiko posts at random, under a select of the mode. Padrão do Keiko shows Keiko's message, Personalizado adds Editar mensagens, which opens the Mensagens screen, and Nenhuma draws no message and no button.
+use_for: A notice's or a welcome's messages; one message to the member (max 1).
+picked_by:
+- at: section
+  type: messages
+drawn_by:
+- app/forms/form/actions/configuration_card.py:_messages_preview
+- app/forms/form/actions/configuration_card.py:_mode_select
+- app/forms/form/actions/configuration_card.py:_messages_screen
+- app/forms/form/actions/configuration_card.py:_message_modal
+- app/forms/form/responses/styles.py:format_value
+copy_keys:
+- texts.badges.default
+- texts.badges.custom
+- texts.badges.none
+anatomy:
+- id: label
+  kind: text
+  role: label
+  says: The section's emoji and label, the emoji outside the bold.
+- id: value
+  kind: text
+  role: messages
+  says: One message quoted; two or more as one code block of bullet lines; the title and footer, when the messages have them, as quoted lines by their names.
+- id: mode
+  kind: control
+  copy_keys:
+  - texts.badges.default
+  - texts.badges.custom
+  - texts.badges.none
+  says: A select of Padrão do Keiko, Personalizado and, where the message may be skipped, Nenhuma.
+- id: edit
+  kind: buttons
+  says: Editar mensagens, only while Personalizado, the field's `card` row labelled by the section's `button.label`; Editar and Voltar ao padrão, the field's `custom` row, once the messages are custom.
+- id: divider
+  kind: divider
+# open: a row of the field or its screen -> its buttons, in order
+rows:
+  heading:
+  - name: add
+    says: Beside the heading, or beside the messages' name when they have a title and a footer; off once `max` is reached.
+  entry:
+  - name: edit
+  - name: remove
+    says: Only while more than one message is left.
+  part:
+  - name: edit
+  screen:
+  - name: back
+# open: variant names -> how a screen comes to draw it
+variants:
+  several:
+    says: Up to `max` messages, one picked at random per post; two or more read as their code block on the step, the review and the panel.
+    keys:
+    - max
+  one:
+    says: One message and no title or footer, a typed text like any other, quoted, its button opening the modal at once, with no screen of its own (Cargos por Reação's "Mensagem para o membro").
+    keys:
+    - max
+    - title
+    - footer
+  with_parts:
+    says: A title and a footer every message shares, each its own block with its Editar on the Mensagens screen, read título, mensagens, rodapé, in that order; the review keeps that order.
+    keys:
+    - title
+    - footer
+  none_offered:
+    says: Nenhuma in the select; the card draws no message and no button, the review and the panel read Nenhuma.
+    keys:
+    - offers_none
+rules:
+- says: A messages field holding one message (Padrão do Keiko, or a Personalizado with one) shows it quoted on the step, the review and the panel; only two or more show as one code block of `• ` lines.
+  pinned_by:
+  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_one_message_reads_quoted_and_only_several_in_a_code_block
+- says: The Mensagens screen is headed by the field's name, then the variables the message takes (`screen.description`), a divider, each message numbered with its Editar and a red Remover while more than one is left, Adicionar beside the heading, or beside the messages' name when they have a title and a footer (off once `max` is reached), and Voltar to the card.
+- says: The variables a message accepts read on the Mensagens screen and in the modal, never on the step.
+do:
+- Name Keiko's default with `default`, a copy text, so the card, the modal and the post say one text.
+- Give the input `max_length` 100 on every notice.
+- 'Write `keys: {value, mode}`, `max` (the notices take 3), `offers_none`, `button: {label}` (`${ref.edit_messages}`), `screen: {description}`, `modal: {title, input}`, and `title` and `footer`, each a MessagePart.'
+- 'Write one message to the member as Cargos por Reação''s `reply` does: emoji 💌, label "Mensagem para o membro", `keys: {value: reply, mode: reply_mode}`, `default: reaction_roles.ui.announcement.message`, `max: 1`, `offers_none: true`.'
+dont:
+- Never put the variables on the step.
+- Never draw a code block for one message.
+in_code: Which mode is current, when Remover shows, when Adicionar is off, and the order título, mensagens, rodapé come from configuration_card.py (MessagesSection, _messages_screen, _mode_select); two or more messages are the `code_block` style of styles.py. The page sets the buttons' order and look and the text roles.
+questions:
+- The `several` story calls its second state `screen_empty`, yet the screen already lists one message ("1. {streamer} está ao vivo! {link_da_live}"), Keiko's default. Is "empty" the right name for that state?

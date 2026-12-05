@@ -137,6 +137,7 @@ ui:
     sync:
       label: {en-us: Sync, pt-br: Sincronizar}
       description: {en-us: Syncs the samples, pt-br: Sincroniza as amostras}
+      emoji: 🔄
   announcement:
     fields:
       game: {en-us: Game, pt-br: Jogo}

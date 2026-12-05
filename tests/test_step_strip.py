@@ -9,14 +9,15 @@ from io import BytesIO
 import pytest
 from PIL import Image, ImageColor
 
-from app.constants import Style, ViewConstants
+from app.constants import ViewConstants
+from app.core.design import colour
 from app.ui.step_strip import strip_name, strip_png
 from tests.helpers.discord_limits import MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS
 
 pytestmark = pytest.mark.unit
 
-BLUE = ImageColor.getrgb(f"#{Style.BACKGROUND_COLOR}")
-MUTED = ImageColor.getrgb(f"#{Style.MUTED_COLOR}")
+BLUE = ImageColor.getrgb(f"#{colour('brand')}")
+MUTED = ImageColor.getrgb(f"#{colour('muted')}")
 WHITE = (255, 255, 255)
 STRIPS = [(number, count) for count in range(2, 7) for number in range(1, count + 1)]
 

@@ -23,6 +23,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.core.design import platform_colour
 from app.commands.youtube.service import (
     compose_notification_message,
     create_video_notification_embed,
@@ -202,7 +203,7 @@ async def test_a_video_notice_names_its_channel_beside_youtubes_logo_over_a_watc
     from pathlib import Path
 
     from app.commands.youtube.service import VideoAnnouncement, announce_video
-    from app.constants import Commands, Style
+    from app.constants import Style
     from app.core.utils import ml
     from tests.generators.moderations import recorded_server
     from tests.mocks import create_guild
@@ -229,7 +230,7 @@ async def test_a_video_notice_names_its_channel_beside_youtubes_logo_over_a_watc
     embed = notice.embeds[0]
     [logo] = notice.attachments
     assert notice.content.startswith("PewDiePie posted"), "the channel as YouTube shows it"
-    assert embed.colour.value == Commands.YOUTUBE_COLOR
+    assert embed.colour.value == int(platform_colour("youtube"), 16)
     assert (embed.author.name, embed.author.url, embed.author.icon_url) == (
         "PewDiePie",
         "https://www.youtube.com/@pewdiepie",

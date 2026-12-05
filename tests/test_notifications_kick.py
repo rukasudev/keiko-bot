@@ -26,6 +26,7 @@ from app.commands.kick.cog import KickResyncLoop
 from app.core import app_emojis
 from tests.mocks.discord import FakeEmoji
 from app.constants import Commands, Style
+from app.core.design import platform_colour
 from app.core import dispatch
 from app.core.commands import WebhookReply
 from app.core.utils import ml
@@ -676,7 +677,7 @@ async def test_a_live_notice_names_its_streamer_beside_kicks_logo_over_a_watch_b
         [notice] = notices(guild)
         embed = notice.embeds[0]
         [logo] = notice.attachments
-        assert embed.colour.value == Commands.KICK_COLOR
+        assert embed.colour.value == int(platform_colour("kick"), 16)
         assert (embed.author.name, embed.author.icon_url) == (
             "xQc",
             f"attachment://{logo.filename}",

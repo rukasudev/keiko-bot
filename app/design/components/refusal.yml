@@ -1,0 +1,49 @@
+name: Refusal
+summary: Keiko says no without an error. A typed value refused gets an ephemeral message under the card, never inside it, and the modal reopens with what was typed; a member's command Keiko will not run is an error card.
+use_for: A value a validator refused; Avançar with a required field empty; an item the list already holds.
+engine: The engine's ShowError after Form.refuse.
+drawn_by:
+- app/ui/embed.py:response_card
+- app/ui/embed.py:is_field_refusal
+- app/forms/form/form.py:Form.refuse
+- app/forms/form/manager.py:Manager.refuse_change
+- app/forms/discord/transitions.py:Executor.show_error
+- app/forms/form/copy.py:error_message
+copy_keys:
+- errors.required_fields
+- errors.fill_one_field
+- errors.item_already_registered
+- errors.streamer_already_registered
+anatomy:
+- id: line
+  kind: text
+  role: body
+  copy_keys:
+  - errors.required_fields
+  - errors.fill_one_field
+  - errors.item_already_registered
+  - errors.streamer_already_registered
+  says: One plain sentence under the card that removes itself, naming the fields, or pointing at the item already on the list.
+# open: a row of the refusal -> its buttons, in order
+rows: {}
+# open: variant names -> how a screen comes to draw it
+variants:
+  field:
+    says: 'A typed value or a step refused, or an item the list already holds: a plain ephemeral sentence under the card that removes itself, naming the fields or pointing at the item, its error block writing `refusal: field`.'
+  typed_again:
+    says: A refused modal opens again holding what was typed.
+rules:
+- says: A refused value is told on an ephemeral message below the card, never inside it.
+  pinned_by:
+  - tests/behavioral/regressions/test_card.py::test_done_with_fields_missing_is_told_apart_from_the_card
+  - tests/forms/form/test_form.py::test_a_refused_value_shows_the_error_and_keeps_the_screen
+- says: The modal reopens with what was typed.
+  pinned_by:
+  - tests/behavioral/regressions/test_card.py::test_a_refused_modal_step_is_told_apart_and_reopens_prefilled
+- says: An item the list already holds is refused once, on the plain line, which points at the item and does not apologize (Lucas's D274).
+  pinned_by:
+  - tests/behavioral/regressions/test_panel.py::test_each_duplicate_birthday_is_told_once_and_the_next_member_is_not
+  - tests/behavioral/regressions/test_panel.py::test_each_duplicate_streamer_is_told_once_and_the_next_streamer_is_not
+dont:
+- Never tell a refusal inside the card.
+in_code: 'Whether a value is refused comes from its validator, the step''s rules and the list''s unique key; the adapter tells it as a plain line when its error block writes `refusal: field` (is_field_refusal). A command that will not run for a member draws the error card instead (response_error_card), as /aniversário does while self sign-up is off. A refusal wears no picture of its own: a card drawn as one (response_card(..., component="refusal")) wears only the picture its caller passes, which its screen names as its own. The page sets the text roles.'

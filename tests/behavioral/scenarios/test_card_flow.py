@@ -25,8 +25,9 @@ import discord
 import pytest
 
 from app.commands.birthdays.service import find_birthdays_by_guild
-from app.constants import Style, ViewConstants
+from app.constants import ViewConstants
 from app.core.dates import format_mm_dd_label
+from app.core.design import colour
 from app.core.utils import ml
 from app.forms.discord.interactions import encode
 from app.forms.discord.views import ReopenButton
@@ -336,7 +337,7 @@ async def test_a_message_saves_without_the_mentions_typed_in_it(
     state = scenario.card_state
     assert {key: state[key] for key in saved} == saved
     [told] = _told_mention_removed(scenario)
-    assert told["embed"]["color"] == int(Style.WARNING_COLOR, 16), "Keiko's yellow"
+    assert told["embed"]["color"] == int(colour("warning"), 16), "Keiko's yellow"
     assert told["embed"]["description"].startswith(
         ml("commands.responses.mention_removed.description", locale=LOCALE)
     )
@@ -490,6 +491,7 @@ async def test_a_feature_that_no_longer_exists_answers_closed(scenario_factory, 
     reopen = ReopenButton(
         encode("gone_feature-0123456789abcdef", 1, "reopen", "gone_feature"),
         ml("buttons.reopen.label", locale=LOCALE),
+        discord.ButtonStyle.primary,
     )
     view.add_item(reopen)
     message = scenario.post(view)

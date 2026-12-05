@@ -342,7 +342,7 @@ class DefaultRolesFeature(GenericCogFeature):
     """Roles for new members and bots, with a sync button on the panel, and the roles
     by time each member climbs once a day."""
 
-    panel_asides = {"sync": "🔄"}
+    panel_asides = ("sync",)
     fills_panel_info = True
 
     def __init__(self) -> None:
@@ -754,7 +754,7 @@ def climber_groups(
         image=True,
         facts=command_facts(groups="", roles_left_out=left_out, members_left_out=True),
     )
-    budget = DiscordLimits.LAYOUT_TEXT - asked.content_length()
+    budget = DiscordLimits.LAYOUT_TEXT - asked.container.content_length()
 
     def written(shown: int) -> str:
         blocks = []

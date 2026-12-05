@@ -160,3 +160,4 @@ ui:
       label:
         en-us: Answer
         pt-br: Responder
+      style: primary

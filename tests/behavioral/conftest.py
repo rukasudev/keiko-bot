@@ -3,16 +3,19 @@
 Builds on top of tests/conftest.py (real i18n, early-patched Mongo/Redis,
 autouse dependency injection). Adds: repo-root CWD guard (the form YAML
 loader resolves relative to CWD), a FormScenario factory, a two-locale
-parametrized fixture, the golden transcript recorder/checker, and the admin
-log channels as the real handlers fill them.
+parametrized fixture, the golden transcript recorder/checker and its stories
+writer (`--stories DIR`), and the admin log channels as the real handlers fill
+them.
 """
 import os
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Optional
 
 import pytest
 
 from tests.behavioral.harness import golden as golden_module
+from tests.behavioral.harness.stories import write_stories
 from tests.behavioral.harness.driver import FormScenario
 from tests.behavioral.flows.birthdays import birthday_command_on  # noqa: F401
 from tests.helpers.logs import discord_logs  # noqa: F401
@@ -27,6 +30,10 @@ def pytest_addoption(parser):
     parser.addoption(
         "--update-golden", action="store_true", default=False,
         help="rewrite the golden transcripts from the engine under test",
+    )
+    parser.addoption(
+        "--stories", default=None, metavar="DIR",
+        help="write every golden path's drawn states to DIR as JSON stories",
     )
 
 
@@ -73,11 +80,14 @@ def each_locale(request):
 
 class GoldenCheck:
     """Record a flow into its form's book `tests/behavioral/golden/<form>.yml`
-    (`--update-golden`), or assert the scenario reproduces it."""
+    (`--update-golden`), or assert the scenario reproduces it; with `--stories DIR`,
+    write the flow's drawn states to DIR first."""
 
-    def __init__(self, update: bool, books: golden_module.BookRecorder):
+    def __init__(self, update: bool, books: golden_module.BookRecorder,
+                 stories: Optional[Path] = None):
         self.update = update
         self.books = books
+        self.stories = stories
 
     @staticmethod
     def book_path(form: str) -> Path:
@@ -87,6 +97,8 @@ class GoldenCheck:
                    expected_flows) -> Path:
         path = self.book_path(book.form)
         flow_id = f"{name}.{locale}"
+        if self.stories is not None:
+            write_stories(self.stories, scenario, path, book.form, name, locale, trace)
         if self.update:
             records = golden_module.keyed_records(scenario, trace)
             self.books.add(book.form, flow_id, locale, records, expected_flows,
@@ -112,9 +124,11 @@ def golden_books(request):
 
 @pytest.fixture
 def golden(request, golden_books) -> GoldenCheck:
+    stories = request.config.getoption("--stories", default=None)
     return GoldenCheck(
         update=request.config.getoption("--update-golden", default=False),
         books=golden_books,
+        stories=Path(stories) if stories else None,
     )
 
 

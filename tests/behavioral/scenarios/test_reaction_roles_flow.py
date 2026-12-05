@@ -13,7 +13,8 @@ read on the card, the review and the panel.
 import discord
 import pytest
 
-from app.constants import Commands, Emojis, Style
+from app.constants import Commands, Emojis
+from app.core.design import colour
 from tests.behavioral.flows import reaction_roles as flows
 from tests.behavioral.flows.common import panel_after_the_setup
 from tests.behavioral.harness.copy_keys import copy_text
@@ -162,7 +163,7 @@ async def test_a_role_that_moderates_the_server_is_kept_with_a_warning(
     told = [
         (event.get("embed") or {}).get("description")
         for event in scenario.outputs[seen:]
-        if (event.get("embed") or {}).get("color") == int(Style.WARNING_COLOR, 16)
+        if (event.get("embed") or {}).get("color") == int(colour("warning"), 16)
     ]
     assert [warning in description for description in told] == (
         [True] if warned else []

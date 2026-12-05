@@ -1,0 +1,72 @@
+name: Remove dialog
+summary: 'The red card that asks before items of a list go: "🗑️ Remove this item?" / "🗑️ Remover este item?" ("🗑️ Remove these items?" / "🗑️ Remover estes itens?" for several) over the bullets of their names, then a red Remover with no emoji and Voltar. The only item of a list that must keep one asks to wait first.'
+use_for: 'Every Remover of a list: the panel''s, a list''s under its items, an item''s own.'
+engine: A list's Remover once the items it removes are chosen (confirm_removal).
+drawn_by:
+- app/forms/form/form.py:removal_screen
+- app/forms/form/form.py:confirm_removal
+- app/forms/form/form.py:_card
+- app/forms/discord/views.py:_picker_screen
+accent: danger
+picture: default
+copy_keys:
+- commands.responses.remove
+- buttons.remove
+- buttons.back
+anatomy:
+- id: title
+  kind: text
+  role: title
+  copy_keys:
+  - commands.responses.remove
+  says: '"🗑️ Remover este item?", Keiko''s picture beside it.'
+- id: description
+  kind: text
+  role: list_item
+  copy_keys:
+  - commands.responses.remove
+  says: The bullets of the items' names, then what removing does.
+- id: footer
+  kind: text
+  role: secondary
+  says: A divider and the report line.
+- id: buttons
+  kind: buttons
+  says: The row below the card.
+# open: a row of the dialog -> its buttons, in order
+rows:
+  below:
+  - name: remove
+    emoji: ''
+    says: 'Red, with no emoji: the title carries the bin.'
+  - name: back
+# open: variant names -> how a screen comes to draw it
+variants:
+  one:
+    says: 'One item: "🗑️ Remover este item?".'
+    facts:
+    - global.facts.removing
+  many:
+    says: 'Several items: "🗑️ Remover estes itens?".'
+    facts:
+    - global.facts.removing
+  last:
+    says: 'The only item of a list that must keep one: "⚠️ Ei, espere! Leia abaixo primeiro" over the list''s `last_item_warning`, which says the feature turns off with it.'
+    facts:
+    - global.facts.removing
+rules:
+- says: The dialog is a red card beside Keiko's picture, closed by the report line it is given.
+  pinned_by:
+  - tests/forms/form/test_panel_cards.py::test_the_panels_pickers_and_questions_are_cards
+- says: The title carries the bin, so its red Remover carries none.
+- says: Removing the only item of a list the feature needs warns first, naming the item, and the feature turns off with it.
+  pinned_by:
+  - tests/forms/form/test_manager.py::test_removing_the_only_item_warns_with_the_item_and_disables_it
+- says: Remover takes the named items on confirm; Voltar draws the screen that asked again.
+  pinned_by:
+  - tests/forms/form/test_manager.py::test_remove_beside_an_item_names_it_and_takes_it_on_confirm
+do:
+- 'Use `min: 1` with `last_item_warning` for a list the feature needs.'
+dont:
+- Never add a Cancelar; Voltar is the way back.
+in_code: Which items are named and whether the last item warns come from removal_screen and confirm_removal in form.py and the list's `min`, the words from commands.responses.remove and its overrides on global.facts.removing (`many`, `last`); what each button does is the engine's. The page sets the accent, the picture, the order and the look of the buttons.

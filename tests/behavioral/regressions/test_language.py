@@ -15,7 +15,7 @@ import pytest
 import requests
 import yaml
 
-from app.constants import Style
+from app.core.design import colour
 from app.core import i18n
 from app.core.commands import form_files
 from app.core.servers import guess_server_settings
@@ -449,7 +449,7 @@ async def test_the_roles_sync_of_a_server_without_the_feature_shows_its_real_tit
     shown, described, *_footer = card_texts(view)
     assert shown == f"### {title}"
     assert "default_roles" not in shown and ".title" not in shown
-    assert card.accent_colour.value == int(Style.RED_COLOR, 16)
+    assert card.accent_colour.value == int(colour("danger"), 16)
     assert described == ml("default_roles.ui.errors.deactivated.message", locale)
 
 

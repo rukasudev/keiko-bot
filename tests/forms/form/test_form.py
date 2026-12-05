@@ -4,6 +4,8 @@ from datetime import timedelta
 
 import pytest
 
+from app.core import markdown
+from app.core.design import picture
 from app.core.utils import ml
 from app.forms.form import events as ev
 from app.forms.form.actions.action import Context
@@ -31,7 +33,6 @@ from app.forms.form.form_state import (
 )
 from app.forms.form.form_yaml import DiskSource
 from app.forms.form.responses.responses import to_document
-from app.forms.form.responses.styles import quoted
 from app.ui.embed import is_field_refusal
 from tests.forms.replay import (
     NOW,
@@ -1121,7 +1122,6 @@ def test_the_card_keeps_keiko_on_top_and_draws_the_streamer_beside_its_picture()
     above its button (round 2, t20); since round 4 (D1) the picture sits beside the
     label, the streamer, the link and the bio, the button on a row under them, and
     before the streamer is found the button sits beside the streamer's lines."""
-    from app.constants import KeikoIcons
 
     definition, at_card = _twitch_card()
     shown = screen(decide(definition, at_card, evt(ev.Started)))
@@ -1149,7 +1149,7 @@ def test_the_card_keeps_keiko_on_top_and_draws_the_streamer_beside_its_picture()
     def streamer(card):
         return next(section for section in card.sections if section.key == "streamer")
 
-    assert shown.frame.thumbnail == screen(typed).frame.thumbnail == KeikoIcons.IMAGE_01
+    assert shown.frame.thumbnail == screen(typed).frame.thumbnail == picture("default")
     assert (streamer(before).thumbnail, streamer(before).beside) == ("", True)
     found = streamer(after)
     assert (found.thumbnail, found.beside) == ("https://g.png", False)
@@ -1302,7 +1302,8 @@ def test_picking_custom_starts_from_keiko_s_message_on_a_screen_of_its_own():
     assert [button.action for button in messages.buttons] == [f"section:{MESSAGES}"]
     section = TWITCH_CARD.sections[MESSAGES]
     assert head.lines[0] == f"## {section.label.get('pt-br')} {section.emoji}"
-    assert (head.action, head.disabled) == (f"section:{MESSAGES}$1", False)
+    assert head.beside is not None
+    assert (head.button, head.beside.disabled) == (f"section:{MESSAGES}$1", False)
     assert first.lines == ("**1.** {streamer} está ao vivo! {link_da_live}",)
     assert [button.action for button in first.actions] == [f"section:{MESSAGES}$0"]
 
@@ -1346,7 +1347,8 @@ def test_messages_are_added_edited_and_removed_one_modal_each():
         "notifications_twitch.ui.announcement.message", "pt-br"
     )
     assert len(_messages(full)) == 3
-    assert shown.groups[0].parts[0].disabled, "Add is off at three messages"
+    adder = shown.groups[0].parts[0].beside
+    assert adder is not None and adder.disabled, "Add is off at three messages"
     assert [len(group.actions) for group in shown.groups[1:]] == [2, 2, 2]
     assert shown.groups[1].actions[1].style == "danger"
     assert _messages(removed)[1:] == ["Ao vivo!"]
@@ -1420,8 +1422,8 @@ def test_one_message_reads_quoted_and_several_in_their_code_block(form):
         card = screen(decide(definition, session, evt(ev.ScreenRequested)))
         return _mode_select(card.components[0])[0].preview
 
-    assert drawn(at_card) == (quoted(keiko),)
-    assert drawn(custom) == (quoted(keiko),)
+    assert drawn(at_card) == (markdown.value(keiko),)
+    assert drawn(custom) == (markdown.value(keiko),)
     assert drawn(several) == ("```• Bora!\n• Ao vivo!\n• Corre!```",)
 
 
@@ -2459,7 +2461,6 @@ def test_the_review_lists_the_commands_it_found_under_the_streamer():
     """Lucas: the count belongs in a field of its own under the streamer, not
     buried in the paragraph above it; the streamer's picture sits under the
     streamer's line, and the card's own picture is Keiko's (P3)."""
-    from app.constants import KeikoIcons
 
     definition, decision = start("stream_elements_commands")
     context = Context(
@@ -2497,7 +2498,7 @@ def test_the_review_lists_the_commands_it_found_under_the_streamer():
     assert [part.thumbnail for part in streamer.parts] == [
         "https://static-cdn.jtvnw.net/shroud.png"
     ], "the streamer's picture beside its line, its Edit under it (round 4, D1)"
-    assert panel.thumbnail == KeikoIcons.IMAGE_03, "the card picture is always Keiko's"
+    assert panel.thumbnail == picture("cake"), "the card picture is always Keiko's"
 
 
 def test_a_lookup_answer_belongs_to_the_step_that_looked_it_up():

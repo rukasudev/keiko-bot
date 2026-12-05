@@ -10,12 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal, Union
 
+from app.core.design import ButtonStyle
+
 if TYPE_CHECKING:
     from app.forms.form.form_yaml import Extension
 
 Flavour = Literal["embed", "components_v2", "modal"]
-Style = Literal["primary", "secondary", "success", "danger"]
-SetupPlace = Literal["intro", "last"]
+SetupPlace = Literal["intro", "step", "last", "saves"]
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,7 @@ class Button:
 
     label: str
     action: str
-    style: Style = "secondary"
+    style: ButtonStyle = "secondary"
     emoji: str | None = None
     disabled: bool = False
     description: str = ""
@@ -36,7 +37,7 @@ class ChoiceOption:
 
     label: str
     value: str
-    style: Style = "secondary"
+    style: ButtonStyle = "secondary"
     selected: bool = False
     description: str = ""
 
@@ -163,8 +164,9 @@ class CardHeader:
 class SectionView:
     """One rendered card section: heading, description, preview, its controls, a
     picture drawn under them (`media`), whether its one button sits beside its lines
-    (`beside`), and a looked-up value's picture beside them with its `about` lines,
-    its button then on a row under them."""
+    (`beside`), a looked-up value's picture beside them with its `about` lines, its
+    button then on a row under them, and the `kind` it is drawn as: its section's
+    `type`, a variant of the field or a component of the design catalog."""
 
     index: int
     key: str
@@ -177,6 +179,7 @@ class SectionView:
     beside: bool = False
     thumbnail: str = ""
     about: tuple[str, ...] = ()
+    kind: str = ""
 
 
 @dataclass(frozen=True)
@@ -190,19 +193,16 @@ class Card:
 
 @dataclass(frozen=True)
 class PanelPart:
-    """A field or a list of a group: its lines, its button, the picture it shows, a
-    list's items below, and a looked-up value's picture beside its lines with its
-    `about` lines, its button then on a row under them."""
+    """A field or a list of a group: its lines, the button `beside` them when it is
+    not the Edit of its target, the picture it shows, a list's items below, and a
+    looked-up value's picture beside its lines with its `about` lines, its button
+    then on a row under them."""
 
     target: str
     lines: tuple[str, ...]
-    label: str | None = None
-    action: str = ""
-    emoji: str = "✏️"
+    beside: Button | None = None
     body: tuple[str, ...] = ()
     actions: tuple[Button, ...] = ()
-    disabled: bool = False
-    description: str = ""
     media: str = ""
     thumbnail: str = ""
     about: tuple[str, ...] = ()
@@ -210,7 +210,12 @@ class PanelPart:
     @property
     def button(self) -> str:
         """The action its button reports: its own, or the Edit of its target."""
-        return self.action or f"edit:{self.target}"
+        return self.beside.action if self.beside else f"edit:{self.target}"
+
+    @property
+    def edits(self) -> bool:
+        """Whether its button is the Edit of its target."""
+        return self.button == f"edit:{self.target}"
 
 
 @dataclass(frozen=True)
@@ -293,7 +298,8 @@ class Screen:
     the frame's own title and description when the screen `heads_frame` (the
     review); `media` is a file the message sends, drawn under the frame's
     description and its step strip (the intro's picture); a modal draws its
-    `description` as a line above its inputs."""
+    `description` as a line above its inputs; `component` is the id of the design
+    catalog's component that draws it."""
 
     title: str = ""
     description: str = ""
@@ -311,6 +317,7 @@ class Screen:
     frame: Frame | None = None
     heads_frame: bool = False
     media: str = ""
+    component: str = ""
 
     @property
     def is_layout(self) -> bool:

@@ -14,11 +14,12 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from app import logger
 from app.constants import Commands as constants
-from app.constants import FormConstants, Style
+from app.constants import FormConstants
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import analytics, cache, images, members
 from app.core.commands import MemberJoined
+from app.core.design import colour
 from app.core.servers import server_language
 from app.core.threads import to_thread
 from app.core.utils import fill_placeholders, ml, split_messages, values_of
@@ -337,7 +338,7 @@ def _custom_only_example(locale: str) -> str:
 
 
 def _plain_background() -> Image.Image:
-    return Image.new("RGB", constants.WELCOME_BANNER_SIZE, f"#{Style.BACKGROUND_COLOR}")
+    return Image.new("RGB", constants.WELCOME_BANNER_SIZE, f"#{colour('brand')}")
 
 
 def _open_asset(path: str) -> Image.Image:
@@ -564,9 +565,7 @@ class WelcomeMessagesFeature(GenericCogFeature):
 
     def extra_buttons(self, context: OpenContext) -> tuple[Button, ...]:
         """The preview button, worded by the shared Preview button."""
-        return (
-            self.panel_button("preview", "👁️", context.locale, copy="buttons.preview"),
-        )
+        return (self.panel_button("preview", context.locale, copy="buttons.preview"),)
 
     def asides(self) -> Mapping[str, AsideAction]:
         """The statistics, and the welcome message previewed for the admin themself."""

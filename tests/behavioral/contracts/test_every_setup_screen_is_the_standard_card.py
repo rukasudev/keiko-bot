@@ -76,7 +76,7 @@ from urllib.parse import urlparse
 import discord
 import pytest
 
-from app.constants import KeikoIcons
+from app.core.design import picture, tokens
 from app.core.emoji import leading_emoji
 from app.core.utils import ml
 from app.forms.discord.interactions import decode
@@ -138,8 +138,8 @@ SEPARATOR = discord.ComponentType.separator.value
 ACTION_ROW = discord.ComponentType.action_row.value
 BUTTON = discord.ComponentType.button.value
 
-DESCRIPTION_BUDGET = 150
-STEP_LINE_BUDGET = 100
+DESCRIPTION_BUDGET = tokens().budgets.description
+STEP_LINE_BUDGET = tokens().budgets.step_line
 NUMBER, COUNT = "910001", "910002"
 KEYCAP = "\N{COMBINING ENCLOSING KEYCAP}"
 LABEL = re.compile(r"^(?P<emoji>\S+) \*\*(?P<label>[^*].*?)\*\*")
@@ -683,7 +683,7 @@ async def test_every_setup_screen_draws_the_frame(path, locale, scenario_factory
     intro = walk.intro
     emoji = intro.emoji or leading_emoji(intro.title.get(locale))
     title = _frame_title(path.form, intro, locale)
-    picture = KeikoIcons.BY_NAME[intro.thumbnail]
+    keiko = picture(intro.thumbnail)
     review = f"## {ml('texts.setup_frame.review_title', locale)}"
     named = f"**{ml(f'{path.form}.command.setup.label', locale)}**"
 
@@ -697,14 +697,14 @@ async def test_every_setup_screen_draws_the_frame(path, locale, scenario_factory
             if walk.review.description == _standard_review(locale):
                 if len(texts) < 2 or named not in texts[1]:
                     problems.append(f"{walk.label(screen)} names no feature {texts}")
-            if (accessory.get("media") or {}).get("url") != picture:
+            if (accessory.get("media") or {}).get("url") != keiko:
                 problems.append(f"{walk.label(screen)} without the command's picture")
             continue
         if not texts or texts[0] != title:
             problems.append(f"{walk.label(screen)} titled {texts[:1]}")
         if len(texts) != 2 or not texts[1]:
             problems.append(f"{walk.label(screen)} says what it does in {texts}")
-        if (accessory.get("media") or {}).get("url") != picture:
+        if (accessory.get("media") or {}).get("url") != keiko:
             problems.append(f"{walk.label(screen)} without the command's picture")
         heads.add(tuple(texts))
     assert not problems, _reported(problems)

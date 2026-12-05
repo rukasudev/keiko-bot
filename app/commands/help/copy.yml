@@ -107,3 +107,4 @@ ui:
       label:
         en-us: Execute
         pt-br: Executar
+      style: primary

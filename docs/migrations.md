@@ -425,8 +425,12 @@ is (`notices_default`, `notices_custom`, `notices_kept`). `data/0011_welcome_mes
 does the same for a welcome (`welcome_messages_mode`): `default` only when its title,
 every message and its footer are Keiko's (or empty), and then all three are rewritten as
 Keiko's in the server's language (`welcomes_default`, `welcomes_custom`,
-`welcomes_kept`). A release before them reads the messages as they are, so a rollback
-keeps posting what each server saved; a notice or a welcome saved by the old release
+`welcomes_kept`). Only v0.9 reads the old collections, so only a rollback to v0.9
+keeps posting what each server saved; release/v1 over a migrated database would post
+a default's Portuguese variables, such as `{usuario}`, as written. A Keiko Canary
+build of release/v1 shows exactly this: Canary runs on the local dev database, the
+same one a local release/v1 build uses, so once that database is migrated its
+defaults post `{usuario}` as written. A notice or a welcome saved by the old release
 after the migration has no mode, which the new code reads as the server's own messages.
 
 `data/0012_reaction_roles_reply` gives every reaction roles menu the message a

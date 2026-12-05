@@ -1,0 +1,80 @@
+name: Optionals page
+summary: 'After Avançar on a card that asks for it, a page of the fields that can stay empty, in the same frame: "## Configurações Opcionais 🔘", "Clique em **Avançar** caso não queira configurá-las.", then each item with its value quoted and a grey Configurar.'
+use_for: Bloqueio de Links today, its exceptions and websites; XP later.
+picked_by:
+- at: step
+  type: card
+  key: optionals_page
+drawn_by:
+- app/forms/form/actions/configuration_card.py:render
+- app/forms/form/actions/configuration_card.py:_optional_view
+- app/forms/form/actions/configuration_card.py:optionals_of
+- app/forms/form/actions/configuration_card.py:has_optionals
+- app/forms/form/form_yaml.py:optional_sections
+- app/forms/form/form.py:_show_optionals
+copy_keys:
+- texts.setup_frame.optionals_title
+- texts.setup_frame.optionals_description
+- texts.empty_value
+- buttons.configure
+anatomy:
+- id: subtitle
+  kind: text
+  role: subtitle
+  copy_keys:
+  - texts.setup_frame.optionals_title
+  says: '"## Configurações Opcionais 🔘".'
+- id: line
+  kind: text
+  role: body
+  copy_keys:
+  - texts.setup_frame.optionals_description
+  says: '"Clique em **Avançar** caso não queira configurá-las."'
+- id: items
+  kind: text
+  role: label
+  copy_keys:
+  - texts.empty_value
+  says: Each field that can stay empty, its label and its value quoted; a group as one block of its quoted lines.
+- id: buttons
+  kind: buttons
+  says: A grey Configurar under each item.
+- id: divider
+  kind: divider
+  says: After each item.
+- id: footer
+  kind: text
+  role: secondary
+  says: 'The counted footer: the page counts as one more step.'
+# open: a row of the optionals page -> its buttons, in order
+rows:
+  item:
+  - name: configure
+    style: secondary
+    says: Grey here, blue on the intro.
+# open: variant names -> how a screen comes to draw it
+variants:
+  held:
+    says: A group's fields read as one block of their quoted lines under one Configurar.
+  edited:
+    says: An edit from the panel shows the whole card, with no optionals page.
+rules:
+- says: The essentials hold every required field and every field with a default; the optionals page only the fields that can stay empty, not required and with no default, each empty when the page first opens, and never the asterisk.
+  pinned_by:
+  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_optionals_page_holds_only_the_fields_that_can_stay_empty
+  - tests/forms/form/test_card_pages.py::test_a_required_or_seeded_section_is_essential_and_one_that_can_stay_empty_waits
+- says: Each item of the optionals page reads its value and a grey Configurar.
+  pinned_by:
+  - tests/forms/form/test_card_pages.py::test_every_item_of_the_optionals_page_reads_its_value_and_configure
+- says: Avançar on the essentials opens the optionals page, then the review; Voltar on the page shows the essentials with the draft kept.
+  pinned_by:
+  - tests/forms/form/test_card_pages.py::test_next_on_the_essentials_opens_the_optionals_page_then_the_review
+  - tests/forms/form/test_card_pages.py::test_back_on_the_optionals_page_shows_the_essentials_with_the_draft_kept
+- says: 'On a card with an optionals page, never tag a field "(opcional)": the page it sits on already says so. A setup marks what can stay empty in one way only, never both on one card.'
+do:
+- 'Ask for the page with `optionals_page: true` when several fields that can stay empty would bury the essentials.'
+dont:
+- Never mark a field "(opcional)" on a card with an optionals page.
+in_code: Which fields can stay empty is derived from the card and the review (optional_sections and can_stay_empty in form_yaml.py); whether the page opens comes from has_optionals. The page sets the Configurar's look and the text roles.
+questions:
+- 'Not decided: XP''s optionals page and its "Perfil do servidor 👤" subtitle are decided for XP, which is not on this branch yet.'

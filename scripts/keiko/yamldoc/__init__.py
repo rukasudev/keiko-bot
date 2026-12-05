@@ -1,18 +1,19 @@
-"""The generated docs pages: `docs/index.html`, the index of every doc, and
+"""The generated docs pages: `docs/index.html`, the index of every doc,
 `docs/yaml-reference.html`, the YAML reference, generated from the root model of every
 type in `YAML_TYPES`, from the files of each type and from the Portuguese of
-`translations.yml`.
+`translations.yml`, and `docs/design-system.html` with its files in
+`docs/design-system/` (`scripts/keiko/designdoc`).
 
-    make docs                                    # writes both pages into docs/
+    make docs                                    # writes every page into docs/
     python -m scripts.keiko docs --check         # exit 1 when a page is stale
-    python -m scripts.keiko docs --out /tmp/ref  # writes both pages into /tmp/ref
+    python -m scripts.keiko docs --out /tmp/ref  # writes every page into /tmp/ref
 """
 
 from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from scripts.keiko.yamldoc.files import Reading, read_file
@@ -48,28 +49,61 @@ def reference(kinds: Sequence[YamlType] = YAML_TYPES) -> str:
     return render([documented(kind) for kind in kinds], load_translations())
 
 
-def docs_index(kinds: Sequence[YamlType] = YAML_TYPES) -> str:
-    """The index of every `docs/*.md` and of the reference of `kinds`, as `make docs`
+def docs_index(
+    kinds: Sequence[YamlType] = YAML_TYPES, written: Mapping[str, str] | None = None
+) -> str:
+    """The index of every `docs/*.md`, of the docs `make docs` is `written` to write
+    (the design page's text, by name) and of the reference of `kinds`, as `make docs`
     writes it."""
     docs = {
         path.name: path.read_text(encoding="utf-8")
         for path in sorted(DOCS.glob("*.md"))
     }
-    return index(docs, kinds)
+    return index({**docs, **(written or {})}, kinds)
 
 
-def pages() -> dict[str, str]:
-    """Every page `make docs` writes, by its file name in `docs/`."""
-    return {INDEX: docs_index(), REFERENCE: reference()}
+def pages() -> dict[str, str | bytes]:
+    """Every file `make docs` writes, by its path in `docs/`."""
+    design = _design_pages()
+    return {
+        INDEX: docs_index(written=_texts(design)),
+        REFERENCE: reference(),
+        **design,
+    }
+
+
+def _design_pages() -> dict[str, str | bytes]:
+    from scripts.keiko.designdoc.page import pages as design_pages
+
+    return design_pages()
+
+
+def _texts(built: Mapping[str, str | bytes]) -> dict[str, str]:
+    return {
+        name: text
+        for name, text in built.items()
+        if name.endswith(".md") and "/" not in name and isinstance(text, str)
+    }
 
 
 def write(folder: Path) -> list[Path]:
-    """Write every page into `folder` and return their paths."""
+    """Write every page into `folder`, keep a picture already there that shows the same,
+    remove the design page's files no build writes any more, and return the paths
+    written."""
+    from scripts.keiko.designdoc.assets import write_picture
+
     folder.mkdir(parents=True, exist_ok=True)
+    built = pages()
+    for path in _leftovers(folder, built):
+        path.unlink()
     written = []
-    for name, text in pages().items():
+    for name, content in built.items():
         page = folder / name
-        page.write_text(text, encoding="utf-8", newline="\n")
+        page.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(content, bytes):
+            write_picture(page, content)
+        else:
+            page.write_text(content, encoding="utf-8", newline="\n")
         written.append(page)
     return written
 
@@ -82,7 +116,7 @@ def main(argv: Sequence[str]) -> int:
         "--check", action="store_true", help="exit 1 when a page on disk is stale"
     )
     options = parser.parse_args(list(argv))
-    _offline()
+    offline()
     if options.check:
         return _check(options.out)
     for page in write(options.out):
@@ -91,12 +125,13 @@ def main(argv: Sequence[str]) -> int:
 
 
 def _check(folder: Path) -> int:
+    built = pages()
     stale = [
         folder / name
-        for name, text in pages().items()
-        if not (folder / name).exists()
-        or (folder / name).read_text(encoding="utf-8") != text
+        for name, content in built.items()
+        if not current(folder / name, content)
     ]
+    stale += _leftovers(folder, built)
     for page in stale:
         print(f"{page} is stale: run make docs", file=sys.stderr)
     if not stale:
@@ -104,7 +139,28 @@ def _check(folder: Path) -> int:
     return 1 if stale else 0
 
 
-def _offline() -> None:
+def current(path: Path, content: str | bytes) -> bool:
+    """Whether the file at `path` holds `content`: the same text, or the same picture
+    however this machine's zlib packed it."""
+    from scripts.keiko.designdoc.assets import holds_picture
+
+    if isinstance(content, bytes):
+        return holds_picture(path, content)
+
+    return path.is_file() and path.read_text(encoding="utf-8") == content
+
+
+def _leftovers(folder: Path, built: dict[str, str | bytes]) -> list[Path]:
+    from scripts.keiko.designdoc.assets import FOLDER
+
+    return sorted(
+        path
+        for path in (folder / FOLDER).glob("*")
+        if path.relative_to(folder).as_posix() not in built
+    )
+
+
+def offline() -> None:
     """Give `app` the two globals the bot sets at start, so the models import without
     a bot, a Redis or a Mongo."""
     import app

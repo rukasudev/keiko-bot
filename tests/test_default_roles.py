@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from app.core.design import colour, picture
 from app.commands.roles.service import (
     DefaultRoles,
     filter_roles,
@@ -263,7 +264,6 @@ class TestDefaultRolesSync:
         from unittest.mock import AsyncMock, MagicMock
 
         from app.commands.roles import service
-        from app.constants import KeikoIcons, Style
         from app.ui.embed import standard_footer
         from tests.helpers.components import card_texts
 
@@ -285,8 +285,8 @@ class TestDefaultRolesSync:
         for view in (waiting, result):
             [card] = view.children
             [section, *_rest] = card.children
-            assert card.accent_colour.value == int(Style.BACKGROUND_COLOR, 16)
-            assert section.accessory.media.url == KeikoIcons.IMAGE_01
+            assert card.accent_colour.value == int(colour("brand"), 16)
+            assert section.accessory.media.url == picture("default")
             assert card_texts(view)[-1] == f"-# {standard_footer('pt-br')}"
         synced = ml("default_roles.ui.responses.synced.description", "pt-br")
         assert card_texts(result)[1].startswith(fill(synced, members=2, bots=0)), (

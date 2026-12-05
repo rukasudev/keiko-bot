@@ -6,8 +6,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
-from app.constants import KeikoIcons
 from app.core.conditions import Scope, evaluate
+from app.core.design import picture
 from app.core.facts import filled
 from app.forms.form.actions import Refusal
 from app.forms.form.actions.action import (
@@ -51,7 +51,7 @@ from app.forms.form.responses.summary import (
 
 
 def _previewed(step: ReviewStep, groups: Sequence[PanelGroup]) -> bool:
-    actions = {part.action for group in groups for part in group.parts}
+    actions = {part.button for group in groups for part in group.parts}
     actions |= {button.action for group in groups for button in group.actions}
     return step.preview and not any(
         action.startswith("aside:preview:") for action in actions
@@ -116,7 +116,7 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
         title="",
         intro="",
         groups=groups,
-        thumbnail=KeikoIcons.IMAGE_03,
+        thumbnail=picture("cake"),
         edit_label=label("edit", locale),
         info=info.rstrip(),
     )
@@ -134,6 +134,7 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
         flavour="components_v2",
         layout_footer=footer_of(step, locale),
         heads_frame=True,
+        component="review",
     )
 
 

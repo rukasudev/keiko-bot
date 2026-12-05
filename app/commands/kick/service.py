@@ -13,7 +13,7 @@ from dateutil import parser
 from app import bot, logger
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
-from app.core import lives
+from app.core import design, lives
 from app.core.commands import WebhookEvent, WebhookReply
 from app.core.threads import to_thread
 from app.core.utils import ml
@@ -206,7 +206,7 @@ def create_live_embed(
         locale=locale,
         fields={"category": (channel.get("category") or {}).get("name")},
         url=LIVES.link(streamer),
-        colour=discord.Colour(constants.KICK_COLOR),
+        colour=discord.Colour(int(design.platform_colour("kick"), 16)),
         thumbnail=str(broadcaster.get("profile_picture") or ""),
         author=str(broadcaster.get("username") or streamer),
         author_url=LIVES.link(streamer),

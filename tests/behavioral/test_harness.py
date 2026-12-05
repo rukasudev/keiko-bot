@@ -7,6 +7,7 @@ scenario isolation.
 """
 import asyncio
 import copy
+import json
 from datetime import datetime, timezone
 
 import discord
@@ -16,9 +17,11 @@ from discord.ext import commands
 
 from app.core.app_commands import listed_commands
 from app.core.utils import ml
+from app.forms.form.components import Screen
 from app.forms.form.form_yaml import DiskSource
 from tests.behavioral.flows import block_links, module_of, twitch
 from tests.behavioral.flows.common import seed_document
+from tests.behavioral.golden.paths import BOOKS, all_paths, flow_ids
 
 from tests.behavioral.harness.driver import FormScenario
 from tests.behavioral.harness.errors import (
@@ -527,6 +530,28 @@ async def test_drawn_keeps_every_message_as_discord_received_it(scenario_factory
     assert discord.ComponentType.separator.value in kinds
     [row] = intro[1:]
     assert all(button["custom_id"] for button in row["components"])
+
+
+def _golden_path(path_id):
+    return next(path for path in all_paths() if path.id == path_id)
+
+
+async def test_drawn_keeps_the_screen_of_a_card_and_the_embeds_of_a_notice(
+    scenario_factory, deps
+):
+    """Beside each payload, `drawn` keeps the `Screen` a Components V2 card was drawn
+    from, and the embeds a message carried as Discord received them."""
+    path = _golden_path("default_roles/manager_pause")
+    scenario = await path.run(scenario_factory, deps, "pt-br")
+    await scenario.finish()
+
+    panel = scenario.drawn[0]
+    notice = next(drawn for drawn in scenario.drawn if drawn.embeds)
+    assert isinstance(panel.screen, Screen) and panel.screen.is_layout
+    assert panel.embeds == []
+    assert notice.screen is None
+    assert [embed["title"] for embed in notice.embeds] == [notice.event["embed"]["title"]]
+    assert notice.embeds[0]["color"] == notice.event["embed"]["color"]
 
 
 async def test_configure_leaves_the_intro_for_the_first_step(scenario_factory):
@@ -1308,6 +1333,71 @@ def test_a_variant_is_stored_as_its_base_and_the_changes_the_recorder_computed()
     assert golden.flow_lines(book["flows"]["pause.pt-br"]) == [
         'start_command form', "send M1 panel", f"send M1 {variant}",
     ]
+
+
+async def test_stories_write_every_state_a_golden_path_draws_alike_on_every_run(
+    scenario_factory, deps, request, monkeypatch, tmp_path
+):
+    """`--stories DIR` writes each message state a golden path draws, named by the
+    screen its book gives it, with no custom id, in the same bytes on every run."""
+    path = _golden_path("default_roles/manager_pause")
+    check = request.getfixturevalue("golden")
+    written = []
+    for run in ("first", "second"):
+        deps.mongo_client.guild.cogs._data.clear()
+        deps.redis_client.flushdb()
+        monkeypatch.setattr(check, "stories", tmp_path / run)
+        trace = copy_keys.CopyTrace().install(monkeypatch)
+        scenario = await path.run(scenario_factory, deps, "pt-br")
+        await scenario.finish()
+        check.check_book(
+            scenario, trace, BOOKS[path.form], path.name, "pt-br", flow_ids(path.form)
+        )
+        written.append(tmp_path / run / path.form / f"{path.name}.pt-br.json")
+
+    stories = json.loads(written[0].read_text(encoding="utf-8"))
+    screens = golden.load_book(check.book_path(path.form))["screens"]
+    assert written[0].read_bytes() == written[1].read_bytes()
+    assert [story["state"] for story in stories] == [
+        state for state, _drawn in enumerate(scenario.drawn, start=1)
+    ]
+    assert all(story["screen"] in screens for story in stories)
+    assert "custom_id" not in written[0].read_text(encoding="utf-8")
+    assert [story["embeds"] for story in stories] == [
+        drawn.embeds for drawn in scenario.drawn
+    ]
+
+
+async def test_a_story_names_what_its_card_is_made_of_and_what_its_mentions_show(
+    scenario_factory, deps, request, monkeypatch, tmp_path
+):
+    """A story of a setup card names the type of the step it draws, the types of its
+    sections in the order the card draws them and the frame around it, lists the copy
+    keys it draws, and gives each channel it mentions the name the server shows."""
+    path = _golden_path("notifications_kick/setup_happy")
+    check = request.getfixturevalue("golden")
+    monkeypatch.setattr(check, "stories", tmp_path)
+    trace = copy_keys.CopyTrace().install(monkeypatch)
+    scenario = await path.run(scenario_factory, deps, "pt-br")
+    await scenario.finish()
+    check.check_book(
+        scenario, trace, BOOKS[path.form], path.name, "pt-br", flow_ids(path.form)
+    )
+
+    stories = json.loads(
+        (tmp_path / path.form / f"{path.name}.pt-br.json").read_text(encoding="utf-8")
+    )
+    card = next(
+        story for story in stories if story["component"] == "card" and story["names"]
+    )
+    channel = next(
+        item for item in scenario.guild.text_channels if f"<#{item.id}>" in card["names"]
+    )
+    assert card["frame"] == "setup_frame"
+    assert "messages" in card["kinds"] and "channel_select" in card["kinds"]
+    assert "texts.setup_frame.title" in card["copy"]
+    assert card["names"][f"<#{channel.id}>"] == f"#{channel.name}"
+    assert stories[0]["component"] == "intro"
 
 
 def test_a_book_reads_back_from_its_yaml_and_reproduces_every_flow(tmp_path):

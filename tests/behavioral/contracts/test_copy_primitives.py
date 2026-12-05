@@ -12,7 +12,8 @@ the overrides its facts choose in place. The blocks here come from
 import discord
 import pytest
 
-from app.constants import KeikoIcons, Style
+from app.constants import Style
+from app.core.design import colour, picture
 from app.core.facts import facts
 from app.core.feature_health import Figure, figure_lines
 from app.core.i18n import CopyError, state_text
@@ -65,8 +66,8 @@ def test_a_response_draws_the_colour_of_its_tone():
     warning = response_embed("commands.responses.mention_removed", "pt-br")
     default = response_embed("commands.responses.admin_only", "pt-br")
 
-    assert warning.colour.value == int(Style.WARNING_COLOR, 16) == 0xFEE75C
-    assert default.colour.value == int(Style.BACKGROUND_COLOR, 16)
+    assert warning.colour.value == int(colour("warning"), 16) == 0xFEE75C
+    assert default.colour.value == int(colour("brand"), 16)
 
 
 @pytest.mark.parametrize(
@@ -82,7 +83,7 @@ def test_a_response_fills_its_values_and_closes_with_the_standard_line(
     assert embed.description.startswith(f"{message} `a`.")
     assert _subtext(embed) == f"-# {standard_footer(locale)}"
     assert embed.footer.text is None, "the line is subtext, where markdown renders"
-    assert embed.color.value == int(Style.BACKGROUND_COLOR, 16)
+    assert embed.color.value == int(colour("brand"), 16)
 
 
 def test_a_null_footer_draws_no_line_and_a_text_draws_itself(sample):
@@ -211,7 +212,7 @@ def test_the_fields_follow_the_copy_order_and_its_own_values(sample):
         ("Author", "<@1> wrote $who"),
     ], "a value the code gives is never filled: it may hold what a member wrote"
     assert all(not field.inline for field in embed.fields)
-    assert embed.thumbnail.url == KeikoIcons.IMAGE_01
+    assert embed.thumbnail.url == picture("default")
 
 
 def test_a_field_with_no_value_and_no_text_of_its_own_is_left_out(sample):
@@ -237,7 +238,7 @@ def test_an_error_block_fills_its_values(sample):
 
     assert embed.title == "🚨 Não Encontrado"
     assert embed.description.startswith("Não encontrei o canal.")
-    assert embed.color.value == int(Style.RED_COLOR, 16)
+    assert embed.color.value == int(colour("danger"), 16)
     assert _subtext(embed) == f"-# {standard_footer('pt-br')}"
 
 
@@ -280,7 +281,7 @@ def test_the_standard_line_is_the_footer_every_form_step_falls_back_to():
 
 
 class _Sample(GenericCogFeature):
-    panel_asides = {"sync": "🔄"}
+    panel_asides = ("sync",)
 
     def __init__(self) -> None:
         super().__init__("sample")
@@ -293,7 +294,8 @@ def _context(locale: str = "en-us") -> OpenContext:
 def test_a_panel_button_reads_the_button_block_of_its_aside(sample):
     """Each operation of `panel_asides` is a row of the panel's Actions: its name and
     what it does read from `command.panel.actions.<aside>`, its button's copy from
-    `ui.buttons.<aside>`; the panel's row gets none of them."""
+    `ui.buttons.<aside>`, its emoji beside its label; the panel's row gets none of
+    them."""
     feature = _Sample()
     (operation,) = feature.panel_actions(_context("pt-br"))
     button = operation.button
@@ -314,10 +316,11 @@ def test_a_panel_button_reads_the_button_block_of_its_aside(sample):
 
 
 def test_a_panel_button_may_read_a_shared_button_block(sample):
-    button = _Sample().panel_button("preview", "👁️", "en-us", copy="buttons.preview")
+    button = _Sample().panel_button("preview", "en-us", copy="buttons.preview")
 
     assert button.label == ml("buttons.preview.label", "en-us")
     assert button.description == ml("buttons.preview.description", "en-us")
+    assert button.emoji == "👁️", "a shared button wears its token's emoji"
 
 
 def test_the_panel_info_comes_from_the_copy(sample):

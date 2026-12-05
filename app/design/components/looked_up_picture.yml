@@ -1,0 +1,87 @@
+name: Looked-up picture
+summary: 'A value a lookup found with a picture (the streamer, the youtuber) shows the picture beside at least four lines: the label, the value, the account''s page as a -# link, and "-# Confira pela foto se é este mesmo"; the button on a row right under them. Never the account''s bio.'
+use_for: A notice's streamer or youtuber; StreamElements' streamer.
+picked_by:
+- at: section
+  key: image
+- at: step
+  type: text
+  key: image
+drawn_by:
+- app/forms/form/profiles.py:profile
+- app/forms/form/profiles.py:unpictured_page
+- app/forms/form/profiles.py:page_line
+- app/forms/form/profiles.py:pictured_groups
+- app/forms/discord/views.py:_pictured
+- app/forms/discord/views.py:_group_row
+- app/forms/discord/views.py:_card_section
+copy_keys:
+- texts.check_picture
+anatomy:
+- id: label
+  kind: text
+  role: label
+  says: The field's emoji and label.
+- id: value
+  kind: text
+  role: value
+  says: The value quoted.
+- id: page
+  kind: text
+  role: secondary
+  says: The account's page as a -# link.
+- id: check
+  kind: text
+  role: secondary
+  copy_keys:
+  - texts.check_picture
+  says: '"-# Confira pela foto se é este mesmo", always.'
+- id: picture
+  kind: picture
+  says: The account's picture beside the lines, the column at least as tall as the header.
+- id: buttons
+  kind: buttons
+  says: The field's button on a row right under the lines.
+# open: a row of the pictured value -> its buttons, in order
+rows:
+  step:
+  - name: edit
+    emoji: ''
+    says: The field's button, labelled by its `button.label` (Escolher streamer).
+# open: variant names -> how a screen comes to draw it
+variants:
+  pictured:
+    says: 'The lookup found a picture: four lines beside it, the button under them.'
+    keys:
+    - image
+    - about
+  unknown:
+    says: 'While the picture is unknown (Kick''s lookup gives none, a lookup that failed): the plain layout, the button beside the value, the page link under it.'
+  on_review_and_panel:
+    says: Each notice's block sits beside its account's picture, with no divider between two pictured blocks; a step's lone value reads its value quoted under its label, then the link and the check line beside the picture, its Editar under them.
+rules:
+- says: A found value shows four lines beside its picture and its button under them.
+  pinned_by:
+  - tests/behavioral/contracts/test_a_looked_up_value_shows_its_picture.py::test_a_found_value_shows_four_lines_beside_its_picture_and_its_button_under
+- says: 'Never the account''s bio: the line asking to check the picture says what the picture is for.'
+  pinned_by:
+  - tests/behavioral/contracts/test_a_looked_up_value_shows_its_picture.py::test_an_account_with_a_bio_still_reads_the_line_asking_to_check_the_picture
+- says: 'While the picture is unknown the plain layout stays: the button beside the value, the page link under it.'
+  pinned_by:
+  - tests/behavioral/contracts/test_a_looked_up_value_shows_its_picture.py::test_a_platform_that_gives_no_picture_keeps_the_button_beside_the_value
+- says: On the review each notice's block sits beside its account's picture, with no divider between two pictured blocks.
+  pinned_by:
+  - tests/behavioral/contracts/test_a_looked_up_value_shows_its_picture.py::test_each_notice_of_the_review_sits_beside_its_streamer_picture
+  - tests/behavioral/contracts/test_a_looked_up_value_shows_its_picture.py::test_a_full_panel_pictures_each_notice_and_fits_discord
+- says: A step's lone value with a picture (StreamElements' streamer) reads its value quoted under its label, then the link and the check line beside the picture, its Editar under them.
+  pinned_by:
+  - tests/behavioral/contracts/test_a_looked_up_value_shows_its_picture.py::test_the_stream_elements_streamer_reads_its_value_quoted_beside_its_picture
+- says: The compiler refuses `about` without `image`.
+- says: 'Lookups run together: a screen''s member pictures and saved accounts are looked up at once (pictures_for, Runtime._accounts, kept DBConfigs.ACCOUNT_LOOKUP_SECONDS per server).'
+  pinned_by:
+  - tests/forms/discord/test_discord_adapter.py::test_the_saved_accounts_a_panel_pictures_are_looked_up_together
+do:
+- 'Give a card section or a `text` step `image` (the `lookup_answers` key or state key holding the picture) and `about: {link}`, as a notice''s streamer does: `image: streamer_avatar`, `about: {link: streamer_link}`, `lookup_answers: {streamer_avatar: twitch.profile_image, streamer_link: twitch.link}`.'
+dont:
+- 'Never put two lines beside the picture: they left the hole the owner rejected, so the column holds at least the header''s height.'
+in_code: Whether the picture is known, the page link and the lines beside it come from profiles.py (pictured_groups, unpictured_page) and the lookups, carried by SectionView.thumbnail, SectionView.about and PanelGroup.thumbnail; the layout from views.py. On the review and the panel the Editar under a step's lone value beside its picture is the panel's `block` row. The page sets the buttons' look and the text roles.

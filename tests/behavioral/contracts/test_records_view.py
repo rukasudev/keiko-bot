@@ -9,9 +9,11 @@ primitive's own contract so every consumer inherits it.
 import discord
 import pytest
 
+from app.core.design import picture
 from app.core.facts import facts
 from app.core.i18n import CopyError
 from app.core.utils import fill, ml
+from app.ui.embed import base_embed
 from app.ui.pagination import PaginationView
 from app.ui.records import RecordsBrowser
 from tests.helpers.copy import SAMPLE, checked_copy  # noqa: F401
@@ -376,3 +378,45 @@ async def test_a_filter_by_option_picks_one_of_them_or_all(lists, scenario_facto
     assert _listed_names(scenario) == ["spam", "ok"]
     await _pick(scenario, _by_kind("every"))
     assert _listed_names(scenario) == ["spam", "ok"]
+
+
+class _Replied:
+    """A chat message the list replies to, keeping the embed of the reply."""
+
+    async def reply(self, **sent):
+        self.embed = sent["embed"]
+
+
+async def _paged(thumbnail):
+    view = PaginationView(None, "T", "d", {"a": "b"}, thumbnail=thumbnail, locale="pt-br")
+    return view.create_embed(["a"])
+
+
+async def _replied(thumbnail):
+    message = _Replied()
+    await _browser().reply(message, {"a": "b"}, "pt-br", thumbnail)
+    return message.embed
+
+
+async def _embedded(thumbnail):
+    return base_embed("T", "d", thumbnail)
+
+
+@pytest.mark.parametrize("drawn", [_paged, _replied, _embedded])
+@pytest.mark.parametrize(
+    "thumbnail, beside",
+    [
+        pytest.param(None, "nerd", id="told-nothing"),
+        pytest.param("", None, id="told-none"),
+        pytest.param("https://face.png", "https://face.png", id="told-one"),
+    ],
+)
+async def test_a_list_sits_beside_keikos_nerd_picture_unless_told_otherwise(
+        lists, drawn, thumbnail, beside):
+    """A paged list, the list a prefix command answers with and the standard embed
+    sit beside Keiko's nerd picture when told no picture, beside none when told an
+    empty one, and beside the one they are told otherwise."""
+    embed = await drawn(thumbnail)
+
+    expected = picture("nerd") if beside == "nerd" else beside
+    assert embed.thumbnail.url == expected

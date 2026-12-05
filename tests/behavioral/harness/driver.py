@@ -20,7 +20,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Union
 
 import discord
 
-from app.constants import Style
+from app.core.design import colour
 from app.data import data, wait
 from app.forms.discord import callbacks, transitions
 from app.forms.discord.callbacks import RUNTIME
@@ -647,7 +647,7 @@ class FormScenario:
 
     def expect_warning(self, description_contains: str) -> None:
         """The admin reads the text in the last warning embed sent, in its yellow."""
-        warning = int(Style.WARNING_COLOR, 16)
+        warning = int(colour("warning"), 16)
         for event in reversed(self.store.events):
             embed = event.get("embed") or {}
             if event["actor"] == "bot" and embed.get("color") == warning:
@@ -777,8 +777,9 @@ class FormScenario:
     @property
     def drawn(self) -> List[Drawn]:
         """Every message state the bot sent or edited, oldest first: its event of
-        `outputs` and its components as the payload Discord received, copied then
-        (custom ids and separators included, which `outputs` leaves out)."""
+        `outputs`, its components and embeds as the payload Discord received, copied
+        then (custom ids and separators included, which `outputs` leaves out), its
+        files, and the `Screen` a card was drawn from."""
         return list(self.store.drawn)
 
     @property

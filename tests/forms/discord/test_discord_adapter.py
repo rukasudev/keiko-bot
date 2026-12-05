@@ -1398,6 +1398,70 @@ def test_a_panel_part_has_its_own_edit_beside_its_lines():
     ]
 
 
+def _accent_and_picture(screen):
+    from app.forms.discord.views import layout_of
+
+    view = layout_of(screen, lambda action, arg=None: f"k:s:1:{action}", None)
+    container = view.children[0]
+    head = container.children[0]
+    shown = head.accessory.media.url if isinstance(head, discord.ui.Section) else ""
+    return container.accent_colour.value, shown
+
+
+def test_a_screen_wears_the_accent_and_the_picture_of_its_component():
+    """The adapter reads the accent of the component a screen names, and its picture
+    beside a title no frame holds, so app/design/components decides both; a colour
+    or a picture the screen gives itself still wins."""
+    from app.core.design import colour, component, picture
+
+    spec = component("dialog_delete")
+    asked = Screen(
+        title="T", description="d", flavour="components_v2", component="dialog_delete"
+    )
+
+    assert _accent_and_picture(asked) == (
+        int(colour(spec.accent), 16),
+        picture(spec.picture),
+    )
+    own = replace(asked, color=colour("warning"), thumbnail=picture("nerd"))
+    assert _accent_and_picture(own) == (int(colour("warning"), 16), picture("nerd"))
+
+
+def test_a_card_drawn_outside_the_engine_names_its_component_and_wears_its_looks():
+    """A card a copy primitive draws names the component of app/design it is drawn
+    as, on the screen its message keeps, so the stories and the contracts see it,
+    and takes that component's accent and picture; a warning stays yellow."""
+    from app.core.design import colour, component_accent, component_picture
+    from app.ui.embed import (
+        CardMessage,
+        message_card,
+        response_card,
+        response_error_card,
+    )
+
+    def drawn(named):
+        message = CardMessage(named)
+        container = message.children[0]
+        head = container.children[0]
+        shown = head.accessory.media.url if isinstance(head, discord.ui.Section) else ""
+        return message.screen.component, container.accent_colour.value, shown
+
+    refusal = "default_roles.ui.responses.syncing"
+    cards = {
+        "question": response_card(
+            "default_roles.ui.responses.syncing", "pt-br", image=True
+        ),
+        "refusal": response_card(refusal, "pt-br", image=True, component="refusal"),
+        "error_card": response_error_card("generic", "pt-br"),
+        "activation": message_card("activation", "T", "d"),
+    }
+    for name, named in cards.items():
+        accent = int(component_accent(name) or colour("brand"), 16)
+        assert drawn(named) == (name, accent, component_picture(name)), name
+    warned = drawn(response_error_card("generic", "pt-br", warning=True))
+    assert warned[:2] == ("error_card", int(colour("warning"), 16))
+
+
 def test_a_section_description_joins_its_heading_and_adds_no_component():
     """P2 (beta.2): a section explains itself under its heading, in the same text,
     and its lines follow in that text too (round 4 C)."""

@@ -33,6 +33,7 @@ from app.core.conditions import (
     same_value,
     winner,
 )
+from app.core.design import ButtonStyle, PictureName
 from app.core.facts import (
     TextError,
     context_entry,
@@ -95,7 +96,6 @@ ValueFormat = Literal[
     "time_span",
 ]
 TOKEN_FORMATS: tuple[str, ...] = (*get_args(ValueFormat), *TOKEN_FORMATTERS)
-ButtonStyle = Literal["primary", "secondary", "success", "danger"]
 Appearance = Literal["everywhere", "setup", "panel"]
 
 
@@ -301,13 +301,15 @@ class Option(Node):
     )
     style: ButtonStyle | None = Field(
         None,
-        description="The colour of the choice's button, grey when left out.",
+        description="The colour of the choice's button on a single choice step, "
+        "grey when left out; a select's option has no button.",
         json_schema_extra={"role": "visual"},
     )
     description: Text | None = Field(
         None,
-        description="A line under the choice on its select and on its section's "
-        "screen, for choices such as modes that need a sentence each.",
+        description="A line under the choice on its select, or beside it as a block "
+        "option on a single choice step, for choices such as modes that need a "
+        "sentence each.",
         json_schema_extra={"role": "copy"},
     )
 
@@ -451,9 +453,6 @@ class ReviewLine(Node):
         "is empty.",
         json_schema_extra={"role": "data"},
     )
-
-
-Thumbnail = Literal["default", "nerd", "cake"]
 
 
 class CardField(Node):
@@ -975,8 +974,8 @@ class PlaceheldSection(SectionBase):
 
     placeholder: Text | None = Field(
         None,
-        description="The grey hint of the section's select on the card; the title of "
-        "its own screen, or its label, when left out.",
+        description="The grey hint of the section's select on the card; when left "
+        "out, the title of the section's own screen, or its label where it has none.",
         json_schema_extra={"role": "copy"},
     )
 
@@ -1780,7 +1779,7 @@ class IntroStep(StepBase):
         "left out.",
         json_schema_extra={"role": "structure"},
     )
-    thumbnail: Thumbnail = Field(
+    thumbnail: PictureName = Field(
         "default",
         description="The picture of Keiko beside the title of every screen of the "
         "setup, one of her pictures by name.",
