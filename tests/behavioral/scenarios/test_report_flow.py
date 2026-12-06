@@ -699,3 +699,24 @@ async def test_an_answer_that_reaches_nobody_tells_the_author_privately(
     assert answer["title"].endswith(copy_text("errors.generic.title", "pt-br"))
     [error] = errors_logged(caplog)
     assert (error.exc_info is not None) is traceback
+
+
+async def test_the_report_dms_carry_the_support_server_their_footer_names(
+    scenario_factory,
+):
+    """Step 60: the ticket and its status reach the author by DM closing with the
+    line that says to call the team on the official server with /suporte; each DM
+    carries Suporte, the link to that server, beside the status's own buttons."""
+    report = reporting(scenario_factory)
+    await send_report(report)
+    [ticket] = report.channel.tickets
+    await click_status(report, ticket, "review")
+
+    assert len(report.reporter.inbox) == 2
+    for dm in report.reporter.inbox:
+        links = [
+            item.url
+            for item in dm.registered_items
+            if isinstance(item, discord.ui.Button) and item.url
+        ]
+        assert links == [Commands.SUPPORT_SERVER_URL]

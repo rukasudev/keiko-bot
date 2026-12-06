@@ -16,6 +16,7 @@ test_a_setup_ends_with_the_activation_and_its_panel.py`): left untouched it is n
 abandoned setup, a change saved from it tells a story of its own, and when the
 feature cannot be read again only the activation embed stays.
 """
+import discord
 import pytest
 
 from app.constants import ViewConstants
@@ -37,6 +38,7 @@ from tests.behavioral.flows.common import (
     write_message,
 )
 from tests.behavioral.harness.copy_keys import copy_text
+from tests.helpers.components import button_labels, card_texts
 from tests.generators.moderations import seed_cog
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("manager_form")]
@@ -515,3 +517,30 @@ async def test_a_member_added_from_the_panel_after_a_setup_tells_a_story_of_its_
         "the panel's story is its own and ends as its save"
     )
     await scenario.finish()
+
+
+def _said_under(scenario, screen):
+    """The newest message beside `screen`: the line a refusal sent under it."""
+    said = scenario.live_messages[-1]
+    assert said is not screen, "a refusal is told on a message of its own"
+    return said
+
+
+async def test_the_refusal_of_a_streamer_already_listed_points_at_the_cards_button(
+    scenario_factory, deps
+):
+    """A streamer typed again on a new notice's card: the line under it, with no
+    button, says to pick another one with the card's own Escolher streamer, right
+    above it, in the words that button reads (Lucas, 2026-12-03)."""
+    scenario = await open_manager(scenario_factory, deps, LOCALE, twitch.FORM, twitch.seed)
+    scenario.user.guild_permissions = discord.Permissions(administrator=True)
+    await scenario.click("add")
+    await twitch.pick_channel(scenario)
+    card = scenario.current_message
+    await twitch.submit_streamer(scenario, "cellbit")
+
+    said = _said_under(scenario, card)
+    assert said.content == ml("errors.streamer_already_registered.message", LOCALE)
+    assert f"**{copy_text('vocabulary.texts.choose_streamer', LOCALE)}**" in said.content
+    assert button_labels(said) == []
+    assert copy_text("vocabulary.texts.choose_streamer", LOCALE) in button_labels(card)

@@ -14,7 +14,8 @@ from app.core.utils import ml
 from app.forms.discord.views import embed_of
 from app.forms.form.components import Field, Screen
 from app.ui.buttons import BackButton
-from app.ui.embed import standard_footer
+from app.ui.embed import standard_footer, with_footer
+from tests.behavioral.harness.copy_keys import copy_text
 from app.ui.message_preview import MessagePreviewView
 from tests.behavioral.flows import block_links, roles
 from tests.behavioral.harness.locators import find_button, walk_items
@@ -200,7 +201,7 @@ async def test_the_back_of_a_card_picker_is_grey(scenario_factory):
         ),
     ],
 )
-def test_the_report_dm_closes_with_its_support_line_under_the_ticket(locale, line):
+def test_a_closing_line_under_an_embed_with_fields_is_its_last_field(locale, line):
     """The closing subtext line of an embed with fields is its last line, under them.
 
     Broke as: `with_footer` (`app/ui/embed.py`) appended the closing line to the
@@ -210,20 +211,23 @@ def test_the_report_dm_closes_with_its_support_line_under_the_ticket(locale, lin
     help ..." above the ticket's fields, and a form step showing its pick drew its
     /report line above the "Selected" field. Shared behaviour: `with_footer`, which
     `response_embed` and every form screen (`embed_of`) close with. Consumers that
-    exposed it: the link check, the /report DM. Guaranteed: an embed with fields closes
+    exposed it: the link check, the /report DM (which since step 60 carries the
+    Suporte button and no closing line). Guaranteed: an embed with fields closes
     with the line as subtext in a last, full-width field under them; an embed without
     fields still closes its description with it.
     """
     from app.commands.report.service import ticket_embed
 
-    embed = ticket_embed(
+    ticket = ticket_embed(
         locale=locale, ticket="KEIKO-7", description="It broke", command="/help"
     )
+    assert len(ticket.fields) == 3, "the DM's Suporte button says what its line said"
+    embed = with_footer(ticket, copy_text("vocabulary.texts.support_footer", locale))
 
     assert embed.description is None, "nothing between the title and the ticket"
-    *ticket, closing = embed.fields
-    assert len(ticket) == 3
-    assert all(field.inline for field in ticket)
+    *fields, closing = embed.fields
+    assert len(fields) == 3
+    assert all(field.inline for field in fields)
     assert (closing.name, closing.value, closing.inline) == (
         Style.BLANK_FIELD_NAME,
         line,

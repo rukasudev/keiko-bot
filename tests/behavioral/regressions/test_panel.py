@@ -20,6 +20,7 @@ from tests.behavioral.flows.common import (
     GUILD_ID,
     open_manager,
     seed_document,
+    told_listed_again,
     two_panels,
     write_message,
 )
@@ -170,15 +171,17 @@ async def test_a_link_added_again_in_a_setup_takes_the_place_of_the_one_listed(
     member). Exposed by: block_links, adding the same website twice before
     confirming.
 
-    Guaranteed: during a setup, an item whose unique value is already listed takes
-    that item's place instead of being added again; the review lists it once and the
-    document the setup saves holds it once. A different value is still added beside
-    the first.
+    Guaranteed: during a setup, an item whose unique value is already listed is
+    refused as it is typed (since step 60, code-style rule 31; it used to take that
+    item's place); the review lists it once and the document the setup saves holds
+    it once. A different value is still added beside the first.
     """
     scenario = await _review_with_one_link(scenario_factory, "meusite.com.br")
 
     await scenario.click("add")
-    await block_links.add_link(scenario, "meusite.com.br", LINKS_LOCALE)
+    await block_links.type_link(scenario, "meusite.com.br", LINKS_LOCALE)
+    assert told_listed_again(scenario, "block_links.form.steps.custom_links.steps.link.title", LINKS_LOCALE)
+    await scenario.click("back")
 
     scenario.expect_step("confirm")
     assert _screen_text(scenario).count("meusite.com.br") == 1
@@ -405,11 +408,10 @@ async def test_duplicate_add_says_item_and_the_manager_still_works(
     scenario = await _block_links_panel(scenario_factory, deps)
 
     await scenario.click(ADD)
-    domain = block_links.DOMAIN_OPTION["pt-br"]
-    await block_links.add_link(scenario, "twitch.tv/jway", "pt-br", domain)
+    await block_links.type_link(scenario, "twitch.tv/jway", "pt-br")
 
-    told = ml("errors.item_already_registered.message", locale="pt-br")
-    scenario.expect_error(told)
+    assert told_listed_again(scenario, "block_links.form.steps.custom_links.steps.link.title", "pt-br"), "refused where it is typed"
+    told = ml("errors.item_already_listed.message", locale="pt-br")
     assert "membro" not in told, (
         "the shared add flow must not talk about 'member': the item can be anything"
     )
@@ -493,28 +495,31 @@ async def test_each_duplicate_birthday_is_told_once_and_the_next_member_is_not(
     streamer on the card before the list does.
 
     Must remain guaranteed: each duplicate attempt sends exactly one error, on a
-    plain line that removes itself and points at the item, the admin stays on the
-    panel (or the card) to try again, and the next addition that succeeds sends
+    plain line that removes itself and points at the field to pick another one in,
+    the admin stays on the add card to try again (since step 60 the member is refused
+    as it is picked, code-style rule 31), and the next addition that succeeds sends
     no error at all.
     """
     scenario = await birthdays.open_manager(scenario_factory, deps, LOCALE)
-    duplicate = ml("errors.item_already_registered.message", locale=LOCALE)
+    await scenario.click("add")
+    card = scenario.current_message
 
     for attempt in range(3):
         start = len(scenario.outputs)
-        await _add_birthday(scenario, "Tester")
+        await scenario.select_option("Tester", target="user")
 
         errors = _refusals_since(scenario, start)
         assert len(errors) == 1, (
             f"attempt {attempt + 1} on a member already listed sent "
             f"{len(errors)} errors\n{scenario.transcript}"
         )
-        assert errors[0].get("content") == duplicate and "embed" not in errors[0]
-        assert errors[0].get("delete_after"), "the line removes itself"
-        scenario.expect_component(label_or_action="add")
+        assert told_listed_again(scenario, "reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.member.label", LOCALE, member=True)
+        assert "embed" not in errors[0] and errors[0].get("delete_after")
+        assert not card.deleted, "the add card stays"
 
     start = len(scenario.outputs)
-    await _add_birthday(scenario, "Amiga")
+    await scenario.select_option("Amiga", target="user")
+    await complete_member_card(scenario, LOCALE)
 
     assert _refusals_since(scenario, start) == [], scenario.transcript
     scenario.expect_persisted(

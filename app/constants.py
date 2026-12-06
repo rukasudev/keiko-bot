@@ -411,6 +411,7 @@ class ViewConstants:
     ACTION_COOLDOWN_SECONDS: Final[int] = 10
     SYNC_COOLDOWN_SECONDS: Final[int] = 60
     ACTION_NOTICE_SECONDS: Final[int] = 5
+    ACTION_REFUSAL_SECONDS: Final[int] = 30  # a refusal with a button, time to press it
     COMPOSITION_PREVIEW_LIMIT: Final[int] = 10
     COMMANDS_PREVIEW_LIMIT: Final[int] = 5
     DEFER_AFTER_SECONDS: Final[float] = 1.5

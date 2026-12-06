@@ -1,0 +1,111 @@
+name: message_actions
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Message actions
+  category: navigation
+  description: >-
+    The buttons a message carries that do what its text tells the reader to do, under
+    the message. Its copy names them (`actions:` of an error block, a response or a
+    line), this row orders them and gives their look. Reportar o problema and Suporte
+    replace the words that named `/reportar` and `/suporte`: the text points at the
+    button ("me conte o que aconteceu no botão abaixo") and the message draws no closing
+    line. Permissões keeps the text that names where its screen lives ("Confira em
+    **Permissões** no `/configurar`").
+  when_to_use: >-
+    An error that points to a report or to the support server (Reportar o problema, with
+    the command chosen, and Suporte); a job that failed on the activation (Reportar o
+    problema); a report's DMs (Suporte); a permission note of Estatísticas (Permissões).
+  do:
+  - >-
+    Name the buttons a message carries with `actions:` of its error block, its response
+    or its line, and write the text so it points at the button instead of naming the
+    command again.
+  dont:
+  - >-
+    Never draw a button that leads back to the message: Permissões opens its screen,
+    whose Voltar leads to /configurar.
+  notes: >-
+    Which buttons a message may carry is this row; which it carries is its copy; whether
+    a reader is an admin and the command a report is about come from the code that draws
+    it, and the closing line goes when the buttons say it. The page sets the order and
+    the looks.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions:
+  - group: actions
+    items:
+    - name: report_problem
+      description: >-
+        Opens the report's modal with the command the message is about already chosen;
+        for anyone.
+    - name: support
+      description: The link to Keiko's official server; for anyone.
+    - name: permissions
+      description: >-
+        Opens 🩺 Permissões do Keiko on a message of its own, which says it lives on
+        /configurar › Permissões and whose Voltar draws /configurar; only for an admin.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: response
+    key: actions
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: buttons
+    type: buttons
+    description: >-
+      The message's buttons, in this row's order, under its embed or its card.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: under_an_embed
+    description: An error or a DM embed carries its buttons in a view under it.
+  - name: under_a_card
+    description: >-
+      A card (the error a setup ends on, the activation) carries them in its row under
+      it, after its own button.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: A message names its buttons in its copy (`actions:`), never in code.
+    by:
+    - tests/behavioral/contracts/test_message_actions.py::test_every_button_a_message_may_name_has_its_answer
+  - rule: >-
+      A message that carries Reportar o problema or Suporte names neither command again,
+      in its text or its closing line, which the renderer drops (said_by_buttons); a
+      message without them keeps the standard closing line.
+    by:
+    - tests/behavioral/contracts/test_message_actions.py::test_a_failed_command_offers_anyone_its_report_and_the_support_server
+  - rule: >-
+      A button for admins (Permissões) is drawn only for an admin and refused again on
+      click to anyone else.
+    by:
+    - tests/behavioral/contracts/test_message_actions.py::test_a_button_for_admins_is_drawn_for_an_admin_alone
+    - tests/behavioral/contracts/test_message_actions.py::test_a_button_for_admins_is_refused_on_click_to_anyone_else
+  - rule: >-
+      Every button answers after a restart too, its custom id within Discord's 100
+      characters.
+    by:
+    - tests/behavioral/contracts/test_message_actions.py::test_reportar_o_problema_answers_after_a_restart
+    - tests/behavioral/contracts/test_message_actions.py::test_a_routed_custom_id_is_cut_short_rather_than_refused
+  - rule: A closing that says to run the command again carries no button.
+
+  # Source: the code that draws it.
+  source:
+    entry: >-
+      Drawn wherever the message is (action_items) and answered by the command that owns
+      each (`Command.actions`), after a restart too.
+    files:
+    - app/ui/message_actions.py:action_items
+    - app/ui/message_actions.py:MessageActionButton
+    - app/ui/embed.py:said_by_buttons
+    - app/forms/discord/transitions.py:Executor.show_error
+    content: [buttons.report_problem, buttons.support, buttons.permissions]

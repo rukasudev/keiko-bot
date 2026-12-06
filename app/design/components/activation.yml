@@ -93,7 +93,8 @@ interface:
   - name: job_failed
     description: >-
       A job that failed adds a line of its own above the footer, saying how to try
-      again.
+      again, and the button that line names after the card's own (message_actions),
+      Reportar o problema when it points to `/reportar`.
   - name: from_setup
     description: >-
       Opened from /setup: the setup hands the message back to the category page it was

@@ -641,7 +641,7 @@ entries:
     that drew its first page without disabling any arrow, so `<` and `|<` were live on page
     1: a press went to "Page 0 / 2" and on to the pages counted from the end.'
 - id: pb-084
-  test: tests/behavioral/regressions/test_ui.py::test_the_report_dm_closes_with_its_support_line_under_the_ticket
+  test: tests/behavioral/regressions/test_ui.py::test_a_closing_line_under_an_embed_with_fields_is_its_last_field
   guarantee: an embed with fields closes with the line as subtext in a last, full-width field
     under them; an embed without fields still closes its description with it.
   broke: '`with_footer` (`app/ui/embed.py`) appended the closing line to the description,
@@ -1336,8 +1336,8 @@ entries:
     two ladder roles.
 - id: pb-194
   test: tests/test_reaction_roles.py::test_quick_changes_on_a_menu_each_see_what_the_one_before_did
-  guarantee: each change reads the member's roles again once the change before it ended,
-    so the roles the menu leaves are those of the changes in order.
+  guarantee: each change reads the member's roles again once the change before it ended, so
+    the roles the menu leaves are those of the changes in order.
   broke: 'a click read the member''s roles from the copy its own payload carried, so a second
     click sent before the first one''s change landed read the roles as they were before it:
     two quick clicks on an "only one" menu gave both roles, and a double click on a role gave
@@ -1905,3 +1905,13 @@ entries:
   broke: the page named each picture it drew (the step strips) by a digest of its PNG bytes,
     and the Pillow wheels pack the same pixels differently (zlib-ng on macOS, zlib on Linux),
     so the page `make docs` wrote on a Mac was stale in CI.
+- id: pb-273
+  test: tests/behavioral/regressions/test_birthdays.py::test_a_member_already_on_the_list_is_refused_when_picked_on_the_add_card
+  guarantee: the pick of a member already on the list is refused at once, the add card stays
+    on screen with the member empty and nothing else lost, the line under it says once that
+    the member is on the list and to pick another one in the card's own field, and nothing
+    is saved.
+  broke: on the panel's Adicionar, picking a member the list already held drew nothing; the
+    admin then picked the month, typed the day and pressed Confirmar, and only then was the
+    card gone and the refusal told under the panel, the month and day typed for nothing (`Manager.item_finished`,
+    the add_item check…

@@ -55,7 +55,9 @@ interface:
     type: text
     style: secondary
     content: [vocabulary.fallbacks.footer]
-    description: A divider and the standard report line.
+    description: >-
+      A divider and the standard report line, left out when the card carries Reportar o
+      problema or Suporte (message_actions).
 
   # Variants: the forms it takes, and what makes each appear.
   variants:
@@ -98,6 +100,14 @@ interface:
       Every error and warning title is in sentence case in both locales; only a
       feature's or a platform's name keeps its capitals ("Imagem personalizada
       obrigatória", "Canal do YouTube obrigatório").
+  - rule: >-
+      An error whose message points to `/reportar` or `/suporte` carries Reportar o
+      problema, about the command that failed, and the Suporte link under it, for anyone
+      (message_actions).
+    by:
+    - tests/behavioral/contracts/test_message_actions.py::test_a_failed_command_offers_anyone_its_report_and_the_support_server
+    - tests/behavioral/contracts/test_message_actions.py::test_a_setup_that_cannot_save_ends_on_the_error_with_its_report
+    - tests/behavioral/scenarios/test_roles_flow.py::test_the_generic_error_the_ladder_question_turns_into_offers_the_report
 
   # Source: the code that draws it.
   source:

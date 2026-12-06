@@ -21,7 +21,7 @@ from app.core.commands import Open
 from app.core.conditions import Override
 from app.core.facts import Facts
 from app.core.feature_health import send_feature_stats
-from app.core.i18n import CopyBlock, CopyText
+from app.core.i18n import CopyBlock, CopyText, MessageAction
 from app.core.servers import set_feature_enabled
 from app.core.threads import to_thread
 from app.core.utils import fill
@@ -218,10 +218,12 @@ class CommitResult:
 @dataclass(frozen=True)
 class JobDone:
     """What a job a setup's yes asked for did: the clause the activation's sentence
-    ends with, or the line under it that says it failed and how to try again."""
+    ends with, or the line under it that says it failed and how to try again, with
+    the buttons that line names."""
 
     clause: str = ""
     failure: str = ""
+    actions: tuple[MessageAction, ...] = ()
 
 
 AsideHandler = Callable[[Any, Sequence[Mapping[str, Any]]], Awaitable[None]]

@@ -125,6 +125,16 @@ ScheduleHandler = Callable[[Sequence[Mapping[str, Any]]], Awaitable[None]]
 Opener = Callable[[Any, str], Awaitable[None]]
 
 
+@dataclass(frozen=True)
+class MessageActionHandler:
+    """What a button a message carries does when a command owns it: `opens` its screen
+    with what the message was about, for whoever configures Keiko alone when
+    `for_admins`."""
+
+    opens: Opener
+    for_admins: bool = False
+
+
 _Child = TypeVar("_Child")
 
 Open = dict[str, _Child]
@@ -196,6 +206,7 @@ class Command:
     webhooks: Mapping[str, WebhookHandler] = field(default_factory=dict)
     schedules: Mapping[str, ScheduleHandler] = field(default_factory=dict)
     opens: Opener | None = None
+    actions: Mapping[str, MessageActionHandler] = field(default_factory=dict)
     group: ParentGroup | Literal[""] = ""
     on_setup: bool = False
     emoji: str = ""
@@ -226,6 +237,7 @@ def commands() -> tuple[Command, ...]:
     _owned("reminder title", _reminders(listed))
     _owned("webhook event", _webhooks(listed))
     _owned("schedule kind", _schedules(listed))
+    _owned("message action", _actions(listed))
     return listed
 
 
@@ -529,6 +541,14 @@ SHARED_COPY: tuple[str, ...] = tuple(
 """The stems the shared copy files of `app/languages/` load their keys under."""
 
 
+def message_action(name: str) -> MessageActionHandler:
+    """What the button `name` a message carries does, from the command that owns it."""
+    owned = dict(_actions(commands()))
+    if name not in owned:
+        raise KeyError(f"no command owns the message action {name!r}")
+    return owned[name]
+
+
 def opener(key: str) -> Opener:
     """What a button on another command's screen opens of the command `key`."""
     opens = command_for(key).opens
@@ -654,6 +674,16 @@ def _webhooks(listed: Iterable[Command]) -> Iterable[tuple[str, WebhookHandler]]
         (name, handler)
         for command in listed
         for name, handler in command.webhooks.items()
+    )
+
+
+def _actions(
+    listed: Iterable[Command],
+) -> Iterable[tuple[str, MessageActionHandler]]:
+    return (
+        (name, handler)
+        for command in listed
+        for name, handler in command.actions.items()
     )
 
 

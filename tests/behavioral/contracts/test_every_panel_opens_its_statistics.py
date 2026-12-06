@@ -76,7 +76,7 @@ def delivered_line(key, count, locale="pt-br"):
 
 def refused_line(count, locale="pt-br"):
     form = "one" if count == 1 else "many"
-    return fill(ml(f"{RECENT}.refused_{form}", locale), count=count, days=DAYS)
+    return fill(ml(f"{RECENT}.refused_{form}.text", locale), count=count, days=DAYS)
 
 
 def quiet_line(locale="pt-br"):
