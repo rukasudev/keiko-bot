@@ -24,6 +24,7 @@ from app.forms.form.form_yaml import shared_vocabulary
 from app.ui.embed import (
     announcement_embed,
     card_copy,
+    response_card,
     response_embed,
     response_error_embed,
     standard_footer,
@@ -152,6 +153,37 @@ def test_an_override_and_the_empty_state_replace_what_the_block_writes(sample):
     assert allowed.title == "✅ Allowed"
     assert empty.title == "✅ Permitido"
     assert empty.description.startswith("Nada para verificar.")
+
+
+def test_a_card_shows_the_picture_its_message_sends_under_its_header():
+    """A card carries a picture the bot drew without uploading it anywhere: the
+    gallery under the header reads the file the card's own message sends."""
+    import io
+
+    picture = discord.File(io.BytesIO(b"png"), filename="profile.png")
+
+    card = response_card(
+        "commands.responses.admin_only", "pt-br", attachment=picture
+    ).container
+    plain = response_card("commands.responses.admin_only", "pt-br").container
+
+    def drawn(items):
+        return [
+            getattr(item, "content", type(item).__name__)
+            for item in items
+            if not isinstance(item, discord.ui.MediaGallery)
+        ]
+
+    [at] = [
+        index
+        for index, item in enumerate(card.children)
+        if isinstance(item, discord.ui.MediaGallery)
+    ]
+    gallery = card.children[at]
+    assert [item.media.url for item in gallery.items] == ["attachment://profile.png"]
+    assert drawn(card.children) == drawn(plain.children), "the rest is drawn as before"
+    assert drawn(card.children[:at]) == drawn(plain.children)[:at], "under the header"
+    assert not any(isinstance(item, discord.ui.Separator) for item in card.children[:at])
 
 
 def test_a_fact_the_block_reads_and_the_code_does_not_pass_is_refused(sample):
@@ -451,3 +483,26 @@ def test_every_panel_aside_a_feature_declares_writes_its_button(key, aside):
     assert i18n.block(f"{key}.command.panel.actions.{aside}", PanelAction), (
         f"write {key}.command.panel.actions.{aside} for the panel's Actions"
     )
+
+
+def test_a_question_typed_to_confirm_is_a_card_and_reads_its_words_loosely():
+    """A question that asks its words typed is drawn as a card, and the words match
+    whatever their case and the spaces around and between them; other words never
+    go ahead."""
+    from pydantic import ValidationError
+
+    from app.ui.confirm_action import typed_matches
+    from app.ui.embed import Response
+
+    typed = {
+        "title": {"en-us": "Reset", "pt-br": "Zerar"},
+        "label": {"en-us": "Type it", "pt-br": "Digite"},
+        "phrase": {"en-us": "reset xp", "pt-br": "zerar xp"},
+    }
+    title = {"en-us": "Reset?", "pt-br": "Zerar?"}
+
+    with pytest.raises(ValidationError, match="card"):
+        Response.model_validate({"title": title, "typed": typed})
+    assert Response.model_validate({"title": title, "typed": typed, "card": True})
+    assert typed_matches("  ZERAR   xp ", "zerar xp")
+    assert not typed_matches("zerar", "zerar xp")

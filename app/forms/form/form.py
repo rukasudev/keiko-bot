@@ -1387,6 +1387,8 @@ def _draft_card(form: Form, step: CardStep, event: ev.Drafted) -> None:
         return
     if _refused_as_listed(form, step, changes):
         return
+    if _refused_as_premium(form, step, changes):
+        return
     answer = configuration_card.draft(step, changes, form.session, context)
     form.session = form.session.with_answer(step.key, answer)
     picking = _picking_several(form, step)
@@ -1419,6 +1421,24 @@ def _refused_as_listed(form: Form, step: CardStep, changes: Mapping[str, Any]) -
         "listing": "member" if owner.picks_members() else "item",
     }
     form.refuse(Refusal("item_already_listed", args), step, redraw=True)
+    return True
+
+
+def _refused_as_premium(form: Form, step: CardStep, changes: Mapping[str, Any]) -> bool:
+    """Refuse, where it is picked, a choice the server cannot have yet: the card drawn
+    again with that select back on the value it had and everything else kept, the
+    reason told beside it once."""
+    context = form.step_context()
+    locked = configuration_card.locked_picks(step, changes, context)
+    if not locked:
+        return False
+
+    kept = {key: value for key, value in changes.items() if key not in locked}
+    answer = configuration_card.draft(step, kept, form.session, context)
+    form.session = form.session.with_answer(step.key, answer).renewed()
+    _close_the_picker(form)
+    option = next(iter(locked.values()))
+    form.refuse(Refusal("premium_option", {"option": option}), step, redraw=True)
     return True
 
 
@@ -1586,6 +1606,8 @@ def _on_section_changed(form: Form) -> None:
         form.refuse(changes, step)
         return
     if _refused_as_listed(form, step, changes):
+        return
+    if _refused_as_premium(form, step, changes):
         return
     answer = configuration_card.draft(step, changes, form.session, form.step_context())
     form.session = form.session.with_answer(step.key, answer).with_status(Status.ACTIVE)

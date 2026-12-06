@@ -23,6 +23,7 @@ from app.forms.form.actions.action import (
     Context,
     apply_tokens,
     card_buttons,
+    context_tokens,
     design_gallery,
     footer_of,
     group_screen_of,
@@ -75,6 +76,7 @@ from app.forms.form.form_yaml import (
     option_value,
     optional_sections,
     owned_keys,
+    registry,
     review_of,
 )
 from app.forms.form.looks import Pressed, button_row, one_button
@@ -142,6 +144,15 @@ EntryPress = Callable[
 OwnButtons = Callable[
     [Any, CardStep, int, Mapping[str, Any], Context], tuple[Button, ...]
 ]
+
+
+def card_default(feature: str, key: str, locale: str) -> Any:
+    """The value the card of `feature` starts `key` at, in `locale`; None when no
+    card of its form gives one."""
+    for step in registry.get(feature).steps:
+        if isinstance(step, CardStep) and key in step.defaults:
+            return _localized(step.defaults[key], locale)
+    return None
 
 
 def _localized(value: Any, locale: str) -> Any:
@@ -1305,19 +1316,60 @@ def _picker_screen(
     )
 
 
+def locked(option: Option, context: Context) -> bool:
+    """Whether `option` waits for Keiko Premium the server does not have."""
+    return option.needs_premium() and not context.premium
+
+
+def locked_picks(
+    step: CardStep, changes: Mapping[str, Any], context: Context
+) -> dict[str, str]:
+    """The keys of `changes` that pick a choice the server cannot have yet, each with
+    that choice's label."""
+    found: dict[str, str] = {}
+    for section in step.sections:
+        key = section.keys.value
+        if key is None or key not in changes:
+            continue
+        value = changes[key]
+        values = value if isinstance(value, (list, tuple)) else [value]
+        picked = {str(one) for one in values}
+        for option in section.choices():
+            if str(option.value) in picked and locked(option, context):
+                found[key] = option.label.get(context.locale)
+    return found
+
+
 def _options(
-    options: Sequence[Option], selected: Sequence[str], locale: str
+    options: Sequence[Option],
+    selected: Sequence[str],
+    locale: str,
+    context: Context | None = None,
 ) -> tuple[ChoiceOption, ...]:
     return tuple(
         ChoiceOption(
-            option.label.get(locale),
+            _choice_label(option, locale, context),
             str(option.value),
             option.style or "secondary",
             str(option.value) in selected,
-            option.description.get(locale) if option.description else "",
+            _option_description(option, locale, context),
         )
         for option in options
     )
+
+
+def _choice_label(option: Option, locale: str, context: Context | None) -> str:
+    label = option.label.get(locale)
+    if context is None or not locked(option, context):
+        return label
+    return f"{label} {text('texts.premium', locale)}"
+
+
+def _option_description(option: Option, locale: str, context: Context | None) -> str:
+    if not option.description:
+        return ""
+    described = option.description.get(locale)
+    return context_tokens(described, context) if context else described
 
 
 def _modal_title(section: Section, locale: str, modal: ModalSpec | None = None) -> str:
@@ -1644,19 +1696,25 @@ def _options_select(
     context: Context,
 ) -> tuple[Control, ...]:
     key = section.keys.value or ""
-    return (setting_select(card, section, state.get(key), context.locale),)
+    return (setting_select(card, section, state.get(key), context.locale, context),)
 
 
 def setting_select(
-    card: CardStep, section: Section, value: Any, locale: str
+    card: CardStep,
+    section: Section,
+    value: Any,
+    locale: str,
+    context: Context | None = None,
 ) -> OptionSelect:
     """The select a setting picked among the section's declared options is drawn on,
-    on `value`: on its card and, under its label, on a collapsed group's screen."""
+    on `value`: on its card and, under its label, on a collapsed group's screen, each
+    choice marked when it waits for Keiko Premium and its description filled from
+    `context`."""
     current = [str(value)] if value not in EMPTY else []
     return OptionSelect(
         card.key,
         _placeholder(section, locale),
-        _options(section.choices(), current, locale),
+        _options(section.choices(), current, locale, context),
         slot=section.keys.value or "",
     )
 

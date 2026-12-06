@@ -32,6 +32,7 @@ def select_picker(
         slot=select.key,
         available_only=select.type == "assignable_roles",
         warns_powerful=select.powerful_roles_warning is not None,
+        calls=select.calls,
         required=required,
     )
 

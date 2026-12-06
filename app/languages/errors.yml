@@ -58,6 +58,15 @@ item_already_listed:
         en-us: This member is already on the list! Pick another one in **$field**. 🐶
         pt-br: Esse membro já está na lista! Escolha outro em **$field**. 🐶
 
+premium_option:
+  title:
+    en-us: ✨ A Keiko Premium feature!
+    pt-br: ✨ Funcionalidade do Keiko Premium!
+  message:
+    en-us: "✨ A Keiko Premium feature! The **$option** option is part of **Keiko Premium**, coming soon on keikobot.com. For now, I kept it as it was. 🐶"
+    pt-br: "✨ Funcionalidade do Keiko Premium! A opção **$option** faz parte do **Keiko Premium**, que chega em breve no keikobot.com. Por enquanto, deixei como estava. 🐶"
+  refusal: field
+
 member_not_found:
   title:
     en-us: Member not found

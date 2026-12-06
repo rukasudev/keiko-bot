@@ -362,9 +362,15 @@ def test_only_the_shipped_cards_with_fields_that_can_stay_empty_have_optionals()
             "allowed_links",
             "own_links",
         },
+        ("levels", "levels_config"): {
+            "ladder_screen",
+            "ladder",
+            "no_xp_screen",
+            "no_xp",
+        },
     }, (
-        "only Bloqueio de Links asks for an optionals page; Cargos Automáticos is one "
-        "card"
+        "only Bloqueio de Links and XP e Níveis ask for an optionals page; Cargos "
+        "Automáticos is one card"
     )
 
 
