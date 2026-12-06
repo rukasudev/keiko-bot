@@ -693,7 +693,7 @@ async def test_editing_a_never_edited_panel_still_records_a_timestamp(
 
     await scenario.click("section:link_settings")
     await scenario.click("customize:answer")
-    await scenario.submit_modal({"resposta": "Resposta nova"})
+    await scenario.submit_modal({block_links.ANSWER_FIELD["pt-br"]: "Resposta nova"})
     await scenario.click("done")
 
     events = list(deps.mongo_client.events.changes.find({"cog": "block_links"}))

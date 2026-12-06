@@ -324,12 +324,12 @@ GREETING = {
     "pt-br": {
         "buttons": ["Configurar", "Ajuda"],
         "language": "🇧🇷 Português",
-        "category": "🔔 **Notificações:** Lembretes de Aniversário, Twitch Lives, Kick Lives, YouTube Vídeos e YouTube Lives.",
+        "category": "🔔 **Notificações:** Lembretes de Aniversário, Lives da Twitch, Lives da Kick, Vídeos do YouTube e Lives do YouTube.",
     },
     "en-us": {
         "buttons": ["Setup", "Help"],
         "language": "🇺🇸 English",
-        "category": "🔔 **Notifications:** Birthday Reminders, Twitch Lives, Kick Lives, YouTube Videos and YouTube Lives.",
+        "category": "🔔 **Notifications:** Birthday Reminders, Twitch Streams, Kick Streams, YouTube Videos and YouTube Streams.",
     },
 }
 

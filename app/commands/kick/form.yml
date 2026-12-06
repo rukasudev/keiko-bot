@@ -2,8 +2,8 @@ steps:
   - type: intro
     key: form
     title:
-      en-us: 🟩 Kick Lives
-      pt-br: 🟩 Kick Lives
+      en-us: 🟩 Kick Streams
+      pt-br: 🟩 Lives da Kick
     description:
       en-us: I let the server know whenever your favorite streamers go live on Kick!
       pt-br: Eu aviso no servidor sempre que seus streamers favoritos entram ao vivo na Kick!
@@ -136,7 +136,7 @@ steps:
               mode: notification_messages_mode
             screen:
               description:
-                en-us: "When there's more than one, I pick one at random for each live. You can use:\n- `{streamer}`: the streamer's name on Kick\n- `{stream_link}`: the live link"
+                en-us: "When there's more than one, I pick one at random for each stream. You can use:\n- `{streamer}`: the streamer's name on Kick\n- `{stream_link}`: the stream link"
                 pt-br: "Quando houver mais de uma, eu sorteio uma a cada live. Você pode usar:\n- `{streamer}`: o nome do streamer na Kick\n- `{link_da_live}`: o link da live"
             button:
               label: ${ref.edit_messages}
@@ -148,7 +148,7 @@ steps:
                 label: ${ref.message}
                 placeholder: ${ref.live_message_placeholder}
                 description:
-                  en-us: "Use {streamer} for the name and {stream_link} for the live link."
+                  en-us: "Use {streamer} for the name and {stream_link} for the stream link."
                   pt-br: "Use {streamer} para o nome e {link_da_live} para o link da live."
                 max_length: 100
                 multiline: true

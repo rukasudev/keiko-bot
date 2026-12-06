@@ -9,7 +9,8 @@ docs:
     one of the notice's messages above an embed of the account, the live's title linking
     to it, the account's picture, the stream's picture, its fields, the platform's
     colour, the status footer and the link button to watch.
-  when_to_use: Every live a followed account starts; the video notice of YouTube Vídeos.
+  when_to_use: >-
+    Every live a followed account starts; the video notice of Vídeos do YouTube.
   dont:
   - Never write "• " before the status footer.
   notes: >-
@@ -22,8 +23,8 @@ docs:
     is labelled by each command's `ui.buttons.watch`. The page sets the text roles.
   open_questions:
   - >-
-    Not decided: YouTube Vídeos' notice keeps the video link in its message for now; the
-    owner is not sure it is needed.
+    Not decided: the notice of Vídeos do YouTube keeps the video link in its message for
+    now; the owner is not sure it is needed.
 
 # Keiko: what the bot reads to draw; changing it changes the screen.
 keiko:

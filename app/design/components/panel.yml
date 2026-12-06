@@ -206,8 +206,8 @@ interface:
     by:
     - tests/behavioral/contracts/test_every_panel_opens_its_statistics.py::test_every_panel_draws_its_grey_disable_beside_pause_and_help_last
   - rule: >-
-      A button that would wear the emoji of the panel's title drops it (YouTube Vídeos'
-      ▶️ on Despausar).
+      A button that would wear the emoji of the panel's title drops it (the ▶️ of Vídeos
+      do YouTube on Despausar).
     by:
     - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_draws_an_emoji_twice
   - rule: >-

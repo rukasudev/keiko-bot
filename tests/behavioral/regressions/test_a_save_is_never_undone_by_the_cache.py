@@ -148,7 +148,7 @@ async def test_a_cached_setting_lives_minutes_not_a_month(deps):
 LOCALE = "en-us"
 
 
-ANSWER_FIELD = "Type my answer"
+ANSWER_FIELD = "What I say"
 
 
 ENTRY_KEYS = {"value", "title", "style", "hidden", "_raw_value"}

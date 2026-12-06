@@ -4,8 +4,8 @@ command:
       en-us: support
       pt-br: suporte
     description:
-      en-us: Keiko shows you how you can get help through your official server
-      pt-br: Keiko mostra como você pode obter ajuda atráves do seu servidor oficial
+      en-us: Keiko shows you how to get help on his official server
+      pt-br: Keiko mostra como pedir ajuda no servidor oficial dele
 
 ui:
   # open: response names -> a Response
@@ -18,8 +18,8 @@ ui:
         en-us: "[✨ Click here to join my official server ✨](https://discord.gg/Hdg239Cvbd)"
         pt-br: "[✨ Clique aqui para entrar no meu servidor oficial ✨](https://discord.gg/Hdg239Cvbd)"
       footer:
-        en-us: Use the `${context.commands.help}` command to better understand how to use the available commands.
-        pt-br: Use o comando `${context.commands.help}` para entender melhor como usar os comandos disponíveis.
+        en-us: Use the `${context.commands.help}` command to see how my commands work.
+        pt-br: Use o comando `${context.commands.help}` para ver como os meus comandos funcionam.
       # open: field names -> a ResponseField
       fields:
         how_to:
@@ -27,5 +27,5 @@ ui:
             en-us: How to ask for help 🙋‍♂️
             pt-br: Como pedir ajuda 🙋‍♂️
           value:
-            en-us: "1. Go to the **#support** channel and describe your problem \n2. Wait for a team member to respond \n3. If necessary, a team member will call you to a private support room"
-            pt-br: "1. Vá até o canal **#support** e descreva seu problema \n2. Aguarde um membro da equipe responder \n3. Se necessário, um membro da equipe irá te chamar para uma sala de suporte privada"
+            en-us: "1. Go to the **#support** channel and describe your problem \n2. Wait for a team member to respond \n3. If needed, a team member will invite you to a private support room"
+            pt-br: "1. Vá até o canal **#support** e descreva seu problema \n2. Aguarde um membro da equipe responder \n3. Se precisar, alguém da equipe vai te chamar para uma sala de suporte privada"

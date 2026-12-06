@@ -275,7 +275,7 @@ async def test_the_panel_edits_the_messages_on_the_card_and_saves_them_on_confir
     assert saved["welcome_messages_title"] == "Oi, {user}!"
     assert saved["welcome_messages_mode"] == "custom"
     assert saved["welcome_messages"]["values"] == [
-        "{usuario} bem-vindo ao {servidor}!",
+        "Boas-vindas ao {servidor}, {usuario}!",
         "Olha quem chegou! {usuario}",
         "{usuario} acabou de chegar!",
     ], "Personalizado starts from Keiko's messages"

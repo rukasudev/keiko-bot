@@ -178,8 +178,8 @@ def test_the_check_reads_the_variables_each_command_fills():
         ),
         (
             "welcome",
-            "Welcome {user} to",
-            "Welcome {usr} to",
+            "Welcome to {server}, {user}",
+            "Welcome to {server}, {usr}",
             "did you mean {user}?",
         ),
         (

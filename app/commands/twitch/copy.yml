@@ -12,22 +12,22 @@ command:
 
   setup:
     label:
-      en-us: Twitch Lives
-      pt-br: Twitch Lives
+      en-us: Twitch Streams
+      pt-br: Lives da Twitch
     description:
       en-us: I let the server know when your streamers go live on Twitch
       pt-br: Aviso no servidor quando seus streamers entram ao vivo na Twitch
 
   stats:
     title:
-      en-us: 📊 Twitch Lives Statistics
-      pt-br: 📊 Estatísticas de Twitch Lives
+      en-us: 📊 Twitch Streams Statistics
+      pt-br: 📊 Estatísticas de Lives da Twitch
     delivered:
       one:
-        en-us: ✅ I sent 1 live notification in the last $days days!
+        en-us: ✅ I sent 1 stream notification in the last $days days!
         pt-br: ✅ Enviei 1 aviso de live nos últimos $days dias!
       other:
-        en-us: ✅ I sent $count live notifications in the last $days days!
+        en-us: ✅ I sent $count stream notifications in the last $days days!
         pt-br: ✅ Enviei $count avisos de live nos últimos $days dias!
 
 ui:

@@ -9,7 +9,7 @@ steps:
       pt-br: Eu dou cargos automaticamente para quem entra no servidor, e novos cargos conforme o tempo de cada um nele!
     panel:
       description:
-        en-us: I give these roles automatically to everyone who joins the server, and each time role once a member reaches its time in the server.
+        en-us: I give these roles automatically to everyone who joins the server, and each role by time once a member has been here long enough.
         pt-br: Dou estes cargos automaticamente para quem entra no servidor, e cada cargo por tempo quando o membro completa o tempo dele no servidor.
     media: intros/roles.gif
 
@@ -92,12 +92,12 @@ steps:
           - label: ${ref.yes}
             value: true
             description:
-              en-us: Each member keeps every time role they reach.
+              en-us: Each member keeps every role by time they reach.
               pt-br: Cada membro fica com todos os cargos por tempo que alcançar.
           - label: ${ref.no}
             value: false
             description:
-              en-us: Each member keeps only the highest, and I take the ones before.
+              en-us: Each member keeps only the highest, and I take away the earlier ones.
               pt-br: Cada membro fica só com o maior, e eu tiro os de antes.
     # open: state keys of the card -> a value or a text
     defaults:
@@ -126,7 +126,7 @@ steps:
       - type: card
         key: rung
         title:
-          en-us: Time role
+          en-us: Role by time
           pt-br: Cargo por tempo
         emoji: ⏳
         required:
