@@ -90,8 +90,7 @@ interface:
       Every option declares a `description`: one block per option, its label in bold
       over its sentence, Escolher beside it. The chosen option's button reads Escolhido
       and turns blue; the others keep Escolher in their `style`, grey by default
-      (Bloqueio de Links' "Qual o alcance da regra?" is the one such step today, step 52
-      round 13).
+      (Bloqueio de Links' "Qual o alcance da regra?" is the one such step today).
   - name: styled
     props: [options]
     description: An option's `style` paints its button while it is not the chosen one.

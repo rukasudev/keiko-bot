@@ -141,8 +141,7 @@ interface:
       keeps its bullets under `**Label:**`; a single-line typed value and a single
       message read quoted under the bare bold label, and two or more messages their code
       block under the bare bold label too, with no colon, as the welcome's Título and
-      Rodapé beside them (round 13, valued in summary.py). A value never starts with an
-      emoji.
+      Rodapé beside them (valued in summary.py). A value never starts with an emoji.
     by:
     - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_value_of_the_review_sits_beside_its_label_but_a_typed_line
   - rule: >-

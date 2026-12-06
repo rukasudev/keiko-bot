@@ -153,9 +153,9 @@ interface:
     by:
     - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_line_under_an_emoji_heading_wears_an_emoji
   - rule: >-
-      Cargos por Reação's Conteúdo do menu (step 52 round 9) holds the menu's text and
-      its Imagem lateral do menu; on the review and the panel the image reads inside
-      that block too, under the text, as the card draws it (round 10, t02).
+      Cargos por Reação's Conteúdo do menu holds the menu's text and its Imagem lateral
+      do menu; on the review and the panel the image reads inside that block too, under
+      the text, as the card draws it.
     by:
     - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_the_menu_content_opens_its_own_screen_with_the_side_image
   - rule: >-

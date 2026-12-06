@@ -34,8 +34,8 @@ docs:
     buttons.
   open_questions:
   - >-
-    Not decided: the intro GIFs' source as HTML/CSS scenes (roadmap step 55). Today they
-    are drawn by PIL scripts kept outside the repo, in the prints tooling
+    Not decided: the intro GIFs' source as HTML/CSS scenes. Today they are drawn by PIL
+    scripts kept outside the repo, in the prints tooling
     (docs/keiko-v1-prints/intro-gifs/ on the owner's machine), which regenerate the
     committed GIFs byte for byte.
   - >-

@@ -5,10 +5,9 @@ docs:
     look different on purpose: a mention reads on one line, an admin's message in a
     quote, a list under its counter. This catalog keeps the idea behind each style in
     use today, so a new command picks the style that fits the data it configures instead
-    of forcing one, and mixes the ideas that suit it (Lucas, step 52 round 13). It
-    describes the code as it is; where a command drifts from its style, the drift is
-    listed among the known drifts, not fixed here. The keys are in each component and in
-    docs/yaml-reference.html.
+    of forcing one, and mixes the ideas that suit it. It describes the code as it is;
+    where a command drifts from its style, the drift is listed among the known drifts,
+    not fixed here. The keys are in each component and in docs/yaml-reference.html.
   fields:
   - name: A channel, a role, a member
     component: field
@@ -106,7 +105,7 @@ docs:
   - name: Several messages
     component: messages
     on_step: the mode select and **Editar mensagens**; one code block of `• ` lines
-    on_review: the code block under the bare bold label, no colon (round 13)
+    on_review: the code block under the bare bold label, no colon
     why: >-
       a code block shows each message whole, one per line, its `{variables}` and
       mentions as typed
@@ -168,8 +167,8 @@ docs:
     A value that fits the line sits beside its label after a colon (`**Canal:**
     #lives`). A value that goes below reads under the bare bold label when it is a quote
     or a code block (a typed text, one or several messages, the emoji of each role), and
-    under `**Label:**` when it is a list of bullets. The round 12 audit proposed the
-    bare label over lists too; not decided.
+    under `**Label:**` when it is a list of bullets. The audit proposed the bare label
+    over lists too; not decided.
   reviews:
   - name: A. One block, an emoji on each label
     commands:

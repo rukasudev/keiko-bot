@@ -67,7 +67,7 @@ interface:
     - tests/behavioral/regressions/test_card.py::test_a_refused_modal_step_is_told_apart_and_reopens_prefilled
   - rule: >-
       An item the list already holds is refused once, on the plain line, which points at
-      the item and does not apologize (Lucas's D274).
+      the item and does not apologize.
     by:
     - tests/behavioral/regressions/test_panel.py::test_each_duplicate_birthday_is_told_once_and_the_next_member_is_not
     - tests/behavioral/regressions/test_panel.py::test_each_duplicate_streamer_is_told_once_and_the_next_streamer_is_not

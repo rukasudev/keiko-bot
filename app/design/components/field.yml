@@ -245,8 +245,8 @@ interface:
       timezones by their flag, 🇧🇷 Brasil (UTC-3)) or where the step is designed around
       it (Bloqueio de Links' modes, 🔗 Bloquear alguns and ⛔ Bloquear todos). Anywhere
       else the option is its word alone: Cargos por Reação's Tipo do menu, Modo and
-      Imagem lateral do menu read "Menu de seleção", "Vários cargos", "Foto do servidor"
-      (round 13). The field's label keeps its emoji either way.
+      Imagem lateral do menu read "Menu de seleção", "Vários cargos", "Foto do
+      servidor". The field's label keeps its emoji either way.
     by:
     - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_each_kind_of_menu_explains_itself_and_the_select_comes_first
   - rule: >-

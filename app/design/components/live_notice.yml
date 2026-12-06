@@ -23,7 +23,7 @@ docs:
   open_questions:
   - >-
     Not decided: YouTube Vídeos' notice keeps the video link in its message for now; the
-    owner is not sure it is needed (round 4, A7).
+    owner is not sure it is needed.
 
 # Keiko: what the bot reads to draw; changing it changes the screen.
 keiko:

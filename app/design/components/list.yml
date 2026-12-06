@@ -143,10 +143,10 @@ interface:
       An item is named by its first step's title and its number ("Notificação #1"),
       never by the list's plural.
   - rule: >-
-      A setting that qualifies the list shows only once the list holds an item (round 7:
-      the stacking choice declares `when: {key: role_ladder, count: {min: 1}}`, a
-      section's rule reading a list its card draws), on the card, the group's screen,
-      the review and the panel; with none, the block reads only "Em branco".
+      A setting that qualifies the list shows only once the list holds an item (the
+      stacking choice declares `when: {key: role_ladder, count: {min: 1}}`, a section's
+      rule reading a list its card draws), on the card, the group's screen, the review
+      and the panel; with none, the block reads only "Em branco".
     by:
     - tests/behavioral/scenarios/test_roles_flow.py::test_the_stacking_choice_reads_only_once_a_time_role_is_on_the_list
   - rule: >-

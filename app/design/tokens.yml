@@ -175,7 +175,7 @@ interface:
       title `### `, the size an embed's title has ("⚠️ Cargos que não consigo dar"); an
       embed keeps its own title. A screen the admin works on or answers (every setup
       screen, the panel and its screens, a question, the disable question) keeps its `##
-      ` title. Step 52 round 7, Lucas: "erros de warning devem ser padronizados".
+      ` title.
     by:
     - tests/behavioral/contracts/test_a_setup_ends_with_the_activation_and_its_panel.py::test_a_setup_ends_on_the_activation_card_and_nothing_follows
   - rule: >-
@@ -221,7 +221,7 @@ interface:
       Emoji on a select's options only where it is the information or the design. A flag
       says which country (the birthdays' timezones), and Bloqueio de Links' modes are a
       step drawn around their two emojis; every other select reads its options as words
-      (Cargos por Reação's three selects, round 13).
+      (Cargos por Reação's three selects).
   - rule: >-
       No emoji twice on a screen: a title, a heading, a label, a button and the option a
       select shows count; values and the preview of a message the server will post do

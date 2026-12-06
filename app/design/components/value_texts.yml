@@ -98,15 +98,13 @@ interface:
     props: [modal.validation]
     description: >-
       A refused text saves nothing: one warning card under the card names the value and
-      why, and the button opens again on everything typed (round 11, Lucas's idea 3 with
-      idea 1's modal).
+      why, and the button opens again on everything typed.
   - name: on_review_and_panel
     description: >-
       The review and the panel read the block as the card does: the bare bold label, no
       colon, as a quoted text reads ("**Emoji de cada cargo**"), then one value per line
       in a quote, the next setting's line starting outside it, since a Discord quote
-      ends at the first line without its `> ` (round 12, Lucas's mock b, "Na vertical,
-      em citação").
+      ends at the first line without its `> `.
 
   # Tests: the rules it must keep, and the tests that guarantee them.
   tests:

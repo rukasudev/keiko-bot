@@ -168,13 +168,12 @@ interface:
       a blank line, "✨ Alterei **<setting>** com sucesso! Para ver todas as alterações,
       clique em **Histórico**!" (texts.panel_saved), naming the settings that changed as
       the panel names them, without their emoji; any later drawing drops it. An edit
-      sends no message of its own (step 52 round 7).
+      sends no message of its own.
   - name: over_setup
     description: >-
       The panel /setup's Gerenciar opens is drawn over the category page, the admin
-      keeping one message, with a grey Voltar last in its row back to that page (step 52
-      round 8); the panel a feature's own command opens keeps its own message and has no
-      Voltar.
+      keeping one message, with a grey Voltar last in its row back to that page; the
+      panel a feature's own command opens keeps its own message and has no Voltar.
 
   # Tests: the rules it must keep, and the tests that guarantee them.
   tests:

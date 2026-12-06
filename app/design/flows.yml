@@ -71,9 +71,9 @@ flows:
         golden transcripts under tests/behavioral/golden/ are what a screen really
         draws.
     - rule: >-
-        The rules come from the owner's decisions of step 52, rounds 1 to 5, then his
-        later rulings; the latest one wins. A ruling the code does not draw yet is
-        listed in the `questions` of the component it touches.
+        The rules come from the owner's decisions, then his later rulings; the latest
+        one wins. A ruling the code does not draw yet is listed in the `questions` of
+        the component it touches.
     - rule: >-
         Check the emoji rules: one per title (a step subtitle's after its text), none
         before a value, none twice on a screen, none on the labels of a repeated block

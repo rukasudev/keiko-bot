@@ -202,8 +202,7 @@ interface:
       moment later. So each link is kept in Redis by the picture's content, for as long
       as it stays good to draw (DBConfigs.CACHE_PICTURE_KEY, cache.kept_links,
       cache.keep_links), and a restart draws the same links with no upload; a picture
-      painted or drawn again has another digest and goes up again (step 52 round 8, item
-      6).
+      painted or drawn again has another digest and goes up again.
     by:
     - tests/behavioral/regressions/test_cache_and_data.py::test_a_setup_picture_keeps_its_link_across_a_restart
   - rule: >-

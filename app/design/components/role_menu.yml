@@ -92,10 +92,10 @@ interface:
       the same message again.
   - name: reactions
     description: >-
-      Reações: no control; the card lists each role after its emoji, one line per role
-      (round 12, Lucas's mock 3), the one the admin chose in ✨ Emoji de cada cargo or
-      the number of the role's place (1️⃣ to 🔟), never one emoji on two roles, says how
-      to react, and Keiko reacts with every emoji.
+      Reações: no control; the card lists each role after its emoji, one line per role,
+      the one the admin chose in ✨ Emoji de cada cargo or the number of the role's place
+      (1️⃣ to 🔟), never one emoji on two roles, says how to react, and Keiko reacts with
+      every emoji.
   - name: only_one
     description: >-
       A menu of only one says so under its text; its select takes one role, and a
@@ -114,15 +114,14 @@ interface:
   # Tests: the rules it must keep, and the tests that guarantee them.
   tests:
   - rule: >-
-      Two kinds (Tipo do menu, step 52 round 9; round 10 dropped Botões com painel,
-      Lucas: "os tipos de menu vao ser só o select e o reacao"), each its own class in
-      the command's service.py (kind_of), so a kind can go with its option alone.
+      Two kinds (Tipo do menu; dropped Botões com painel), each its own class in the
+      command's service.py (kind_of), so a kind can go with its option alone.
     by:
     - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_each_kind_of_menu_explains_itself_and_the_select_comes_first
   - rule: >-
-      A button is the same for everyone, so it never shows one member's choice (round
-      8): the menu of a select posts one grey Escolher meus cargos, and the member's own
-      select shows what they hold.
+      A button is the same for everyone, so it never shows one member's choice: the menu
+      of a select posts one grey Escolher meus cargos, and the member's own select shows
+      what they hold.
     by:
     - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_the_setup_posts_the_menu_as_a_card_with_its_one_grey_button
     - tests/test_reaction_roles.py::test_a_menu_of_a_select_opens_the_members_own_select_on_their_roles
@@ -172,22 +171,22 @@ interface:
       the replaced emoji leaves the menu, every member's reaction on it too where Keiko
       has Gerenciar mensagens (Keiko's own either way), and a member keeps the role they
       hold: Keiko never takes a role the member did not ask to drop, and they drop it
-      with the new emoji (round 11). A reaction has no private answer, so the card
-      offers no message to the member.
+      with the new emoji. A reaction has no private answer, so the card offers no
+      message to the member.
     by:
     - tests/test_reaction_roles.py::test_a_new_emoji_on_a_posted_menu_swaps_keikos_reaction
   - rule: >-
-      The default text follows the kind (round 10): Menu de seleção's "Clique em
-      **Escolher meus cargos** para pegar ou largar um cargo!", Reações' "Reaja com o
-      emoji do cargo que você quer!" (the card's `default_overrides`); a text the admin
-      wrote stays whatever the kind.
+      The default text follows the kind: Menu de seleção's "Clique em **Escolher meus
+      cargos** para pegar ou largar um cargo!", Reações' "Reaja com o emoji do cargo que
+      você quer!" (the card's `default_overrides`); a text the admin wrote stays
+      whatever the kind.
     by:
     - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_the_menus_default_text_follows_its_kind_and_a_written_one_stays
   - rule: >-
       Menus saved before the kind (none in production: v0.9 has no reaction roles) read
       as menus of a select with no side image, and a role with no emoji wears its
-      number; no migration writes those defaults (round 11 dropped the unreleased
-      data/0016, the redraw once Keiko is ready and the old role buttons' route).
+      number; no migration writes those defaults (dropped the unreleased data/0016, the
+      redraw once Keiko is ready and the old role buttons' route).
     by:
     - tests/test_reaction_roles.py::test_a_menu_saved_without_a_kind_a_side_image_or_emojis_reads_as_a_select
 

@@ -72,8 +72,7 @@ interface:
     type: buttons
     description: >-
       The blue Anterior and Próxima, the one leading nowhere turned off, only with more
-      than one page (step 52 round 9, in place of the four arrows; blue as wherever a
-      screen pages, Lucas's D273).
+      than one page (in place of the four arrows; blue as wherever a screen pages).
 
   # Variants: the forms it takes, and what makes each appear.
   variants:

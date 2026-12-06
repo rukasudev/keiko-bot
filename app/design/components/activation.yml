@@ -100,17 +100,16 @@ interface:
       opened from, which says once, under its description and a blank line, "✨ Ebaa, a
       funcionalidade **<feature>** foi ativada com sucesso!", and sends the activation
       card to the chat on an ephemeral message of its own, where each job's clause is
-      told, with no control: the page it handed back already opens the panel (step 52
-      round 8, the same `ending` that hands the message back decides it). Any later
-      drawing of the page drops the line (`setup.facts.change`, the overrides of
-      `setup.ui.cards.category`).
+      told, with no control: the page it handed back already opens the panel (the same
+      `ending` that hands the message back decides it). Any later drawing of the page
+      drops the line (`setup.facts.change`, the overrides of `setup.ui.cards.category`).
   - name: disabled
     description: >-
       The same card closes the Disable flow: "### 🚫 Funcionalidade desativada com
       sucesso!" over the question, with no button. Desativar e apagar on a panel
       /setup's Gerenciar drew turns the message back into the category page, which says
       once "A funcionalidade **<feature>** foi desativada com sucesso!", and sends the
-      deactivation card the same way (step 52 round 7).
+      deactivation card the same way.
 
   # Tests: the rules it must keep, and the tests that guarantee them.
   tests:
