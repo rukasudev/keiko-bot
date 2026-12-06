@@ -36,7 +36,7 @@ WRITERS: dict[str, Callable[[str], str]] = {
     "body": markdown.body,
     "list_item": markdown.list_item,
 }
-ROLES = sorted(design.TextRoles.model_fields)
+ROLES = sorted(design.TextStyles.model_fields)
 Swap = Callable[..., None]
 
 
@@ -49,7 +49,7 @@ def catalog_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Sw
         tokens = design.TOKENS.read_text(encoding="utf-8")
         for role, kind in kinds.items():
             tokens, count = re.subn(
-                rf"^  {role}: \w+$", f"  {role}: {kind}", tokens, flags=re.M
+                rf"^(\s+){role}: \w+$", rf"\g<1>{role}: {kind}", tokens, flags=re.M
             )
             assert count == 1, role
         written = tmp_path / "tokens.yml"
@@ -62,7 +62,7 @@ def catalog_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Sw
 
 
 def _kind(role: str) -> str:
-    return dict(design.tokens().text)[role]
+    return dict(design.tokens().keiko.text_styles)[role]
 
 
 def test_every_role_of_the_catalog_has_its_writer():

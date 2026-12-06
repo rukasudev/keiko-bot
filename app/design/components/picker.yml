@@ -1,60 +1,92 @@
-name: Picker
-summary: 'A card of one select, opened over the card or the panel: a field''s part edit draws its select alone under its heading, and the panel''s Editar or Remover asks which setting or item first. Voltar goes back.'
-use_for: Editar on one setting of the panel (a channel, the roles, the popular websites); the panel's 📝 Editar and Remover over several targets.
-engine: A part edit from the panel, and the panel's Editar or Remover over several targets (Status AWAITING).
-drawn_by:
-- app/forms/form/actions/configuration_card.py:_picker_screen
-- app/forms/form/actions/configuration_card.py:_values_picker
-- app/forms/form/actions/configuration_card.py:_channel_picker
-- app/forms/form/actions/configuration_card.py:_selects_picker
-- app/forms/form/form.py:picker_base
-- app/forms/form/form.py:picker_screen
-- app/forms/discord/views.py:_picker_screen
-picture: default
-copy_keys:
-- texts.placeholders.edit
-- texts.placeholders.remove
-- buttons.back
-anatomy:
-- id: subtitle
-  kind: text
-  role: subtitle
-  says: The field's screen heading, its `screen.title` or its label, the emoji after the text.
-- id: line
-  kind: text
-  role: body
-  says: The field's `screen.description`.
-- id: select
-  kind: control
-  copy_keys:
-  - texts.placeholders.edit
-  - texts.placeholders.remove
-  says: 'The field''s select, or which setting or item: "Selecione as configurações que deseja editar", "Selecione os itens que deseja remover".'
-- id: footer
-  kind: text
-  role: secondary
-  says: A divider and the report line.
-- id: buttons
-  kind: buttons
-  says: Voltar, outside the card.
-# open: a row of the picker -> its buttons, in order
-rows:
-  below:
-  - name: back
-# open: variant names -> how a screen comes to draw it
-variants:
-  part_edit:
-    says: A field's select alone under its heading, in the frame titled for what it edits.
-  which_one:
-    says: 'The panel''s Editar or Remover over several targets: the feature''s title and intro beside Keiko''s picture, one select of the settings or the items.'
-rules:
-- says: A picker opened from a card or the panel is a card too.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_screen_the_panel_opens_is_a_card
-  - tests/forms/form/test_panel_cards.py::test_the_panels_pickers_and_questions_are_cards
-- says: The Voltar of a picker is grey.
-  pinned_by:
-  - tests/behavioral/regressions/test_ui.py::test_the_back_of_a_card_picker_is_grey
-dont:
-- Never explain the options again in the screen's description.
-in_code: Which select a part edit draws comes from the field's type (SECTION_KINDS press), and which targets the panel asks about from edit_options and remove_options. The page sets the buttons' look and the text roles.
+name: picker
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Picker
+  category: navigation
+  description: >-
+    A card of one select, opened over the card or the panel: a field's part edit draws
+    its select alone under its heading, and the panel's Editar or Remover asks which
+    setting or item first. Voltar goes back.
+  when_to_use: >-
+    Editar on one setting of the panel (a channel, the roles, the popular websites); the
+    panel's 📝 Editar and Remover over several targets.
+  dont:
+  - Never explain the options again in the screen's description.
+  notes: >-
+    Which select a part edit draws comes from the field's type (SECTION_KINDS press),
+    and which targets the panel asks about from edit_options and remove_options. The
+    page sets the buttons' look and the text roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: default
+  actions:
+  - group: below
+    items:
+    - name: back
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: subtitle
+    type: text
+    style: subtitle
+    description: >-
+      The field's screen heading, its `screen.title` or its label, the emoji after the
+      text.
+  - name: line
+    type: text
+    style: body
+    description: The field's `screen.description`.
+  - name: select
+    type: control
+    content: [texts.placeholders.edit, texts.placeholders.remove]
+    description: >-
+      The field's select, or which setting or item: "Selecione as configurações que
+      deseja editar", "Selecione os itens que deseja remover".
+  - name: footer
+    type: text
+    style: secondary
+    description: A divider and the report line.
+  - name: buttons
+    type: buttons
+    description: Voltar, outside the card.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: part_edit
+    description: >-
+      A field's select alone under its heading, in the frame titled for what it edits.
+  - name: which_one
+    description: >-
+      The panel's Editar or Remover over several targets: the feature's title and intro
+      beside Keiko's picture, one select of the settings or the items.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: A picker opened from a card or the panel is a card too.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_screen_the_panel_opens_is_a_card
+    - tests/forms/form/test_panel_cards.py::test_the_panels_pickers_and_questions_are_cards
+  - rule: The Voltar of a picker is grey.
+    by:
+    - tests/behavioral/regressions/test_ui.py::test_the_back_of_a_card_picker_is_grey
+
+  # Source: the code that draws it.
+  source:
+    entry: >-
+      A part edit from the panel, and the panel's Editar or Remover over several targets
+      (Status AWAITING).
+    files:
+    - app/forms/form/actions/configuration_card.py:_picker_screen
+    - app/forms/form/actions/configuration_card.py:_values_picker
+    - app/forms/form/actions/configuration_card.py:_channel_picker
+    - app/forms/form/actions/configuration_card.py:_selects_picker
+    - app/forms/form/form.py:picker_base
+    - app/forms/form/form.py:picker_screen
+    - app/forms/discord/views.py:_picker_screen
+    content: [texts.placeholders.edit, texts.placeholders.remove, buttons.back]

@@ -444,10 +444,11 @@ YAML_TYPES: tuple[YamlType, ...] = (
         files="app/design/tokens.yml",
         schema="app.core.design:Tokens",
         purpose=(
-            "The foundations of Keiko's design system: the colours, Keiko's pictures, "
-            "the signs before an error's and a warning's title, the markdown of each "
-            "text role, how each shared button looks, the budgets of a setup's texts "
-            "and the rules every screen keeps."
+            "The foundations of Keiko's design system, in two blocks: what the bot "
+            "reads to draw (the colours, Keiko's pictures, the markdown of each text "
+            "style, the signs before an error's and a warning's title, how each "
+            "shared button looks) and what the tests hold every screen to (the limits "
+            "of a setup's texts and the rules every screen keeps)."
         ),
         readers=(
             "app/core/design.py: catalog() reads it at boot, tokens(), colour() and "
@@ -461,10 +462,11 @@ YAML_TYPES: tuple[YamlType, ...] = (
         files="app/design/components/*.yml",
         schema="app.core.design:Component",
         purpose=(
-            "One component of Keiko's design system, its id the file's name: where a "
-            "form picks it, the code that draws it, its accent and picture, its parts, "
-            "its rows of buttons, its variants and its rules, each with the tests "
-            "that pin it."
+            "One component of Keiko's design system, its name the file's, in three "
+            "blocks: its docs (what it is, when to use it, what to do and avoid), what "
+            "the bot reads to draw it (its colour, its picture, its rows of buttons) "
+            "and its interface (where a form picks it, its parts, its variants, its "
+            "rules with the tests that guarantee them, the code that draws it)."
         ),
         readers=(
             "app/core/design.py: catalog() reads every file at boot and checks the "
@@ -478,8 +480,8 @@ YAML_TYPES: tuple[YamlType, ...] = (
         schema="app.core.design:Flows",
         purpose=(
             "The flows of Keiko's design system: each journey an admin walks, its "
-            "screens in order, each drawn by one component, and the rules the "
-            "journey keeps, each with the tests that pin it."
+            "docs, then its screens in order, each drawn by one component, and the "
+            "rules the journey keeps, each with the tests that guarantee it."
         ),
         readers=(
             "app/core/design.py: catalog() reads it at boot and checks that every "

@@ -1,91 +1,144 @@
-name: Single choice
-summary: 'A step that asks one question with its options as buttons: its title and line on top, one button per option, the chosen one blue, then Avançar and Voltar; when every option declares a `description`, one block per option, its label in bold over its sentence, Escolher beside it, the chosen one''s reading Escolhido, blue. A press only marks the option; Avançar moves on.'
-use_for: Bloqueio de Links' "Qual o alcance da regra? 🎯", how far a custom link's rule goes.
-picked_by:
-- at: step
-  type: single_choice
-drawn_by:
-- app/forms/form/actions/options.py:render
-- app/forms/form/actions/action.py:heading_of
-- app/forms/form/actions/action.py:card_buttons
-- app/forms/form/actions/action.py:block_labels
-- app/forms/discord/views.py:_picker_screen
-- app/forms/discord/views.py:_choice
-copy_keys:
-- buttons.chosen
-- buttons.choose
-- buttons.done
-- buttons.back
-anatomy:
-- id: subtitle
-  kind: text
-  role: subtitle
-  says: The step's title with its emoji after it.
-- id: line
-  kind: text
-  role: body
-  says: The step's description, the question, its tokens filled from the earlier answers.
-- id: options
-  kind: control
-  says: One button per option, as many to a row as ViewConstants.CHOICE_BUTTONS_PER_ROW, the chosen one blue, the others their option's `style` or grey.
-- id: blocks
-  kind: text
-  role: label
-  copy_keys:
-  - buttons.choose
-  - buttons.chosen
-  says: 'With every option described, one block per option in place of the buttons: its label in bold (an emoji it leads with outside the bold), its description under it, Escolher beside it, Escolhido beside the chosen one.'
-- id: buttons
-  kind: buttons
-  says: The setup frame's `step` row.
-# open: a row of the single choice -> its buttons, in order
-rows:
-  option:
-  - name: choose
-    says: 'An option not chosen: labelled by the option on a grid, Escolher beside its block, painted by its `style`, grey when it declares none.'
-  chosen:
+name: single_choice
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Single choice
+  category: input
+  description: >-
+    A step that asks one question with its options as buttons: its title and line on
+    top, one button per option, the chosen one blue, then Avançar and Voltar; when every
+    option declares a `description`, one block per option, its label in bold over its
+    sentence, Escolher beside it, the chosen one's reading Escolhido, blue. A press only
+    marks the option; Avançar moves on.
+  when_to_use: >-
+    Bloqueio de Links' "Qual o alcance da regra? 🎯", how far a custom link's rule goes.
+  do:
+  - Echo the admin's own data in the question with `${answer.<key>|<fallback>}`.
+  dont:
+  - Never explain two or more options inside one paragraph.
+  - Never put a `- ` bullet in front of an emoji.
+  notes: >-
+    Which option is chosen and its button's style come from options.py (render), whether
+    the options are blocks from every option declaring a description (block_labels in
+    actions/action.py, Choice.button_label and chosen_label); the buttons under the card
+    are the setup frame's `step` row, drawn by card_buttons. Its option buttons on a
+    grid are labelled by the form, so the page sets their colours, the text roles and
+    the look of Escolher and Escolhido.
+  open_questions: []
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions:
+  - group: option
+    items:
+    - name: choose
+      description: >-
+        An option not chosen: labelled by the option on a grid, Escolher beside its
+        block, painted by its `style`, grey when it declares none.
+  - group: chosen
+    items:
+    - name: chosen
+      description: >-
+        The option chosen, blue until Avançar answers the step: labelled by the option
+        on a grid, Escolhido beside its block.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: step
+    type: single_choice
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: subtitle
+    type: text
+    style: subtitle
+    description: The step's title with its emoji after it.
+  - name: line
+    type: text
+    style: body
+    description: >-
+      The step's description, the question, its tokens filled from the earlier answers.
+  - name: options
+    type: control
+    description: >-
+      One button per option, as many to a row as ViewConstants.CHOICE_BUTTONS_PER_ROW,
+      the chosen one blue, the others their option's `style` or grey.
+  - name: blocks
+    type: text
+    style: label
+    content: [buttons.choose, buttons.chosen]
+    description: >-
+      With every option described, one block per option in place of the buttons: its
+      label in bold (an emoji it leads with outside the bold), its description under it,
+      Escolher beside it, Escolhido beside the chosen one.
+  - name: buttons
+    type: buttons
+    description: The setup frame's `step` row.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
   - name: chosen
-    says: 'The option chosen, blue until Avançar answers the step: labelled by the option on a grid, Escolhido beside its block.'
-# open: variant names -> how a screen comes to draw it
-variants:
-  chosen:
-    says: The option picked is blue until Avançar answers the step.
-  blocks:
-    says: 'Every option declares a `description`: one block per option, its label in bold over its sentence, Escolher beside it. The chosen option''s button reads Escolhido and turns blue; the others keep Escolher in their `style`, grey by default (Bloqueio de Links'' "Qual o alcance da regra?" is the one such step today, step 52 round 13).'
-    keys:
-    - options
-  styled:
-    says: An option's `style` paints its button while it is not the chosen one.
-    keys:
-    - options
-  optional:
-    says: 'With `required: false`, Avançar moves on with no option picked.'
-    keys:
-    - required
-rules:
-- says: A single choice is a card of its options, then Avançar and Voltar.
-  pinned_by:
-  - tests/forms/actions/test_steps.py::test_a_single_choice_is_a_card_of_its_options_then_next_and_back
-- says: 'Picking an option never moves to the next screen on its own: the press marks it blue and the choice waits for Avançar.'
-  pinned_by:
-  - tests/forms/actions/test_steps.py::test_a_press_on_an_option_marks_it_blue_and_moves_nowhere
-- says: Avançar refuses a required single choice with nothing picked.
-  pinned_by:
-  - tests/forms/actions/test_steps.py::test_next_refuses_a_single_choice_with_nothing_picked
-- says: Outside a setup, options whose consequences are not self-evident follow the choice layout (question, one line per option led by its emoji, closing invitation); on a setup step the question is the step's line and each option's sentence is its own `description`.
-  pinned_by:
-  - tests/behavioral/scenarios/test_block_links_flow.py::test_mode_picker_explains_each_mode_in_its_own_line
-- says: Options with descriptions are blocks with their own button.
-  pinned_by:
-  - tests/forms/discord/test_discord_adapter.py::test_options_with_descriptions_are_blocks_with_their_own_button
-- says: The chosen option's button reads Escolhido / Chosen and turns blue; the others keep Escolher in their `style`, grey by default (buttons.choose, buttons.chosen, block_labels in actions/action.py).
-  pinned_by:
-  - tests/behavioral/scenarios/test_block_links_flow.py::test_the_reach_question_marks_the_chosen_option
-- says: Block options' descriptions are each option's one sentence; the step's description adds no option lines and no closing invitation.
-do:
-- Echo the admin's own data in the question with `${answer.<key>|<fallback>}`.
-dont:
-- Never explain two or more options inside one paragraph.
-- Never put a `- ` bullet in front of an emoji.
-in_code: Which option is chosen and its button's style come from options.py (render), whether the options are blocks from every option declaring a description (block_labels in actions/action.py, Choice.button_label and chosen_label); the buttons under the card are the setup frame's `step` row, drawn by card_buttons. Its option buttons on a grid are labelled by the form, so the page sets their colours, the text roles and the look of Escolher and Escolhido.
-questions: []
+    description: The option picked is blue until Avançar answers the step.
+  - name: blocks
+    props: [options]
+    description: >-
+      Every option declares a `description`: one block per option, its label in bold
+      over its sentence, Escolher beside it. The chosen option's button reads Escolhido
+      and turns blue; the others keep Escolher in their `style`, grey by default
+      (Bloqueio de Links' "Qual o alcance da regra?" is the one such step today, step 52
+      round 13).
+  - name: styled
+    props: [options]
+    description: An option's `style` paints its button while it is not the chosen one.
+  - name: optional
+    props: [required]
+    description: 'With `required: false`, Avançar moves on with no option picked.'
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: A single choice is a card of its options, then Avançar and Voltar.
+    by:
+    - tests/forms/actions/test_steps.py::test_a_single_choice_is_a_card_of_its_options_then_next_and_back
+  - rule: >-
+      Picking an option never moves to the next screen on its own: the press marks it
+      blue and the choice waits for Avançar.
+    by:
+    - tests/forms/actions/test_steps.py::test_a_press_on_an_option_marks_it_blue_and_moves_nowhere
+  - rule: Avançar refuses a required single choice with nothing picked.
+    by:
+    - tests/forms/actions/test_steps.py::test_next_refuses_a_single_choice_with_nothing_picked
+  - rule: >-
+      Outside a setup, options whose consequences are not self-evident follow the choice
+      layout (question, one line per option led by its emoji, closing invitation); on a
+      setup step the question is the step's line and each option's sentence is its own
+      `description`.
+    by:
+    - tests/behavioral/scenarios/test_block_links_flow.py::test_mode_picker_explains_each_mode_in_its_own_line
+  - rule: Options with descriptions are blocks with their own button.
+    by:
+    - tests/forms/discord/test_discord_adapter.py::test_options_with_descriptions_are_blocks_with_their_own_button
+  - rule: >-
+      The chosen option's button reads Escolhido / Chosen and turns blue; the others
+      keep Escolher in their `style`, grey by default (buttons.choose, buttons.chosen,
+      block_labels in actions/action.py).
+    by:
+    - tests/behavioral/scenarios/test_block_links_flow.py::test_the_reach_question_marks_the_chosen_option
+  - rule: >-
+      Block options' descriptions are each option's one sentence; the step's description
+      adds no option lines and no closing invitation.
+
+  # Source: the code that draws it.
+  source:
+    files:
+    - app/forms/form/actions/options.py:render
+    - app/forms/form/actions/action.py:heading_of
+    - app/forms/form/actions/action.py:card_buttons
+    - app/forms/form/actions/action.py:block_labels
+    - app/forms/discord/views.py:_picker_screen
+    - app/forms/discord/views.py:_choice
+    content: [buttons.chosen, buttons.choose, buttons.done, buttons.back]

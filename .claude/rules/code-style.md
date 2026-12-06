@@ -35,8 +35,8 @@ token of the design catalog instead: a colour, a picture of Keiko, a button's lo
 a text role and a copy budget live in `app/design/tokens.yml`, read through
 `app/core/design.py` (`colour("danger")`, `picture("nerd")`,
 `platform_colour("kick")`, `markdown_of("label")`; the copy budgets by the tests,
-`tokens().budgets`), never as a hex, a URL or an emoji literal in the code. A command's
-own button writes its `style` and `emoji` beside its label in `ui.buttons.<name>` of
+`tokens().interface.limits`), never as a hex, a URL or an emoji literal in the code.
+A command's own button writes its `style` and `emoji` beside its label in `ui.buttons.<name>` of
 its copy.yml, read through `button_look` and `copy_button` (`app/ui/buttons.py`), and
 `button_style` there is the one converter to discord.py's styles. A
 button's look is its component's row: the engine draws a row with

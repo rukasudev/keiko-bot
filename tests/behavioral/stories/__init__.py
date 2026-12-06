@@ -349,7 +349,8 @@ class Walk:
 
     def records(self, trace=None) -> List[Dict[str, Any]]:
         """Every state shot, as its story with its name and the variant it shows."""
-        says = catalog().components[self.story.component].variants[self.story.variant].says
+        named = catalog().components[self.story.component]
+        says = named.variant(self.story.variant).description
         drawn: Dict[int, List[Dict[str, Any]]] = {}
         records = []
         for number, shot in enumerate(self.shots, start=1):
@@ -450,7 +451,7 @@ def all_stories() -> List[Story]:
 def variants() -> List[str]:
     """Every variant of the catalog, as `<component>.<variant>`."""
     return [
-        f"{name}.{variant}"
+        f"{name}.{variant.name}"
         for name, component in sorted(catalog().components.items())
-        for variant in component.variants
+        for variant in component.interface.variants
     ]

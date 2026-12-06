@@ -1,121 +1,189 @@
-name: Review
-summary: 'The last step: "## ✅ Tudo certo?" heads the frame over the sentence that names the feature in bold, then the settings blocks in the order and grouping the cards drew them, each block''s Editar inside, then the footer counter, Pré-visualizar where declared, a green Confirmar and Voltar.'
-use_for: The last step of every form.
-picked_by:
-- at: step
-  type: review
-drawn_by:
-- app/forms/form/actions/resume.py:render
-- app/forms/form/actions/action.py:in_frame
-- app/forms/form/actions/action.py:setup_buttons
-- app/forms/form/responses/summary.py:panel_rows
-- app/forms/form/responses/summary.py:panel_groups
-- app/forms/form/responses/summary.py:valued
-- app/forms/form/profiles.py:pictured_groups
-- app/forms/discord/views.py:_panel
-picture: null
-copy_keys:
-- texts.setup_frame.review_title
-- vocabulary.fallbacks.review_description
-- texts.setup_frame.optional_mark
-- buttons.edit
-anatomy:
-- id: title
-  kind: text
-  role: title
-  copy_keys:
-  - texts.setup_frame.review_title
-  says: '"## ✅ Tudo certo?" in the frame''s place, Keiko''s picture beside it.'
-- id: description
-  kind: text
-  role: body
-  copy_keys:
-  - vocabulary.fallbacks.review_description
-  says: '"Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **<feature>** com as configurações abaixo? 🐶"'
-- id: step_strip
-  kind: picture
-  says: The last step, every circle before it checked.
-- id: divider
-  kind: divider
-- id: blocks
-  kind: body
-  copy_keys:
-  - texts.setup_frame.optional_mark
-  says: The settings blocks, each value of one line beside its label, a field the card marked keeping "(opcional)" on its line.
-- id: looked_up
-  kind: text
-  role: label
-  says: The lines the review reads from its lookup, a block of their own under a divider (StreamElements' "💡 Comandos carregados").
-- id: info
-  kind: text
-  role: body
-  says: A closing note above the footer, when the review declares one.
-- id: footer
-  kind: text
-  role: secondary
-  says: The counted footer, step M of M.
-- id: buttons
-  kind: buttons
-  says: The setup frame's `last` row.
-# open: a row of the review -> its buttons, in order
-rows: {}
-# open: variant names -> how a screen comes to draw it
-variants:
-  standard:
-    says: 'The default sentence names the feature it turns on in bold; the review writes no description of its own (the golden `review` of `default_roles`: "## ✅ Tudo certo?", "Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Cargos Automáticos** com as configurações abaixo? 🐶", "👥 **Cargos para membros:** @Membro", "🤖 **Cargos para bots** (opcional): Em branco", "⏳ **Cargos por tempo no servidor** (opcional): Em branco", each with its Editar, "-# • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug", then Confirmar and Voltar).'
-  described:
-    says: A description of its own only to say what the standard sentence does not (StreamElements explains its prefix with the chosen streamer).
-    keys:
-    - description
-  previewed:
-    says: Pré-visualizar first under the review, when it declares a preview and no item previews itself.
-    keys:
-    - preview
-  looked_up:
-    says: Lines of what a lookup found, each `emoji`, `label` and `answer`, as a block of their own ("💡 Comandos carregados").
-    keys:
-    - lines
-  closing_note:
-    says: A closing note above the footer, its `overrides` choosing the words.
-    keys:
-    - info
-    - overrides
-  required:
-    says: Confirmar refuses while what the review requires is empty, naming the fields.
-    keys:
-    - required
-rules:
-- says: The last step heads the frame with "## ✅ Tudo certo?" and the sentence that names the feature in bold; no subtitle.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_setup_screen_draws_the_frame
-  - tests/forms/form/test_frame.py::test_the_review_heads_the_frame_with_its_own_title_and_the_feature_it_turns_on
-- says: A value of one line sits beside its label, `<emoji> **Label:** value`. A list keeps its bullets under `**Label:**`; a single-line typed value and a single message read quoted under the bare bold label, and two or more messages their code block under the bare bold label too, with no colon, as the welcome's Título and Rodapé beside them (round 13, valued in summary.py). A value never starts with an emoji.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_value_of_the_review_sits_beside_its_label_but_a_typed_line
-- says: A block that appears once keeps an emoji on each label (the birthdays' Configurações, Bloqueio de Links' blocks); a block that repeats (each notice, each menu) has none on its labels, its heading being its one place for an emoji.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_line_under_an_emoji_heading_wears_an_emoji
-- says: 'A field the card marked "(opcional)" keeps the mark on its line ("🤖 **Cargos para bots** (opcional): Em branco").'
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_review_marks_optional_what_the_card_marks
-- says: The blocks keep the order and the grouping the cards drew them in, each block's Editar inside.
-  pinned_by:
-  - tests/forms/form/test_panel_cards.py::test_every_card_reads_on_the_panel_in_the_order_it_draws_its_settings
-- says: Pré-visualizar where declared, then the green Confirmar and Voltar; no Cancelar.
-  pinned_by:
-  - tests/forms/actions/test_steps.py::test_the_review_closes_with_preview_where_declared_confirm_and_back
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_setup_screen_offers_cancelar
-- says: Every review fits Discord's limits, a full list included.
-  pinned_by:
-  - tests/behavioral/contracts/test_components_v2_limits.py::test_every_setup_review_is_within_discord_limits
-  - tests/behavioral/contracts/test_components_v2_limits.py::test_a_review_with_a_full_list_is_within_discord_limits
-do:
-- Leave the review's title and description to the defaults.
-- 'Add `preview: true` where the command posts something.'
-- 'On the `review` step, write `description` only to say something the standard sentence does not (StreamElements explains its prefix), `preview: true`, `lines` (each `emoji`, `label`, `answer`: what a lookup found, as StreamElements'' "💡 Comandos carregados", drawn as a block of their own under a divider), `info` and its `overrides` (a closing note above the footer), and `required: {all, any}`. On a card, `edit: field` gives each line its own Editar.'
-dont:
-- Never add a "Resumo" section.
-- Never put an emoji before a value.
-in_code: 'The blocks, their order and their marks come from summary.py (panel_rows, panel_groups) and resume.py, the order from CardStep.drawn_keys; the pictures from profiles.py; whether Pré-visualizar shows from _previewed. The buttons under it are the setup frame''s `last` row. The Editar beside each block, or each line with `edit: field` on its card, is drawn as the panel''s `block` row (views.py draws the review as a panel), so the page sets its look on the panel and the text roles here. The picture beside the title is the setup frame''s, the form''s own `thumbnail`.'
-questions:
-- resume.py sets `picture("cake")` on the review's panel, which is never drawn because the frame's picture wins. Keep the dead value, or drop it?
+name: review
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Review
+  category: display
+  description: >-
+    The last step: "## ✅ Tudo certo?" heads the frame over the sentence that names the
+    feature in bold, then the settings blocks in the order and grouping the cards drew
+    them, each block's Editar inside, then the footer counter, Pré-visualizar where
+    declared, a green Confirmar and Voltar.
+  when_to_use: The last step of every form.
+  do:
+  - Leave the review's title and description to the defaults.
+  - 'Add `preview: true` where the command posts something.'
+  - >-
+    On the `review` step, write `description` only to say something the standard
+    sentence does not (StreamElements explains its prefix), `preview: true`, `lines`
+    (each `emoji`, `label`, `answer`: what a lookup found, as StreamElements' "💡
+    Comandos carregados", drawn as a block of their own under a divider), `info` and its
+    `overrides` (a closing note above the footer), and `required: {all, any}`. On a
+    card, `edit: field` gives each line its own Editar.
+  dont:
+  - Never add a "Resumo" section.
+  - Never put an emoji before a value.
+  notes: >-
+    The blocks, their order and their marks come from summary.py (panel_rows,
+    panel_groups) and resume.py, the order from CardStep.drawn_keys; the pictures from
+    profiles.py; whether Pré-visualizar shows from _previewed. The buttons under it are
+    the setup frame's `last` row. The Editar beside each block, or each line with `edit:
+    field` on its card, is drawn as the panel's `block` row (views.py draws the review
+    as a panel), so the page sets its look on the panel and the text roles here. The
+    picture beside the title is the setup frame's, the form's own `thumbnail`.
+  open_questions:
+  - >-
+    resume.py sets `picture("cake")` on the review's panel, which is never drawn because
+    the frame's picture wins. Keep the dead value, or drop it?
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: step
+    type: review
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    content: [texts.setup_frame.review_title]
+    description: '"## ✅ Tudo certo?" in the frame''s place, Keiko''s picture beside it.'
+  - name: description
+    type: text
+    style: body
+    content: [vocabulary.fallbacks.review_description]
+    description: >-
+      "Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a
+      funcionalidade **<feature>** com as configurações abaixo? 🐶"
+  - name: step_strip
+    type: image
+    description: The last step, every circle before it checked.
+  - name: divider
+    type: divider
+  - name: blocks
+    type: body
+    content: [texts.setup_frame.optional_mark]
+    description: >-
+      The settings blocks, each value of one line beside its label, a field the card
+      marked keeping "(opcional)" on its line.
+  - name: looked_up
+    type: text
+    style: label
+    description: >-
+      The lines the review reads from its lookup, a block of their own under a divider
+      (StreamElements' "💡 Comandos carregados").
+  - name: info
+    type: text
+    style: body
+    description: A closing note above the footer, when the review declares one.
+  - name: footer
+    type: text
+    style: secondary
+    description: The counted footer, step M of M.
+  - name: buttons
+    type: buttons
+    description: The setup frame's `last` row.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: standard
+    description: >-
+      The default sentence names the feature it turns on in bold; the review writes no
+      description of its own (the golden `review` of `default_roles`: "## ✅ Tudo
+      certo?", "Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a
+      funcionalidade **Cargos Automáticos** com as configurações abaixo? 🐶", "👥 **Cargos
+      para membros:** @Membro", "🤖 **Cargos para bots** (opcional): Em branco", "⏳
+      **Cargos por tempo no servidor** (opcional): Em branco", each with its Editar, "-#
+      • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug", then Confirmar
+      and Voltar).
+  - name: described
+    props: [description]
+    description: >-
+      A description of its own only to say what the standard sentence does not
+      (StreamElements explains its prefix with the chosen streamer).
+  - name: previewed
+    props: [preview]
+    description: >-
+      Pré-visualizar first under the review, when it declares a preview and no item
+      previews itself.
+  - name: looked_up
+    props: [lines]
+    description: >-
+      Lines of what a lookup found, each `emoji`, `label` and `answer`, as a block of
+      their own ("💡 Comandos carregados").
+  - name: closing_note
+    props: [info, overrides]
+    description: A closing note above the footer, its `overrides` choosing the words.
+  - name: required
+    props: [required]
+    description: >-
+      Confirmar refuses while what the review requires is empty, naming the fields.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      The last step heads the frame with "## ✅ Tudo certo?" and the sentence that names
+      the feature in bold; no subtitle.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_setup_screen_draws_the_frame
+    - tests/forms/form/test_frame.py::test_the_review_heads_the_frame_with_its_own_title_and_the_feature_it_turns_on
+  - rule: >-
+      A value of one line sits beside its label, `<emoji> **Label:** value`. A list
+      keeps its bullets under `**Label:**`; a single-line typed value and a single
+      message read quoted under the bare bold label, and two or more messages their code
+      block under the bare bold label too, with no colon, as the welcome's Título and
+      Rodapé beside them (round 13, valued in summary.py). A value never starts with an
+      emoji.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_value_of_the_review_sits_beside_its_label_but_a_typed_line
+  - rule: >-
+      A block that appears once keeps an emoji on each label (the birthdays'
+      Configurações, Bloqueio de Links' blocks); a block that repeats (each notice, each
+      menu) has none on its labels, its heading being its one place for an emoji.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_line_under_an_emoji_heading_wears_an_emoji
+  - rule: >-
+      A field the card marked "(opcional)" keeps the mark on its line ("🤖 **Cargos para
+      bots** (opcional): Em branco").
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_review_marks_optional_what_the_card_marks
+  - rule: >-
+      The blocks keep the order and the grouping the cards drew them in, each block's
+      Editar inside.
+    by:
+    - tests/forms/form/test_panel_cards.py::test_every_card_reads_on_the_panel_in_the_order_it_draws_its_settings
+  - rule: >-
+      Pré-visualizar where declared, then the green Confirmar and Voltar; no Cancelar.
+    by:
+    - tests/forms/actions/test_steps.py::test_the_review_closes_with_preview_where_declared_confirm_and_back
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_setup_screen_offers_cancelar
+  - rule: Every review fits Discord's limits, a full list included.
+    by:
+    - tests/behavioral/contracts/test_components_v2_limits.py::test_every_setup_review_is_within_discord_limits
+    - tests/behavioral/contracts/test_components_v2_limits.py::test_a_review_with_a_full_list_is_within_discord_limits
+
+  # Source: the code that draws it.
+  source:
+    files:
+    - app/forms/form/actions/resume.py:render
+    - app/forms/form/actions/action.py:in_frame
+    - app/forms/form/actions/action.py:setup_buttons
+    - app/forms/form/responses/summary.py:panel_rows
+    - app/forms/form/responses/summary.py:panel_groups
+    - app/forms/form/responses/summary.py:valued
+    - app/forms/form/profiles.py:pictured_groups
+    - app/forms/discord/views.py:_panel
+    content:
+    - texts.setup_frame.review_title
+    - vocabulary.fallbacks.review_description
+    - texts.setup_frame.optional_mark
+    - buttons.edit

@@ -1,87 +1,163 @@
-name: Activation
-summary: 'Once the last question is answered, or the save asks none, the same message becomes the activation card: "🎉 Feature enabled successfully!" / "🎉 Funcionalidade ativada com sucesso!" in the smaller message title over "I turned on the **<feature>** feature on <date>, as @person asked! 🚀" / "Ativei a funcionalidade **<feature>** em <date>, a pedido de @pessoa! 🚀", then how to change or turn it off, the report line and, when the feature''s own slash command opened the setup, one grey Abrir painel do comando.'
-use_for: The end of every setup opened by its own command.
-engine: The save that ends a setup (Finalize("enabled")), after its questions.
-drawn_by:
-- app/forms/discord/transitions.py:Executor.finalize
-- app/forms/discord/transitions.py:Closing.view
-- app/forms/discord/transitions.py:tell_done
-- app/forms/discord/views.py:panel_button
-- app/ui/embed.py:message_card
-copy_keys:
-- commands.responses.enabled
-- commands.responses.disabled
-- texts.job_failed
-- vocabulary.fallbacks.footer
-- buttons.open_panel
-anatomy:
-- id: title
-  kind: text
-  role: message_title
-  copy_keys:
-  - commands.responses.enabled
-  says: '"### 🎉 Funcionalidade ativada com sucesso!", the smaller title of a message Keiko tells outside a setup and a panel, with no picture beside it.'
-- id: description
-  kind: text
-  role: body
-  copy_keys:
-  - commands.responses.enabled
-  says: Who turned the feature on and when, the feature in bold, then what each job did, said once, then how to change or turn it off.
-- id: notes
-  kind: text
-  role: body
-  copy_keys:
-  - texts.job_failed
-  says: A line of its own for each job that failed, saying how to try again, above the footer.
-- id: footer
-  kind: text
-  role: secondary
-  copy_keys:
-  - vocabulary.fallbacks.footer
-  says: A divider and the report line.
-- id: buttons
-  kind: buttons
-  says: One row below the card.
-# open: a row of the activation -> its buttons, in order
-rows:
-  below:
-  - name: open_panel
-    says: Only when the feature's own slash command opened the setup; it opens the panel of the feature it turned on, as a message of its own, however long ago the setup ended.
-# open: variant names -> how a screen comes to draw it
-variants:
-  plain:
-    says: 'No job ran: the sentence ends with the rocket.'
-  with_jobs:
-    says: 'Each Sim ran its job: the sentence ends with what each did, said once ("... a pedido de @bia! Os cargos foram sincronizados também! 🚀").'
-    facts:
-    - global.facts.jobs_done
-  job_failed:
-    says: A job that failed adds a line of its own above the footer, saying how to try again.
-  from_setup:
-    says: 'Opened from /setup: the setup hands the message back to the category page it was opened from, which says once, under its description and a blank line, "✨ Ebaa, a funcionalidade **<feature>** foi ativada com sucesso!", and sends the activation card to the chat on an ephemeral message of its own, where each job''s clause is told, with no control: the page it handed back already opens the panel (step 52 round 8, the same `ending` that hands the message back decides it). Any later drawing of the page drops the line (`setup.facts.change`, the overrides of `setup.ui.cards.category`).'
-  disabled:
-    says: 'The same card closes the Disable flow: "### 🚫 Funcionalidade desativada com sucesso!" over the question, with no button. Desativar e apagar on a panel /setup''s Gerenciar drew turns the message back into the category page, which says once "A funcionalidade **<feature>** foi desativada com sucesso!", and sends the deactivation card the same way (step 52 round 7).'
-rules:
-- says: A setup ends on the activation card and nothing follows; no panel is sent by itself.
-  pinned_by:
-  - tests/behavioral/contracts/test_a_setup_ends_with_the_activation_and_its_panel.py::test_a_setup_ends_on_the_activation_card_and_nothing_follows
-- says: Abrir painel do comando opens the panel of the command it turned on.
-  pinned_by:
-  - tests/behavioral/contracts/test_a_setup_ends_with_the_activation_and_its_panel.py::test_the_activation_opens_its_commands_panel
-- says: A setup opened from /setup gives its message back to the page that opened it, which says once that the feature was turned on, and sends its activation card to the chat on an ephemeral message of its own, with no control.
-  pinned_by:
-  - tests/behavioral/contracts/test_an_opener_can_end_a_setup.py::test_a_setup_with_an_ending_gives_its_message_back_drawn_by_it
-  - tests/behavioral/scenarios/test_setup_flow.py::test_configurar_tells_a_feature_turned_on_changed_and_off_where_it_happened
-- says: Abrir painel do comando shows only when the feature's own slash command opened the setup.
-  pinned_by:
-  - tests/behavioral/scenarios/test_setup_flow.py::test_the_activation_offers_its_panel_only_to_a_setup_from_its_own_command
-- says: The activation names the feature by its one name, in bold, and calls it a funcionalidade ("Funcionalidade ativada com sucesso!", "Funcionalidade desativada com sucesso!").
-  pinned_by:
-  - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_every_change_names_the_feature_by_its_name
-- says: 'Job clauses: only after the last question does each Sim run its job, and the activation''s sentence ends with what each did, said once ("... a pedido de @bia! Os cargos foram sincronizados também! 🚀"); a job that failed adds a line of its own above the footer saying how to try again; no "Dei os cargos..." line per job.'
-do:
-- 'Write what a job did as a clause, the copy a job adds in the command''s copy.yml (`ui.texts.done`, as Cargos Automáticos'' `synced`: "Os cargos foram sincronizados também!"), and reuse `commands.responses.enabled` and `disabled`.'
-dont:
-- Never invent new state-change copy.
-- Never send the panel by itself after the activation.
-in_code: Whether the card is drawn or the message handed back comes from who opened the setup (open_feature(..., ending=, back=)); the questions from CommitResult.asks, each a FollowUp, drawn over the setup's message one after the other by Runtime._ask_next and transitions.draw_over; Runtime._settle draws the card the save ends on and runs what each Sim asked for (AsideAction.job); the clauses and failure lines from each JobDone (clause, failure) in app/forms/features/feature.py, told by tell_done on the Closing card, with commands.responses.enabled and its override on global.facts.jobs_done ($jobs_done); views.panel_button draws Abrir painel do comando; message_card draws the title in the `message_title` role. The page sets the look of the button and the text roles.
+name: activation
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Activation
+  category: feedback
+  description: >-
+    Once the last question is answered, or the save asks none, the same message becomes
+    the activation card: "🎉 Feature enabled successfully!" / "🎉 Funcionalidade ativada
+    com sucesso!" in the smaller message title over "I turned on the **<feature>**
+    feature on <date>, as @person asked! 🚀" / "Ativei a funcionalidade **<feature>** em
+    <date>, a pedido de @pessoa! 🚀", then how to change or turn it off, the report line
+    and, when the feature's own slash command opened the setup, one grey Abrir painel do
+    comando.
+  when_to_use: The end of every setup opened by its own command.
+  do:
+  - >-
+    Write what a job did as a clause, the copy a job adds in the command's copy.yml
+    (`ui.texts.done`, as Cargos Automáticos' `synced`: "Os cargos foram sincronizados
+    também!"), and reuse `commands.responses.enabled` and `disabled`.
+  dont:
+  - Never invent new state-change copy.
+  - Never send the panel by itself after the activation.
+  notes: >-
+    Whether the card is drawn or the message handed back comes from who opened the setup
+    (open_feature(..., ending=, back=)); the questions from CommitResult.asks, each a
+    FollowUp, drawn over the setup's message one after the other by Runtime._ask_next
+    and transitions.draw_over; Runtime._settle draws the card the save ends on and runs
+    what each Sim asked for (AsideAction.job); the clauses and failure lines from each
+    JobDone (clause, failure) in app/forms/features/feature.py, told by tell_done on the
+    Closing card, with commands.responses.enabled and its override on
+    global.facts.jobs_done ($jobs_done); views.panel_button draws Abrir painel do
+    comando; message_card draws the title in the `message_title` role. The page sets the
+    look of the button and the text roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions:
+  - group: below
+    items:
+    - name: open_panel
+      description: >-
+        Only when the feature's own slash command opened the setup; it opens the panel
+        of the feature it turned on, as a message of its own, however long ago the setup
+        ended.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: message_title
+    content: [commands.responses.enabled]
+    description: >-
+      "### 🎉 Funcionalidade ativada com sucesso!", the smaller title of a message Keiko
+      tells outside a setup and a panel, with no picture beside it.
+  - name: description
+    type: text
+    style: body
+    content: [commands.responses.enabled]
+    description: >-
+      Who turned the feature on and when, the feature in bold, then what each job did,
+      said once, then how to change or turn it off.
+  - name: notes
+    type: text
+    style: body
+    content: [texts.job_failed]
+    description: >-
+      A line of its own for each job that failed, saying how to try again, above the
+      footer.
+  - name: footer
+    type: text
+    style: secondary
+    content: [vocabulary.fallbacks.footer]
+    description: A divider and the report line.
+  - name: buttons
+    type: buttons
+    description: One row below the card.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: plain
+    description: 'No job ran: the sentence ends with the rocket.'
+  - name: with_jobs
+    facts: [global.facts.jobs_done]
+    description: >-
+      Each Sim ran its job: the sentence ends with what each did, said once ("... a
+      pedido de @bia! Os cargos foram sincronizados também! 🚀").
+  - name: job_failed
+    description: >-
+      A job that failed adds a line of its own above the footer, saying how to try
+      again.
+  - name: from_setup
+    description: >-
+      Opened from /setup: the setup hands the message back to the category page it was
+      opened from, which says once, under its description and a blank line, "✨ Ebaa, a
+      funcionalidade **<feature>** foi ativada com sucesso!", and sends the activation
+      card to the chat on an ephemeral message of its own, where each job's clause is
+      told, with no control: the page it handed back already opens the panel (step 52
+      round 8, the same `ending` that hands the message back decides it). Any later
+      drawing of the page drops the line (`setup.facts.change`, the overrides of
+      `setup.ui.cards.category`).
+  - name: disabled
+    description: >-
+      The same card closes the Disable flow: "### 🚫 Funcionalidade desativada com
+      sucesso!" over the question, with no button. Desativar e apagar on a panel
+      /setup's Gerenciar drew turns the message back into the category page, which says
+      once "A funcionalidade **<feature>** foi desativada com sucesso!", and sends the
+      deactivation card the same way (step 52 round 7).
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      A setup ends on the activation card and nothing follows; no panel is sent by
+      itself.
+    by:
+    - tests/behavioral/contracts/test_a_setup_ends_with_the_activation_and_its_panel.py::test_a_setup_ends_on_the_activation_card_and_nothing_follows
+  - rule: Abrir painel do comando opens the panel of the command it turned on.
+    by:
+    - tests/behavioral/contracts/test_a_setup_ends_with_the_activation_and_its_panel.py::test_the_activation_opens_its_commands_panel
+  - rule: >-
+      A setup opened from /setup gives its message back to the page that opened it,
+      which says once that the feature was turned on, and sends its activation card to
+      the chat on an ephemeral message of its own, with no control.
+    by:
+    - tests/behavioral/contracts/test_an_opener_can_end_a_setup.py::test_a_setup_with_an_ending_gives_its_message_back_drawn_by_it
+    - tests/behavioral/scenarios/test_setup_flow.py::test_configurar_tells_a_feature_turned_on_changed_and_off_where_it_happened
+  - rule: >-
+      Abrir painel do comando shows only when the feature's own slash command opened the
+      setup.
+    by:
+    - tests/behavioral/scenarios/test_setup_flow.py::test_the_activation_offers_its_panel_only_to_a_setup_from_its_own_command
+  - rule: >-
+      The activation names the feature by its one name, in bold, and calls it a
+      funcionalidade ("Funcionalidade ativada com sucesso!", "Funcionalidade desativada
+      com sucesso!").
+    by:
+    - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_every_change_names_the_feature_by_its_name
+  - rule: >-
+      Job clauses: only after the last question does each Sim run its job, and the
+      activation's sentence ends with what each did, said once ("... a pedido de @bia!
+      Os cargos foram sincronizados também! 🚀"); a job that failed adds a line of its
+      own above the footer saying how to try again; no "Dei os cargos..." line per job.
+
+  # Source: the code that draws it.
+  source:
+    entry: The save that ends a setup (Finalize("enabled")), after its questions.
+    files:
+    - app/forms/discord/transitions.py:Executor.finalize
+    - app/forms/discord/transitions.py:Closing.view
+    - app/forms/discord/transitions.py:tell_done
+    - app/forms/discord/views.py:panel_button
+    - app/ui/embed.py:message_card
+    content:
+    - commands.responses.enabled
+    - commands.responses.disabled
+    - texts.job_failed
+    - vocabulary.fallbacks.footer
+    - buttons.open_panel

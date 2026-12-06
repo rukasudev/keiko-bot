@@ -1,103 +1,175 @@
-name: Setup card
-summary: 'A setup step that asks for settings: its items one under another, each drawn by its own field, a divider after each, and on top the step''s subtitle and line only when it declares them. A pick on the card is a draft until Avançar.'
-use_for: 'Every step of settings: Bloqueio de Links'' Configurações Gerais, a notice''s card, the welcome''s card, Cargos Automáticos'' one card.'
-picked_by:
-- at: step
-  type: card
-drawn_by:
-- app/forms/form/actions/configuration_card.py:render
-- app/forms/form/actions/action.py:card_buttons
-- app/forms/form/actions/configuration_card.py:_header
-- app/forms/form/actions/configuration_card.py:_drawn
-- app/forms/form/actions/configuration_card.py:_required_mark
-- app/forms/form/actions/configuration_card.py:_optional_mark
-- app/forms/discord/views.py:_card
-- app/forms/discord/views.py:_frame
-copy_keys:
-- texts.setup_frame.required_mark
-- texts.setup_frame.optional_mark
-- buttons.preview
-- buttons.done
-- buttons.confirm
-- buttons.back
-anatomy:
-- id: subtitle
-  kind: text
-  role: subtitle
-  says: 'The step''s title with its emoji after it ("## Configurações Gerais ⚙️"), only when the step declares `subtitle: true`.'
-- id: line
-  kind: text
-  role: body
-  says: The step's description, one line within the step line budget, only under a subtitle.
-- id: items
-  kind: body
-  says: One item per setting, each drawn by its field, the list, the messages, the group or the banner design.
-- id: divider
-  kind: divider
-  says: After each item.
-- id: buttons
-  kind: buttons
-  says: The setup frame's `step` row, or its `saves` row when an edit from the panel saves.
-# open: a row of the card -> its buttons, in order
-rows: {}
-# open: variant names -> how a screen comes to draw it
-variants:
-  single:
-    says: 'One single configuration: no subtitle, its items right under the frame''s divider.'
-  subtitled:
-    says: 'One group among several: its subtitle and its line over the items.'
-    keys:
-    - subtitle
-  with_optionals:
-    says: The fields that can stay empty wait on the optionals page Avançar opens.
-    keys:
-    - optionals_page
-  required:
-    says: An empty required field carries the asterisk after its label; a field required under a condition only while the condition holds.
-    keys:
-    - required
-  previewed:
-    says: 'Pré-visualizar leads the buttons under the card; `preview: {required, error}` answers a preview that still waits for an answer on the yellow warning card.'
-    keys:
-    - preview
-  edited_by_field:
-    says: '`edit: field` gives each line of the card''s block its own Editar on the review and the panel.'
-    keys:
-    - edit
-  saves:
-    says: Opened from the panel, the card saves with a green Confirmar in place of Avançar.
-rules:
-- says: A step draws `## <subtitle> <emoji>`, the emoji after the text, and one line of about 100 characters only when it declares a subtitle; a step that is one single configuration has none.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_intro_is_the_frame_alone_and_a_step_has_a_subtitle_only_if_declared
-  - tests/forms/form/test_frame.py::test_a_subtitle_writes_its_emoji_after_its_text
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_frame_and_each_step_line_keep_to_their_budget
-- says: Every setting is an item, a divider before the next item; a pick on the card is a draft until Avançar.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_item_reads_its_label_then_its_value
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_card_draws_two_dividers_in_a_row
-- says: A required field reads `<emoji> **<label>** \*` only while it is empty; the mark goes once it holds a value, and Avançar refuses an empty required field on its own step. A field required under a condition carries it only while the condition holds and sits right beside the field that controls it.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_asterisk_marks_only_an_empty_required_field
-  - tests/forms/form/test_card_pages.py::test_next_refuses_an_empty_required_field_on_its_own_step
-  - tests/forms/form/test_card_pages.py::test_a_section_required_under_its_rule_sits_with_the_one_it_reads
-  - tests/forms/form/test_card_pages.py::test_a_mode_that_requires_a_list_marks_it_and_next_refuses_until_it_holds_one
-- says: 'A field can stay empty when it is not required and has no default. On a short card with one or two such fields and no optionals page, it reads "(opcional)" after its label, outside the bold ("🤖 **Cargos para bots** (opcional)"), with nothing to write: the default of a card without the page (Cargos Automáticos). A card marks what can stay empty in one way only, never both.'
-- says: Pré-visualizar comes first under a card that declares a preview, on a setup and on an edit.
-  pinned_by:
-  - tests/forms/form/test_card_pages.py::test_a_card_with_a_preview_leads_its_buttons_with_it_on_a_setup_and_an_edit
-- says: A card holds forty components at most; the compiler counts each card at its largest.
-  pinned_by:
-  - tests/behavioral/contracts/test_components_v2_limits.py::test_every_card_with_its_controls_at_its_largest_fits_discord
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_setup_screen_is_within_discord_limits
-do:
-- Give a step a subtitle only when it is one group among several.
-- 'Decide what is required with `required`, and mark what can stay empty with `optionals_page: true` for several such fields, nothing for "(opcional)".'
-- Add `preview` where the command posts something.
-- 'Write a subtitle as Bloqueio de Links'' `link_settings` does: `title` "Configurações Gerais", `description` "Escolha como eu trato os links do seu servidor.", `emoji` ⚙️, `subtitle: true`.'
-- 'Write a requirement under a condition as Bloqueio de Links does in "Bloquear alguns": `required: {all: [mode], overrides: [{when: {key: mode, is: allow_all}, all: [mode, custom_links]}]}` draws "🔒 **Links bloqueados** \*" next to the mode.'
-- Leave `footer` out to get the standard counted line.
-dont:
-- Never put a "Configurações" subtitle over the only settings of a screen.
-- Never write a description on a card without a subtitle.
-in_code: Which items show, their marks and their order come from configuration_card.py (render, _drawn, _required_mark, _optional_mark); the subtitle from heading(title, emoji) in actions/action.py; what can stay empty from can_stay_empty, optional_sections, marked_optional and marked_optional_keys in form_yaml.py, and PanelRow.mark. The buttons under the card are the setup frame's `step` and `saves` rows, drawn by card_buttons; the buttons inside are each field's. The page sets the text roles.
+name: card
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Setup card
+  category: layout
+  description: >-
+    A setup step that asks for settings: its items one under another, each drawn by its
+    own field, a divider after each, and on top the step's subtitle and line only when
+    it declares them. A pick on the card is a draft until Avançar.
+  when_to_use: >-
+    Every step of settings: Bloqueio de Links' Configurações Gerais, a notice's card,
+    the welcome's card, Cargos Automáticos' one card.
+  do:
+  - Give a step a subtitle only when it is one group among several.
+  - >-
+    Decide what is required with `required`, and mark what can stay empty with
+    `optionals_page: true` for several such fields, nothing for "(opcional)".
+  - Add `preview` where the command posts something.
+  - >-
+    Write a subtitle as Bloqueio de Links' `link_settings` does: `title` "Configurações
+    Gerais", `description` "Escolha como eu trato os links do seu servidor.", `emoji`
+    ⚙️, `subtitle: true`.
+  - >-
+    Write a requirement under a condition as Bloqueio de Links does in "Bloquear
+    alguns": `required: {all: [mode], overrides: [{when: {key: mode, is: allow_all},
+    all: [mode, custom_links]}]}` draws "🔒 **Links bloqueados** \*" next to the mode.
+  - Leave `footer` out to get the standard counted line.
+  dont:
+  - Never put a "Configurações" subtitle over the only settings of a screen.
+  - Never write a description on a card without a subtitle.
+  notes: >-
+    Which items show, their marks and their order come from configuration_card.py
+    (render, _drawn, _required_mark, _optional_mark); the subtitle from heading(title,
+    emoji) in actions/action.py; what can stay empty from can_stay_empty,
+    optional_sections, marked_optional and marked_optional_keys in form_yaml.py, and
+    PanelRow.mark. The buttons under the card are the setup frame's `step` and `saves`
+    rows, drawn by card_buttons; the buttons inside are each field's. The page sets the
+    text roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: step
+    type: card
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: subtitle
+    type: text
+    style: subtitle
+    description: >-
+      The step's title with its emoji after it ("## Configurações Gerais ⚙️"), only when
+      the step declares `subtitle: true`.
+  - name: line
+    type: text
+    style: body
+    description: >-
+      The step's description, one line within the step line budget, only under a
+      subtitle.
+  - name: items
+    type: body
+    description: >-
+      One item per setting, each drawn by its field, the list, the messages, the group
+      or the banner design.
+  - name: divider
+    type: divider
+    description: After each item.
+  - name: buttons
+    type: buttons
+    description: >-
+      The setup frame's `step` row, or its `saves` row when an edit from the panel
+      saves.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: single
+    description: >-
+      One single configuration: no subtitle, its items right under the frame's divider.
+  - name: subtitled
+    props: [subtitle]
+    description: 'One group among several: its subtitle and its line over the items.'
+  - name: with_optionals
+    props: [optionals_page]
+    description: >-
+      The fields that can stay empty wait on the optionals page Avançar opens.
+  - name: required
+    props: [required]
+    description: >-
+      An empty required field carries the asterisk after its label; a field required
+      under a condition only while the condition holds.
+  - name: previewed
+    props: [preview]
+    description: >-
+      Pré-visualizar leads the buttons under the card; `preview: {required, error}`
+      answers a preview that still waits for an answer on the yellow warning card.
+  - name: edited_by_field
+    props: [edit]
+    description: >-
+      `edit: field` gives each line of the card's block its own Editar on the review and
+      the panel.
+  - name: saves
+    description: >-
+      Opened from the panel, the card saves with a green Confirmar in place of Avançar.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      A step draws `## <subtitle> <emoji>`, the emoji after the text, and one line of
+      about 100 characters only when it declares a subtitle; a step that is one single
+      configuration has none.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_intro_is_the_frame_alone_and_a_step_has_a_subtitle_only_if_declared
+    - tests/forms/form/test_frame.py::test_a_subtitle_writes_its_emoji_after_its_text
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_frame_and_each_step_line_keep_to_their_budget
+  - rule: >-
+      Every setting is an item, a divider before the next item; a pick on the card is a
+      draft until Avançar.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_item_reads_its_label_then_its_value
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_card_draws_two_dividers_in_a_row
+  - rule: >-
+      A required field reads `<emoji> **<label>** \*` only while it is empty; the mark
+      goes once it holds a value, and Avançar refuses an empty required field on its own
+      step. A field required under a condition carries it only while the condition holds
+      and sits right beside the field that controls it.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_asterisk_marks_only_an_empty_required_field
+    - tests/forms/form/test_card_pages.py::test_next_refuses_an_empty_required_field_on_its_own_step
+    - tests/forms/form/test_card_pages.py::test_a_section_required_under_its_rule_sits_with_the_one_it_reads
+    - tests/forms/form/test_card_pages.py::test_a_mode_that_requires_a_list_marks_it_and_next_refuses_until_it_holds_one
+  - rule: >-
+      A field can stay empty when it is not required and has no default. On a short card
+      with one or two such fields and no optionals page, it reads "(opcional)" after its
+      label, outside the bold ("🤖 **Cargos para bots** (opcional)"), with nothing to
+      write: the default of a card without the page (Cargos Automáticos). A card marks
+      what can stay empty in one way only, never both.
+  - rule: >-
+      Pré-visualizar comes first under a card that declares a preview, on a setup and on
+      an edit.
+    by:
+    - tests/forms/form/test_card_pages.py::test_a_card_with_a_preview_leads_its_buttons_with_it_on_a_setup_and_an_edit
+  - rule: >-
+      A card holds forty components at most; the compiler counts each card at its
+      largest.
+    by:
+    - tests/behavioral/contracts/test_components_v2_limits.py::test_every_card_with_its_controls_at_its_largest_fits_discord
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_setup_screen_is_within_discord_limits
+
+  # Source: the code that draws it.
+  source:
+    files:
+    - app/forms/form/actions/configuration_card.py:render
+    - app/forms/form/actions/action.py:card_buttons
+    - app/forms/form/actions/configuration_card.py:_header
+    - app/forms/form/actions/configuration_card.py:_drawn
+    - app/forms/form/actions/configuration_card.py:_required_mark
+    - app/forms/form/actions/configuration_card.py:_optional_mark
+    - app/forms/discord/views.py:_card
+    - app/forms/discord/views.py:_frame
+    content:
+    - texts.setup_frame.required_mark
+    - texts.setup_frame.optional_mark
+    - buttons.preview
+    - buttons.done
+    - buttons.confirm
+    - buttons.back

@@ -37,9 +37,9 @@ change touches.
 
 ## The design system
 
-- The source of truth is the design catalog in `app/design/`: `tokens.yml` (colours, pictures, button looks, text roles, copy budgets), `components/<id>.yml` (each component, its rows, variants and rules), `flows.yml` (the screens an admin walks through) and `styles.yml` (the field and screen catalog: what each field style is for, the review's patterns, the screens that differ on purpose and the known drifts). `app/core/design.py` reads it once at boot, and the bot draws every colour, picture, button look, row and text role from it.
+- The source of truth is the design catalog in `app/design/`: `tokens.yml` (under `keiko`, what the bot draws with: colours, pictures, text styles, signs, button looks; under `interface`, the limits of a setup's texts and the rules every screen keeps), `components/<id>.yml` (each component in three blocks: `docs`, what it is and when to use it; `keiko`, its colour, picture and rows of buttons, the only block the bot reads; `interface`, its props, slots, variants, tests and source), `flows.yml` (the screens an admin walks through) and `styles.yml` (the field and screen catalog: what each field style is for, the review's patterns, the screens that differ on purpose and the known drifts). `app/core/design.py` reads it once at boot, and the bot draws every colour, picture, button look, row and text role from it.
 - `docs/design-system.html` and `docs/design-system.md` are generated from it by `make docs`; never edit them by hand.
-- A new screen starts from the `new_screen` flow and is built by picking components: the step or section `type` and the keys each component lists under `picked_by` and its variants.
+- A new screen starts from the `new_screen` flow and is built by picking components: the step or section `type` and the keys each component lists under `interface.props` and its variants.
 - A look changes in the catalog, by hand or with `python -m scripts.keiko design serve`, never as a literal in code; `tests/forms/test_boundary.py` refuses one.
 - Prove every change with `python -m scripts.keiko design diff <base>`. A change that moves a screen gets its row in `docs/ux-changes.md` and its goldens.
 - Production changes only with a reviewed commit and a published version.

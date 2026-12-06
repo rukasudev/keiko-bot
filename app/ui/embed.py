@@ -629,7 +629,7 @@ def response_error_embed(
     named = error_key if "." in error_key else f"errors.{error_key}"
     block, values = i18n.resolved(named, ErrorBlock, facts)
     language = parse_locale(locale)
-    sign = design.tokens().signs.error
+    sign = design.tokens().keiko.signs.error
 
     embed = discord.Embed(
         color=int(design.colour("danger"), base=16),
@@ -656,7 +656,7 @@ def response_error_card(
     named = error_key if "." in error_key else f"errors.{error_key}"
     block, values = i18n.resolved(named, ErrorBlock, facts)
     language = parse_locale(locale)
-    signs = design.tokens().signs
+    signs = design.tokens().keiko.signs
     sign = signs.warning if warning else signs.error
     return message_card(
         "error_card",

@@ -1,243 +1,500 @@
-# open: flow ids -> a flow, its screens in the order an admin meets them
 flows:
-  new_screen:
-    name: How to add a new command screen
-    summary: 'The design system holds the pieces every Discord screen Keiko draws is made of, and the flows that join them; for each one the rule, when to use it, the options it offers, the YAML key or the helper that draws it, and a short example. Read it before you change a setup screen, a panel, a question or a notice Keiko posts. The steps of a new command screen, in order: read the docs, start the form with an intro, compose its steps from the field kinds, give a subtitle only to one group among several, decide what is required and how what can stay empty is marked, keep the defaults, declare the panel''s operations, then write both locales, add the tests and look at the screens.'
+- name: new_screen
+
+  # Docs: read by people and agents; the bot ignores it.
+  docs:
+    title: How to add a new command screen
+    description: >-
+      The design system holds the pieces every Discord screen Keiko draws is made of,
+      and the flows that join them; for each one the rule, when to use it, the options
+      it offers, the YAML key or the helper that draws it, and a short example. Read it
+      before you change a setup screen, a panel, a question or a notice Keiko posts. The
+      steps of a new command screen, in order: read the docs, start the form with an
+      intro, compose its steps from the field kinds, give a subtitle only to one group
+      among several, decide what is required and how what can stay empty is marked, keep
+      the defaults, declare the panel's operations, then write both locales, add the
+      tests and look at the screens.
+
+  # Interface: the screen's contract, checked by the code and the tests.
+  interface:
+    # Steps: the screens of the flow, in the order the admin meets them.
     steps:
     - component: intro
-      says: 'Start the form with an `intro`: `title` (emoji and name, the name /setup uses), `description` (about 150 characters, what the command does), `media` (its GIF, one file per locale under app/assets/intros/), `thumbnail` if not `default`, `app_emoji` for a platform, `panel.description`.'
+      description: >-
+        Start the form with an `intro`: `title` (emoji and name, the name /setup uses),
+        `description` (about 150 characters, what the command does), `media` (its GIF,
+        one file per locale under app/assets/intros/), `thumbnail` if not `default`,
+        `app_emoji` for a platform, `panel.description`.
     - component: field
-      says: Compose the steps from the field kinds (the components a step or a card section picks by its `type`), each picked for its data by the field and screen catalog. Prefer what exists; a new kind is a new reusable primitive (CLAUDE.md, the decision order).
+      description: >-
+        Compose the steps from the field kinds (the components a step or a card section
+        picks by its `type`), each picked for its data by the field and screen catalog.
+        Prefer what exists; a new kind is a new reusable primitive (CLAUDE.md, the
+        decision order).
     - component: card
-      says: Give a step a `subtitle` only when it is one group among several.
+      description: Give a step a `subtitle` only when it is one group among several.
     - component: card
-      says: 'Decide what is required (`required`, the asterisk) and how what can stay empty is marked: `optionals_page: true` for several such fields, nothing for "(opcional)".'
+      description: >-
+        Decide what is required (`required`, the asterisk) and how what can stay empty
+        is marked: `optionals_page: true` for several such fields, nothing for
+        "(opcional)".
     - component: field
-      says: Name each option in plain words that say what it does (`Todos os links desse site`, not `Site inteiro`), and put its one-sentence consequence in its `description`, at most 100 characters.
+      description: >-
+        Name each option in plain words that say what it does (`Todos os links desse
+        site`, not `Site inteiro`), and put its one-sentence consequence in its
+        `description`, at most 100 characters.
     - component: review
-      says: Leave `footer` out and the review's `title` and `description` to the defaults; add `preview` where the command posts something.
+      description: >-
+        Leave `footer` out and the review's `title` and `description` to the defaults;
+        add `preview` where the command posts something.
     - component: panel
-      says: For a panel operation, declare `panel_asides` on the `FEATURE` and its copy under `command.panel.actions` and `ui.buttons`, the button's emoji beside its label.
+      description: >-
+        For a panel operation, declare `panel_asides` on the `FEATURE` and its copy
+        under `command.panel.actions` and `ui.buttons`, the button's emoji beside its
+        label.
     - component: question
-      says: 'A panel operation asks with a `card: true` Response.'
-    rules:
-    - says: Read docs/commands.md (the folder), docs/form-configuration.md §3 (the keys) and the writing-style skill (the words). Every key is in docs/yaml-reference.html.
-    - says: The words on the screen follow .claude/skills/keiko-writing-style/SKILL.md (voice, tone, punctuation, the token syntax, the choice layout), and how the engine works inside is docs/form-configuration.md. Where the design system restates a copy rule it points at the skill; if the two disagree on words, the skill wins and the catalog is fixed.
-    - says: Where the design system and the writing-style skill disagree with the code, the golden transcripts under tests/behavioral/golden/ are what a screen really draws.
-    - says: The rules come from the owner's decisions of step 52, rounds 1 to 5, then his later rulings; the latest one wins. A ruling the code does not draw yet is listed in the `questions` of the component it touches.
-    - says: 'Check the emoji rules: one per title (a step subtitle''s after its text), none before a value, none twice on a screen, none on the labels of a repeated block or under a heading that wears one, never three stacked lines each led by one.'
-      pinned_by:
+      description: 'A panel operation asks with a `card: true` Response.'
+
+    # Tests: the rules it must keep, and the tests that guarantee them.
+    tests:
+    - rule: >-
+        Read docs/commands.md (the folder), docs/form-configuration.md §3 (the keys) and
+        the writing-style skill (the words). Every key is in docs/yaml-reference.html.
+    - rule: >-
+        The words on the screen follow .claude/skills/keiko-writing-style/SKILL.md
+        (voice, tone, punctuation, the token syntax, the choice layout), and how the
+        engine works inside is docs/form-configuration.md. Where the design system
+        restates a copy rule it points at the skill; if the two disagree on words, the
+        skill wins and the catalog is fixed.
+    - rule: >-
+        Where the design system and the writing-style skill disagree with the code, the
+        golden transcripts under tests/behavioral/golden/ are what a screen really
+        draws.
+    - rule: >-
+        The rules come from the owner's decisions of step 52, rounds 1 to 5, then his
+        later rulings; the latest one wins. A ruling the code does not draw yet is
+        listed in the `questions` of the component it touches.
+    - rule: >-
+        Check the emoji rules: one per title (a step subtitle's after its text), none
+        before a value, none twice on a screen, none on the labels of a repeated block
+        or under a heading that wears one, never three stacked lines each led by one.
+      by:
       - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_draws_an_emoji_twice
       - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_line_under_an_emoji_heading_wears_an_emoji
-    - says: Write every text in en-us and pt-br; run `make docs` after a YAML change.
-    - says: Add a scenario under tests/behavioral/scenarios/ and a golden path under tests/behavioral/golden/paths/; run `pytest tests/behavioral/contracts -q` (the standard card, limits, emoji and Add contracts) and `make test-fast`.
-    - says: Render the screens and look at them before showing anyone; a visible change gets a row in docs/ux-changes.md before the goldens are recorded again.
-  setup:
-    name: Setup
-    summary: 'A feature not set up yet opens its setup: the intro, each step in the frame, the optionals page where a card asks for one, then the review, all on one message edited in place.'
+    - rule: Write every text in en-us and pt-br; run `make docs` after a YAML change.
+    - rule: >-
+        Add a scenario under tests/behavioral/scenarios/ and a golden path under
+        tests/behavioral/golden/paths/; run `pytest tests/behavioral/contracts -q` (the
+        standard card, limits, emoji and Add contracts) and `make test-fast`.
+    - rule: >-
+        Render the screens and look at them before showing anyone; a visible change gets
+        a row in docs/ux-changes.md before the goldens are recorded again.
+
+- name: setup
+
+  # Docs: read by people and agents; the bot ignores it.
+  docs:
+    title: Setup
+    description: >-
+      A feature not set up yet opens its setup: the intro, each step in the frame, the
+      optionals page where a card asks for one, then the review, all on one message
+      edited in place.
+
+  # Interface: the screen's contract, checked by the code and the tests.
+  interface:
+    # Steps: the screens of the flow, in the order the admin meets them.
     steps:
     - component: intro
-      says: 'The slash command, or a /setup category page, opens the intro: the frame alone, its GIF, Configurar.'
+      description: >-
+        The slash command, or a /setup category page, opens the intro: the frame alone,
+        its GIF, Configurar.
     - component: card
-      says: Configurar opens the first step; each step sits in the frame, counted in its footer, its strip under the description.
+      description: >-
+        Configurar opens the first step; each step sits in the frame, counted in its
+        footer, its strip under the description.
     - component: field
-      says: A pick on the card is a draft until Avançar; a select drafts its value at once, a button opens its modal.
+      description: >-
+        A pick on the card is a draft until Avançar; a select drafts its value at once,
+        a button opens its modal.
     - component: refusal
-      says: Avançar with a required field empty, or a value its validator refuses, is told on an ephemeral message under the card.
+      description: >-
+        Avançar with a required field empty, or a value its validator refuses, is told
+        on an ephemeral message under the card.
     - component: optionals_page
-      says: 'On a card with `optionals_page: true`, Avançar opens the page of the fields that can stay empty.'
+      description: >-
+        On a card with `optionals_page: true`, Avançar opens the page of the fields that
+        can stay empty.
     - component: list
-      says: A list step adds each item with Adicionar, the item's own steps drawn as a setup of their own.
+      description: >-
+        A list step adds each item with Adicionar, the item's own steps drawn as a setup
+        of their own.
     - component: review
-      says: 'The last step: every answer in its blocks, each block''s Editar, then Pré-visualizar where declared, a green Confirmar and Voltar.'
+      description: >-
+        The last step: every answer in its blocks, each block's Editar, then
+        Pré-visualizar where declared, a green Confirmar and Voltar.
     - component: follow_up
-      says: Confirmar saves; what the save asks next is the After Confirm flow.
-    rules:
-    - says: Every screen of a setup, from the intro to the review, is a card in the one frame the engine stamps.
-      pinned_by:
+      description: Confirmar saves; what the save asks next is the After Confirm flow.
+
+    # Tests: the rules it must keep, and the tests that guarantee them.
+    tests:
+    - rule: >-
+        Every screen of a setup, from the intro to the review, is a card in the one
+        frame the engine stamps.
+      by:
       - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_screen_of_a_setup_is_a_card
       - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_setup_screen_draws_the_frame
-    - says: The setup counts one step at a time from the intro, step 1, to the review, step M.
-      pinned_by:
+    - rule: >-
+        The setup counts one step at a time from the intro, step 1, to the review, step
+        M.
+      by:
       - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_setup_counts_one_step_at_a_time_from_the_intro_to_the_review
-    - says: Voltar on the first step after the intro goes back to the intro, never to the opener.
-      pinned_by:
+    - rule: >-
+        Voltar on the first step after the intro goes back to the intro, never to the
+        opener.
+      by:
       - tests/behavioral/contracts/test_an_opener_can_end_a_setup.py::test_the_first_steps_voltar_goes_back_to_the_intro_not_the_opener
-    - says: 'A setup has no Cancelar and no other way out: an admin who gives up leaves the message behind (setup.abandoned).'
-      pinned_by:
+    - rule: >-
+        A setup has no Cancelar and no other way out: an admin who gives up leaves the
+        message behind (setup.abandoned).
+      by:
       - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_setup_screen_offers_cancelar
-    - says: 'One edit per screen: a click draws its next screen in one edit of the message it came from (Render); a closing card is drawn over the screen it closes. The first send reads its message from Discord''s answer to the send (its `resource`), with no extra request.'
-      pinned_by:
+    - rule: >-
+        One edit per screen: a click draws its next screen in one edit of the message it
+        came from (Render); a closing card is drawn over the screen it closes. The first
+        send reads its message from Discord's answer to the send (its `resource`), with
+        no extra request.
+      by:
       - tests/forms/discord/test_discord_adapter.py::test_the_first_screen_is_the_message_discord_answered_with
-  after_confirm:
-    name: After Confirm
-    summary: 'The setup ends on its own message, edited in place, from the review to the end: its questions one after the other, then the activation, then each job that a Sim asked for.'
+
+- name: after_confirm
+
+  # Docs: read by people and agents; the bot ignores it.
+  docs:
+    title: After Confirm
+    description: >-
+      The setup ends on its own message, edited in place, from the review to the end:
+      its questions one after the other, then the activation, then each job that a Sim
+      asked for.
+
+  # Interface: the screen's contract, checked by the code and the tests.
+  interface:
+    # Steps: the screens of the flow, in the order the admin meets them.
     steps:
     - component: follow_up
-      says: A save that leaves questions asks them one after the other over the review's own message, a blue Sim and a grey Depois, outside the step count.
+      description: >-
+        A save that leaves questions asks them one after the other over the review's own
+        message, a blue Sim and a grey Depois, outside the step count.
     - component: activation
-      says: Once the last question is answered, or waited past ViewConstants.SHORT_TIMEOUT_SECONDS, the same message becomes the activation card.
+      description: >-
+        Once the last question is answered, or waited past
+        ViewConstants.SHORT_TIMEOUT_SECONDS, the same message becomes the activation
+        card.
     - component: activation
-      says: Only then does each Sim run its job; the activation's sentence ends with what each did, said once, and a job that failed adds a line of its own.
+      description: >-
+        Only then does each Sim run its job; the activation's sentence ends with what
+        each did, said once, and a job that failed adds a line of its own.
     - component: panel
-      says: Abrir painel do comando, shown when the feature's own slash command opened the setup, opens the panel; no panel is sent by itself.
-    rules:
-    - says: A setup ends on the activation card and nothing follows.
-      pinned_by:
+      description: >-
+        Abrir painel do comando, shown when the feature's own slash command opened the
+        setup, opens the panel; no panel is sent by itself.
+
+    # Tests: the rules it must keep, and the tests that guarantee them.
+    tests:
+    - rule: A setup ends on the activation card and nothing follows.
+      by:
       - tests/behavioral/contracts/test_a_setup_ends_with_the_activation_and_its_panel.py::test_a_setup_ends_on_the_activation_card_and_nothing_follows
-    - says: The questions a setup leaves are asked in turn on its own message; a question nobody answers ends the setup with no yes. The questions after Confirmar and the activation reuse the review's message.
-      pinned_by:
+    - rule: >-
+        The questions a setup leaves are asked in turn on its own message; a question
+        nobody answers ends the setup with no yes. The questions after Confirmar and the
+        activation reuse the review's message.
+      by:
       - tests/forms/discord/test_discord_adapter.py::test_the_questions_a_setup_leaves_are_asked_in_turn_on_its_own_message
       - tests/forms/discord/test_discord_adapter.py::test_a_setup_question_nobody_answers_ends_the_setup_with_no_yes
-    - says: Opened from /setup, the setup hands the message back to the category page it was opened from, which says once, under its description and a blank line, that the feature was turned on, and sends the activation card to the chat on an ephemeral message of its own, where each job's clause is told, with no control; Voltar on the intro returns to that page.
-      pinned_by:
+    - rule: >-
+        Opened from /setup, the setup hands the message back to the category page it was
+        opened from, which says once, under its description and a blank line, that the
+        feature was turned on, and sends the activation card to the chat on an ephemeral
+        message of its own, where each job's clause is told, with no control; Voltar on
+        the intro returns to that page.
+      by:
       - tests/behavioral/scenarios/test_setup_flow.py::test_configurar_tells_a_feature_turned_on_changed_and_off_where_it_happened
-  panel_edit:
-    name: Panel edit
-    summary: An Editar of the panel opens what it edits over the panel, titled for what it edits, with no strip and no counter, and the panel is drawn again once it saves.
+
+- name: panel_edit
+
+  # Docs: read by people and agents; the bot ignores it.
+  docs:
+    title: Panel edit
+    description: >-
+      An Editar of the panel opens what it edits over the panel, titled for what it
+      edits, with no strip and no counter, and the panel is drawn again once it saves.
+
+  # Interface: the screen's contract, checked by the code and the tests.
+  interface:
+    # Steps: the screens of the flow, in the order the admin meets them.
     steps:
     - component: panel
-      says: The slash command of a feature set up opens its panel.
+      description: The slash command of a feature set up opens its panel.
     - component: picker
-      says: 📝 Editar over several settings first asks which one; Editar beside a setting opens it at once.
+      description: >-
+        📝 Editar over several settings first asks which one; Editar beside a setting
+        opens it at once.
     - component: setup_frame
-      says: The edit is titled for what it edits ("## 👩‍🎓 Cargos para membros") over "Editando pelo painel de **Cargos Automáticos**.", with no strip and no counter.
+      description: >-
+        The edit is titled for what it edits ("## 👩‍🎓 Cargos para membros") over
+        "Editando pelo painel de **Cargos Automáticos**.", with no strip and no counter.
     - component: picker
-      says: A part edit draws the field's select alone; the pick saves it and the panel is drawn again.
+      description: >-
+        A part edit draws the field's select alone; the pick saves it and the panel is
+        drawn again.
     - component: card
-      says: A card the panel opens saves with a green Confirmar in place of Avançar.
+      description: >-
+        A card the panel opens saves with a green Confirmar in place of Avançar.
     - component: panel
-      says: The panel is drawn again with what was saved, saying once, under its description, which setting changed; the edit sends no message of its own.
-    rules:
-    - says: Edits from the panel are titled for what they edit and draw no strip or counter.
-      pinned_by:
+      description: >-
+        The panel is drawn again with what was saved, saying once, under its
+        description, which setting changed; the edit sends no message of its own.
+
+    # Tests: the rules it must keep, and the tests that guarantee them.
+    tests:
+    - rule: >-
+        Edits from the panel are titled for what they edit and draw no strip or counter.
+      by:
       - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_the_panel_opens_draws_a_strip
       - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_framed_screen_the_panel_opens_has_its_subtitle_and_the_report_line
-    - says: Every screen the panel opens is a card.
-      pinned_by:
+    - rule: Every screen the panel opens is a card.
+      by:
       - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_screen_the_panel_opens_is_a_card
-    - says: An item or a streamer edited from the panel returns to the updated panel.
-      pinned_by:
+    - rule: An item or a streamer edited from the panel returns to the updated panel.
+      by:
       - tests/behavioral/scenarios/test_panel_flow.py::test_a_streamer_edited_from_the_panel_returns_to_the_updated_panel
-  panel_question:
-    name: Panel action question
-    summary: An operation of the panel's Ações that changes the server asks first, and answers over its own question.
+
+- name: panel_question
+
+  # Docs: read by people and agents; the bot ignores it.
+  docs:
+    title: Panel action question
+    description: >-
+      An operation of the panel's Ações that changes the server asks first, and answers
+      over its own question.
+
+  # Interface: the screen's contract, checked by the code and the tests.
+  interface:
+    # Steps: the screens of the flow, in the order the admin meets them.
     steps:
     - component: panel
-      says: The operation's button beside its row of the Ações category.
+      description: The operation's button beside its row of the Ações category.
     - component: question
-      says: The question on a card that explains what will happen with the real counts ("🔄 Sincronizar cargos?"), Sim blue, Não grey.
+      description: >-
+        The question on a card that explains what will happen with the real counts ("🔄
+        Sincronizar cargos?"), Sim blue, Não grey.
     - component: question
-      says: Sim draws a progress card over the question ("🔄 Sincronizando cargos..."), then the outcome ("✨ Cargos sincronizados com sucesso!"); Não takes the question's message away.
-    rules:
-    - says: A card question of the panel answers over itself; nothing else is sent.
-      pinned_by:
+      description: >-
+        Sim draws a progress card over the question ("🔄 Sincronizando cargos..."), then
+        the outcome ("✨ Cargos sincronizados com sucesso!"); Não takes the question's
+        message away.
+
+    # Tests: the rules it must keep, and the tests that guarantee them.
+    tests:
+    - rule: A card question of the panel answers over itself; nothing else is sent.
+      by:
       - tests/forms/discord/test_discord_adapter.py::test_a_card_question_of_the_panel_answers_over_itself
-  disable:
-    name: Disable
-    summary: The panel's grey ⏹️ Desativar asks first, on a red card over the panel.
+
+- name: disable
+
+  # Docs: read by people and agents; the bot ignores it.
+  docs:
+    title: Disable
+    description: The panel's grey ⏹️ Desativar asks first, on a red card over the panel.
+
+  # Interface: the screen's contract, checked by the code and the tests.
+  interface:
+    # Steps: the screens of the flow, in the order the admin meets them.
     steps:
     - component: panel
-      says: ⏹️ Desativar on the bottom row.
+      description: ⏹️ Desativar on the bottom row.
     - component: dialog_delete
-      says: '"🚨 Apagar as configurações desse comando?" with Desativar e apagar red, Pausar blue while the feature is on, and Voltar.'
+      description: >-
+        "🚨 Apagar as configurações desse comando?" with Desativar e apagar red, Pausar
+        blue while the feature is on, and Voltar.
     - component: activation
-      says: Desativar e apagar draws "🚫 Funcionalidade desativada com sucesso!" over the question.
+      description: >-
+        Desativar e apagar draws "🚫 Funcionalidade desativada com sucesso!" over the
+        question.
     - component: panel
-      says: Pausar pauses and draws the panel again; Voltar draws the panel again.
-    rules:
-    - says: Every panel's disable question offers the pause while the feature is on.
-      pinned_by:
+      description: >-
+        Pausar pauses and draws the panel again; Voltar draws the panel again.
+
+    # Tests: the rules it must keep, and the tests that guarantee them.
+    tests:
+    - rule: Every panel's disable question offers the pause while the feature is on.
+      by:
       - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_every_panels_disable_question_offers_the_pause_while_it_is_on
-    - says: Delete asks first, and Voltar keeps everything.
-      pinned_by:
+    - rule: Delete asks first, and Voltar keeps everything.
+      by:
       - tests/behavioral/scenarios/test_panel_flow.py::test_delete_asks_first_and_back_keeps_everything
-    - says: A paused feature is asked without the pause.
-      pinned_by:
+    - rule: A paused feature is asked without the pause.
+      by:
       - tests/behavioral/scenarios/test_panel_flow.py::test_a_paused_feature_is_asked_without_the_pause_hint
-    - says: Desativar e apagar on a panel /setup's Gerenciar drew turns the message back into the category page, which says once that the feature was turned off, and sends the deactivation card on an ephemeral message of its own.
-      pinned_by:
+    - rule: >-
+        Desativar e apagar on a panel /setup's Gerenciar drew turns the message back
+        into the category page, which says once that the feature was turned off, and
+        sends the deactivation card on an ephemeral message of its own.
+      by:
       - tests/behavioral/scenarios/test_setup_flow.py::test_desativar_on_the_panel_gerenciar_drew_turns_it_back_into_the_page
-  remove:
-    name: Remove an item
-    summary: A Remover asks which items go when it can be several, then asks before they go, on a red card over the screen that asked.
+
+- name: remove
+
+  # Docs: read by people and agents; the bot ignores it.
+  docs:
+    title: Remove an item
+    description: >-
+      A Remover asks which items go when it can be several, then asks before they go, on
+      a red card over the screen that asked.
+
+  # Interface: the screen's contract, checked by the code and the tests.
+  interface:
+    # Steps: the screens of the flow, in the order the admin meets them.
     steps:
     - component: panel
-      says: The list's Remover, the panel's 🗑️ Remover, or an item's own red Remover.
+      description: >-
+        The list's Remover, the panel's 🗑️ Remover, or an item's own red Remover.
     - component: picker
-      says: Over several items, a select of the items to remove; a member-keyed list asks for the members instead.
+      description: >-
+        Over several items, a select of the items to remove; a member-keyed list asks
+        for the members instead.
     - component: member_picker
-      says: A list keyed by a member picks the members to remove on a member select.
+      description: >-
+        A list keyed by a member picks the members to remove on a member select.
     - component: dialog_remove
-      says: '"🗑️ Remover este item?" over the bullets of their names, a red Remover and Voltar; the only item of a list that must keep one asks to wait first.'
+      description: >-
+        "🗑️ Remover este item?" over the bullets of their names, a red Remover and
+        Voltar; the only item of a list that must keep one asks to wait first.
     - component: panel
-      says: Remover takes the items and the panel is drawn again; Voltar draws the screen that asked.
-    rules:
-    - says: Remover beside an item names it and takes it on confirm.
-      pinned_by:
+      description: >-
+        Remover takes the items and the panel is drawn again; Voltar draws the screen
+        that asked.
+
+    # Tests: the rules it must keep, and the tests that guarantee them.
+    tests:
+    - rule: Remover beside an item names it and takes it on confirm.
+      by:
       - tests/forms/form/test_manager.py::test_remove_beside_an_item_names_it_and_takes_it_on_confirm
-    - says: Removing the only item of a list the feature needs warns with the item and turns the feature off.
-      pinned_by:
+    - rule: >-
+        Removing the only item of a list the feature needs warns with the item and turns
+        the feature off.
+      by:
       - tests/forms/form/test_manager.py::test_removing_the_only_item_warns_with_the_item_and_disables_it
-  pause:
-    name: Pause and unpause
-    summary: 'No question: the panel is drawn again paused, and the pause is said beside it on a note that removes itself.'
+
+- name: pause
+
+  # Docs: read by people and agents; the bot ignores it.
+  docs:
+    title: Pause and unpause
+    description: >-
+      No question: the panel is drawn again paused, and the pause is said beside it on a
+      note that removes itself.
+
+  # Interface: the screen's contract, checked by the code and the tests.
+  interface:
+    # Steps: the screens of the flow, in the order the admin meets them.
     steps:
     - component: panel
-      says: ⏸️ Pausar on the bottom row.
+      description: ⏸️ Pausar on the bottom row.
     - component: panel
-      says: The panel is drawn again with "(Pausado)" after its title and ▶️ Despausar in place of Pausar.
+      description: >-
+        The panel is drawn again with "(Pausado)" after its title and ▶️ Despausar in
+        place of Pausar.
     - component: notice
-      says: '"⏸️ Comando pausado com sucesso!" beside it, removed after ViewConstants.ACTION_NOTICE_SECONDS.'
+      description: >-
+        "⏸️ Comando pausado com sucesso!" beside it, removed after
+        ViewConstants.ACTION_NOTICE_SECONDS.
     - component: notice
-      says: 'Despausar does the same the other way: the panel running again and "▶️ Comando despausado com sucesso!".'
-    rules:
-    - says: A pause saves in one click and draws the panel paused; the unpause draws it running.
-      pinned_by:
+      description: >-
+        Despausar does the same the other way: the panel running again and "▶️ Comando
+        despausado com sucesso!".
+
+    # Tests: the rules it must keep, and the tests that guarantee them.
+    tests:
+    - rule: >-
+        A pause saves in one click and draws the panel paused; the unpause draws it
+        running.
+      by:
       - tests/behavioral/scenarios/test_panel_flow.py::test_pause_saves_in_one_click_and_draws_the_panel_paused
       - tests/behavioral/scenarios/test_panel_flow.py::test_resume_saves_in_one_click_and_draws_the_panel_running
-    - says: The pause's message is dated by the click.
-      pinned_by:
+    - rule: The pause's message is dated by the click.
+      by:
       - tests/behavioral/scenarios/test_panel_flow.py::test_the_pause_message_is_dated_by_the_click
-  answering:
-    name: Answering every click
-    summary: 'A click never ends in Discord''s "Esta interação falhou" / "This interaction failed": every interaction gets a first answer within Discord''s three seconds.'
+
+- name: answering
+
+  # Docs: read by people and agents; the bot ignores it.
+  docs:
+    title: Answering every click
+    description: >-
+      A click never ends in Discord's "Esta interação falhou" / "This interaction
+      failed": every interaction gets a first answer within Discord's three seconds.
+
+  # Interface: the screen's contract, checked by the code and the tests.
+  interface:
+    # Steps: the screens of the flow, in the order the admin meets them.
     steps:
     - component: card
-      says: 'Held while loading: a click that waits (a lookup, previews, an upload) disables the message''s controls first (transitions.hold) and the next screen replaces them (release gives them back when nothing is drawn over).'
+      description: >-
+        Held while loading: a click that waits (a lookup, previews, an upload) disables
+        the message's controls first (transitions.hold) and the next screen replaces
+        them (release gives them back when nothing is drawn over).
     - component: card
-      says: 'Late-answer clock: when nothing answered a click after ViewConstants.DEFER_AFTER_SECONDS, the adapter defers it (Answering.start_clock in app/forms/discord/transitions.py); every first answer goes through Answering.first, so none is sent twice.'
+      description: >-
+        Late-answer clock: when nothing answered a click after
+        ViewConstants.DEFER_AFTER_SECONDS, the adapter defers it (Answering.start_clock
+        in app/forms/discord/transitions.py); every first answer goes through
+        Answering.first, so none is sent twice.
     - component: field
-      says: A modal with a file is answered before the file is kept (PendingUpload).
+      description: >-
+        A modal with a file is answered before the file is kept (PendingUpload).
     - component: card
-      says: An old click (an older revision) gets the current screen drawn again; a click that changes nothing is acknowledged (the Ack effect).
+      description: >-
+        An old click (an older revision) gets the current screen drawn again; a click
+        that changes nothing is acknowledged (the Ack effect).
     - component: expired
-      says: A click after the form expired or after a restart edits its own message to the expired notice with Abrir de novo (views.LateComponent, ReopenButton).
+      description: >-
+        A click after the form expired or after a restart edits its own message to the
+        expired notice with Abrir de novo (views.LateComponent, ReopenButton).
     - component: question
-      says: 'A view outside the forms answers every button too: a question answered twice defers the second click (ConfirmActionCard._answer).'
-    rules:
-    - says: A command that runs late is answered before the clock runs out, and each first answer is timed once.
-      pinned_by:
+      description: >-
+        A view outside the forms answers every button too: a question answered twice
+        defers the second click (ConfirmActionCard._answer).
+
+    # Tests: the rules it must keep, and the tests that guarantee them.
+    tests:
+    - rule: >-
+        A command that runs late is answered before the clock runs out, and each first
+        answer is timed once.
+      by:
       - tests/forms/discord/test_discord_adapter.py::test_a_command_that_runs_late_is_answered_before_the_clock_runs_out
       - tests/forms/discord/test_discord_adapter.py::test_each_first_answer_is_timed_once
-    - says: A modal with an image is answered before the image is kept.
-      pinned_by:
+    - rule: A modal with an image is answered before the image is kept.
+      by:
       - tests/behavioral/regressions/test_card.py::test_a_modal_with_an_image_is_answered_before_the_image_is_kept
-    - says: A stale click gets only the current screen.
-      pinned_by:
+    - rule: A stale click gets only the current screen.
+      by:
       - tests/forms/discord/test_discord_adapter.py::test_a_stale_click_gets_only_the_current_screen
       - tests/forms/form/test_form.py::test_a_click_from_an_older_screen_is_stale
-    - says: A duplicate click changes nothing.
-      pinned_by:
+    - rule: A duplicate click changes nothing.
+      by:
       - tests/forms/discord/test_discord_adapter.py::test_a_duplicate_click_changes_nothing
-    - says: A click on a forgotten session draws the expired message.
-      pinned_by:
+    - rule: A click on a forgotten session draws the expired message.
+      by:
       - tests/forms/discord/test_discord_adapter.py::test_a_click_on_a_forgotten_session_draws_the_expired_message
       - tests/behavioral/scenarios/test_card_flow.py::test_after_a_restart_only_the_reopen_button_opens_its_feature
-    - says: A click that waits disables the message's controls first and the next screen replaces them; they are given back when nothing is drawn over.
-      pinned_by:
+    - rule: >-
+        A click that waits disables the message's controls first and the next screen
+        replaces them; they are given back when nothing is drawn over.
+      by:
       - tests/forms/discord/test_discord_adapter.py::test_a_held_card_is_usable_again_when_its_screen_fails_to_draw
       - tests/behavioral/regressions/test_card.py::test_the_card_cannot_be_clicked_while_a_modal_lookup_runs
-    - says: 'Bounded calls: every effect''s call to Discord ends after ViewConstants.DISCORD_CALL_SECONDS.'
-      pinned_by:
+    - rule: >-
+        Bounded calls: every effect's call to Discord ends after
+        ViewConstants.DISCORD_CALL_SECONDS.
+      by:
       - tests/behavioral/regressions/test_card.py::test_a_screen_discord_never_answers_gives_the_card_back_to_the_admin

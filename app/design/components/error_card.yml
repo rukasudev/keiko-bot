@@ -1,67 +1,119 @@
-name: Error card
-summary: 'Something failed: red, 🚨 added before the title, the apology and how to recover, a divider, then the report line. A card when it ends a setup, an embed beside a screen otherwise; a Pré-visualizar that waits for an answer draws the same block on Keiko''s yellow warning card under ⚠️.'
-use_for: A save that failed; a duplicate item; a member's command Keiko will not run (/aniversário while self sign-up is off); a preview that needs an answer first ("⚠️ Imagem personalizada obrigatória").
-picked_by:
-- at: step
-  type: card
-  key: preview
-engine: A save that fails ends the setup on the red card (Finalize("error")); a refused click draws the red embed beside the screen (ShowError).
-drawn_by:
-- app/ui/embed.py:response_error_card
-- app/ui/embed.py:response_error_embed
-- app/ui/embed.py:message_card
-- app/ui/embed.py:card_footer
-- app/forms/discord/transitions.py:Executor.finalize
-- app/forms/discord/transitions.py:Executor.show_error
-- app/commands/birthdays/cog.py:Birthday.birthday_personal
-accent: danger
-copy_keys:
-- errors.generic
-- errors.item_already_registered
-- reminders_birthday.ui.errors.self_registration_off
-- vocabulary.fallbacks.footer
-anatomy:
-- id: title
-  kind: text
-  role: message_title
-  says: The block's title after 🚨, or after ⚠️ on the warning card, in the smaller message title and in sentence case.
-- id: message
-  kind: text
-  role: body
-  says: The apology and how to recover.
-- id: footer
-  kind: text
-  role: secondary
-  copy_keys:
-  - vocabulary.fallbacks.footer
-  says: A divider and the standard report line.
-# open: a row of the error -> its buttons, in order
-rows: {}
-# open: variant names -> how a screen comes to draw it
-variants:
-  ends_a_setup:
-    says: A failed save ends the setup on the red card, the generic error or, for a duplicate, `item_already_registered`.
-  beside_a_screen:
-    says: 'A refusal Keiko tells on its own message draws the same block as a red embed (response_error_embed), unless the block writes `refusal: field`: then it is the Refusal component''s plain line.'
-  refused_command:
-    says: 'A member''s command Keiko will not run: the command''s error block as the red card, as `/aniversário` draws it while self sign-up is off ("🚨 Autocadastro desativado").'
-  warning:
-    says: 'A card''s preview that waits for an answer: Keiko''s yellow warning card under ⚠️, its block named by `preview.error`.'
-    keys:
-    - preview
-rules:
-- says: Errors begin with an apology and always give a recovery hint.
-- says: The error's 🚨 is added before the title by the primitive; never write it in the copy.
-  pinned_by:
-  - tests/behavioral/contracts/test_copy_primitives.py::test_an_error_block_fills_its_values
-  - tests/behavioral/contracts/test_copy_primitives.py::test_an_error_of_the_shared_file_draws_as_it_always_did
-- says: An error always writes both its title and its message.
-- says: Every card's footer comes after a divider; never paint an error or a success yellow.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_card_draws_two_dividers_in_a_row
-- says: Every error and warning title is in sentence case in both locales; only a feature's or a platform's name keeps its capitals ("Imagem personalizada obrigatória", "Canal do YouTube obrigatório").
-do:
-- Write an error as "I'm sorry, but ..." / "Sinto muito, mas ..." or "Oops! ..." / "Ops! ..." with how to recover.
-dont:
-- Never add 🚨 to an error's title in the copy.
-in_code: Which block a failure draws comes from the engine (Finalize kind, ShowError) and the card's `preview.error`; the warning card is response_error_card(warning=True). The page sets the accents, the signs and the text roles.
+name: error_card
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Error card
+  category: feedback
+  description: >-
+    Something failed: red, 🚨 added before the title, the apology and how to recover, a
+    divider, then the report line. A card when it ends a setup, an embed beside a screen
+    otherwise; a Pré-visualizar that waits for an answer draws the same block on Keiko's
+    yellow warning card under ⚠️.
+  when_to_use: >-
+    A save that failed; a duplicate item; a member's command Keiko will not run
+    (/aniversário while self sign-up is off); a preview that needs an answer first ("⚠️
+    Imagem personalizada obrigatória").
+  do:
+  - >-
+    Write an error as "I'm sorry, but ..." / "Sinto muito, mas ..." or "Oops! ..." /
+    "Ops! ..." with how to recover.
+  dont:
+  - Never add 🚨 to an error's title in the copy.
+  notes: >-
+    Which block a failure draws comes from the engine (Finalize kind, ShowError) and the
+    card's `preview.error`; the warning card is response_error_card(warning=True). The
+    page sets the accents, the signs and the text roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: danger
+    image: null
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: step
+    type: card
+    key: preview
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: message_title
+    description: >-
+      The block's title after 🚨, or after ⚠️ on the warning card, in the smaller message
+      title and in sentence case.
+  - name: message
+    type: text
+    style: body
+    description: The apology and how to recover.
+  - name: footer
+    type: text
+    style: secondary
+    content: [vocabulary.fallbacks.footer]
+    description: A divider and the standard report line.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: ends_a_setup
+    description: >-
+      A failed save ends the setup on the red card, the generic error or, for a
+      duplicate, `item_already_registered`.
+  - name: beside_a_screen
+    description: >-
+      A refusal Keiko tells on its own message draws the same block as a red embed
+      (response_error_embed), unless the block writes `refusal: field`: then it is the
+      Refusal component's plain line.
+  - name: refused_command
+    description: >-
+      A member's command Keiko will not run: the command's error block as the red card,
+      as `/aniversário` draws it while self sign-up is off ("🚨 Autocadastro
+      desativado").
+  - name: warning
+    props: [preview]
+    description: >-
+      A card's preview that waits for an answer: Keiko's yellow warning card under ⚠️,
+      its block named by `preview.error`.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: Errors begin with an apology and always give a recovery hint.
+  - rule: >-
+      The error's 🚨 is added before the title by the primitive; never write it in the
+      copy.
+    by:
+    - tests/behavioral/contracts/test_copy_primitives.py::test_an_error_block_fills_its_values
+    - tests/behavioral/contracts/test_copy_primitives.py::test_an_error_of_the_shared_file_draws_as_it_always_did
+  - rule: An error always writes both its title and its message.
+  - rule: >-
+      Every card's footer comes after a divider; never paint an error or a success
+      yellow.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_card_draws_two_dividers_in_a_row
+  - rule: >-
+      Every error and warning title is in sentence case in both locales; only a
+      feature's or a platform's name keeps its capitals ("Imagem personalizada
+      obrigatória", "Canal do YouTube obrigatório").
+
+  # Source: the code that draws it.
+  source:
+    entry: >-
+      A save that fails ends the setup on the red card (Finalize("error")); a refused
+      click draws the red embed beside the screen (ShowError).
+    files:
+    - app/ui/embed.py:response_error_card
+    - app/ui/embed.py:response_error_embed
+    - app/ui/embed.py:message_card
+    - app/ui/embed.py:card_footer
+    - app/forms/discord/transitions.py:Executor.finalize
+    - app/forms/discord/transitions.py:Executor.show_error
+    - app/commands/birthdays/cog.py:Birthday.birthday_personal
+    content:
+    - errors.generic
+    - errors.item_already_registered
+    - reminders_birthday.ui.errors.self_registration_off
+    - vocabulary.fallbacks.footer

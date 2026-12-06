@@ -898,7 +898,8 @@ def _git_head() -> str:
 
 def edited(document: Any, path: Path, request: Mapping[str, Any]) -> Any:
     """`document` with the edit of `request` applied, refused when it reaches a place
-    the page does not edit."""
+    the page does not edit; the request names the place in the page's words, and
+    `source.catalog_path` finds it in the file."""
     steps = list(request.get("path") or ())
     operation = request.get("op", "set")
     allowed = TOKEN_EDITS if path.name == "tokens.yml" else COMPONENT_EDITS
@@ -911,6 +912,8 @@ def edited(document: Any, path: Path, request: Mapping[str, Any]) -> Any:
             f"{path.name}: the page does not edit {where or 'the file'}", where
         )
     result = copy.deepcopy(document)
+    file = "tokens" if path.name == "tokens.yml" else "component"
+    steps, written = source.catalog_path(result, file, steps)
     parent = _walk(result, steps[:-1], where)
     last = steps[-1]
     if operation == "move":
@@ -923,9 +926,9 @@ def edited(document: Any, path: Path, request: Mapping[str, Any]) -> Any:
             parent.pop(last, None)
     else:
         if isinstance(parent, list):
-            parent[_index(parent, last, where)] = request.get("value")
+            parent[_index(parent, last, where)] = written(request.get("value"))
         else:
-            parent[last] = request.get("value")
+            parent[last] = written(request.get("value"))
     return result
 
 

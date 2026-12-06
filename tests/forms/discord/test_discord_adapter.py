@@ -1420,8 +1420,8 @@ def test_a_screen_wears_the_accent_and_the_picture_of_its_component():
     )
 
     assert _accent_and_picture(asked) == (
-        int(colour(spec.accent), 16),
-        picture(spec.picture),
+        int(colour(spec.keiko.tokens.color), 16),
+        picture(spec.keiko.tokens.image),
     )
     own = replace(asked, color=colour("warning"), thumbnail=picture("nerd"))
     assert _accent_and_picture(own) == (int(colour("warning"), 16), picture("nerd"))

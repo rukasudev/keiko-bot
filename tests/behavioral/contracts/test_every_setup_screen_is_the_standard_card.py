@@ -138,8 +138,8 @@ SEPARATOR = discord.ComponentType.separator.value
 ACTION_ROW = discord.ComponentType.action_row.value
 BUTTON = discord.ComponentType.button.value
 
-DESCRIPTION_BUDGET = tokens().budgets.description
-STEP_LINE_BUDGET = tokens().budgets.step_line
+DESCRIPTION_BUDGET = tokens().interface.limits.description
+STEP_LINE_BUDGET = tokens().interface.limits.step_line
 NUMBER, COUNT = "910001", "910002"
 KEYCAP = "\N{COMBINING ENCLOSING KEYCAP}"
 LABEL = re.compile(r"^(?P<emoji>\S+) \*\*(?P<label>[^*].*?)\*\*")

@@ -724,7 +724,7 @@ def test_no_picture_of_keiko_is_written_outside_the_design_catalog():
     its address written nowhere in the code of app/."""
     from app.core.design import tokens
 
-    addresses = [shown.url for _name, shown in tokens().pictures]
+    addresses = [shown.value for _name, shown in tokens().keiko.images]
     offenders = [
         _relative(path)
         for path in python_files(os.path.join(ROOT, "app"))

@@ -269,7 +269,7 @@ def test_a_refused_text_names_its_field_and_writes_nothing(tool, request_, field
         (
             "/api/look",
             {"button": "pause", "scope": "token", "style": "blue"},
-            "buttons.pause.style",
+            "keiko.buttons.pause.style",
         ),
         (
             "/api/look",
@@ -280,9 +280,13 @@ def test_a_refused_text_names_its_field_and_writes_nothing(tool, request_, field
                 "row": "below",
                 "style": "blue",
             },
-            "rows.below.1.style",
+            "keiko.actions.0.items.1.style",
         ),
-        ("/api/accent", {"component": "dialog_delete", "accent": "pink"}, "accent"),
+        (
+            "/api/accent",
+            {"component": "dialog_delete", "accent": "pink"},
+            "keiko.tokens.color",
+        ),
         (
             "/api/row",
             {"component": "dialog_delete", "row": "below", "from": 0, "to": 9},

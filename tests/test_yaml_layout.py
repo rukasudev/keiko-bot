@@ -1,6 +1,8 @@
 """Every YAML file is laid out by its schema: a union item writes its kind first, then
 the closed keys in schema order, then the open blocks, each under one `# open:` line;
-a model `in_order` writes every key in schema order.
+a model `in_order` writes every key in schema order; and a block its model gives a
+comment line (the design catalog's `docs`, `keiko`, `interface` and the blocks of an
+interface, from `COMMENTS` in app/core/design.py) carries that line right above it.
 
 The files not converted yet are listed in `EXCEPTIONS` by type; a listed file that
 already follows the standard fails, so the list only shrinks. A type without a schema
@@ -24,6 +26,7 @@ from scripts.keiko.yamldoc.schema import read_schema  # noqa: E402
 
 from app.core.commands import REPOSITORY, YAML_TYPES  # noqa: E402
 from app.core.copy_schema import CommandCopy  # noqa: E402
+from app.core.design import COMMENTS, Component  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
@@ -123,6 +126,28 @@ def test_a_broken_layout_says_where_and_how_to_fix_it(broken, says):
     problems = read_file(read_schema(Flow), broken, "flow.yml").problems
 
     assert any(says in str(problem) for problem in problems), [str(p) for p in problems]
+
+
+@pytest.mark.parametrize(
+    "block, written",
+    [
+        ("docs", ""),
+        ("slots", "# Slots: the parts.\n"),
+    ],
+    ids=["missing", "reworded"],
+)
+def test_a_block_its_model_comments_carries_its_comment_line(block, written):
+    path = REPOSITORY / "app" / "design" / "components" / "refusal.yml"
+    line = f"# {COMMENTS[block]}"
+    text = path.read_text(encoding="utf-8")
+    assert line in text
+
+    broken = text.replace(f"{line}\n", written)
+    problems = read_file(read_schema(Component), broken, "refusal.yml").problems
+
+    assert [problem.message for problem in problems] == [
+        f"`{block}` needs its comment line `{line}` right above it"
+    ]
 
 
 def test_an_open_file_needs_its_comment_line():

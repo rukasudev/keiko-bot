@@ -6,7 +6,9 @@ The page is the same bytes on every build, names each picture it draws by what i
 shows, so a Mac and CI write the same page, keeps a margin under its size limit, and
 `make docs --check` refuses a stale one. The catalog files are written by the edit
 tool in the layout the layout check keeps, so writing back what a file says gives the
-file byte for byte, and the editor starts from the catalog's own words. The editor
+file byte for byte: a sentence too long for its line folded at 88 columns, a short list
+of names on one line, both read back as written; and the editor starts from the
+catalog's own words. The editor
 writes what the bot reads and the prose, and nothing else; an edit the catalog's
 model refuses never reaches a file, and its refusal names the field. The renderer
 draws a screen from the payload Discord got and nothing else. Every variant is listed
@@ -27,13 +29,14 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
+import yaml
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from scripts.keiko.designdoc import edit, source  # noqa: E402
+from scripts.keiko.designdoc import edit, source, writer  # noqa: E402
 from scripts.keiko.designdoc.assets import (  # noqa: E402
     LARGEST,
     Assets,
@@ -48,6 +51,7 @@ from scripts.keiko.yamldoc import DOCS, current, main, write  # noqa: E402
 from scripts.keiko.yamldoc.files import read_file  # noqa: E402
 from scripts.keiko.yamldoc.schema import read_schema  # noqa: E402
 
+from app.core.design import COMMENTS, Styles  # noqa: E402
 from app.core.utils import ml  # noqa: E402
 
 pytestmark = pytest.mark.unit
@@ -64,6 +68,18 @@ def _catalog_copy(tmp_path: Path) -> edit.Editor:
     return edit.Editor(
         folder=tmp_path / "design", runner=runner, docs=tmp_path / "docs"
     )
+
+
+def _in_page_words(path: Path) -> dict:
+    """The catalog file at `path` as the page and its editor name its keys."""
+    read = source.validated(path, source.read(path))
+    if path.name == "tokens.yml":
+        return source.page_tokens(read)
+    return source.page_component(read)
+
+
+def _rows(path: Path) -> dict:
+    return _in_page_words(path)["rows"]
 
 
 def test_the_design_page_and_its_text_are_current():
@@ -142,12 +158,42 @@ def test_writing_back_a_catalog_file_gives_it_byte_for_byte(path):
     assert read_file(schema, written, source.shown(path)).problems == []
 
 
+def test_the_writer_folds_a_long_sentence_and_inlines_a_short_list_of_names():
+    """A sentence too long for its line is written folded at 88 columns and a list of
+    names that fits one line is written on it, and both read back as they were."""
+    sentence = " ".join(["Keiko draws a value the way its data reads best."] * 4)
+    document = {
+        "docs": {
+            "description": sentence,
+            "fields": [],
+            "colons": "Beside its label.",
+            "reviews": [
+                {
+                    "name": "A",
+                    "commands": ["welcome", "roles"],
+                    "why": "w",
+                    "description": "d",
+                }
+            ],
+            "panel": "As the review.",
+        }
+    }
+
+    text = writer.written(document, read_schema(Styles), {})
+
+    assert "  description: >-\n" in text
+    assert "    commands: [welcome, roles]\n" in text
+    assert max(len(line) for line in text.splitlines()) <= 88
+    assert yaml.safe_load(text) == document
+    assert text.startswith(f"# {COMMENTS['docs']}\ndocs:\n")
+
+
 @pytest.mark.parametrize(
     "request_, field",
     [
         (
             {"file": "tokens", "path": ["colours", "brand", "hex"], "value": "4f97f9"},
-            "colours.brand.hex",
+            "keiko.colors.brand.$value",
         ),
         (
             {
@@ -155,7 +201,7 @@ def test_writing_back_a_catalog_file_gives_it_byte_for_byte(path):
                 "path": ["rows", "below", 1, "style"],
                 "value": "blue",
             },
-            "rows.below.1.style",
+            "keiko.actions.0.items.1.style",
         ),
         ({"file": "tokens", "path": ["signs", "error"], "value": "x"}, "signs.error"),
     ],
@@ -179,7 +225,7 @@ def test_an_edit_the_catalog_refuses_names_its_field_and_writes_nothing(
 def test_an_accepted_edit_writes_the_canonical_layout_and_rebuilds_the_page(tmp_path):
     editor = _catalog_copy(tmp_path)
     path = tmp_path / "design" / "components" / "dialog_delete.yml"
-    names = [button["name"] for button in source.read(path)["rows"]["below"]]
+    names = [button["name"] for button in _rows(path)["below"]]
 
     status, answer = editor.apply(
         {
@@ -192,11 +238,11 @@ def test_an_accepted_edit_writes_the_canonical_layout_and_rebuilds_the_page(tmp_
     )
 
     assert status == 200
-    rows = source.read(path)["rows"]["below"]
+    rows = _rows(path)["below"]
     assert [button["name"] for button in rows] == [names[1], names[0], *names[2:]]
     schema = read_schema(source.model_of(path))
     assert read_file(schema, path.read_text(encoding="utf-8"), "f.yml").problems == []
-    assert f"+  - name: {names[0]}" in answer["diff"]
+    assert f"+    - name: {names[0]}" in answer["diff"]
     assert "reviewed commit and a published version" in answer["notice"]
     assert (tmp_path / "docs" / PAGE).exists()
 
@@ -241,8 +287,7 @@ def test_a_rule_with_code_and_emoji_goes_through_the_editor_unchanged(tmp_path):
     for key, path, says in found[:3]:
         target = editor.file(key)
         before = target.read_bytes()
-        steps = path
-        assert source.read(target)[steps[0]][steps[1]][steps[2]] == says
+        assert _in_page_words(target)[path[0]][path[1]][path[2]] == says
         body = json.dumps({"file": key, "op": "set", "path": path, "value": says})
 
         answer = edit.reply(editor, "POST", "/api/edit", body.encode("utf-8"))
@@ -255,7 +300,7 @@ def test_a_rule_with_code_and_emoji_goes_through_the_editor_unchanged(tmp_path):
 def test_the_page_carries_the_catalogs_own_words_for_every_editor():
     page = build().data
     for item in page["components"]:
-        written = source.read(source.CATALOG / "components" / f"{item['id']}.yml")
+        written = _in_page_words(source.CATALOG / "components" / f"{item['id']}.yml")
         for key in ("summary", "use_for", "in_code"):
             assert item[key] == written[key]
         assert item["do"] == list(written.get("do") or ())
