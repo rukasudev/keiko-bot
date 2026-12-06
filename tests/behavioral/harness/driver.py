@@ -27,6 +27,7 @@ from app.forms.discord.callbacks import RUNTIME
 from app.forms.discord.interactions import decode as decode_component_id
 from app.forms.form.form_state import Status
 from tests.behavioral.harness import locators
+from app.core import cooldowns
 from app.core.commands import commands, setup_features
 from tests.generators.moderations import recorded_server, seed_cog
 from tests.behavioral.harness.errors import (
@@ -526,10 +527,13 @@ class FormScenario:
     def later(self, seconds: float) -> Iterator[None]:
         """The clock reads `seconds` later for what runs inside: the deadline a
         session counts from, the fifteen minutes Discord honours an interaction
-        token, a cooldown, the expiry loop's pass."""
+        token, a cooldown (a panel button's, a member's between two messages), the
+        expiry loop's pass."""
         self.store.record("later", actor="clock", values=seconds)
         real_now = callbacks._now
-        clocks = {module: module.time for module in (callbacks, transitions)}
+        clocks = {
+            module: module.time for module in (callbacks, transitions, cooldowns)
+        }
         shifted = SimpleNamespace(
             **{name: getattr(time, name) for name in dir(time) if not name.startswith("_")}
         )
@@ -584,7 +588,8 @@ class FormScenario:
                        content_contains: Optional[str] = None,
                        has_component: Optional[str] = None,
                        ephemeral: Optional[bool] = None,
-                       components_v2: Optional[bool] = None) -> Dict[str, Any]:
+                       components_v2: Optional[bool] = None,
+                       files: Optional[List[str]] = None) -> Dict[str, Any]:
         event = self._last_content_event()
         embed = event.get("embed") or {}
         title = embed.get("title") or _card_title(event.get("components") or [])
@@ -605,6 +610,10 @@ class FormScenario:
             self._fail(f"expected ephemeral={ephemeral}, event says {event.get('ephemeral')}")
         if components_v2 is not None and bool(event.get("components_v2")) != components_v2:
             self._fail(f"expected components_v2={components_v2}")
+        if files is not None:
+            carried = self._files_of(event)
+            if carried != files:
+                self._fail(f"expected the files {files}, the message carries {carried}")
         if has_component is not None:
             self.expect_component(label_or_action=has_component)
         return event
@@ -807,6 +816,18 @@ class FormScenario:
         oldest first."""
         return [message for message in self.store.messages.values() if not message.deleted]
 
+    def attachment(self, name: str, *, on: Optional[FakeMessage] = None) -> bytes:
+        """The bytes of the file `name` the current message, or `on`, carries: the
+        picture a member opens on it."""
+        message = on or self._require_message()
+        attached = {item.filename: item.data for item in message.attachments}
+        if name not in attached:
+            raise LocatorError(
+                f"the message carries no file {name!r} (files: {list(attached)})",
+                self.transcript,
+            )
+        return attached[name]
+
     def alias(self, message: FakeMessage) -> str:
         """The name the transcript and `outputs` give `message`: M1, M2..."""
         return self.store.alias(message.id)
@@ -970,6 +991,15 @@ class FormScenario:
     def _current_step_key(self) -> Optional[str]:
         session = self.session
         return session.cursor if session is not None else None
+
+    def _files_of(self, event: Dict[str, Any]) -> List[str]:
+        """The names of the files the message of `event` carries now."""
+        shown = [
+            message
+            for message_id, message in self.store.messages.items()
+            if self.store.aliases.get(message_id) == event.get("message")
+        ]
+        return [item.filename for item in shown[0].attachments] if shown else []
 
     def _last_content_event(self) -> Dict[str, Any]:
         for event in reversed(self.store.events):

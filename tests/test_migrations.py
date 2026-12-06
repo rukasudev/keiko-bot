@@ -541,6 +541,7 @@ def test_the_shipped_files_form_a_clean_plan_from_an_empty_ledger():
         "schema/0006_analytics_and_traces",
         "schema/0007_youtube_lives",
         "schema/0008_kick_lives",
+        "schema/0009_levels",
         "data/0001_bot_defaults",
         "data/0002_server_settings",
         "data/0003_cogs_and_keiko",

@@ -38,6 +38,28 @@ class MemberJoined:
 
 
 @dataclass(frozen=True)
+class MemberLeft:
+    """A member who left a server or was removed from it, as a member when Discord's
+    cache held them and as a user otherwise."""
+
+    guild_id: str
+    user_id: str
+    user: Any
+
+
+@dataclass(frozen=True)
+class VoiceChanged:
+    """A member who joined, left or moved between a server's calls, or changed their
+    state in one: their voice state before and after."""
+
+    guild_id: str
+    user_id: str
+    member: Any
+    before: Any
+    after: Any
+
+
+@dataclass(frozen=True)
 class MessageSent:
     """A message someone sent, its server's prefix once known, and whether the prefix
     chain ended on it."""
@@ -64,6 +86,14 @@ class MessageEdited:
 @dataclass(frozen=True)
 class GuildJoined:
     """A server that added Keiko."""
+
+    guild_id: str
+    guild: Any
+
+
+@dataclass(frozen=True)
+class GuildLeft:
+    """A server that removed Keiko, or that Keiko left."""
 
     guild_id: str
     guild: Any
@@ -112,16 +142,20 @@ class WebhookReply:
 
 
 MemberHook = Callable[[MemberJoined], Awaitable[None]]
+LeaveHook = Callable[[MemberLeft], Awaitable[None]]
+VoiceHook = Callable[[VoiceChanged], Awaitable[None]]
 MessageHook = Callable[[MessageSent], Awaitable[None]]
 PrefixHook = Callable[[MessageSent], Awaitable[bool]]
 EditHook = Callable[[MessageEdited], Awaitable[None]]
 GuildJoinHook = Callable[[GuildJoined], Awaitable[None]]
+GuildLeaveHook = Callable[[GuildLeft], Awaitable[None]]
 ReactionHook = Callable[[ReactionChanged], Awaitable[None]]
 ViewsHook = Callable[[], Iterable[Any]]
 ItemsHook = Callable[[], Iterable[type[Any]]]
 ReminderHandler = Callable[[Reminder], None]
 WebhookHandler = Callable[[WebhookEvent], WebhookReply]
 ScheduleHandler = Callable[[Sequence[Mapping[str, Any]]], Awaitable[None]]
+PreviewHandler = Callable[..., Awaitable[str]]
 Opener = Callable[[Any, str], Awaitable[None]]
 
 
@@ -170,10 +204,11 @@ COPY_FILE = "copy.yml"
 FORM_FILE = "form.yml"
 GLOBAL = "global"
 
-ParentGroup = Literal["moderations", "notifications", "integrations"]
+ParentGroup = Literal["moderations", "notifications", "community", "integrations"]
 PARENT_GROUPS: Mapping[ParentGroup, str] = {
     "moderations": "🛡️",
     "notifications": "🔔",
+    "community": "🎉",
     "integrations": "🔌",
 }
 
@@ -184,10 +219,13 @@ class Hooks:
 
     member_joined: MemberHook | None = None
     join_stage: JoinStage = JoinStage.ANNOUNCES
+    member_left: LeaveHook | None = None
+    voice_changed: VoiceHook | None = None
     message_sent: MessageHook | None = None
     prefixed_message: PrefixHook | None = None
     message_edited: EditHook | None = None
     guild_joined: GuildJoinHook | None = None
+    guild_left: GuildLeaveHook | None = None
     reaction_changed: ReactionHook | None = None
     persistent_views: ViewsHook | None = None
     dynamic_items: ItemsHook | None = None
@@ -205,6 +243,7 @@ class Command:
     reminders: Mapping[str, ReminderHandler] = field(default_factory=dict)
     webhooks: Mapping[str, WebhookHandler] = field(default_factory=dict)
     schedules: Mapping[str, ScheduleHandler] = field(default_factory=dict)
+    previews: Mapping[str, PreviewHandler] = field(default_factory=dict)
     opens: Opener | None = None
     actions: Mapping[str, MessageActionHandler] = field(default_factory=dict)
     group: ParentGroup | Literal[""] = ""
@@ -214,6 +253,7 @@ class Command:
     channel_permissions: tuple[str, ...] = ()
     server_permissions: tuple[str, ...] = ()
     assigns_roles: bool = False
+    about_keiko: bool = False
     lazy: bool = False
 
     def __post_init__(self) -> None:
@@ -580,6 +620,24 @@ def member_hooks() -> tuple[tuple[str, MemberHook], ...]:
     return tuple((key, hook) for _stage, key, hook in staged)
 
 
+def leave_hooks() -> tuple[tuple[str, LeaveHook], ...]:
+    """The hooks a member who left a server reaches, in the declared order."""
+    return tuple(
+        (command.key, command.hooks.member_left)
+        for command in commands()
+        if command.hooks.member_left is not None
+    )
+
+
+def voice_hooks() -> tuple[tuple[str, VoiceHook], ...]:
+    """The hooks a change in a server's calls reaches, in the declared order."""
+    return tuple(
+        (command.key, command.hooks.voice_changed)
+        for command in commands()
+        if command.hooks.voice_changed is not None
+    )
+
+
 def message_hooks() -> tuple[tuple[str, MessageHook], ...]:
     """The hooks every message reaches, in the declared order."""
     return tuple(
@@ -623,6 +681,15 @@ def reaction_hooks() -> tuple[tuple[str, ReactionHook], ...]:
         (command.key, command.hooks.reaction_changed)
         for command in commands()
         if command.hooks.reaction_changed is not None
+    )
+
+
+def guild_leave_hooks() -> tuple[tuple[str, GuildLeaveHook], ...]:
+    """The hooks a server that removed Keiko reaches, in the declared order."""
+    return tuple(
+        (command.key, command.hooks.guild_left)
+        for command in commands()
+        if command.hooks.guild_left is not None
     )
 
 

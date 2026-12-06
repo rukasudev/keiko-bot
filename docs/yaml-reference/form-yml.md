@@ -541,7 +541,7 @@ One value chosen on a select of declared options.
 | `when` | Leaf or All or AnyOf or Not or null | `null` | Shows the section only while the rule over the card's state holds; a hidden section is never required and reads no line on the review or the panel. |
 | `appears_in` | one of `everywhere`, `setup`, `panel` | `"everywhere"` | Where the card draws the section: always, only while nothing is saved (`setup`, for what a first setup offers once), or only once something is (`panel`). |
 | `placeholder` | text in both locales or null | `null` | The grey hint of the section's select on the card; when left out, the title of the section's own screen, or its label where it has none. |
-| `options` | list of Option | required | The values to pick among. |
+| `options` | list of CardOption | required | The values to pick among. |
 | `dependents` | list of ResetRule | `[]` | Keys a change clears when their check fails with the new value, such as a day the new month does not have. |
 
 ## ModalInputSection
@@ -753,6 +753,18 @@ The modal a section opens.
 |---|---|---|---|
 | `title` | text in both locales | required | The modal's title, after the section's emoji. |
 
+## CardOption
+
+One choice of a card's value select, which a server may need Keiko Premium to pick.
+
+| Key | Type | Required or default | What it does |
+|---|---|---|---|
+| `label` | text in both locales | required | The text of the choice's button or select row. |
+| `value` | text or yes or no or number | required | The value stored when the choice is picked, typed as written (a number stays a number); rules compare with it. |
+| `style` | one of `primary`, `secondary`, `success`, `danger` or null | `null` | The colour of the choice's button on a single choice step, grey when left out; a select's option has no button. |
+| `description` | text in both locales or null | `null` | A line under the choice on its select, or beside it as a block option on a single choice step, for choices such as modes that need a sentence each. |
+| `premium` | yes or no | `false` | A choice only a server with Keiko Premium picks: its select shows the premium mark beside its label, and picking it without Premium is refused where it is picked, the select back to the value it had and the reason told once beside the card. |
+
 ## ResetRule
 
 A dependent key a change clears when the validator rejects it with the change.
@@ -787,6 +799,7 @@ One native select of a selects section.
 | `placeholder` | text in both locales | required | The grey hint inside the empty select. |
 | `max` | number | `25` | The most channels or roles the select takes at once, from 1 to Discord's 25. Examples: `10`. Rules: minimum 1, maximum 25. |
 | `powerful_roles_warning` | text in both locales or null | `null` | Keeps a picked role that can moderate the server (Administrator, Manage Server, Manage Roles or Ban Members) and tells the admin this text, with `$roles`; only on `assignable_roles`. |
+| `calls` | yes or no | `false` | Offers the server's calls too, beside its text channels; only on `channels`. Examples: `true`. |
 
 ## Design
 

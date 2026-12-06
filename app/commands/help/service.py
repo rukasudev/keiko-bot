@@ -46,12 +46,18 @@ def command_fields(
     listed: Sequence[Listed], locale: str, configures: bool
 ) -> Dict[str, List[Listed]]:
     """The commands a reader is shown, by the title of the field that lists them: the
-    slash commands everyone can run, the message menus the reader can run, then, for
-    whoever configures Keiko, what configures it outside a group and each parent
-    group in /setup's order."""
+    slash commands everyone can run, the ones about Keiko itself, the message menus
+    the reader can run, then, for whoever configures Keiko, what configures it
+    outside a group and each parent group in /setup's order."""
+    everyone = [
+        command for command in listed if not command.configures and not command.menu
+    ]
     fields = {
         ml("help.ui.records.commands.lines.general", locale): [
-            command for command in listed if not command.configures and not command.menu
+            command for command in everyone if not command.about
+        ],
+        ml("help.ui.records.commands.lines.about", locale): [
+            command for command in everyone if command.about
         ],
         ml("help.ui.records.commands.lines.menus", locale): [
             command

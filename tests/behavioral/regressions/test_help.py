@@ -5,7 +5,7 @@ import discord
 import pytest
 
 from app.commands.help.service import ExecuteCommandButton, send_help
-from app.core.commands import PARENT_GROUPS
+from app.core.commands import PARENT_GROUPS, commands
 from app.core.utils import fill, ml
 from app.forms.features import feature_keys
 from tests.helpers.slash_tree import synced_tree
@@ -93,9 +93,10 @@ async def test_the_help_lists_what_a_member_can_run(scenario_factory, locale):
     a member, on the PR9 front-door review.
 
     Guaranteed: a member's /help, answered only to them, lists every slash command
-    anyone can run under the general commands on the first page, then every message
-    app anyone can run under how to reach them on a page of their own, and nothing
-    that configures Keiko.
+    anyone can run under the general commands on the first page, the ones about
+    Keiko itself (/help, /ping, /report, /support) under Keiko's Tricks on the next,
+    then every message app anyone can run under how to reach them on a page of
+    their own, and nothing that configures Keiko.
     """
     listed = (await synced_tree()).listed[locale]
     anyone = [command for command in listed if not command.configures]
@@ -104,11 +105,20 @@ async def test_the_help_lists_what_a_member_can_run(scenario_factory, locale):
         reader(scenario_factory, discord.Permissions.none(), locale), listed
     )
 
-    general = ml(f"{LINES}.general", locale)
-    assert pages == [[general], [ml(f"{LINES}.menus", locale)]]
+    general, about = ml(f"{LINES}.general", locale), ml(f"{LINES}.about", locale)
+    assert pages == [[general], [about], [ml(f"{LINES}.menus", locale)]]
     assert sorted(fields[general]) == sorted(
-        command.name for command in anyone if not command.menu
+        command.name for command in anyone if not command.menu and not command.about
     )
+    assert sorted(fields[about]) == sorted(
+        command.name for command in anyone if command.about
+    )
+    assert {command.english for command in anyone if command.about} == {
+        "/help",
+        "/ping",
+        "/report",
+        "/support",
+    }
     assert menus_field(fields, locale) == (
         ml(f"{LINES}.menus_path", locale),
         sorted(command.name for command in anyone if command.menu),
@@ -128,11 +138,13 @@ async def test_the_help_adds_what_configures_keiko_for_whoever_manages_the_serve
     `send_help`. Consumer that exposed it: /ajuda typed by a moderator with Manage
     Server, on the PR9 front-door review.
 
-    Guaranteed: whoever holds Manage Server gets, after the general commands, every
+    Guaranteed: whoever holds Manage Server gets, after the general commands and the
+    ones about Keiko, every
     message app, the link check among them, then the slash commands that configure
     Keiko outside a group under setup, then one field per parent group in /setup's
     order, titled by its emoji and its name, each listing every command under it,
-    two fields a page, privately.
+    two fields a page, privately; a parent group that holds no command yet has no
+    field.
     """
     listed = (await synced_tree()).listed[locale]
     grouped = {group: under(group, listed, locale) for group in PARENT_GROUPS}
@@ -144,11 +156,17 @@ async def test_the_help_adds_what_configures_keiko_for_whoever_manages_the_serve
 
     titles = [
         ml(f"{LINES}.general", locale),
+        ml(f"{LINES}.about", locale),
         ml(f"{LINES}.menus", locale),
         ml(f"{LINES}.setup", locale),
-        *(group_title(group, locale) for group in PARENT_GROUPS),
+        *(group_title(group, locale) for group in PARENT_GROUPS if grouped[group]),
     ]
     assert pages == [titles[index : index + 2] for index in range(0, len(titles), 2)]
+    assert not any(
+        group_title(group, locale) in fields
+        for group in PARENT_GROUPS
+        if not grouped[group]
+    )
     assert menus_field(fields, locale) == (
         ml(f"{LINES}.menus_path", locale),
         sorted(command.name for command in listed if command.menu),
@@ -158,8 +176,11 @@ async def test_the_help_adds_what_configures_keiko_for_whoever_manages_the_serve
         for command in listed
         if command.configures and not command.menu and command.name not in in_a_group
     )
+    used = {command.group for command in commands() if command.group}
     for group, names in grouped.items():
-        assert names and sorted(fields[group_title(group, locale)]) == sorted(names), group
+        assert bool(names) == (group in used), group
+        if names:
+            assert sorted(fields[group_title(group, locale)]) == sorted(names), group
     assert answer["ephemeral"] is True
 
 

@@ -66,6 +66,7 @@ class Picker:
     slot: str | None = None
     available_only: bool = False
     warns_powerful: bool = False
+    calls: bool = False
     action: str = "draft"
     required: bool = False
 

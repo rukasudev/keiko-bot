@@ -1,0 +1,383 @@
+steps:
+  - type: intro
+    key: form
+    title:
+      en-us: ⭐ XP and Levels
+      pt-br: ⭐ XP e Níveis
+    description:
+      en-us: I give XP to whoever chats and spends time in calls, announce who levels up and give roles by level!
+      pt-br: Dou XP para quem conversa por chat e passa tempo em call, anuncio quem sobe de nível e dou cargos por nível!
+    panel:
+      description:
+        en-us: I give XP to whoever chats or spends time in a call in the server and announce who levels up with the settings below.
+        pt-br: Dou XP para quem conversa ou passa tempo em call no servidor e anuncio quem sobe de nível com as configurações abaixo.
+    media: intros/levels.gif
+
+  - type: card
+    key: levels_config
+    title:
+      en-us: Server profile
+      pt-br: Perfil do servidor
+    description:
+      en-us: Choose what earns more XP and how I announce who levels up.
+      pt-br: Escolha o que vale mais XP e como eu anuncio quem sobe de nível.
+    emoji: 👤
+    subtitle: true
+    optionals_page: true
+    edit: card
+    required:
+      overrides:
+        - when:
+            key: announce_every
+            is: daily
+          all: [levelup_channel]
+        - when:
+            key: announce_where
+            is: channel
+          all: [levelup_channel]
+    fields:
+      - key: weight
+      - key: voice_mode
+      - key: announce_every
+      - key: announce_where
+      - key: levelup_channel
+      - key: levelup_message
+      - key: no_xp_roles
+        group: no_xp
+      - key: no_xp_channels
+        group: no_xp
+    sections:
+      - type: value_select
+        key: weight
+        emoji: ⚖️
+        label:
+          en-us: What earns more XP
+          pt-br: O que vale mais XP
+        keys:
+          value: weight
+        placeholder:
+          en-us: Choose what's worth more
+          pt-br: Escolher o que vale mais
+        options:
+          - label:
+              en-us: Balanced
+              pt-br: Equilibrado
+            value: balanced
+            description:
+              en-us: Messages and calls earn the usual XP.
+              pt-br: Mensagens e calls valem o XP de sempre.
+          - label:
+              en-us: Chat
+              pt-br: Chat
+            value: chat
+            description:
+              en-us: Messages earn ${context.weight_multiplier} times more XP.
+              pt-br: As mensagens valem ${context.weight_multiplier} vezes mais XP.
+          - label:
+              en-us: Call
+              pt-br: Call
+            value: voice
+            description:
+              en-us: Time in a call earns ${context.weight_multiplier} times more XP.
+              pt-br: O tempo em call vale ${context.weight_multiplier} vezes mais XP.
+      - type: value_select
+        key: voice_mode
+        emoji: 🎙️
+        label:
+          en-us: XP in calls
+          pt-br: XP em call
+        keys:
+          value: voice_mode
+        placeholder:
+          en-us: Choose how calls earn XP
+          pt-br: Escolher como a call dá XP
+        options:
+          - label:
+              en-us: Once a day
+              pt-br: Uma vez por dia
+            value: daily
+            description:
+              en-us: ${context.call_join_xp} XP for the first call of the day with someone else.
+              pt-br: ${context.call_join_xp} XP na primeira call do dia com mais alguém.
+          - label:
+              en-us: Every minute
+              pt-br: Por minuto
+            value: minute
+            description:
+              en-us: ${context.call_minute_xp} XP a minute in a call with someone else, not muted.
+              pt-br: ${context.call_minute_xp} XP por minuto em call com mais alguém, sem estar mutado.
+            premium: true
+      - type: value_select
+        key: announce_every
+        emoji: 📅
+        label:
+          en-us: When to announce
+          pt-br: Quando anunciar
+        description:
+          en-us: I announce who reaches levels ${context.level_milestones}, and then every ${context.milestone_every} levels.
+          pt-br: Eu anuncio quem chega aos níveis ${context.level_milestones}, e depois a cada ${context.milestone_every} níveis.
+        keys:
+          value: announce_every
+        placeholder:
+          en-us: Choose when to announce
+          pt-br: Escolher quando anunciar
+        options:
+          - label:
+              en-us: Right away
+              pt-br: Na hora
+            value: at_once
+            description:
+              en-us: I announce it as soon as someone reaches one of those levels.
+              pt-br: Anuncio assim que alguém chega a um desses níveis.
+          - label:
+              en-us: One summary a day
+              pt-br: Um resumo por dia
+            value: daily
+            description:
+              en-us: At the server's midnight, I send who reached one of those levels that day.
+              pt-br: À meia-noite do servidor, mando quem chegou a um desses níveis no dia.
+      - type: value_select
+        key: announce_where
+        emoji: 📍
+        label:
+          en-us: Where to announce
+          pt-br: Onde anunciar
+        keys:
+          value: announce_where
+        when:
+          key: announce_every
+          not_in: [daily]
+        placeholder:
+          en-us: Choose where to announce
+          pt-br: Escolher onde anunciar
+        options:
+          - label:
+              en-us: In the chat's channel
+              pt-br: No canal da conversa
+            value: chat
+            description:
+              en-us: I announce where the member was chatting, or in the chat of their call.
+              pt-br: Anuncio onde o membro estava conversando, ou no chat da call dele.
+          - label:
+              en-us: In a chosen channel
+              pt-br: Num canal escolhido
+            value: channel
+            description:
+              en-us: I always announce in the channel you choose.
+              pt-br: Anuncio sempre no canal que você escolher.
+      - type: channel_select
+        key: channel
+        emoji: 📺
+        label: ${ref.channel}
+        keys:
+          value: levelup_channel
+        when:
+          any:
+            - key: announce_every
+              is: daily
+            - key: announce_where
+              is: channel
+        screen:
+          title:
+            en-us: Which channel should I announce level ups in?
+            pt-br: Em qual canal devo anunciar quem sobe de nível?
+      - type: modal_input
+        key: message
+        emoji: 💬
+        label:
+          en-us: Level up message
+          pt-br: Mensagem de nível
+        keys:
+          value: levelup_message
+        button:
+          label:
+            en-us: Edit message
+            pt-br: Editar mensagem
+        modal:
+          title:
+            en-us: Level up message
+            pt-br: Mensagem de nível
+          inputs:
+            - key: levelup_message
+              label: ${ref.message}
+              description:
+                en-us: "{user}: the member's mention, {level}: the level they reached, {server}: the server's name."
+                pt-br: "{usuario}: a menção do membro, {nivel}: o nível que ele alcançou, {servidor}: o nome do servidor."
+              max_length: 100
+      - type: group
+        key: ladder_screen
+        emoji: 🏅
+        label: ${ref.roles_by_level}
+        appears_in: setup
+        screen:
+          description:
+            en-us: Choose the role I give for each level range. When a member reaches a range, I give them its role and take the roles of the ranges below it, so each member keeps only the highest one. You can add them later too!
+            pt-br: Escolha o cargo que eu dou para cada faixa de nível. Quando um membro chega a uma faixa, eu dou o cargo dela e tiro os cargos das faixas de baixo, então cada membro fica só com o maior. Você pode adicionar depois também!
+        button:
+          label: ${ref.configure}
+        sections: [ladder]
+        collapsed: true
+      - type: list
+        key: ladder
+        emoji: 🏅
+        label: ${ref.roles_by_level}
+        appears_in: setup
+        list: level_roles
+      - type: group
+        key: no_xp_screen
+        emoji: 🚫
+        label: ${ref.no_xp_title}
+        screen:
+          description:
+            en-us: Members with these roles, messages in these channels and time in these calls earn no XP.
+            pt-br: Membros com esses cargos, mensagens nesses canais e tempo nessas calls não ganham XP.
+        button:
+          label: ${ref.configure}
+        sections: [no_xp]
+      - type: selects
+        key: no_xp
+        emoji: 🚫
+        label: ${ref.no_xp_title}
+        screen:
+          description:
+            en-us: Members with these roles, messages in these channels and time in these calls earn no XP.
+            pt-br: Membros com esses cargos, mensagens nesses canais e tempo nessas calls não ganham XP.
+        selects:
+          - type: roles
+            key: no_xp_roles
+            emoji: 🏷️
+            label:
+              en-us: Roles with no XP
+              pt-br: Cargos sem XP
+            placeholder: ${ref.roles_placeholder}
+          - type: channels
+            key: no_xp_channels
+            emoji: "#️⃣"
+            label:
+              en-us: Channels with no XP
+              pt-br: Canais sem XP
+            placeholder:
+              en-us: Choose channels or calls
+              pt-br: Escolher canais ou calls
+            calls: true
+    # open: state keys of the card -> a value or a text
+    defaults:
+      weight: balanced
+      voice_mode: daily
+      announce_every: at_once
+      announce_where: chat
+      levelup_message:
+        en-us: Congratulations, {user}! You reached **level {level}** in {server}! 🐶
+        pt-br: Parabéns, {usuario}! Você alcançou o **nível {nivel}** no {servidor}! 🐶
+
+  - type: list
+    key: level_roles
+    title: ${ref.roles_by_level}
+    description:
+      en-us: I give a role for each level range a member reaches, one role per range!
+      pt-br: Eu dou um cargo para cada faixa de nível que um membro alcança, um cargo por faixa!
+    emoji: 🏅
+    items:
+      max: 6
+      unique:
+        key: level
+      name:
+        en-us: ${answer.role:role} → ${answer.level:option}
+        pt-br: ${answer.role:role} → ${answer.level:option}
+    counter: ${ref.counter}
+    group: ladder
+    steps:
+      - type: card
+        key: level_rung
+        title:
+          en-us: Role by Level
+          pt-br: Cargo por Nível
+        description:
+          en-us: Choose the level range and the role I give to whoever reaches it.
+          pt-br: Escolha a faixa de nível e o cargo que eu dou para quem chegar nela.
+        emoji: 🏅
+        required:
+          all: [level, role]
+        fields:
+          - key: level
+          - key: role
+        sections:
+          - type: value_select
+            key: level
+            emoji: 📶
+            label:
+              en-us: Level range
+              pt-br: Faixa de nível
+            keys:
+              value: level
+            placeholder:
+              en-us: Choose the level range
+              pt-br: Escolher a faixa de nível
+            options:
+              - label:
+                  en-us: Between level 1 and 5
+                  pt-br: Entre nível 1 e 5
+                value: 1
+              - label:
+                  en-us: Between level 5 and 20
+                  pt-br: Entre nível 5 e 20
+                value: 5
+              - label:
+                  en-us: Between level 20 and 50
+                  pt-br: Entre nível 20 e 50
+                value: 20
+              - label:
+                  en-us: Between level 50 and 75
+                  pt-br: Entre nível 50 e 75
+                value: 50
+              - label:
+                  en-us: Between level 75 and 100
+                  pt-br: Entre nível 75 e 100
+                value: 75
+              - label:
+                  en-us: Level 100+
+                  pt-br: Nível 100+
+                value: 100
+          - type: selects
+            key: role
+            emoji: 🏷️
+            label:
+              en-us: Role I give
+              pt-br: Cargo que eu dou
+            screen:
+              description:
+                en-us: I give this role to every member who reaches this level range.
+                pt-br: Eu dou este cargo para cada membro que chegar a essa faixa de nível.
+            selects:
+              - type: assignable_roles
+                key: role
+                emoji: 🏷️
+                label:
+                  en-us: Role I give
+                  pt-br: Cargo que eu dou
+                placeholder:
+                  en-us: Choose the role
+                  pt-br: Escolher o cargo
+                max: 1
+
+  - type: review
+    key: confirm
+    preview: true
+
+# open: group ids -> a panel group
+groups:
+  ladder:
+    title: ${ref.roles_by_level}
+    emoji: 🏅
+    screen:
+      description:
+        en-us: When a member reaches the level range of a role, I give them that role and take the roles of the ranges below it, so each member keeps only the highest one.
+        pt-br: Quando um membro chega à faixa de nível de um cargo, eu dou esse cargo e tiro os cargos das faixas de baixo, então cada membro fica só com o maior.
+    opens: screen
+    collapsed: true
+    order: 3
+  no_xp:
+    title: ${ref.no_xp_title}
+    emoji: 🚫
+    opens: screen
+    order: 4

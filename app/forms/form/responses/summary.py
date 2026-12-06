@@ -21,6 +21,7 @@ from app.forms.form.components import Button, ChoiceOption, PanelGroup, PanelPar
 from app.forms.form.copy import text
 from app.forms.form.form_state import Answer
 from app.forms.form.form_yaml import (
+    OPTION_FORMAT,
     SILENT,
     CardStep,
     ContentStep,
@@ -34,6 +35,7 @@ from app.forms.form.form_yaml import (
     TextStep,
     held_in_groups,
     one_line_keys,
+    options_for,
     overridden_text,
     owned_keys,
     panel_group_of,
@@ -110,6 +112,16 @@ def option_label(options: Sequence[Option], value: Any, locale: str) -> str | No
         if str(option.value) == str(value):
             return option.label.get(locale)
     return None
+
+
+def answer_text(token: Token, value: Any, steps: Sequence[Step], locale: str) -> str:
+    """An answer a `${answer...}` token reads: with `:option`, the label of the option
+    it holds among those its step declares, else in its format, or its fallback."""
+    if token.format == OPTION_FORMAT and value not in (None, ""):
+        label = option_label(options_for(steps, token.name) or (), value, locale)
+        if label is not None:
+            return label
+    return token_text(token, value, locale)
 
 
 def _labels_for(options: Sequence[Option], raw: Any, locale: str) -> Any:
@@ -809,11 +821,14 @@ def item_name(
     if not styled:
         return worded(value, style, locale)
     if composition.items.name is not None:
-        return _named(composition.items.name.get(locale), item, locale)
+        name = composition.items.name.get(locale)
+        return _named(name, item, composition.steps, locale)
     return str(format_value(value, style, locale)).strip()
 
 
-def _named(name: str, item: Mapping[str, Any], locale: str) -> str:
+def _named(
+    name: str, item: Mapping[str, Any], steps: Sequence[Step], locale: str
+) -> str:
     def raw(key: str) -> Any:
         entry = item.get(key)
         if isinstance(entry, Mapping):
@@ -822,7 +837,7 @@ def _named(name: str, item: Mapping[str, Any], locale: str) -> str:
 
     def value(token: Token) -> str | None:
         if token.kind == "answer":
-            return token_text(token, raw(token.name), locale)
+            return answer_text(token, raw(token.name), steps, locale)
         if token.kind == "plural":
             return token.many if count_of(raw(token.name)) > 1 else token.one
         return None

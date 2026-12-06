@@ -40,7 +40,7 @@ What the tests hold every screen to: the limits of a setup's texts and the rules
 
 ## Colors
 
-Every colour Keiko draws with, by its role, and each platform's.
+Every colour Keiko draws with, by its role, each platform's and the pictures'.
 
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
@@ -51,7 +51,9 @@ Every colour Keiko draws with, by its role, and each platform's.
 | `success` | ColorToken | required | The green of a report a member sent or answered, and of a resolved ticket. |
 | `muted` | ColorToken | required | The grey of the step strip's next steps. |
 | `gallery` | ColorToken | required | The accent of the design gallery's card. |
+| `secondary` | ColorToken | required | Keiko's orange, the ring of a drawn level up when it gives no role. |
 | `platforms` | map of ColorToken | required | The colour of each service Keiko posts a live notice about, by the name its command reads it under. |
+| `paint` | map of PaintToken | required | The colours of the pictures Keiko paints, the profile, the ranking, the level up and the day's digest, by the name the painter reads each under. |
 
 ## Images
 
@@ -124,6 +126,15 @@ One colour of the catalog and what it is for, a design token in the W3C format.
 |---|---|---|---|
 | `$value` | text | required | The colour as `#` and six upper-case hex digits, drawn as a card's accent, an embed's colour or a picture's paint. Examples: `"#4F97F9"`. Rules: pattern `^#[0-9A-F]{6}$`. |
 | `$description` | text | required | What the colour is for, as the design page says it. |
+
+## PaintToken
+
+One colour of the pictures Keiko paints, solid or laid over what is under it, a design token in the W3C format.
+
+| Key | Type | Required or default | What it does |
+|---|---|---|---|
+| `$value` | text | required | The colour as `#` and six upper-case hex digits, and two more for how much it covers when what is under it shows through. Examples: `"#1E2126"`, `"#0E1014B4"`. Rules: pattern `^#[0-9A-F]{6}([0-9A-F]{2})?$`. |
+| `$description` | text | required | What the colour paints, as the design page says it. |
 
 ## ImageToken
 

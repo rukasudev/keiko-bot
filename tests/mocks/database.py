@@ -165,13 +165,21 @@ class MockCursor:
         self._data = data
 
     def sort(self, field, direction=-1):
-        """Really sorts: a test asserting order must fail when order is wrong."""
+        """Really sorts, dotted paths included: a test asserting order must fail when
+        order is wrong."""
         keys = field if isinstance(field, list) else [(field, direction)]
         for key, key_direction in reversed(keys):
             self._data.sort(
-                key=lambda doc: (doc.get(key) is None, doc.get(key)),
+                key=lambda doc: (
+                    _field_values(doc, key)[0] is None,
+                    _field_values(doc, key)[0],
+                ),
                 reverse=key_direction == -1,
             )
+        return self
+
+    def skip(self, count):
+        self._data = self._data[count:]
         return self
 
     def limit(self, count):
@@ -242,6 +250,75 @@ def _apply_update(doc, update, inserted):
             existing.append(value)
 
 
+def _changed(doc, update, inserted):
+    """An update written as operators, or as a pipeline of stages."""
+    if isinstance(update, list):
+        _apply_pipeline(doc, update)
+    else:
+        _apply_update(doc, update, inserted)
+
+
+def _apply_pipeline(doc, stages):
+    """An update made of `$set` stages, each read against the document as the stage
+    before left it, with the expression operators the app sends."""
+    for stage in stages:
+        (operator, fields), = stage.items()
+        if operator != "$set":
+            raise NotImplementedError(operator)
+        values = {key: _evaluated(expression, doc) for key, expression in fields.items()}
+        for key, value in values.items():
+            owner, leaf = _resolve_path(doc, key, create=True)
+            owner[leaf] = value
+
+
+def _evaluated(expression, doc):
+    """An aggregation expression's value: a `$path`, an operator or a literal."""
+    if isinstance(expression, str) and expression.startswith("$"):
+        found = _field_values(doc, expression[1:])
+        return found[0]
+    if isinstance(expression, list):
+        return [_evaluated(item, doc) for item in expression]
+    if not isinstance(expression, dict):
+        return expression
+    if len(expression) != 1 or not next(iter(expression)).startswith("$"):
+        return {key: _evaluated(value, doc) for key, value in expression.items()}
+
+    (operator, argument), = expression.items()
+    if operator == "$literal":
+        return argument
+    values = _evaluated(argument, doc)
+    if operator == "$ifNull":
+        return next((value for value in values if value is not None), None)
+    if operator == "$cond":
+        condition, then, otherwise = argument
+        chosen = then if _evaluated(condition, doc) else otherwise
+        return _evaluated(chosen, doc)
+    if operator == "$add":
+        return None if None in values else sum(values)
+    if operator == "$max":
+        present = [value for value in values if value is not None]
+        return max(present) if present else None
+    comparisons = {
+        "$eq": lambda one, other: one == other,
+        "$gt": lambda one, other: _bson_order(one) > _bson_order(other),
+        "$gte": lambda one, other: _bson_order(one) >= _bson_order(other),
+        "$lt": lambda one, other: _bson_order(one) < _bson_order(other),
+        "$lte": lambda one, other: _bson_order(one) <= _bson_order(other),
+    }
+    if operator in comparisons:
+        return comparisons[operator](*values)
+    raise NotImplementedError(operator)
+
+
+def _bson_order(value):
+    """Null below numbers below strings, as Mongo compares values of mixed types."""
+    if value is None:
+        return (0, 0)
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return (1, value)
+    return (2, str(value))
+
+
 def _same_document(actual, expected):
     """BSON equality: an embedded document matches field by field and in order."""
     if isinstance(expected, dict):
@@ -307,6 +384,10 @@ def _field_values(doc, dotted_key):
 def _matches(doc, filter_dict):
     """Whether a document matches every field of a filter, dotted paths included."""
     for key, expected in filter_dict.items():
+        if key == "$or":
+            if not any(_matches(doc, branch) for branch in expected):
+                return False
+            continue
         if "." not in key:
             if not _matches_value(doc.get(key), expected):
                 return False
@@ -376,11 +457,11 @@ class MockMongoCollection:
     def update_one(self, filter_dict, update, upsert=False):
         for doc in self._data:
             if _matches(doc, filter_dict):
-                _apply_update(doc, update, inserted=False)
+                _changed(doc, update, inserted=False)
                 return MagicMock(matched_count=1, modified_count=1)
         if upsert:
             new_doc = _inserted(filter_dict)
-            _apply_update(new_doc, update, inserted=True)
+            _changed(new_doc, update, inserted=True)
             self._data.append(new_doc)
             return MagicMock(matched_count=0, modified_count=0, upserted_id="mock_id")
         return MagicMock(matched_count=0, modified_count=0)
@@ -400,10 +481,22 @@ class MockMongoCollection:
         return MagicMock(matched_count=modified, modified_count=modified)
 
     def bulk_write(self, operations, ordered=True):
-        for operation in operations:
-            self.update_one(
-                operation._filter, operation._doc, upsert=operation._upsert
-            )
+        """Each operation in order; unordered, one that fails leaves the others
+        written and is reported in a BulkWriteError, as the driver does."""
+        refused = []
+        for index, operation in enumerate(operations):
+            try:
+                self.update_one(
+                    operation._filter, operation._doc, upsert=operation._upsert
+                )
+            except Exception as error:
+                if ordered:
+                    raise
+                refused.append({"index": index, "code": 14, "errmsg": str(error)})
+        if refused:
+            from pymongo.errors import BulkWriteError
+
+            raise BulkWriteError({"writeErrors": refused, "nModified": 0})
         return MagicMock(modified_count=len(operations))
 
     def aggregate(self, pipeline):
@@ -499,6 +592,10 @@ class FakeAsyncCursor:
 
     def sort(self, field, direction=-1):
         self._cursor.sort(field, direction)
+        return self
+
+    def skip(self, count):
+        self._cursor.skip(count)
         return self
 
     def limit(self, count):

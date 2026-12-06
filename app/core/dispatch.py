@@ -8,16 +8,21 @@ from typing import Any
 
 from app.core.commands import (
     GuildJoined,
+    GuildLeft,
     MemberJoined,
+    MemberLeft,
     MessageEdited,
     MessageSent,
     ReactionChanged,
     Reminder,
+    VoiceChanged,
     WebhookEvent,
     WebhookReply,
     dynamic_item_hooks,
     edit_hooks,
     guild_join_hooks,
+    guild_leave_hooks,
+    leave_hooks,
     member_hooks,
     message_hooks,
     prefix_hooks,
@@ -25,6 +30,7 @@ from app.core.commands import (
     reminder_handlers,
     schedule_handlers,
     view_hooks,
+    voice_hooks,
     webhook_handlers,
 )
 from app.core.trace import GuildWork, Outcome
@@ -33,6 +39,18 @@ from app.core.trace import GuildWork, Outcome
 async def member_joined(work: GuildWork, context: MemberJoined) -> None:
     """Run every member hook, the ones that change the member before the announcers."""
     for key, hook in member_hooks():
+        await work.run(key, hook(context))
+
+
+async def member_left(work: GuildWork, context: MemberLeft) -> None:
+    """Run every hook of a member who left a server."""
+    for key, hook in leave_hooks():
+        await work.run(key, hook(context))
+
+
+async def voice_changed(work: GuildWork, context: VoiceChanged) -> None:
+    """Run every hook of a change in a server's calls."""
+    for key, hook in voice_hooks():
         await work.run(key, hook(context))
 
 
@@ -75,6 +93,12 @@ async def guild_joined(work: GuildWork, context: GuildJoined) -> None:
 async def reaction_changed(work: GuildWork, context: ReactionChanged) -> None:
     """Run every reaction hook on a reaction added to or taken from a message."""
     for key, hook in reaction_hooks():
+        await work.run(key, hook(context))
+
+
+async def guild_left(work: GuildWork, context: GuildLeft) -> None:
+    """Run every hook of a server that removed Keiko."""
+    for key, hook in guild_leave_hooks():
         await work.run(key, hook(context))
 
 

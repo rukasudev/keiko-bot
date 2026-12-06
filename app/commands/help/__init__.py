@@ -11,4 +11,5 @@ COMMAND = Command(
     cogs=(Help, Ping),
     hooks=Hooks(prefixed_message=answer_own_prefix, message_sent=react_to_mention),
     opens=send_help,
+    about_keiko=True,
 )

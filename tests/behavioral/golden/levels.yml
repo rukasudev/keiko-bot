@@ -1,0 +1,1412 @@
+screens:
+  form.panel:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨levels.form.steps.form.title⟩'}
+        - {type: text, content: ⟨levels.form.steps.form.panel.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            ### ⟨levels.form.steps.levels_config.title⟩
+            ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩:** ⟨levels.form.steps.levels_config.sections.weight.options.balanced.label⟩
+            🎙️ **⟨levels.form.steps.levels_config.sections.voice_mode.label⟩:** ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩
+            📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+            📍 **⟨levels.form.steps.levels_config.sections.announce_where.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩
+            💬 **⟨levels.form.steps.levels_config.sections.message.label⟩**
+            > 🎉 {user} chegou ao nível **{level}**!
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: section
+        children:
+        - {type: text, content: '🏅 **⟨vocabulary.texts.roles_by_level⟩:** ⟨texts.empty_value⟩'}
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            ### ⟨vocabulary.texts.no_xp_title⟩
+            🏷️ **⟨levels.form.steps.levels_config.sections.no_xp.selects.no_xp_roles.label⟩:** ⟨texts.empty_value⟩
+            #️⃣ **⟨levels.form.steps.levels_config.sections.no_xp.selects.no_xp_channels.label⟩:** ⟨texts.empty_value⟩
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '### ⟨texts.panel_actions.title⟩'}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            **⟨levels.command.panel.actions.reset.title⟩**
+            -# ⟨levels.command.panel.actions.reset.description⟩
+        - {type: button, label: ⟨levels.command.panel.actions.reset.title⟩, style: secondary, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.pause.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.disable.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.history.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.stats.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.help.label⟩, style: secondary, disabled: false}
+    components_v2: true
+    rendered:
+      en-us:
+      - '## ⭐ XP and Levels'
+      - I give XP to whoever chats or spends time in a call in the server and announce who levels up with the settings below.
+      - |-
+        ### Server profile
+        ⚖️ **What earns more XP:** Balanced
+        🎙️ **XP in calls:** Once a day
+        📅 **When to announce:** Right away
+        📍 **Where to announce:** In the chat's channel
+        💬 **Level up message**
+        > 🎉 {user} chegou ao nível **{level}**!
+      - Edit
+      - 🏅 **Roles by level:** Empty
+      - Edit
+      - |-
+        ### Who and where XP doesn't count
+        🏷️ **Roles with no XP:** Empty
+        #️⃣ **Channels with no XP:** Empty
+      - Edit
+      - '### Actions'
+      - |-
+        **Reset XP**
+        -# I delete the XP, the levels and the streaks of every member and take the roles by level.
+      - Reset XP
+      - -# • Use the `/report` command to tell me a bug
+      - Pause
+      - Disable
+      - History
+      - Statistics
+      - Help
+      pt-br:
+      - '## ⭐ XP e Níveis'
+      - Dou XP para quem conversa ou passa tempo em call no servidor e anuncio quem sobe de nível com as configurações abaixo.
+      - |-
+        ### Perfil do servidor
+        ⚖️ **O que vale mais XP:** Equilibrado
+        🎙️ **XP em call:** Uma vez por dia
+        📅 **Quando anunciar:** Na hora
+        📍 **Onde anunciar:** No canal da conversa
+        💬 **Mensagem de nível**
+        > 🎉 {user} chegou ao nível **{level}**!
+      - Editar
+      - 🏅 **Cargos por nível:** Em branco
+      - Editar
+      - |-
+        ### Quem e onde o XP não vale
+        🏷️ **Cargos sem XP:** Em branco
+        #️⃣ **Canais sem XP:** Em branco
+      - Editar
+      - '### Ações'
+      - |-
+        **Zerar XP**
+        -# Apago o XP, os níveis e as sequências de todos os membros e tiro os cargos por nível.
+      - Zerar XP
+      - -# • Use o comando `/reportar` para me contar um bug
+      - Pausar
+      - Desativar
+      - Histórico
+      - Estatísticas
+      - Ajuda
+  form.panel+pause:
+    from: form.panel
+    changes:
+    - set components.0.children.0.children.0.content: '## ⟨levels.form.steps.form.title⟩ (⟨texts.paused_suffix⟩)'
+    - set components.1.children.0.label: ⟨buttons.unpause.label⟩
+  form.panel+done:
+    from: form.panel
+    changes:
+    - set components.0.children.0.children.1.content: |-
+        ⟨levels.form.steps.form.panel.description⟩
+
+        ⟨texts.panel_saved: setting=«⟨levels.form.steps.levels_config.sections.weight.label⟩»⟩
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨levels.form.steps.levels_config.title⟩
+        ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩:** ⟨levels.form.steps.levels_config.sections.weight.options.voice.label⟩
+        🎙️ **⟨levels.form.steps.levels_config.sections.voice_mode.label⟩:** ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+        📍 **⟨levels.form.steps.levels_config.sections.announce_where.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩
+        💬 **⟨levels.form.steps.levels_config.sections.message.label⟩**
+        > 🎉 {user} chegou ao nível **{level}**!
+  roles_by_level.screen:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🏅 ⟨vocabulary.texts.roles_by_level⟩'}
+        - {type: text, content: ⟨levels.form.groups.ladder.screen.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: section
+        children:
+        - {type: text, content: '**⟨vocabulary.texts.roles_by_level⟩ (⟨vocabulary.texts.counter: count=«0»; max=«6»⟩)**'}
+        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
+      - {type: text, content: ⟨texts.empty_value⟩}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  roles_by_level.screen+done:
+    from: roles_by_level.screen
+    changes:
+    - set components.0.children.1.children.0.content: '**⟨vocabulary.texts.roles_by_level⟩ (⟨vocabulary.texts.counter: count=«1»; max=«6»⟩)**'
+    - set components.0.children.2.content: '⟨levels.form.steps.level_roles.items.name: level:option=«⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.2.label⟩»; role:role=«<@&201>»⟩'
+    - add components.0.children.3:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+  level_rung.editing:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⭐ ⟨levels.form.steps.level_roles.steps.level_rung.title⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: text
+        content: |-
+          📶 **⟨levels.form.steps.level_roles.steps.level_rung.sections.level.label⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.0.label⟩, value: '1', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩, value: '5', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.2.label⟩, value: '20', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.3.label⟩, value: '50', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.4.label⟩, value: '75', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.5.label⟩, value: '100', default: false}
+      - type: text
+        content: |-
+          🏷️ **⟨levels.form.steps.level_roles.steps.level_rung.sections.role.label⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.selects.role.placeholder⟩, min: 1, max: 1, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  level_rung.editing+level=20:
+    from: level_rung.editing
+    changes:
+    - set components.0.children.1.content: |-
+        📶 **⟨levels.form.steps.level_roles.steps.level_rung.sections.level.label⟩**
+        > ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.2.label⟩
+    - set components.0.children.2.children.0.options.2.default: true
+  level_rung.editing+role=Moderator:
+    from: level_rung.editing
+    changes:
+    - set components.0.children.1.content: |-
+        📶 **⟨levels.form.steps.level_roles.steps.level_rung.sections.level.label⟩**
+        > ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.2.label⟩
+    - set components.0.children.2.children.0.options.2.default: true
+    - set components.0.children.3.content: |-
+        🏷️ **⟨levels.form.steps.level_roles.steps.level_rung.sections.role.label⟩**
+        > <@&201>
+  delete:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.delete.title⟩'}
+        - {type: text, content: '⟨commands.responses.delete.description: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.pause.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  disabled:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.community⟩ ⟨levels.command.slash.subgroup⟩ ⟨levels.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨levels.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  levels_config.editing:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⭐ ⟨levels.form.steps.levels_config.title⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: text
+        content: |-
+          ## Perfil do servidor 👤
+          ⟨levels.form.steps.levels_config.description⟩
+      - type: text
+        content: |-
+          ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩**
+          > ⟨levels.form.steps.levels_config.sections.weight.options.balanced.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.levels_config.sections.weight.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.levels_config.sections.weight.options.balanced.label⟩, value: balanced, default: true}
+          - {label: ⟨levels.form.steps.levels_config.sections.weight.options.chat.label⟩, value: chat, default: false}
+          - {label: ⟨levels.form.steps.levels_config.sections.weight.options.voice.label⟩, value: voice, default: false}
+      - type: text
+        content: |-
+          🎙️ **⟨levels.form.steps.levels_config.sections.voice_mode.label⟩**
+          > ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.levels_config.sections.voice_mode.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩, value: daily, default: true}
+          - {label: ⟨levels.form.steps.levels_config.sections.voice_mode.options.minute.label⟩ (✨Premium), value: minute, default: false}
+      - type: text
+        content: |-
+          📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩**
+          ⟨levels.form.steps.levels_config.sections.announce_every.description: level_milestones=«1, 3, 5, 7 e 10»; milestone_every=«5»⟩
+          > ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.levels_config.sections.announce_every.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩, value: at_once, default: true}
+          - {label: ⟨levels.form.steps.levels_config.sections.announce_every.options.daily.label⟩, value: daily, default: false}
+      - type: text
+        content: |-
+          📍 **⟨levels.form.steps.levels_config.sections.announce_where.label⟩**
+          > ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.levels_config.sections.announce_where.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩, value: chat, default: true}
+          - {label: ⟨levels.form.steps.levels_config.sections.announce_where.options.channel.label⟩, value: channel, default: false}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            💬 **⟨levels.form.steps.levels_config.sections.message.label⟩**
+            > 🎉 {user} chegou ao nível **{level}**!
+        - {type: button, label: ⟨levels.form.steps.levels_config.sections.message.button.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          🚫 **⟨vocabulary.texts.no_xp_title⟩**
+          > **⟨levels.form.steps.levels_config.sections.no_xp.selects.no_xp_roles.label⟩:** ⟨texts.empty_value⟩
+          > **⟨levels.form.steps.levels_config.sections.no_xp.selects.no_xp_channels.label⟩:** ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.configure.label⟩, style: secondary, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  levels_config.editing+weight=voice:
+    from: levels_config.editing
+    changes:
+    - set components.0.children.2.content: |-
+        ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩**
+        > ⟨levels.form.steps.levels_config.sections.weight.options.voice.label⟩
+    - set components.0.children.3.children.0.options.0.default: false
+    - set components.0.children.3.children.0.options.2.default: true
+  changes.history:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.records.changes.title⟩'}
+        - {type: text, content: '⟨commands.records.history.description: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - type: text
+        content: |-
+          **1. ⟨commands.records.history.lines.edited⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767263400:f>»; user=«<@555>»⟩
+      - type: text
+        content: |-
+          **2. ⟨commands.records.history.lines.enabled⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  paused:
+    ephemeral: true
+    embed:
+      title: ⟨commands.responses.paused.title⟩
+      description: |-
+        ⟨commands.responses.paused.description: date=«<t:1767268800:f>»; feature=«⟨levels.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 5216249
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  reset_confirm:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨levels.ui.responses.reset_confirm.title⟩'}
+        - {type: text, content: '⟨levels.ui.responses.reset_confirm.description: members_with_xp=«1»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨levels.ui.responses.reset_confirm.answers.now⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.cancel.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  typed:
+    modal:
+      title: ⟨levels.ui.responses.reset_confirm.typed.title⟩
+      fields:
+      - {label: ⟨levels.ui.responses.reset_confirm.typed.label⟩, required: true, style: short, max_length: 40, default: ''}
+  reset_done:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨levels.ui.responses.reset_done.title⟩'}
+        - {type: text, content: '⟨levels.ui.responses.reset_done.description: count=«1»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  unpaused:
+    ephemeral: true
+    embed:
+      title: ⟨commands.responses.unpaused.title⟩
+      description: |-
+        ⟨commands.responses.unpaused.description: date=«<t:1767268800:f>»; feature=«⟨levels.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 5216249
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  screen:
+    ephemeral: false
+  screen+command:
+    ephemeral: true
+  profile.info:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '## ⟨levels.ui.responses.profile.title: member_name=«Tester»⟩'}
+      - type: media
+        media:
+        - profile.png
+      - {type: text, content: '⟨levels.ui.responses.profile.overrides.0.info: profile_command=«/⟨levels.command.slash.commands.profile.name⟩»; user=«<@555>»⟩'}
+      - {type: text, content: '-# • ⟨levels.ui.texts.counting_since: date=«02/11/2026»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨levels.ui.buttons.edit_profile.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  profile.info+command:
+    from: profile.info
+    changes:
+    - set components.0.children.3.content: '-# • ⟨levels.ui.texts.counting_since: date=«⟨texts.months.november⟩ 2, 2026»⟩'
+  profile_modal.about_label:
+    modal:
+      title: ⟨levels.ui.texts.profile_modal.title⟩
+      fields:
+      - {label: ⟨levels.ui.texts.profile_modal.about_label⟩, required: false, style: paragraph, max_length: 150, default: ''}
+      - type: select
+      - type: select
+  profile.counting_since:
+    ephemeral: false
+    components:
+    - type: container
+      children:
+      - {type: text, content: '## ⟨levels.ui.responses.profile.title: member_name=«Bia»⟩'}
+      - type: media
+        media:
+        - profile.png
+      - {type: text, content: '-# • ⟨levels.ui.texts.counting_since: date=«⟨texts.months.november⟩ 2, 2026»⟩'}
+    components_v2: true
+  profile.counting_since+command:
+    from: profile.counting_since
+    changes:
+    - set components.0.children.2.content: '-# • ⟨levels.ui.texts.counting_since: date=«02/11/2026»⟩'
+  ranking:
+    ephemeral: false
+    components:
+    - type: container
+      children:
+      - {type: text, content: '## ⟨levels.ui.responses.ranking.title⟩'}
+      - {type: text, content: '⟨levels.ui.responses.ranking.description: period_label=«⟨levels.ui.texts.periods.all⟩»; position=«3»⟩'}
+      - type: media
+        media:
+        - podium.png
+      - type: text
+        content: |-
+          ⟨levels.ui.responses.ranking.caption: ranking_lines=«🥇 <@771> · 🥈 <@772> · 🥉 <@555>
+          **#4** <@773> · **Level 0**»⟩
+      - {type: text, content: '-# • ⟨levels.ui.texts.counting_since: date=«⟨texts.months.november⟩ 2, 2026»⟩'}
+    - type: actionrow
+      children:
+      - type: select
+        placeholder: null
+        min: 1
+        max: 1
+        disabled: false
+        options:
+        - {label: '⟨levels.ui.texts.periods.week_across: day=«30»; last_day=«6»; last_month_name=«⟨texts.months.december⟩»; month_name=«⟨texts.months.november⟩»⟩', value: week, default: false}
+        - {label: '⟨levels.ui.texts.periods.month: month_name=«⟨texts.months.december⟩»; year=«2026»⟩', value: month, default: false}
+        - {label: ⟨levels.ui.texts.periods.all⟩, value: all, default: true}
+    components_v2: true
+  ranking+command:
+    from: ranking
+    changes:
+    - set components.0.children.3.content: |-
+        ⟨levels.ui.responses.ranking.caption: ranking_lines=«🥇 <@771> · 🥈 <@772> · 🥉 <@555>
+        **#4** <@773> · **Nível 0**»⟩
+    - set components.0.children.4.content: '-# • ⟨levels.ui.texts.counting_since: date=«02/11/2026»⟩'
+    - set components.1.children.0.options.0.label: '⟨levels.ui.texts.periods.week_across: day=«30»; last_day=«6»; last_month_lower=«⟨texts.months.december (lowercase)⟩»; month_lower=«⟨texts.months.november (lowercase)⟩»⟩'
+  ranking+command@member_ranking_week:
+    from: ranking
+    changes:
+    - set components.0.children.1.content: '⟨levels.ui.responses.ranking.overrides.3.description: period_label=«Week of November 30 to December 6»⟩'
+    - set components.0.children.3.content: '⟨levels.ui.responses.ranking.caption: ranking_lines=«🥇 <@772> · 🥈 <@771> · 🥉 <@773>»⟩'
+    - set components.1.children.0.options.0.default: true
+    - set components.1.children.0.options.2.default: false
+  ranking+command@member_ranking_week#2:
+    from: ranking
+    changes:
+    - set components.0.children.1.content: '⟨levels.ui.responses.ranking.overrides.3.description: period_label=«Semana de 30 de novembro a 6 de dezembro»⟩'
+    - set components.0.children.3.content: '⟨levels.ui.responses.ranking.caption: ranking_lines=«🥇 <@772> · 🥈 <@771> · 🥉 <@773>»⟩'
+    - set components.0.children.4.content: '-# • ⟨levels.ui.texts.counting_since: date=«02/11/2026»⟩'
+    - set components.1.children.0.options.0.label: '⟨levels.ui.texts.periods.week_across: day=«30»; last_day=«6»; last_month_lower=«⟨texts.months.december (lowercase)⟩»; month_lower=«⟨texts.months.november (lowercase)⟩»⟩'
+    - set components.1.children.0.options.0.default: true
+    - set components.1.children.0.options.2.default: false
+  form:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⭐ ⟨texts.setup_frame.title: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨levels.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-1-of-4.png
+      - type: media
+        media:
+        - levels.pt-br.gif
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«1»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.configure.label⟩, style: primary, disabled: false}
+    components_v2: true
+  form+start_command:
+    from: form
+    changes:
+    - set components.0.children.2.media.0: levels.en-us.gif
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«1»⟩'
+  levels_config:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⭐ ⟨texts.setup_frame.title: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨levels.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-4.png
+      - type: text
+        content: |-
+          ## Perfil do servidor 👤
+          ⟨levels.form.steps.levels_config.description⟩
+      - type: text
+        content: |-
+          ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩**
+          > ⟨levels.form.steps.levels_config.sections.weight.options.balanced.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.levels_config.sections.weight.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.levels_config.sections.weight.options.balanced.label⟩, value: balanced, default: true}
+          - {label: ⟨levels.form.steps.levels_config.sections.weight.options.chat.label⟩, value: chat, default: false}
+          - {label: ⟨levels.form.steps.levels_config.sections.weight.options.voice.label⟩, value: voice, default: false}
+      - type: text
+        content: |-
+          🎙️ **⟨levels.form.steps.levels_config.sections.voice_mode.label⟩**
+          > ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.levels_config.sections.voice_mode.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩, value: daily, default: true}
+          - {label: ⟨levels.form.steps.levels_config.sections.voice_mode.options.minute.label⟩ (✨Premium), value: minute, default: false}
+      - type: text
+        content: |-
+          📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩**
+          ⟨levels.form.steps.levels_config.sections.announce_every.description: level_milestones=«1, 3, 5, 7 e 10»; milestone_every=«5»⟩
+          > ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.levels_config.sections.announce_every.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩, value: at_once, default: true}
+          - {label: ⟨levels.form.steps.levels_config.sections.announce_every.options.daily.label⟩, value: daily, default: false}
+      - type: text
+        content: |-
+          📍 **⟨levels.form.steps.levels_config.sections.announce_where.label⟩**
+          > ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.levels_config.sections.announce_where.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩, value: chat, default: true}
+          - {label: ⟨levels.form.steps.levels_config.sections.announce_where.options.channel.label⟩, value: channel, default: false}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            💬 **⟨levels.form.steps.levels_config.sections.message.label⟩**
+            > ⟨levels.form.steps.levels_config.defaults.levelup_message⟩
+        - {type: button, label: ⟨levels.form.steps.levels_config.sections.message.button.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  levels_config+continue:
+    from: levels_config
+    changes:
+    - set components.0.children.2.content: |-
+        ## Server profile 👤
+        ⟨levels.form.steps.levels_config.description⟩
+    - set components.0.children.7.content: |-
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩**
+        ⟨levels.form.steps.levels_config.sections.announce_every.description: level_milestones=«1, 3, 5, 7 and 10»; milestone_every=«5»⟩
+        > ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+    - set components.0.children.12.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«2»⟩'
+  levels_config+weight=voice:
+    from: levels_config
+    changes:
+    - set components.0.children.3.content: |-
+        ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩**
+        > ⟨levels.form.steps.levels_config.sections.weight.options.voice.label⟩
+    - set components.0.children.4.children.0.options.0.default: false
+    - set components.0.children.4.children.0.options.2.default: true
+  levels_config+announce_every=daily:
+    from: levels_config
+    changes:
+    - set components.0.children.2.content: |-
+        ## Server profile 👤
+        ⟨levels.form.steps.levels_config.description⟩
+    - set components.0.children.7.content: |-
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩**
+        ⟨levels.form.steps.levels_config.sections.announce_every.description: level_milestones=«1, 3, 5, 7 and 10»; milestone_every=«5»⟩
+        > ⟨levels.form.steps.levels_config.sections.announce_every.options.daily.label⟩
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+    - set components.0.children.9.content: |-
+        📺 **⟨vocabulary.texts.channel⟩** ⟨texts.setup_frame.required_mark⟩
+        > ⟨texts.empty_value⟩
+    - drop components.0.children.10.children.0.options: null
+    - set components.0.children.10.children.0.type: channel_select
+    - set components.0.children.10.children.0.placeholder: ⟨texts.placeholders.channel⟩
+    - set components.0.children.12.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«2»⟩'
+  levels_config+levelup_channel=announcements:
+    from: levels_config
+    changes:
+    - set components.0.children.2.content: |-
+        ## Server profile 👤
+        ⟨levels.form.steps.levels_config.description⟩
+    - set components.0.children.7.content: |-
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩**
+        ⟨levels.form.steps.levels_config.sections.announce_every.description: level_milestones=«1, 3, 5, 7 and 10»; milestone_every=«5»⟩
+        > ⟨levels.form.steps.levels_config.sections.announce_every.options.daily.label⟩
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+    - set components.0.children.9.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#102>
+    - drop components.0.children.10.children.0.options: null
+    - set components.0.children.10.children.0.type: channel_select
+    - set components.0.children.10.children.0.placeholder: ⟨texts.placeholders.channel⟩
+    - set components.0.children.12.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«2»⟩'
+  levels_config+announce_every=daily@setup_announces_once_a_day:
+    from: levels_config
+    changes:
+    - set components.0.children.7.content: |-
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩**
+        ⟨levels.form.steps.levels_config.sections.announce_every.description: level_milestones=«1, 3, 5, 7 e 10»; milestone_every=«5»⟩
+        > ⟨levels.form.steps.levels_config.sections.announce_every.options.daily.label⟩
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+    - set components.0.children.9.content: |-
+        📺 **⟨vocabulary.texts.channel⟩** ⟨texts.setup_frame.required_mark⟩
+        > ⟨texts.empty_value⟩
+    - drop components.0.children.10.children.0.options: null
+    - set components.0.children.10.children.0.type: channel_select
+    - set components.0.children.10.children.0.placeholder: ⟨texts.placeholders.channel⟩
+  levels_config+levelup_channel=announcements@setup_announces_once_a_day:
+    from: levels_config
+    changes:
+    - set components.0.children.7.content: |-
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩**
+        ⟨levels.form.steps.levels_config.sections.announce_every.description: level_milestones=«1, 3, 5, 7 e 10»; milestone_every=«5»⟩
+        > ⟨levels.form.steps.levels_config.sections.announce_every.options.daily.label⟩
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+    - set components.0.children.9.content: |-
+        📺 **⟨vocabulary.texts.channel⟩**
+        > <#102>
+    - drop components.0.children.10.children.0.options: null
+    - set components.0.children.10.children.0.type: channel_select
+    - set components.0.children.10.children.0.placeholder: ⟨texts.placeholders.channel⟩
+  levels_config+weight=chat:
+    from: levels_config
+    changes:
+    - set components.0.children.2.content: |-
+        ## Server profile 👤
+        ⟨levels.form.steps.levels_config.description⟩
+    - set components.0.children.3.content: |-
+        ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩**
+        > ⟨levels.form.steps.levels_config.sections.weight.options.chat.label⟩
+    - set components.0.children.4.children.0.options.0.default: false
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.7.content: |-
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩**
+        ⟨levels.form.steps.levels_config.sections.announce_every.description: level_milestones=«1, 3, 5, 7 and 10»; milestone_every=«5»⟩
+        > ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+    - set components.0.children.12.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«2»⟩'
+  levels_config+weight=chat@setup_happy:
+    from: levels_config
+    changes:
+    - set components.0.children.3.content: |-
+        ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩**
+        > ⟨levels.form.steps.levels_config.sections.weight.options.chat.label⟩
+    - set components.0.children.4.children.0.options.0.default: false
+    - set components.0.children.4.children.0.options.1.default: true
+  optionals:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⭐ ⟨texts.setup_frame.title: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨levels.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-3-of-4.png
+      - type: text
+        content: |-
+          ## ⟨texts.setup_frame.optionals_title⟩
+          ⟨texts.setup_frame.optionals_description⟩
+      - type: text
+        content: |-
+          🏅 **⟨vocabulary.texts.roles_by_level⟩**
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.configure.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          🚫 **⟨vocabulary.texts.no_xp_title⟩**
+          > **⟨levels.form.steps.levels_config.sections.no_xp.selects.no_xp_roles.label⟩:** ⟨texts.empty_value⟩
+          > **⟨levels.form.steps.levels_config.sections.no_xp.selects.no_xp_channels.label⟩:** ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.configure.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«3»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  optionals+done:
+    from: optionals
+    changes:
+    - set components.0.children.7.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«3»⟩'
+  optionals+back:
+    from: optionals
+    changes:
+    - set components.0.children.3.content: |-
+        🏅 **⟨vocabulary.texts.roles_by_level⟩**
+        - ⟨levels.form.steps.level_roles.items.name: level:option=«⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩»; role:role=«<@&202>»⟩
+  optionals+back@setup_with_a_rung:
+    from: optionals
+    changes:
+    - set components.0.children.3.content: |-
+        🏅 **⟨vocabulary.texts.roles_by_level⟩**
+        - ⟨levels.form.steps.level_roles.items.name: level:option=«⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩»; role:role=«<@&202>»⟩
+    - set components.0.children.7.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«3»⟩'
+  review:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨texts.setup_frame.review_title⟩'}
+        - {type: text, content: '⟨vocabulary.fallbacks.review_description: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-4-of-4.png
+      - type: section
+        children:
+        - type: text
+          content: |-
+            ### ⟨levels.form.steps.levels_config.title⟩
+            ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩:** ⟨levels.form.steps.levels_config.sections.weight.options.balanced.label⟩
+            🎙️ **⟨levels.form.steps.levels_config.sections.voice_mode.label⟩:** ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩
+            📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_every.options.daily.label⟩
+            📺 **⟨vocabulary.texts.channel⟩:** <#102>
+            💬 **⟨levels.form.steps.levels_config.sections.message.label⟩**
+            > ⟨levels.form.steps.levels_config.defaults.levelup_message⟩
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: section
+        children:
+        - {type: text, content: '🏅 **⟨vocabulary.texts.roles_by_level⟩:** ⟨texts.empty_value⟩'}
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '### ⟨vocabulary.texts.no_xp_title⟩'}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            🏷️ **⟨levels.form.steps.levels_config.sections.no_xp.selects.no_xp_roles.label⟩:** ⟨texts.empty_value⟩
+            #️⃣ **⟨levels.form.steps.levels_config.sections.no_xp.selects.no_xp_channels.label⟩:** ⟨texts.empty_value⟩
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«4»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.preview.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+    rendered:
+      en-us:
+      - '## ✅ All set?'
+      - Here's a summary of your choices so far. All set for me to turn on the **XP and Levels** feature with the settings below? 🐶
+      - |-
+        ### Server profile
+        ⚖️ **What earns more XP:** Balanced
+        🎙️ **XP in calls:** Once a day
+        📅 **When to announce:** One summary a day
+        📺 **Channel:** <#102>
+        💬 **Level up message**
+        > Congratulations, {user}! You reached **level {level}** in {server}! 🐶
+      - Edit
+      - 🏅 **Roles by level:** Empty
+      - Edit
+      - '### Who and where XP doesn''t count'
+      - |-
+        🏷️ **Roles with no XP:** Empty
+        #️⃣ **Channels with no XP:** Empty
+      - Edit
+      - -# • Step 4 of 4 | Use the `/report` command to tell me a bug
+      - Preview
+      - Confirm
+      - Back
+  review+done:
+    from: review
+    changes:
+    - set components.0.children.6.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«4»⟩'
+    rendered:
+      pt-br:
+      - '## ✅ Tudo certo?'
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **XP e Níveis** com as configurações abaixo? 🐶
+      - |-
+        ### Perfil do servidor
+        ⚖️ **O que vale mais XP:** Equilibrado
+        🎙️ **XP em call:** Uma vez por dia
+        📅 **Quando anunciar:** Um resumo por dia
+        📺 **Canal:** <#102>
+        💬 **Mensagem de nível**
+        > Parabéns, {usuario}! Você alcançou o **nível {nivel}** no {servidor}! 🐶
+      - Editar
+      - 🏅 **Cargos por nível:** Em branco
+      - Editar
+      - '### Quem e onde o XP não vale'
+      - |-
+        🏷️ **Cargos sem XP:** Em branco
+        #️⃣ **Canais sem XP:** Em branco
+      - Editar
+      - -# • Passo 4 de 4 | Use o comando `/reportar` para me contar um bug
+      - Pré-visualizar
+      - Confirmar
+      - Voltar
+  review+done@setup_happy:
+    from: review
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        ### ⟨levels.form.steps.levels_config.title⟩
+        ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩:** ⟨levels.form.steps.levels_config.sections.weight.options.chat.label⟩
+        🎙️ **⟨levels.form.steps.levels_config.sections.voice_mode.label⟩:** ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+        📍 **⟨levels.form.steps.levels_config.sections.announce_where.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩
+        💬 **⟨levels.form.steps.levels_config.sections.message.label⟩**
+        > ⟨levels.form.steps.levels_config.defaults.levelup_message⟩
+  review+done@setup_happy#2:
+    from: review
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        ### ⟨levels.form.steps.levels_config.title⟩
+        ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩:** ⟨levels.form.steps.levels_config.sections.weight.options.chat.label⟩
+        🎙️ **⟨levels.form.steps.levels_config.sections.voice_mode.label⟩:** ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+        📍 **⟨levels.form.steps.levels_config.sections.announce_where.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩
+        💬 **⟨levels.form.steps.levels_config.sections.message.label⟩**
+        > ⟨levels.form.steps.levels_config.defaults.levelup_message⟩
+    - set components.0.children.6.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«4»⟩'
+  review+done@setup_with_a_rung:
+    from: review
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        ### ⟨levels.form.steps.levels_config.title⟩
+        ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩:** ⟨levels.form.steps.levels_config.sections.weight.options.balanced.label⟩
+        🎙️ **⟨levels.form.steps.levels_config.sections.voice_mode.label⟩:** ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+        📍 **⟨levels.form.steps.levels_config.sections.announce_where.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩
+        💬 **⟨levels.form.steps.levels_config.sections.message.label⟩**
+        > ⟨levels.form.steps.levels_config.defaults.levelup_message⟩
+    - set components.0.children.3.children.0.content: |-
+        🏅 **⟨vocabulary.texts.roles_by_level⟩:**
+        - ⟨levels.form.steps.level_roles.items.name: level:option=«⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩»; role:role=«<@&202>»⟩
+  review+done@setup_with_a_rung#2:
+    from: review
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        ### ⟨levels.form.steps.levels_config.title⟩
+        ⚖️ **⟨levels.form.steps.levels_config.sections.weight.label⟩:** ⟨levels.form.steps.levels_config.sections.weight.options.balanced.label⟩
+        🎙️ **⟨levels.form.steps.levels_config.sections.voice_mode.label⟩:** ⟨levels.form.steps.levels_config.sections.voice_mode.options.daily.label⟩
+        📅 **⟨levels.form.steps.levels_config.sections.announce_every.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_every.options.at_once.label⟩
+        📍 **⟨levels.form.steps.levels_config.sections.announce_where.label⟩:** ⟨levels.form.steps.levels_config.sections.announce_where.options.chat.label⟩
+        💬 **⟨levels.form.steps.levels_config.sections.message.label⟩**
+        > ⟨levels.form.steps.levels_config.defaults.levelup_message⟩
+    - set components.0.children.3.children.0.content: |-
+        🏅 **⟨vocabulary.texts.roles_by_level⟩:**
+        - ⟨levels.form.steps.level_roles.items.name: level:option=«⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩»; role:role=«<@&202>»⟩
+    - set components.0.children.6.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«4»⟩'
+  enabled:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.community⟩ ⟨levels.command.slash.subgroup⟩ ⟨levels.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨levels.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.open_panel.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  premium_option:
+    ephemeral: true
+    content: '⟨errors.premium_option.message: option=«⟨levels.form.steps.levels_config.sections.voice_mode.options.minute.label⟩»⟩'
+    components: []
+    components_v2: false
+  screen.card:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⭐ ⟨texts.setup_frame.title: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨levels.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-3-of-4.png
+      - type: text
+        content: |-
+          ## Roles by level 🏅
+          ⟨levels.form.steps.levels_config.sections.ladder_screen.screen.description⟩
+      - type: section
+        children:
+        - {type: text, content: '**⟨vocabulary.texts.roles_by_level⟩ (⟨vocabulary.texts.counter: count=«0»; max=«6»⟩)**'}
+        - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
+      - {type: text, content: ⟨texts.empty_value⟩}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«3»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  screen.card+done:
+    from: screen.card
+    changes:
+    - set components.0.children.3.children.0.content: '**⟨vocabulary.texts.roles_by_level⟩ (⟨vocabulary.texts.counter: count=«1»; max=«6»⟩)**'
+    - set components.0.children.4.content: '⟨levels.form.steps.level_roles.items.name: level:option=«⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩»; role:role=«<@&202>»⟩'
+    - add components.0.children.5:
+        type: actionrow
+        children:
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+        - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+  screen.card+customize:ladder_screen:
+    from: screen.card
+    changes:
+    - set components.0.children.2.content: |-
+        ## Cargos por nível 🏅
+        ⟨levels.form.steps.levels_config.sections.ladder_screen.screen.description⟩
+    - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«3»⟩'
+  screen.card+done@setup_with_a_rung:
+    from: screen.card
+    changes:
+    - set components.0.children.2.content: |-
+        ## Cargos por nível 🏅
+        ⟨levels.form.steps.levels_config.sections.ladder_screen.screen.description⟩
+    - set components.0.children.3.children.0.content: '**⟨vocabulary.texts.roles_by_level⟩ (⟨vocabulary.texts.counter: count=«1»; max=«6»⟩)**'
+    - set components.0.children.4.content: '⟨levels.form.steps.level_roles.items.name: level:option=«⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩»; role:role=«<@&202>»⟩'
+    - drop components.0.children.5.content: null
+    - set components.0.children.5.type: actionrow
+    - set components.0.children.5.children:
+      - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.remove.label⟩, style: danger, disabled: false}
+    - add components.0.children.6: {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«3»⟩'}
+  level:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⭐ ⟨texts.setup_frame.title: feature=«⟨levels.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨levels.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-3-of-4.png
+      - type: text
+        content: |-
+          📶 **⟨levels.form.steps.level_roles.steps.level_rung.sections.level.label⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.0.label⟩, value: '1', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩, value: '5', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.2.label⟩, value: '20', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.3.label⟩, value: '50', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.4.label⟩, value: '75', default: false}
+          - {label: ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.5.label⟩, value: '100', default: false}
+      - type: text
+        content: |-
+          🏷️ **⟨levels.form.steps.level_roles.steps.level_rung.sections.role.label⟩** ⟨texts.setup_frame.required_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨default_roles.form.steps.role_ladder.steps.rung.sections.role.selects.role.placeholder⟩, min: 1, max: 1, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«3»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  level+level=5:
+    from: level
+    changes:
+    - set components.0.children.2.content: |-
+        📶 **⟨levels.form.steps.level_roles.steps.level_rung.sections.level.label⟩**
+        > ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩
+    - set components.0.children.3.children.0.options.1.default: true
+  level+role=Member:
+    from: level
+    changes:
+    - set components.0.children.2.content: |-
+        📶 **⟨levels.form.steps.level_roles.steps.level_rung.sections.level.label⟩**
+        > ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩
+    - set components.0.children.3.children.0.options.1.default: true
+    - set components.0.children.4.content: |-
+        🏷️ **⟨levels.form.steps.level_roles.steps.level_rung.sections.role.label⟩**
+        > <@&202>
+  level+add:level_roles:
+    from: level
+    changes:
+    - set components.0.children.6.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«3»⟩'
+  level+level=5@setup_with_a_rung:
+    from: level
+    changes:
+    - set components.0.children.2.content: |-
+        📶 **⟨levels.form.steps.level_roles.steps.level_rung.sections.level.label⟩**
+        > ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩
+    - set components.0.children.3.children.0.options.1.default: true
+    - set components.0.children.6.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«3»⟩'
+  level+role=Member@setup_with_a_rung:
+    from: level
+    changes:
+    - set components.0.children.2.content: |-
+        📶 **⟨levels.form.steps.level_roles.steps.level_rung.sections.level.label⟩**
+        > ⟨levels.form.steps.level_roles.steps.level_rung.sections.level.options.1.label⟩
+    - set components.0.children.3.children.0.options.1.default: true
+    - set components.0.children.4.content: |-
+        🏷️ **⟨levels.form.steps.level_roles.steps.level_rung.sections.role.label⟩**
+        > <@&202>
+    - set components.0.children.6.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«4»; step_number=«3»⟩'
+  ladder_confirm:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨levels.ui.responses.ladder_confirm.title⟩'}
+        - type: text
+          content: |-
+            ⟨levels.ui.responses.ladder_confirm.description: groups=«<@&202> (1)
+            - <@771>: level 6»⟩
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨texts.boolean.yes⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨default_roles.ui.responses.give_now.answers.later⟩, style: secondary, disabled: false}
+    components_v2: true
+  ladder_confirm+continue:
+    from: ladder_confirm
+    changes:
+    - set components.0.children.0.children.1.content: |-
+        ⟨levels.ui.responses.ladder_confirm.description: groups=«<@&202> (1)
+        - <@771>: nível 6»⟩
+flows:
+  manager_add_rung.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form.panel
+  - click edit:group:ladder:
+    - edit M1 roles_by_level.screen
+  - click add:level_roles:
+    - send M2 level_rung.editing
+    - delete M1
+  - select level ["20"]:
+    - edit M2 level_rung.editing+level=20
+  - select role ["Moderator"]:
+    - edit M2 level_rung.editing+role=Moderator
+  - click done:
+    - edit M2 roles_by_level.screen+done
+  manager_disable.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form.panel
+  - click disable:
+    - edit M1 delete
+  - click delete_all:
+    - edit M1 disabled
+  manager_edit_one_step.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form.panel
+  - click edit:levels_config:
+    - send M2 levels_config.editing
+    - delete M1
+  - select weight ["voice"]:
+    - edit M2 levels_config.editing+weight=voice
+  - click done:
+    - edit M2 form.panel+done
+  manager_history.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form.panel
+  - click history:
+    - send M2 changes.history
+  manager_pause.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form.panel
+  - click pause:
+    - edit M1 form.panel+pause
+    - send M2 paused (delete_after 5)
+  manager_reset.en-us:
+  - start_command levels "en-us":
+    - send M1 form.panel
+  - click aside:reset:
+    - send M2 reset_confirm
+  - click Reset server:
+    - modal typed
+  - 'modal_submit {"Type reset xp to confirm": "RESET XP"}':
+    - edit M2 reset_done
+  manager_reset.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form.panel
+  - click aside:reset:
+    - send M2 reset_confirm
+  - click Zerar servidor:
+    - modal typed
+  - 'modal_submit {"Digite zerar xp para confirmar": "ZERAR XP"}':
+    - edit M2 reset_done
+  manager_reset_typed_wrong.en-us:
+  - start_command levels "en-us":
+    - send M1 form.panel
+  - click aside:reset:
+    - send M2 reset_confirm
+  - click Reset server:
+    - modal typed
+  - 'modal_submit {"Type reset xp to confirm": "zerar"}'
+  manager_reset_typed_wrong.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form.panel
+  - click aside:reset:
+    - send M2 reset_confirm
+  - click Zerar servidor:
+    - modal typed
+  - 'modal_submit {"Digite zerar xp para confirmar": "zerar"}'
+  manager_unpause.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form.panel+pause
+  - click unpause:
+    - edit M1 form.panel
+    - send M2 unpaused (delete_after 5)
+  member_profile.en-us:
+  - command /profile:
+    - defer screen+command (thinking true)
+    - send M1 profile.info+command
+  member_profile.pt-br:
+  - command /profile:
+    - defer screen+command (thinking true)
+    - send M1 profile.info
+  member_profile_edit.en-us:
+  - command /profile:
+    - defer screen+command (thinking true)
+    - send M1 profile.info+command
+  - click Edit profile:
+    - modal profile_modal.about_label
+  - 'modal_submit {"About me": "Adoro desenhar!", "Show my information": "No"}':
+    - edit M1 profile.info+command
+  member_profile_edit.pt-br:
+  - command /profile:
+    - defer screen+command (thinking true)
+    - send M1 profile.info
+  - click Editar perfil:
+    - modal profile_modal.about_label
+  - 'modal_submit {"Sobre mim": "Adoro desenhar!", "Mostrar minhas informações": "Não"}':
+    - edit M1 profile.info
+  member_profile_named.en-us:
+  - command /profile:
+    - defer screen (thinking true)
+    - send M1 profile.counting_since
+  member_profile_named.pt-br:
+  - command /profile:
+    - defer screen (thinking true)
+    - send M1 profile.counting_since+command
+  member_profile_new.pt-br:
+  - command /profile:
+    - defer screen+command (thinking true)
+    - send M1 profile.info
+  member_ranking.en-us:
+  - command /ranking:
+    - defer screen (thinking true)
+    - send M1 ranking
+  member_ranking.pt-br:
+  - command /ranking:
+    - defer screen (thinking true)
+    - send M1 ranking+command
+  member_ranking_week.en-us:
+  - command /ranking:
+    - defer screen (thinking true)
+    - send M1 ranking+command@member_ranking_week
+  member_ranking_week.pt-br:
+  - command /ranking:
+    - defer screen (thinking true)
+    - send M1 ranking+command@member_ranking_week#2
+  setup_abandoned.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 levels_config
+  - select weight ["voice"]:
+    - edit M1 levels_config+weight=voice
+  - dismiss
+  - expire
+  setup_announces_once_a_day.en-us:
+  - start_command levels "en-us":
+    - send M1 form+start_command
+  - click continue:
+    - edit M1 levels_config+continue
+  - select announce_every ["daily"]:
+    - edit M1 levels_config+announce_every=daily
+  - select levelup_channel ["announcements"]:
+    - edit M1 levels_config+levelup_channel=announcements
+  - click done:
+    - edit M1 optionals
+  - click done:
+    - edit M1 review
+  - click continue:
+    - edit M1 enabled
+  setup_announces_once_a_day.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 levels_config
+  - select announce_every ["daily"]:
+    - edit M1 levels_config+announce_every=daily@setup_announces_once_a_day
+  - select levelup_channel ["announcements"]:
+    - edit M1 levels_config+levelup_channel=announcements@setup_announces_once_a_day
+  - click done:
+    - edit M1 optionals+done
+  - click done:
+    - edit M1 review+done
+  - click continue:
+    - edit M1 enabled
+  setup_back_to_intro.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 levels_config
+  - select weight ["voice"]:
+    - edit M1 levels_config+weight=voice
+  - click back:
+    - edit M1 form
+  - click configure:
+    - edit M1 levels_config
+  setup_happy.en-us:
+  - start_command levels "en-us":
+    - send M1 form+start_command
+  - click continue:
+    - edit M1 levels_config+continue
+  - select weight ["chat"]:
+    - edit M1 levels_config+weight=chat
+  - click done:
+    - edit M1 optionals
+  - click done:
+    - edit M1 review+done@setup_happy
+  - click continue:
+    - edit M1 enabled
+  setup_happy.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 levels_config
+  - select weight ["chat"]:
+    - edit M1 levels_config+weight=chat@setup_happy
+  - click done:
+    - edit M1 optionals+done
+  - click done:
+    - edit M1 review+done@setup_happy#2
+  - click continue:
+    - edit M1 enabled
+  setup_per_minute_is_premium.en-us:
+  - start_command levels "en-us":
+    - send M1 form+start_command
+  - click continue:
+    - edit M1 levels_config+continue
+  - select voice_mode ["minute"]:
+    - edit M1 levels_config+continue
+    - send M2 premium_option (delete_after 10)
+  setup_per_minute_is_premium.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 levels_config
+  - select voice_mode ["minute"]:
+    - edit M1 levels_config
+    - send M2 premium_option (delete_after 10)
+  setup_with_a_rung.en-us:
+  - start_command levels "en-us":
+    - send M1 form+start_command
+  - click continue:
+    - edit M1 levels_config+continue
+  - click done:
+    - edit M1 optionals
+  - click customize:ladder_screen:
+    - edit M1 screen.card
+  - click add:level_roles:
+    - edit M1 level
+  - select level ["5"]:
+    - edit M1 level+level=5
+  - select role ["Member"]:
+    - edit M1 level+role=Member
+  - click done:
+    - edit M1 screen.card+done
+  - click back:
+    - edit M1 optionals+back
+  - click done:
+    - edit M1 review+done@setup_with_a_rung
+  - click continue:
+    - edit M1 ladder_confirm
+  setup_with_a_rung.pt-br:
+  - start_command levels "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 levels_config
+  - click done:
+    - edit M1 optionals+done
+  - click customize:ladder_screen:
+    - edit M1 screen.card+customize:ladder_screen
+  - click add:level_roles:
+    - edit M1 level+add:level_roles
+  - select level ["5"]:
+    - edit M1 level+level=5@setup_with_a_rung
+  - select role ["Member"]:
+    - edit M1 level+role=Member@setup_with_a_rung
+  - click done:
+    - edit M1 screen.card+done@setup_with_a_rung
+  - click back:
+    - edit M1 optionals+back@setup_with_a_rung
+  - click done:
+    - edit M1 review+done@setup_with_a_rung#2
+  - click continue:
+    - edit M1 ladder_confirm+continue

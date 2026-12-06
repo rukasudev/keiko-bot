@@ -27,6 +27,7 @@ from app.forms.form.components import (
 from app.forms.form.copy import optional_text, text
 from app.forms.form.form_state import AddItem, Edit, EditItem, FormSession
 from app.forms.form.form_yaml import (
+    OPTION_FORMAT,
     CardStep,
     ContentStep,
     Design,
@@ -39,6 +40,7 @@ from app.forms.form.looks import Pressed, button_row
 from app.forms.form.responses.styles import token_text
 from app.forms.form.responses.summary import (
     ResponseView,
+    answer_text,
     item_heading,
     responses,
     step_title,
@@ -75,6 +77,7 @@ class Context:
     app_emojis: Mapping[str, str] = field(default_factory=dict)
     server_emojis: tuple[ServerEmoji, ...] = ()
     names: Mapping[str, str] = field(default_factory=dict)
+    premium: bool = False
     can_go_back: bool = False
     back_to_opener: bool = False
     done_saves: bool = False
@@ -162,14 +165,7 @@ def apply_tokens(
     in one pass: an answer put in is never read again."""
     by_key = {view.key: view for view in views(session, context)}
     drafted = state or {}
-    around = {
-        **context.values,
-        "server_name": context.server_name,
-        "prefix": context.prefix,
-        "command": context.command,
-        "server_language": context.server_language,
-        "server_timezone": context.server_timezone,
-    }
+    around = _known(context)
 
     def saved(token: Token) -> Any:
         if token.name in drafted:
@@ -183,6 +179,8 @@ def apply_tokens(
         return view.value
 
     def value(token: Token) -> str | None:
+        if token.kind == "answer" and token.format == OPTION_FORMAT:
+            return answer_text(token, saved(token), context.steps, context.locale)
         if token.kind == "answer":
             return token_text(token, shown(token), context.locale)
         if token.kind == "plural":
@@ -192,6 +190,29 @@ def apply_tokens(
         return None
 
     return resolved(body, value)
+
+
+def context_tokens(body: str, context: Context) -> str:
+    """`body` with its `${context...}` filled in from what the form knows."""
+    around = _known(context)
+
+    def value(token: Token) -> str | None:
+        if token.kind == "context":
+            return str(around.get(token.name, ""))
+        return None
+
+    return resolved(body, value)
+
+
+def _known(context: Context) -> dict[str, Any]:
+    return {
+        **context.values,
+        "server_name": context.server_name,
+        "prefix": context.prefix,
+        "command": context.command,
+        "server_language": context.server_language,
+        "server_timezone": context.server_timezone,
+    }
 
 
 def description_of(step: Step, session: FormSession, context: Context) -> str:

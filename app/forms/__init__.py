@@ -2,6 +2,7 @@
 
 from app.forms.discord.callbacks import open_feature, run_feature_command
 from app.forms.discord.transitions import Ending
+from app.forms.form.actions.configuration_card import card_default
 from app.forms.form.responses.links import without_scheme
 from app.forms.form.responses.responses import (
     document_values,
@@ -12,6 +13,7 @@ from app.forms.form.responses.responses import (
 
 __all__ = [
     "Ending",
+    "card_default",
     "document_values",
     "item_values",
     "items_of",

@@ -7,6 +7,7 @@ in `tests/core/conftest.py`).
 """
 
 import logging
+from types import SimpleNamespace
 from typing import Any, List
 from unittest.mock import AsyncMock, MagicMock
 
@@ -20,13 +21,16 @@ from app.core.commands import (
     PARENT_GROUPS,
     Command,
     GuildJoined,
+    GuildLeft,
     Hooks,
     JoinStage,
     MemberJoined,
+    MemberLeft,
     MessageEdited,
     MessageSent,
     ReactionChanged,
     Reminder,
+    VoiceChanged,
     WebhookEvent,
     WebhookReply,
     command_for,
@@ -43,6 +47,13 @@ from app.core.commands import (
 )
 from app.core.utils import command_extensions
 from app.types.cogs import Cog, Group
+from tests.mocks.discord import (
+    MockVoiceChannel,
+    create_guild,
+    create_member,
+    member_removed,
+    voice_change,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -217,7 +228,12 @@ def test_a_setup_row_in_no_category_is_refused(declare):
 
 
 def test_the_parent_groups_are_the_table_in_its_order():
-    parents = (groups.Moderations, groups.Notifications, groups.Integrations)
+    parents = (
+        groups.Moderations,
+        groups.Notifications,
+        groups.Community,
+        groups.Integrations,
+    )
 
     assert [parent.group_key for parent in parents] == list(PARENT_GROUPS)
 
@@ -232,8 +248,11 @@ async def test_a_subgroup_under_no_parent_group_is_refused(declare):
     assert bot.add_cog.await_count == 0
 
 
-async def test_a_subgroup_is_attached_under_its_parent_group(declare):
-    declare(Command("placed", cogs=(Stray,), group="integrations"))
+@pytest.mark.parametrize("parent", list(PARENT_GROUPS))
+async def test_a_subgroup_is_attached_under_its_parent_group(declare, parent):
+    """Each parent group, the community included, holds the subgroups declared under
+    it, and one that holds nothing is left out, so Discord lists no empty group."""
+    declare(Command("placed", cogs=(Stray,), group=parent))
     bot = MagicMock()
     bot.add_cog = AsyncMock()
 
@@ -242,10 +261,8 @@ async def test_a_subgroup_is_attached_under_its_parent_group(declare):
     added = {
         cog.group_key: cog for cog in (c.args[0] for c in bot.add_cog.await_args_list)
     }
-    assert list(added) == list(PARENT_GROUPS)
-    assert [command.name for command in added["integrations"].app_command.commands] == [
-        "stray"
-    ]
+    assert list(added) == [parent], "a parent group holding nothing is left out"
+    assert [command.name for command in added[parent].app_command.commands] == ["stray"]
 
 
 async def _parents(bot: MagicMock) -> dict[str, Any]:
@@ -351,16 +368,30 @@ def test_member_hooks_run_by_join_stage_then_in_the_declared_order(declare):
     assert [key for key, _hook in member_hooks()] == ["changes", "announces", "later"]
 
 
-async def test_a_failing_hook_never_stops_the_next_one(declare, caplog):
+@pytest.mark.parametrize(
+    "hook, run, context",
+    [
+        ("member_joined", dispatch.member_joined, MemberJoined("10", "20", None)),
+        ("member_left", dispatch.member_left, MemberLeft("10", "20", None)),
+        (
+            "voice_changed",
+            dispatch.voice_changed,
+            VoiceChanged("10", "20", None, None, None),
+        ),
+    ],
+)
+async def test_a_failing_hook_never_stops_the_next_one(
+    declare, caplog, hook, run, context
+):
     calls: List[str] = []
     declare(
-        Command("broken", hooks=Hooks(member_joined=_failing(calls, "broken"))),
-        Command("next", hooks=Hooks(member_joined=_recorder(calls, "next"))),
+        Command("broken", hooks=Hooks(**{hook: _failing(calls, "broken")})),
+        Command("next", hooks=Hooks(**{hook: _recorder(calls, "next")})),
     )
 
     with caplog.at_level(logging.ERROR):
-        async with trace.listener("on_member_join", "10", user_id="20") as work:
-            await dispatch.member_joined(work, MemberJoined("10", "20", member=None))
+        async with trace.listener(f"on_{hook}", "10", user_id="20") as work:
+            await run(work, context)
 
     assert calls == ["broken", "next"]
     assert any("(broken)" in record.getMessage() for record in caplog.records), (
@@ -507,7 +538,7 @@ async def test_a_reaction_reaches_every_reaction_hook_in_the_declared_order(decl
     assert [key for key, _hook in reaction_hooks()] == ["first", "second"]
 
 
-async def test_edit_and_guild_join_hooks_run_in_the_declared_order(declare):
+async def test_edit_and_guild_join_and_leave_hooks_run_in_the_declared_order(declare):
     calls: List[str] = []
     declare(
         Command(
@@ -515,6 +546,7 @@ async def test_edit_and_guild_join_hooks_run_in_the_declared_order(declare):
             hooks=Hooks(
                 message_edited=_recorder(calls, "edit-1"),
                 guild_joined=_recorder(calls, "join-1"),
+                guild_left=_recorder(calls, "gone-1"),
             ),
         ),
         Command(
@@ -522,6 +554,7 @@ async def test_edit_and_guild_join_hooks_run_in_the_declared_order(declare):
             hooks=Hooks(
                 message_edited=_recorder(calls, "edit-2"),
                 guild_joined=_recorder(calls, "join-2"),
+                guild_left=_recorder(calls, "gone-2"),
             ),
         ),
     )
@@ -530,8 +563,89 @@ async def test_edit_and_guild_join_hooks_run_in_the_declared_order(declare):
         await dispatch.message_edited(work, MessageEdited("10", "30", None, None))
     async with trace.listener("on_guild_join", "10") as work:
         await dispatch.guild_joined(work, GuildJoined("10", guild=None))
+    async with trace.listener("on_guild_remove", "10") as work:
+        await dispatch.guild_left(work, GuildLeft("10", guild=None))
 
-    assert calls == ["edit-1", "edit-2", "join-1", "join-2"]
+    assert calls == ["edit-1", "edit-2", "join-1", "join-2", "gone-1", "gone-2"]
+
+
+async def test_leave_and_voice_hooks_run_in_the_declared_order(declare):
+    calls: List[str] = []
+    declare(
+        Command(
+            "first",
+            hooks=Hooks(
+                member_left=_recorder(calls, "left-1"),
+                voice_changed=_recorder(calls, "voice-1"),
+            ),
+        ),
+        Command("quiet"),
+        Command(
+            "second",
+            hooks=Hooks(
+                member_left=_recorder(calls, "left-2"),
+                voice_changed=_recorder(calls, "voice-2"),
+            ),
+        ),
+    )
+
+    async with trace.listener("on_raw_member_remove", "10") as work:
+        await dispatch.member_left(work, MemberLeft("10", "20", None))
+    async with trace.listener("on_voice_state_update", "10") as work:
+        await dispatch.voice_changed(work, VoiceChanged("10", "20", None, None, None))
+
+    assert calls == ["left-1", "left-2", "voice-1", "voice-2"]
+
+
+@pytest.fixture
+def heard(declare: Any) -> List[Any]:
+    """What a command listening to calls and to members leaving is handed."""
+    contexts: List[Any] = []
+
+    async def hear(context: Any) -> None:
+        contexts.append(context)
+
+    declare(Command("listens", hooks=Hooks(member_left=hear, voice_changed=hear)))
+    return contexts
+
+
+async def test_a_call_and_a_member_leaving_reach_the_hooks_with_what_changed(heard):
+    """Joining a call hands the hooks the state before and after, the call holding
+    the member; leaving the server hands them who left, cached or not."""
+    from app.core.events import Events
+
+    guild = create_guild()
+    call = guild.add_voice_channel(MockVoiceChannel(id=300, name="call"))
+    member = create_member(guild, id=111, name="Ana")
+    events = Events(SimpleNamespace())
+
+    await events.on_voice_state_update(
+        member, *voice_change(member, call, self_mute=True)
+    )
+    in_the_call = list(call.members)
+    await events.on_voice_state_update(member, *voice_change(member, None))
+    await events.on_raw_member_remove(member_removed(member))
+
+    joined, out, left = heard
+    assert (joined.guild_id, joined.user_id) == (str(guild.id), "111")
+    assert joined.before.channel is None and joined.after.channel is call
+    assert joined.after.self_mute and in_the_call == [member]
+    assert out.before.channel is call and out.after.channel is None
+    assert (left.guild_id, left.user_id, left.user) == (str(guild.id), "111", member)
+
+
+async def test_a_bot_in_a_call_or_leaving_reaches_no_hook(heard):
+    from app.core.events import Events
+
+    guild = create_guild()
+    call = guild.add_voice_channel(MockVoiceChannel(id=300, name="call"))
+    robot = create_member(guild, id=222, name="Robo", bot=True)
+    events = Events(SimpleNamespace())
+
+    await events.on_voice_state_update(robot, *voice_change(robot, call))
+    await events.on_raw_member_remove(member_removed(robot))
+
+    assert heard == []
 
 
 @pytest.mark.parametrize(

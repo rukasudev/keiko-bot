@@ -12,11 +12,11 @@ from redis.exceptions import RedisError
 from app import logger, redis_client
 from app.constants import DBConfigs
 from app.constants import LogTypes as logconstants
-from app.data import data
 from app.core.cogs import is_feature_on
 from app.core.commands import setup_features
 from app.core.threads import to_thread
 from app.core.trace import outside_any_trace
+from app.data import data
 
 _lock = threading.Lock()
 _last_known: "OrderedDict[str, str]" = OrderedDict()
@@ -79,11 +79,23 @@ async def read_cog_data(
     return document if manager or is_feature_on(document) else {}
 
 
+async def remembered_cog_data(guild_id: Any, key: str) -> Optional[Dict[str, Any]]:
+    """A feature's settings for a guild as `read_cog_data` reads them, kept in this
+    process for `DBConfigs.COG_CACHE_TTL_SECONDS` between two saves: for a hook every
+    message or call of a server runs."""
+    return await remembered(
+        _cog_memo(guild_id, key),
+        lambda: read_cog_data(guild_id, key),
+        DBConfigs.COG_CACHE_TTL_SECONDS,
+    )
+
+
 def remove_cog_cache_by_guild(guild_id: str, key: str) -> None:
     """Forget a feature's cached settings for a guild, in this process and in Redis."""
     redis_key = _cog_key(guild_id, key)
     with _lock:
         _forget(redis_key)
+        _forget_memo(_cog_memo(guild_id, key))
 
     _delete_cached([redis_key])
 
@@ -91,12 +103,16 @@ def remove_cog_cache_by_guild(guild_id: str, key: str) -> None:
 def remove_all_cache_by_guild(guild_id: str) -> None:
     """Forget every feature's cached settings for a guild, in this process and in Redis."""
     prefix = _cog_key(guild_id, "")
+    memo_prefix = _cog_memo(guild_id, "")
     with _lock:
         features = [_cog_key(guild_id, command.key) for command in setup_features()]
         remembered = [known for known in _last_known if known.startswith(prefix)]
         keys = sorted({*features, *remembered})
         for redis_key in keys:
             _forget(redis_key)
+        memos = [held for held in _remembered if held.startswith(memo_prefix)]
+        for memo in memos:
+            _forget_memo(memo)
 
     _delete_cached(keys)
 
@@ -122,8 +138,7 @@ async def remembered(key: str, read: Callable[[], Awaitable[Any]], seconds: floa
 def forget_remembered(key: str) -> None:
     """Drop what `remembered` keeps under `key`, so the next call reads it again."""
     with _lock:
-        _remembered.pop(key, None)
-        _forget(key)
+        _forget_memo(key)
 
 
 def claim_redis_key(key: str, expiration: int) -> bool:
@@ -190,6 +205,15 @@ def reset() -> None:
 
 def _cog_key(guild_id: Any, key: str) -> str:
     return DBConfigs.CACHE_COG_KEY.format(guild_id=guild_id, cog=key)
+
+
+def _cog_memo(guild_id: Any, key: str) -> str:
+    return DBConfigs.COG_MEMO_KEY.format(guild_id=guild_id, cog=key)
+
+
+def _forget_memo(key: str) -> None:
+    _remembered.pop(key, None)
+    _forget(key)
 
 
 def _held(key: str) -> Tuple[Optional[Tuple[float, Any]], bool, int]:

@@ -1,0 +1,100 @@
+name: profile_card
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Profile card
+  category: display
+  description: >-
+    What `/perfil` answers: a card titled with the member's name over the picture Keiko
+    draws of their level, XP, place and activity, closed by since when the server's XP
+    is counted. The member's own profile is answered only to them, with a note on how to
+    show it to friends and a grey Editar perfil under the card; a profile naming a
+    member is posted for the whole channel, with no button.
+  when_to_use: XP e Níveis' `/perfil`, alone or naming a member.
+  do:
+  - >-
+    Draw the picture with the levels painter and send it as the card's file, read by the
+    card's media gallery (`attachment://profile.png`).
+  dont:
+  - Never draw Editar perfil under someone else's profile.
+  notes: >-
+    Who sees it (the reader alone or the channel), the picture's tiles and the place in
+    the ranking come from the member's saved choices (show_info, show_rank) and the XP
+    Keiko still holds; Editar perfil is the command's own button, its look beside its
+    label in `ui.buttons.edit_profile` of the copy.yml. The card wears no picture of
+    Keiko beside its title: the drawn profile is its picture. The page sets the text
+    roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: message_title
+    content: [levels.ui.responses.profile]
+    description: The member's name ("🪪 Perfil de Ana").
+  - name: picture
+    type: image
+    description: >-
+      The drawn profile: the avatar in a ring with the level, the name, the roles, the
+      about me, the XP bar and the tiles of activity the member chose to show.
+  - name: info
+    type: text
+    style: body
+    content: [levels.ui.responses.profile]
+    description: >-
+      On the reader's own profile, how to show it to friends ("💡 Se quiser mostrar seu
+      perfil para os seus amigos, use `/perfil` @Ana!").
+  - name: footer
+    type: text
+    style: secondary
+    content: [levels.ui.texts.counting_since]
+    description: >-
+      Since when Keiko counts the server's XP ("• Contando desde 24/11/2026").
+  - name: buttons
+    type: buttons
+    content: [levels.ui.buttons.edit_profile]
+    description: On the reader's own profile, one grey Editar perfil under the card.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: own
+    description: >-
+      `/perfil` alone: the reader's profile, answered only to them, with the note and
+      Editar perfil.
+  - name: shown
+    description: >-
+      `/perfil` naming a member: their profile for the whole channel, with no note and
+      no button.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      The reader's own profile is answered only to them with Editar perfil; a profile
+      naming a member is for the whole channel, with no button.
+    by:
+    - tests/behavioral/scenarios/test_levels_flow.py::test_a_profile_alone_is_the_members_own_answered_only_to_them
+    - tests/behavioral/scenarios/test_levels_flow.py::test_a_profile_naming_a_member_is_for_the_whole_channel_with_no_edit
+  - rule: A member Keiko never counted gets their profile at zero, never an error.
+    by:
+    - tests/behavioral/scenarios/test_levels_flow.py::test_a_member_keiko_never_counted_gets_their_profile_at_zero
+
+  # Source: the code that draws it.
+  source:
+    entry: The `/perfil` slash command and the profile's Editar perfil.
+    files:
+    - app/commands/levels/members.py:profile_answer
+    - app/commands/levels/members.py:show_profile
+    - app/commands/levels/profile.py:paint_profile
+    content:
+    - levels.ui.responses.profile
+    - levels.ui.texts.counting_since
+    - levels.ui.buttons.edit_profile

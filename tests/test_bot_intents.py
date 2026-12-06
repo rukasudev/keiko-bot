@@ -4,8 +4,8 @@
 and for every event type the code ignores. Guaranteed: presences stay off, what
 the code does read (its guilds, their members, messages and their text, and the
 reactions members add to a server's messages, which a role menu of reactions
-reads since step 52 round 9) stays on, and no code reads a member's presence,
-so leaving it off costs nothing.
+reads since step 52 round 9, and who is in their calls, which XP reads) stays on,
+and no code reads a member's presence, so leaving it off costs nothing.
 """
 import os
 import re
@@ -35,12 +35,13 @@ def test_what_the_code_reads_is_requested():
     assert intents.guilds and intents.members
     assert intents.guild_messages and intents.message_content
     assert intents.guild_reactions
+    assert intents.voice_states
 
 
 def test_events_nobody_listens_to_are_not_requested():
     intents = gateway_intents()
 
-    assert not (intents.voice_states or intents.typing or intents.dm_reactions)
+    assert not (intents.typing or intents.dm_reactions)
     assert not (intents.invites or intents.webhooks or intents.integrations)
     assert not (intents.moderation or intents.emojis_and_stickers)
     assert not (intents.guild_scheduled_events or intents.auto_moderation)
@@ -66,7 +67,12 @@ def test_members_and_messages_are_never_held_in_bulk():
     every server read at start held about 19 MB for 26 thousand members, and a
     server of a million members would hold about 740 MB. Guaranteed: no server's
     members are downloaded at start, discord.py keeps only the members who join
-    while Keiko runs, and no message is cached (edits arrive as raw events)."""
+    while Keiko runs, and no message is cached (edits arrive as raw events). The
+    member cache of calls stays off: with it, discord.py kept every member who ever
+    joined a call until Keiko restarted, the joined cache being on too. The voice
+    states still arrive and leave with each call (about 150 bytes each), and XP
+    keeps its own bounded list of who is in a call
+    (`keiko_held_entries{structure="levels_calls"}`)."""
     from tests.mocks.discord import keiko_bot
 
     state = keiko_bot()._connection

@@ -17,6 +17,7 @@ from tests.behavioral.flows import (
     birthdays,
     block_links,
     kick,
+    levels,
     roles,
     twitch,
     youtube,
@@ -42,7 +43,9 @@ async def _notice(scenario_factory, deps, flow, key, enter):
 
 
 async def _twitch(scenario_factory, deps):
-    return await _notice(scenario_factory, deps, twitch, "streamer", twitch.submit_streamer)
+    return await _notice(
+        scenario_factory, deps, twitch, "streamer", twitch.submit_streamer
+    )
 
 
 async def _kick(scenario_factory, deps):
@@ -85,10 +88,24 @@ async def _roles(scenario_factory, deps):
     return scenario, lambda: roles.submit_time(scenario, 7, "days")
 
 
+async def _levels(scenario_factory, deps):
+    scenario = await open_manager(
+        scenario_factory,
+        deps,
+        LOCALE,
+        levels.FORM,
+        lambda deps: levels.seed_rungs(deps, (5, "201")),
+    )
+    await scenario.click(levels.LADDER_SCREENS["panel"])
+    await scenario.click("add:level_roles")
+    return scenario, lambda: scenario.select_option("5", target="level")
+
+
 WAYS_IN = {
     birthdays.FORM: _birthdays,
     block_links.FORM: _block_links,
     kick.FORM: _kick,
+    levels.FORM: _levels,
     roles.FORM: _roles,
     twitch.FORM: _twitch,
     youtube.FORM: _youtube,

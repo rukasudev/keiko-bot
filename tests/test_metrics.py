@@ -214,7 +214,7 @@ async def test_each_structure_that_can_grow_is_a_series_of_its_own(deps):
     assert structures == {
         "form_sessions", "journeys", "settings_cache", "images", "analytics_queue",
         "debug_logs_queue", "discord_messages", "discord_members", "recent_members",
-        "looked_up_accounts",
+        "looked_up_accounts", "tallies", "cooldowns", "levels_calls", "levels_call_days",
     }
 
     watch_held_entries(SimpleNamespace())
@@ -222,3 +222,31 @@ async def test_each_structure_that_can_grow_is_a_series_of_its_own(deps):
     assert math.isnan(REGISTRY.get_sample_value(
         "keiko_held_entries", {"structure": "discord_messages"}
     ))
+def test_a_message_hook_counts_what_it_read_apart_from_what_it_counted():
+    seen = sample("keiko_hook_messages_total", command="levels", outcome="seen")
+    counted = sample("keiko_hook_messages_total", command="levels", outcome="counted")
+
+    metrics.record_hook_message("levels", "seen")
+    metrics.record_hook_message("levels", "seen")
+    metrics.record_hook_message("levels", "counted")
+
+    assert sample("keiko_hook_messages_total", command="levels", outcome="seen") == (
+        seen + 2
+    )
+    assert sample(
+        "keiko_hook_messages_total", command="levels", outcome="counted"
+    ) == counted + 1
+
+
+def test_the_members_in_a_call_and_what_a_voice_hook_credits_are_counted():
+    before = sample("keiko_voice_credited_total", command="levels", unit="xp")
+
+    metrics.watch_voice_members("tests", lambda: 3)
+    metrics.record_voice_credit("levels", "xp", 25)
+    metrics.record_voice_credit("levels", "xp", 0)
+
+    assert sample("keiko_voice_members", command="tests") == 3
+    assert sample("keiko_voice_credited_total", command="levels", unit="xp") == (
+        before + 25
+    )
+

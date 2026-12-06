@@ -13,12 +13,14 @@ Variants:
 - `answered`: A Response with `answers`: a blue Sim and a grey Depois in place of the green Confirmar and the red Cancelar. Picked by `answers`.
 - `with_note`: A closing note after a divider and above the footer, its overrides choosing the words. Picked by `info`, `overrides`.
 - `embed`: A Response without `card` asks on an embed with the green Confirmar and the red Cancelar (ConfirmActionView), as the birthdays ask a member before replacing their date. Picked by `card`.
+- `dangerous`: A Response with `tone: danger`: a red card, a red yes and a grey later; with `typed`, the yes opens a modal where the admin types the words ("zerar xp"), and other words leave the question as it was (XP's Zerar XP). Picked by `tone`, `typed`.
 - `progress`: Sim draws a progress card over the question ("### 🔄 Sincronizando cargos..."), then the outcome ("### ✨ Cargos sincronizados com sucesso!"), on the question's message, both in the smaller message title: a card that tells, not one that asks.
 
 Rows:
 
 - `answered`: `confirm` (Confirmar, primary), `see_all` (Ver todos, secondary 🔎), `cancel` (Cancelar, secondary)
 - `confirmed`: `confirm` (Confirmar, success), `see_all` (Ver todos, secondary 🔎), `cancel` (Cancelar, danger)
+- `dangerous`: `confirm` (Confirmar, danger), `cancel` (Cancelar, secondary)
 
 Options: the key `card` of `Response`, in `docs/yaml-reference/copy-yml.md`, "Response".
 
@@ -28,6 +30,7 @@ Rules:
 - Sim is blue and Não grey; outside the setup the declining answer is always the last button, after the view's own actions.
 - Explaining well beats being short when the screen asks for a decision: the owner prefers the longer text, with the counts and the roles.
 - A question answered twice defers the second click (ConfirmActionCard._answer).
+- A question that cannot be undone is red and asks its words typed; other words leave the question as it was, and nothing is deleted.
 
 Do:
 
@@ -45,5 +48,6 @@ Drawn by:
 - `app/forms/discord/callbacks.py:_see_all_button`
 - `app/ui/embed.py:response_card`
 - `app/ui/confirm_action.py:ConfirmActionCard`
+- `app/ui/confirm_action.py:TypedConfirmModal`
 - `app/ui/confirm_action.py:answer_with`
 - `app/ui/confirm_action.py:take_away`

@@ -1915,3 +1915,118 @@ entries:
     admin then picked the month, typed the day and pressed Confirmar, and only then was the
     card gone and the refusal told under the panel, the month and day typed for nothing (`Manager.item_finished`,
     the add_item check…
+- id: pb-274
+  test: tests/behavioral/regressions/test_levels.py::test_a_role_by_level_is_given_when_the_xp_reaches_its_range_without_a_level_up
+  guarantee: the write that takes a member's XP into the level range of a role gives that
+    role and takes the lower ones, whether or not it raises the level recorded.
+  broke: a member whose XP passed the threshold of a role by XP between two levels kept the
+    role below it until their next level up, because the roles by XP were given only when
+    a write raised the level.
+- id: pb-275
+  test: tests/behavioral/regressions/test_levels.py::test_the_card_tells_the_numbers_of_keikos_own_table
+  guarantee: each option of what is worth more and of XP in calls says the number the table
+    holds, in the reader's language, and the announcement says the levels it announces.
+  broke: the card wrote the weight's 1.5 times and the 50 XP and 5 XP of a call as fixed text,
+    so a change of Keiko's table in `app/constants.py` left the card telling the old numbers.
+- id: pb-276
+  test: tests/behavioral/regressions/test_levels.py::test_a_member_who_joins_a_call_again_after_a_restart_gets_the_xp_of_the_day_once
+  guarantee: a member gets the XP of the day once a day, however many times Keiko restarts
+    and whenever they join.
+  broke: in the daily mode, a member who got the XP of the day, left the call and joined it
+    again after Keiko restarted got the XP of the day a second time (50 XP, then 100 on the
+    same day), because only Keiko's memory knew they had it and a restart forgot it; a member
+    who joined before Keiko followed the c…
+- id: pb-277
+  test: tests/behavioral/regressions/test_levels.py::test_a_message_reads_the_xp_settings_from_keikos_memory_until_a_save
+  guarantee: once read, a server's XP settings answer its messages without Redis, and a save
+    on the panel is what the next message reads.
+  broke: every message of a server asked Redis for the XP settings, on a thread, whether XP
+    was on or off, a round trip and a thread for each message of every server.
+- id: pb-278
+  test: tests/behavioral/regressions/test_levels.py::test_deleting_xp_on_the_panel_deletes_every_members_xp_and_what_keiko_held
+  guarantee: deleting the feature deletes the XP of every member of that server, with what
+    Keiko still held of it, and no other server's.
+  broke: deleting XP and Levels on the panel dropped its settings and kept every member's
+    XP, with nothing to ever expire it, and what Keiko still held of the server was written
+    after the deletion.
+- id: pb-279
+  test: tests/behavioral/regressions/test_levels.py::test_keiko_leaving_a_server_deletes_its_xp
+  guarantee: Keiko leaving a server deletes the XP of its members, and no other server's.
+  broke: when Keiko left a server, the XP of its members stayed in the database for good.
+- id: pb-280
+  test: tests/behavioral/regressions/test_levels.py::test_a_slow_role_edit_never_holds_the_next_write
+  guarantee: the next write runs while a role edit waits, and the role is given once Discord
+    answers.
+  broke: the write loop gave the roles by XP and announced the level ups inside the write,
+    so a role edit Discord took long to answer held every write after it, and the XP of the
+    whole bot waited in memory.
+- id: pb-281
+  test: tests/behavioral/regressions/test_levels.py::test_a_write_that_fails_for_one_member_loses_only_that_member
+  guarantee: only the member Mongo refused is lost; every other member of the bulk is written
+    and their level up is recorded and announced.
+  broke: a write Mongo refused for one member of its bulk was counted as every member of the
+    bulk lost, and nobody it did write leveled up, though Mongo wrote the others.
+- id: pb-282
+  test: tests/behavioral/regressions/test_levels.py::test_a_member_who_leaves_and_a_call_while_xp_is_off_never_go_through_the_others
+  guarantee: a member leaving, and a change in a call while XP is off, never go through what
+    Keiko holds for the other members.
+  broke: a member leaving went through every member Keiko held in memory, in four structures,
+    and every change in a call of a server with XP off went through every member followed
+    in a call, so with thousands held each event cost milliseconds of the loop.
+- id: pb-283
+  test: tests/behavioral/regressions/test_levels.py::test_the_reset_takes_the_roles_by_level_from_every_member_who_has_one
+  guarantee: the reset takes every role by level from whoever has one, and the question says
+    it does.
+  broke: the panel's reset said the roles by XP stayed with the members, but a member who
+    earned XP again lost them at their next climb, and a member who never chatted again kept
+    a role of an XP they no longer had.
+- id: pb-284
+  test: tests/behavioral/regressions/test_levels.py::test_asking_for_the_ranking_again_too_soon_is_answered_privately
+  guarantee: a member waits a few seconds between two answers of `/ranking` or `/perfil`,
+    told only to them.
+  broke: '`/ranking` had no wait between two answers, though each counts the members ahead
+    of the reader, so a member could flood the channel and the database.'
+- id: pb-285
+  test: tests/behavioral/regressions/test_levels.py::test_the_digest_never_names_a_role_a_member_did_not_just_get
+  guarantee: the digest mentions everyone who leveled up on the day and names no role by level,
+    so no member reads a role as just given; the role is told on the card of the level up
+    that gave it.
+  broke: each line of the daily digest named the highest role by XP the member's XP reached,
+    even one Keiko never gave them, so a member who leveled up long past a role read it as
+    if they had just got it.
+- id: pb-286
+  test: tests/behavioral/regressions/test_levels.py::test_a_level_up_counts_on_the_day_of_the_message_not_of_the_write
+  guarantee: a level up counts on the server's day of the activity that brought it.
+  broke: a member who leveled up with a message a few seconds before the server's midnight
+    was recorded as leveled up on the next day, the day of the write, so the digest of their
+    day left them out.
+- id: pb-287
+  test: tests/behavioral/regressions/test_levels.py::test_a_late_event_of_a_call_never_moves_a_member_back
+  guarantee: Keiko follows a member in the call Discord says they are in now, whatever the
+    order the events of their moves are handled in.
+  broke: Keiko read the call a member was in from the event it handled, and the events of
+    one member may be handled out of order while each waits on the settings, so an older event
+    put back a member who had already moved and their time was counted in a call they had
+    left.
+- id: pb-288
+  test: tests/behavioral/regressions/test_levels.py::test_the_checkpoint_follows_a_member_in_a_call_keiko_missed
+  guarantee: at the next checkpoint Keiko follows every member Discord says is in a call of
+    the server, and counts them from then on.
+  broke: 'a member whose joining Keiko never saw (an event lost, or left out at the ceiling
+    until someone left) was never followed until they changed something in the call, so their
+    time and their XP were never counted. Shared behaviour: the checkpoint of the calls (`checkpoint_calls`),
+    which reads the voice…'
+- id: pb-289
+  test: tests/behavioral/regressions/test_levels.py::test_after_a_restart_a_bot_discords_cache_misses_gives_no_company
+  guarantee: after a restart, a member the cache misses is looked up, and a bot never counts
+    as company.
+  broke: after a restart a member in a call that Discord's cache did not hold counted as a
+    person, so a bot the cache missed kept a member company and the member earned XP alone.
+- id: pb-290
+  test: tests/behavioral/regressions/test_levels.py::test_the_review_and_the_panel_draw_though_headings_share_one_edit
+  guarantee: a message never repeats a custom id, and every copy of a button still opens what
+    it says.
+  broke: 'the XP setup never reached its review and the panel never drew, Discord refusing
+    both with 50035 "Component custom id cannot be duplicated": three headings that each open
+    the whole card (`edit: card`) drew three Edit buttons of one action, `edit:levels_config`,
+    and the adapter gave all three the sa…'

@@ -310,6 +310,27 @@ async def test_a_member_joining_a_welcome_server_never_freezes_the_bot(
     )
 
 
+async def test_a_member_joining_a_call_never_freezes_the_bot(
+    deps, guild, bot, member, monkeypatch
+):
+    """`on_voice_state_update` runs for every member who joins, leaves or mutes in
+    every call, and reads the server's XP settings and time zone."""
+    from app.core.events import Events
+    from tests.behavioral.flows.levels import ENABLED as LEVELS
+    from tests.mocks.discord import MockVoiceChannel, voice_change
+
+    monkeypatch.setattr(deps.redis_client, "get", blocking(None))
+    monkeypatch.setattr(data().guild_cogs, "find_cog_by_guild_id", slow(LEVELS))
+    lounge = guild.add_voice_channel(MockVoiceChannel(id=300, name="Lounge"))
+    before, after = voice_change(member, lounge)
+
+    ticks = await ticks_while(
+        Events(bot).on_voice_state_update(member, before, after)
+    )
+
+    assert ticks >= MIN_TICKS
+
+
 async def test_a_member_joining_a_default_roles_server_never_freezes_the_bot(
     deps, slow_settings, guild, bot, member
 ):

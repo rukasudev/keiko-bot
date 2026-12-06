@@ -624,6 +624,24 @@ form.yml/Option.description:
     step, for choices such as modes that need a sentence each.
   pt-br: Uma linha abaixo da opção no select, ou ao lado dela como bloco num passo de escolha única,
     para opções como modos que precisam de uma frase cada.
+form.yml/CardOption:
+  en-us: "One choice of a card's value select, which a server may need Keiko Premium to pick."
+  pt-br: "Uma opção do select de valor de um card, que um servidor pode precisar do Keiko Premium para escolher."
+form.yml/CardOption.description:
+  en-us: "A line under the choice on its select, or beside it as a block option on a single choice step, for choices such as modes that need a sentence each."
+  pt-br: "Uma linha abaixo da opção no select, ou ao lado dela como bloco num passo de escolha única, para opções como modos que precisam de uma frase cada."
+form.yml/CardOption.label:
+  en-us: "The text of the choice's button or select row."
+  pt-br: "O texto do botão ou da linha do select da opção."
+form.yml/CardOption.premium:
+  en-us: "A choice only a server with Keiko Premium picks: its select shows the premium mark beside its label, and picking it without Premium is refused where it is picked, the select back to the value it had and the reason told once beside the card."
+  pt-br: "Uma opção que só um servidor com Keiko Premium escolhe: o select mostra a marca premium ao lado do rótulo, e escolhê-la sem o Premium é recusado onde é escolhida, o select volta ao valor que tinha e o motivo é dito uma vez ao lado do card."
+form.yml/CardOption.style:
+  en-us: "The colour of the choice's button on a single choice step, grey when left out; a select's option has no button."
+  pt-br: "A cor do botão da opção num passo de escolha única; cinza quando omitida. A opção de um select não tem botão."
+form.yml/CardOption.value:
+  en-us: "The value stored when the choice is picked, typed as written (a number stays a number); rules compare with it."
+  pt-br: "O valor guardado quando a opção é escolhida, com o tipo em que foi escrito (um número continua número); as regras comparam com ele."
 form.yml/CardPreview:
   en-us: The Preview of a card that waits on keys or fills tokens.
   pt-br: O Pré-visualizar de um card que espera chaves ou preenche tokens.
@@ -1580,6 +1598,9 @@ form.yml/Select.powerful_roles_warning:
     Roles or Ban Members) and tells the admin this text, with `$roles`; only on `assignable_roles`.
   pt-br: Mantém um cargo escolhido que pode moderar o servidor (Administrador, Gerenciar Servidor,
     Gerenciar Cargos ou Banir Membros) e mostra este texto ao admin, com `$roles`; só em `assignable_roles`.
+form.yml/Select.calls:
+  en-us: "Offers the server's calls too, beside its text channels; only on `channels`."
+  pt-br: "Oferece também as calls do servidor, ao lado dos canais de texto; só em `channels`."
 form.yml/Design:
   en-us: One entry of a design gallery.
   pt-br: Uma entrada de uma galeria de designs.
@@ -1878,6 +1899,18 @@ copy.yml/ErrorBlock.refusal:
 copy.yml/Response:
   en-us: "One embed Keiko answers with, drawn by `response_embed`: an answer, a `ConfirmActionView` question or the confirmation of a panel aside, which `card` draws as a Components V2 card through `response_card` instead."
   pt-br: "Um embed com que o Keiko responde, desenhado por `response_embed`: uma resposta, uma pergunta de `ConfirmActionView` ou a confirmação de uma ação do painel, que `card` desenha como um card Components V2 por `response_card` no lugar dele."
+copy.yml/TypedConfirmation:
+  en-us: "The words an admin types in a modal before a question that cannot be undone goes ahead."
+  pt-br: "As palavras que um admin digita num modal antes que uma pergunta que não pode ser desfeita siga em frente."
+copy.yml/TypedConfirmation.label:
+  en-us: "The label of the modal's text input, naming the words to type."
+  pt-br: "O rótulo do campo de texto do modal, que diz as palavras a digitar."
+copy.yml/TypedConfirmation.phrase:
+  en-us: "The words to type, in each language; what the admin types is compared with them ignoring case and the spaces around, and other words leave the question as it was, its buttons still there."
+  pt-br: "As palavras a digitar, em cada idioma; o que o admin digita é comparado com elas ignorando maiúsculas e os espaços em volta, e outras palavras deixam a pergunta como estava, com os botões ainda lá."
+copy.yml/TypedConfirmation.title:
+  en-us: "The modal's title."
+  pt-br: "O título do modal."
 copy.yml/Response.title:
   en-us: The embed's title, with one leading emoji; `$name` marks a value the code fills.
   pt-br: O título do embed, com um emoji no começo; `$name` marca um valor que o código preenche.
@@ -1890,16 +1923,14 @@ copy.yml/Response.info:
   en-us: "The note that closes the card, after a divider and above its footer; `$name` marks a fact the code passes; absent draws none, and only a block with `card` writes it."
   pt-br: "A nota que fecha o card, depois de um divisor e acima do rodapé; `$name` marca um fato que o código passa; se ausente, não desenha nenhuma, e só um bloco com `card` a escreve."
 copy.yml/Response.tone:
-  en-us: "The embed's colour: Keiko's blue, or the yellow of a warning, for a message that tells the admin Keiko changed what they did (a mention taken out of a text)."
-  pt-br: "A cor do embed: o azul do Keiko, ou o amarelo de um aviso, para uma mensagem que conta ao admin que o Keiko mudou o que ele fez (uma menção tirada de um texto)."
+  en-us: "The embed's colour: Keiko's blue, the yellow of a warning, for a message that tells the admin Keiko changed what they did (a mention taken out of a text), or the red of a question whose yes cannot be undone, whose yes is red too."
+  pt-br: "A cor do embed: o azul do Keiko, o amarelo de um aviso, para uma mensagem que conta ao admin que o Keiko mudou o que ele fez (uma menção tirada de um texto), ou o vermelho de uma pergunta cujo sim não pode ser desfeito, com o sim vermelho também."
 copy.yml/Response.card:
   en-us: "Asks the question as a Components V2 card like Keiko's other cards, its title and text beside Keiko's picture and its buttons in a row below it, instead of an embed (a panel aside's confirmation, the question a save asks)."
   pt-br: "Faz a pergunta como um card Components V2 igual aos outros cards do Keiko, com o título e o texto ao lado da foto do Keiko e os botões numa fileira embaixo dele, no lugar de um embed (a confirmação de uma ação do painel, a pergunta que um salvamento faz)."
 copy.yml/Response.footer:
-  en-us: 'The closing subtext line: absent draws the standard /report line, null draws none,
-    a text draws that text.'
-  pt-br: 'A linha final em letra pequena: ausente desenha a linha padrão do /report, null
-    não desenha nenhuma, um texto desenha esse texto.'
+  en-us: "The closing subtext line: absent draws the standard /report line, null draws none, a text draws that text, `$name` marking a fact the code passes, and none when it fills to nothing."
+  pt-br: "A linha final em letra pequena: ausente desenha a linha padrão do /report, null não desenha nenhuma, um texto desenha esse texto, `$name` marcando um fato que o código passa, e nenhuma quando ele preenche como vazio."
 copy.yml/Response.empty:
   en-us: The body drawn instead of `description` while there is nothing to list (the /setup
     permissions report).
@@ -1923,6 +1954,12 @@ copy.yml/Response.fields:
 copy.yml/Response.answers:
   en-us: "The question's two buttons when it asks now or later, a blue now and a grey later in place of the green Confirm and the red Cancel (the question a setup's save asks); only a block with `card` writes it."
   pt-br: "Os dois botões da pergunta quando ela pergunta se é agora ou depois, um agora azul e um depois cinza no lugar do Confirmar verde e do Cancelar vermelho (a pergunta que o salvamento de um setup faz); só um bloco com `card` escreve."
+copy.yml/Response.caption:
+  en-us: "The text right under the card's picture, or under its body when it sends none, with no divider between them; `$name` marks a fact the code passes; absent, or filled to nothing, draws none, and only a block with `card` writes it."
+  pt-br: "O texto logo abaixo da imagem do card, ou abaixo do corpo quando ele não envia nenhuma, sem divisor entre eles; `$name` marca um fato que o código passa; ausente, ou preenchido como vazio, não desenha nada, e só um bloco com `card` o escreve."
+copy.yml/Response.typed:
+  en-us: "A modal the question's yes opens, where the admin types the words before it goes ahead; absent, the yes goes ahead at once; only a block with `card` writes it."
+  pt-br: "Um modal que o sim da pergunta abre, onde o admin digita as palavras antes de ela seguir; ausente, o sim segue na hora; só um bloco com `card` o escreve."
 copy.yml/Records:
   en-us: One browsable list, drawn by `RecordsBrowser(copy=...)` or a command's own `PaginationView`.
   pt-br: Uma lista navegável, desenhada por `RecordsBrowser(copy=...)` ou pelo `PaginationView`
@@ -2025,6 +2062,9 @@ copy.yml/SlashParam.name:
 copy.yml/SlashParam.description:
   en-us: The parameter's caption Discord shows.
   pt-br: A legenda do parâmetro que o Discord mostra.
+copy.yml/SlashParam.choices:
+  en-us: "The labels of the parameter's fixed choices Discord lists, keyed by the value the code receives; read with the type `params.<name>.choices.<value>`."
+  pt-br: "Os rótulos das escolhas fixas do parâmetro que o Discord lista, pela chave do valor que o código recebe; lidos com o tipo `params.<name>.choices.<value>`."
 copy.yml/SlashCommand:
   en-us: One more app command of the folder, besides the one `slash` names.
   pt-br: Mais um app command da pasta, além do que `slash` nomeia.
@@ -2101,6 +2141,9 @@ copy.yml/ResponseOverride.description:
 copy.yml/ResponseOverride.info:
   en-us: "The closing note of the card drawn while the rule holds; absent keeps the block's."
   pt-br: "A nota final do card desenhada enquanto a regra vale; se ausente, mantém a do bloco."
+copy.yml/ResponseOverride.caption:
+  en-us: "The text under the card's picture drawn while the rule holds; absent keeps the block's."
+  pt-br: "O texto embaixo da imagem do card desenhado enquanto a regra vale; ausente mantém o do bloco."
 copy.yml/ResponseField:
   en-us: 'One stacked field of a response embed: its title, and its value when the copy writes
     it.'
@@ -2387,16 +2430,14 @@ languages/commands.yml/Response.info:
   en-us: "The note that closes the card, after a divider and above its footer; `$name` marks a fact the code passes; absent draws none, and only a block with `card` writes it."
   pt-br: "A nota que fecha o card, depois de um divisor e acima do rodapé; `$name` marca um fato que o código passa; se ausente, não desenha nenhuma, e só um bloco com `card` a escreve."
 languages/commands.yml/Response.tone:
-  en-us: "The embed's colour: Keiko's blue, or the yellow of a warning, for a message that tells the admin Keiko changed what they did (a mention taken out of a text)."
-  pt-br: "A cor do embed: o azul do Keiko, ou o amarelo de um aviso, para uma mensagem que conta ao admin que o Keiko mudou o que ele fez (uma menção tirada de um texto)."
+  en-us: "The embed's colour: Keiko's blue, the yellow of a warning, for a message that tells the admin Keiko changed what they did (a mention taken out of a text), or the red of a question whose yes cannot be undone, whose yes is red too."
+  pt-br: "A cor do embed: o azul do Keiko, o amarelo de um aviso, para uma mensagem que conta ao admin que o Keiko mudou o que ele fez (uma menção tirada de um texto), ou o vermelho de uma pergunta cujo sim não pode ser desfeito, com o sim vermelho também."
 languages/commands.yml/Response.card:
   en-us: "Asks the question as a Components V2 card like Keiko's other cards, its title and text beside Keiko's picture and its buttons in a row below it, instead of an embed (a panel aside's confirmation, the question a save asks)."
   pt-br: "Faz a pergunta como um card Components V2 igual aos outros cards do Keiko, com o título e o texto ao lado da foto do Keiko e os botões numa fileira embaixo dele, no lugar de um embed (a confirmação de uma ação do painel, a pergunta que um salvamento faz)."
 languages/commands.yml/Response.footer:
-  en-us: 'The closing subtext line: absent draws the standard /report line, null draws none,
-    a text draws that text.'
-  pt-br: 'A linha final em letra pequena: ausente desenha a linha padrão do /report, null
-    não desenha nenhuma, um texto desenha esse texto.'
+  en-us: "The closing subtext line: absent draws the standard /report line, null draws none, a text draws that text, `$name` marking a fact the code passes, and none when it fills to nothing."
+  pt-br: "A linha final em letra pequena: ausente desenha a linha padrão do /report, null não desenha nenhuma, um texto desenha esse texto, `$name` marcando um fato que o código passa, e nenhuma quando ele preenche como vazio."
 languages/commands.yml/Response.empty:
   en-us: The body drawn instead of `description` while there is nothing to list (the /setup
     permissions report).
@@ -2785,8 +2826,8 @@ design/tokens.yml/TokensInterface.tests:
   en-us: The rules every screen keeps, each with the tests that guarantee it.
   pt-br: As regras que toda tela segue, cada uma com os testes que a garantem.
 design/tokens.yml/Colors:
-  en-us: Every colour Keiko draws with, by its role, and each platform's.
-  pt-br: Toda cor com que o Keiko desenha, pelo papel dela, e a de cada plataforma.
+  en-us: Every colour Keiko draws with, by its role, each platform's and the pictures'.
+  pt-br: Toda cor com que o Keiko desenha, pelo papel dela, a de cada plataforma e a das imagens.
 design/tokens.yml/Colors.$type:
   en-us: The W3C token type of every colour of the group.
   pt-br: O tipo de token W3C de toda cor do grupo.
@@ -2813,6 +2854,11 @@ design/tokens.yml/Colors.platforms:
     reads it under.
   pt-br: A cor de cada serviço sobre o qual o Keiko posta uma notificação de live, pelo nome
     com que o comando dele a lê.
+design/tokens.yml/Colors.paint:
+  en-us: The colours of the pictures Keiko paints, the profile, the ranking, the level up and
+    the day's digest, by the name the painter reads each under.
+  pt-br: As cores das imagens que o Keiko pinta, o perfil, o ranking, a subida de nível e o
+    resumo do dia, pelo nome com que o pintor lê cada uma.
 design/tokens.yml/Images:
   en-us: Keiko's pictures, by the name a form's intro gives its `thumbnail`.
   pt-br: As imagens do Keiko, pelo nome que a intro de um form dá ao `thumbnail` dela.
@@ -2914,6 +2960,19 @@ design/tokens.yml/ColorToken.$value:
 design/tokens.yml/ColorToken.$description:
   en-us: What the colour is for, as the design page says it.
   pt-br: Para que a cor serve, como a página do design system diz.
+design/tokens.yml/PaintToken:
+  en-us: One colour of the pictures Keiko paints, solid or laid over what is under it, a design
+    token in the W3C format.
+  pt-br: Uma cor das imagens que o Keiko pinta, sólida ou sobreposta ao que está embaixo, um
+    token de design no formato W3C.
+design/tokens.yml/PaintToken.$value:
+  en-us: The colour as `#` and six upper-case hex digits, and two more for how much it covers
+    when what is under it shows through.
+  pt-br: A cor como `#` e seis dígitos hexadecimais maiúsculos, e mais dois para o quanto ela
+    cobre quando o que está embaixo aparece.
+design/tokens.yml/PaintToken.$description:
+  en-us: What the colour paints, as the design page says it.
+  pt-br: O que a cor pinta, como a página do design system diz.
 design/tokens.yml/ImageToken:
   en-us: One picture of Keiko and where it shows, a design token in the W3C format.
   pt-br: Uma imagem do Keiko e onde ela aparece, um token de design no formato W3C.
@@ -3873,3 +3932,28 @@ languages/errors.yml/ErrorBlock.overrides:
 languages/errors.yml/ErrorOverride.when:
   en-us: "The rule under which this item's fields replace the block's."
   pt-br: "A regra sob a qual os campos deste item substituem os do bloco."
+
+languages/commands.yml/Response.caption:
+  en-us: "The text right under the card's picture, or under its body when it sends none, with no divider between them; `$name` marks a fact the code passes; absent, or filled to nothing, draws none, and only a block with `card` writes it."
+  pt-br: "O texto logo abaixo da imagem do card, ou abaixo do corpo quando ele não envia nenhuma, sem divisor entre eles; `$name` marca um fato que o código passa; ausente, ou preenchido como vazio, não desenha nada, e só um bloco com `card` o escreve."
+languages/commands.yml/Response.typed:
+  en-us: "A modal the question's yes opens, where the admin types the words before it goes ahead; absent, the yes goes ahead at once; only a block with `card` writes it."
+  pt-br: "Um modal que o sim da pergunta abre, onde o admin digita as palavras antes de ela seguir; ausente, o sim segue na hora; só um bloco com `card` o escreve."
+languages/commands.yml/ResponseOverride.caption:
+  en-us: "The text under the card's picture drawn while the rule holds; absent keeps the block's."
+  pt-br: "O texto embaixo da imagem do card desenhado enquanto a regra vale; ausente mantém o do bloco."
+languages/commands.yml/TypedConfirmation:
+  en-us: "The words an admin types in a modal before a question that cannot be undone goes ahead."
+  pt-br: "As palavras que um admin digita num modal antes que uma pergunta que não pode ser desfeita siga em frente."
+languages/commands.yml/TypedConfirmation.label:
+  en-us: "The label of the modal's text input, naming the words to type."
+  pt-br: "O rótulo do campo de texto do modal, que diz as palavras a digitar."
+languages/commands.yml/TypedConfirmation.phrase:
+  en-us: "The words to type, in each language; what the admin types is compared with them ignoring case and the spaces around, and other words leave the question as it was, its buttons still there."
+  pt-br: "As palavras a digitar, em cada idioma; o que o admin digita é comparado com elas ignorando maiúsculas e os espaços em volta, e outras palavras deixam a pergunta como estava, com os botões ainda lá."
+languages/commands.yml/TypedConfirmation.title:
+  en-us: "The modal's title."
+  pt-br: "O título do modal."
+design/tokens.yml/Colors.secondary:
+  en-us: "Keiko's orange, the ring of a drawn level up when it gives no role."
+  pt-br: "O laranja do Keiko, o anel de um novo nível desenhado quando ele não dá cargo."

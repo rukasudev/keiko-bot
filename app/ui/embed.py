@@ -51,6 +51,12 @@ class ResponseOverride(Override):
         "keeps the block's.",
         json_schema_extra={"role": "copy"},
     )
+    caption: CopyText | None = Field(
+        None,
+        description="The text under the card's picture drawn while the rule holds; "
+        "absent keeps the block's.",
+        json_schema_extra={"role": "copy"},
+    )
 
 
 class ResponseField(CopyBlock):
@@ -105,6 +111,30 @@ class ResponseAnswers(CopyBlock):
     )
 
 
+class TypedConfirmation(CopyBlock):
+    """The words an admin types in a modal before a question that cannot be undone
+    goes ahead."""
+
+    title: CopyText = Field(
+        description="The modal's title.",
+        examples=[
+            {"en-us": "Reset the Server's XP", "pt-br": "Zerar o XP do Servidor"}
+        ],
+        json_schema_extra={"role": "copy"},
+    )
+    label: CopyText = Field(
+        description="The label of the modal's text input, naming the words to type.",
+        json_schema_extra={"role": "copy"},
+    )
+    phrase: CopyText = Field(
+        description="The words to type, in each language; what the admin types is "
+        "compared with them ignoring case and the spaces around, and other words "
+        "leave the question as it was, its buttons still there.",
+        examples=[{"en-us": "reset xp", "pt-br": "zerar xp"}],
+        json_schema_extra={"role": "copy"},
+    )
+
+
 class Response(CopyBlock):
     """One embed Keiko answers with, drawn by `response_embed`: an answer, a
     `ConfirmActionView` question or the confirmation of a panel aside, which `card`
@@ -138,11 +168,12 @@ class Response(CopyBlock):
         ],
         json_schema_extra={"role": "copy"},
     )
-    tone: Literal["default", "warning"] = Field(
+    tone: Literal["default", "warning", "danger"] = Field(
         "default",
-        description="The embed's colour: Keiko's blue, or the yellow of a warning, for "
+        description="The embed's colour: Keiko's blue, the yellow of a warning, for "
         "a message that tells the admin Keiko changed what they did (a mention taken "
-        "out of a text).",
+        "out of a text), or the red of a question whose yes cannot be undone, whose "
+        "yes is red too.",
         json_schema_extra={"role": "visual"},
     )
     card: bool = Field(
@@ -160,10 +191,32 @@ class Response(CopyBlock):
         "question a setup's save asks); only a block with `card` writes it.",
         json_schema_extra={"role": "structure"},
     )
+    typed: TypedConfirmation | None = Field(
+        None,
+        description="A modal the question's yes opens, where the admin types the "
+        "words before it goes ahead; absent, the yes goes ahead at once; only a block "
+        "with `card` writes it.",
+        json_schema_extra={"role": "behavior"},
+    )
+    caption: CopyText | None = Field(
+        None,
+        description="The text right under the card's picture, or under its body when "
+        "it sends none, with no divider between them; `$name` marks a fact the code "
+        "passes; absent, or filled to nothing, draws none, and only a block with "
+        "`card` writes it.",
+        examples=[
+            {
+                "en-us": "Now you've got the $given_role role!",
+                "pt-br": "Agora você recebeu o cargo $given_role!",
+            }
+        ],
+        json_schema_extra={"role": "copy"},
+    )
     footer: CopyText | None = Field(
         None,
         description="The closing subtext line: absent draws the standard /report "
-        "line, null draws none, a text draws that text.",
+        "line, null draws none, a text draws that text, `$name` marking a fact the "
+        "code passes, and none when it fills to nothing.",
         json_schema_extra={"role": "copy"},
     )
     empty: CopyText | None = Field(
@@ -207,6 +260,11 @@ class Response(CopyBlock):
             raise ValueError("`info` closes a card: the block writes `card: true`")
         if not self.card and self.answers is not None:
             raise ValueError("`answers` label a card's buttons: write `card: true`")
+        captions = [self.caption, *(override.caption for override in self.overrides)]
+        if not self.card and any(caption is not None for caption in captions):
+            raise ValueError("`caption` sits under a card's picture: `card: true`")
+        if not self.card and self.typed is not None:
+            raise ValueError("`typed` confirms a card's question: `card: true`")
         return self
 
 
@@ -532,8 +590,8 @@ def response_embed(
 
 
 def _tone_color(copy: Response) -> int:
-    warning = copy.tone == "warning"
-    return int(design.colour("warning" if warning else "brand"), 16)
+    tone: design.ColourName = "brand" if copy.tone == "default" else copy.tone
+    return int(design.colour(tone), 16)
 
 
 def response_card(
@@ -544,20 +602,22 @@ def response_card(
     facts: Facts | None = None,
     thumbnail: str = "",
     component: str = "question",
+    attachment: discord.File | None = None,
 ) -> NamedCard:
     """The Components V2 card of the Response block `multilang_key`, drawn as the
     design catalog's `component` (a question unless told otherwise): its title and
     body, beside `thumbnail`, which its screen names as its own, or, when `image`,
-    the component's picture, its closing
-    note after a divider and the footer its copy decides, with the overrides its
-    `facts` choose in place, in the component's accent or a warning's yellow; the
-    title is a screen's heading when the block asks a question (`card`), and a
-    message's smaller one otherwise."""
+    the component's picture, the picture `attachment` carries under them, its caption
+    right under that picture (or under the body without one), its closing note after a
+    divider and the footer its copy decides, with the overrides its `facts` choose in
+    place, in the component's accent, a warning's yellow or a danger's red; the title
+    is a screen's heading when the block asks a question (`card`), and a message's
+    smaller one otherwise; the message sends `attachment` with it."""
     copy, values = i18n.resolved(multilang_key, Response, facts)
     language = parse_locale(locale)
     body = copy.description
-    warning = copy.tone == "warning"
-    card = component_frame(component, "warning" if warning else None)
+    tone = copy.tone if copy.tone != "default" else None
+    card = component_frame(component, tone)
     frame = card.container
     card_header(
         frame,
@@ -567,12 +627,24 @@ def response_card(
         small=not copy.card,
     )
 
+    if attachment is not None:
+        card_image(frame, attachment)
+    caption = fill(copy.caption.get(language), **values) if copy.caption else ""
+    if caption.strip():
+        frame.add_item(discord.ui.TextDisplay(caption))
     if copy.info:
         card_row(frame, fill(copy.info.get(language), **values))
     footer = _footer(copy.footer, "footer" in copy.model_fields_set, locale)
+    footer = fill(footer, **values)
     if footer and not said_by_buttons(copy.actions):
         card_footer(frame, _bulleted(footer))
     return replace(card, thumbnail=thumbnail) if thumbnail else card
+
+
+def card_image(frame: discord.ui.Container[Any], file: discord.File) -> None:
+    """The picture `file` carries, full width in the card, read from the file the
+    card's message sends (`attachment://<name>`), never uploaded anywhere else."""
+    frame.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem(media=file.uri)))
 
 
 def announcement_embed(

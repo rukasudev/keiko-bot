@@ -10,6 +10,7 @@ class Style:
     BLANK_FIELD_NAME: Final[str] = "\u200b"
     WORD_JOINER: Final[str] = "\u2060"
     PLATFORM_LOGOS_ROOT: Final[Path] = ASSETS_ROOT / "platforms"
+    FONT: Final[str] = "Poppins-Bold.ttf"
 
 
 class DBConfigs:
@@ -69,6 +70,7 @@ class DBConfigs:
     CACHE_COG_KEY: Final[str] = "cache:cog:{guild_id}:{cog}"
     CACHE_PICTURE_KEY: Final[str] = "cache:picture:{digest}"
     SETTINGS_MEMO_KEY: Final[str] = "settings:{guild_id}"
+    COG_MEMO_KEY: Final[str] = "cog:{guild_id}:{cog}"
     SETTINGS_MEMO_SIZE: Final[int] = 1024
     COG_CACHE_RETRY_SECONDS: Final[int] = 30
     COG_CACHE_WARN_SECONDS: Final[int] = 60 * 5
@@ -231,6 +233,12 @@ class Commands:
     TRACE_RUNS_SLOW_SESSION_MS: Final[int] = 15 * 60 * 1000
     TRACE_RUNS_TTL_SECONDS: Final[int] = 60 * 60 * 24 * 30
     TRACE_RUNS_QUEUE_MAXSIZE: Final[int] = 1000
+    TALLIES_FLUSH_SECONDS: Final[float] = 10.0
+    TALLIES_BULK_SIZE: Final[int] = 100
+    TALLIES_CEILING: Final[int] = 10000
+    TALLIES_FLUSH_KEYS_BUCKETS: Final[Tuple[float, ...]] = (
+        1, 5, 10, 25, 50, 100, 250, 1000, 10000,
+    )
     STREAM_ELEMENTS_TIMEOUT_SECONDS: Final[float] = 5.0
     REDIS_ATTEMPTS_WINDOW: Final[str] = "window:attempts:{guild_id}:{feature}"
     REDIS_REPORT_WINDOW: Final[str] = "window:report:{user_id}"
@@ -312,13 +320,49 @@ class Commands:
         ASSETS_ROOT / "welcome" / "custom_only_preview.gif"
     )
     WELCOME_AVATAR_SIZE: Final[int] = 256
-    WELCOME_BANNER_FONT: Final[str] = str(ASSETS_ROOT / "fonts" / "Poppins-Bold.ttf")
+    WELCOME_BANNER_FONT: Final[str] = str(ASSETS_ROOT / "fonts" / Style.FONT)
     WELCOME_BANNER_FONT_SIZE: Final[int] = 24
     DEFAULT_ROLES_BOT_KEY: Final[str] = "default_roles_bot"
     DEFAULT_ROLES_COUNTED_MEMBERS_MAX: Final[int] = 5000
     DEFAULT_ROLES_LADDER_SERVERS_AT_ONCE: Final[int] = 4
     REACTION_ROLES_MENUS_MAX: Final[int] = 3
     REACTION_ROLES_ROLES_MAX: Final[int] = 10
+
+    # community
+    LEVELS_MESSAGE_XP: Final[Tuple[int, int]] = (15, 25)
+    LEVELS_MESSAGE_COOLDOWN_SECONDS: Final[float] = 60.0
+    LEVELS_VOICE_JOIN_XP: Final[int] = 50
+    LEVELS_VOICE_MINUTE_XP: Final[int] = 5
+    LEVELS_VOICE_CHECKPOINT_SECONDS: Final[float] = 300.0
+    LEVELS_VOICE_MEMBERS_CEILING: Final[int] = 20000
+    LEVELS_VOICE_DAYS_CEILING: Final[int] = 20000
+    LEVELS_WEIGHT_MULTIPLIER: Final[float] = 1.5
+    LEVELS_CURVE: Final[Tuple[int, int, int]] = (5, 50, 100)
+    LEVELS_MILESTONES: Final[Tuple[int, ...]] = (1, 3, 5, 7, 10)
+    LEVELS_MILESTONE_EVERY: Final[int] = 5
+    LEVELS_BRACKETS: Final[Tuple[int, ...]] = (1, 5, 20, 50, 75, 100)
+    LEVELS_COOLDOWNS_CEILING: Final[int] = 20000
+    LEVELS_CLIMBERS_MAX: Final[int] = 200
+    LEVELS_LADDER_MEMBERS_MAX: Final[int] = 10000
+    LEVELS_SERVERS_AT_ONCE: Final[int] = 4
+    LEVELS_PROFILE_WIDTH: Final[int] = 600
+    LEVELS_PICTURE_WIDTH: Final[int] = 720
+    LEVELS_PICTURE_SERVER_ICON: Final[int] = 36
+    LEVELS_LEVEL_UP_FILENAME: Final[str] = "level-up.png"
+    LEVELS_DIGEST_FILENAME: Final[str] = "digest.png"
+    LEVELS_PODIUM_FILENAME: Final[str] = "podium.png"
+    LEVELS_DIGEST_FACES: Final[int] = 14
+    LEVELS_DIGEST_MENTIONS: Final[int] = 50
+    LEVELS_DIGEST_EVERYONE_MAX: Final[int] = 1000
+    LEVELS_RANKING_PODIUM: Final[int] = 3
+    LEVELS_PROFILE_FILENAME: Final[str] = "profile.png"
+    LEVELS_PROFILE_AVATAR_SIZE: Final[int] = 256
+    LEVELS_PROFILE_ICON_SIZE: Final[int] = 64
+    LEVELS_PROFILE_ROLES: Final[int] = 3
+    LEVELS_PROFILE_ABOUT_LINES: Final[int] = 3
+    LEVELS_RANKING_MAX: Final[int] = 100
+    LEVELS_NEW_MEMBER_DAYS: Final[int] = 20
+    LEVELS_ABOUT_MAX: Final[int] = 150
 
     # notifications
     NOTIFICATIONS_KEY: Final[str] = "notifications"
@@ -419,6 +463,7 @@ class ViewConstants:
     READ_BEFORE_ANSWER_SECONDS: Final[float] = 1.0
     GROUP_ITEMS_SHOWN: Final[int] = 3
     QUESTION_GROUPS_SHOWN: Final[int] = 3
+    TYPED_CONFIRM_MAX_LENGTH: Final[int] = 40
     QUESTION_GROUP_ITEMS_SHOWN: Final[int] = 5
     COMMANDS_PAGE_SIZE: Final[int] = 5
     SETUP_PAGE_SIZE: Final[int] = 4
@@ -430,6 +475,8 @@ class ViewConstants:
     FORM_SWEEP_SECONDS: Final[int] = 60
     PREVIEW_WAIT_SECONDS: Final[int] = 2  # a click waits this long for a card's picture
     GALLERY_WAIT_SECONDS: Final[int] = 8  # a gallery is the picture, so it waits longer
+    PICTURE_PHONE_WIDTH: Final[int] = 291  # how wide a phone shows a picture in a chat
+    PICTURE_SMALLEST_TEXT: Final[int] = 11  # the smallest text a phone may show
     STEP_STRIP_SIZE: Final[Tuple[int, int]] = (720, 48)
     STEP_STRIP_SCALE: Final[int] = 2  # written at twice its size, crisp on a phone
     KEPT_REPLY_SECONDS: Final[int] = 14 * 60  # under the 15 minutes of a click's token
@@ -445,6 +492,7 @@ class DiscordLimits:
     MODAL_INPUT_LABEL: Final[int] = 45
     MODAL_INPUT_DESCRIPTION: Final[int] = 100
     EMBED_DESCRIPTION: Final[int] = 4096
+    MESSAGE_CONTENT: Final[int] = 2000
     LAYOUT_TEXT: Final[int] = 4000
     EMBED_FIELDS: Final[int] = 25
     EMBED_FIELD_NAME: Final[int] = 256
@@ -582,6 +630,7 @@ class LogTypes:
 
 class Emojis:
     FRISBEE_EMOJI: Final[str] = ":flying_disc:"
+    LEVEL_UP: Final[str] = "\U0001f525"
     STATUS_ICONS: Final[Dict[bool, str]] = {True: "\u2705", False: "\u274c"}
     KEYCAPS: Final[Tuple[str, ...]] = (
         "1\ufe0f\u20e3",

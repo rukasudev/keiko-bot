@@ -54,6 +54,11 @@ UNSHOWN: Dict[str, str] = {
         "no group of a shipped form holds a setting of several options drawn as "
         "toggles on its panel screen"
     ),
+    "level_up.digest": (
+        "the digest is posted in a server's channel at the server's midnight by a "
+        "schedule, which no harness flow draws on a screen; the scenarios read it from "
+        "the channel"
+    ),
     "live_notice.ended": (
         "a live's end edits the notice posted in the server's channel, which no "
         "harness flow draws; the panel's preview draws a live in progress only"

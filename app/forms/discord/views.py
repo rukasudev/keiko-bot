@@ -206,6 +206,11 @@ class ValuesSelect:
         await self.dispatcher.handle(interaction, select.custom_id or "", chosen)
 
 
+def _channel_types(spec: Picker) -> list[discord.ChannelType]:
+    calls = [discord.ChannelType.voice, discord.ChannelType.stage_voice]
+    return [discord.ChannelType.text, *(calls if spec.calls else [])]
+
+
 class ChannelPicker(ValuesSelect, discord.ui.ChannelSelect[Any]):
     """A native channel select."""
 
@@ -215,7 +220,7 @@ class ChannelPicker(ValuesSelect, discord.ui.ChannelSelect[Any]):
         super().__init__(
             custom_id=custom_id,
             placeholder=spec.placeholder,
-            channel_types=[discord.ChannelType.text],
+            channel_types=_channel_types(spec),
             default_values=[
                 discord.SelectDefaultValue(
                     id=int(value), type=discord.SelectDefaultValueType.channel

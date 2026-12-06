@@ -28,7 +28,7 @@ from app.core import analytics, app_emojis, design, i18n, images, members, metri
 from app.core.commands import GLOBAL
 from app.core.emoji import ServerEmoji
 from app.core.facts import facts, owner_of
-from app.core.servers import interaction_language, server_settings
+from app.core.servers import has_premium, interaction_language, server_settings
 from app.core.threads import to_thread
 from app.core.trace import trace_scope
 from app.core.utils import (
@@ -631,6 +631,7 @@ class Runtime:
             server_timezone=str(settings[commands_constants.SERVER_TIMEZONE_KEY]),
             command=state.command_label,
             values=opened.values,
+            premium=has_premium(session.origin.guild_id),
             previews=await state.ready_previews(False),
             member_pictures=MemberPictures(state.guild),
             app_emojis=app_emojis.every(),
@@ -1406,7 +1407,7 @@ def question_card(
     `component` (a question unless told otherwise), its text reading `values`, with
     its yes, Ver todos when `see_all` shows the whole list, and its later in one row
     below it, in the look of the question's row for its answers."""
-    from app.ui.confirm_action import ConfirmActionCard
+    from app.ui.confirm_action import ConfirmActionCard, Typed
 
     asking = i18n.block(question, Response)
     filled = facts(owner_of(question), **values)
@@ -1419,6 +1420,14 @@ def question_card(
         else None
     )
     more = _see_all_button(see_all, locale, answered=answers is not None)
+    words = asking.typed
+    typed = (
+        Typed(
+            words.title.get(locale), words.label.get(locale), words.phrase.get(locale)
+        )
+        if words is not None
+        else None
+    )
     return ConfirmActionCard(
         card,
         on_confirm,
@@ -1427,6 +1436,8 @@ def question_card(
         answers=answers,
         on_cancel=on_cancel,
         on_timeout=on_timeout,
+        danger=asking.tone == "danger",
+        typed=typed,
     )
 
 

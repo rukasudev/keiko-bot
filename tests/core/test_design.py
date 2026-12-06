@@ -260,6 +260,7 @@ def test_a_component_no_file_declares_is_refused_naming_its_file_and_the_closest
         pytest.param(design.picture, "nerd", id="picture"),
         pytest.param(design.markdown_of, "subtitle", id="text-role"),
         pytest.param(design.platform_colour, "twitch", id="platform"),
+        pytest.param(design.paint, "canvas", id="paint"),
         pytest.param(design.button, "history", id="button"),
     ],
 )
@@ -292,6 +293,31 @@ def test_every_token_name_the_code_may_read_is_a_token_of_its_kind(
     names: object, tokens: Callable[[], dict[str, object]]
 ):
     assert get_args(names) == tuple(tokens())
+
+
+def test_a_picture_colour_is_read_solid_or_laid_over_as_tokens_yml_writes_it():
+    """Six hex digits are a solid colour and eight a colour laid over what is under
+    it; reading one as the other is refused, so no cover is lost or invented."""
+    assert design.paint_over("veil") == (14, 16, 20, 180)
+    assert design.paint("canvas") == (30, 33, 38)
+    with pytest.raises(design.DesignError, match="'veil' is laid over"):
+        design.paint("veil")
+    with pytest.raises(design.DesignError, match="'canvas' is solid"):
+        design.paint_over("canvas")
+
+
+def test_every_picture_colour_is_read_by_the_painter():
+    """A colour of the pictures that no `paint` or `paint_over` of `app/` reads is a
+    colour nothing paints."""
+    read = {
+        argument.value
+        for _path, node in _calls()
+        if _called(node) in ("paint", "paint_over")
+        for argument in node.args
+        if isinstance(argument, ast.Constant)
+    }
+
+    assert sorted(set(design.tokens().keiko.colors.paint) - read) == []
 
 
 def test_every_button_look_is_a_button_of_the_shared_buttons():

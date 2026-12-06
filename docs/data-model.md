@@ -32,7 +32,44 @@ key. How the change then reaches the database is in `docs/migrations.md`.
   `throttle:` (do not try again yet), `window:` (a count over a short period).
   Losing Redis loses speed, never data.
 - **Every in-memory structure has a ceiling.** A cache in the process is an LRU of
-  a declared size. What does not fit goes back to the database.
+  a declared size. What does not fit goes back to the database. A cooldown kept in
+  the process (`Cooldowns`, `app/core/cooldowns.py`) holds a key only while its window
+  runs and forgets the one that acted longest ago at its ceiling, so a member may earn
+  early rather than the process grow (`keiko_held_entries{structure="cooldowns"}`).
+- **Hot counts wait in a tally, never in Redis.** `Tallies` (`app/core/tallies.py`)
+  sums the deltas each key (a server and a member) gathers, of any fields its command
+  names, and hands them to the command's writer every
+  `Commands.TALLIES_FLUSH_SECONDS` (`TalliesFlush`, the cog the command loads), in
+  bulks of at most `Commands.TALLIES_BULK_SIZE` keys, each one unordered `bulk_write`.
+  At `Commands.TALLIES_CEILING` keys it writes early; a new key that comes while that
+  write is under way is left out, counted and logged, and a bulk the writer fails is
+  counted as lost and logged, never dropped in silence; a writer that wrote a bulk in
+  part says how many keys the store refused (`Written.lost`), and only those count as
+  lost. What a write leaves for after it (`Written.after`: XP's level ups and roles
+  by level) runs as a task of its own, so the next write never waits on Discord.
+  Stopping writes what is held and lets that work end, each for
+  `Dependencies.BLOCKING_IO_STOP_WAIT_SECONDS` at most (the cog's unload, then
+  `flush_queues` in `app/bot.py`); a crash loses at most one interval.
+  `keiko_held_entries{structure="tallies"}` counts the keys held.
+- **Who is in a call is Keiko's own bounded list.** discord.py's member cache of
+  calls is off (it kept every member who ever joined a call until a restart). XP
+  follows who is in each call of a server (`Calls`, `app/commands/levels/voice.py`):
+  the member, whether a bot, muted or deafened by themselves or the server, when they
+  joined and when their time was last credited, about 460 bytes each, at most
+  `Commands.LEVELS_VOICE_MEMBERS_CEILING` (a member who joins at the ceiling is left
+  out, counted and logged, until someone leaves); and the local day each member was
+  last in a call with someone (`CallDays`, about 280 bytes each, at most
+  `Commands.LEVELS_VOICE_DAYS_CEILING`, the oldest forgotten at the ceiling and two
+  days after). Both together stay under 16 MB full (`tests/test_levels.py`). The list
+  is rebuilt at start from the voice states the servers arrive with (a member the
+  joined cache does not hold is looked up through `app/core/members.py`, one request
+  each, so a bot counts as a bot), and each checkpoint stops following whoever left
+  a call unseen and follows whoever is in one unseen. A member leaving, or a change
+  in a call while XP is off, touches only that member's entries, never a scan of the
+  others. `CallDays` only saves a write: the XP of a day in a call is guarded by the
+  document itself (below), so a restart never gives it twice.
+  `keiko_held_entries{structure="levels_calls"}` and `{structure="levels_call_days"}`
+  count them.
 
 ## The layout
 
@@ -46,6 +83,7 @@ key. How the change then reaches the database is in `docs/migrations.md`.
 | `guild` | `cogs` | server and cog | `enabled`, `options` (what the form saved), `state` (what Keiko learned, `schema_version` included) |
 | `guild` | `members` | server and member | `options`: the birthday; `state`: what Keiko keeps about the member |
 | `guild` | `messages` | message Keiko posted and will edit | the cog, the subject, the channel, the message id |
+| `guild` | `levels` | server and member | XP, the level reached, the last milestone and its day, the role by level last given and its day, the messages and seconds in a call, the chat and call days and streaks, the XP of the week and of the month, what the member wrote about themselves; TTL 365 days on `updated_at` | new | XP and levels (`schema/0009`) |
 | `guild` | `logs` | log record | the debug logs, with the full traceback; 30 days (`docs/releasing.md`, "Reading the logs") |
 | `guild` | `logs_files` | one mark (`_id: "retention"`) | how far back the logs files channel holds none of Keiko's files past their age (`docs/releasing.md`, "What the logs files channel keeps") |
 | `guild` | `analytics_archives` | month posted as a file (`_id` the month, `2026-09`) | `posted_at`, `events`, `files`; kept, twelve a year (below, "The monthly archive") |
@@ -145,6 +183,81 @@ merge that keeps `self_edit_count`, the year celebrated) lives in
 that owns it (`birthday_schedule_id`; `youtube_renewal_id` in
 `app/integrations/youtube/hub.py`, shared by every YouTube command; `live_schedule_id`
 in `app/commands/youtube_live/service.py`).
+
+`guild.levels` is one document per server and member, `_id "{guild}:{user}"`, the
+hot data of XP and levels, written only by the flush of what `Tallies` gathered:
+
+```
+guild.levels
+{
+  _id: "921659827523051530:287394712398",
+  guild_id, user_id,
+  xp: 1320, level: 5,                  level: the highest level recorded, raised only by a level up
+  messages: 214, voice_seconds: 5400,
+  chat:  {days: 31, streak: 4, best: 9, last_day: "2026-11-23"},
+  voice: {days: 12, streak: 1, best: 3, last_day: "2026-11-20"},
+  milestone: 5, leveled_on: "2026-11-23",   the last milestone level reached (1, 3, 5, 7, 10, then every 5) and the server's local day of the activity that brought it, read by the digest
+  given_role: "1180...", given_on: "2026-11-23",   the role by level a write last gave and its local day
+  week:  {key: "2026-W48", xp: 340},   the XP of the ISO week of the server's day of the last write that brought XP
+  month: {key: "2026-11", xp: 910},    the same for its month
+  about: "Adoro desenhar!",            what the member wrote on their profile (150 characters at most), absent when they wrote nothing
+  show_info: true, show_rank: false,   whether the profile shows the six tiles and the place in the ranking, set by every profile edit, shown while absent
+  updated_at                           every write sets it; the TTL deletes the document 365 days after the last one
+}
+```
+
+`data().guild_levels.add_gains(gains, moment)` writes one bulk in one round trip, each
+member's an update pipeline: `xp`, `messages` and `voice_seconds` added, then one `$set`
+stage per local day marked (a chat day is any message, a call day what the voice part
+marks), in order, so a write that crosses the server's midnight counts both days. The
+XP of a day in a call (`Gain.day_xp`, the daily voice mode) is its own stage before
+that day's: it is added only while `voice.last_day` is before the day, so the
+document, not Keiko's memory, decides that a member gets it once a day, across
+restarts and whenever they join. The bulk is unordered: a member Mongo refuses is
+reported by position (`BulkWriteError.writeErrors`), and the others stay written. A day
+already counted, or one before `last_day` (the server moved its time zone back), changes
+nothing; the day after `last_day` adds one to `streak`, any later day starts it again at
+1; `days` grows by one on a new day and `best` keeps the highest `streak` (`$max`). A
+write that brings XP also adds it to `week` and `month`, keyed by the server's local day
+of the write (`Gain.xp_day`, `period_on`: `2026-W48` by ISO weeks from Monday,
+`2026-11`): the first stage keeps the stored XP only while the stored key is the
+write's and starts from zero otherwise, so a period resets lazily, by the first write
+of the next one, with no job; the XP of a day in a call goes to both in its own stage,
+under the same condition as the total. A write with no XP leaves both as they were. A read
+(`find_level(guild_id, user_id, today)`) shows a `streak` as 0 once its `last_day` is
+older than the day before `today`. After the write the flush reads the documents back
+(`find_levels`), and a member whose XP reaches a higher level than `level` is raised by
+`raise_level(guild_id, user_id, level, day, milestone)`, `day` the local day of the last
+activity the write held (the flush's day when it held none), which only a lower stored
+level lets through, so each level up is recorded once; a rise that reaches a milestone
+(`Commands.LEVELS_MILESTONES`, then every `LEVELS_MILESTONE_EVERY` levels) also records
+`milestone` and `leveled_on`, the only level ups Keiko announces; that and the roles by level
+(`record_given_role` for the one given) run after the write, on their own. A member
+who leaves the server loses the document (`delete_level`); the panel's reset, deleting
+the feature (`after_disable`) and Keiko leaving the server (the `guild_left` hook)
+delete the server's (`delete_guild_levels`), with what Keiko still held of it; and a
+member with no write for 365 days loses theirs to the TTL on `updated_at`. The ranking reads `find_ranking`, `count_ranked` and `rank_of`
+for the members with XP (index `guild_id, -xp, user_id`, ties by member), and with a
+`Period` the members whose stored key is the one under way, by its XP (indexes
+`guild_id, week.key, -week.xp, user_id` and `guild_id, month.key, -month.xp, user_id`,
+walked in order with no sort in memory), the question of a new role by level
+`find_reached` (`xp` at least the XP its level takes on the curve), the digest `find_leveled_on`, the
+highest level first, and `count_leveled_on`, how many (index `guild_id, leveled_on, -level`), all of `schema/0009`. `/perfil` reads one member with
+`find_level(guild_id, user_id, today, gain)`, `gain` being what the `Tallies` still
+holds for them (`Tallies.pending`, read back as a `Gain`), added the way the write
+will add it (the same day, streak and period rules, in Python beside the pipeline),
+so its numbers are fresh, and their place with `rank_of`; a member with no document
+reads as zero everywhere. The profile's Edit profile writes `about`, `show_info` and
+`show_rank` through `save_profile(guild_id, user_id, ProfileChoices, moment)` alone,
+which starts a document with no XP for a member who has none (still out of the
+ranking, which counts XP above zero) and unsets `about` for an empty text; whether
+the choices should follow the member across servers is not decided, and that method
+is the one place to change. The feature's own document (`guild.cogs`, cog `levels`)
+keeps `state.counting_since`, the moment the setup saved it or the panel's reset
+last emptied the server's XP, which the profile and the ranking close with; deleting
+the feature deletes it with the document, and the next setup writes it again. `/ranking` reads
+the first `Commands.LEVELS_RANKING_MAX` members of the period picked, all time by
+default (`find_ranking`), and the reader's `rank_of` in it, from what is written.
 
 `keiko.settings` is one document, `_id: "keiko"`:
 `options {presence: {status, activity, description}, prefix, owner_id, operator: {admin_guild_id, admin_*_channel_id...}}`,
@@ -380,7 +493,7 @@ its indexes (`docs/migrations.md`), and the query-plan test proves every query o
 
 | command | config | data | event | schedule and memory |
 |---|---|---|---|---|
-| XP and levels | `guild.cogs`: XP per message, ignored channels, roles per level | `guild.levels` (hot): xp, level; index `{guild_id, xp: -1}` for the ranking | `activity`: `level.reached` | the cooldown and the XP summed in memory, one batched `$inc` about every 10 s |
+| XP and levels (`levels`, `app/commands/levels/`) | `guild.cogs`: what earns more XP (`weight`), how calls earn it (`voice_mode`), when and where a milestone is announced (`announce_every`: `at_once` or `daily`, `announce_where`, `levelup_channel`) and its message (`levelup_message`), the channels and roles without XP, and the roles by level in `options.level_roles` (up to 6, one level range of `Commands.LEVELS_BRACKETS`, stored as its lowest level, and one role each, the lowest first, each with its `state.since` as the roles by time keep it); the XP a message earns and the curve are Keiko's own (`Commands.LEVELS_*`), never a setting | `guild.levels` (hot, below) | `activity`: `level.reached` (`props.level`), once per level up | the XP gathered in a `Tallies` and written every `Commands.TALLIES_FLUSH_SECONDS` in bulk; the once-a-minute cooldown of a member in a server in a `Cooldowns` of `Commands.LEVELS_COOLDOWNS_CEILING` keys (`app/core/cooldowns.py`), never Redis, and the cooldown of `/perfil` and `/ranking`, one public answer of a member every `ViewConstants.ACTION_COOLDOWN_SECONDS`, in another; the settings the message and voice hooks read kept in the process between two saves (`cache.remembered_cog_data`, `DBConfigs.COG_CACHE_TTL_SECONDS`, dropped by every save), so a message costs no Redis round trip; who is in each call and the day each member was last in one with someone in `Calls` and `CallDays` (above), the time of a call credited when the member leaves it, every `Commands.LEVELS_VOICE_CHECKPOINT_SECONDS` while they stay and once more on stop, before the last write; `keiko.schedules`: `levels_digest:{guild_id}`, due at the server's next midnight while it announces once a day |
 | Server blacklist | `guild.cogs`: words, members, the action | none | `activity`: `message.blocked` | the rules compiled in memory, as Block Links does |
 | Keiko blacklist | none | `keiko.blocklist`: `user:{id}` or `guild:{id}`, the reason, until when | `changes`: who blocked | the whole list in memory, reloaded every minute |
 | Role by time (inside Auto Roles, `default_roles`) | `guild.cogs`: the rungs in `options.role_ladder` (up to 5, a time and one role each, the time an amount of days, weeks, months or years stored as the span `time` (`P7D`, `P3W`, `P5M`, `P1Y`), kept shortest first and one per calendar span), each with its own start in the item's `state.since`, the moment from which a member who reaches it counts: written as the rung is saved (a setup, an Add, or an edit that changes its time, kept by any other edit), cleared when the admin says yes to giving it at once, kept when they say no; a rung with no start counts every member, and `data/0009` gives a document from before the ladder its empty `role_ladder`; whether a member stacks every time role reached in `options.role_ladder_accumulate` (`{style: "boolean", values: bool}`, off by default: only the highest stays, the others are taken), which `data/0014` gives a document from before the choice, off | none: the time counts calendar days, weeks, months and years from Discord's `joined_at` in the server's zone (a month too short for the day ending on its last day), so a member who leaves and comes back starts again | `activity`: `value.delivered` per member moved to a rung | `keiko.schedules`: `role_ladder:{guild_id}`, due at the server's next midnight in its time zone, moved there by each pass and on every save (a save keeps a pass already due, so one just after midnight never puts off the day's pass), dropped when paused, deleted or left without rungs; the passes due together run `Commands.DEFAULT_ROLES_LADDER_SERVERS_AT_ONCE` servers at a time |

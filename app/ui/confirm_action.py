@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Optional, Protocol, Sequence, Tuple
 
 import discord
@@ -48,7 +49,9 @@ class ConfirmActionView(discord.ui.View):
         await interaction.response.edit_message(view=None)
 
     @discord.ui.button()
-    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+    async def confirm(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
         speak(interaction, self.locale)
         if self._trace_name:
             async with trace_scope(
@@ -64,7 +67,9 @@ class ConfirmActionView(discord.ui.View):
         self.stop()
 
     @discord.ui.button()
-    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+    async def cancel(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
         speak(interaction, self.locale)
         if self._on_cancel:
             await self._on_cancel(interaction)
@@ -74,6 +79,49 @@ class ConfirmActionView(discord.ui.View):
 
 
 Answered = Callable[[discord.Interaction], Awaitable[None]]
+
+
+@dataclass(frozen=True)
+class Typed:
+    """The words a question asks typed before its yes goes ahead: the modal's title,
+    its input's label and the words, in the reader's language."""
+
+    title: str
+    label: str
+    phrase: str
+
+
+def typed_matches(typed: str, phrase: str) -> bool:
+    """Whether what the admin typed is `phrase`, ignoring case and the spaces around
+    and between its words."""
+    return " ".join(typed.split()).casefold() == " ".join(phrase.split()).casefold()
+
+
+class TypedConfirmModal(discord.ui.Modal):
+    """The modal where the admin types the words a question asks for before it goes
+    ahead; other words leave the question as it was."""
+
+    def __init__(self, typed: Typed, on_confirm: Answered, locale: str) -> None:
+        super().__init__(
+            title=typed.title, timeout=view_constants.SHORT_TIMEOUT_SECONDS
+        )
+        self.typed = typed
+        self.locale = locale
+        self._on_confirm = on_confirm
+        self.answer: discord.ui.TextInput[Any] = discord.ui.TextInput(
+            placeholder=typed.phrase,
+            max_length=view_constants.TYPED_CONFIRM_MAX_LENGTH,
+        )
+        self.add_item(discord.ui.Label(text=typed.label, component=self.answer))
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        """Go ahead when the words match; leave the question as it was otherwise."""
+        speak(interaction, self.locale)
+        if typed_matches(self.answer.value, self.typed.phrase):
+            await self._on_confirm(interaction)
+            return
+
+        await interaction.response.defer()
 
 
 class Redraw(Protocol):
@@ -90,8 +138,10 @@ class ConfirmActionCard(CardMessage):
     Cancel in one row below it, answered once; `answers` (now and later) turn them
     into a blue now and a grey later. Cancel takes the question away unless
     `on_cancel` answers it, and `on_timeout` runs when nobody answers in time; the
-    message names the component its card is drawn as. Its buttons' ids end in the
-    view's own id, so two cards never share a click."""
+    message names the component its card is drawn as. A `danger` question draws its
+    yes red and its later grey, and a `typed` one asks the words in a modal before
+    its yes goes ahead. Its buttons' ids end in the view's own id, so two cards never
+    share a click."""
 
     def __init__(
         self,
@@ -102,8 +152,11 @@ class ConfirmActionCard(CardMessage):
         answers: Optional[Tuple[str, str]] = None,
         on_cancel: Optional[Answered] = None,
         on_timeout: Optional[Callable[[], Awaitable[None]]] = None,
+        danger: bool = False,
+        typed: Optional[Typed] = None,
     ) -> None:
         super().__init__(card, timeout=view_constants.SHORT_TIMEOUT_SECONDS)
+        self._typed = typed
         self._on_confirm = on_confirm
         self._on_cancel = on_cancel or take_away
         self._on_late = on_timeout
@@ -113,8 +166,15 @@ class ConfirmActionCard(CardMessage):
             ml("buttons.confirm.label", locale=locale),
             ml("buttons.cancel.label", locale=locale),
         )
-        yes = look("question", "answered" if answers else "confirmed", "confirm")
-        no = look("question", "answered" if answers else "confirmed", "cancel")
+        if danger:
+            yes = look("question", "dangerous", "confirm")
+            no = look("question", "dangerous", "cancel")
+        elif answers:
+            yes = look("question", "answered", "confirm")
+            no = look("question", "answered", "cancel")
+        else:
+            yes = look("question", "confirmed", "confirm")
+            no = look("question", "confirmed", "cancel")
         confirm: discord.ui.Button[Any] = discord.ui.Button(
             label=now,
             style=button_style(yes.style),
@@ -148,6 +208,14 @@ class ConfirmActionCard(CardMessage):
             await self._on_late()
 
     async def _confirmed(self, interaction: discord.Interaction) -> None:
+        if self._typed is not None and not self._answered:
+            modal = TypedConfirmModal(self._typed, self._typed_yes, self.locale)
+            await interaction.response.send_modal(modal)
+            return
+
+        await self._answer(interaction, self._on_confirm)
+
+    async def _typed_yes(self, interaction: discord.Interaction) -> None:
         await self._answer(interaction, self._on_confirm)
 
     async def _cancelled(self, interaction: discord.Interaction) -> None:

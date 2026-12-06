@@ -12,8 +12,8 @@ from app.bot import DiscordBot
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
 from app.core import metrics
-from app.core.trace import trace_scope
 from app.core.threads import to_thread
+from app.core.trace import trace_scope
 
 
 class Heartbeat(commands.Cog):
@@ -74,7 +74,16 @@ class Heartbeat(commands.Cog):
 
 def watch_held_entries(bot: DiscordBot) -> None:
     """Every in-process structure that can grow, as one `keiko_held_entries` series."""
-    from app.core import analytics, cache, debug_logs, images, journey, members
+    from app.core import (
+        analytics,
+        cache,
+        cooldowns,
+        debug_logs,
+        images,
+        journey,
+        members,
+        tallies,
+    )
     from app.forms.discord.callbacks import RUNTIME
 
     counts = {
@@ -88,6 +97,8 @@ def watch_held_entries(bot: DiscordBot) -> None:
         "discord_messages": lambda: len(bot.cached_messages),
         "discord_members": lambda: sum(len(guild.members) for guild in bot.guilds),
         "recent_members": members.held,
+        "tallies": tallies.held,
+        "cooldowns": cooldowns.held,
     }
     for structure, count in counts.items():
         metrics.watch_held_entries(structure, count)

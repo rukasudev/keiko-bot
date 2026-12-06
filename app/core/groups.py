@@ -43,6 +43,17 @@ class Integrations(GroupCog, name=locale_str("integrations", type="groups")):
         super().__init__()
 
 
+@app_commands.guild_only()
+class Community(GroupCog, name=locale_str("community", type="groups")):
+    """/community."""
+
+    group_key: ParentGroup = "community"
+
+    def __init__(self, bot: DiscordBot) -> None:
+        self.bot = bot
+        super().__init__()
+
+
 def _is_subgroup(cog: type[Any]) -> bool:
     return issubclass(cog, app_commands.Group)
 
@@ -57,12 +68,18 @@ def _attach(group: app_commands.Group, subgroup: app_commands.Group) -> None:
 
 
 async def setup(bot: DiscordBot) -> None:
-    """Add each parent group with the subgroups the commands declare under it, one per
-    name, each command adding its leaves to the subgroup of its name, and refuse a
-    subgroup whose command names no parent group."""
+    """Add each parent group that holds a subgroup, with the subgroups the commands
+    declare under it, one per name, each command adding its leaves to the subgroup of
+    its name, and refuse a subgroup whose command names no parent group; a parent group
+    no command uses is left out, so Discord never lists an empty one."""
     parents = {
         parent.group_key: parent
-        for parent in (Moderations(bot), Notifications(bot), Integrations(bot))
+        for parent in (
+            Moderations(bot),
+            Notifications(bot),
+            Community(bot),
+            Integrations(bot),
+        )
     }
     for command in commands():
         for cog in command.cogs:
@@ -77,4 +94,6 @@ async def setup(bot: DiscordBot) -> None:
                 )
             _attach(group, cog(bot))
     for parent in parents.values():
-        await bot.add_cog(parent)
+        group = parent.app_command
+        if group is not None and group.commands:
+            await bot.add_cog(parent)

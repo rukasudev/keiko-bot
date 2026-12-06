@@ -9,15 +9,19 @@ from app import logger
 from app.bot import DiscordBot
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants
-from app.data import data
 from app.core import analytics, analytics_reports, dispatch, members, trace
 from app.core.cogs import features_on
 from app.core.commands import (
     GuildJoined,
+    GuildLeft,
     MemberJoined,
+    MemberLeft,
     MessageEdited,
     MessageSent,
     ReactionChanged,
+    VoiceChanged,
+)
+from app.core.commands import (
     commands as declared_commands,
 )
 from app.core.servers import (
@@ -34,6 +38,7 @@ from app.core.utils import (
     is_guild_admin,
     lazy_commands,
 )
+from app.data import data
 from app.types.cogs import Cog
 
 
@@ -131,6 +136,44 @@ class Events(Cog, name="events"):
         ) as joined:
             await dispatch.member_joined(
                 joined, MemberJoined(str(member.guild.id), str(member.id), member)
+            )
+
+    @commands.Cog.listener()
+    async def on_raw_member_remove(self, payload: discord.RawMemberRemoveEvent):
+        """Every member who leaves a server, the ones discord.py holds and the others."""
+        if payload.user.bot:
+            return
+
+        async with trace.listener(
+            "on_raw_member_remove", payload.guild_id, user_id=payload.user.id
+        ) as left:
+            await dispatch.member_left(
+                left,
+                MemberLeft(str(payload.guild_id), str(payload.user.id), payload.user),
+            )
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(
+        self,
+        member: discord.Member,
+        before: discord.VoiceState,
+        after: discord.VoiceState,
+    ):
+        if member.bot:
+            return
+
+        channel = after.channel or before.channel
+        async with trace.listener(
+            "on_voice_state_update",
+            member.guild.id,
+            user_id=member.id,
+            channel_id=channel.id if channel is not None else None,
+        ) as changed:
+            await dispatch.voice_changed(
+                changed,
+                VoiceChanged(
+                    str(member.guild.id), str(member.id), member, before, after
+                ),
             )
 
     @commands.Cog.listener()
@@ -279,6 +322,7 @@ class Events(Cog, name="events"):
             await left.run(
                 "leave", leave_guild(guild.id, str(self.bot.user.id))
             )
+            await dispatch.guild_left(left, GuildLeft(str(guild.id), guild))
 
     async def _report_leaving(self, guild: discord.Guild) -> None:
         server = await data().guild_settings.find_settings(guild.id)

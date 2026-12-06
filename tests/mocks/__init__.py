@@ -12,9 +12,13 @@ from tests.mocks.discord import (
     MockGuild,
     MockMessage,
     MockInteraction,
+    MockVoiceChannel,
+    MockVoiceState,
     create_guild,
     create_member,
     create_message,
+    member_removed,
+    voice_change,
 )
 
 from tests.mocks.twitch import (

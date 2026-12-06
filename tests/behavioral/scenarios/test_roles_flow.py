@@ -252,7 +252,7 @@ def _asked_about_each(groups, shown=None):
                 "default_roles.ui.texts.ladder_group",
                 "pt-br",
                 role=role.id,
-                rule=_rule(days),
+                rung_rule=_rule(days),
                 count=len(members),
                 climbers="\n".join(lines),
             )
@@ -965,7 +965,7 @@ def _grouped(role, days, members, count):
         "default_roles.ui.texts.ladder_group",
         "pt-br",
         role=role.id,
-        rule=_rule(days),
+        rung_rule=_rule(days),
         count=count,
         climbers="\n".join(_member_line(member) for member in members),
     )

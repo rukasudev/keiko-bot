@@ -97,6 +97,18 @@ setup_frame:
     en-us: ($first to $last)
     pt-br: ($first a $last)
 
+premium:
+  en-us: (✨Premium)
+  pt-br: (✨Premium)
+# open: a part of a duration -> how an amount of it reads, short
+duration_units:
+  hours:
+    en-us: $count h
+    pt-br: $count h
+  minutes:
+    en-us: $count min
+    pt-br: $count min
+
 # open: a heading of a panel that draws Actions -> its text
 panel_actions:
   title:
@@ -174,6 +186,9 @@ groups:
   notifications:
     en-us: notifications
     pt-br: notificações
+  community:
+    en-us: community
+    pt-br: comunidade
   integrations:
     en-us: integrations
     pt-br: integrações

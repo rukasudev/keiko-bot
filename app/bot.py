@@ -26,7 +26,7 @@ from app.integrations.notion import NotionIntegration
 from app.integrations.reminders.client import ReminderWebhook
 from app.integrations.twitch.client import TwitchClient
 from app.integrations.youtube.client import YoutubeClient
-from app.core import analytics, app_emojis, debug_logs, metrics, threads
+from app.core import analytics, app_emojis, debug_logs, metrics, tallies, threads
 from app.core.trace import trace_scope
 from app.core.utils import cogs_manager, startup_extensions
 from app.data import bind_loop, data
@@ -35,7 +35,8 @@ from app.translator import Translator
 
 def gateway_intents() -> discord.Intents:
     """The gateway events Keiko reads: its guilds, their members, messages and their text,
-    and the reactions on a server's messages (a role menu of reactions).
+    the reactions on a server's messages (a role menu of reactions) and who is in their
+    calls.
 
     No presences: nothing reads a member's status or activity, only the bot's own.
     Members come with their events; `app.core.members` finds any other one.
@@ -47,6 +48,7 @@ def gateway_intents() -> discord.Intents:
         guild_reactions=True,
         dm_messages=True,
         message_content=True,
+        voice_states=True,
     )
 
 
@@ -126,6 +128,8 @@ class DiscordBot(Bot):
         self.app_commands: list[app_commands.Command[Any, ..., Any] | app_commands.Group] = []
         self.ready_time: Optional[datetime] = None
         intents = gateway_intents()
+        member_cache = discord.MemberCacheFlags.from_intents(intents)
+        member_cache.voice = False
         super().__init__(
             command_prefix=server_command_prefix,
             tree_cls=KeikoTree,
@@ -135,7 +139,7 @@ class DiscordBot(Bot):
             owner_id=self.config.OWNER_ID,
             intents=intents,
             chunk_guilds_at_startup=False,
-            member_cache_flags=discord.MemberCacheFlags.from_intents(intents),
+            member_cache_flags=member_cache,
             max_messages=None,
             status=self.config.STATUS,
             activity=discord.Activity(
@@ -243,15 +247,17 @@ def stop(bot: commands.Bot) -> None:
 
 
 def write_queues() -> None:
-    """Write what the analytics and debug log queues still hold once the bot's loop is
-    gone, on a loop and a Mongo client of their own."""
+    """Write what the analytics and debug log queues and the tallies still hold once
+    the bot's loop is gone, on a loop and a Mongo client of their own."""
     asyncio.run(_write_queues())
 
 
 async def flush_queues() -> None:
-    """Write what the analytics and debug log queues hold, on the running loop."""
+    """Write what the analytics and debug log queues and the tallies hold, on the
+    running loop."""
     await analytics.flush()
     await debug_logs.flush()
+    await tallies.flush_every()
 
 
 async def _write_queues() -> None:

@@ -1,0 +1,93 @@
+name: ranking
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Ranking card
+  category: display
+  description: >-
+    What `/ranking` answers for the whole channel: a card titled "🏆 Ranking de XP" with
+    the period and the reader's place, the drawn podium of the first three on the first
+    page, then one line per member, ten a page, closed by the page and since when the
+    server's XP is counted. Under the card, a select of the three periods (the week, the
+    month, all time) and, with more than one page, Anterior and Próxima.
+  when_to_use: XP e Níveis' `/ranking`, and its Ver ranking under a digest.
+  do:
+  - >-
+    Turn pages with the shared paged card (CardPages), so Anterior and Próxima read the
+    look of the records' pages row.
+  dont:
+  - Never show the XP of all time in the lines; all time shows the level only.
+  notes: >-
+    The period picked, the members listed and the reader's place come from the member's
+    XP as written (find_ranking, rank_of); the week and the month order by the XP of the
+    period and show it as the main figure. The page sets the text roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: message_title
+    content: [levels.ui.responses.ranking]
+    description: '"🏆 Ranking de XP".'
+  - name: description
+    type: text
+    style: body
+    content: [levels.ui.responses.ranking]
+    description: The period in words and the reader's place, or how to join it.
+  - name: podium
+    type: image
+    description: On the first page, the drawn podium of the first three.
+  - name: lines
+    type: text
+    style: body
+    content: [levels.ui.responses.ranking]
+    description: >-
+      The medals of the first three, then one line per member ("**#4** @Ana · **Nível
+      12**"), or the invitation to chat on an empty ranking.
+  - name: footer
+    type: text
+    style: secondary
+    description: The page of how many, then since when Keiko counts the server's XP.
+  - name: controls
+    type: control
+    description: The select of the three periods under the card.
+  - name: buttons
+    type: buttons
+    description: Anterior and Próxima, only with more than one page.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: all_time
+    description: The default period, each member's level as the main figure.
+  - name: period
+    description: >-
+      The week or the month under way, picked on the select: the XP gained in it as the
+      main figure ("+3.420 XP") with the level small beside it.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: The first page draws the podium of the first three, then ten members a page.
+    by:
+    - tests/behavioral/scenarios/test_levels_flow.py::test_the_ranking_shows_the_podium_then_ten_members_a_page
+  - rule: An empty ranking says the invitation once, with the period on top.
+    by:
+    - tests/behavioral/scenarios/test_levels_flow.py::test_an_empty_ranking_invites_the_channel_to_chat
+
+  # Source: the code that draws it.
+  source:
+    entry: The `/ranking` slash command and a digest's Ver ranking.
+    files:
+    - app/commands/levels/members.py:ranking_answer
+    - app/commands/levels/members.py:board_of
+    - app/commands/levels/profile.py:paint_podium
+    - app/ui/pagination.py:CardPages
+    content: [levels.ui.responses.ranking]

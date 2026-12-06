@@ -27,6 +27,14 @@ class SlashParam(CopyBlock):
         description="The parameter's caption Discord shows.",
         json_schema_extra={"role": "copy"},
     )
+    choices: Open[CopyText] = Field(
+        default_factory=dict,
+        description="The labels of the parameter's fixed choices Discord lists, keyed "
+        "by the value the code receives; read with the type "
+        "`params.<name>.choices.<value>`.",
+        examples=[{"week": {"en-us": "Week", "pt-br": "Semana"}}],
+        json_schema_extra={"role": "copy"},
+    )
 
 
 class SlashCommand(CopyBlock):

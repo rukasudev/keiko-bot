@@ -95,7 +95,12 @@ ValueFormat = Literal[
     "month_day",
     "time_span",
 ]
-TOKEN_FORMATS: tuple[str, ...] = (*get_args(ValueFormat), *TOKEN_FORMATTERS)
+OPTION_FORMAT = "option"
+TOKEN_FORMATS: tuple[str, ...] = (
+    *get_args(ValueFormat),
+    *TOKEN_FORMATTERS,
+    OPTION_FORMAT,
+)
 Appearance = Literal["everywhere", "setup", "panel"]
 
 
@@ -313,6 +318,28 @@ class Option(Node):
         json_schema_extra={"role": "copy"},
     )
 
+    def needs_premium(self) -> bool:
+        """Whether only a server with Keiko Premium picks this choice."""
+        return False
+
+
+class CardOption(Option):
+    """One choice of a card's value select, which a server may need Keiko Premium to
+    pick."""
+
+    premium: bool = Field(
+        False,
+        description="A choice only a server with Keiko Premium picks: its select shows "
+        "the premium mark beside its label, and picking it without Premium is refused "
+        "where it is picked, the select back to the value it had and the reason told "
+        "once beside the card.",
+        json_schema_extra={"role": "behavior"},
+    )
+
+    def needs_premium(self) -> bool:
+        """Whether only a server with Keiko Premium picks this choice."""
+        return self.premium
+
 
 class Design(Node):
     """One entry of a design gallery."""
@@ -423,6 +450,13 @@ class Select(Node):
         "with `$roles`; only on `assignable_roles`.",
         json_schema_extra={"role": "copy"},
     )
+    calls: bool = Field(
+        False,
+        description="Offers the server's calls too, beside its text channels; only on "
+        "`channels`.",
+        examples=[True],
+        json_schema_extra={"role": "behavior"},
+    )
 
     @model_validator(mode="after")
     def _warns_only_on_roles_keiko_gives(self) -> Select:
@@ -430,6 +464,11 @@ class Select(Node):
             raise ValueError(
                 "`powerful_roles_warning` is read only on a select of `type: "
                 f"assignable_roles`, not `{self.type}`"
+            )
+        if self.calls and self.type != "channels":
+            raise ValueError(
+                "`calls` is read only on a select of `type: channels`, not "
+                f"`{self.type}`"
             )
         return self
 
@@ -1120,7 +1159,7 @@ class ValueSelectSection(PlaceheldSection):
         description="Draws one value picked on a select of the declared options.",
         json_schema_extra={"role": "identity"},
     )
-    options: tuple[Option, ...] = Field(
+    options: tuple[CardOption, ...] = Field(
         description="The values to pick among.",
         json_schema_extra={"role": "structure"},
     )

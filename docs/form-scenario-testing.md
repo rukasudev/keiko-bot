@@ -94,7 +94,7 @@ User actions (each mints a fresh interaction, like Discord):
 | `click_custom_id(custom_id, on=None)` | a click Discord delivers by its custom id alone to a bot that holds no view for it (a control drawn before a restart, or before a release removed its feature), routed through the dynamic items; `on=None` when there is no message to edit; returns the interaction |
 | `react(message, emoji, member=None)` / `unreact(...)` | `member` (the scenario's user by default) adds or takes back a reaction on a message, delivered as Discord tells Keiko: a raw event through the shared listener (`Events.on_raw_reaction_add` / `_remove`, the member on an added one only), then every reaction Keiko took from a member meanwhile, as Discord reports that removal; a message keeps its `reactions` (each `emoji`, `count`, `me` for Keiko's own and the members' `user_ids`), Keiko adds its own with `add_reaction` and takes one with `remove_reaction`, refused with 403 when the channel denies `add_reactions` or, for a member's, `manage_messages` |
 | `expiry_loop_pass()` | one pass of the bot's expiry loop (`Events.sweep_forms`) a session's lifetime from now: what nobody touched since expires, what ended is forgotten, a failing pass is logged and never raised; like `sweep()`, the latest click's token is taken as alive |
-| `with later(seconds):` | the clock reads `seconds` later for what runs inside: a session's deadline, the fifteen minutes Discord honours an interaction token, a cooldown, the expiry loop's pass |
+| `with later(seconds):` | the clock reads `seconds` later for what runs inside: a session's deadline, a member's cooldown between two messages that earn XP (`app/core/cooldowns.py`), the fifteen minutes Discord honours an interaction token, a cooldown, the expiry loop's pass |
 | `discord_refuses(api, error=None, times=None)` | Discord answers the next `times` calls of `api` (every one when None) with `error` (a 500 by default) instead of doing them: `response.send_message`, `response.defer`, `response.edit_message`, `response.send_modal`, `followup.send`, `followup.edit_message`, `followup.delete_message`, `edit_original_response`, `delete_original_response`; each refusal is a `refused` event |
 | `interaction().token` | every interaction carries its own Discord token (`token`, `application_id`), and its followups post with it: a followup webhook given an earlier interaction's token edits only what that interaction sent, any other message answering Discord's 10008, as a member's reply kept and edited in place by a later click needs (`app/core/replies.py`); a message keeps its `content`, which a `followup_edit` event records |
 | `scenario.latency = seconds` | every first answer minted afterwards takes that long to reach Discord, and `is_done()` turns true only when it arrives; a second first answer sent meanwhile gets 40060 (`discord.HTTPException`), as on Discord; pair it with a short `ViewConstants.DEFER_AFTER_SECONDS` to race the late-answer clock |
@@ -110,13 +110,15 @@ given), `expect_status(status, session=None)` (the session whose id
 was read from `scenario.session.id`, or the one on screen, stands as `status`:
 `"cancelled"`, `"awaiting"`...), `expect_message(kind=, title_contains=,
 description_contains=, content_contains=, ephemeral=, components_v2=,
-has_component=)` (the title is the embed's, or a Components V2 card's first `## `
+has_component=, files=)` (`files`: the names of the files the message of that event carries now, `[]` for none; the title is the embed's, or a Components V2 card's first `## `
 heading: on a setup screen, the frame's "Configurando ..."), `expect_component(label_or_action=, disabled=)`,
 `expect_error(text)`, `expect_warning(text)` (the last warning embed sent, in the
 warning colour, holds `text`), `expect_modal(title_contains=, field_labels=)`,
 `expect_configuration_values(*values)` (manager summary),
 `expect_persisted(db, collection, filter, subset)` /
-`expect_not_persisted(...)` / `get_persisted(...)`.
+`expect_not_persisted(...)` / `get_persisted(...)`; `scenario.attachment(name, on=None)`
+reads back the bytes of the file `name` the current message (or `on`) carries, the
+picture a member opens on it.
 
 Introspection: `scenario.outputs` (normalized events), `scenario.transcript`,
 `scenario.current_message` (the newest live message showing a component the bot
