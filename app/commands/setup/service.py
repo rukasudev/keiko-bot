@@ -708,6 +708,8 @@ def _category_lines(locale: str) -> str:
             for feature in setup_features()
             if feature.category == category
         ]
+        if not names:
+            continue
         name = ml(f"setup.ui.texts.categories.{category}", locale)
         lines.append(
             fill(line, emoji=emoji, name=name, features=join_names(names, locale))

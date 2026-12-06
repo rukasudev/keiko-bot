@@ -10,6 +10,8 @@ limits here.
 import discord
 import pytest
 
+from app.core.utils import ml
+
 from tests.behavioral.flows import birthdays, block_links
 from tests.behavioral.golden.paths import all_paths
 from tests.behavioral.harness.locators import walk_items
@@ -82,6 +84,149 @@ async def test_birthday_member_card_is_within_discord_limits(scenario_factory):
     await scenario.finish()
 
 
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_profile_card_at_its_largest_is_within_discord_limits(
+    scenario_factory, deps, locale
+):
+    """The card a member's profile answers with, for the longest name Discord allows
+    and counts in the millions, with its picture attached."""
+    from app.constants import Commands
+    from tests.behavioral.flows.common import GUILD_ID
+    from tests.behavioral.flows.levels import asks_profile, seed
+    from tests.generators.levels import seed_member_xp
+    from tests.mocks.discord import create_guild, create_member
+
+    guild = create_guild()
+    member = create_member(guild, id=555, name="W" * 32)
+    seed(deps)
+    seed_member_xp(
+        deps.mongo_client,
+        GUILD_ID,
+        "555",
+        xp=987_654_321,
+        messages=12_345_678,
+        voice_seconds=9_876_543_210,
+        chat={"days": 9_999, "streak": 0, "best": 9_999, "last_day": "2026-01-01"},
+        voice={"days": 9_999, "streak": 0, "best": 9_999, "last_day": "2026-01-01"},
+    )
+    scenario = scenario_factory(locale=locale, guild=guild, user=member)
+
+    await asks_profile(scenario, deps.bot)
+
+    scenario.expect_message(files=[Commands.LEVELS_PROFILE_FILENAME])
+    assert_within_limits(scenario.current_message.view, "profile card")
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_level_up_card_at_its_largest_is_within_discord_limits(deps, locale):
+    """The card of a level up in a server with the longest name Discord allows, its
+    message the longest the admin can write and full of variables, with the line of
+    a role by level."""
+    from app.commands.levels import service
+    from tests.behavioral.flows.common import GUILD_ID
+    from tests.behavioral.flows.levels import (
+        announcing,
+        chatty_server,
+        keiko_writes,
+        says,
+        seed_rungs,
+    )
+    from tests.generators.levels import seed_member_xp
+    from tests.generators.moderations import recorded_server
+    from tests.mocks.discord import create_member
+
+    guild = chatty_server(deps)
+    guild.name = "W" * 100
+    recorded_server(deps.mongo_client, guild.id, language=locale)
+    message = ("{server} {user} {level} " * 5)[:100]
+    seed_rungs(
+        deps,
+        (1, "201"),
+        levelup_message=message,
+        **announcing("at_once"),
+    )
+    member = create_member(guild, id=10**18, name="W" * 32)
+    seed_member_xp(
+        deps.mongo_client, GUILD_ID, str(member.id), xp=service.xp_for_level(1) - 1
+    )
+
+    await says(member, guild.get_channel(100))
+    await keiko_writes()
+
+    (sent,) = guild.get_channel(100).get_all_messages()
+    assert_within_limits(sent.view, "level up card")
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_digest_card_at_its_largest_is_within_discord_limits(deps, locale):
+    """The digest of a day more members leveled up on than it mentions, each with
+    the longest id Discord gives, and its buttons under it."""
+    from app.commands.levels import service
+    from app.constants import Commands
+    from tests.behavioral.flows.common import GUILD_ID
+    from tests.behavioral.flows.levels import (
+        announcing,
+        chatty_server,
+        seed,
+        the_day_ends,
+        today,
+    )
+    from tests.generators.levels import seed_member_xp
+    from tests.generators.moderations import recorded_server
+    from tests.mocks.discord import create_member
+
+    guild = chatty_server(deps)
+    recorded_server(deps.mongo_client, guild.id, language=locale)
+    seed(deps, **announcing("daily", channel="102"))
+    for index in range(Commands.LEVELS_DIGEST_MENTIONS + 10):
+        user = 9 * 10**18 + index
+        create_member(guild, id=user, name="W" * 32)
+        seed_member_xp(
+            deps.mongo_client,
+            GUILD_ID,
+            str(user),
+            xp=service.xp_for_level(500),
+            level=500,
+            milestone=500,
+            leveled_on=today(),
+        )
+
+    await the_day_ends()
+
+    (digest,) = guild.get_channel(102).get_all_messages()
+    assert_within_limits(digest.view, "digest card")
+    assert_ids_are_unique(digest.view, "digest card")
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_the_ranking_card_at_its_largest_is_within_discord_limits(
+    scenario_factory, deps, locale
+):
+    """Every page of a full ranking, its first with the podium, of members with the
+    longest id Discord gives and XP in the hundreds of millions, with the period to
+    pick and the arrows under it."""
+    from app.constants import Commands
+    from tests.behavioral.flows.common import GUILD_ID
+    from tests.behavioral.flows.levels import asks_ranking, chatty_server, seed
+    from tests.generators.levels import seed_member_xp
+
+    guild = chatty_server(deps)
+    seed(deps)
+    for index in range(Commands.LEVELS_RANKING_MAX):
+        seed_member_xp(
+            deps.mongo_client, GUILD_ID, str(9 * 10**18 + index), xp=987_654_321 - index
+        )
+    scenario = scenario_factory(locale=locale, guild=guild)
+
+    await asks_ranking(scenario, deps.bot)
+    for page in range(Commands.LEVELS_RANKING_MAX // 10):
+        view = scenario.current_message.view
+        assert_within_limits(view, f"ranking page {page + 1}")
+        assert_ids_are_unique(view, f"ranking page {page + 1}")
+        if page < Commands.LEVELS_RANKING_MAX // 10 - 1:
+            await scenario.click(ml("buttons.next_page.label", locale))
+
+
 MANAGER_SEEDS = (
     "block_links",
     "default_roles",
@@ -92,6 +237,7 @@ MANAGER_SEEDS = (
     "notifications_youtube_video",
     "notifications_youtube_live",
     "stream_elements_commands",
+    "levels",
 )
 
 
@@ -575,6 +721,17 @@ LARGEST_CARDS = {
         "mention": "roles",
         "mention_roles": ["1", "2"],
     },
+    ("levels", "levels_config"): {
+        "weight": "voice",
+        "voice_mode": "daily",
+        "announce_every": "at_once",
+        "announce_where": "channel",
+        "levelup_channel": "1",
+        "levelup_message": "x" * 200,
+        "no_xp_channels": [str(channel) for channel in range(1, 11)],
+        "no_xp_roles": [str(role) for role in range(11, 21)],
+    },
+    ("levels", "level_rung"): {"level": "100", "role": "1"},
 }
 
 
@@ -632,6 +789,10 @@ def test_every_card_with_its_controls_at_its_largest_fits_discord(
         {"time": Answer(f"P{days}D"), "role": Answer(str(index))}
         for index, days in enumerate((1, 3, 7, 14, 30))
     )
+    level_rungs = tuple(
+        {"level": Answer(str(level)), "role": Answer(str(index))}
+        for index, level in enumerate((1, 5, 20, 50, 75, 100))
+    )
     session = new_session(
         (definition.key, definition.version),
         Setup(),
@@ -641,6 +802,7 @@ def test_every_card_with_its_controls_at_its_largest_fits_discord(
             card_key: Answer(None, LARGEST_CARDS[(form, card_key)]),
             "custom_links": Answer(links),
             "role_ladder": Answer(rungs),
+            "level_roles": Answer(level_rungs),
         },
     ).at(card_key)
     designs = {design.value: f"https://cdn.example/{design.value}.png"

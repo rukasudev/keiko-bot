@@ -1,0 +1,655 @@
+# open: fact names -> a fact the code passes
+facts:
+  about_max:
+    type: number
+    description: How many characters a member's about me holds at most, as the modal tells it.
+  announcement:
+    type: text
+    description: The text of a level up announcement as the members read it, the server's message and the line of the role by level it gave.
+  climbed:
+    type: number
+    description: How many members got the role of the level range they reached.
+  counting_since:
+    type: text
+    description: The closing line that says since when I count the server's XP, the day of its setup or of its last reset ("Contando desde 24/11/2026"), empty when the settings keep no such day.
+  given_role:
+    type: text
+    description: The mention of the role by level a level up gave the member, empty when it gave none.
+  groups:
+    type: text
+    description: The members a yes gives a role by level, one block per role, its mention and count over the first members' lines.
+  level:
+    type: number
+    description: The level a member reached.
+  last_day:
+    type: number
+    description: The day of the month the week a ranking counts ends on.
+  last_month_lower:
+    type: text
+    description: The name of the month the week a ranking counts ends in, in lower case, for a Portuguese label.
+  last_month_name:
+    type: text
+    description: The name of the month the week a ranking counts ends in, for an English label.
+  last_month_short:
+    type: text
+    description: The first three letters of the name of the month the week a ranking counts ends in, for the podium's short label.
+  member_name:
+    type: text
+    description: The name a member goes by in the server, the one their profile shows.
+  members_count:
+    type: text
+    description: How many members a question counts, as its label.
+  members_left_out:
+    type: boolean
+    description: Whether a role by level the question shows leaves out some of its members.
+  members_with_xp:
+    type: text
+    description: How many members of the server have XP, written with its thousands mark.
+  month_short:
+    type: text
+    description: The first three letters of the name of the month the week a ranking counts starts in, for the podium's short label.
+  mentions:
+    type: text
+    description: The mentions of who leveled up on the day, the highest level first, and how many more when they don't all fit.
+  own_profile:
+    type: boolean
+    description: Whether the profile shown is the reader's own, answered only to them with the button that edits it.
+  page_footer:
+    type: text
+    description: The closing line of a ranking page, since when I count the server's XP and which page of how many it is.
+  period:
+    type: enum
+    values: [week, month, all]
+    description: The stretch of time a ranking counts the XP of, the week or the month under way or all time.
+  period_label:
+    type: text
+    description: The stretch of time a ranking counts, in words ("Semana de 18 a 24 de novembro", "Novembro de 2026", "Desde sempre").
+  profile_command:
+    type: text
+    description: The slash command of the profile in the reader's language, with its `/`, read from this command's `slash` copy.
+  position:
+    type: text
+    description: A member's place in the server's ranking, written with its thousands mark.
+  ranked:
+    type: boolean
+    description: Whether the member who opened the ranking has a place in it.
+  ranking_empty:
+    type: boolean
+    description: Whether nobody earned XP in the stretch of time a ranking counts.
+  ranking_lines:
+    type: text
+    description: The lines of a ranking page, the first three by their medals and the members from the fourth place on the first page, ten members a page after it.
+  roles_left_out:
+    type: text
+    description: The roles by level the question leaves out, as mentions joined into one phrase, empty when it shows every one.
+  xp:
+    type: text
+    description: How much XP a member has, written with its thousands mark.
+  xp_for_next:
+    type: text
+    description: The XP the level a member is at takes to the next one, written with its thousands mark.
+  xp_in_level:
+    type: text
+    description: The XP a member gathered since reaching their level, written with its thousands mark.
+
+command:
+  slash:
+    subgroup:
+      en-us: xp
+      pt-br: xp
+    name:
+      en-us: levels
+      pt-br: níveis
+    description:
+      en-us: Keiko gives XP to members who chat or join calls and lovingly announces who levels up
+      pt-br: Keiko dá XP para quem conversa ou entra em call e anuncia com carinho quem sobe de nível
+    # open: parameter names in Python -> the parameter Discord shows
+    params:
+      member:
+        name:
+          en-us: member
+          pt-br: membro
+        description:
+          en-us: Whose profile to show everyone (yours, only to you, when left empty)
+          pt-br: De quem é o perfil para todos verem (o seu, só para você, se ficar vazio)
+      period:
+        name:
+          en-us: period
+          pt-br: período
+        description:
+          en-us: Which leaderboard to show (all time when left empty)
+          pt-br: Qual ranking mostrar (desde sempre, se ficar vazio)
+        # open: the value the code receives -> the choice Discord lists
+        choices:
+          week:
+            en-us: Week
+            pt-br: Semana
+          month:
+            en-us: Month
+            pt-br: Mês
+          all:
+            en-us: All time
+            pt-br: Desde sempre
+    # open: the folder's other app commands -> the command Discord shows
+    commands:
+      profile:
+        name:
+          en-us: profile
+          pt-br: perfil
+        description:
+          en-us: Keiko shows the level, the XP and the activity of a member in the server
+          pt-br: Keiko mostra o nível, o XP e a atividade de um membro no servidor
+      ranking:
+        name:
+          en-us: leaderboard
+          pt-br: ranking
+        description:
+          en-us: Keiko shows who's at the top of the server this week, this month or of all time
+          pt-br: Keiko mostra quem está no topo do servidor na semana, no mês ou desde sempre
+
+  setup:
+    label:
+      en-us: XP and Levels
+      pt-br: XP e Níveis
+    description:
+      en-us: XP for chatting and calls, levels and roles by level
+      pt-br: XP por conversar e por call, níveis e cargos por nível
+
+  stats:
+    title:
+      en-us: 📊 XP and Levels Statistics
+      pt-br: 📊 Estatísticas de XP e Níveis
+    delivered:
+      one:
+        en-us: ✅ I celebrated 1 achievement in the last $days days!
+        pt-br: ✅ Comemorei 1 conquista nos últimos $days dias!
+      other:
+        en-us: ✅ I celebrated $count achievements in the last $days days!
+        pt-br: ✅ Comemorei $count conquistas nos últimos $days dias!
+
+  panel:
+    # open: the feature's operations -> its name and what it does
+    actions:
+      reset:
+        title:
+          en-us: Reset XP
+          pt-br: Zerar XP
+        description:
+          en-us: I delete the XP, the levels and the streaks of every member and take the roles by level.
+          pt-br: Apago o XP, os níveis e as sequências de todos os membros e tiro os cargos por nível.
+
+ui:
+  # open: text names -> a text, or a table of texts
+  texts:
+    ladder_group:
+      en-us: "<@&$role> ($count)\n$climbers"
+      pt-br: "<@&$role> ($count)\n$climbers"
+    ladder_member:
+      en-us: "- $user: level $level"
+      pt-br: "- $user: nível $level"
+    ladder_uncounted:
+      en-us: "🏅 How many: **$members_count**"
+      pt-br: "🏅 Quantidade: **$members_count**"
+    # open: what a yes after the setup did -> what the activation tells
+    done:
+      climbed:
+        en-us: The roles by level were given too!
+        pt-br: Os cargos por nível foram dados também!
+      ladder_failed:
+        text:
+          en-us: I'm sorry, but I couldn't give the roles by level. Try again later, or tell me with the button below!
+          pt-br: Sinto muito, mas não consegui dar os cargos por nível. Tente de novo mais tarde, ou me conte no botão abaixo!
+        actions: [report_problem]
+    # open: the texts of the profile picture -> a text
+    profile:
+      level:
+        en-us: Level $level
+        pt-br: Nível $level
+      progress:
+        en-us: $xp_in_level
+        pt-br: $xp_in_level
+      goal:
+        en-us: / $xp_for_next XP
+        pt-br: / $xp_for_next XP
+      rank:
+        en-us: "#$position"
+        pt-br: "#$position"
+      rank_words:
+        en-us: on the leaderboard
+        pt-br: no ranking
+      voice:
+        en-us: in calls
+        pt-br: em call
+      in_server:
+        en-us: in the server
+        pt-br: no servidor
+      on_discord:
+        en-us: on Discord
+        pt-br: no Discord
+      today:
+        en-us: today
+        pt-br: hoje
+      new_member:
+        en-us: New member
+        pt-br: Membro novo
+    counting_since:
+      en-us: Counting since $date
+      pt-br: Contando desde $date
+    # open: the stretch of time a ranking counts -> its words, the week also when it ends in another month
+    periods:
+      week:
+        en-us: Week of $month_name $day to $last_day
+        pt-br: Semana de $day a $last_day de $month_lower
+      week_across:
+        en-us: Week of $month_name $day to $last_month_name $last_day
+        pt-br: Semana de $day de $month_lower a $last_day de $last_month_lower
+      month:
+        en-us: $month_name $year
+        pt-br: $month_name de $year
+      all:
+        en-us: All time
+        pt-br: Desde sempre
+    # open: the stretch of time a ranking counts -> its words over the podium picture with the year, the week also when it ends in another month and shorter for when those don't fit
+    podium_periods:
+      week:
+        en-us: Week of $month_name $day to $last_day, $year
+        pt-br: Semana de $day a $last_day de $month_lower de $year
+      week_across:
+        en-us: Week of $month_name $day to $last_month_name $last_day, $year
+        pt-br: Semana de $day de $month_lower a $last_day de $last_month_lower de $year
+      week_short:
+        en-us: $month_short $day to $last_day, $year
+        pt-br: $day a $last_day $month_short $year
+      week_across_short:
+        en-us: $month_short $day to $last_month_short $last_day, $year
+        pt-br: $day $month_short a $last_day $last_month_short $year
+      month:
+        en-us: $month_name $year
+        pt-br: $month_name de $year
+      all:
+        en-us: All time
+        pt-br: Desde sempre
+    podium_open:
+      en-us: open
+      pt-br: vago
+    podium_xp:
+      en-us: +$xp XP
+      pt-br: +$xp XP
+    podium_level:
+      en-us: lv $level
+      pt-br: nv $level
+    digest_more_short:
+      en-us: +$count
+      pt-br: +$count
+    digest_joiner:
+      en-us: " · "
+      pt-br: " · "
+    # open: one member or many -> how many the digest's mentions leave out
+    digest_more_people:
+      one:
+        en-us: and 1 more person
+        pt-br: e mais 1 pessoa
+      other:
+        en-us: and $count more people
+        pt-br: e mais $count pessoas
+    # open: the parts of the modal a member edits their profile in -> a text
+    profile_modal:
+      title:
+        en-us: ✏️ Edit profile
+        pt-br: ✏️ Editar perfil
+      about_label:
+        en-us: About me
+        pt-br: Sobre mim
+      about_description:
+        en-us: Tell everyone a bit about you, up to $about_max characters! Leave it empty to clear it.
+        pt-br: Conte um pouco sobre você, em até $about_max caracteres! Deixe vazio para apagar.
+      about_placeholder:
+        en-us: I love drawing and playing Valorant with my friends!
+        pt-br: Adoro desenhar e jogar Valorant com meus amigos!
+      info_label:
+        en-us: Show my information
+        pt-br: Mostrar minhas informações
+      info_description:
+        en-us: Your messages, time in calls, streaks and how long you've been here and on Discord
+        pt-br: Suas mensagens, o tempo em call, as sequências e há quanto tempo está aqui e no Discord
+      rank_label:
+        en-us: Show my place on the leaderboard
+        pt-br: Mostrar minha posição no ranking
+      rank_description:
+        en-us: Your place on the server's leaderboard, at the top of your profile
+        pt-br: Sua posição no ranking do servidor, no alto do seu perfil
+    # open: one message or many -> the words under the messages of the profile picture
+    profile_messages:
+      one:
+        en-us: message
+        pt-br: mensagem
+      other:
+        en-us: messages
+        pt-br: mensagens
+    # open: one day or many -> the words under the chat streak of the profile picture
+    profile_chat_streak:
+      one:
+        en-us: in a row in chat
+        pt-br: seguido no chat
+      other:
+        en-us: in a row in chat
+        pt-br: seguidos no chat
+    # open: one day or many -> the words under the call streak of the profile picture
+    profile_voice_streak:
+      one:
+        en-us: in a row in calls
+        pt-br: seguido em call
+      other:
+        en-us: in a row in calls
+        pt-br: seguidos em call
+
+  # open: list names -> a records list
+  records:
+    climbers:
+      title:
+        en-us: 🏅 Who gets the roles by level
+        pt-br: 🏅 Quem recebe os cargos por nível
+      description:
+        en-us: Every member who already reached the level range of a role, grouped by the role I give each one!
+        pt-br: Todos os membros que já chegaram à faixa de nível de um cargo, separados pelo cargo que eu dou para cada um!
+      empty:
+        en-us: Nobody reached the level range of a role yet! 🐶
+        pt-br: Ninguém chegou à faixa de nível de um cargo ainda! 🐶
+      filter:
+        label:
+          en-us: Filter by role
+          pt-br: Filtrar por cargo
+        clear_label:
+          en-us: See every role
+          pt-br: Ver todos os cargos
+        title:
+          en-us: 🔎 Filter by role
+          pt-br: 🔎 Filtrar por cargo
+        description:
+          en-us: Pick the role and I'll show you only who gets it!
+          pt-br: Escolha o cargo e eu te mostro só quem vai ganhar ele!
+        empty:
+          en-us: Nobody gets this role right now! 🐶
+          pt-br: Ninguém recebe esse cargo agora! 🐶
+        every:
+          en-us: All roles
+          pt-br: Todos os cargos
+    leveled:
+      title:
+        en-us: 🔎 Everyone who leveled up
+        pt-br: 🔎 Todo mundo que subiu de nível
+      description:
+        en-us: $count people leveled up on $date, from the highest level to the lowest.
+        pt-br: $count pessoas subiram de nível em $date, do nível maior para o menor.
+      empty:
+        en-us: Nobody from that day is still on this list! 🐶
+        pt-br: Ninguém desse dia está mais nesta lista! 🐶
+      # open: the parts of a line -> a line template
+      lines:
+        member:
+          en-us: $user · Level $level
+          pt-br: $user · Nível $level
+
+  # open: response names -> a response embed
+  responses:
+    ladder_confirm:
+      title:
+        en-us: 🏅 Give the roles by level now?
+        pt-br: 🏅 Dar os cargos por nível agora?
+      description:
+        en-us: "Some members already reached the level range of a role! Here's who gets each role:\n\n$groups\n\nDo you want me to give these roles now? If not, I leave them as they are and only give the roles to whoever reaches that range from now on."
+        pt-br: "Tem membros que já chegaram à faixa de nível de um cargo! Veja quem recebe cada cargo:\n\n$groups\n\nQuer que eu dê esses cargos agora? Se não, eu deixo esses membros como estão e só dou os cargos para quem chegar nessa faixa daqui pra frente."
+      card: true
+      answers:
+        now: ${ref.yes}
+        later: ${ref.later}
+      overrides:
+        - when:
+            key: levels.facts.roles_left_out
+            present: true
+          info:
+            en-us: 🔎 For the other roles (like $roles_left_out), click **See all** below and filter!
+            pt-br: 🔎 Para os cargos restantes (como $roles_left_out), clique em **Ver todos** abaixo e filtre!
+        - when:
+            key: levels.facts.members_left_out
+            is: true
+          info:
+            en-us: 🔎 To see every member, click **See all** below!
+            pt-br: 🔎 Para ver todos os membros, clique em **Ver todos** abaixo!
+    ladder_giving:
+      title:
+        en-us: 🏅 Giving the roles by level...
+        pt-br: 🏅 Dando os cargos por nível...
+      description:
+        en-us: I'm giving each member the role of their level range! This may take a few minutes...
+        pt-br: Estou dando para cada membro o cargo da faixa de nível dele! Isso pode levar alguns minutos...
+    ladder_given:
+      title:
+        en-us: ✨ Roles by level given successfully!
+        pt-br: ✨ Cargos por nível entregues com sucesso!
+      description:
+        en-us: "Done! Everyone who already reached a level range has its role now. 🐶\n\n🏅 Members: **$climbed**"
+        pt-br: "Pronto! Quem já tinha chegado a uma faixa de nível está com o cargo dela agora. 🐶\n\n🏅 Membros: **$climbed**"
+    reset_confirm:
+      title:
+        en-us: 🗑️ Reset the server's XP?
+        pt-br: 🗑️ Zerar o XP do servidor?
+      description:
+        en-us: "I'll delete the XP, the level and the streaks of **every member** of this server (with XP today: $members_with_xp) and take the roles by level from whoever has one.\n\n🚨 **This can't be undone!**"
+        pt-br: "Vou apagar o XP, o nível e as sequências de **todos os membros** deste servidor (com XP hoje: $members_with_xp) e tirar os cargos por nível de quem tiver um.\n\n🚨 **Isso não pode ser desfeito!**"
+      tone: danger
+      card: true
+      answers:
+        now:
+          en-us: Reset server
+          pt-br: Zerar servidor
+        later:
+          en-us: Cancel
+          pt-br: Cancelar
+      typed:
+        title:
+          en-us: Reset the server's XP
+          pt-br: Zerar o XP do servidor
+        label:
+          en-us: Type reset xp to confirm
+          pt-br: Digite zerar xp para confirmar
+        phrase:
+          en-us: reset xp
+          pt-br: zerar xp
+    reset_done:
+      title:
+        en-us: ✨ The server's XP was reset!
+        pt-br: ✨ XP do servidor foi zerado!
+      description:
+        en-us: "Done! Everyone starts again from level 0, and I'm taking the roles by level from whoever has one. 🐶\n\n🗑️ Members: **$count**"
+        pt-br: "Pronto! Todo mundo começa de novo do nível 0, e estou tirando os cargos por nível de quem tiver um. 🐶\n\n🗑️ Membros: **$count**"
+    level_up:
+      title:
+        en-us: 🔥 Leveled Up!
+        pt-br: 🔥 Subiu de nível!
+      description:
+        en-us: $announcement
+        pt-br: $announcement
+      card: true
+      footer:
+        en-us: Congratulate them by reacting below!
+        pt-br: Dê os parabéns reagindo abaixo!
+      overrides:
+        - when:
+            key: levels.facts.given_role
+            present: true
+          caption:
+            en-us: Now you've got the $given_role role!
+            pt-br: Agora você recebeu o cargo $given_role!
+    digest:
+      title:
+        en-us: 🔥 Who leveled up yesterday!
+        pt-br: 🔥 Quem subiu de nível ontem!
+      card: true
+      caption:
+        en-us: "Congratulations to everyone who leveled up! 🐶\n$mentions"
+        pt-br: "Parabéns para todo mundo que subiu de nível! 🐶\n$mentions"
+      footer:
+        en-us: Earn XP by chatting and hanging out in calls
+        pt-br: Ganhe XP conversando no chat e ficando nas calls
+    ranking:
+      title:
+        en-us: 🏆 XP Leaderboard
+        pt-br: 🏆 Ranking de XP
+      description:
+        en-us: "📅 **$period_label** · 📍 You're at **#$position**!"
+        pt-br: "📅 **$period_label** · 📍 Você está em **#$position**!"
+      card: true
+      caption:
+        en-us: $ranking_lines
+        pt-br: $ranking_lines
+      footer:
+        en-us: $page_footer
+        pt-br: $page_footer
+      overrides:
+        - when:
+            all:
+              - key: levels.facts.ranking_empty
+                is: true
+              - key: levels.facts.period
+                is: week
+          description:
+            en-us: 📅 **$period_label**
+            pt-br: 📅 **$period_label**
+          caption:
+            en-us: Nobody is on this leaderboard yet! Chat here and show up at the top. 🐶
+            pt-br: Ninguém entrou neste ranking ainda! Converse por aqui e apareça no topo. 🐶
+        - when:
+            all:
+              - key: levels.facts.ranking_empty
+                is: true
+              - key: levels.facts.period
+                is: month
+          description:
+            en-us: 📅 **$period_label**
+            pt-br: 📅 **$period_label**
+          caption:
+            en-us: Nobody is on this leaderboard yet! Chat here and show up at the top. 🐶
+            pt-br: Ninguém entrou neste ranking ainda! Converse por aqui e apareça no topo. 🐶
+        - when:
+            key: levels.facts.ranking_empty
+            is: true
+          description:
+            en-us: 📅 **$period_label**
+            pt-br: 📅 **$period_label**
+          caption:
+            en-us: Nobody is on this leaderboard yet! Chat here and show up at the top. 🐶
+            pt-br: Ninguém entrou neste ranking ainda! Converse por aqui e apareça no topo. 🐶
+        - when:
+            all:
+              - key: levels.facts.period
+                is: week
+              - key: levels.facts.ranked
+                is: false
+          description:
+            en-us: 📅 **$period_label** · 📍 You haven't earned XP this week yet. Chat here to join the leaderboard! 🐶
+            pt-br: 📅 **$period_label** · 📍 Você ainda não ganhou XP nesta semana. Converse por aqui para entrar no ranking! 🐶
+        - when:
+            all:
+              - key: levels.facts.period
+                is: month
+              - key: levels.facts.ranked
+                is: false
+          description:
+            en-us: 📅 **$period_label** · 📍 You haven't earned XP this month yet. Chat here to join the leaderboard! 🐶
+            pt-br: 📅 **$period_label** · 📍 Você ainda não ganhou XP neste mês. Converse por aqui para entrar no ranking! 🐶
+        - when:
+            key: levels.facts.ranked
+            is: false
+          description:
+            en-us: 📅 **$period_label** · 📍 You're not on the leaderboard yet. Chat here to join it! 🐶
+            pt-br: 📅 **$period_label** · 📍 Você ainda não está no ranking. Converse por aqui para entrar nele! 🐶
+      # open: the parts of a ranking page -> a line template
+      lines:
+        member:
+          en-us: "**#$position** $user · **Level $level**"
+          pt-br: "**#$position** $user · **Nível $level**"
+        member_in_period:
+          en-us: "**#$position** $user · **+$xp XP** · lv $level"
+          pt-br: "**#$position** $user · **+$xp XP** · nv $level"
+        gold:
+          en-us: 🥇 $user
+          pt-br: 🥇 $user
+        silver:
+          en-us: 🥈 $user
+          pt-br: 🥈 $user
+        bronze:
+          en-us: 🥉 $user
+          pt-br: 🥉 $user
+        podium_separator:
+          en-us: " · "
+          pt-br: " · "
+    profile:
+      title:
+        en-us: 🪪 $member_name's Profile
+        pt-br: 🪪 Perfil de $member_name
+      card: true
+      footer:
+        en-us: $counting_since
+        pt-br: $counting_since
+      overrides:
+        - when:
+            key: levels.facts.own_profile
+            is: true
+          info:
+            en-us: 💡 If you want to show your profile to your friends, use `$profile_command` $user!
+            pt-br: 💡 Se quiser mostrar seu perfil para os seus amigos, use `$profile_command` $user!
+
+  # open: error names -> an error block
+  errors:
+    ladder_deactivated:
+      title:
+        en-us: XP and Levels disabled
+        pt-br: XP e Níveis desativado
+      message:
+        en-us: I'm sorry, but I can't give the roles by level while XP and Levels is turned off in this server. Turn it on with `${context.commands.levels}` and try again 🐶
+        pt-br: Desculpe, mas não consigo dar os cargos por nível enquanto o XP e Níveis está desativado neste servidor. Ative pelo `${context.commands.levels}` e tente de novo 🐶
+    disabled:
+      title:
+        en-us: XP and Levels disabled
+        pt-br: XP e Níveis desativado
+      message:
+        en-us: I'm sorry, but XP and Levels is turned off in this server, so I'm not counting XP here. Ask someone on the server's team to turn it on with `${context.commands.levels}` and try again! 🐶
+        pt-br: Sinto muito, mas o XP e Níveis está desativado neste servidor, então não estou contando XP por aqui. Peça para alguém da equipe do servidor ativar pelo `${context.commands.levels}` e tente de novo! 🐶
+    bot_profile:
+      title:
+        en-us: Bots have no profile
+        pt-br: Bots não têm perfil
+      message:
+        en-us: I'm sorry, but bots don't earn XP, so I have no profile to show. Pick a member and try again! 🐶
+        pt-br: Sinto muito, mas bots não ganham XP, então não tenho perfil para mostrar. Escolha um membro e tente de novo! 🐶
+    about_too_long:
+      title:
+        en-us: About me too long
+        pt-br: Sobre mim muito longo
+      message:
+        en-us: I'm sorry, but that text is longer than **About me** takes. Make it a little shorter and try again! 🐶
+        pt-br: Sinto muito, mas esse texto passou do tamanho que o **Sobre mim** aceita. Encurte um pouco e tente de novo! 🐶
+
+  # open: the panel asides -> the button that runs each
+  buttons:
+    reset:
+      label:
+        en-us: Reset XP
+        pt-br: Zerar XP
+      description:
+        en-us: Delete the XP of every member of the server
+        pt-br: Apaga o XP de todos os membros do servidor
+      emoji: 🗑️
+    edit_profile:
+      label:
+        en-us: Edit profile
+        pt-br: Editar perfil
+      style: secondary
+      emoji: ✏️
+    see_ranking:
+      label:
+        en-us: See leaderboard
+        pt-br: Ver ranking
+      style: secondary
+      emoji: 🏆

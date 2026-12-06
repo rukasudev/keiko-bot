@@ -361,6 +361,7 @@ def test_the_operator_lists_are_every_declared_feature():
         "notifications_youtube_video",
         "notifications_youtube_live",
         "stream_elements_commands",
+        "levels",
     ]
     assert "stream_elements_commands" in list(feature_keys())
 

@@ -39,6 +39,7 @@ from app.commands.setup.service import (
     GreetingsView,
     LegacyGreetingButtons,
     category_page,
+    category_view,
     command_facts,
     greeting_views,
     open_setup_dashboard,
@@ -494,6 +495,19 @@ async def test_the_settings_screen_fits_discord(deps, locale):
 
     speaks(locale)
     assert_within_limits(await settings_screen(GUILD_ID), f"settings {locale}")
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+def test_every_category_has_its_page_and_brief_before_a_feature_lands_there(locale):
+    """A category no feature uses yet (Comunidade, before its first command) is left
+    off the first page and the greeting; its page and its brief are ready for the
+    first feature /setup places there, titled by its emoji and its name."""
+    for category, emoji in PARENT_GROUPS.items():
+        shown = card_texts(category_view(category, [], 0, 1, locale))
+        name = ml(f"{TEXTS}.categories.{category}", locale)
+
+        assert shown[0] == f"## {emoji} {name}", category
+        assert ml(f"{TEXTS}.briefs.{category}", locale) != f"{TEXTS}.briefs.{category}"
 
 
 def test_every_category_a_feature_declares_is_listed_with_its_emoji():
@@ -1056,7 +1070,11 @@ def test_the_greeting_lists_each_category_with_its_configurar_features(locale):
     for category, emoji in PARENT_GROUPS.items():
         name = ml(f"{TEXTS}.categories.{category}", locale)
         start = f"{emoji} **{name}:** "
-        [line] = [line for line in lines if line.startswith(start)]
+        found = [line for line in lines if line.startswith(start)]
+        if not in_category(category):
+            assert found == [], f"{category} has no feature, so the greeting leaves it out"
+            continue
+        [line] = found
         features = join_names([label(spec, locale) for spec in in_category(category)], locale)
         assert line == f"{start}{features}."
     assert not any(

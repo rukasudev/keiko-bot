@@ -68,6 +68,9 @@ ui:
         general:
           en-us: 🧰 General commands
           pt-br: 🧰 Comandos gerais
+        about:
+          en-us: 🐶 Keiko's Tricks
+          pt-br: 🐶 Truques do Keiko
         menus:
           en-us: 🖱️ Message apps
           pt-br: 🖱️ Apps de mensagem

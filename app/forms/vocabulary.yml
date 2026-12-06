@@ -95,6 +95,9 @@ texts:
   "no":
     en-us: "No"
     pt-br: Não
+  no_xp_title:
+    en-us: Who and where XP doesn't count
+    pt-br: Quem e onde o XP não vale
   notification:
     en-us: Notification
     pt-br: Notificação
@@ -113,6 +116,9 @@ texts:
   roles:
     en-us: Roles
     pt-br: Cargos
+  roles_by_level:
+    en-us: Roles by level
+    pt-br: Cargos por nível
   roles_by_time:
     en-us: Roles by time in the server
     pt-br: Cargos por tempo no servidor

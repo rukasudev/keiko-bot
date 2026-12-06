@@ -9,4 +9,5 @@ COMMAND = Command(
     cogs=(Report,),
     hooks=Hooks(dynamic_items=report_buttons),
     actions={"report_problem": MessageActionHandler(open_report)},
+    about_keiko=True,
 )

@@ -60,9 +60,12 @@ from app.forms.form.form_yaml import (
 from app.forms.form.responses.validations import VALIDATORS
 from tests.behavioral.flows import roles
 from tests.behavioral.flows.common import panel_after_the_setup
+from tests.behavioral.flows.levels import LEVEL_TOTALS, in_discord, keiko_writes, says
 from tests.behavioral.harness import locators
 from tests.behavioral.harness.errors import LocatorError
 from tests.generators.birthdays import saved_birthday
+from tests.generators.levels import seed_member_xp
+from tests.helpers.components import card_texts
 from tests.mocks.discord import (
     create_guild,
     create_member,
@@ -132,6 +135,7 @@ VARIABLES: Mapping[tuple[str, str], frozenset[str]] = {
     ),
     ("welcome_messages", "welcome_messages_footer"): frozenset(),
     ("welcome_messages", "welcome_messages_title"): frozenset(),
+    ("levels", "levelup_message"): frozenset({"user", "level", "server"}),
 }
 
 
@@ -331,12 +335,16 @@ def written(sent: Any) -> list[str]:
 
 
 def channel_texts(channel: Any) -> list[str]:
-    """What `channel` received, content and embeds."""
+    """What `channel` received: content, embeds and the texts of its cards."""
+    sent = channel.get_all_messages()
     return [
-        text
-        for message in channel.get_all_messages()
-        for sent in (message.content, *message.embeds)
-        for text in written(sent)
+        *(
+            text
+            for message in sent
+            for part in (message.content, *message.embeds)
+            for text in written(part)
+        ),
+        *(text for message in sent if message.view for text in card_texts(message.view)),
     ]
 
 
@@ -971,6 +979,52 @@ class AutoRoles(Journey):
         await scenario.click("add:role_ladder")
 
 
+class Levels(Journey):
+    form = "levels"
+
+    async def card(self, run: Run) -> None:
+        scenario = run.scenario
+        await scenario.confirm()
+
+    async def accepted(self, run: Run) -> None:
+        scenario = run.scenario
+        await self.typed(run)
+        await reopened(run)
+        await scenario.click("done")
+        await scenario.click("done")
+        run.check("review", shown=False)
+        await scenario.confirm()
+        await panel_after_the_setup(scenario)
+        run.check("panel", shown=False)
+        saved(run)
+        await self.sent(run)
+        await self.edit(run)
+        await lifecycle(run)
+
+    async def sent(self, run: Run) -> None:
+        member = create_member(run.guild, id=4242, name="Climber")
+        channel = run.guild.text_channels[0]
+        seed_member_xp(
+            run.deps.mongo_client,
+            str(run.guild.id),
+            "4242",
+            xp=LEVEL_TOTALS[5] - 1,
+            level=4,
+        )
+        in_discord(run.deps, run.guild)
+        await says(member, channel)
+        await keiko_writes()
+        values = {"user": "<@4242>", "level": "5", "server": run.guild.name}
+        run.check("level up announced", values, channel_texts(channel))
+
+    async def edit(self, run: Run) -> None:
+        await run.scenario.click("edit:levels_config")
+        await run.scenario.click("customize:message")
+        run.check("modal from the panel")
+        run.scenario.dismiss_modal()
+        await run.scenario.go_back()
+
+
 class StreamElements(Journey):
     form = "stream_elements_commands"
 
@@ -1001,6 +1055,7 @@ JOURNEYS: Mapping[str, Journey] = {
         ReactionRoles(),
         AutoRoles(),
         StreamElements(),
+        Levels(),
     )
 }
 TYPED = typed_fields()

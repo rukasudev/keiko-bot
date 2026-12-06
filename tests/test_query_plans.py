@@ -8,7 +8,9 @@ against the indexes production builds, or is named in NOT_A_QUERY; every find,
 aggregate, count, update, delete and findAndModify it sends is explained one statement
 at a time, and a winning plan that reads a whole collection, or a whole index, fails the
 build unless its shape is in BY_DESIGN or LEGACY; a listed shape that is no longer sent,
-or that an index now serves, fails as stale, naming the PR that was to remove it.
+or that an index now serves, fails as stale, naming the PR that was to remove it;
+the ranking of the week and of the month walks its own index in the order it shows,
+with no sort in memory.
 """
 
 import asyncio
@@ -33,6 +35,7 @@ from app.core import analytics_reports
 from app.data import Data, build, data
 from app.data.analytics.counts import count_id
 from app.data.analytics.lifetime import admin_operation, lifetime_operation
+from app.data.guild.levels import Gain, ProfileChoices, period_on
 from app.data.keiko.schedules import schedule_id
 from app.migrations import runner
 from app.commands.admin import service as admin_service
@@ -275,6 +278,7 @@ async def drive() -> None:
     await drive_events(now)
     await drive_guild_settings(now)
     await drive_members()
+    await drive_levels(now)
     await drive_schedules(now)
     await drive_subscriptions_and_messages(now)
     await drive_analytics(now)
@@ -372,6 +376,40 @@ async def drive_members() -> None:
     await members.restore_member_state(GUILD, MEMBER, cog, field, 2026, None)
     await members.unset_member_option(GUILD, MEMBER, cog)
     await members.unset_option_in_guild(GUILD, cog)
+
+
+async def drive_levels(now: datetime) -> None:
+    levels = data().guild_levels
+    day = now.date()
+    week, month = period_on("week", day), period_on("month", day)
+    gain = Gain(
+        GUILD,
+        MEMBER,
+        xp=20,
+        messages=1,
+        chat_days=(day,),
+        voice_days=(day,),
+        xp_day=day,
+    )
+    await levels.add_gains([gain], now)
+    await levels.find_levels([(GUILD, MEMBER), (OTHER_GUILD, MEMBER)])
+    await levels.find_level(GUILD, MEMBER, day)
+    await levels.find_ranking(GUILD, 10)
+    await levels.find_ranking(GUILD, 10, skip=10)
+    await levels.find_ranking(GUILD, 10, period=week)
+    await levels.find_ranking(GUILD, 10, skip=10, period=month)
+    await levels.count_ranked(GUILD)
+    await levels.rank_of(GUILD, MEMBER)
+    await levels.rank_of(GUILD, MEMBER, week)
+    await levels.rank_of(GUILD, MEMBER, month)
+    await levels.save_profile(GUILD, MEMBER, ProfileChoices("Oi!"), now)
+    await levels.find_reached(GUILD, 100, 50)
+    await levels.raise_level(GUILD, MEMBER, 1, day)
+    await levels.record_given_role(GUILD, MEMBER, "201", day)
+    await levels.find_leveled_on(GUILD, day, 100)
+    await levels.count_leveled_on(GUILD, day)
+    await levels.delete_level(GUILD, MEMBER)
+    await levels.delete_guild_levels(OTHER_GUILD)
 
 
 async def drive_schedules(now: datetime) -> None:
@@ -574,6 +612,56 @@ def test_every_listed_shape_is_still_sent_and_still_reads_everything(
     }
 
     assert stale == {}, "remove these shapes from BY_DESIGN or LEGACY"
+
+
+@pytest.mark.parametrize("field", ["week", "month"])
+def test_the_ranking_of_a_period_walks_its_index_in_order(
+    recording: Recording, migrated: MongoClient, field: str
+) -> None:
+    rankings = [
+        plan.statement
+        for plan in recording.plans
+        if "find" in plan.statement
+        and f"{field}.key" in (plan.statement.get("filter") or {})
+    ]
+    stages = [
+        (
+            set(winning_stages(answer)),
+            {stage.get("indexName") for stage in winning_nodes(answer)},
+        )
+        for answer in (
+            migrated.guild.command({"explain": statement, "verbosity": "queryPlanner"})
+            for statement in rankings
+        )
+    ]
+
+    assert rankings, f"no ranking of the {field} was sent"
+    assert all("SORT" not in sent for sent, _indexes in stages), stages
+    assert all(
+        f"guild_id_1_{field}.key_1_{field}.xp_-1_user_id_1" in indexes
+        for _sent, indexes in stages
+    ), stages
+
+
+def winning_nodes(node: Any, winning: bool = False) -> Iterator[Dict[str, Any]]:
+    """Every stage of the winning plan of an explain answer."""
+    if isinstance(node, list):
+        for item in node:
+            yield from winning_nodes(item, winning)
+        return
+    if not isinstance(node, dict):
+        return
+    if winning and "stage" in node:
+        yield node
+    for key, value in node.items():
+        if key != "rejectedPlans":
+            yield from winning_nodes(value, winning or key == "winningPlan")
+
+
+def winning_stages(answer: Dict[str, Any]) -> Iterator[str]:
+    """The name of every stage of the winning plan of an explain answer."""
+    for node in winning_nodes(answer):
+        yield str(node["stage"])
 
 
 def test_the_allowlists_do_not_overlap() -> None:

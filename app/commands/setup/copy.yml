@@ -226,6 +226,9 @@ ui:
       notifications:
         en-us: Notifications
         pt-br: Notificações
+      community:
+        en-us: Community
+        pt-br: Comunidade
       integrations:
         en-us: Integrations
         pt-br: Integrações
@@ -237,6 +240,9 @@ ui:
       notifications:
         en-us: I let the server know when your creators go live or post, and on birthdays
         pt-br: Aviso quando seus criadores entram ao vivo ou postam, e nos aniversários
+      community:
+        en-us: I bring the members closer and celebrate everyone who takes part in the chat and the calls
+        pt-br: Aproximo os membros e celebro quem participa do chat e das calls
       integrations:
         en-us: I connect the server to other platforms, like StreamElements
         pt-br: Conecto o servidor a outras plataformas, como o StreamElements

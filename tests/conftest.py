@@ -197,6 +197,22 @@ def _no_banner_rendering():
 
 
 @pytest.fixture(autouse=True)
+def _no_avatar_downloads():
+    """AUTOUSE: the avatars and icons the pictures of XP show come from Discord's
+    CDN; the tests get a ready picture instead, and a test that needs the download
+    restores it."""
+    from PIL import Image
+
+    from app.commands.levels import service
+
+    async def avatar(_url):
+        return Image.new("RGB", (256, 256), (88, 101, 242))
+
+    with patch.object(service, "fetch_image", new=avatar):
+        yield
+
+
+@pytest.fixture(autouse=True)
 def observability_isolation():
     """AUTOUSE: nenhum evento nem log vaza de um teste para o proximo."""
     from app.core import analytics, debug_logs, trace
@@ -227,18 +243,26 @@ def birthday_today(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def config_cache_isolation():
-    """AUTOUSE: o que o cache lembrou e as quedas que viu nao passam de um teste ao outro."""
-    from app.core import app_emojis, cache, images, members
+    """AUTOUSE: o que o cache lembrou, as quedas que viu e o que a memoria do processo
+    segura (contagens, cooldowns, quem esta em call) nao passam de um teste ao outro."""
+    from app.commands.levels.service import forget_calls
+    from app.core import app_emojis, cache, cooldowns, images, members, tallies
 
     cache.reset()
     members.reset()
     app_emojis.keep(())
     images.forget_shelved()
+    tallies.reset()
+    cooldowns.reset()
+    forget_calls()
     yield
     cache.reset()
     members.reset()
     app_emojis.keep(())
     images.forget_shelved()
+    tallies.reset()
+    cooldowns.reset()
+    forget_calls()
 
 
 @pytest.fixture

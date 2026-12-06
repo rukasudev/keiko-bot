@@ -149,7 +149,7 @@ def test_a_result_prop_is_dropped_as_undeclared_like_any_other():
 
 def test_event_names_follow_the_domain_dot_fact_convention():
     domains = {"command", "feature", "setup", "config", "guild", "value", "help",
-               "dashboard", "report", "link", "keiko"}
+               "dashboard", "report", "link", "keiko", "level"}
     for name in analytics.events_catalog():
         domain, _, fact = name.partition(".")
         assert fact, f"{name} must be <domain>.<fact>"

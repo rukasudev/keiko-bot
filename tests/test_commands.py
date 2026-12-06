@@ -555,6 +555,7 @@ def test_setup_lists_the_features_in_the_order_it_always_did():
         "notifications_youtube_video",
         "notifications_youtube_live",
         "stream_elements_commands",
+        "levels",
     ]
     assert [spec.key for spec in setup_features() if spec.answers_prefix] == [
         "stream_elements_commands"

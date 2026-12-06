@@ -27,6 +27,7 @@
   "guild.blocked_links": ["index(guild_id, -created_at)", "index(guild_id, user_id, -created_at)", "ttl(created_at, days=90)"],
   "guild.cogs": ["index(cog, enabled)", "index(guild_id)", "index(options.notifications.values.streamer.value, partial={\"cog\": \"notifications_kick\"}, name=\"options.notifications.values.streamer.value_1_kick\")", "index(options.notifications.values.streamer.value, partial={\"cog\": \"notifications_twitch\"})", "index(options.notifications.values.youtuber.value, partial={\"cog\": \"notifications_youtube_live\"}, name=\"options.notifications.values.youtuber.value_1_live\")", "index(options.notifications.values.youtuber.value, partial={\"cog\": \"notifications_youtube_video\"})"],
   "guild.default_roles": ["one_per(guild_id)"],
+  "guild.levels": ["index(guild_id, -xp, user_id)", "index(guild_id, leveled_on, -level)", "index(guild_id, month.key, -month.xp, user_id)", "index(guild_id, week.key, -week.xp, user_id)", "ttl(updated_at, days=365)"],
   "guild.logs": ["index(guild_id, -ts)", "index(level, -ts)", "index(session_id, ts)", "ttl(ts, days=30)"],
   "guild.logs_files": [],
   "guild.members": ["index(guild_id, options.reminders_birthday.date)"],
