@@ -32,6 +32,7 @@ from tests.behavioral.flows import roles
 from tests.behavioral.flows.common import GUILD_ID, seed_document
 from tests.behavioral.harness import locators
 from tests.behavioral.harness.copy_keys import copy_text
+from tests.generators.events import day_count
 from tests.generators.moderations import recorded_server, seed_cog
 from tests.helpers.activation import activation_cards, card_lines, setup_row_text
 from tests.helpers.components import button_beside
@@ -41,6 +42,7 @@ pytestmark = pytest.mark.behavioral
 
 LOCALE = "pt-br"
 BASE = "setup"
+DAYS = Commands.FEATURE_STATS_DAYS
 SETTINGS = f"{BASE}.ui.cards.settings"
 BACK = ml("buttons.back.label", LOCALE)
 MANAGE = ml(f"{BASE}.ui.buttons.manage.label", LOCALE)
@@ -193,13 +195,8 @@ async def test_the_first_page_opens_a_category_turns_its_pages_and_comes_back(
             "setup.ui.records.history.title",
             "setup.ui.records.history.empty",
         ),
-        (
-            "setup.ui.buttons.permissions.label",
-            "setup.ui.responses.permissions.title",
-            "setup.ui.responses.permissions.empty",
-        ),
     ],
-    ids=["help", "history", "permissions"],
+    ids=["help", "history"],
 )
 async def test_each_card_button_answers_privately_with_its_screen(
     scenario_factory, deps, label, title, description
@@ -213,6 +210,62 @@ async def test_each_card_button_answers_privately_with_its_screen(
     assert answer["embed"]["title"] == ml(title, LOCALE)
     first_line = ml(description, LOCALE).split("\n")[0].strip()
     assert answer["embed"]["description"].startswith(first_line)
+
+
+def _permissions_page(message, locale=LOCALE):
+    """What the permissions page shows on `message`: where it lives, its title."""
+    copy = card_copy(f"{BASE}.ui.cards.permissions", locale, command_facts(checked=0))
+    texts = _texts(message)
+    return texts[0] == f"-# {copy.place}" and texts[1].startswith(f"## {copy.title}")
+
+
+async def test_permissoes_says_where_it_lives_and_voltar_draws_the_first_page(
+    scenario_factory, deps
+):
+    """Lucas (D275): a page a shortcut may open must still teach where it lives.
+    /configurar's Permissões draws the page over the first page, a line above its
+    title naming its place (`/configurar` › Permissões), and its grey Voltar draws
+    the first page again on the same message."""
+    scenario = await _configurar(_admin_scenario(scenario_factory))
+    message = scenario.current_message
+
+    await scenario.click(_button(message, ml("buttons.permissions.label", LOCALE)))
+
+    assert _permissions_page(message)
+    assert _labels(message) == [BACK]
+    assert _button(message, BACK).style is discord.ButtonStyle.secondary
+    await scenario.click(_button(message, BACK))
+    assert _texts(message)[0].startswith(f"## {ml(f'{BASE}.ui.cards.dashboard.title', LOCALE)}")
+    assert len([event for event in scenario.outputs if event["kind"] == "send"]) == 1
+
+
+async def test_a_permission_note_opens_the_page_whose_voltar_leads_to_configurar(
+    scenario_factory, deps
+):
+    """Estatísticas' note on deliveries refused for a missing permission keeps
+    naming Permissões on `/configurar` and carries 🩺 Permissões: it opens the
+    page on a message of its own, which says where it lives, and its Voltar draws
+    /configurar's first page there, never the statistics again."""
+    roles.seed(deps)
+    day_count(
+        deps.mongo_client,
+        guild_id=GUILD_ID,
+        key=roles.FORM,
+        event="value_blocked_by_permission",
+    )
+    scenario = _admin_scenario(scenario_factory)
+    await scenario.start_command(roles.FORM)
+    await scenario.click(ml("buttons.stats.label", LOCALE))
+    stats = scenario.live_messages[-1]
+    note = fill(ml("texts.recent.refused_one.text", LOCALE), count=1, days=DAYS)
+    assert stats.embeds[0].description.split("\n\n")[-2] == note
+
+    await scenario.click(ml("buttons.permissions.label", LOCALE), on=stats)
+
+    page = scenario.live_messages[-1]
+    assert page is not stats and _permissions_page(page)
+    await scenario.click(_button(page, BACK), on=page)
+    assert _texts(page)[0].startswith(f"## {ml(f'{BASE}.ui.cards.dashboard.title', LOCALE)}")
 
 
 async def test_a_category_with_one_page_offers_only_voltar(scenario_factory, deps):
@@ -416,7 +469,7 @@ async def test_a_new_language_redraws_the_settings_screen_in_it_at_once(
     assert texts[2:5] == [
         "🌐 **Language**\nThe language I speak in this server\n> 🇺🇸 English",
         "🕒 **Time zone**\n"
-        "The time zone I follow in new reminders, like birthday ones\n"
+        "The time zone I use for new reminders, like birthdays\n"
         "> 🇧🇷 Brazil (UTC-3)",
         "⌨️ **Prefix**\nI answer commands like `ks!ping` in the chat\n> `ks!`",
     ]

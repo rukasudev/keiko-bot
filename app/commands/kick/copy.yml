@@ -12,22 +12,22 @@ command:
 
   setup:
     label:
-      en-us: Kick Lives
-      pt-br: Kick Lives
+      en-us: Kick Streams
+      pt-br: Lives da Kick
     description:
       en-us: I let the server know when your streamers go live on Kick
       pt-br: Aviso no servidor quando seus streamers entram ao vivo na Kick
 
   stats:
     title:
-      en-us: 📊 Kick Lives Statistics
-      pt-br: 📊 Estatísticas de Kick Lives
+      en-us: 📊 Kick Streams Statistics
+      pt-br: 📊 Estatísticas de Lives da Kick
     delivered:
       one:
-        en-us: ✅ I sent 1 live notification in the last $days days!
+        en-us: ✅ I sent 1 stream notification in the last $days days!
         pt-br: ✅ Enviei 1 aviso de live nos últimos $days dias!
       other:
-        en-us: ✅ I sent $count live notifications in the last $days days!
+        en-us: ✅ I sent $count stream notifications in the last $days days!
         pt-br: ✅ Enviei $count avisos de live nos últimos $days dias!
 
 ui:

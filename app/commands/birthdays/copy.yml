@@ -21,7 +21,7 @@ command:
       pt-br: lembretes
     description:
       en-us: Keiko warmly celebrates your members' birthdays with personalized messages
-      pt-br: Keiko comemora calorosamente o aniversário dos seus membros com mensagens personalizadas
+      pt-br: Keiko comemora o aniversário dos seus membros com mensagens personalizadas
     # open: parameter names in Python -> the parameter Discord shows
     params:
       day:
@@ -29,12 +29,12 @@ command:
           en-us: day
           pt-br: dia
         description:
-          en-us: Birthday day (1-31)
+          en-us: Day of the month (1-31)
           pt-br: Dia do aniversário (1-31)
       month:
         name:
           en-us: month
-          pt-br: mes
+          pt-br: mês
         description:
           en-us: Birthday month
           pt-br: Mês do aniversário
@@ -137,8 +137,8 @@ ui:
         en-us: 🎂 Update birthday?
         pt-br: 🎂 Atualizar aniversário?
       description:
-        en-us: You already have a birthday saved on **$current_date**. Do you want to overwrite it with **$new_date**? This is your last edit.
-        pt-br: Você já tem aniversário cadastrado em **$current_date**. Deseja sobrescrever para **$new_date**? Essa é sua última edição.
+        en-us: You already have a birthday saved on **$current_date**. Want to change it to **$new_date**? This is your last edit.
+        pt-br: Você já tem um aniversário salvo em **$current_date**. Quer trocar para **$new_date**? Essa é a sua última edição.
     overwrite:
       title:
         en-us: 🎂 Birthday updated!

@@ -57,7 +57,7 @@ command:
       en-us: Auto Roles
       pt-br: Cargos Automáticos
     description:
-      en-us: I give roles to new members, and by time in the server
+      en-us: I give roles to new members, and more as time goes by
       pt-br: Dou cargos para quem entra e por tempo no servidor
 
   stats:
@@ -75,8 +75,8 @@ command:
   panel:
     info:
       description:
-        en-us: "I no longer have permission to assign the following roles: **$roles**\n\nIn the server's role hierarchy, please give me a role **above** these 🧑‍⚖️"
-        pt-br: "Não tenho mais permissão para atribuir os seguintes cargos: **$roles**\n\nNa hierarquia de cargos do servidor, me dê um cargo **acima** desses 🧑‍⚖️"
+        en-us: "I can't give these roles anymore: **$roles**\n\nIn the server's role hierarchy, give me a role **above** them 🧑‍⚖️"
+        pt-br: "Não consigo mais dar estes cargos: **$roles**\n\nNa hierarquia de cargos do servidor, me dê um cargo **acima** deles 🧑‍⚖️"
     # open: the feature's operations -> its name and what it does
     actions:
       sync:
@@ -111,8 +111,10 @@ ui:
         en-us: I'm sorry, but I couldn't give the roles. Try again with **Sync** on the command's panel!
         pt-br: Sinto muito, mas não consegui dar os cargos. Tente de novo em **Sincronizar**, no painel do comando!
       ladder_failed:
-        en-us: "I'm sorry, but I couldn't give the roles by time. Try again later, or tell me with `${context.commands.report}`!"
-        pt-br: "Sinto muito, mas não consegui dar os cargos por tempo. Tente de novo mais tarde, ou me conte pelo `${context.commands.report}`!"
+        text:
+          en-us: I'm sorry, but I couldn't give the roles by time. Try again later, or tell me with the button below!
+          pt-br: Sinto muito, mas não consegui dar os cargos por tempo. Tente de novo mais tarde, ou me conte no botão abaixo!
+        actions: [report_problem]
     ladder_uncounted:
       en-us: "$rules\n\n- How many: **$members_count**"
       pt-br: "$rules\n\n- Quantidade: **$members_count**"
@@ -124,11 +126,11 @@ ui:
         en-us: ⏳ Who gets the roles by time
         pt-br: ⏳ Quem recebe os cargos por tempo
       description:
-        en-us: Every member who already reached the time of a time role, grouped by the role I give each one!
-        pt-br: Todos os membros que já completaram o tempo de um cargo por tempo, separados pelo cargo que eu dou para cada um!
+        en-us: Every member who has already been here long enough for one of the roles, grouped by the role I give each one!
+        pt-br: Todos os membros que já completaram o tempo de algum cargo, separados pelo cargo que eu dou para cada um!
       empty:
-        en-us: Nobody has reached the time of a time role yet! 🐶
-        pt-br: Ninguém completou o tempo de um cargo por tempo ainda! 🐶
+        en-us: Nobody has been here long enough for any of the roles yet! 🐶
+        pt-br: Ninguém completou o tempo de nenhum cargo ainda! 🐶
       filter:
         label:
           en-us: Filter by role
@@ -157,7 +159,7 @@ ui:
         pt-br: 🔄 Dar os cargos para quem já está no servidor hoje?
       description:
         en-us: "These current members will get the roles:\n\n👥 **Members**\n- How many: **$members_count**\n- Roles to give them: $members\n\n🤖 **Bots**\n- How many: **$bots_count**\n- Roles to give them: $bots"
-        pt-br: "Os seguintes membros atuais irão receber os cargos:\n\n👥 **Membros**\n- Quantidade: **$members_count**\n- Cargos a serem atribuídos: $members\n\n🤖 **Bots**\n- Quantidade: **$bots_count**\n- Cargos a serem atribuídos: $bots"
+        pt-br: "Estes membros vão receber os cargos:\n\n👥 **Membros**\n- Quantidade: **$members_count**\n- Cargos que eu vou dar: $members\n\n🤖 **Bots**\n- Quantidade: **$bots_count**\n- Cargos que eu vou dar: $bots"
       card: true
       answers:
         now: ${ref.yes}
@@ -168,13 +170,13 @@ ui:
             is: false
           description:
             en-us: "These current members will get the roles:\n\n👥 **Members**\n- How many: **$members_count**\n- Roles to give them: $members"
-            pt-br: "Os seguintes membros atuais irão receber os cargos:\n\n👥 **Membros**\n- Quantidade: **$members_count**\n- Cargos a serem atribuídos: $members"
+            pt-br: "Estes membros vão receber os cargos:\n\n👥 **Membros**\n- Quantidade: **$members_count**\n- Cargos que eu vou dar: $members"
     sync_confirm:
       title:
         en-us: 🔄 Sync roles?
         pt-br: 🔄 Sincronizar cargos?
       description:
-        en-us: "I'll give the roles for members and the roles for bots now to **every member and bot** already in the server, not only to whoever joins from now on. Here is how it turns out:\n\n👥 **Members**\n- How many: **$members_count**\n- Roles: $members\n\n🤖 **Bots**\n- How many: **$bots_count**\n- Roles: $bots\n\nThis may take a few minutes. Do you want to continue?"
+        en-us: "I'll give the roles for members and the roles for bots now to **every member and bot** already in the server, not only to whoever joins from now on. Here's what that looks like:\n\n👥 **Members**\n- How many: **$members_count**\n- Roles: $members\n\n🤖 **Bots**\n- How many: **$bots_count**\n- Roles: $bots\n\nThis may take a few minutes. Want to continue?"
         pt-br: "Vou dar agora os cargos para membros e os cargos para bots a **todos os membros e bots** que já estão no servidor, não só a quem entrar daqui pra frente. Veja como fica:\n\n👥 **Membros**\n- Quantidade: **$members_count**\n- Cargos: $members\n\n🤖 **Bots**\n- Quantidade: **$bots_count**\n- Cargos: $bots\n\nIsso pode levar alguns minutos. Quer continuar?"
       card: true
       answers:
@@ -185,7 +187,7 @@ ui:
             key: default_roles.facts.gives_bots
             is: false
           description:
-            en-us: "I'll give the roles for members now to **every member** already in the server, not only to whoever joins from now on. Here is how it turns out:\n\n👥 **Members**\n- How many: **$members_count**\n- Roles: $members\n\nThis may take a few minutes. Do you want to continue?"
+            en-us: "I'll give the roles for members now to **every member** already in the server, not only to whoever joins from now on. Here's what that looks like:\n\n👥 **Members**\n- How many: **$members_count**\n- Roles: $members\n\nThis may take a few minutes. Want to continue?"
             pt-br: "Vou dar agora os cargos para membros a **todos os membros** que já estão no servidor, não só a quem entrar daqui pra frente. Veja como fica:\n\n👥 **Membros**\n- Quantidade: **$members_count**\n- Cargos: $members\n\nIsso pode levar alguns minutos. Quer continuar?"
     syncing:
       title:
@@ -206,8 +208,8 @@ ui:
         en-us: ⏳ Give the roles by time now?
         pt-br: ⏳ Dar os cargos por tempo agora?
       description:
-        en-us: "Some members already reached the time of a time role:\n\n$groups\n\nDo you want me to give these roles now? If not, I'll only give them to whoever reaches the time from now on."
-        pt-br: "Alguns membros já completaram o tempo de um cargo por tempo:\n\n$groups\n\nQuer que eu dê esses cargos agora? Se não, só dou para quem completar o tempo daqui pra frente."
+        en-us: "Some members have already been here long enough for a role by time:\n\n$groups\n\nWant me to give these roles now? If not, I'll only give them to whoever gets there from now on."
+        pt-br: "Alguns membros já estão no servidor há tempo suficiente para um cargo por tempo:\n\n$groups\n\nQuer que eu dê esses cargos agora? Se não, só dou para quem completar o tempo daqui pra frente."
       card: true
       answers:
         now: ${ref.yes}
@@ -230,25 +232,25 @@ ui:
         en-us: ⏳ Giving the roles by time...
         pt-br: ⏳ Dando os cargos por tempo...
       description:
-        en-us: I'm giving each member their time role! This may take a few minutes...
+        en-us: I'm giving each member their role by time! This may take a few minutes...
         pt-br: Estou dando para cada membro o cargo por tempo dele! Isso pode levar alguns minutos...
     ladder_given:
       title:
         en-us: ✨ Roles by time given successfully!
         pt-br: ✨ Cargos por tempo entregues com sucesso!
       description:
-        en-us: "Done! Everyone who had already reached the time has their time role now. 🐶\n\n**Members:** $climbed"
+        en-us: "Done! Everyone who had already been here long enough has their role by time now. 🐶\n\n**Members:** $climbed"
         pt-br: "Pronto! Quem já tinha completado o tempo está com o cargo por tempo agora. 🐶\n\n**Membros:** $climbed"
 
   # open: error names -> an error embed
   errors:
     low_permissions:
       title:
-        en-us: Insufficient role permissions
-        pt-br: Permissões de cargo insuficientes
+        en-us: Missing role permission
+        pt-br: Sem permissão de cargos
       message:
-        en-us: "Oops, looks like I don't have permission to give roles on this server :/\n\nGive me a role above the ones you want me to assign! 🐶"
-        pt-br: "Ops, parece que eu não tenho permissão para dar cargos nesse servidor :/\n\nMe dê algum cargo acima dos que você quer que eu atribua! 🐶"
+        en-us: "Oops, looks like I don't have permission to give roles on this server :/\n\nGive me a role above the ones you want me to give! 🐶"
+        pt-br: "Ops, parece que eu não tenho permissão para dar cargos nesse servidor :/\n\nMe dê algum cargo acima dos que você quer que eu dê! 🐶"
     deactivated:
       title:
         en-us: Auto Roles disabled

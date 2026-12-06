@@ -1,5 +1,6 @@
 """A YAML file read against its schema: where each field is written, which kind each
-union item is, and where the file breaks the layout standard."""
+union item is, and where the file breaks the layout standard, a block whose model
+gives it a comment line included."""
 
 from __future__ import annotations
 
@@ -7,7 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import yaml
-from scripts.keiko.yamldoc.schema import Model, Schema, Shape
+from scripts.keiko.yamldoc.schema import Field, Model, Schema, Shape
 
 SNIPPET_LINES = 8
 OPEN_COMMENT = "# open:"
@@ -157,6 +158,8 @@ class _Walk:
                 comment = self.commented(key, f"the open block `{found.name}`")
                 if comment:
                     self.reading.notes.append(Note(model.name, found.name, comment))
+            if found.comment:
+                self.headed(key, found)
             self.value(value, found.shape, here)
 
     def kind(self, node: yaml.MappingNode, name: str, trail: Trail) -> None:
@@ -210,6 +213,17 @@ class _Walk:
             "child is>` comment line right above it",
         )
         return ""
+
+    def headed(self, key: yaml.Node, field: Field) -> None:
+        above = key.start_mark.line - 1
+        opened = above >= 0 and self.lines[above].strip().startswith(OPEN_COMMENT)
+        if field.shape.opens() and opened:
+            above -= 1
+        wanted = f"# {field.comment}"
+        if above < 0 or self.lines[above].strip() != wanted:
+            self.problem(
+                key, f"`{field.name}` needs its comment line `{wanted}` right above it"
+            )
 
     def problem(self, node: yaml.Node, message: str) -> None:
         self.reading.problems.append(Problem(self.path, _line(node), message))

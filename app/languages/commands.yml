@@ -1,6 +1,6 @@
 live_notice:
   footer:
-    en-us: 🟢 Online
+    en-us: 🟢 Live now
     pt-br: 🟢 Ao vivo
   overrides:
     - when:
@@ -10,13 +10,13 @@ live_notice:
           - key: global.facts.duration
             present: true
       footer:
-        en-us: "🔴 Offline | ⌛️ Duration: $duration"
+        en-us: "🔴 Stream ended | ⌛️ Duration: $duration"
         pt-br: "🔴 Live encerrada | ⌛️ Duração: $duration"
     - when:
         key: global.facts.live_status
         is: offline
       footer:
-        en-us: 🔴 Offline
+        en-us: 🔴 Stream ended
         pt-br: 🔴 Live encerrada
 
 # open: what each embed answers -> a response
@@ -24,7 +24,7 @@ responses:
   admin_only:
     title:
       en-us: ⚠️ Admin only
-      pt-br: ⚠️ Apenas admins
+      pt-br: ⚠️ Só para admins
     description:
       en-us: "Sorry, commands like `${context.groups.moderations}` and `${context.groups.notifications}` need the **Manage Server** permission! 🔧\n\nAsk someone on the server's team who has it to set them up. They can also use `${context.commands.setup}` to manage everything in one place ✨"
       pt-br: "Desculpe, comandos como `${context.groups.moderations}` e `${context.groups.notifications}` precisam da permissão **Gerenciar servidor**! 🔧\n\nPeça para alguém da equipe do servidor que tenha essa permissão configurar. Essa pessoa também pode usar `${context.commands.setup}` para gerenciar tudo em um só lugar ✨"
@@ -42,8 +42,8 @@ responses:
       en-us: 🙋 Help
       pt-br: 🙋 Ajuda
     description:
-      en-us: Here is a brief description of the buttons and their functionalities
-      pt-br: Aqui está uma breve descrição dos botões e suas funcionalidades
+      en-us: "Here's what each button does:"
+      pt-br: "Veja o que cada botão faz:"
     footer: null
   enabled:
     title:
@@ -79,7 +79,7 @@ responses:
       pt-br: 📣 Tirei a menção do texto!
     description:
       en-us: Hey, I noticed you typed a mention in the text! Use the **📣 ${ref.mention}** field to choose who you want me to notify.
-      pt-br: Ei, vi que você digitou uma menção no texto! Use o campo **📣 ${ref.mention}** para escolher quem você quer notificar.
+      pt-br: Ei, vi que você digitou uma menção no texto! Use o campo **📣 ${ref.mention}** para escolher quem eu marco.
     tone: warning
   roles_not_assignable:
     title:
@@ -99,14 +99,14 @@ responses:
     # open: why Keiko refused a role -> its line
     lines:
       above:
-        en-us: "The <@&$role> role is above mine, so I can't assign it"
-        pt-br: "O cargo <@&$role> está acima do meu, então não consigo atribuí-lo"
+        en-us: "The <@&$role> role is above mine, so I can't give it"
+        pt-br: "O cargo <@&$role> está acima do meu, então não consigo dar esse cargo"
       managed:
-        en-us: "The <@&$role> role is managed by a bot or an integration, so I can't assign it"
-        pt-br: "O cargo <@&$role> é controlado por um bot ou integração, então não consigo atribuí-lo"
+        en-us: "The <@&$role> role is managed by a bot or an integration, so I can't give it"
+        pt-br: "O cargo <@&$role> é controlado por um bot ou por uma integração, então não consigo dar esse cargo"
       everyone:
-        en-us: "Everyone already has the `@everyone` role, so I don't need to assign it"
-        pt-br: "Todo mundo já tem o cargo `@everyone`, então não preciso atribuí-lo"
+        en-us: "Everyone already has the `@everyone` role, so I don't need to give it"
+        pt-br: "Todo mundo já tem o cargo `@everyone`, então nem preciso dar esse cargo"
   powerful_roles:
     title:
       en-us: ⚠️ Heads up!
@@ -148,7 +148,7 @@ responses:
   edit_member:
     title:
       en-us: 👤 Select a member to edit
-      pt-br: 👤 Selecione um membro para editar
+      pt-br: 👤 Escolha um membro para editar
     description:
       en-us: Tell me which member you want to update in this list.
       pt-br: Me diga qual membro você quer atualizar nesta lista.
@@ -162,7 +162,7 @@ responses:
   remove_member:
     title:
       en-us: 👤 Select the members to remove
-      pt-br: 👤 Selecione os membros para remover
+      pt-br: 👤 Escolha os membros para remover
     description:
       en-us: Tell me which members you want to remove from this list. You can pick more than one!
       pt-br: Me diga quais membros você quer tirar desta lista. Pode escolher mais de um!
@@ -230,5 +230,5 @@ records:
         en-us: $user · $date
         pt-br: $user · $date
       system:
-        en-us: That's an automatic action I take when leaving the server
-        pt-br: Essa é uma ação automática que eu faço ao sair do servidor
+        en-us: I do this on my own when I leave the server
+        pt-br: Faço isso sozinho quando saio do servidor

@@ -124,9 +124,19 @@ def _walk_view_items(view) -> List[Any]:
 
 
 def _answered_by_the_bot(item: Any) -> bool:
-    """A button or a select whose click reaches the bot; a link opens a page, and a
-    card's text, divider or picture takes no click."""
+    """A button or a select whose click reaches the bot as the screen's own; a link
+    opens a page, a button a message carries beside a screen (its message actions:
+    Reportar o problema, Permissões) leaves that screen in front,
+    and a card's text, divider or picture takes no click."""
+    if _beside_a_screen(item):
+        return False
     return item.is_dispatchable()
+
+
+def _beside_a_screen(item: Any) -> bool:
+    """A message action, a routed button a message carries, read by name so the
+    design diff can run this harness over an older tree."""
+    return type(item).__name__ == "MessageActionButton"
 
 
 class Request(NamedTuple):
@@ -346,6 +356,8 @@ class MessageStore:
         self.events: List[Dict[str, Any]] = []
         # Every message state the bot drew, with the payload Discord received.
         self.drawn: List[Drawn] = []
+        # Every modal the bot opened, with its components as Discord received them.
+        self.drawn_modals: List[Drawn] = []
         self.pending_modal: Optional[discord.ui.Modal] = None
         # The message each modal was opened from: its submit carries that message.
         self.modal_messages: Dict[int, Optional[FakeMessage]] = {}
@@ -423,6 +435,9 @@ class MessageStore:
             event["modal"] = normalizer.normalize_modal(modal)
         event.update(extra)
         self.events.append(event)
+        if modal is not None:
+            sent = modal.to_dict()
+            self.drawn_modals.append(Drawn(event, copy.deepcopy(sent["components"])))
         if view is not None or embeds:
             payload = view.to_components() if view is not None else []
             shown = self.messages.get(message)

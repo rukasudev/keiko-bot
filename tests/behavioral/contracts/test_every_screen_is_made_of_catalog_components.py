@@ -9,7 +9,7 @@ component picks: a variant of the field, or a component of its own. Every compon
 kind names, is drawn by some path or story in both locales, or is listed in `UNSHOWN` with
 its reason, a list that only shrinks. The other variants of a component are not
 named by the screen they draw; what a form writes to select one is checked instead:
-every key a variant names is a field of the model its component's `picked_by`
+every key a variant names is a field of the model its component's `props`
 names, a dotted key walked through the models it crosses, and every fact a variant
 names is declared in `app/core/global.yml`.
 
@@ -57,6 +57,9 @@ EMBED = "drawn only as an embed, which keeps no screen to name its component"
 UNSHOWN = {
     "expired": "its line is written over the closed message outside the screen model",
     "live_notice": EMBED,
+    "message_actions": "its buttons sit under the message of another component "
+    "(error_card, refusal, activation, an embed), which the screen names; its "
+    "stories shoot them there",
     "notice": EMBED,
 }
 """What no golden path or story draws in both locales, by component or
@@ -88,19 +91,19 @@ DRIFTED: Set[Tuple[str, str]] = set()
 def _kind_variants() -> Set[str]:
     """The variants of the field a section kind names: one per section `type`."""
     return {
-        name
-        for name, variant in component(FIELD).variants.items()
-        if variant.keys == ("type",)
+        variant.name
+        for variant in component(FIELD).interface.variants
+        if variant.props == ("type",)
     }
 
 
 def _picked_by_kind() -> Dict[str, str]:
     """The component each section `type` picks, by the type."""
     return {
-        pick.type: name
+        prop.type: name
         for name, found in catalog().components.items()
-        for pick in found.picked_by
-        if pick.at == "section" and pick.type
+        for prop in found.interface.props
+        if prop.name == "section" and prop.type
     }
 
 
@@ -286,23 +289,23 @@ def _typed(union: Any) -> Dict[str, type[BaseModel]]:
 
 def _picked_models(found: Component) -> Tuple[type[BaseModel], ...]:
     """The models a form writes the component's keys in: the step or section its
-    `picked_by` names by type (every one declaring the key when it names none), a
-    root group or a Response block; a component no form picks, one the engine draws
-    around every step, reads the keys any step writes."""
+    `props` name by type (every one declaring the key when it names none), a root
+    group or a Response block; a component no form picks, one the engine draws around
+    every step, reads the keys any step writes."""
     steps, sections = _typed(Step), _typed(Section)
     models: list[type[BaseModel]] = []
-    for pick in found.picked_by:
-        if pick.at == "group":
+    for prop in found.interface.props:
+        if prop.name == "group":
             models.append(PanelGroupSpec)
-        elif pick.at == "response":
+        elif prop.name == "response":
             models.append(Response)
         else:
-            typed = steps if pick.at == "step" else sections
-            if pick.type:
-                models.append(typed[pick.type])
+            typed = steps if prop.name == "step" else sections
+            if prop.type:
+                models.append(typed[prop.type])
             else:
                 models += [
-                    model for model in typed.values() if pick.key in model.model_fields
+                    model for model in typed.values() if prop.key in model.model_fields
                 ]
     return tuple(models) or tuple(steps.values())
 
@@ -333,10 +336,10 @@ def _declares(models: Tuple[type[BaseModel], ...], dotted: str) -> bool:
 
 def test_every_variant_key_is_a_field_of_the_model_that_picks_its_component():
     wrong = sorted(
-        (name, variant, key)
+        (name, variant.name, key)
         for name, found in catalog().components.items()
-        for variant, declared in found.variants.items()
-        for key in declared.keys
+        for variant in found.interface.variants
+        for key in variant.props
         if not _declares(_picked_models(found), key)
     )
     assert wrong == [], "a variant names a key no form can write where it is picked"
@@ -345,10 +348,10 @@ def test_every_variant_key_is_a_field_of_the_model_that_picks_its_component():
 def test_every_variant_fact_is_declared_in_the_global_catalog():
     declared = set(global_catalog().facts)
     wrong = sorted(
-        (name, variant, fact)
+        (name, variant.name, fact)
         for name, found in catalog().components.items()
-        for variant, written in found.variants.items()
-        for fact in written.facts
+        for variant in found.interface.variants
+        for fact in variant.facts
         if fact.removeprefix("global.facts.") not in declared
         or not fact.startswith("global.facts.")
     )

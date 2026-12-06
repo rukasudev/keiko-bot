@@ -9,7 +9,7 @@ import discord
 from discord import app_commands
 
 from app.core.commands import PARENT_GROUPS, ParentGroup, commands
-from app.core.utils import parse_valid_locale
+from app.core.utils import get_command_display_name, parse_valid_locale
 
 ENGLISH = discord.Locale.american_english
 
@@ -47,6 +47,22 @@ async def listed_commands(
         if isinstance(menu, app_commands.ContextMenu)
     ]
     return (*slash, *menus)
+
+
+def english_path(command: Any) -> str:
+    """The English name a reader's report names the app command `command` by, as the
+    report's command select values it; empty when there is no command."""
+    if isinstance(command, app_commands.Command):
+        path = command.qualified_name
+        return f"/{_extra(command, ENGLISH, 'locale_qualified_name', path)}"
+
+    return ""
+
+
+def feature_path(client: Any, key: str) -> str:
+    """The English name of the slash command that opens the feature `key`, as the
+    report's command select values it."""
+    return f"/{get_command_display_name(client, key, 'en-us')}"
 
 
 def _leaves(root: Any) -> list[app_commands.Command[Any, ..., Any]]:

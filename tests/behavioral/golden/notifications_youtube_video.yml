@@ -41,7 +41,7 @@ screens:
     components_v2: true
     rendered:
       pt-br:
-      - '## ▶️ YouTube Vídeos'
+      - '## ▶️ Vídeos do YouTube'
       - Aviso no servidor quando estes youtubers postam um vídeo novo.
       - 🔔 **Notificações:** 1 de 2
       - Adicionar
@@ -1003,7 +1003,7 @@ screens:
     rendered:
       pt-br:
       - '## ✅ Tudo certo?'
-      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **YouTube Vídeos** com as configurações abaixo? 🐶
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Vídeos do YouTube** com as configurações abaixo? 🐶
       - 🔔 **Notificações:** 1 de 2
       - Adicionar
       - |-

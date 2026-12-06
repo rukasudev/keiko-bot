@@ -1,78 +1,148 @@
-name: A text per value
-summary: 'One block lists each value another field picked, quoted after the text it wears (`> 1️⃣ @Gamer`), with one button under the lines that opens one modal holding a field per value. The review and the panel read the block the same way: the bare bold label, no colon, then one value per line in a quote.'
-use_for: 'Cargos por Reação''s ✨ Emoji de cada cargo, on a menu of reactions only: a pasted emoji, or a server emoji by `:name:`, `name` or `<:name:id>` that Keiko can use; empty keeps the role''s number; no emoji twice in one menu.'
-picked_by:
-- at: section
-  type: value_texts
-drawn_by:
-- app/forms/form/actions/configuration_card.py:_texts_preview
-- app/forms/form/actions/configuration_card.py:_texts_buttons
-- app/forms/form/actions/configuration_card.py:_texts_modal
-- app/forms/form/actions/configuration_card.py:_texts_change
-- app/forms/form/responses/summary.py:worn_lines
-- app/core/emoji.py:found_emoji
-- app/core/emoji.py:worn_emojis
-- app/forms/discord/views.py:FormModal
-accent: brand
-picture: null
-copy_keys:
-- texts.setup_frame.value_places
-- texts.empty_value
-anatomy:
-- id: label
-  kind: text
-  role: label
-  says: The section's emoji and label, the emoji outside the bold.
-- id: values
-  kind: text
-  role: value
-  copy_keys:
-  - texts.empty_value
-  says: Each value another field picked after the text it wears, one per line in a quote (`> 1️⃣ @Gamer`); a value with no text wears the number of its place, never one a value already wears; "> Em branco" while nothing is picked.
-- id: buttons
-  kind: buttons
-  copy_keys:
-  - texts.setup_frame.value_places
-  says: One grey button under the lines, labelled by the section's `button.label`; a card of more values than a modal holds gets a button per modal, "Escolher emojis (1 a 5)" and "(6 a 10)".
-- id: modal
-  kind: control
-  says: 'One modal of a field per value: each field''s label leads with the value''s text and names the value in plain text, a role after an `@` ("1️⃣ Emoji do cargo @Valorant": a modal label cannot mention, and a server emoji reads `:valorant:` there), cut with an ellipsis at Discord''s 45 characters; its line says what it takes; it opens on that text.'
-- id: divider
-  kind: divider
-# open: a row of the text per value -> its buttons, in order
-rows:
-  card:
-  - name: edit
-    emoji: ''
-    says: Labelled by the section's `button.label` (Escolher emojis), with the places of its values when the values need more than one modal; off while no value is picked.
-# open: variant names -> how a screen comes to draw it
-variants:
-  one_modal:
-    says: 'Up to five values: one button opens the one modal of a field per value.'
-  several_modals:
-    says: 'More values than a modal holds: a button per modal, "Escolher emojis (1 a 5)" and "(6 a 10)", and the line the modal offers on top moves into the first field''s line when the modal is full, so no value loses its field.'
-  refused:
-    says: 'A refused text saves nothing: one warning card under the card names the value and why, and the button opens again on everything typed (round 11, Lucas''s idea 3 with idea 1''s modal).'
-    keys:
-    - modal.validation
-  on_review_and_panel:
-    says: 'The review and the panel read the block as the card does: the bare bold label, no colon, as a quoted text reads ("**Emoji de cada cargo**"), then one value per line in a quote, the next setting''s line starting outside it, since a Discord quote ends at the first line without its `> ` (round 12, Lucas''s mock b, "Na vertical, em citação").'
-rules:
-- says: One block lists each value after its text, one modal of a field per value behind one button, each field's label leading with the value's text.
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_choose_emojis_opens_one_modal_with_a_field_per_role
-- says: A modal holds five components, a line of text among them, so a card of more values than five gets a button per modal, and the line the modal offers on top (the server's emojis, by a real name of one Keiko can use, only while the server has one) moves into the first field's line when the modal is full.
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_a_menu_of_more_roles_than_a_modal_holds_gets_a_button_per_modal
-- says: A field's label is cut with an ellipsis at Discord's 45 characters.
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_a_long_role_name_is_cut_to_the_length_a_modal_label_holds
-- says: 'A refused text saves nothing: one warning card under the card names the value and why, and the button opens again on everything typed.'
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_a_refused_emoji_keeps_what_was_typed_and_says_which_role_and_why
-- says: The card, the review and the panel read each value after its text, one per line in a quote, under the bare bold label.
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_chosen_emojis_lead_their_roles_on_the_card_the_review_and_the_panel
-do:
-- 'Write a `value_texts` section: `values_of` (the select whose values get a text), `blank: keycap` (a value with no text wears the number of its place, never one a value already wears), `unique: {error, normalize}`, `button: {label}`, and its `modal`: `title`, `note` (the line on top, `$server_emoji`), `input` (`label` with `$picked`, `description`, `placeholder`, `max_length`, `required: false`) and `validation` (`emoji`, whose `error` param names the command''s error blocks).'
-in_code: Which values get a text and which text each wears come from ValueTextsSection in form_yaml.py and worn_lines in summary.py, which the review and the panel read too, in the `quote` style (_worn_read, panel_rows); the modals and their pages from _texts_buttons, _texts_modal and _texts_change in configuration_card.py (DiscordLimits.MODAL_INPUTS); an emoji typed is found by found_emoji and worn by worn_emojis in app/core/emoji.py. The page sets the button's look and the text roles.
+name: value_texts
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: A text per value
+  category: input
+  description: >-
+    One block lists each value another field picked, quoted after the text it wears (`>
+    1️⃣ @Gamer`), with one button under the lines that opens one modal holding a field
+    per value. The review and the panel read the block the same way: the bare bold
+    label, no colon, then one value per line in a quote.
+  when_to_use: >-
+    Cargos por Reação's ✨ Emoji de cada cargo, on a menu of reactions only: a pasted
+    emoji, or a server emoji by `:name:`, `name` or `<:name:id>` that Keiko can use;
+    empty keeps the role's number; no emoji twice in one menu.
+  do:
+  - >-
+    Write a `value_texts` section: `values_of` (the select whose values get a text),
+    `blank: keycap` (a value with no text wears the number of its place, never one a
+    value already wears), `unique: {error, normalize}`, `button: {label}`, and its
+    `modal`: `title`, `note` (the line on top, `$server_emoji`), `input` (`label` with
+    `$picked`, `description`, `placeholder`, `max_length`, `required: false`) and
+    `validation` (`emoji`, whose `error` param names the command's error blocks).
+  notes: >-
+    Which values get a text and which text each wears come from ValueTextsSection in
+    form_yaml.py and worn_lines in summary.py, which the review and the panel read too,
+    in the `quote` style (_worn_read, panel_rows); the modals and their pages from
+    _texts_buttons, _texts_modal and _texts_change in configuration_card.py
+    (DiscordLimits.MODAL_INPUTS); an emoji typed is found by found_emoji and worn by
+    worn_emojis in app/core/emoji.py. The page sets the button's look and the text
+    roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions:
+  - group: card
+    items:
+    - name: edit
+      emoji: ''
+      description: >-
+        Labelled by the section's `button.label` (Escolher emojis), with the places of
+        its values when the values need more than one modal; off while no value is
+        picked.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: section
+    type: value_texts
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: label
+    type: text
+    style: label
+    description: The section's emoji and label, the emoji outside the bold.
+  - name: values
+    type: text
+    style: value
+    content: [texts.empty_value]
+    description: >-
+      Each value another field picked after the text it wears, one per line in a quote
+      (`> 1️⃣ @Gamer`); a value with no text wears the number of its place, never one a
+      value already wears; "> Em branco" while nothing is picked.
+  - name: buttons
+    type: buttons
+    content: [texts.setup_frame.value_places]
+    description: >-
+      One grey button under the lines, labelled by the section's `button.label`; a card
+      of more values than a modal holds gets a button per modal, "Escolher emojis (1 a
+      5)" and "(6 a 10)".
+  - name: modal
+    type: control
+    description: >-
+      One modal of a field per value: each field's label leads with the value's text and
+      names the value in plain text, a role after an `@` ("1️⃣ Emoji do cargo
+      @Valorant": a modal label cannot mention, and a server emoji reads `:valorant:`
+      there), cut with an ellipsis at Discord's 45 characters; its line says what it
+      takes; it opens on that text.
+  - name: divider
+    type: divider
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: one_modal
+    description: >-
+      Up to five values: one button opens the one modal of a field per value.
+  - name: several_modals
+    description: >-
+      More values than a modal holds: a button per modal, "Escolher emojis (1 a 5)" and
+      "(6 a 10)", and the line the modal offers on top moves into the first field's line
+      when the modal is full, so no value loses its field.
+  - name: refused
+    props: [modal.validation]
+    description: >-
+      A refused text saves nothing: one warning card under the card names the value and
+      why, and the button opens again on everything typed.
+  - name: on_review_and_panel
+    description: >-
+      The review and the panel read the block as the card does: the bare bold label, no
+      colon, as a quoted text reads ("**Emoji de cada cargo**"), then one value per line
+      in a quote, the next setting's line starting outside it, since a Discord quote
+      ends at the first line without its `> `.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      One block lists each value after its text, one modal of a field per value behind
+      one button, each field's label leading with the value's text.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_choose_emojis_opens_one_modal_with_a_field_per_role
+  - rule: >-
+      A modal holds five components, a line of text among them, so a card of more values
+      than five gets a button per modal, and the line the modal offers on top (the
+      server's emojis, by a real name of one Keiko can use, only while the server has
+      one) moves into the first field's line when the modal is full.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_a_menu_of_more_roles_than_a_modal_holds_gets_a_button_per_modal
+  - rule: A field's label is cut with an ellipsis at Discord's 45 characters.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_a_long_role_name_is_cut_to_the_length_a_modal_label_holds
+  - rule: >-
+      A refused text saves nothing: one warning card under the card names the value and
+      why, and the button opens again on everything typed.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_a_refused_emoji_keeps_what_was_typed_and_says_which_role_and_why
+  - rule: >-
+      The card, the review and the panel read each value after its text, one per line in
+      a quote, under the bare bold label.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_chosen_emojis_lead_their_roles_on_the_card_the_review_and_the_panel
+
+  # Source: the code that draws it.
+  source:
+    files:
+    - app/forms/form/actions/configuration_card.py:_texts_preview
+    - app/forms/form/actions/configuration_card.py:_texts_buttons
+    - app/forms/form/actions/configuration_card.py:_texts_modal
+    - app/forms/form/actions/configuration_card.py:_texts_change
+    - app/forms/form/responses/summary.py:worn_lines
+    - app/core/emoji.py:found_emoji
+    - app/core/emoji.py:worn_emojis
+    - app/forms/discord/views.py:FormModal
+    content: [texts.setup_frame.value_places, texts.empty_value]

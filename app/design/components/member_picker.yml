@@ -1,92 +1,130 @@
-name: Member picker
-summary: 'On a list keyed by a member, the panel asks for the member on a card with one member select: to edit one, to remove several, or to find one. Finding one draws the found item''s screen: its lines beside the member''s picture, Editar and a red Remover, then Voltar.'
-use_for: 'The birthdays'' panel: Editar, Remover and 🔎 Pesquisar.'
-picked_by:
-- at: step
-  type: list
-  key: search
-engine: The panel's Editar, Remover or 🔎 Pesquisar on a list keyed by a member (uses_member_picker).
-drawn_by:
-- app/forms/form/form.py:member_picker_screen
-- app/forms/form/form.py:open_member_picker
-- app/forms/form/manager.py:found_screen
-- app/forms/form/responses/summary.py:uses_member_picker
-picture: default
-copy_keys:
-- commands.responses.edit_member
-- commands.responses.remove_member
-- commands.responses.search_member
-- texts.placeholders.user
-- buttons.confirm
-- buttons.back
-- buttons.edit
-- buttons.remove
-anatomy:
-- id: title
-  kind: text
-  role: title
-  copy_keys:
-  - commands.responses.search_member
-  says: '"🔎 Pesquisar um membro", "👤 Selecione um membro para editar" or "👤 Selecione os membros para remover", Keiko''s picture beside it.'
-- id: description
-  kind: text
-  role: body
-  copy_keys:
-  - commands.responses.search_member
-  says: Which member to pick, and what for.
-- id: select
-  kind: control
-  copy_keys:
-  - texts.placeholders.user
-  says: '"Escolher membro", one member, or several to remove.'
-- id: found_title
-  kind: text
-  role: title
-  says: 'The found item''s screen: its `search.screen.title` with the member, else the list''s emoji and the item''s name.'
-- id: found_lines
-  kind: body
-  says: The item's lines, with no emoji, the member's picture beside them.
-- id: footer
-  kind: text
-  role: secondary
-  says: A divider and the report line.
-- id: buttons
-  kind: buttons
-  says: The rows under the select and the found item.
-# open: a row of the picker or the found item -> its buttons, in order
-rows:
-  pick:
-  - name: confirm
-    says: To edit or remove, once the member is picked.
-  - name: back
-  find:
-  - name: back
-    says: Pesquisar answers on the pick, with no Confirmar.
-  found:
+name: member_picker
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Member picker
+  category: input
+  description: >-
+    On a list keyed by a member, the panel asks for the member on a card with one member
+    select: to edit one, to remove several, or to find one. Finding one draws the found
+    item's screen: its lines beside the member's picture, Editar and a red Remover, then
+    Voltar.
+  when_to_use: 'The birthdays'' panel: Editar, Remover and 🔎 Pesquisar.'
+  notes: >-
+    Whether a list uses the member picker comes from its unique key
+    (uses_member_picker); what each pick does from the engine. The page sets the
+    picture, the buttons' look and the text roles.
+  open_questions:
+  - >-
+    The found item's screen draws no picture of Keiko beside its title, the member's
+    picture sitting beside the item instead, while the picker's own screens wear the
+    component's picture (default). Approved as drawn, or should the found screen wear
+    Keiko's picture too?
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: default
+  actions:
+  - group: pick
+    items:
+    - name: confirm
+      description: To edit or remove, once the member is picked.
+    - name: back
+  - group: find
+    items:
+    - name: back
+      description: Pesquisar answers on the pick, with no Confirmar.
+  - group: found
+    items:
+    - name: edit
+    - name: remove
+  - group: found_below
+    items:
+    - name: back
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: step
+    type: list
+    key: search
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    content: [commands.responses.search_member]
+    description: >-
+      "🔎 Pesquisar um membro", "👤 Selecione um membro para editar" or "👤 Selecione os
+      membros para remover", Keiko's picture beside it.
+  - name: description
+    type: text
+    style: body
+    content: [commands.responses.search_member]
+    description: Which member to pick, and what for.
+  - name: select
+    type: control
+    content: [texts.placeholders.user]
+    description: '"Escolher membro", one member, or several to remove.'
+  - name: found_title
+    type: text
+    style: title
+    description: >-
+      The found item's screen: its `search.screen.title` with the member, else the
+      list's emoji and the item's name.
+  - name: found_lines
+    type: body
+    description: The item's lines, with no emoji, the member's picture beside them.
+  - name: footer
+    type: text
+    style: secondary
+    description: A divider and the report line.
+  - name: buttons
+    type: buttons
+    description: The rows under the select and the found item.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
   - name: edit
+    description: 'Editar: one member, then Confirmar.'
   - name: remove
-  found_below:
-  - name: back
-# open: variant names -> how a screen comes to draw it
-variants:
-  edit:
-    says: 'Editar: one member, then Confirmar.'
-  remove:
-    says: 'Remover: several members, then Confirmar, then the remove dialog.'
-  find:
-    says: '🔎 Pesquisar: one member, answered on the pick, then the found item''s screen.'
-    keys:
-    - search
-rules:
-- says: A list keyed by a member gets 🔎 Pesquisar, and an empty list offers none.
-  pinned_by:
-  - tests/forms/form/test_manager.py::test_an_empty_list_offers_no_search
-- says: Editar beside a member-keyed list opens the member picker.
-  pinned_by:
-  - tests/forms/form/test_manager.py::test_edit_beside_a_member_keyed_list_opens_the_member_picker
-- says: The member a search found is removed through the panel's confirmation.
-  pinned_by:
-  - tests/forms/form/test_manager.py::test_the_member_a_search_found_is_removed_through_the_panels_confirmation
-in_code: Whether a list uses the member picker comes from its unique key (uses_member_picker); what each pick does from the engine. The page sets the picture, the buttons' look and the text roles.
-questions:
-- The found item's screen draws no picture of Keiko beside its title, the member's picture sitting beside the item instead, while the picker's own screens wear the component's picture (default). Approved as drawn, or should the found screen wear Keiko's picture too?
+    description: 'Remover: several members, then Confirmar, then the remove dialog.'
+  - name: find
+    props: [search]
+    description: >-
+      🔎 Pesquisar: one member, answered on the pick, then the found item's screen.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: A list keyed by a member gets 🔎 Pesquisar, and an empty list offers none.
+    by: ['tests/forms/form/test_manager.py::test_an_empty_list_offers_no_search']
+  - rule: Editar beside a member-keyed list opens the member picker.
+    by:
+    - tests/forms/form/test_manager.py::test_edit_beside_a_member_keyed_list_opens_the_member_picker
+  - rule: The member a search found is removed through the panel's confirmation.
+    by:
+    - tests/forms/form/test_manager.py::test_the_member_a_search_found_is_removed_through_the_panels_confirmation
+
+  # Source: the code that draws it.
+  source:
+    entry: >-
+      The panel's Editar, Remover or 🔎 Pesquisar on a list keyed by a member
+      (uses_member_picker).
+    files:
+    - app/forms/form/form.py:member_picker_screen
+    - app/forms/form/form.py:open_member_picker
+    - app/forms/form/manager.py:found_screen
+    - app/forms/form/responses/summary.py:uses_member_picker
+    content:
+    - commands.responses.edit_member
+    - commands.responses.remove_member
+    - commands.responses.search_member
+    - texts.placeholders.user
+    - buttons.confirm
+    - buttons.back
+    - buttons.edit
+    - buttons.remove

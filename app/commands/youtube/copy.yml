@@ -13,7 +13,7 @@ command:
   setup:
     label:
       en-us: YouTube Videos
-      pt-br: YouTube Vídeos
+      pt-br: Vídeos do YouTube
     description:
       en-us: I let the server know when a new video is out
       pt-br: Aviso no servidor quando sai um vídeo novo no canal
@@ -21,7 +21,7 @@ command:
   stats:
     title:
       en-us: 📊 YouTube Videos Statistics
-      pt-br: 📊 Estatísticas de YouTube Vídeos
+      pt-br: 📊 Estatísticas de Vídeos do YouTube
     delivered:
       one:
         en-us: ✅ I sent 1 new video notification in the last $days days!
@@ -38,16 +38,16 @@ ui:
         en-us: Youtuber already set up
         pt-br: Youtuber já configurado
       message:
-        en-us: This youtuber is already on the list! To change anything about them, click **Back**, then **Edit** on their notification. 🐶
-        pt-br: Esse youtuber já está na lista! Para mudar alguma coisa dele, clique em **Voltar** e depois em **Editar** na notificação dele. 🐶
+        en-us: This youtuber is already on the list! Pick another one with **${ref.choose_youtuber}**. 🐶
+        pt-br: Esse youtuber já está na lista! Escolha outro em **${ref.choose_youtuber}**. 🐶
       refusal: field
     youtuber_not_found:
       title:
         en-us: Youtuber not found
         pt-br: Youtuber não encontrado
       message:
-        en-us: I'm sorry, but I couldn't find the youtuber you're looking for. Please check the name and try again.
-        pt-br: Desculpe, mas não consegui encontrar o youtuber que você está procurando. Por favor, verifique o nome e tente novamente.
+        en-us: I'm sorry, but I couldn't find that youtuber. Check the name and try again!
+        pt-br: Sinto muito, mas não encontrei esse youtuber. Confira o nome e tente de novo!
     preview_needs_youtuber:
       title:
         en-us: Youtuber required

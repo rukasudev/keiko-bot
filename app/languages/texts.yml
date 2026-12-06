@@ -56,7 +56,7 @@ file_attached:
   pt-br: anexada
 
 preview_empty:
-  en-us: I don't have any message written yet! Write one and I'll show you exactly how it arrives. 🐶
+  en-us: I don't have any message written yet! Write one and I'll show you exactly how it will look. 🐶
   pt-br: Ainda não tenho nenhuma mensagem escrita! Escreva uma e eu te mostro exatamente como ela chega. 🐶
 
 unknown_language:
@@ -137,16 +137,16 @@ placeholders:
     pt-br: Escolher membro
   edit:
     en-us: Select the settings you want to edit
-    pt-br: Selecione as configurações que deseja editar
+    pt-br: Escolha o que você quer editar
   remove:
     en-us: Select the items you want to remove
-    pt-br: Selecione os itens que deseja remover
+    pt-br: Escolha os itens que você quer remover
 
 # open: the part of the design gallery -> its line
 design_gallery:
   header:
     en-us: "⬇️ Select one of the designs below:"
-    pt-br: "⬇️ Selecione um dos designs abaixo:"
+    pt-br: "⬇️ Escolha um dos designs abaixo:"
   footer:
     en-us: ⬆️ Scroll up to see all options
     pt-br: ⬆️ Role para cima para ver todas as opções
@@ -169,8 +169,8 @@ notices:
 # open: a parent slash group -> its name
 groups:
   moderations:
-    en-us: moderations
-    pt-br: moderações
+    en-us: moderation
+    pt-br: moderação
   notifications:
     en-us: notifications
     pt-br: notificações
@@ -259,8 +259,8 @@ permissions:
     en-us: ⚠️ A configured channel no longer exists
     pt-br: ⚠️ Um canal configurado não existe mais
   role_above:
-    en-us: ⚠️ The <@&$role> role is above mine, so I can't assign it
-    pt-br: ⚠️ O cargo <@&$role> está acima do meu, então não consigo atribuí-lo
+    en-us: ⚠️ The <@&$role> role is above mine, so I can't give it
+    pt-br: ⚠️ O cargo <@&$role> está acima do meu, então não consigo dar esse cargo
 
 # open: a Discord permission flag -> its name
 permission_names:
@@ -289,11 +289,15 @@ recent:
     en-us: 💤 Nothing new in the last $days days.
     pt-br: 💤 Nenhuma novidade nos últimos $days dias.
   refused_one:
-    en-us: ⚠️ In the last $days days, I couldn't do my job once because of a missing permission. Check **Permissions** on `${context.commands.setup}`!
-    pt-br: ⚠️ Nos últimos $days dias, 1 vez eu não consegui fazer meu trabalho por falta de permissão. Confira em **Permissões** no `${context.commands.setup}`!
+    text:
+      en-us: ⚠️ In the last $days days, I couldn't do my job once because of a missing permission. Check **Permissions** in `${context.commands.setup}`!
+      pt-br: ⚠️ Nos últimos $days dias, deixei de fazer meu trabalho 1 vez por falta de permissão. Confira em **Permissões** no `${context.commands.setup}`!
+    actions: [permissions]
   refused_many:
-    en-us: ⚠️ In the last $days days, I couldn't do my job $count times because of a missing permission. Check **Permissions** on `${context.commands.setup}`!
-    pt-br: ⚠️ Nos últimos $days dias, $count vezes eu não consegui fazer meu trabalho por falta de permissão. Confira em **Permissões** no `${context.commands.setup}`!
+    text:
+      en-us: ⚠️ In the last $days days, I couldn't do my job $count times because of a missing permission. Check **Permissions** in `${context.commands.setup}`!
+      pt-br: ⚠️ Nos últimos $days dias, deixei de fazer meu trabalho $count vezes por falta de permissão. Confira em **Permissões** no `${context.commands.setup}`!
+    actions: [permissions]
 
 # open: the message an admin job posts -> its line
 admin_logs:
@@ -314,5 +318,7 @@ admin_logs:
     pt-br: Enviei em $files arquivos, um por mensagem.
 
 job_failed:
-  en-us: "I'm sorry, but I couldn't finish this task. Try again later, or tell me with `${context.commands.report}`!"
-  pt-br: "Sinto muito, mas não consegui terminar esta tarefa. Tente de novo mais tarde, ou me conte pelo `${context.commands.report}`!"
+  text:
+    en-us: I'm sorry, but I couldn't finish this task. Try again later, or tell me with the button below!
+    pt-br: Sinto muito, mas não consegui terminar esta tarefa. Tente de novo mais tarde, ou me conte no botão abaixo!
+  actions: [report_problem]

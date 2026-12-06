@@ -1,7 +1,7 @@
 """Event documents as `analytics.record` writes them, for tests that seed the three
 event collections directly."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Mapping, Optional
 
 from app.data import data, wait
@@ -104,3 +104,23 @@ def lifecycle(mongo_client: Any, guild_id: str, cog: str) -> List[str]:
         lifecycle_key(document["type"])
         for document in mongo_client.events.changes.find({"guild_id": guild_id, "cog": cog})
     ]
+
+
+def day_count(
+    mongo: Any,
+    *,
+    guild_id: str,
+    key: str,
+    event: str,
+    count: int = 1,
+    days_ago: int = 1,
+) -> None:
+    """Seed `count` of `event` for the feature `key`, `days_ago` days back, as
+    `analytics.counts` keeps a server's month of counts by day."""
+    moment = datetime.now(timezone.utc) - timedelta(days=days_ago)
+    mongo.analytics.counts.insert_one({
+        "_id": f"{guild_id}|{moment:%Y-%m}|{key}|{days_ago}|{event}",
+        "guild_id": guild_id,
+        "month": f"{moment:%Y-%m}",
+        "days": {f"{moment:%d}": {f"{event}|{key}": count}},
+    })

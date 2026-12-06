@@ -20,7 +20,12 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from scripts.keiko.command import ScaffoldError, main, scaffold  # noqa: E402
+from scripts.keiko.command import (  # noqa: E402
+    ScaffoldError,
+    main,
+    next_steps,
+    scaffold,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -112,6 +117,17 @@ def test_a_name_that_is_no_folder_name_is_refused(tmp_path, name):
 def test_the_command_line_says_why_it_refused(capsys):
     assert main(["Good"]) == 1
     assert "not a command folder name" in capsys.readouterr().err
+
+
+def test_a_form_command_is_sent_to_the_design_catalog_for_its_looks():
+    """The author of a form picks its field styles and components from the catalog."""
+    with_form = next_steps("good_boy", form=True)
+    plain = next_steps("good_boy", form=False)
+
+    assert "app/design/styles.yml" in with_form
+    assert "docs/design-system.md" in with_form
+    assert "app/design" not in plain
+    assert "COMMANDS" in plain and "COMMANDS" in with_form
 
 
 def test_make_command_passes_the_name_and_the_form():

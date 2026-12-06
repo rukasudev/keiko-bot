@@ -1,175 +1,282 @@
-name: Panel
-summary: 'What the slash command opens once the feature is set up: the intro''s title, "(Pausado)" after it while paused, Keiko''s picture and what the feature is doing, the blocks as the review draws them, the Ações category when the feature has operations of its own, the plain report line, then one grey row of buttons outside the card.'
-use_for: Every feature's panel, and the place every edit, question and dialog of the feature is opened from.
-engine: The slash command of a feature already set up opens a Manage session (Runtime.open_feature), and manager.decide draws its panel.
-drawn_by:
-- app/forms/form/manager.py:panel_screen
-- app/forms/form/manager.py:panel_buttons
-- app/forms/form/manager.py:_without_its_emoji
-- app/forms/form/manager.py:_titled_settings
-- app/forms/form/manager.py:_operations
-- app/forms/form/manager.py:_pages
-- app/forms/form/manager.py:_footer
-- app/forms/form/responses/summary.py:panel_rows
-- app/forms/form/responses/summary.py:panel_groups
-- app/forms/discord/views.py:_panel
-- app/forms/discord/views.py:_panel_parts
-- app/ui/embed.py:card_header
-picture: default
-copy_keys:
-- texts.paused_suffix
-- texts.panel_actions.title
-- texts.panel_actions.settings
-- vocabulary.fallbacks.footer
-- buttons.edit
-- buttons.pause
-- buttons.unpause
-- buttons.disable
-- buttons.add
-- buttons.remove
-- buttons.history
-- buttons.stats
-- buttons.help
-- buttons.search
-- texts.panel_saved
-- buttons.back
-anatomy:
-- id: title
-  kind: text
-  role: title
-  copy_keys:
-  - texts.paused_suffix
-  says: The intro's title, its application emoji once uploaded, "(Pausado)" after it while paused, Keiko's picture beside it.
-- id: description
-  kind: text
-  role: body
-  copy_keys:
-  - texts.panel_saved
-  says: The intro's `panel.description`, what the feature is doing, else its description; right after an edit is saved, once, a blank line and the line naming what changed.
-- id: settings_heading
-  kind: text
-  role: block_heading
-  copy_keys:
-  - texts.panel_actions.settings
-  says: '"### Configurações", only when the panel draws Ações and its first block has no heading of its own.'
-- id: blocks
-  kind: body
-  says: The settings blocks as the review draws them, with no "(opcional)" and no block heading the release did not have.
-- id: actions
-  kind: text
-  role: block_heading
-  copy_keys:
-  - texts.panel_actions.title
-  says: '"### Ações": one row per operation, its bold name with no emoji over what it does in subtext, its button beside carrying the emoji.'
-- id: footer
-  kind: text
-  role: secondary
-  copy_keys:
-  - vocabulary.fallbacks.footer
-  says: A divider and the plain report line, with no step.
-- id: buttons
-  kind: buttons
-  says: The bottom row, outside the card, every button grey.
-# open: a row of the panel -> its buttons, in order
-rows:
-  block:
-  - name: edit
-    says: Beside a block whose rows it edits, under the field's own label when its button writes one.
-  - name: add
-    says: In place of Editar beside a field whose own button reads Adicionar.
-  under_blocks:
-  - name: search
-    says: A list keyed by a member, while it holds an item, on a row of its own under the blocks.
-  - name: add
-    says: Beside Pesquisar when the searched list turns pages.
-  below:
-  - feature: true
-    says: 'The feature''s views of the settings come first (PanelExtras.extra_buttons), each in the look its copy writes: the welcome''s Pré-visualizar.'
-  - name: edit
-    emoji: 📝
-    says: Only while some setting has no Editar of its own.
-  - name: pause
-    says: While the feature is on.
-  - name: unpause
-    says: While it is paused; it drops ▶️ when the panel's title wears it.
-  - name: disable
-  - name: add
-    says: Only for a list the card does not draw, while it holds fewer than its most.
-  - name: remove
+name: panel
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Panel
+  category: layout
+  description: >-
+    What the slash command opens once the feature is set up: the intro's title,
+    "(Pausado)" after it while paused, Keiko's picture and what the feature is doing,
+    the blocks as the review draws them, the Ações category when the feature has
+    operations of its own, the plain report line, then one grey row of buttons outside
+    the card.
+  when_to_use: >-
+    Every feature's panel, and the place every edit, question and dialog of the feature
+    is opened from.
+  do:
+  - >-
+    Declare a panel operation in `panel_asides` on the FEATURE (`panel_asides =
+    ("sync",)` in app/commands/<command>/service.py), the row's name and line in
+    `command.panel.actions.<aside>` of its copy.yml, its button and its emoji in
+    `ui.buttons.<aside>` (`emoji: 🔄`), and ask with a `card: true` Response.
+  dont:
+  - Never add an Ações button.
+  - Never repeat one of the engine's button emojis in a label.
+  notes: >-
+    Which buttons show (the extras, 📝 Editar, Pausar or Despausar, the list's Adicionar
+    and Remover) comes from panel_buttons and the saved state; the blocks from
+    summary.py; the Ações category from the feature's panel_asides, drawn by _operations
+    and _titled_settings in manager.py (texts.panel_actions.title and settings); a
+    button that would wear the title's emoji drops it in _without_its_emoji. The page
+    sets the order and the look of each row, the picture and the text roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: default
+  actions:
+  - group: block
+    items:
+    - name: edit
+      description: >-
+        Beside a block whose rows it edits, under the field's own label when its button
+        writes one.
+    - name: add
+      description: In place of Editar beside a field whose own button reads Adicionar.
+  - group: under_blocks
+    items:
+    - name: search
+      description: >-
+        A list keyed by a member, while it holds an item, on a row of its own under the
+        blocks.
+    - name: add
+      description: Beside Pesquisar when the searched list turns pages.
+  - group: below
+    items:
+    - feature: true
+      description: >-
+        The feature's views of the settings come first (PanelExtras.extra_buttons), each
+        in the look its copy writes: the welcome's Pré-visualizar.
+    - name: edit
+      emoji: 📝
+      description: Only while some setting has no Editar of its own.
+    - name: pause
+      description: While the feature is on.
+    - name: unpause
+      description: While it is paused; it drops ▶️ when the panel's title wears it.
+    - name: disable
+    - name: add
+      description: >-
+        Only for a list the card does not draw, while it holds fewer than its most.
+    - name: remove
+      style: secondary
+      description: >-
+        Grey here; only for a list the card does not draw and nobody searches, holding
+        more than it must keep.
+    - name: history
+    - name: stats
+    - name: help
+    - name: back
+      description: >-
+        Only on a panel /setup's Gerenciar drew over its category page, last, since a
+        view's own actions come before Back and the panel has no Cancelar; it closes the
+        panel and draws that page again.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    content: [texts.paused_suffix]
+    description: >-
+      The intro's title, its application emoji once uploaded, "(Pausado)" after it while
+      paused, Keiko's picture beside it.
+  - name: description
+    type: text
+    style: body
+    content: [texts.panel_saved]
+    description: >-
+      The intro's `panel.description`, what the feature is doing, else its description;
+      right after an edit is saved, once, a blank line and the line naming what changed.
+  - name: settings_heading
+    type: text
+    style: block_heading
+    content: [texts.panel_actions.settings]
+    description: >-
+      "### Configurações", only when the panel draws Ações and its first block has no
+      heading of its own.
+  - name: blocks
+    type: body
+    description: >-
+      The settings blocks as the review draws them, with no "(opcional)" and no block
+      heading the release did not have.
+  - name: actions
+    type: text
+    style: block_heading
+    content: [texts.panel_actions.title]
+    description: >-
+      "### Ações": one row per operation, its bold name with no emoji over what it does
+      in subtext, its button beside carrying the emoji.
+  - name: footer
+    type: text
     style: secondary
-    says: Grey here; only for a list the card does not draw and nobody searches, holding more than it must keep.
-  - name: history
-  - name: stats
-  - name: help
-  - name: back
-    says: Only on a panel /setup's Gerenciar drew over its category page, last, since a view's own actions come before Back and the panel has no Cancelar; it closes the panel and draws that page again.
-# open: variant names -> how a screen comes to draw it
-variants:
-  active:
-    says: 'The feature is on: the title reads its name and the row offers ⏸️ Pausar.'
-    facts:
-    - global.facts.feature_state
-  paused:
-    says: The title reads "(Pausado)" after the name and the row offers ▶️ Despausar; the blocks are the same.
-    facts:
-    - global.facts.feature_state
-  with_actions:
-    says: 'A feature with operations of its own (`panel_asides` on its FEATURE) draws "### Ações" and heads its settings "### Configurações"; there is no Ações button (the golden `form.panel` of `default_roles`: "## 👩‍🎓 Cargos Automáticos", "### Configurações" over "👥 **Cargos para membros:** @Membro", "🤖 **Cargos para bots:** @Bots" and "⏳ **Cargos por tempo no servidor:** Em branco", each with its Editar, "### Ações" over "**Sincronizar cargos**" and "-# Dou os cargos para membros e os cargos para bots a quem já está no servidor." beside 🔄 Sincronizar, the report line, then Pausar, Desativar, Histórico, Estatísticas, Ajuda).'
-  paged:
-    says: 'Lists and pages: one block per item with Editar, Pré-visualizar and a red Remover (`remove: item`); a long list turns pages with Anterior and Próxima, no arrow (PanelExtras.pages); a list keyed by a member gets 🔎 Pesquisar (`search`).'
-  searched:
-    says: A list keyed by a member gets 🔎 Pesquisar on a row of its own under the blocks, above Ações.
-  edit_row:
-    says: 📝 Editar joins the bottom row only while some setting has no Editar of its own.
-  saved:
-    says: The panel drawn right after an edit is saved says once, under its description and a blank line, "✨ Alterei **<setting>** com sucesso! Para ver todas as alterações, clique em **Histórico**!" (texts.panel_saved), naming the settings that changed as the panel names them, without their emoji; any later drawing drops it. An edit sends no message of its own (step 52 round 7).
-  over_setup:
-    says: The panel /setup's Gerenciar opens is drawn over the category page, the admin keeping one message, with a grey Voltar last in its row back to that page (step 52 round 8); the panel a feature's own command opens keeps its own message and has no Voltar.
-rules:
-- says: The blocks read as the review draws them, with no "(opcional)" and no block heading the release did not have; a heading only where it separates real groups.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_panel_marks_nothing_optional
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_value_of_the_panel_sits_beside_its_label_but_a_typed_line
-- says: 'A feature with operations of its own draws, inside the panel, "### Ações": one row per operation, its bold name with no emoji over what it does in -# subtext, its button beside carrying the emoji; the settings above are then headed "### Configurações", unless their first block has a heading of its own. There is no Ações button.'
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_panel_draws_its_operations_as_an_actions_category
-  - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_the_features_operations_are_the_actions_category_of_its_panel
-  - tests/forms/form/test_panel_cards.py::test_a_panel_with_actions_titles_its_settings_as_their_sibling
-- says: A view of the settings stays beside the block it shows (an item's Pré-visualizar, StreamElements' Comandos); the welcome's Pré-visualizar is the first button of the bottom row.
-  pinned_by:
-  - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_a_view_of_the_settings_is_the_first_button_of_the_panel
-- says: 'The bottom row sits outside the card, every button grey, in this order: the feature''s views of the settings, 📝 Editar, ⏸️ Pausar or ▶️ Despausar, ⏹️ Desativar, Adicionar and 🗑️ Remover, 📜 Histórico, 📊 Estatísticas, 🙋 Ajuda.'
-  pinned_by:
-  - tests/behavioral/contracts/test_every_panel_opens_its_statistics.py::test_every_panel_draws_its_grey_disable_beside_pause_and_help_last
-- says: A button that would wear the emoji of the panel's title drops it (YouTube Vídeos' ▶️ on Despausar).
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_draws_an_emoji_twice
-- says: 'The panel has no Cancelar: its grey ⏹️ Desativar asks first on a red question.'
-  pinned_by:
-  - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_every_panels_disable_question_offers_the_pause_while_it_is_on
-- says: Edits from the panel are titled for what they edit and draw no strip or counter; the panel and every screen it opens is a card.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_the_panel_opens_draws_a_strip
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_framed_screen_the_panel_opens_has_its_subtitle_and_the_report_line
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_screen_the_panel_opens_is_a_card
-- says: A paused panel draws the same blocks as a running one.
-  pinned_by:
-  - tests/forms/form/test_panel_cards.py::test_a_paused_panel_draws_the_same_blocks_as_a_running_one
-- says: Every panel fits Discord's limits, a full list included.
-  pinned_by:
-  - tests/behavioral/contracts/test_components_v2_limits.py::test_every_manager_panel_is_within_discord_limits
-  - tests/behavioral/contracts/test_components_v2_limits.py::test_a_panel_with_a_full_list_drawn_in_the_card_is_within_discord_limits
-- says: 'An edit saved on the panel sends no message of its own: the panel drawn again says once, under its description, which setting changed (texts.panel_saved).'
-  pinned_by:
-  - tests/behavioral/scenarios/test_panel_flow.py::test_an_edit_saved_on_the_panel_says_once_which_setting_changed
-- says: Voltar (`buttons.back`, no emoji) closes a panel /setup's Gerenciar drew over its category page and draws that page again; it is last in the row, since a view's own actions come before Back and the panel has no Cancelar (Manager.panel_screen while Context.back_to_opener holds).
-  pinned_by:
-  - tests/behavioral/scenarios/test_setup_flow.py::test_gerenciar_draws_the_panel_over_the_page_and_voltar_draws_the_page_again
-  - tests/behavioral/contracts/test_an_opener_can_end_a_setup.py::test_a_managers_voltar_draws_the_screen_it_came_from_and_closes_it_quietly
-- says: A long list turns pages with Anterior and Próxima, no arrow (PanelExtras.pages), and the history the same way (the `records` component).
-do:
-- 'Declare a panel operation in `panel_asides` on the FEATURE (`panel_asides = ("sync",)` in app/commands/<command>/service.py), the row''s name and line in `command.panel.actions.<aside>` of its copy.yml, its button and its emoji in `ui.buttons.<aside>` (`emoji: 🔄`), and ask with a `card: true` Response.'
-dont:
-- Never add an Ações button.
-- Never repeat one of the engine's button emojis in a label.
-in_code: Which buttons show (the extras, 📝 Editar, Pausar or Despausar, the list's Adicionar and Remover) comes from panel_buttons and the saved state; the blocks from summary.py; the Ações category from the feature's panel_asides, drawn by _operations and _titled_settings in manager.py (texts.panel_actions.title and settings); a button that would wear the title's emoji drops it in _without_its_emoji. The page sets the order and the look of each row, the picture and the text roles.
+    content: [vocabulary.fallbacks.footer]
+    description: A divider and the plain report line, with no step.
+  - name: buttons
+    type: buttons
+    description: The bottom row, outside the card, every button grey.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: active
+    facts: [global.facts.feature_state]
+    description: >-
+      The feature is on: the title reads its name and the row offers ⏸️ Pausar.
+  - name: paused
+    facts: [global.facts.feature_state]
+    description: >-
+      The title reads "(Pausado)" after the name and the row offers ▶️ Despausar; the
+      blocks are the same.
+  - name: with_actions
+    description: >-
+      A feature with operations of its own (`panel_asides` on its FEATURE) draws "###
+      Ações" and heads its settings "### Configurações"; there is no Ações button (the
+      golden `form.panel` of `default_roles`: "## 👩‍🎓 Cargos Automáticos", "###
+      Configurações" over "👥 **Cargos para membros:** @Membro", "🤖 **Cargos para bots:**
+      @Bots" and "⏳ **Cargos por tempo no servidor:** Em branco", each with its Editar,
+      "### Ações" over "**Sincronizar cargos**" and "-# Dou os cargos para membros e os
+      cargos para bots a quem já está no servidor." beside 🔄 Sincronizar, the report
+      line, then Pausar, Desativar, Histórico, Estatísticas, Ajuda).
+  - name: paged
+    description: >-
+      Lists and pages: one block per item with Editar, Pré-visualizar and a red Remover
+      (`remove: item`); a long list turns pages with Anterior and Próxima, no arrow
+      (PanelExtras.pages); a list keyed by a member gets 🔎 Pesquisar (`search`).
+  - name: searched
+    description: >-
+      A list keyed by a member gets 🔎 Pesquisar on a row of its own under the blocks,
+      above Ações.
+  - name: edit_row
+    description: >-
+      📝 Editar joins the bottom row only while some setting has no Editar of its own.
+  - name: saved
+    description: >-
+      The panel drawn right after an edit is saved says once, under its description and
+      a blank line, "✨ Alterei **<setting>** com sucesso! Para ver todas as alterações,
+      clique em **Histórico**!" (texts.panel_saved), naming the settings that changed as
+      the panel names them, without their emoji; any later drawing drops it. An edit
+      sends no message of its own.
+  - name: over_setup
+    description: >-
+      The panel /setup's Gerenciar opens is drawn over the category page, the admin
+      keeping one message, with a grey Voltar last in its row back to that page; the
+      panel a feature's own command opens keeps its own message and has no Voltar.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      The blocks read as the review draws them, with no "(opcional)" and no block
+      heading the release did not have; a heading only where it separates real groups.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_panel_marks_nothing_optional
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_value_of_the_panel_sits_beside_its_label_but_a_typed_line
+  - rule: >-
+      A feature with operations of its own draws, inside the panel, "### Ações": one row
+      per operation, its bold name with no emoji over what it does in -# subtext, its
+      button beside carrying the emoji; the settings above are then headed "###
+      Configurações", unless their first block has a heading of its own. There is no
+      Ações button.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_the_panel_draws_its_operations_as_an_actions_category
+    - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_the_features_operations_are_the_actions_category_of_its_panel
+    - tests/forms/form/test_panel_cards.py::test_a_panel_with_actions_titles_its_settings_as_their_sibling
+  - rule: >-
+      A view of the settings stays beside the block it shows (an item's Pré-visualizar,
+      StreamElements' Comandos); the welcome's Pré-visualizar is the first button of the
+      bottom row.
+    by:
+    - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_a_view_of_the_settings_is_the_first_button_of_the_panel
+  - rule: >-
+      The bottom row sits outside the card, every button grey, in this order: the
+      feature's views of the settings, 📝 Editar, ⏸️ Pausar or ▶️ Despausar, ⏹️
+      Desativar, Adicionar and 🗑️ Remover, 📜 Histórico, 📊 Estatísticas, 🙋 Ajuda.
+    by:
+    - tests/behavioral/contracts/test_every_panel_opens_its_statistics.py::test_every_panel_draws_its_grey_disable_beside_pause_and_help_last
+  - rule: >-
+      A button that would wear the emoji of the panel's title drops it (the ▶️ of Vídeos
+      do YouTube on Despausar).
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_draws_an_emoji_twice
+  - rule: >-
+      The panel has no Cancelar: its grey ⏹️ Desativar asks first on a red question.
+    by:
+    - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_every_panels_disable_question_offers_the_pause_while_it_is_on
+  - rule: >-
+      Edits from the panel are titled for what they edit and draw no strip or counter;
+      the panel and every screen it opens is a card.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_the_panel_opens_draws_a_strip
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_framed_screen_the_panel_opens_has_its_subtitle_and_the_report_line
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_screen_the_panel_opens_is_a_card
+  - rule: A paused panel draws the same blocks as a running one.
+    by:
+    - tests/forms/form/test_panel_cards.py::test_a_paused_panel_draws_the_same_blocks_as_a_running_one
+  - rule: Every panel fits Discord's limits, a full list included.
+    by:
+    - tests/behavioral/contracts/test_components_v2_limits.py::test_every_manager_panel_is_within_discord_limits
+    - tests/behavioral/contracts/test_components_v2_limits.py::test_a_panel_with_a_full_list_drawn_in_the_card_is_within_discord_limits
+  - rule: >-
+      An edit saved on the panel sends no message of its own: the panel drawn again says
+      once, under its description, which setting changed (texts.panel_saved).
+    by:
+    - tests/behavioral/scenarios/test_panel_flow.py::test_an_edit_saved_on_the_panel_says_once_which_setting_changed
+  - rule: >-
+      Voltar (`buttons.back`, no emoji) closes a panel /setup's Gerenciar drew over its
+      category page and draws that page again; it is last in the row, since a view's own
+      actions come before Back and the panel has no Cancelar (Manager.panel_screen while
+      Context.back_to_opener holds).
+    by:
+    - tests/behavioral/scenarios/test_setup_flow.py::test_gerenciar_draws_the_panel_over_the_page_and_voltar_draws_the_page_again
+    - tests/behavioral/contracts/test_an_opener_can_end_a_setup.py::test_a_managers_voltar_draws_the_screen_it_came_from_and_closes_it_quietly
+  - rule: >-
+      A long list turns pages with Anterior and Próxima, no arrow (PanelExtras.pages),
+      and the history the same way (the `records` component).
+
+  # Source: the code that draws it.
+  source:
+    entry: >-
+      The slash command of a feature already set up opens a Manage session
+      (Runtime.open_feature), and manager.decide draws its panel.
+    files:
+    - app/forms/form/manager.py:panel_screen
+    - app/forms/form/manager.py:panel_buttons
+    - app/forms/form/manager.py:_without_its_emoji
+    - app/forms/form/manager.py:_titled_settings
+    - app/forms/form/manager.py:_operations
+    - app/forms/form/manager.py:_pages
+    - app/forms/form/manager.py:_footer
+    - app/forms/form/responses/summary.py:panel_rows
+    - app/forms/form/responses/summary.py:panel_groups
+    - app/forms/discord/views.py:_panel
+    - app/forms/discord/views.py:_panel_parts
+    - app/ui/embed.py:card_header
+    content:
+    - texts.paused_suffix
+    - texts.panel_actions.title
+    - texts.panel_actions.settings
+    - vocabulary.fallbacks.footer
+    - buttons.edit
+    - buttons.pause
+    - buttons.unpause
+    - buttons.disable
+    - buttons.add
+    - buttons.remove
+    - buttons.history
+    - buttons.stats
+    - buttons.help
+    - buttons.search
+    - texts.panel_saved
+    - buttons.back

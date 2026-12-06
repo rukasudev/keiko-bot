@@ -1,82 +1,122 @@
-name: Design gallery
-summary: 'The banner design of a welcome. On the card, a select of the designs with the chosen design''s name quoted and its preview under it; on a part edit, a gallery: "⬇️ Selecione um dos designs abaixo:", one block per design with its name, what it is, its preview and a blue Selecionar, then "⬆️ Role para cima para ver todas as opções".'
-use_for: Mensagens de Boas-Vindas' Design do banner.
-picked_by:
-- at: section
-  type: design_select
-drawn_by:
-- app/forms/form/actions/configuration_card.py:_design_preview
-- app/forms/form/actions/configuration_card.py:_gallery
-- app/forms/form/actions/configuration_card.py:_options_select
-- app/forms/form/actions/action.py:design_gallery
-- app/forms/discord/views.py:_gallery
-- app/forms/discord/views.py:_accent
-accent: gallery
-copy_keys:
-- texts.design_gallery.header
-- texts.design_gallery.footer
-- buttons.select
-- buttons.back
-anatomy:
-- id: subtitle
-  kind: text
-  role: subtitle
-  says: The section's screen heading, its emoji after it ("## Design do banner 🎨").
-- id: header
-  kind: text
-  role: body
-  copy_keys:
-  - texts.design_gallery.header
-  says: '"⬇️ Selecione um dos designs abaixo:".'
-- id: divider
-  kind: divider
-- id: design
-  kind: text
-  role: label
-  says: Each design's name in bold over what it is.
-- id: preview
-  kind: picture
-  says: The design's preview.
-- id: select
-  kind: buttons
-  says: A blue Selecionar under each design.
-- id: footer_line
-  kind: text
-  role: body
-  copy_keys:
-  - texts.design_gallery.footer
-  says: '"⬆️ Role para cima para ver todas as opções", after a divider.'
-- id: footer
-  kind: text
-  role: secondary
-  says: The report line.
-# open: a row of the gallery -> its buttons, in order
-rows:
-  design:
+name: design_gallery
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Design gallery
+  category: input
+  description: >-
+    The banner design of a welcome. On the card, a select of the designs with the chosen
+    design's name quoted and its preview under it; on a part edit, a gallery: "⬇️
+    Selecione um dos designs abaixo:", one block per design with its name, what it is,
+    its preview and a blue Selecionar, then "⬆️ Role para cima para ver todas as
+    opções".
+  when_to_use: Mensagens de Boas-Vindas' Design do banner.
+  dont:
+  - Never write the number of designs in its header.
+  notes: >-
+    The designs, their previews and which one is chosen come from the section's
+    `options` and the feature's previews; the gallery's accent is read by views.py. The
+    page sets the accent, the buttons' look and the text roles.
+  open_questions:
+  - >-
+    The design gallery's card wears Discord's blurple (views.py `_accent`), a colour the
+    design system does not list. Approved as drawn, or should it wear Keiko blue?
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: gallery
+    image: null
+  actions:
+  - group: design
+    items:
+    - name: select
+  - group: screen
+    items:
+    - name: back
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: section
+    type: design_select
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: subtitle
+    type: text
+    style: subtitle
+    description: >-
+      The section's screen heading, its emoji after it ("## Design do banner 🎨").
+  - name: header
+    type: text
+    style: body
+    content: [texts.design_gallery.header]
+    description: '"⬇️ Selecione um dos designs abaixo:".'
+  - name: divider
+    type: divider
+  - name: design
+    type: text
+    style: label
+    description: Each design's name in bold over what it is.
+  - name: preview
+    type: image
+    description: The design's preview.
   - name: select
-  screen:
-  - name: back
-# open: variant names -> how a screen comes to draw it
-variants:
-  on_card:
-    says: A select of the designs on the card, the chosen design's name quoted and its preview under the label.
-  gallery:
-    says: 'The part edit the panel''s Editar opens: one block per design, each with its preview and its Selecionar.'
-rules:
-- says: A selection among designs reads "⬇️ Selecione um dos designs abaixo:" over them and "⬆️ Role para cima para ver todas as opções" under them, never their count.
-- says: The gallery opened from the panel draws its subtitle and closes on the report line, within Discord's limits.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_framed_screen_the_panel_opens_has_its_subtitle_and_the_report_line
-  - tests/behavioral/contracts/test_components_v2_limits.py::test_the_welcome_gallery_opened_from_the_panel_is_within_discord_limits
-- says: A design section opens the gallery and keeps the chosen design.
-  pinned_by:
-  - tests/forms/form/test_form.py::test_a_design_section_opens_the_gallery_and_keeps_the_chosen_design
-- says: Welcome draws its banner previews only after its first screen went out.
-  pinned_by:
-  - tests/forms/discord/test_discord_adapter.py::test_the_first_screen_goes_out_before_the_previews_start_drawing
-  - tests/forms/discord/test_discord_adapter.py::test_a_click_that_opens_the_gallery_is_answered_before_the_previews_wait
-dont:
-- Never write the number of designs in its header.
-in_code: The designs, their previews and which one is chosen come from the section's `options` and the feature's previews; the gallery's accent is read by views.py. The page sets the accent, the buttons' look and the text roles.
-questions:
-- The design gallery's card wears Discord's blurple (views.py `_accent`), a colour the design system does not list. Approved as drawn, or should it wear Keiko blue?
+    type: buttons
+    description: A blue Selecionar under each design.
+  - name: footer_line
+    type: text
+    style: body
+    content: [texts.design_gallery.footer]
+    description: '"⬆️ Role para cima para ver todas as opções", after a divider.'
+  - name: footer
+    type: text
+    style: secondary
+    description: The report line.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: on_card
+    description: >-
+      A select of the designs on the card, the chosen design's name quoted and its
+      preview under the label.
+  - name: gallery
+    description: >-
+      The part edit the panel's Editar opens: one block per design, each with its
+      preview and its Selecionar.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      A selection among designs reads "⬇️ Selecione um dos designs abaixo:" over them
+      and "⬆️ Role para cima para ver todas as opções" under them, never their count.
+  - rule: >-
+      The gallery opened from the panel draws its subtitle and closes on the report
+      line, within Discord's limits.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_framed_screen_the_panel_opens_has_its_subtitle_and_the_report_line
+    - tests/behavioral/contracts/test_components_v2_limits.py::test_the_welcome_gallery_opened_from_the_panel_is_within_discord_limits
+  - rule: A design section opens the gallery and keeps the chosen design.
+    by:
+    - tests/forms/form/test_form.py::test_a_design_section_opens_the_gallery_and_keeps_the_chosen_design
+  - rule: Welcome draws its banner previews only after its first screen went out.
+    by:
+    - tests/forms/discord/test_discord_adapter.py::test_the_first_screen_goes_out_before_the_previews_start_drawing
+    - tests/forms/discord/test_discord_adapter.py::test_a_click_that_opens_the_gallery_is_answered_before_the_previews_wait
+
+  # Source: the code that draws it.
+  source:
+    files:
+    - app/forms/form/actions/configuration_card.py:_design_preview
+    - app/forms/form/actions/configuration_card.py:_gallery
+    - app/forms/form/actions/configuration_card.py:_options_select
+    - app/forms/form/actions/action.py:design_gallery
+    - app/forms/discord/views.py:_gallery
+    - app/forms/discord/views.py:_accent
+    content:
+    - texts.design_gallery.header
+    - texts.design_gallery.footer
+    - buttons.select
+    - buttons.back

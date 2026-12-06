@@ -32,41 +32,43 @@ DASHES = ("—", "–")
 
 def _rules(rules: tuple[Rule, ...]) -> Iterator[str]:
     for rule in rules:
-        yield rule.says
+        yield rule.rule
 
 
 def _component(component: Component) -> Iterator[str]:
-    yield component.name
-    yield component.summary
-    yield component.use_for
-    yield component.engine
-    for slot in component.anatomy:
-        yield slot.says
-    for buttons in component.rows.values():
-        for button in buttons:
-            yield button.says
-    for variant in component.variants.values():
-        yield variant.says
-    yield from _rules(component.rules)
-    yield from component.do
-    yield from component.dont
-    yield component.in_code
-    yield from component.questions
+    docs, interface = component.docs, component.interface
+    yield docs.title
+    yield docs.description
+    yield docs.when_to_use
+    yield interface.source.entry
+    for slot in interface.slots:
+        yield slot.description
+    for group in component.keiko.actions:
+        for button in group.items:
+            yield button.description
+    for variant in interface.variants:
+        yield variant.description
+    yield from _rules(interface.tests)
+    yield from docs.do
+    yield from docs.dont
+    yield docs.notes
+    yield from docs.open_questions
 
 
 def _flow(flow: Flow) -> Iterator[str]:
-    yield flow.name
-    yield flow.summary
-    for step in flow.steps:
-        yield step.says
-    yield from _rules(flow.rules)
+    yield flow.docs.title
+    yield flow.docs.description
+    for step in flow.interface.steps:
+        yield step.description
+    yield from _rules(flow.interface.tests)
 
 
 def _prose(found: Catalog) -> set[str]:
-    texts: list[str] = [colour.use for colour in found.colours.values()]
-    texts += [colour.use for colour in found.tokens.platforms.values()]
-    texts += [picture.use for picture in found.pictures.values()]
-    texts += list(_rules(found.tokens.rules))
+    texts: list[str] = [colour.description for colour in found.colours.values()]
+    platforms = found.tokens.keiko.colors.platforms
+    texts += [colour.description for colour in platforms.values()]
+    texts += [picture.description for picture in found.pictures.values()]
+    texts += list(_rules(found.tokens.interface.tests))
     for component in found.components.values():
         texts += list(_component(component))
     for flow in found.flows.values():

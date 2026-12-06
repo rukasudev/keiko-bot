@@ -1,120 +1,222 @@
-name: Posted role menu
-summary: 'What Cargos por Reação posts in the server channel, outside the forms: a card of the menu''s title beside the side image the admin picked, its text, on a menu of only one the line saying so, what its kind adds, its image and its footer when it has them. A menu of a select has one grey Escolher meus cargos under the card, which opens the member''s own select; a menu of reactions has no control and lists each role after its emoji.'
-use_for: Every menu of Cargos por Reação.
-engine: A save of the feature posts each menu in its channel, or draws it again in its message (post_menu); a member's select and reactions change their roles (SelectKind, ReactionsKind).
-drawn_by:
-- app/commands/reaction_roles/service.py:menu_view
-- app/commands/reaction_roles/service.py:post_menu
-- app/commands/reaction_roles/service.py:kind_of
-- app/commands/reaction_roles/service.py:SelectKind
-- app/commands/reaction_roles/service.py:ReactionsKind
-- app/commands/reaction_roles/service.py:PickRolesButton
-- app/commands/reaction_roles/service.py:PickedRoles
-- app/commands/reaction_roles/service.py:menu_emojis
-- app/commands/reaction_roles/service.py:side_picture
-- app/commands/reaction_roles/service.py:reaction_changed
-- app/commands/reaction_roles/service.py:picked_text
-- app/core/replies.py:reply_in_place
-- app/core/replies.py:edit_in_place
-- app/ui/embed.py:chosen_picture
-- app/ui/embed.py:card_header
-- app/ui/embed.py:card_footer
-accent: brand
-picture: null
-copy_keys:
-- reaction_roles.ui.texts.only_one
-- reaction_roles.ui.texts.reactions
-- reaction_roles.ui.texts.picker.open
-- reaction_roles.ui.texts.reply
-- reaction_roles.ui.buttons.pick_roles
-- reaction_roles.ui.announcement.message
-anatomy:
-- id: title
-  kind: text
-  role: title
-  says: 'The menu''s title, as the admin typed it, beside the image they picked on Imagem lateral do menu, inside Conteúdo do menu: the server''s picture (the default), an image they uploaded, or none.'
-- id: text
-  kind: text
-  role: body
-  says: 'The menu''s text: Menu de seleção''s default "Clique em **Escolher meus cargos** para pegar ou largar um cargo!", Reações'' "Reaja com o emoji do cargo que você quer!", or the text the admin wrote.'
-- id: only_one
-  kind: text
-  role: secondary
-  copy_keys:
-  - reaction_roles.ui.texts.only_one
-  says: On a menu of only one, "-# Você pode ter um cargo deste menu por vez."
-- id: legend
-  kind: text
-  role: body
-  copy_keys:
-  - reaction_roles.ui.texts.reactions
-  says: On a menu of reactions, each role after its emoji, one line per role, `🎮 @Gamer`, with no bullet and no `=`, then "-# Reaja com o emoji de um cargo para pegar ele, e tire a reação para largar."
-- id: image
-  kind: picture
-  says: The menu's image, drawn from a link Discord still serves.
-- id: footer
-  kind: text
-  role: secondary
-  says: A divider and the menu's footer, only when it has one.
-- id: buttons
-  kind: buttons
-  copy_keys:
-  - reaction_roles.ui.buttons.pick_roles
-  says: On a menu of a select, one grey Escolher meus cargos under the card, the command's own button; a menu of reactions has none.
-# open: a row of the menu -> its buttons, in order
-rows: {}
-# open: variant names -> how a screen comes to draw it
-variants:
-  plain:
-    says: Its title and text alone, with no side image (Nenhuma, or a server with no picture).
-  pictured:
-    says: Its side image beside the title, its image under the text, its footer under the image.
-  select:
-    says: 'Menu de seleção, the default: one grey button, Escolher meus cargos, opens a select only the member sees, the menu''s roles with theirs already picked (one at most on a menu of only one). Closing it gives and takes the difference and draws the same message again.'
-  reactions:
-    says: 'Reações: no control; the card lists each role after its emoji, one line per role (round 12, Lucas''s mock 3), the one the admin chose in ✨ Emoji de cada cargo or the number of the role''s place (1️⃣ to 🔟), never one emoji on two roles, says how to react, and Keiko reacts with every emoji.'
-  only_one:
-    says: A menu of only one says so under its text; its select takes one role, and a reaction swaps the member's role, Keiko taking their other reaction back.
-  reply:
-    says: 'The message to the member, on a menu of a select: the menu''s message, its `{user}` and `{role}` filled with the roles just taken, then one line of Keiko''s, the menu''s roles the member holds now ("Agora você tem: $roles" or "Agora você não tem nenhum cargo deste menu."); with no message (Nenhuma), only that line.'
-  refused:
-    says: A change on a paused or deleted menu, or of a role Keiko cannot give, is refused on a red embed to the member alone.
-rules:
-- says: 'Two kinds (Tipo do menu, step 52 round 9; round 10 dropped Botões com painel, Lucas: "os tipos de menu vao ser só o select e o reacao"), each its own class in the command''s service.py (kind_of), so a kind can go with its option alone.'
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_each_kind_of_menu_explains_itself_and_the_select_comes_first
-- says: 'A button is the same for everyone, so it never shows one member''s choice (round 8): the menu of a select posts one grey Escolher meus cargos, and the member''s own select shows what they hold.'
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_the_setup_posts_the_menu_as_a_card_with_its_one_grey_button
-  - tests/test_reaction_roles.py::test_a_menu_of_a_select_opens_the_members_own_select_on_their_roles
-- says: 'Closing the member''s select gives and takes the difference and draws the same message again: the menu''s message when it gave a role (its `{role}` names every role given), then "Agora você tem: $roles" or "Agora você não tem nenhum cargo deste menu."'
-  pinned_by:
-  - tests/test_reaction_roles.py::test_closing_the_select_gives_and_takes_the_difference_and_says_so
-- says: The member's select is edited in place while Discord keeps the first click's token (ViewConstants.KEPT_REPLY_SECONDS, 14 minutes); after that, or when the edit fails, a new one is sent and kept.
-  pinned_by:
-  - tests/test_reaction_roles.py::test_a_select_keiko_cannot_edit_any_more_is_sent_again
-- says: The side image is the server's picture by default, an uploaded image (the welcome's upload and checks), or none, which a menu saved with no choice keeps (chosen_picture in app/ui/embed.py).
-  pinned_by:
-  - tests/test_reaction_roles.py::test_a_new_menu_shows_the_servers_picture_beside_its_title
-  - tests/test_reaction_roles.py::test_a_menu_can_wear_an_uploaded_side_image_or_none
-- says: A menu of only one says "-# Você pode ter um cargo deste menu por vez." (reaction_roles.ui.texts.only_one) under its text.
-  pinned_by:
-  - tests/test_reaction_roles.py::test_a_menu_of_only_one_says_so_on_the_menu
-- says: On a menu of reactions each role reads after its emoji, never one emoji on two roles (menu_emojis, which the legend, Keiko's reactions and the reaction a member adds all read); a server's emoji the server no longer has, or Keiko can no longer use, falls back to the number of the role's place.
-  pinned_by:
-  - tests/test_reaction_roles.py::test_chosen_emojis_lead_the_legend_and_keiko_reacts_with_them
-  - tests/test_reaction_roles.py::test_a_server_emoji_the_server_no_longer_has_wears_its_roles_number
-- says: A member's reaction gives its role, taking it back takes the role (raw events, the `guild_reactions` intent), a server's emoji told by its id whatever it is called now; on a menu of only one Keiko takes the member's other reaction back, which needs Gerenciar mensagens in the channel (without it the role still swaps, the old reaction stays, and the refusal counts in the statistics).
-  pinned_by:
-  - tests/test_reaction_roles.py::test_a_reaction_gives_its_role_and_taking_it_back_takes_the_role
-  - tests/test_reaction_roles.py::test_on_a_menu_of_only_one_a_reaction_swaps_the_role
-- says: 'A new emoji on a posted menu is drawn in its legend and Keiko swaps its reaction; the replaced emoji leaves the menu, every member''s reaction on it too where Keiko has Gerenciar mensagens (Keiko''s own either way), and a member keeps the role they hold: Keiko never takes a role the member did not ask to drop, and they drop it with the new emoji (round 11). A reaction has no private answer, so the card offers no message to the member.'
-  pinned_by:
-  - tests/test_reaction_roles.py::test_a_new_emoji_on_a_posted_menu_swaps_keikos_reaction
-- says: 'The default text follows the kind (round 10): Menu de seleção''s "Clique em **Escolher meus cargos** para pegar ou largar um cargo!", Reações'' "Reaja com o emoji do cargo que você quer!" (the card''s `default_overrides`); a text the admin wrote stays whatever the kind.'
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_the_menus_default_text_follows_its_kind_and_a_written_one_stays
-- says: 'Menus saved before the kind (none in production: v0.9 has no reaction roles) read as menus of a select with no side image, and a role with no emoji wears its number; no migration writes those defaults (round 11 dropped the unreleased data/0016, the redraw once Keiko is ready and the old role buttons'' route).'
-  pinned_by:
-  - tests/test_reaction_roles.py::test_a_menu_saved_without_a_kind_a_side_image_or_emojis_reads_as_a_select
-in_code: The kind, the roles, their emojis and their order, the side image and the message sent come from the saved menu (kind_of, menu_view, menu_emojis, side_picture, picked_text); a reaction's change from reaction_changed and the member's select from SelectKind, kept by reply_in_place and edit_in_place in app/core/replies.py (ViewConstants.REDIS_KEPT_REPLY). Escolher meus cargos is the command's own button, its look beside its label in `ui.buttons.pick_roles` of the copy.yml (grey, read by button_look). The card wears the side image the admin picked, so its screen names that picture as its own. The page sets the text roles.
+name: role_menu
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Posted role menu
+  category: input
+  description: >-
+    What Cargos por Reação posts in the server channel, outside the forms: a card of the
+    menu's title beside the side image the admin picked, its text, on a menu of only one
+    the line saying so, what its kind adds, its image and its footer when it has them. A
+    menu of a select has one grey Escolher meus cargos under the card, which opens the
+    member's own select; a menu of reactions has no control and lists each role after
+    its emoji.
+  when_to_use: Every menu of Cargos por Reação.
+  notes: >-
+    The kind, the roles, their emojis and their order, the side image and the message
+    sent come from the saved menu (kind_of, menu_view, menu_emojis, side_picture,
+    picked_text); a reaction's change from reaction_changed and the member's select from
+    SelectKind, kept by reply_in_place and edit_in_place in app/core/replies.py
+    (ViewConstants.REDIS_KEPT_REPLY). Escolher meus cargos is the command's own button,
+    its look beside its label in `ui.buttons.pick_roles` of the copy.yml (grey, read by
+    button_look). The card wears the side image the admin picked, so its screen names
+    that picture as its own. The page sets the text roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    description: >-
+      The menu's title, as the admin typed it, beside the image they picked on Imagem
+      lateral do menu, inside Conteúdo do menu: the server's picture (the default), an
+      image they uploaded, or none.
+  - name: text
+    type: text
+    style: body
+    description: >-
+      The menu's text: Menu de seleção's default "Clique em **Escolher meus cargos**
+      para pegar ou largar um cargo!", Reações' "Reaja com o emoji do cargo que você
+      quer!", or the text the admin wrote.
+  - name: only_one
+    type: text
+    style: secondary
+    content: [reaction_roles.ui.texts.only_one]
+    description: On a menu of only one, "-# Você pode ter um cargo deste menu por vez."
+  - name: legend
+    type: text
+    style: body
+    content: [reaction_roles.ui.texts.reactions]
+    description: >-
+      On a menu of reactions, each role after its emoji, one line per role, `🎮 @Gamer`,
+      with no bullet and no `=`, then "-# Reaja com o emoji de um cargo para pegar ele,
+      e tire a reação para largar."
+  - name: image
+    type: image
+    description: The menu's image, drawn from a link Discord still serves.
+  - name: footer
+    type: text
+    style: secondary
+    description: A divider and the menu's footer, only when it has one.
+  - name: buttons
+    type: buttons
+    content: [reaction_roles.ui.buttons.pick_roles]
+    description: >-
+      On a menu of a select, one grey Escolher meus cargos under the card, the command's
+      own button; a menu of reactions has none.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: plain
+    description: >-
+      Its title and text alone, with no side image (Nenhuma, or a server with no
+      picture).
+  - name: pictured
+    description: >-
+      Its side image beside the title, its image under the text, its footer under the
+      image.
+  - name: select
+    description: >-
+      Menu de seleção, the default: one grey button, Escolher meus cargos, opens a
+      select only the member sees, the menu's roles with theirs already picked (one at
+      most on a menu of only one). Closing it gives and takes the difference and draws
+      the same message again.
+  - name: reactions
+    description: >-
+      Reações: no control; the card lists each role after its emoji, one line per role,
+      the one the admin chose in ✨ Emoji de cada cargo or the number of the role's place
+      (1️⃣ to 🔟), never one emoji on two roles, says how to react, and Keiko reacts with
+      every emoji.
+  - name: only_one
+    description: >-
+      A menu of only one says so under its text; its select takes one role, and a
+      reaction swaps the member's role, Keiko taking their other reaction back.
+  - name: reply
+    description: >-
+      The message to the member, on a menu of a select: the menu's message, its `{user}`
+      and `{role}` filled with the roles just taken, then one line of Keiko's, the
+      menu's roles the member holds now ("Agora você tem: $roles" or "Agora você não tem
+      nenhum cargo deste menu."); with no message (Nenhuma), only that line.
+  - name: refused
+    description: >-
+      A change on a paused or deleted menu, or of a role Keiko cannot give, is refused
+      on a red embed to the member alone.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      Two kinds (Tipo do menu; dropped Botões com painel), each its own class in the
+      command's service.py (kind_of), so a kind can go with its option alone.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_each_kind_of_menu_explains_itself_and_the_select_comes_first
+  - rule: >-
+      A button is the same for everyone, so it never shows one member's choice: the menu
+      of a select posts one grey Escolher meus cargos, and the member's own select shows
+      what they hold.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_the_setup_posts_the_menu_as_a_card_with_its_one_grey_button
+    - tests/test_reaction_roles.py::test_a_menu_of_a_select_opens_the_members_own_select_on_their_roles
+  - rule: >-
+      Closing the member's select gives and takes the difference and draws the same
+      message again: the menu's message when it gave a role (its `{role}` names every
+      role given), then "Agora você tem: $roles" or "Agora você não tem nenhum cargo
+      deste menu."
+    by:
+    - tests/test_reaction_roles.py::test_closing_the_select_gives_and_takes_the_difference_and_says_so
+  - rule: >-
+      The member's select is edited in place while Discord keeps the first click's token
+      (ViewConstants.KEPT_REPLY_SECONDS, 14 minutes); after that, or when the edit
+      fails, a new one is sent and kept.
+    by:
+    - tests/test_reaction_roles.py::test_a_select_keiko_cannot_edit_any_more_is_sent_again
+  - rule: >-
+      The side image is the server's picture by default, an uploaded image (the
+      welcome's upload and checks), or none, which a menu saved with no choice keeps
+      (chosen_picture in app/ui/embed.py).
+    by:
+    - tests/test_reaction_roles.py::test_a_new_menu_shows_the_servers_picture_beside_its_title
+    - tests/test_reaction_roles.py::test_a_menu_can_wear_an_uploaded_side_image_or_none
+  - rule: >-
+      A menu of only one says "-# Você pode ter um cargo deste menu por vez."
+      (reaction_roles.ui.texts.only_one) under its text.
+    by: ['tests/test_reaction_roles.py::test_a_menu_of_only_one_says_so_on_the_menu']
+  - rule: >-
+      On a menu of reactions each role reads after its emoji, never one emoji on two
+      roles (menu_emojis, which the legend, Keiko's reactions and the reaction a member
+      adds all read); a server's emoji the server no longer has, or Keiko can no longer
+      use, falls back to the number of the role's place.
+    by:
+    - tests/test_reaction_roles.py::test_chosen_emojis_lead_the_legend_and_keiko_reacts_with_them
+    - tests/test_reaction_roles.py::test_a_server_emoji_the_server_no_longer_has_wears_its_roles_number
+  - rule: >-
+      A member's reaction gives its role, taking it back takes the role (raw events, the
+      `guild_reactions` intent), a server's emoji told by its id whatever it is called
+      now; on a menu of only one Keiko takes the member's other reaction back, which
+      needs Gerenciar mensagens in the channel (without it the role still swaps, the old
+      reaction stays, and the refusal counts in the statistics).
+    by:
+    - tests/test_reaction_roles.py::test_a_reaction_gives_its_role_and_taking_it_back_takes_the_role
+    - tests/test_reaction_roles.py::test_on_a_menu_of_only_one_a_reaction_swaps_the_role
+  - rule: >-
+      A new emoji on a posted menu is drawn in its legend and Keiko swaps its reaction;
+      the replaced emoji leaves the menu, every member's reaction on it too where Keiko
+      has Gerenciar mensagens (Keiko's own either way), and a member keeps the role they
+      hold: Keiko never takes a role the member did not ask to drop, and they drop it
+      with the new emoji. A reaction has no private answer, so the card offers no
+      message to the member.
+    by:
+    - tests/test_reaction_roles.py::test_a_new_emoji_on_a_posted_menu_swaps_keikos_reaction
+  - rule: >-
+      The default text follows the kind: Menu de seleção's "Clique em **Escolher meus
+      cargos** para pegar ou largar um cargo!", Reações' "Reaja com o emoji do cargo que
+      você quer!" (the card's `default_overrides`); a text the admin wrote stays
+      whatever the kind.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_the_menus_default_text_follows_its_kind_and_a_written_one_stays
+  - rule: >-
+      Menus saved before the kind (none in production: v0.9 has no reaction roles) read
+      as menus of a select with no side image, and a role with no emoji wears its
+      number; no migration writes those defaults (dropped the unreleased data/0016, the
+      redraw once Keiko is ready and the old role buttons' route).
+    by:
+    - tests/test_reaction_roles.py::test_a_menu_saved_without_a_kind_a_side_image_or_emojis_reads_as_a_select
+
+  # Source: the code that draws it.
+  source:
+    entry: >-
+      A save of the feature posts each menu in its channel, or draws it again in its
+      message (post_menu); a member's select and reactions change their roles
+      (SelectKind, ReactionsKind).
+    files:
+    - app/commands/reaction_roles/service.py:menu_view
+    - app/commands/reaction_roles/service.py:post_menu
+    - app/commands/reaction_roles/service.py:kind_of
+    - app/commands/reaction_roles/service.py:SelectKind
+    - app/commands/reaction_roles/service.py:ReactionsKind
+    - app/commands/reaction_roles/service.py:PickRolesButton
+    - app/commands/reaction_roles/service.py:PickedRoles
+    - app/commands/reaction_roles/service.py:menu_emojis
+    - app/commands/reaction_roles/service.py:side_picture
+    - app/commands/reaction_roles/service.py:reaction_changed
+    - app/commands/reaction_roles/service.py:picked_text
+    - app/core/replies.py:reply_in_place
+    - app/core/replies.py:edit_in_place
+    - app/ui/embed.py:chosen_picture
+    - app/ui/embed.py:card_header
+    - app/ui/embed.py:card_footer
+    content:
+    - reaction_roles.ui.texts.only_one
+    - reaction_roles.ui.texts.reactions
+    - reaction_roles.ui.texts.picker.open
+    - reaction_roles.ui.texts.reply
+    - reaction_roles.ui.buttons.pick_roles
+    - reaction_roles.ui.announcement.message

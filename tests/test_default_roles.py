@@ -567,7 +567,7 @@ class TestTheRolesByTime:
 
 @pytest.mark.parametrize(
     ("locale", "typed"),
-    [("en-us", "/moderations roles auto"), ("pt-br", "/moderações cargos automáticos")],
+    [("en-us", "/moderation roles auto"), ("pt-br", "/moderação cargos automáticos")],
 )
 async def test_auto_roles_is_typed_by_its_new_name(locale, typed):
     """The command was `/moderations default roles` (`/moderações cargos padrão`)

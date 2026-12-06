@@ -1,101 +1,167 @@
-name: List with its count
-summary: A list's title carries its counter, "🔔 **Notificações:** 2 de 3", with a grey Adicionar beside it, off once full; an empty list reads Em branco, never 0 de 3. Items read as bullets of their names, or as one block per item headed by the item's name and number.
-use_for: The notices, the menus, the custom links, the time roles, the birthdays.
-picked_by:
-- at: step
-  type: list
-- at: section
-  type: list
-drawn_by:
-- app/forms/form/responses/summary.py:list_head
-- app/forms/form/responses/summary.py:list_count
-- app/forms/form/responses/summary.py:list_bullets
-- app/forms/form/responses/summary.py:list_adder
-- app/forms/form/responses/summary.py:list_remover
-- app/forms/form/responses/summary.py:item_groups
-- app/forms/form/responses/summary.py:list_subtitle
-- app/forms/form/actions/configuration_card.py:_list_view
-copy_keys:
-- vocabulary.texts.counter
-- texts.empty_value
-- texts.and_more
-anatomy:
-- id: title
-  kind: text
-  role: label
-  copy_keys:
-  - vocabulary.texts.counter
-  - texts.empty_value
-  says: The list's emoji and title, then its counter ("2 de 3"), or Em branco while empty.
-- id: add
-  kind: buttons
-  says: Adicionar beside the title.
-- id: items
-  kind: text
-  role: list_item
-  says: One bullet per item, its name (`items.name`).
-- id: item_block
-  kind: text
-  role: block_heading
-  says: 'With `edit: item`, one block per item headed "### <first step title> #N" ("### Notificação #1"), its lines with no emoji.'
-- id: remove
-  kind: buttons
-  says: The red Remover under the items, while the list holds more than it must keep.
-# open: a row of the list -> its buttons, in order
-rows:
-  title:
+name: list
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: List with its count
+  category: input
+  description: >-
+    A list's title carries its counter, "🔔 **Notificações:** 2 de 3", with a grey
+    Adicionar beside it, off once full; an empty list reads Em branco, never 0 de 3.
+    Items read as bullets of their names, or as one block per item headed by the item's
+    name and number.
+  when_to_use: The notices, the menus, the custom links, the time roles, the birthdays.
+  do:
+  - Write `counter` as `${ref.counter}`.
+  - Use `min` 1 with `last_item_warning` for a list the feature needs.
+  - >-
+    Give a list step `items: {max, min, unique, name, label}`, `edit: item` for one
+    block per item, `remove: item` for a red Remover per item on the panel
+    (remove_this), `search` for a list keyed by a member and `group`;
+    `last_item_warning` is required with `min: 1` and `remove: item`.
+  - >-
+    On a card, a `list` section draws the list inside the card; write `appears_in:
+    setup` when an edit of the card must not add to it.
+  dont:
+  - Never repeat the list's plural on an item's heading.
+  - >-
+    Never draw "0 de N" beside a list's title (it reads Em branco); a collapsed group's
+    subtitle keeps its count.
+  notes: >-
+    The count, when Adicionar is off, when Remover shows, which items a page shows and
+    the collapsed screen's layout come from summary.py (list_count, list_adder,
+    list_bullets, list_remover, item_heading, item_actions, list_subtitle). The page
+    sets the buttons' order and look and the text roles.
+  open_questions:
+  - >-
+    Not decided: the application emoji `adicionar` waits on the owner's upload; until
+    then Adicionar shows its label alone.
+  - >-
+    The page opens List with its count on its `bullets` story (Links bloqueados), which
+    shows no count. Is that the right default for a component named for its count?
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions:
+  - group: title
+    items:
+    - name: add
+  - group: under
+    items:
+    - name: remove
+  - group: item
+    items:
+    - name: edit
+    - name: preview
+      description: Only when the item's card declares a preview.
+    - name: remove
+      description: >-
+        On the panel with `remove: item`, and on a collapsed group's screen.
+  - group: pages
+    items:
+    - name: previous_page
+    - name: next_page
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: step
+    type: list
+  - name: section
+    type: list
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: label
+    content: [vocabulary.texts.counter, texts.empty_value]
+    description: >-
+      The list's emoji and title, then its counter ("2 de 3"), or Em branco while empty.
   - name: add
-  under:
+    type: buttons
+    description: Adicionar beside the title.
+  - name: items
+    type: text
+    style: list_item
+    description: One bullet per item, its name (`items.name`).
+  - name: item_block
+    type: text
+    style: block_heading
+    description: >-
+      With `edit: item`, one block per item headed "### <first step title> #N" ("###
+      Notificação #1"), its lines with no emoji.
   - name: remove
-  item:
-  - name: edit
-  - name: preview
-    says: Only when the item's card declares a preview.
-  - name: remove
-    says: 'On the panel with `remove: item`, and on a collapsed group''s screen.'
-  pages:
-  - name: previous_page
-  - name: next_page
-# open: variant names -> how a screen comes to draw it
-variants:
-  bullets:
-    says: The default, every item a bullet of its name.
-  blocks:
-    says: 'One block per item with Editar, Pré-visualizar when its card previews, and a red Remover on the panel ("🔔 **Notificações:** 1 de 3" with Adicionar beside it, then "### Notificação #1", "**Canal:** #general", "**Streamer**" over "> xqcow", and ✏️ Editar, 👁️ Pré-visualizar, 🗑️ Remover).'
-    keys:
-    - edit
-    - remove
-  collapsed:
-    says: On a collapsed group's screen (Cargos Automáticos' time roles), the group's other settings first ("**Acumular cargos por tempo**" over its own Sim / Não select), a divider, then the subtitle "**Cargos (1 de 5)**" with Adicionar on its right, then each item with its Editar and red Remover; with none yet, "**Cargos (0 de 5)**" with Adicionar beside it and "Em branco" under it. `items.label` names the items together.
-    keys:
-    - group
-  searched:
-    says: A list keyed by a member gets 🔎 Pesquisar on the panel's last row.
-    keys:
-    - search
-rules:
-- says: Adicionar is grey and wears the application emoji named `adicionar` once the owner uploads it (the `add` button's token, `:adicionar:`), resolved by name like the platform emojis, and its label alone until then. Every Add of every screen uses it (list_adder in summary.py, the Mensagens screen, the panel row).
-  pinned_by:
-  - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_the_add_of_a_list_a_card_draws_is_grey
-  - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_the_add_beside_a_list_on_the_panel_is_grey
-  - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_the_add_of_the_messages_screen_is_grey
-  - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_every_add_wears_the_uploaded_add_emoji
-  - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_every_add_any_recorded_screen_draws_wears_the_add_emoji
-- says: An empty list reads Em branco, never "0 de 3"; a collapsed group's subtitle keeps its count in brackets.
-- says: 'An item is named by its first step''s title and its number ("Notificação #1"), never by the list''s plural.'
-- says: 'A setting that qualifies the list shows only once the list holds an item (round 7: the stacking choice declares `when: {key: role_ladder, count: {min: 1}}`, a section''s rule reading a list its card draws), on the card, the group''s screen, the review and the panel; with none, the block reads only "Em branco".'
-  pinned_by:
-  - tests/behavioral/scenarios/test_roles_flow.py::test_the_stacking_choice_reads_only_once_a_time_role_is_on_the_list
-- says: On the review and the panel the settings under a group's list read quoted, as the card quotes them (`> **Acumular cargos por tempo:** Não`, PanelRow.beneath).
-do:
-- Write `counter` as `${ref.counter}`.
-- Use `min` 1 with `last_item_warning` for a list the feature needs.
-- 'Give a list step `items: {max, min, unique, name, label}`, `edit: item` for one block per item, `remove: item` for a red Remover per item on the panel (remove_this), `search` for a list keyed by a member and `group`; `last_item_warning` is required with `min: 1` and `remove: item`.'
-- 'On a card, a `list` section draws the list inside the card; write `appears_in: setup` when an edit of the card must not add to it.'
-dont:
-- Never repeat the list's plural on an item's heading.
-- Never draw "0 de N" beside a list's title (it reads Em branco); a collapsed group's subtitle keeps its count.
-in_code: The count, when Adicionar is off, when Remover shows, which items a page shows and the collapsed screen's layout come from summary.py (list_count, list_adder, list_bullets, list_remover, item_heading, item_actions, list_subtitle). The page sets the buttons' order and look and the text roles.
-questions:
-- 'Not decided: the application emoji `adicionar` waits on the owner''s upload; until then Adicionar shows its label alone.'
-- The page opens List with its count on its `bullets` story (Links bloqueados), which shows no count. Is that the right default for a component named for its count?
+    type: buttons
+    description: >-
+      The red Remover under the items, while the list holds more than it must keep.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: bullets
+    description: The default, every item a bullet of its name.
+  - name: blocks
+    props: [edit, remove]
+    description: >-
+      One block per item with Editar, Pré-visualizar when its card previews, and a red
+      Remover on the panel ("🔔 **Notificações:** 1 de 3" with Adicionar beside it, then
+      "### Notificação #1", "**Canal:** #general", "**Streamer**" over "> xqcow", and ✏️
+      Editar, 👁️ Pré-visualizar, 🗑️ Remover).
+  - name: collapsed
+    props: [group]
+    description: >-
+      On a collapsed group's screen (Cargos Automáticos' time roles), the group's other
+      settings first ("**Acumular cargos por tempo**" over its own Sim / Não select), a
+      divider, then the subtitle "**Cargos (1 de 5)**" with Adicionar on its right, then
+      each item with its Editar and red Remover; with none yet, "**Cargos (0 de 5)**"
+      with Adicionar beside it and "Em branco" under it. `items.label` names the items
+      together.
+  - name: searched
+    props: [search]
+    description: A list keyed by a member gets 🔎 Pesquisar on the panel's last row.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      Adicionar is grey and wears the application emoji named `adicionar` once the owner
+      uploads it (the `add` button's token, `:adicionar:`), resolved by name like the
+      platform emojis, and its label alone until then. Every Add of every screen uses it
+      (list_adder in summary.py, the Mensagens screen, the panel row).
+    by:
+    - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_the_add_of_a_list_a_card_draws_is_grey
+    - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_the_add_beside_a_list_on_the_panel_is_grey
+    - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_the_add_of_the_messages_screen_is_grey
+    - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_every_add_wears_the_uploaded_add_emoji
+    - tests/behavioral/contracts/test_every_list_add_is_grey.py::test_every_add_any_recorded_screen_draws_wears_the_add_emoji
+  - rule: >-
+      An empty list reads Em branco, never "0 de 3"; a collapsed group's subtitle keeps
+      its count in brackets.
+  - rule: >-
+      An item is named by its first step's title and its number ("Notificação #1"),
+      never by the list's plural.
+  - rule: >-
+      A setting that qualifies the list shows only once the list holds an item (the
+      stacking choice declares `when: {key: role_ladder, count: {min: 1}}`, a section's
+      rule reading a list its card draws), on the card, the group's screen, the review
+      and the panel; with none, the block reads only "Em branco".
+    by:
+    - tests/behavioral/scenarios/test_roles_flow.py::test_the_stacking_choice_reads_only_once_a_time_role_is_on_the_list
+  - rule: >-
+      On the review and the panel the settings under a group's list read quoted, as the
+      card quotes them (`> **Acumular cargos por tempo:** Não`, PanelRow.beneath).
+
+  # Source: the code that draws it.
+  source:
+    files:
+    - app/forms/form/responses/summary.py:list_head
+    - app/forms/form/responses/summary.py:list_count
+    - app/forms/form/responses/summary.py:list_bullets
+    - app/forms/form/responses/summary.py:list_adder
+    - app/forms/form/responses/summary.py:list_remover
+    - app/forms/form/responses/summary.py:item_groups
+    - app/forms/form/responses/summary.py:list_subtitle
+    - app/forms/form/actions/configuration_card.py:_list_view
+    content: [vocabulary.texts.counter, texts.empty_value, texts.and_more]

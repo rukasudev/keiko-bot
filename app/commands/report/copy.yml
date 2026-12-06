@@ -20,8 +20,8 @@ command:
       en-us: report
       pt-br: reportar
     description:
-      en-us: Keiko helps you report any bugs or issues you encounter
-      pt-br: Keiko ajuda você a relatar quaisquer bugs ou problemas que encontrar
+      en-us: Keiko helps you report any bugs or problems you run into
+      pt-br: Keiko te ajuda a reportar bugs ou problemas que você encontrar
 
 ui:
   # open: text names -> a text, or a table of texts
@@ -38,7 +38,7 @@ ui:
         en-us: Tell me what you did and what went wrong. The more details, the faster I can help!
         pt-br: Me conta o que você fez e o que deu errado. Quanto mais detalhes, mais rápido eu consigo ajudar!
       text_placeholder:
-        en-us: I turned on the Twitch notifications, but the live alert never reached the channel
+        en-us: I turned on the Twitch notifications, but the stream alert never reached the channel
         pt-br: Ativei as notificações da Twitch, mas o aviso da live não chegou no canal
       command_label:
         en-us: Which command?
@@ -95,8 +95,9 @@ ui:
     ticket:
       title:
         en-us: "📝 Your ticket has been created! [Ticket ID: #$ticket]"
-        pt-br: "📝 Seu ticket foi criado! [Ticket ID: #$ticket]"
+        pt-br: "📝 Seu ticket foi criado! [Ticket #$ticket]"
       footer: ${ref.support_footer}
+      actions: [support]
       # open: field names -> a ResponseField
       fields:
         command:
@@ -108,7 +109,7 @@ ui:
             en-us: Attachment
             pt-br: Anexo
           empty:
-            en-us: Without attachments
+            en-us: No attachments
             pt-br: Sem anexos
         description:
           title:
@@ -116,7 +117,7 @@ ui:
             pt-br: Descrição
     status:
       title:
-        en-us: "📬 News about your report #$ticket!"
+        en-us: "📬 Update on your report #$ticket!"
         pt-br: "📬 Novidade no seu report #$ticket!"
       description:
         en-us: "🔎 **In review:** I've started looking into the problem you told me about. As soon as I know more, I'll tell you right here! 🐶"
@@ -128,13 +129,14 @@ ui:
             is: resolved
           description:
             en-us: "✅ **Resolved:** I fixed the problem you told me about. Thank you so much for helping me get better! 🐶"
-            pt-br: "✅ **Resolvido:** corrigi o problema que você me contou. Agradeço muito por me ajudar a melhorar! 🐶"
+            pt-br: "✅ **Resolvido:** corrigi o problema que você me contou. Muito obrigado por me ajudar a melhorar! 🐶"
         - when:
             key: report.facts.status
             is: details
           description:
             en-us: "❓ **I need details:** I want to understand what happened better. My team would like to know:\n\n> $question\n\nTap **Answer** below to tell me! 💌"
             pt-br: "❓ **Preciso de detalhes:** quero entender melhor o que aconteceu. Minha equipe quer saber:\n\n> $question\n\nToque em **Responder** abaixo para me contar! 💌"
+      actions: [support]
     answered:
       title:
         en-us: 📨 Answer sent!

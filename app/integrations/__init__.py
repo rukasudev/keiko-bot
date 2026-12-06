@@ -4,7 +4,7 @@ Keiko calls a service over HTTP, never waiting forever and always timed.
 Every call waits at most `Dependencies.HTTP_CONNECT_TIMEOUT_SECONDS` to connect and
 `Dependencies.HTTP_READ_TIMEOUT_SECONDS` between two reads, unless it gives its own
 `timeout`, and is counted in `keiko_dependency_latency_seconds` under the dependency
-it names (docs/analytics.md).
+it names (docs/releasing.md, "Operational metrics").
 """
 from typing import Any, Callable, Concatenate, Dict, Optional, ParamSpec, TypeVar
 

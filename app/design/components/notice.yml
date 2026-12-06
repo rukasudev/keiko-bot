@@ -1,71 +1,121 @@
-name: Notice
-summary: 'A short message beside the screen a click redrew, on an embed of its own: a pause and an unpause ("⏸️ Comando pausado com sucesso!"), removed after a few seconds; a yellow warning when Keiko kept or changed something the admin did and there is nothing to fix.'
-use_for: The pause and the unpause; a mention taken out of a text ("📣 Tirei a menção do texto!"); the roles Keiko cannot give; a powerful role kept; a setting kept.
-picked_by:
-- at: response
-  key: tone
-engine: The Announce, Warn and Notice effects, run beside the screen the click drew.
-drawn_by:
-- app/forms/discord/transitions.py:Executor.announce
-- app/forms/discord/transitions.py:Executor.warn
-- app/forms/discord/transitions.py:Executor.notice
-- app/ui/embed.py:response_embed
-- app/ui/embed.py:with_footer
-copy_keys:
-- commands.responses.paused
-- commands.responses.unpaused
-- commands.responses.mention_removed
-- commands.responses.roles_not_assignable
-- commands.responses.powerful_roles
-- commands.responses.keep_one_field
-- texts.notices.stale
-- texts.notices.busy
-- vocabulary.fallbacks.footer
-anatomy:
-- id: title
-  kind: text
-  role: title
-  says: The block's title, one leading emoji.
-- id: description
-  kind: text
-  role: body
-  says: What changed, the feature in bold, who and when.
-- id: footer
-  kind: text
-  role: secondary
-  copy_keys:
-  - vocabulary.fallbacks.footer
-  says: The report line as -# subtext, the last line of the embed.
-# open: a row of the notice -> its buttons, in order
-rows: {}
-# open: variant names -> how a screen comes to draw it
-variants:
-  state_change:
-    says: 'A pause or an unpause: Keiko blue, dated by the click, removed after ViewConstants.ACTION_NOTICE_SECONDS ("⏸️ Comando pausado com sucesso!", "▶️ Comando despausado com sucesso!").'
-  warning:
-    says: 'A Response with `tone: warning`: Keiko''s yellow, for a change Keiko made to what the admin did, with no error to fix.'
-    keys:
-    - tone
-  refused_roles:
-    says: The roles Keiko cannot give, one role a plain line, two or more a bullet list; a role above Keiko's adds "arraste o cargo **Keiko** para cima dele".
-    facts:
-    - global.facts.above_keiko
-  plain:
-    says: 'A click that changed nothing on a screen that already moved: a plain line that removes itself ("Ops! Essa tela já mudou, aqui está a atual 🐶").'
-rules:
-- says: 'No question: a pause draws the panel again with "(Pausado)" and Despausar, and "⏸️ Comando pausado com sucesso!" is said beside it on an embed that removes itself after ViewConstants.ACTION_NOTICE_SECONDS; an unpause the same way.'
-  pinned_by:
-  - tests/behavioral/scenarios/test_panel_flow.py::test_pause_saves_in_one_click_and_draws_the_panel_paused
-  - tests/behavioral/scenarios/test_panel_flow.py::test_the_pause_message_is_dated_by_the_click
-- says: 'A Response draws the colour of its tone: Keiko blue, or the yellow of a warning.'
-  pinned_by:
-  - tests/behavioral/contracts/test_copy_primitives.py::test_a_response_draws_the_colour_of_its_tone
-- says: Never paint an error or a success yellow.
-- says: 'Who a notice or a birthday post pings is the card''s 📣 Mencionar, never the text: a typed @everyone, @here or role mention is taken out on save and the admin is told on an embed that removes itself.'
-  pinned_by:
-  - tests/behavioral/scenarios/test_card_flow.py::test_a_message_saves_without_the_mentions_typed_in_it
-do:
-- 'Reuse `commands.responses.paused` and `unpaused` for a pause; give a warning its block''s `tone: warning`.'
-dont:
-- Never draw a screen of the setup or the panel as an embed; an embed stays for a short note beside a screen, the live and video notices posted in a channel, and the responses outside the form until step 50 moves them; any other message may be a card (the role menus are).
-in_code: Which notice a click sends and when it removes itself come from the effects (Announce, Warn, Notice) and the Executor; the colour from the block's `tone`. The page sets the colours and the text roles.
+name: notice
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Notice
+  category: feedback
+  description: >-
+    A short message beside the screen a click redrew, on an embed of its own: a pause
+    and an unpause ("⏸️ Comando pausado com sucesso!"), removed after a few seconds; a
+    yellow warning when Keiko kept or changed something the admin did and there is
+    nothing to fix.
+  when_to_use: >-
+    The pause and the unpause; a mention taken out of a text ("📣 Tirei a menção do
+    texto!"); the roles Keiko cannot give; a powerful role kept; a setting kept.
+  do:
+  - >-
+    Reuse `commands.responses.paused` and `unpaused` for a pause; give a warning its
+    block's `tone: warning`.
+  dont:
+  - >-
+    Never draw a screen of the setup or the panel as an embed; an embed stays for a
+    short note beside a screen, the live and video notices posted in a channel, and the
+    responses outside the form until step 50 moves them; any other message may be a card
+    (the role menus are).
+  notes: >-
+    Which notice a click sends and when it removes itself come from the effects
+    (Announce, Warn, Notice) and the Executor; the colour from the block's `tone`. The
+    page sets the colours and the text roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: response
+    key: tone
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    description: The block's title, one leading emoji.
+  - name: description
+    type: text
+    style: body
+    description: What changed, the feature in bold, who and when.
+  - name: footer
+    type: text
+    style: secondary
+    content: [vocabulary.fallbacks.footer]
+    description: The report line as -# subtext, the last line of the embed.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: state_change
+    description: >-
+      A pause or an unpause: Keiko blue, dated by the click, removed after
+      ViewConstants.ACTION_NOTICE_SECONDS ("⏸️ Comando pausado com sucesso!", "▶️
+      Comando despausado com sucesso!").
+  - name: warning
+    props: [tone]
+    description: >-
+      A Response with `tone: warning`: Keiko's yellow, for a change Keiko made to what
+      the admin did, with no error to fix.
+  - name: refused_roles
+    facts: [global.facts.above_keiko]
+    description: >-
+      The roles Keiko cannot give, one role a plain line, two or more a bullet list; a
+      role above Keiko's adds "arraste o cargo **Keiko** para cima dele".
+  - name: plain
+    description: >-
+      A click that changed nothing on a screen that already moved: a plain line that
+      removes itself ("Ops! Essa tela já mudou, aqui está a atual 🐶").
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      No question: a pause draws the panel again with "(Pausado)" and Despausar, and "⏸️
+      Comando pausado com sucesso!" is said beside it on an embed that removes itself
+      after ViewConstants.ACTION_NOTICE_SECONDS; an unpause the same way.
+    by:
+    - tests/behavioral/scenarios/test_panel_flow.py::test_pause_saves_in_one_click_and_draws_the_panel_paused
+    - tests/behavioral/scenarios/test_panel_flow.py::test_the_pause_message_is_dated_by_the_click
+  - rule: >-
+      A Response draws the colour of its tone: Keiko blue, or the yellow of a warning.
+    by:
+    - tests/behavioral/contracts/test_copy_primitives.py::test_a_response_draws_the_colour_of_its_tone
+  - rule: Never paint an error or a success yellow.
+  - rule: >-
+      Who a notice or a birthday post pings is the card's 📣 Mencionar, never the text: a
+      typed @everyone, @here or role mention is taken out on save and the admin is told
+      on an embed that removes itself.
+    by:
+    - tests/behavioral/scenarios/test_card_flow.py::test_a_message_saves_without_the_mentions_typed_in_it
+
+  # Source: the code that draws it.
+  source:
+    entry: The Announce, Warn and Notice effects, run beside the screen the click drew.
+    files:
+    - app/forms/discord/transitions.py:Executor.announce
+    - app/forms/discord/transitions.py:Executor.warn
+    - app/forms/discord/transitions.py:Executor.notice
+    - app/ui/embed.py:response_embed
+    - app/ui/embed.py:with_footer
+    content:
+    - commands.responses.paused
+    - commands.responses.unpaused
+    - commands.responses.mention_removed
+    - commands.responses.roles_not_assignable
+    - commands.responses.powerful_roles
+    - commands.responses.keep_one_field
+    - texts.notices.stale
+    - texts.notices.busy
+    - vocabulary.fallbacks.footer

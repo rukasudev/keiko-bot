@@ -41,6 +41,7 @@ from tests.behavioral.harness.message_store import (
     Request,
 )
 from tests.behavioral.harness.normalizer import is_session_coded, named_custom_id
+from tests.behavioral.harness.stories import place_of
 from tests.behavioral.harness.transcript import format_transcript
 
 _LOCALES = {
@@ -233,7 +234,8 @@ class FormScenario:
         named = named_custom_id(button, custom_id)
         self.store.record("click", actor="user", message=message.id,
                           target=self._described(target),
-                          custom_id=None if is_session_coded(named) else named)
+                          custom_id=None if is_session_coded(named) else named,
+                          control=self._control(message, button))
         if interaction is None:
             interaction = self.interaction(on=message, target=button, at=at)
         await locators.dispatch_click(message.view, button, interaction)
@@ -328,7 +330,8 @@ class FormScenario:
         select._values = resolved
         self.store.record("select", actor="user", message=message.id,
                           target=target or select.placeholder,
-                          values=[self._display_value(v) for v in resolved])
+                          values=[self._display_value(v) for v in resolved],
+                          control=self._control(message, select))
         await select.callback(self.interaction(on=message))
 
     async def _select_routed(self, message: FakeMessage, dynamic, values, target) -> None:
@@ -336,7 +339,8 @@ class FormScenario:
                                            else [values])]
         shown = dynamic.item
         self.store.record("select", actor="user", message=message.id,
-                          target=target or shown.placeholder, values=picked)
+                          target=target or shown.placeholder, values=picked,
+                          control=self._control(message, shown))
         interaction = self.interaction(on=message)
         interaction.data = {"custom_id": shown.custom_id, "values": picked}
         await _route(interaction, shown.custom_id, shown)
@@ -909,6 +913,17 @@ class FormScenario:
         if isinstance(item, discord.ui.DynamicItem):
             return item.custom_id
         return item.custom_id if getattr(item, "_provided_custom_id", False) else None
+
+    def _control(self, message: FakeMessage, item) -> Optional[str]:
+        """Where `item` sits in the payload `message` shows now, as a dotted path."""
+        custom_id = item.custom_id if isinstance(item, discord.ui.DynamicItem) else (
+            getattr(item, "custom_id", None))
+        alias = self.store.alias(message.id)
+        shown = next((drawn for drawn in reversed(self.store.drawn)
+                      if drawn.event.get("message") == alias), None)
+        if shown is None:
+            return None
+        return place_of({"components": shown.components}, custom_id)
 
     @staticmethod
     def _described(target: Union[str, discord.ui.Item]) -> str:

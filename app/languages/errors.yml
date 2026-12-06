@@ -1,16 +1,17 @@
 # open: the error a layer names -> its title and message
 generic:
   title:
-    en-us: Command processing error
-    pt-br: Erro ao processar comando
+    en-us: Something went wrong
+    pt-br: Algo deu errado
   message:
-    en-us: "I'm sorry, but I couldn't process your command correctly. Please try again later.\n\nIf you'd like, send me a report using the `${context.commands.report}` command, or reach out on my official server with the `${context.commands.support}` command 💌"
-    pt-br: "Desculpe, mas não consegui processar seu comando corretamente. Por favor, tente novamente mais tarde.\n\nSe quiser, me envie um report com o comando `${context.commands.report}`, ou fale comigo no meu servidor oficial usando o comando `${context.commands.support}` 💌"
+    en-us: I'm sorry, but I couldn't finish your command. Try again later, or tell me what happened with the button below! 💌
+    pt-br: Desculpe, mas não consegui terminar o seu comando. Tente de novo mais tarde, ou me conte o que aconteceu no botão abaixo! 💌
+  actions: [report_problem, support]
 
 command_required_interaction:
   title:
-    en-us: Interaction required
-    pt-br: Interação necessária
+    en-us: Pick an option first
+    pt-br: Escolha uma opção primeiro
   message:
     en-us: Oops! Pick one of the options first, then try again!
     pt-br: Ops! Escolha uma das opções primeiro e tente de novo!
@@ -20,16 +21,16 @@ streamer_not_found:
     en-us: Streamer not found
     pt-br: Streamer não encontrado
   message:
-    en-us: I'm sorry, but I couldn't find the streamer you're looking for. Please check the name and try again.
-    pt-br: Desculpe, mas não consegui encontrar o streamer que você está procurando. Por favor, verifique o nome e tente novamente.
+    en-us: I'm sorry, but I couldn't find that streamer. Check the name and try again!
+    pt-br: Sinto muito, mas não encontrei esse streamer. Confira o nome e tente de novo!
 
 streamer_already_registered:
   title:
     en-us: Streamer already set up
     pt-br: Streamer já configurado
   message:
-    en-us: This streamer is already on the list! To change anything about them, click **Back**, then **Edit** on their notification. 🐶
-    pt-br: Esse streamer já está na lista! Para mudar alguma coisa dele, clique em **Voltar** e depois em **Editar** na notificação dele. 🐶
+    en-us: This streamer is already on the list! Pick another one with **${ref.choose_streamer}**. 🐶
+    pt-br: Esse streamer já está na lista! Escolha outro em **${ref.choose_streamer}**. 🐶
   refusal: field
 
 item_already_registered:
@@ -40,6 +41,22 @@ item_already_registered:
     en-us: This item is already on the list! To change anything about it, click **Edit** next to it. 🐶
     pt-br: Esse item já está na lista! Para mudar alguma coisa nele, clique em **Editar** ao lado dele. 🐶
   refusal: field
+
+item_already_listed:
+  title:
+    en-us: Item already on the list
+    pt-br: Item já está na lista
+  message:
+    en-us: This item is already on the list! Pick another one in **$field**. 🐶
+    pt-br: Esse item já está na lista! Escolha outro em **$field**. 🐶
+  refusal: field
+  overrides:
+    - when:
+        key: global.facts.listing
+        is: member
+      message:
+        en-us: This member is already on the list! Pick another one in **$field**. 🐶
+        pt-br: Esse membro já está na lista! Escolha outro em **$field**. 🐶
 
 member_not_found:
   title:
@@ -52,11 +69,11 @@ member_not_found:
 
 selection_required:
   title:
-    en-us: Selection required
-    pt-br: Seleção obrigatória
+    en-us: Option required
+    pt-br: Opção obrigatória
   message:
-    en-us: Oops! Please pick an option before confirming :)
-    pt-br: Ops! Selecione uma opção antes de confirmar :)
+    en-us: Oops! Pick an option before confirming :)
+    pt-br: Ops! Escolha uma opção antes de confirmar :)
   refusal: field
 
 fill_one_field:
@@ -64,7 +81,7 @@ fill_one_field:
     en-us: Field required
     pt-br: Campo obrigatório
   message:
-    en-us: Oops! Please fill one of the fields before confirming :)
+    en-us: Oops! Fill in one of the fields before confirming :)
     pt-br: Ops! Preencha um dos campos antes de confirmar :)
   refusal: field
 
@@ -82,8 +99,8 @@ invalid_date:
     en-us: Date that doesn't exist
     pt-br: Data que não existe
   message:
-    en-us: Oops! That date doesn't exist. Pick a valid day for the selected month.
-    pt-br: Ops! Essa data não existe. Escolha um dia válido para o mês selecionado.
+    en-us: Oops! That date doesn't exist. Pick a day that fits in that month.
+    pt-br: Ops! Essa data não existe. Escolha um dia que caiba nesse mês.
 
 invalid_time_span:
   title:

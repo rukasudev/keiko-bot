@@ -1,69 +1,113 @@
-name: Question after Confirm
-summary: A save that leaves questions asks them one after the other over the review's own message, each a card beside Keiko's picture with a blue Sim and a grey Depois, outside the step count. Only once the last one is answered does each Sim run its job.
-use_for: 'Cargos Automáticos: "🔄 Give the roles to everyone already in the server today?" / "🔄 Dar os cargos para quem já está no servidor hoje?", then "⏳ Give the roles by time now?" / "⏳ Dar os cargos por tempo agora?".'
-picked_by:
-- at: response
-  key: answers
-engine: A save whose CommitResult.asks holds FollowUps, asked by Runtime._ask_next.
-drawn_by:
-- app/forms/discord/callbacks.py:Runtime._ask_next
-- app/forms/discord/callbacks.py:question_card
-- app/forms/discord/callbacks.py:_see_all_button
-- app/forms/discord/transitions.py:draw_over
-- app/ui/confirm_action.py:ConfirmActionCard
-- app/ui/embed.py:response_card
-picture: default
-copy_keys:
-- default_roles.ui.responses.give_now
-- default_roles.ui.responses.ladder_confirm
-- buttons.see_all
-anatomy:
-- id: title
-  kind: text
-  role: title
-  copy_keys:
-  - default_roles.ui.responses.give_now
-  says: The question with its one leading emoji, Keiko's picture beside it.
-- id: description
-  kind: text
-  role: body
-  copy_keys:
-  - default_roles.ui.responses.give_now
-  says: 'What will happen, the members and bots counted and the roles each one gets ("Cargos a serem atribuídos"); the second question, the roles by time, lists each role with its rule ("@Veterano: mais de 2 anos").'
-- id: info
-  kind: text
-  role: body
-  copy_keys:
-  - default_roles.ui.responses.ladder_confirm
-  says: A closing note, when the question cuts a list short and offers Ver todos.
-- id: footer
-  kind: text
-  role: secondary
-  says: A divider and the report line, with no step.
-- id: buttons
-  kind: buttons
-  says: 'One row below the card, the question''s `answered` row: Sim, 🔎 Ver todos when the question cuts a list short (FollowUp.see_all), then Depois.'
-# open: a row of the question -> its buttons, in order
-rows: {}
-# open: variant names -> how a screen comes to draw it
-variants:
-  counted:
-    says: Its text reads the values the save counted (FollowUp.values).
-  see_all:
-    says: 🔎 Ver todos before Depois, and the closing note saying so, when the text cuts the list short.
-    keys:
-    - info
-  unanswered:
-    says: 'Waited past ViewConstants.SHORT_TIMEOUT_SECONDS: the questions left go unasked and the activation is drawn with no yes.'
-rules:
-- says: The questions a setup leaves are asked in turn on its own message, outside the step count.
-  pinned_by:
-  - tests/forms/discord/test_discord_adapter.py::test_the_questions_a_setup_leaves_are_asked_in_turn_on_its_own_message
-- says: A question nobody answers ends the setup with no yes.
-  pinned_by:
-  - tests/forms/discord/test_discord_adapter.py::test_a_setup_question_nobody_answers_ends_the_setup_with_no_yes
-- says: A question that changes the server explains what will happen, with the counts and the roles; the owner prefers that text, longer, to a terse one.
-- says: Sim is blue and Depois grey.
-do:
-- 'Write each question as a Response block with `card: true` and `answers: {now, later}`.'
-in_code: Which questions a save asks, their values and their Ver todos come from the feature's CommitResult; what each Sim runs from AsideAction.job. Its buttons are the question's `answered` row (ConfirmActionCard draws both), so the page sets its picture here and the look of its row on the question.
+name: follow_up
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Question after Confirm
+  category: overlay
+  description: >-
+    A save that leaves questions asks them one after the other over the review's own
+    message, each a card beside Keiko's picture with a blue Sim and a grey Depois,
+    outside the step count. Only once the last one is answered does each Sim run its
+    job.
+  when_to_use: >-
+    Cargos Automáticos: "🔄 Give the roles to everyone already in the server today?" / "🔄
+    Dar os cargos para quem já está no servidor hoje?", then "⏳ Give the roles by time
+    now?" / "⏳ Dar os cargos por tempo agora?".
+  do:
+  - >-
+    Write each question as a Response block with `card: true` and `answers: {now,
+    later}`.
+  notes: >-
+    Which questions a save asks, their values and their Ver todos come from the
+    feature's CommitResult; what each Sim runs from AsideAction.job. Its buttons are the
+    question's `answered` row (ConfirmActionCard draws both), so the page sets its
+    picture here and the look of its row on the question.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: default
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: response
+    key: answers
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    content: [default_roles.ui.responses.give_now]
+    description: The question with its one leading emoji, Keiko's picture beside it.
+  - name: description
+    type: text
+    style: body
+    content: [default_roles.ui.responses.give_now]
+    description: >-
+      What will happen, the members and bots counted and the roles each one gets
+      ("Cargos a serem atribuídos"); the second question, the roles by time, lists each
+      role with its rule ("@Veterano: mais de 2 anos").
+  - name: info
+    type: text
+    style: body
+    content: [default_roles.ui.responses.ladder_confirm]
+    description: >-
+      A closing note, when the question cuts a list short and offers Ver todos.
+  - name: footer
+    type: text
+    style: secondary
+    description: A divider and the report line, with no step.
+  - name: buttons
+    type: buttons
+    description: >-
+      One row below the card, the question's `answered` row: Sim, 🔎 Ver todos when the
+      question cuts a list short (FollowUp.see_all), then Depois.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: counted
+    description: Its text reads the values the save counted (FollowUp.values).
+  - name: see_all
+    props: [info]
+    description: >-
+      🔎 Ver todos before Depois, and the closing note saying so, when the text cuts the
+      list short.
+  - name: unanswered
+    description: >-
+      Waited past ViewConstants.SHORT_TIMEOUT_SECONDS: the questions left go unasked and
+      the activation is drawn with no yes.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      The questions a setup leaves are asked in turn on its own message, outside the
+      step count.
+    by:
+    - tests/forms/discord/test_discord_adapter.py::test_the_questions_a_setup_leaves_are_asked_in_turn_on_its_own_message
+  - rule: A question nobody answers ends the setup with no yes.
+    by:
+    - tests/forms/discord/test_discord_adapter.py::test_a_setup_question_nobody_answers_ends_the_setup_with_no_yes
+  - rule: >-
+      A question that changes the server explains what will happen, with the counts and
+      the roles; the owner prefers that text, longer, to a terse one.
+  - rule: Sim is blue and Depois grey.
+
+  # Source: the code that draws it.
+  source:
+    entry: A save whose CommitResult.asks holds FollowUps, asked by Runtime._ask_next.
+    files:
+    - app/forms/discord/callbacks.py:Runtime._ask_next
+    - app/forms/discord/callbacks.py:question_card
+    - app/forms/discord/callbacks.py:_see_all_button
+    - app/forms/discord/transitions.py:draw_over
+    - app/ui/confirm_action.py:ConfirmActionCard
+    - app/ui/embed.py:response_card
+    content:
+    - default_roles.ui.responses.give_now
+    - default_roles.ui.responses.ladder_confirm
+    - buttons.see_all

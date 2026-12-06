@@ -28,9 +28,10 @@ from tests.behavioral.flows.common import (
     delete_feature,
     panel_after_the_setup,
     seed_document,
+    told_listed_again,
 )
 from tests.behavioral.harness.copy_keys import copy_text
-from tests.helpers.components import card_texts
+from tests.helpers.components import button_labels, card_texts
 from tests.generators import moderations
 from tests.mocks.discord import create_guild, create_member
 
@@ -683,7 +684,7 @@ async def test_a_yes_after_the_setup_that_fails_says_so_on_the_activation(
     await scenario.confirm()
     await scenario.finish()
 
-    failed = copy_text("default_roles.ui.texts.done.ladder_failed", "pt-br")
+    failed = copy_text("default_roles.ui.texts.done.ladder_failed.text", "pt-br")
     assert failed in card_texts(setup.view)
     assert scenario.live_messages == [setup]
 
@@ -1320,8 +1321,9 @@ async def test_two_time_roles_never_share_a_calendar_span(
     scenario_factory, deps, saved, added, refused
 ):
     """Unique per calendar span: 4 weeks is 28 days and 1 year is 12 months on every
-    calendar, so the second is the same time role and is refused as already
-    registered; 1 month and 30 days end on different days, so both may stay."""
+    calendar, so the second is the same time role and is refused as its time is
+    typed (code-style rule 31); 1 month and 30 days end on different days, so both
+    may stay."""
     guild = roles.server_where_keiko_gives_every_role()
     seed_document(
         deps,
@@ -1342,7 +1344,8 @@ async def test_two_time_roles_never_share_a_calendar_span(
 
     times = _stored_times(scenario, guild)
     if refused:
-        scenario.expect_error(ml("errors.item_already_registered.message", "pt-br"))
+        time = "default_roles.form.steps.role_ladder.steps.rung.sections.time.label"
+        assert told_listed_again(scenario, time, "pt-br")
         assert times == [saved]
     else:
         assert len(times) == 2
@@ -1494,3 +1497,39 @@ async def test_the_stacking_choice_reads_only_once_a_time_role_is_on_the_list(
     await panel_after_the_setup(scenario)
     assert quoted in scenario.rendered_summary, "the panel"
     await scenario.finish()
+
+
+async def test_the_generic_error_the_ladder_question_turns_into_offers_the_report(
+    scenario_factory, deps
+):
+    """Step 60 (Lucas, 2026-12-03): the generic error the panel's roles by time
+    question turns into, when the roles cannot be given, carries Reportar o problema
+    and the Suporte link like every other generic error, the question's message
+    drawn again with its row under the card."""
+    guild = roles.server_where_keiko_gives_every_role()
+    deps.bot.get_guild = lambda guild_id: guild
+    _past_and_new(guild)
+    roles.seed(deps)
+    scenario = await scenario_factory(locale="pt-br", guild=guild).start_command(
+        roles.FORM
+    )
+    await roles.add_rung(scenario, 7, "Moderator", where="panel")
+
+    async def refused(*_args, **_kwargs):
+        raise RuntimeError("the database is down")
+
+    for write in ("set_cog_state", "update_cog_if_unchanged", "update_cog_by_guild"):
+        setattr(data().guild_cogs, write, refused)
+    await scenario.confirm()
+    await scenario.finish()
+
+    error = f"### 🚨 {ml('errors.generic.title', 'pt-br')}"
+    [told] = [
+        message
+        for message in scenario.live_messages
+        if message.view is not None and error in card_texts(message.view)
+    ]
+    assert button_labels(told) == [
+        ml("buttons.report_problem.label", "pt-br"),
+        ml("buttons.support.label", "pt-br"),
+    ]

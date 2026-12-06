@@ -106,7 +106,7 @@ PARTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
         ("Esse formulário já foi fechado!",),
         ("This form is already closed!",),
     ),
-    "field.value_select": _said(("**Fuso horário**",), ("**Timezone**",)),
+    "field.value_select": _said(("**Fuso horário**",), ("**Time zone**",)),
     "field.multi_select": _said(
         ("**Sites populares permitidos**",),
         ("**Allowed popular websites**",),
@@ -114,7 +114,7 @@ PARTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
     "field.channel_select": _said(("**Canal**",), ("**Channel**",)),
     "field.selects": _said(("**Cargos para membros**",), ("**Roles for members**",)),
     "field.user_select": _said(("**Membro**",), ("**Member**",)),
-    "field.modal_input": _said(("**Dia do aniversário**",), ("**Birthday day**",)),
+    "field.modal_input": _said(("**Dia do aniversário**",), ("**Day of the month**",)),
     "field.title_content": _said(
         ("**Mensagem de parabéns**",),
         ("**Birthday message**",),
@@ -198,6 +198,13 @@ PARTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
 }
 
 AWAY: Dict[str, str] = {
+    "message_actions.under_a_card": (
+        "it is the error card a setup ends on, its Reportar o problema and Suporte "
+        "in the row under it"
+    ),
+    "message_actions.under_an_embed": (
+        "it is the generic error's embed, its Reportar o problema and Suporte under it"
+    ),
     "card.with_optionals": (
         "it is the optionals page the card's Avançar opens, where the fields that can "
         "stay empty wait"
@@ -349,7 +356,8 @@ class Walk:
 
     def records(self, trace=None) -> List[Dict[str, Any]]:
         """Every state shot, as its story with its name and the variant it shows."""
-        says = catalog().components[self.story.component].variants[self.story.variant].says
+        named = catalog().components[self.story.component]
+        says = named.variant(self.story.variant).description
         drawn: Dict[int, List[Dict[str, Any]]] = {}
         records = []
         for number, shot in enumerate(self.shots, start=1):
@@ -450,7 +458,7 @@ def all_stories() -> List[Story]:
 def variants() -> List[str]:
     """Every variant of the catalog, as `<component>.<variant>`."""
     return [
-        f"{name}.{variant}"
+        f"{name}.{variant.name}"
         for name, component in sorted(catalog().components.items())
-        for variant in component.variants
+        for variant in component.interface.variants
     ]

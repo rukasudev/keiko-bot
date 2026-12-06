@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-mode="static">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Keiko Design System</title>
+<script>
+  (function () {
+    var root = document.documentElement;
+    try {
+      var lang = localStorage.getItem("kds.locale");
+      var theme = localStorage.getItem("kds.theme");
+      root.dataset.locale = lang === "en-us" ? "en-us" : "pt-br";
+      root.lang = lang === "en-us" ? "en" : "pt-BR";
+      if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+    } catch (e) {
+      root.dataset.locale = "pt-br";
+    }
+  })();
+</script>
+<link rel="stylesheet" href="FONTS_LINK">
+<!--styles-->
+</head>
+<body>
+<div class="app" id="app">
+  <div class="loading" id="scroll" role="status"><p><span class="pt">Carregando as telas</span><span class="en">Loading the screens</span></p></div>
+</div>
+<!--scripts-->
+</body>
+</html>

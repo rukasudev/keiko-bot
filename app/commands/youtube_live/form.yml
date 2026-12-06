@@ -2,8 +2,8 @@ steps:
   - type: intro
     key: form
     title:
-      en-us: 🎥 YouTube Lives
-      pt-br: 🎥 YouTube Lives
+      en-us: 🎥 YouTube Streams
+      pt-br: 🎥 Lives do YouTube
     description:
       en-us: I let the server know whenever your favorite youtubers go live on YouTube!
       pt-br: Eu aviso no servidor sempre que seus youtubers favoritos entram ao vivo no YouTube!
@@ -134,7 +134,7 @@ steps:
               mode: notification_messages_mode
             screen:
               description:
-                en-us: "When there's more than one, I pick one at random for each live. You can use:\n- `{youtuber}`: the channel's name on YouTube\n- `{stream_link}`: the live link"
+                en-us: "When there's more than one, I pick one at random for each stream. You can use:\n- `{youtuber}`: the channel's name on YouTube\n- `{stream_link}`: the stream link"
                 pt-br: "Quando houver mais de uma, eu sorteio uma a cada live. Você pode usar:\n- `{youtuber}`: o nome do canal no YouTube\n- `{link_da_live}`: o link da live"
             button:
               label: ${ref.edit_messages}
@@ -146,7 +146,7 @@ steps:
                 label: ${ref.message}
                 placeholder: ${ref.live_message_placeholder}
                 description:
-                  en-us: "Use {youtuber} for the channel's name and {stream_link} for the live link."
+                  en-us: "Use {youtuber} for the channel's name and {stream_link} for the stream link."
                   pt-br: "Use {youtuber} para o nome do canal e {link_da_live} para o link da live."
                 max_length: 100
                 multiline: true

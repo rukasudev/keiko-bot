@@ -8,6 +8,7 @@ import discord
 from pydantic import Field
 
 from app.ui.embed import base_embed, standard_footer
+from app.ui.message_actions import Said, action_items, carrying, said
 from app.constants import Commands as commands_constants
 from app.core import analytics, i18n
 from app.core.analytics_reports import window_months, window_totals
@@ -15,7 +16,7 @@ from app.core.analytics_writer import metric_key
 from app.core.i18n import CopyBlock, CopyError, CopyText, Plural
 from app.data import data
 from app.core.commands import Command, Open, setup_feature
-from app.core.utils import command_text, fill, ml, parse_locale
+from app.core.utils import command_text, fill, is_guild_admin, ml, parse_locale
 
 
 class Stats(CopyBlock):
@@ -131,25 +132,27 @@ def _one_or_many(count: int) -> str:
 
 def health_line(
     spec: Command, problems: List[str], refused: int, delivered: int, locale: str
-) -> str:
-    """One feature's last days in a sentence: a problem first, then the deliveries it
-    refused, then the ones it made, else a quiet line."""
+) -> Said:
+    """One feature's last days in a sentence, with the buttons it names: a problem
+    first, then the deliveries it refused, then the ones it made, else a quiet
+    line."""
     base = "texts.recent"
     days = commands_constants.FEATURE_STATS_DAYS
     if problems:
-        return problems[0]
+        return Said(problems[0])
     if refused:
-        return fill(ml(f"{base}.refused_{_one_or_many(refused)}", locale), count=refused, days=days)
+        line = said(f"{base}.refused_{_one_or_many(refused)}", locale)
+        return Said(fill(line.text, count=refused, days=days), line.actions)
     if delivered:
         stats = i18n.block(f"{spec.key}.command.stats", Stats)
         line = stats.delivered.for_count(delivered).get(parse_locale(locale))
-        return fill(line, count=delivered, days=days)
-    return fill(ml(f"{base}.quiet", locale), days=days)
+        return Said(fill(line, count=delivered, days=days))
+    return Said(fill(ml(f"{base}.quiet", locale), days=days))
 
 
 async def feature_health(
     guild: Any, guild_id: str, locale: str, spec: Command, views: Sequence[Any]
-) -> str:
+) -> Said:
     """How one feature did in its last days over what it saved, the problem first."""
     key = spec.key
     since = datetime.now(timezone.utc) - timedelta(days=commands_constants.FEATURE_STATS_DAYS)
@@ -182,13 +185,18 @@ async def send_feature_stats(
     health = await feature_health(
         interaction.guild, str(interaction.guild_id), locale, spec, views
     )
-    description = "\n\n".join(part for part in ("\n".join(lines), health) if part)
+    description = "\n\n".join(
+        part for part in ("\n".join(lines), health.text) if part
+    )
     embed = base_embed(
         command_text(spec, "command.stats.title", locale),
         description,
         footer=standard_footer(locale),
     )
-    await interaction.followup.send(embed=embed, ephemeral=True)
+    items = action_items(
+        health.actions, locale, admin=is_guild_admin(interaction.user)
+    )
+    await interaction.followup.send(embed=embed, ephemeral=True, **carrying(items))
 
 
 def figure_lines(command_key: str, figures: Sequence[Figure], locale: str) -> List[str]:

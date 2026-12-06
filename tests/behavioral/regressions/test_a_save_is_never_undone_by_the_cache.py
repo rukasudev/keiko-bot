@@ -36,7 +36,12 @@ from tests.helpers.activation import card_lines
 from tests.behavioral.flows import block_links
 from tests.behavioral.flows import twitch
 from tests.behavioral.flows import youtube
-from tests.behavioral.flows.common import remove_item, seed_document, two_panels
+from tests.behavioral.flows.common import (
+    remove_item,
+    seed_document,
+    told_listed_again,
+    two_panels,
+)
 from tests.generators.moderations import seed_cog, stored_cog
 from tests.generators.events import lifecycle
 
@@ -143,7 +148,7 @@ async def test_a_cached_setting_lives_minutes_not_a_month(deps):
 LOCALE = "en-us"
 
 
-ANSWER_FIELD = "Type my answer"
+ANSWER_FIELD = "What I say"
 
 
 ENTRY_KEYS = {"value", "title", "style", "hidden", "_raw_value"}
@@ -465,10 +470,10 @@ async def test_a_link_edited_onto_a_link_already_listed_is_refused(
     await scenario.click("edit:group:exceptions")
 
     await scenario.click("edit:custom_links$1")
-    await block_links.add_link(scenario, "meusite.com.br", LOCALE)
+    await block_links.type_link(scenario, "meusite.com.br", LOCALE)
 
     assert _links(deps) == ["meusite.com.br", "docs.example.org"]
-    assert _told_it_is_already_registered(scenario)
+    assert told_listed_again(scenario, "block_links.form.steps.custom_links.steps.link.title", LOCALE), "refused where it is typed"
 
 
 @pytest.mark.usefixtures("outside_dev")

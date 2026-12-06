@@ -19,7 +19,7 @@ command:
       en-us: commands
       pt-br: streamelements
     description:
-      en-us: Keiko responds to StreamElements commands here in Discord chat
+      en-us: Keiko answers StreamElements commands right here in your Discord chat
       pt-br: Keiko responde a comandos do StreamElements aqui no chat do Discord
 
   setup:
@@ -93,7 +93,7 @@ ui:
         pt-br: StreamElements indisponível
       message:
         en-us: I'm sorry, but I couldn't reach StreamElements right now to fetch the commands. Please try again later.
-        pt-br: Desculpe, mas não consegui falar com o StreamElements agora para buscar os comandos. Por favor, tente de novo mais tarde.
+        pt-br: Desculpe, mas não consegui falar com o StreamElements agora para buscar os comandos. Tente de novo mais tarde!
 
   # open: panel asides -> the button that runs it
   buttons:
@@ -103,5 +103,5 @@ ui:
         pt-br: Comandos
       description:
         en-us: See the list of commands I answer
-        pt-br: Ver a lista de comandos que eu respondo
+        pt-br: Mostra os comandos que eu respondo
       emoji: 💡

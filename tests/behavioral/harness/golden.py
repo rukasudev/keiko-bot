@@ -1,6 +1,6 @@
 """Golden books: what each canonical path shows, pinned to one file per form.
 
-A golden is the definition of "the admin sees the same thing" (review II.3):
+A golden is the definition of "the admin sees the same thing":
 a later run of the same path must reproduce it exactly. A change to what an
 admin sees is listed in `docs/ux-changes.md` first, and the books are
 re-recorded once, at the end of the change
@@ -9,7 +9,9 @@ re-recorded once, at the end of the change
 Component ids never enter a book. They are the one normalized field the user
 cannot see (`action` on a component, `custom_id` on the click that hit it:
 both a custom_id production code chose), and the engine encodes session and
-revision in every id. The harness's own `step` annotation stays out for the
+revision in every id. Where a click or a pick pressed (`control`, its place in
+the payload) stays out too: the book already names the target, and the stories
+read it. The harness's own `step` annotation stays out for the
 same reason: it names the engine's cursor, not anything on screen.
 
 Transport is not compared either: a screen edited through the initial
@@ -44,7 +46,7 @@ from tests.behavioral.harness.errors import ScenarioAssertionError
 
 Events = List[Dict[str, Any]]
 
-INVISIBLE_FIELDS = ("action", "custom_id", "step")
+INVISIBLE_FIELDS = ("action", "control", "custom_id", "step")
 TRANSPORT_KINDS = {
     "followup_edit": "edit",
     "edit_original": "edit",

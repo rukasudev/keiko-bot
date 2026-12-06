@@ -243,16 +243,18 @@ def test_a_typed_member_or_a_wider_broadcast_is_counted_as_lost():
 
 
 def test_the_labels_the_file_writes_are_the_ones_the_cards_show():
+    """The pt-br roles title is the card's from when the file was applied (v0.9.0):
+    the card renamed it since, and a panel reads the card's title over the stored one."""
     texts = shared_vocabulary().texts
     for language in MIGRATION.LANGUAGES:
         assert MIGRATION.LABELS[language] == {
             kind: texts[f"mention_{kind}"].get(language)
             for kind in ("none", "everyone", "here", "roles")
         }
-        assert MIGRATION.TITLES[language] == {
-            "mention": texts["mention"].get(language),
-            "mention_roles": texts["roles_i_mention"].get(language),
-        }
+        assert MIGRATION.TITLES[language]["mention"] == texts["mention"].get(language)
+    assert MIGRATION.TITLES["en-us"]["mention_roles"] == texts["roles_i_mention"].get(
+        "en-us"
+    )
 
 
 def test_the_dry_run_counts_what_the_move_changes(offline):

@@ -1,9 +1,9 @@
 """The Discord adapter under the offline harness.
 
-The goldens prove the screens; these prove the hostile-environment rules the
-review names (4.6, II.1): a duplicate click does nothing, a stale click gets a
-notice and the current screen, two concurrent clicks are serialized, expiry is
-visible, a replacement survives a failed delete, and payloads obey Discord.
+The goldens prove the screens; these prove the hostile-environment rules: a
+duplicate click does nothing, a stale click gets a notice and the current screen,
+two concurrent clicks are serialized, expiry is visible, a replacement survives a
+failed delete, and payloads obey Discord.
 """
 
 import asyncio
@@ -1420,8 +1420,8 @@ def test_a_screen_wears_the_accent_and_the_picture_of_its_component():
     )
 
     assert _accent_and_picture(asked) == (
-        int(colour(spec.accent), 16),
-        picture(spec.picture),
+        int(colour(spec.keiko.tokens.color), 16),
+        picture(spec.keiko.tokens.image),
     )
     own = replace(asked, color=colour("warning"), thumbnail=picture("nerd"))
     assert _accent_and_picture(own) == (int(colour("warning"), 16), picture("nerd"))
@@ -1637,7 +1637,10 @@ async def test_the_questions_a_setup_leaves_are_asked_in_turn_on_its_own_message
     assert shown[0] == f"### {enabled}"
     sentence = shown[1].split("\n")[0]
     assert sentence.endswith(f"! {DONE_CLAUSE} 🚀") and sentence.count(DONE_CLAUSE) == 1
-    assert ml("texts.job_failed", "pt-br") in shown
+    assert ml("texts.job_failed.text", "pt-br") in shown
+    assert button_labels(setup)[-1] == ml("buttons.report_problem.label", "pt-br"), (
+        "the failed job's line points to /reportar, so the card carries its button"
+    )
     assert scenario.live_messages == [setup], "no panel and no other message"
     assert ran == ["first", "second", "third"]
 

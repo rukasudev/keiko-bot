@@ -1,123 +1,193 @@
-name: Group
-summary: 'Settings gathered behind one button. On the card: its heading, its line and one quoted `> **label:** value` per setting it holds, its button opening a screen of its own, where every pick is a draft of the card and Voltar returns to the card. Collapsed, only one line per setting beside the button.'
-use_for: Bloqueio de Links' Exceções; Cargos Automáticos' Cargos por tempo no servidor; the birthdays' Configurações beside "### 📋 Resumo".
-picked_by:
-- at: section
-  type: group
-- at: group
-  key: opens
-drawn_by:
-- app/forms/form/actions/configuration_card.py:_group_preview
-- app/forms/form/actions/configuration_card.py:_collapsed_lines
-- app/forms/form/actions/configuration_card.py:_group_screen
-- app/forms/form/actions/configuration_card.py:_collapsed_blocks
-- app/forms/form/actions/action.py:group_screen_of
-- app/forms/form/manager.py:group_screen
-- app/forms/form/manager.py:_group_blocks
-- app/forms/form/manager.py:_beside
-- app/forms/discord/views.py:_setting_select
-- app/forms/discord/views.py:_toggles
-picture: default
-copy_keys:
-- buttons.edit
-- buttons.back
-- texts.empty_value
-anatomy:
-- id: heading
-  kind: text
-  role: label
-  says: The group's emoji and label, the block's one emoji.
-- id: line
-  kind: text
-  role: body
-  says: The group's description, when it declares one.
-- id: values
-  kind: text
-  role: value
-  copy_keys:
-  - texts.empty_value
-  says: One quoted `> **label:** value` per setting it holds, with no emoji.
-- id: button
-  kind: buttons
-  says: The button that opens the group's screen, labelled by its `button.label`.
-- id: screen_title
-  kind: text
-  role: subtitle
-  says: On its own screen, its title with its emoji after it, beside Keiko's picture on the panel's screen.
-- id: screen_line
-  kind: text
-  role: body
-  says: Its `screen.description`, in the words of the mode in force.
-- id: settings
-  kind: body
-  says: Each setting it holds, drawn as on the card; collapsed, each picked on its select, then its list.
-- id: toggles
-  kind: control
-  says: On the panel's screen, a setting that holds several of its options reads one button per option, green while it is on.
-- id: divider
-  kind: divider
-# open: a row of the group or its screen -> its buttons, in order
-rows:
-  card:
-  - name: edit
-    emoji: ''
-    says: Labelled by the group's `button.label`; beside its lines when collapsed.
-  screen:
-  - name: back
-  option:
-  - name: choose
-    says: One option of a setting that holds several, on the panel's group screen, while it is off; labelled by the option, a press turns it on.
-  chosen:
-  - name: choose
-    style: success
-    says: The same option while it is on, green; a press turns it off.
-# open: variant names -> how a screen comes to draw it
-variants:
-  on_card:
-    says: Its heading, its line and one quoted line per setting, its button under them; its screen opens over the card.
-  collapsed:
-    says: Only one line per setting beside the button, no heading; its screen draws the group's other settings first, each over its own select, then its list ("**Cargos (1 de 5)**" with Adicionar beside it).
-    keys:
-    - collapsed
-  opens_a_screen:
-    says: On the review and the panel, the group's rows read under one Editar that opens its own screen.
-    keys:
-    - opens
-  beside_a_heading:
-    says: '`opens: button` draws its button beside the heading `button.beside` names (the birthdays'' Configurações beside "### 📋 Resumo", `button.beside: summary`).'
-    keys:
-    - opens
-    - button
-  plain_lines:
-    says: Rows with no emoji under a heading with an emoji of its own (the birthdays' 📋 Resumo).
-    keys:
-    - plain_lines
-  toggles:
-    says: A setting that holds several of its options reads, on the panel's group screen, one button per option, green while it is on, a press switching it.
-rules:
-- says: 'On the card a group draws its heading, its line and one quoted `> **label:** value` per setting, with no emoji: the heading carries the block''s one; a text of several parts reads each part by its own label, `> **Título:** <the title>`, and an uploaded image reads `anexada`.'
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_line_under_an_emoji_heading_wears_an_emoji
-- says: Cargos por Reação's Conteúdo do menu (step 52 round 9) holds the menu's text and its Imagem lateral do menu; on the review and the panel the image reads inside that block too, under the text, as the card draws it (round 10, t02).
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_the_menu_content_opens_its_own_screen_with_the_side_image
-- says: Every pick on the group's screen is a draft of the card, and Voltar returns to the card.
-  pinned_by:
-  - tests/behavioral/regressions/test_card.py::test_a_pick_on_a_screen_a_group_opened_returns_to_that_group
-- says: A group button declared beside another block's heading is drawn beside it, in place of the Editar its key would draw.
-  pinned_by:
-  - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_a_group_button_is_drawn_beside_its_heading
-  - tests/forms/form/test_panel_cards.py::test_a_group_button_declared_beside_a_heading_sits_beside_it
-- says: 'Under a heading with an emoji of its own, a group declares `plain_lines: true`.'
-  pinned_by:
-  - tests/forms/form/test_panel_cards.py::test_a_row_under_a_heading_of_plain_lines_reads_no_emoji
-- says: The panel lists the settings a card group holds under that group.
-  pinned_by:
-  - tests/forms/form/test_panel_cards.py::test_a_panel_lists_the_settings_a_card_group_holds_under_that_group
-do:
-- 'On a card, give a `group` section its `sections`, `button`, `screen` and `collapsed: true`; in the root `groups` of a form (how the review and the panel group rows), write `title`, `emoji`, `screen: {description}`, `overrides`, `opens` (`inline`, `screen`, or `button` with `button: {label, beside}`), `collapsed`, `order` and `plain_lines`.'
-dont:
-- Never lead a label with an emoji under a heading that carries one.
-in_code: What the group holds, its order and whether it collapses come from configuration_card.py (_group_preview, _collapsed_blocks) and manager.py (group_screen, _group_blocks); the toggles' state from the saved value. The Editar beside each setting on a collapsed group's screen and on the panel's group screen is the panel's `block` row (a group that does not collapse draws its settings as fields). The page sets the buttons' look and the text roles.
-questions:
-- The on and off toggles of a group screen are green while on (views.py `_toggles`); no golden draws them and the design system does not mention them. Approved as drawn?
+name: group
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Group
+  category: layout
+  description: >-
+    Settings gathered behind one button. On the card: its heading, its line and one
+    quoted `> **label:** value` per setting it holds, its button opening a screen of its
+    own, where every pick is a draft of the card and Voltar returns to the card.
+    Collapsed, only one line per setting beside the button.
+  when_to_use: >-
+    Bloqueio de Links' Exceções; Cargos Automáticos' Cargos por tempo no servidor; the
+    birthdays' Configurações beside "### 📋 Resumo".
+  do:
+  - >-
+    On a card, give a `group` section its `sections`, `button`, `screen` and `collapsed:
+    true`; in the root `groups` of a form (how the review and the panel group rows),
+    write `title`, `emoji`, `screen: {description}`, `overrides`, `opens` (`inline`,
+    `screen`, or `button` with `button: {label, beside}`), `collapsed`, `order` and
+    `plain_lines`.
+  dont:
+  - Never lead a label with an emoji under a heading that carries one.
+  notes: >-
+    What the group holds, its order and whether it collapses come from
+    configuration_card.py (_group_preview, _collapsed_blocks) and manager.py
+    (group_screen, _group_blocks); the toggles' state from the saved value. The Editar
+    beside each setting on a collapsed group's screen and on the panel's group screen is
+    the panel's `block` row (a group that does not collapse draws its settings as
+    fields). The page sets the buttons' look and the text roles.
+  open_questions:
+  - >-
+    The on and off toggles of a group screen are green while on (views.py `_toggles`);
+    no golden draws them and the design system does not mention them. Approved as drawn?
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: default
+  actions:
+  - group: card
+    items:
+    - name: edit
+      emoji: ''
+      description: >-
+        Labelled by the group's `button.label`; beside its lines when collapsed.
+  - group: screen
+    items:
+    - name: back
+  - group: option
+    items:
+    - name: choose
+      description: >-
+        One option of a setting that holds several, on the panel's group screen, while
+        it is off; labelled by the option, a press turns it on.
+  - group: chosen
+    items:
+    - name: choose
+      style: success
+      description: The same option while it is on, green; a press turns it off.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: section
+    type: group
+  - name: group
+    key: opens
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: heading
+    type: text
+    style: label
+    description: The group's emoji and label, the block's one emoji.
+  - name: line
+    type: text
+    style: body
+    description: The group's description, when it declares one.
+  - name: values
+    type: text
+    style: value
+    content: [texts.empty_value]
+    description: One quoted `> **label:** value` per setting it holds, with no emoji.
+  - name: button
+    type: buttons
+    description: >-
+      The button that opens the group's screen, labelled by its `button.label`.
+  - name: screen_title
+    type: text
+    style: subtitle
+    description: >-
+      On its own screen, its title with its emoji after it, beside Keiko's picture on
+      the panel's screen.
+  - name: screen_line
+    type: text
+    style: body
+    description: Its `screen.description`, in the words of the mode in force.
+  - name: settings
+    type: body
+    description: >-
+      Each setting it holds, drawn as on the card; collapsed, each picked on its select,
+      then its list.
+  - name: toggles
+    type: control
+    description: >-
+      On the panel's screen, a setting that holds several of its options reads one
+      button per option, green while it is on.
+  - name: divider
+    type: divider
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: on_card
+    description: >-
+      Its heading, its line and one quoted line per setting, its button under them; its
+      screen opens over the card.
+  - name: collapsed
+    props: [collapsed]
+    description: >-
+      Only one line per setting beside the button, no heading; its screen draws the
+      group's other settings first, each over its own select, then its list ("**Cargos
+      (1 de 5)**" with Adicionar beside it).
+  - name: opens_a_screen
+    props: [opens]
+    description: >-
+      On the review and the panel, the group's rows read under one Editar that opens its
+      own screen.
+  - name: beside_a_heading
+    props: [opens, button]
+    description: >-
+      `opens: button` draws its button beside the heading `button.beside` names (the
+      birthdays' Configurações beside "### 📋 Resumo", `button.beside: summary`).
+  - name: plain_lines
+    props: [plain_lines]
+    description: >-
+      Rows with no emoji under a heading with an emoji of its own (the birthdays' 📋
+      Resumo).
+  - name: toggles
+    description: >-
+      A setting that holds several of its options reads, on the panel's group screen,
+      one button per option, green while it is on, a press switching it.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      On the card a group draws its heading, its line and one quoted `> **label:**
+      value` per setting, with no emoji: the heading carries the block's one; a text of
+      several parts reads each part by its own label, `> **Título:** <the title>`, and
+      an uploaded image reads `anexada`.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_line_under_an_emoji_heading_wears_an_emoji
+  - rule: >-
+      Cargos por Reação's Conteúdo do menu holds the menu's text and its Imagem lateral
+      do menu; on the review and the panel the image reads inside that block too, under
+      the text, as the card draws it.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_the_menu_content_opens_its_own_screen_with_the_side_image
+  - rule: >-
+      Every pick on the group's screen is a draft of the card, and Voltar returns to the
+      card.
+    by:
+    - tests/behavioral/regressions/test_card.py::test_a_pick_on_a_screen_a_group_opened_returns_to_that_group
+  - rule: >-
+      A group button declared beside another block's heading is drawn beside it, in
+      place of the Editar its key would draw.
+    by:
+    - tests/behavioral/contracts/test_the_panel_and_its_screens_are_cards.py::test_a_group_button_is_drawn_beside_its_heading
+    - tests/forms/form/test_panel_cards.py::test_a_group_button_declared_beside_a_heading_sits_beside_it
+  - rule: >-
+      Under a heading with an emoji of its own, a group declares `plain_lines: true`.
+    by:
+    - tests/forms/form/test_panel_cards.py::test_a_row_under_a_heading_of_plain_lines_reads_no_emoji
+  - rule: The panel lists the settings a card group holds under that group.
+    by:
+    - tests/forms/form/test_panel_cards.py::test_a_panel_lists_the_settings_a_card_group_holds_under_that_group
+
+  # Source: the code that draws it.
+  source:
+    files:
+    - app/forms/form/actions/configuration_card.py:_group_preview
+    - app/forms/form/actions/configuration_card.py:_collapsed_lines
+    - app/forms/form/actions/configuration_card.py:_group_screen
+    - app/forms/form/actions/configuration_card.py:_collapsed_blocks
+    - app/forms/form/actions/action.py:group_screen_of
+    - app/forms/form/manager.py:group_screen
+    - app/forms/form/manager.py:_group_blocks
+    - app/forms/form/manager.py:_beside
+    - app/forms/discord/views.py:_setting_select
+    - app/forms/discord/views.py:_toggles
+    content: [buttons.edit, buttons.back, texts.empty_value]

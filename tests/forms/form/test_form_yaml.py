@@ -835,7 +835,7 @@ def test_a_card_header_names_a_picture_of_keiko_that_exists():
         compile_form("fixture", {"steps": [pictured, _card(title=_text("C")), REVIEW]})
     for form in FORMS:
         intro = compile_form(form, DiskSource().load(form)).steps[0]
-        assert intro.thumbnail in dict(tokens().pictures), form
+        assert intro.thumbnail in dict(tokens().keiko.images), form
 
 
 def test_the_vocabulary_is_read_as_strictly_as_a_form_yml(tmp_path):

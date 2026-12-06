@@ -80,7 +80,8 @@ class Rule:
 
 @dataclass(frozen=True)
 class Field:
-    """One key of a model: its YAML name, its shape and what the model says of it."""
+    """One key of a model: its YAML name, its shape, what the model says of it and
+    the one comment line a file writes above it, when its model gives one."""
 
     name: str
     shape: Shape
@@ -90,6 +91,7 @@ class Field:
     examples: tuple[str, ...]
     rules: tuple[Rule, ...]
     role: str
+    comment: str = ""
 
     @property
     def segment(self) -> str:
@@ -373,6 +375,7 @@ class _Builder:
             ),
             rules=tuple(_rules(prop)),
             role=role,
+            comment=str(prop.get("comment", "")),
         )
 
     def _union(self, node: Json) -> Shape:

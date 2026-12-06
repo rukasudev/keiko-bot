@@ -1,196 +1,338 @@
-name: Field
-summary: 'One setting of a card: `<emoji> **<label>**`, the value quoted under it ("> Em branco" while empty), then its control, a divider before the next item. Its type picks the control: a select, a native select, two buttons, or a button that opens a modal.'
-use_for: Every card section but the messages, the list, the group and the banner design, which are components of their own.
-picked_by:
-- at: section
-  type: value_select
-- at: section
-  type: multi_select
-- at: section
-  type: channel_select
-- at: section
-  type: selects
-- at: section
-  type: user_select
-- at: section
-  type: modal_input
-- at: section
-  type: title_content
-- at: section
-  type: file_upload
-drawn_by:
-- app/forms/form/actions/configuration_card.py:_section_view
-- app/forms/form/actions/configuration_card.py:_with_controls
-- app/forms/form/actions/configuration_card.py:_value_preview
-- app/forms/form/actions/configuration_card.py:_option_preview
-- app/forms/form/actions/configuration_card.py:setting_select
-- app/forms/form/actions/configuration_card.py:_values_preview
-- app/forms/form/actions/configuration_card.py:_channel_controls
-- app/forms/form/actions/configuration_card.py:_member_controls
-- app/forms/form/actions/configuration_card.py:_selects_controls
-- app/forms/form/actions/configuration_card.py:_fields_preview
-- app/forms/form/actions/configuration_card.py:_title_content_preview
-- app/forms/form/actions/configuration_card.py:_image_preview
-- app/forms/form/responses/summary.py:typed_lines
-- app/forms/discord/views.py:_card_section
-- app/ui/select.py:select_option
-copy_keys:
-- texts.empty_value
-- texts.setup_frame.required_mark
-- texts.setup_frame.optional_mark
-- texts.badges.default
-- texts.badges.custom
-- texts.placeholders.channel
-- texts.placeholders.user
-- texts.boolean.yes
-- texts.boolean.no
-- texts.file_upload
-- texts.file_upload_optional
-- texts.file_attached
-- buttons.edit
-- buttons.reset
-anatomy:
-- id: label
-  kind: text
-  role: label
-  copy_keys:
-  - texts.setup_frame.required_mark
-  - texts.setup_frame.optional_mark
-  says: The section's emoji and label, the emoji outside the bold, then the asterisk while a required field is empty or "(opcional)" on a card without an optionals page.
-- id: badge
-  kind: text
-  role: secondary
-  copy_keys:
-  - texts.badges.default
-  - texts.badges.custom
-  says: A default-or-custom field's "-# Padrão do Keiko" or "-# Personalizado", under the label, never beside it.
-- id: line
-  kind: text
-  role: body
-  says: The section's `description`, when it declares one.
-- id: value
-  kind: text
-  role: value
-  copy_keys:
-  - texts.empty_value
-  says: The value quoted on its own line, "> Em branco" while empty, never with an emoji in front; several typed texts each quoted by its input's label.
-- id: control
-  kind: control
-  copy_keys:
-  - texts.placeholders.channel
-  - texts.placeholders.user
-  - texts.boolean.yes
-  - texts.boolean.no
-  says: A select of the options (Sim and Não for a yes or no) or a native select of channels, roles or members.
-- id: buttons
-  kind: buttons
-  says: 'Its Editar: beside the value for one typed value, under the lines otherwise.'
-- id: divider
-  kind: divider
-# open: a row of the field -> its buttons, in order
-rows:
-  card:
-  - name: edit
-    emoji: ''
-    says: Labelled by the section's `button.label` when it declares one (Personalizar resposta, Escolher streamer); beside the value for one typed value, under the lines otherwise.
-  custom:
-  - name: edit
-    emoji: ''
-    says: While the field holds a custom value.
-  - name: reset
-    says: Voltar ao padrão, back to Keiko's default.
-# open: variant names -> how a screen comes to draw it
-variants:
-  value_select:
-    says: A select of the options on the card, the option's label quoted under the label, never its emoji; each option's `description` reads under its label in the open dropdown, when the option needs a sentence (the Bloqueio de Links modes). A yes or no is a value select of two options, `true` and `false`, read Sim and Não (Cargos Automáticos' Acumular cargos por tempo).
-    keys:
-    - type
-  multi_select:
-    says: 'A select that takes several, the picked labels on one quoted line ("> YouTube, Twitch"); the review and the panel list each value as a bullet with `format: bullet` (the default), or with `code` a link in backticks ("- `youtube.com`").'
-    keys:
-    - type
-  channel_select:
-    says: 'A native select of one channel, the pick quoted under the label ("> #canal").'
-    keys:
-    - type
-  selects:
-    says: One native select per declared select of channels, roles or the roles Keiko can give, each pick quoted under its label ("> @cargo").
-    keys:
-    - type
-  user_select:
-    says: A native select of one member, the pick quoted under the label ("> @membro").
-    keys:
-    - type
-  modal_input:
-    says: 'A button that opens a modal: one input reads as one typed value, several each quoted by its input''s label in the modal''s order (a text of several parts: Cargos por Reação''s menu content, Título, Descrição, an optional footer and image; the birthday message''s title and body).'
-    keys:
-    - type
-  title_content:
-    says: A title and a body with Keiko's default, quoted by their labels, under its badge.
-    keys:
-    - type
-  file_upload:
-    says: 'Imagem/GIF: "> Em branco" while empty, the picture under the label once sent, its badge while it keeps a default.'
-    keys:
-    - type
-  default_or_custom:
-    says: A field that keeps Keiko's default draws its badge, its button labelled by `button.label` while default, and Editar and Voltar ao padrão once custom.
-    keys:
-    - keys.mode
-  one_typed_value:
-    says: 'A modal of one input, or a `text` step: the value quoted with its one button beside it, a section accessory; for one typed value, the streamer, the youtuber, the response when blocking, a time role''s time (Bloqueio de Links'' "💬 **Minha resposta ao bloquear**" over "> Nada de links por aqui! :p", Personalizar resposta beside them).'
-    keys:
-    - modal.inputs
-  member_picture:
-    says: '`avatar: true` marks the picked member as pictured: the screen of a found member draws their picture; the step draws none.'
-    keys:
-    - avatar
-rules:
-- says: 'Every setting is an item: `<emoji> **<label>**`, the emoji outside the bold, the value quoted under it, "> Em branco" while empty, then its control.'
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_item_reads_its_label_then_its_value
-- says: 'A select''s option label names the choice in plain words (Sim / Não, Equilibrado); its explanation is the option''s description, read under the label in the open dropdown, at most 100 characters. The value under the label never carries an emoji: an option''s emoji, when it has one, stays in the select.'
-- says: 'Emoji on an option only where the emoji is the information (the birthdays'' timezones by their flag, 🇧🇷 Brasil (UTC-3)) or where the step is designed around it (Bloqueio de Links'' modes, 🔗 Bloquear alguns and ⛔ Bloquear todos). Anywhere else the option is its word alone: Cargos por Reação''s Tipo do menu, Modo and Imagem lateral do menu read "Menu de seleção", "Vários cargos", "Foto do servidor" (round 13). The field''s label keeps its emoji either way.'
-  pinned_by:
-  - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_each_kind_of_menu_explains_itself_and_the_select_comes_first
-- says: A label that starts with a flag or an emoji has it moved into the option's emoji field, so Windows draws the flag as a picture and not as two letters.
-  pinned_by:
-  - tests/behavioral/regressions/test_ui.py::test_a_time_zone_flag_is_the_options_picture_never_its_text
-- says: The card quotes the picked labels of a multi-select on one line ("> YouTube, Twitch"); the review and the panel list each saved value as a bullet (Bloqueio de Links' "🔗 **Sites populares permitidos**" with "- `youtube.com`" on the review).
-- says: 'Yes or no is a select of Sim and Não, each option''s sentence under its label when the answer needs one (Cargos Automáticos'' Acumular cargos por tempo): a `value_select` with two options, `true` and `false`.'
-- says: 'A role Keiko cannot give is never kept: the select is reset (the role unselected) and Avançar still finds the field empty; the warning `commands.responses.roles_not_assignable` names each refused role, one role a plain line, two or more a bullet list, and a role above Keiko''s adds "arraste o cargo **Keiko** para cima dele".'
-  pinned_by:
-  - tests/forms/form/test_form.py::test_every_role_select_drops_a_role_keiko_cannot_give
-  - tests/behavioral/regressions/test_card.py::test_a_refused_role_leaves_the_select_empty_and_the_card_where_it_was
-  - tests/behavioral/regressions/test_card.py::test_a_role_keiko_cannot_give_is_refused_with_a_notice
-- says: One typed value reads quoted under its label, its one button beside them (a section accessory), not under them; the modal opens only from that button, never from Avançar. On the review and the panel its value also reads quoted under the bare bold label (the streamer, the youtuber, the response when blocking, the welcome's title and footer).
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_value_of_the_review_sits_beside_its_label_but_a_typed_line
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_value_of_the_panel_sits_beside_its_label_but_a_typed_line
-- says: Several typed texts (`modal_input` with several inputs, or `title_content`), a button under the lines, each read quoted by its input's label, `> **Título:** <the title>` per input, in the modal's order, under the field's label; the same on the card, the review and the panel ("**Conteúdo do menu**" over "> **Título:** Escolha seus cargos" and "> **Descrição:** Clique em **Escolher meus cargos** para pegar ou largar um cargo!").
-- says: The image field is called Imagem/GIF ("Imagem/GIF (opcional)" when it can stay empty); inside a modal the card says "> **Imagem/GIF:** anexada", never a picture beside the typed lines (that left a hole above the button); a file Keiko cannot draw is refused before it is downloaded.
-  pinned_by:
-  - tests/forms/form/test_form_yaml.py::test_no_file_field_is_labelled_image_alone
-- says: A refused file is never re-uploaded to the dump channel.
-- says: A default-or-custom badge reads as "-# Padrão do Keiko" subtext under the label, never beside it.
-- says: No emoji twice on a screen, and none before a value.
-  pinned_by:
-  - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_draws_an_emoji_twice
-do:
-- Name each option in plain words that say what it does (`Todos os links desse site`, not `Site inteiro`), and put its one-sentence consequence in its `description`, at most 100 characters.
-- Keep an input's `max_length` at 40, 100 at most for free text.
-- Give a field a `description` only when it adds something its label and value do not show.
-- Give a select `options` (`label`, `value`, `description`), a `placeholder` and `dependents` (a key cleared when the new value makes it invalid).
-- 'Explain each option as the birthdays'' `self_registration` does: Sim, "Cada membro pode cadastrar o próprio aniversário com ${context.commands.reminders_birthday.personal}"; Não, "Só os admins cadastram os aniversários, pelo painel".'
-- 'Give a `selects` section one or more native selects, each with `type` (`channels`, `roles`, or `assignable_roles` for the roles Keiko must be able to give), `key`, `label`, `placeholder` and `max` (1 to 25); on `assignable_roles` only, `powerful_roles_warning` keeps a picked role that can moderate the server and tells the text beside the card. `channel_select` takes one channel, `user_select` one member (`avatar: true`).'
-- 'Write the roles as Cargos Automáticos'' `default_roles` does: emoji 👥, `label: ${ref.roles_for_members}`, one `assignable_roles` select with the placeholder "Cargos para membros".'
-- 'Give an input its `label`, `placeholder`, `description` (the line under the label in the modal), `max_length` and `normalize` (`handle`, `lowercase`, `without_group_mentions`), the modal its `validation` and the field its `button: {label}`; a modal `select` adds a select above the inputs (the time role''s unit, chosen first).'
-- 'Write a text of several parts as several `inputs` (`multiline: true` for a long one, `required: false` for an optional one), or as `title_content` for a title and body pair with Keiko''s default (`default` names the copy block, `labels: {title, description}`).'
-- 'Write an image as a `file_upload` section (`validation: {name: image}`, a `mode` in `keys` when it keeps a default), or as a modal''s `upload: {validation: {name: image}}`.'
-dont:
-- Never put an emoji before a value.
-- Never explain two or more options in one paragraph.
-- Never open a modal from Avançar.
-in_code: 'Which control a type draws, its value and what its press opens come from SECTION_KINDS in configuration_card.py; the marks from _required_mark and _optional_mark; whether the button sits beside the value from SectionView.beside. Keiko keeps only the roles it can give (givable_role_ids in app/core/utils.py): a pick of only refused roles draws the screen again at a new revision (FormSession.renewed), so Discord drops the role from the select. A label that starts with a flag or an emoji is moved into the option''s emoji field by select_option in app/ui/select.py. The `image` validator checks the size, pixels and type against DBConfigs.IMAGE_MAX_BYTES and IMAGE_MAX_PIXELS. A multi-select is MultiSelectSection; a yes or no is a ValueSelectSection of two options. The page sets the buttons'' look and the text roles.'
-questions:
-- A card section's Editar wears no emoji while every other Editar wears ✏️, and section 11 lists ✏️ for Editar. Is the bare Editar approved as drawn, or an oversight?
+name: field
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Field
+  category: input
+  description: >-
+    One setting of a card: `<emoji> **<label>**`, the value quoted under it ("> Em
+    branco" while empty), then its control, a divider before the next item. Its type
+    picks the control: a select, a native select, two buttons, or a button that opens a
+    modal.
+  when_to_use: >-
+    Every card section but the messages, the list, the group and the banner design,
+    which are components of their own.
+  do:
+  - >-
+    Name each option in plain words that say what it does (`Todos os links desse site`,
+    not `Site inteiro`), and put its one-sentence consequence in its `description`, at
+    most 100 characters.
+  - Keep an input's `max_length` at 40, 100 at most for free text.
+  - >-
+    Give a field a `description` only when it adds something its label and value do not
+    show.
+  - >-
+    Give a select `options` (`label`, `value`, `description`), a `placeholder` and
+    `dependents` (a key cleared when the new value makes it invalid).
+  - >-
+    Explain each option as the birthdays' `self_registration` does: Sim, "Cada membro
+    pode cadastrar o próprio aniversário com
+    ${context.commands.reminders_birthday.personal}"; Não, "Só os admins cadastram os
+    aniversários, pelo painel".
+  - >-
+    Give a `selects` section one or more native selects, each with `type` (`channels`,
+    `roles`, or `assignable_roles` for the roles Keiko must be able to give), `key`,
+    `label`, `placeholder` and `max` (1 to 25); on `assignable_roles` only,
+    `powerful_roles_warning` keeps a picked role that can moderate the server and tells
+    the text beside the card. `channel_select` takes one channel, `user_select` one
+    member (`avatar: true`).
+  - >-
+    Write the roles as Cargos Automáticos' `default_roles` does: emoji 👥, `label:
+    ${ref.roles_for_members}`, one `assignable_roles` select with the placeholder
+    "Cargos para membros".
+  - >-
+    Give an input its `label`, `placeholder`, `description` (the line under the label in
+    the modal), `max_length` and `normalize` (`handle`, `lowercase`,
+    `without_group_mentions`), the modal its `validation` and the field its `button:
+    {label}`; a modal `select` adds a select above the inputs (the time role's unit,
+    chosen first).
+  - >-
+    Write a text of several parts as several `inputs` (`multiline: true` for a long one,
+    `required: false` for an optional one), or as `title_content` for a title and body
+    pair with Keiko's default (`default` names the copy block, `labels: {title,
+    description}`).
+  - >-
+    Write an image as a `file_upload` section (`validation: {name: image}`, a `mode` in
+    `keys` when it keeps a default), or as a modal's `upload: {validation: {name:
+    image}}`.
+  dont:
+  - Never put an emoji before a value.
+  - Never explain two or more options in one paragraph.
+  - Never open a modal from Avançar.
+  notes: >-
+    Which control a type draws, its value and what its press opens come from
+    SECTION_KINDS in configuration_card.py; the marks from _required_mark and
+    _optional_mark; whether the button sits beside the value from SectionView.beside.
+    Keiko keeps only the roles it can give (givable_role_ids in app/core/utils.py): a
+    pick of only refused roles draws the screen again at a new revision
+    (FormSession.renewed), so Discord drops the role from the select. A label that
+    starts with a flag or an emoji is moved into the option's emoji field by
+    select_option in app/ui/select.py. The `image` validator checks the size, pixels and
+    type against DBConfigs.IMAGE_MAX_BYTES and IMAGE_MAX_PIXELS. A multi-select is
+    MultiSelectSection; a yes or no is a ValueSelectSection of two options. The page
+    sets the buttons' look and the text roles.
+  open_questions:
+  - >-
+    A card section's Editar wears no emoji while every other Editar wears ✏️, and
+    section 11 lists ✏️ for Editar. Is the bare Editar approved as drawn, or an
+    oversight?
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions:
+  - group: card
+    items:
+    - name: edit
+      emoji: ''
+      description: >-
+        Labelled by the section's `button.label` when it declares one (Personalizar
+        resposta, Escolher streamer); beside the value for one typed value, under the
+        lines otherwise.
+  - group: custom
+    items:
+    - name: edit
+      emoji: ''
+      description: While the field holds a custom value.
+    - name: reset
+      description: Voltar ao padrão, back to Keiko's default.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: section
+    type: value_select
+  - name: section
+    type: multi_select
+  - name: section
+    type: channel_select
+  - name: section
+    type: selects
+  - name: section
+    type: user_select
+  - name: section
+    type: modal_input
+  - name: section
+    type: title_content
+  - name: section
+    type: file_upload
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: label
+    type: text
+    style: label
+    content: [texts.setup_frame.required_mark, texts.setup_frame.optional_mark]
+    description: >-
+      The section's emoji and label, the emoji outside the bold, then the asterisk while
+      a required field is empty or "(opcional)" on a card without an optionals page.
+  - name: badge
+    type: text
+    style: secondary
+    content: [texts.badges.default, texts.badges.custom]
+    description: >-
+      A default-or-custom field's "-# Padrão do Keiko" or "-# Personalizado", under the
+      label, never beside it.
+  - name: line
+    type: text
+    style: body
+    description: The section's `description`, when it declares one.
+  - name: value
+    type: text
+    style: value
+    content: [texts.empty_value]
+    description: >-
+      The value quoted on its own line, "> Em branco" while empty, never with an emoji
+      in front; several typed texts each quoted by its input's label.
+  - name: control
+    type: control
+    content:
+    - texts.placeholders.channel
+    - texts.placeholders.user
+    - texts.boolean.yes
+    - texts.boolean.no
+    description: >-
+      A select of the options (Sim and Não for a yes or no) or a native select of
+      channels, roles or members.
+  - name: buttons
+    type: buttons
+    description: >-
+      Its Editar: beside the value for one typed value, under the lines otherwise.
+  - name: divider
+    type: divider
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: value_select
+    props: [type]
+    description: >-
+      A select of the options on the card, the option's label quoted under the label,
+      never its emoji; each option's `description` reads under its label in the open
+      dropdown, when the option needs a sentence (the Bloqueio de Links modes). A yes or
+      no is a value select of two options, `true` and `false`, read Sim and Não (Cargos
+      Automáticos' Acumular cargos por tempo).
+  - name: multi_select
+    props: [type]
+    description: >-
+      A select that takes several, the picked labels on one quoted line ("> YouTube,
+      Twitch"); the review and the panel list each value as a bullet with `format:
+      bullet` (the default), or with `code` a link in backticks ("- `youtube.com`").
+  - name: channel_select
+    props: [type]
+    description: >-
+      A native select of one channel, the pick quoted under the label ("> #canal").
+  - name: selects
+    props: [type]
+    description: >-
+      One native select per declared select of channels, roles or the roles Keiko can
+      give, each pick quoted under its label ("> @cargo").
+  - name: user_select
+    props: [type]
+    description: >-
+      A native select of one member, the pick quoted under the label ("> @membro").
+  - name: modal_input
+    props: [type]
+    description: >-
+      A button that opens a modal: one input reads as one typed value, several each
+      quoted by its input's label in the modal's order (a text of several parts: Cargos
+      por Reação's menu content, Título, Descrição, an optional footer and image; the
+      birthday message's title and body).
+  - name: title_content
+    props: [type]
+    description: >-
+      A title and a body with Keiko's default, quoted by their labels, under its badge.
+  - name: file_upload
+    props: [type]
+    description: >-
+      Imagem/GIF: "> Em branco" while empty, the picture under the label once sent, its
+      badge while it keeps a default.
+  - name: default_or_custom
+    props: [keys.mode]
+    description: >-
+      A field that keeps Keiko's default draws its badge, its button labelled by
+      `button.label` while default, and Editar and Voltar ao padrão once custom.
+  - name: one_typed_value
+    props: [modal.inputs]
+    description: >-
+      A modal of one input, or a `text` step: the value quoted with its one button
+      beside it, a section accessory; for one typed value, the streamer, the youtuber,
+      the response when blocking, a time role's time (Bloqueio de Links' "💬 **Minha
+      resposta ao bloquear**" over "> Nada de links por aqui! :p", Personalizar resposta
+      beside them).
+  - name: member_picture
+    props: [avatar]
+    description: >-
+      `avatar: true` marks the picked member as pictured: the screen of a found member
+      draws their picture; the step draws none.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      Every setting is an item: `<emoji> **<label>**`, the emoji outside the bold, the
+      value quoted under it, "> Em branco" while empty, then its control.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_item_reads_its_label_then_its_value
+  - rule: >-
+      A select's option label names the choice in plain words (Sim / Não, Equilibrado);
+      its explanation is the option's description, read under the label in the open
+      dropdown, at most 100 characters. The value under the label never carries an
+      emoji: an option's emoji, when it has one, stays in the select.
+  - rule: >-
+      Emoji on an option only where the emoji is the information (the birthdays'
+      timezones by their flag, 🇧🇷 Brasil (UTC-3)) or where the step is designed around
+      it (Bloqueio de Links' modes, 🔗 Bloquear alguns and ⛔ Bloquear todos). Anywhere
+      else the option is its word alone: Cargos por Reação's Tipo do menu, Modo and
+      Imagem lateral do menu read "Menu de seleção", "Vários cargos", "Foto do
+      servidor". The field's label keeps its emoji either way.
+    by:
+    - tests/behavioral/scenarios/test_reaction_roles_flow.py::test_each_kind_of_menu_explains_itself_and_the_select_comes_first
+  - rule: >-
+      A label that starts with a flag or an emoji has it moved into the option's emoji
+      field, so Windows draws the flag as a picture and not as two letters.
+    by:
+    - tests/behavioral/regressions/test_ui.py::test_a_time_zone_flag_is_the_options_picture_never_its_text
+  - rule: >-
+      The card quotes the picked labels of a multi-select on one line ("> YouTube,
+      Twitch"); the review and the panel list each saved value as a bullet (Bloqueio de
+      Links' "🔗 **Sites populares permitidos**" with "- `youtube.com`" on the review).
+  - rule: >-
+      Yes or no is a select of Sim and Não, each option's sentence under its label when
+      the answer needs one (Cargos Automáticos' Acumular cargos por tempo): a
+      `value_select` with two options, `true` and `false`.
+  - rule: >-
+      A role Keiko cannot give is never kept: the select is reset (the role unselected)
+      and Avançar still finds the field empty; the warning
+      `commands.responses.roles_not_assignable` names each refused role, one role a
+      plain line, two or more a bullet list, and a role above Keiko's adds "arraste o
+      cargo **Keiko** para cima dele".
+    by:
+    - tests/forms/form/test_form.py::test_every_role_select_drops_a_role_keiko_cannot_give
+    - tests/behavioral/regressions/test_card.py::test_a_refused_role_leaves_the_select_empty_and_the_card_where_it_was
+    - tests/behavioral/regressions/test_card.py::test_a_role_keiko_cannot_give_is_refused_with_a_notice
+  - rule: >-
+      One typed value reads quoted under its label, its one button beside them (a
+      section accessory), not under them; the modal opens only from that button, never
+      from Avançar. On the review and the panel its value also reads quoted under the
+      bare bold label (the streamer, the youtuber, the response when blocking, the
+      welcome's title and footer).
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_value_of_the_review_sits_beside_its_label_but_a_typed_line
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_every_value_of_the_panel_sits_beside_its_label_but_a_typed_line
+  - rule: >-
+      Several typed texts (`modal_input` with several inputs, or `title_content`), a
+      button under the lines, each read quoted by its input's label, `> **Título:** <the
+      title>` per input, in the modal's order, under the field's label; the same on the
+      card, the review and the panel ("**Conteúdo do menu**" over "> **Título:** Escolha
+      seus cargos" and "> **Descrição:** Clique em **Escolher meus cargos** para pegar
+      ou largar um cargo!").
+  - rule: >-
+      The image field is called Imagem/GIF ("Imagem/GIF (opcional)" when it can stay
+      empty); inside a modal the card says "> **Imagem/GIF:** anexada", never a picture
+      beside the typed lines (that left a hole above the button); a file Keiko cannot
+      draw is refused before it is downloaded.
+    by:
+    - tests/forms/form/test_form_yaml.py::test_no_file_field_is_labelled_image_alone
+  - rule: A refused file is never re-uploaded to the dump channel.
+  - rule: >-
+      A default-or-custom badge reads as "-# Padrão do Keiko" subtext under the label,
+      never beside it.
+  - rule: No emoji twice on a screen, and none before a value.
+    by:
+    - tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py::test_no_screen_draws_an_emoji_twice
+
+  # Source: the code that draws it.
+  source:
+    files:
+    - app/forms/form/actions/configuration_card.py:_section_view
+    - app/forms/form/actions/configuration_card.py:_with_controls
+    - app/forms/form/actions/configuration_card.py:_value_preview
+    - app/forms/form/actions/configuration_card.py:_option_preview
+    - app/forms/form/actions/configuration_card.py:setting_select
+    - app/forms/form/actions/configuration_card.py:_values_preview
+    - app/forms/form/actions/configuration_card.py:_channel_controls
+    - app/forms/form/actions/configuration_card.py:_member_controls
+    - app/forms/form/actions/configuration_card.py:_selects_controls
+    - app/forms/form/actions/configuration_card.py:_fields_preview
+    - app/forms/form/actions/configuration_card.py:_title_content_preview
+    - app/forms/form/actions/configuration_card.py:_image_preview
+    - app/forms/form/responses/summary.py:typed_lines
+    - app/forms/discord/views.py:_card_section
+    - app/ui/select.py:select_option
+    content:
+    - texts.empty_value
+    - texts.setup_frame.required_mark
+    - texts.setup_frame.optional_mark
+    - texts.badges.default
+    - texts.badges.custom
+    - texts.placeholders.channel
+    - texts.placeholders.user
+    - texts.boolean.yes
+    - texts.boolean.no
+    - texts.file_upload
+    - texts.file_upload_optional
+    - texts.file_attached
+    - buttons.edit
+    - buttons.reset

@@ -12,6 +12,9 @@ facts:
   categories:
     type: text
     description: The greeting's line per category, joined.
+  checked:
+    type: number
+    description: How many set-up features the permissions screen checks.
   change:
     type: enum
     values: [none, enabled, disabled]
@@ -19,6 +22,9 @@ facts:
   features:
     type: text
     description: The features of a category, joined in one phrase.
+  problems:
+    type: text
+    description: What Keiko is missing for one feature, a line each, or the line that all is good.
   state:
     type: enum
     values: [pending, activated, configured, paused]
@@ -54,7 +60,7 @@ ui:
             key: setup.facts.all_configured
             is: true
           description:
-            en-us: Congratulations, everything is set up around here! Use the buttons to fine-tune whatever you like ✨
+            en-us: Nice, everything is set up around here! Use the buttons to fine-tune whatever you like ✨
             pt-br: Parabéns, tudo configurado por aqui! Use os botões para ajustar o que quiser ✨
       # open: row names -> a CardRow
       rows:
@@ -142,25 +148,52 @@ ui:
             pt-br: "🌐 **Idioma**\nA língua que eu falo neste servidor\n> $value"
           placeholder:
             en-us: Change language
-            pt-br: Alterar idioma
+            pt-br: Trocar idioma
         timezone:
           description:
-            en-us: "🕒 **Time zone**\nThe time zone I follow in new reminders, like birthday ones\n> $value"
+            en-us: "🕒 **Time zone**\nThe time zone I use for new reminders, like birthdays\n> $value"
             pt-br: "🕒 **Fuso horário**\nO fuso que eu sigo nos novos lembretes, como os de aniversário\n> $value"
           placeholder:
             en-us: Change time zone
-            pt-br: Alterar fuso horário
+            pt-br: Trocar fuso horário
         prefix:
           description:
             en-us: "⌨️ **Prefix**\nI answer commands like `${prefix}ping` in the chat\n> $value"
             pt-br: "⌨️ **Prefixo**\nEu respondo no chat a comandos como `${prefix}ping`\n> $value"
           placeholder:
             en-us: Change prefix
-            pt-br: Alterar prefixo
+            pt-br: Trocar prefixo
+    permissions:
+      place:
+        en-us: "`${context.commands.setup}` › Permissions"
+        pt-br: "`${context.commands.setup}` › Permissões"
+      title:
+        en-us: 🩺 Keiko's Permissions
+        pt-br: 🩺 Permissões do Keiko
+      description:
+        en-us: "I checked what I need for each feature you set up:"
+        pt-br: "Conferi o que eu preciso para cada funcionalidade configurada:"
+      overrides:
+        - when:
+            key: setup.facts.checked
+            is: 0
+          description:
+            en-us: No feature is set up yet, so there is nothing for me to check. Set one up and come back!
+            pt-br: Nenhuma funcionalidade configurada ainda, então não tenho o que conferir. Configure uma e volte aqui!
+      # open: row names -> a CardRow
+      rows:
+        feature:
+          description:
+            en-us: "$emoji **$name**\n$problems"
+            pt-br: "$emoji **$name**\n$problems"
+        ok:
+          description:
+            en-us: ✅ All good here
+            pt-br: ✅ Tudo certo por aqui
     greeting:
       title:
-        en-us: 🐶 Hello, I'm Keiko!
-        pt-br: 🐶 Olá, eu sou o Keiko!
+        en-us: 🐶 Hi, I'm Keiko!
+        pt-br: 🐶 Oi, eu sou o Keiko!
       description:
         en-us: I'm your loyal Discord companion, and I'm super excited to make new friends and help make your server even more awesome! ✨
         pt-br: Sou o seu leal companheiro do Discord e estou super animado para fazer novos amigos e ajudar a deixar o seu servidor ainda mais incrível! ✨
@@ -169,12 +202,12 @@ ui:
       rows:
         tricks:
           description:
-            en-us: "Here are some tricks I know how to do:\n$categories\n🌐 **Utility:** Message translation to any language."
-            pt-br: "Aqui estão alguns truques que eu sei fazer:\n$categories\n🌐 **Utilitário:** Tradução de mensagens para qualquer idioma."
+            en-us: "Here are some tricks I know:\n$categories\n🌐 **Utility:** Message translation to any language."
+            pt-br: "Olha só alguns truques que eu sei fazer:\n$categories\n🌐 **Utilitário:** Tradução de mensagens para qualquer idioma."
         start:
           description:
             en-us: "You can use the **Setup** button below to get started 🚀 or run `${context.commands.setup}` at any time to see and manage all my features!\n\nAll of this is easy to manage with Discord buttons, so you can edit, pause or turn off whatever you want ✏️"
-            pt-br: "Você pode usar o botão **Configurar** abaixo para começar 🚀 ou rodar `${context.commands.setup}` a qualquer momento para ver e gerenciar todas as minhas funcionalidades!\n\nTudo isso você gerencia de um jeito fácil pelos botões do Discord, editando, pausando ou desativando o que quiser ✏️"
+            pt-br: "Use o botão **Configurar** abaixo para começar 🚀 ou rode `${context.commands.setup}` quando quiser para ver e gerenciar todas as minhas funcionalidades!\n\nE é tudo pelos botões do Discord: dá para editar, pausar ou desativar o que quiser de um jeito fácil! ✏️"
         help:
           description:
             en-us: "To see every command I have, just tap **Help**. And if you ever get stuck, just call me with `${context.commands.support}` ❤️"
@@ -241,7 +274,7 @@ ui:
   records:
     history:
       title:
-        en-us: 📜 Changes history
+        en-us: 📜 Change history
         pt-br: 📜 Histórico de alterações
       description:
         en-us: "The latest changes across all my features in this server:"
@@ -249,25 +282,6 @@ ui:
       empty:
         en-us: No changes recorded here yet. Set up a feature and it shows up in this list!
         pt-br: Ainda não tem nenhuma mudança registrada por aqui. Configure uma funcionalidade e ela aparece nesta lista!
-
-  # open: response names -> a Response
-  responses:
-    permissions:
-      title:
-        en-us: 🩺 Keiko's Permissions
-        pt-br: 🩺 Permissões do Keiko
-      description:
-        en-us: "I checked what I need for each configured feature:"
-        pt-br: "Conferi o que eu preciso para cada funcionalidade configurada:"
-      footer: null
-      empty:
-        en-us: No feature is set up yet, so there is nothing for me to check. Set one up and come back!
-        pt-br: Nenhuma funcionalidade configurada ainda, então não tenho o que conferir. Configure uma e volte aqui!
-      # open: line names -> a line template
-      lines:
-        ok:
-          en-us: ✅ All good here
-          pt-br: ✅ Tudo certo por aqui
 
   # open: error names -> an ErrorBlock
   errors:
@@ -277,21 +291,21 @@ ui:
         pt-br: Prefixo não salvo
       message:
         en-us: I'm sorry, but I couldn't save that prefix. Please pick it again in the menu!
-        pt-br: Desculpe, mas não consegui salvar esse prefixo. Escolha de novo no menu, por favor!
+        pt-br: Desculpe, mas não consegui salvar esse prefixo. Escolha de novo no menu!
     refused_language:
       title:
         en-us: Language not saved
         pt-br: Idioma não salvo
       message:
         en-us: I'm sorry, but I couldn't save that language. Please pick it again in the menu!
-        pt-br: Desculpe, mas não consegui salvar esse idioma. Escolha de novo no menu, por favor!
+        pt-br: Desculpe, mas não consegui salvar esse idioma. Escolha de novo no menu!
     refused_timezone:
       title:
         en-us: Time zone not saved
         pt-br: Fuso horário não salvo
       message:
         en-us: I'm sorry, but I couldn't save that time zone. Please pick it again in the menu!
-        pt-br: Desculpe, mas não consegui salvar esse fuso horário. Escolha de novo no menu, por favor!
+        pt-br: Desculpe, mas não consegui salvar esse fuso horário. Escolha de novo no menu!
 
   # open: button names -> a ButtonCopy
   buttons:
@@ -308,11 +322,6 @@ ui:
       label:
         en-us: Manage
         pt-br: Gerenciar
-    permissions:
-      label:
-        en-us: Permissions
-        pt-br: Permissões
-      emoji: 🩺
     dashboard:
       label:
         en-us: Setup

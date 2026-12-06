@@ -25,47 +25,55 @@ pytestmark = pytest.mark.unit
 COMPONENT_FILES = sorted(design.COMPONENTS.glob("*.yml"))
 RULED_FILES = [design.TOKENS, *COMPONENT_FILES, design.FLOWS]
 COMPONENT = """\
-name: Fixture
-summary: A component written for this test.
-use_for: The tests of the catalog.
-drawn_by:
-- app/forms/form/form.py:delete_screen
-accent: danger
-anatomy:
-- id: title
-  kind: text
-  role: title
-# open: a row -> its buttons
-rows:
-  below:
-  - name: back
-# open: variant names -> how a screen comes to draw it
-variants: {}
-in_code: Nothing.
+name: fixture
+docs:
+  title: Fixture
+  category: display
+  description: A component written for this test.
+  when_to_use: The tests of the catalog.
+  notes: Nothing.
+keiko:
+  tokens:
+    color: danger
+    image: null
+  actions:
+  - group: below
+    items:
+    - name: back
+interface:
+  slots:
+  - name: title
+    type: text
+    style: title
+  variants: []
+  source:
+    files: [app/forms/form/form.py:delete_screen]
 """
 FLOWS = """\
-# open: flow ids -> a flow
 flows:
-  fixture:
-    name: Fixture
-    summary: A flow written for this test.
+- name: fixture
+  docs:
+    title: Fixture
+    description: A flow written for this test.
+  interface:
     steps:
     - component: fixture
-      says: The one screen.
+      description: The one screen.
 """
 STYLES = """\
-summary: A catalog of styles written for this test.
-fields:
-- data: One value
-  component: fixture
-  step: quoted
-  review: beside its label
-  why: it is short
-  proven_by: this test
-  use_when: always
-colons: Beside its label.
-reviews: []
-panel: As the review.
+docs:
+  description: A catalog of styles written for this test.
+  fields:
+  - name: One value
+    component: fixture
+    on_step: quoted
+    on_review: beside its label
+    why: it is short
+    proven_by: this test
+    when_to_use: always
+  colons: Beside its label.
+  reviews: []
+  panel: As the review.
 """
 Write = Callable[..., None]
 
@@ -110,10 +118,12 @@ def test_the_catalog_reads_every_file_of_app_design_once():
 CATALOG_FILES = sorted((REPOSITORY / "app" / "design").rglob("*.yml"))
 
 
-def _values(node: yaml.Node) -> Iterator[yaml.ScalarNode]:
+def _values(node: yaml.Node) -> Iterator[yaml.Node]:
     if isinstance(node, yaml.MappingNode):
         for _key, value in node.value:
             yield from _values(value)
+    elif isinstance(node, yaml.SequenceNode) and node.flow_style:
+        yield node
     elif isinstance(node, yaml.SequenceNode):
         for item in node.value:
             yield from _values(item)
@@ -124,8 +134,8 @@ def _values(node: yaml.Node) -> Iterator[yaml.ScalarNode]:
 @pytest.mark.parametrize("path", CATALOG_FILES, ids=lambda path: path.name)
 def test_no_value_of_the_catalog_is_cut_short_by_a_comment(path: Path):
     """A ` #` left unquoted in a sentence once turned the rest of it into a YAML
-    comment, and the page and the bot read the sentence cut; a value must end its
-    line."""
+    comment, and the page and the bot read the sentence cut; a value, or a list
+    written on one line, must end its line."""
     text = path.read_text(encoding="utf-8")
     lines = text.splitlines()
     cut = [
@@ -140,8 +150,8 @@ def test_no_value_of_the_catalog_is_cut_short_by_a_comment(path: Path):
 def test_a_written_catalog_loads(catalog_files: Write):
     catalog_files()
 
-    assert design.component("fixture").rows["below"][0].name == "back"
-    assert design.catalog().flows["fixture"].steps[0].component == "fixture"
+    assert design.row("fixture", "below")[0].name == "back"
+    assert design.catalog().flows["fixture"].interface.steps[0].component == "fixture"
 
 
 @pytest.mark.parametrize(
@@ -150,28 +160,50 @@ def test_a_written_catalog_loads(catalog_files: Write):
         pytest.param("name: [unclosed\n", "", id="broken-yaml"),
         pytest.param(COMPONENT + "colour: red\n", "colour", id="unknown-key"),
         pytest.param(
-            COMPONENT.replace("accent: danger", "accent: red"), "accent", id="accent"
+            COMPONENT.replace("color: danger", "color: red"), "color", id="color"
         ),
         pytest.param(
-            COMPONENT.replace("role: title", "role: heading"), "role", id="text-role"
+            COMPONENT.replace("style: title", "style: heading"),
+            "style",
+            id="text-style",
         ),
         pytest.param(
             COMPONENT.replace("name: back", "name: bakc"),
-            "rows.below[0] names the button 'bakc', which app/design/tokens.yml does "
-            "not hold; did you mean back?",
+            "keiko.actions.below[0] names the button 'bakc', which "
+            "app/design/tokens.yml does not hold; did you mean back?",
             id="row-button",
         ),
         pytest.param(
             COMPONENT.replace(
-                "  - name: back\n", "  - name: back\n    feature: true\n"
+                "    - name: back\n", "    - name: back\n      feature: true\n"
             ),
             "the place of a feature's buttons names no button or look",
             id="feature-place-naming-a-button",
         ),
         pytest.param(
-            COMPONENT.replace("  - name: back\n", "  - says: Nothing.\n"),
+            COMPONENT.replace("    - name: back\n", "    - description: Nothing.\n"),
             "a row's button names its button of buttons.yml",
             id="row-button-without-a-name",
+        ),
+        pytest.param(
+            COMPONENT.replace("name: fixture", "name: fixtures"),
+            "name is 'fixtures'; a component's name is its file's, 'fixture'",
+            id="name-not-its-file",
+        ),
+        pytest.param(
+            COMPONENT.replace(
+                "  - group: below", "  - group: below\n    items: []\n  - group: below"
+            ),
+            "keiko.actions names below more than once",
+            id="row-twice",
+        ),
+        pytest.param(
+            COMPONENT.replace(
+                "    style: title\n",
+                "    style: title\n    content: [texts.empty_value]\n",
+            ),
+            "interface.source.content lists no texts.empty_value",
+            id="slot-content-not-listed",
         ),
     ],
 )
@@ -239,33 +271,39 @@ def test_a_token_tokens_yml_lacks_is_refused_naming_the_closest(
 
 
 @pytest.mark.parametrize(
-    "names, model",
+    "names, tokens",
     [
-        pytest.param(design.ColourName, design.Colours, id="colours"),
-        pytest.param(design.PictureName, design.Pictures, id="pictures"),
-        pytest.param(design.TextRole, design.TextRoles, id="text-roles"),
+        pytest.param(
+            design.ColourName,
+            lambda: design.tokens().keiko.colors.by_name(),
+            id="colours",
+        ),
+        pytest.param(
+            design.PictureName, lambda: dict(design.tokens().keiko.images), id="images"
+        ),
+        pytest.param(
+            design.TextRole,
+            lambda: dict(design.tokens().keiko.text_styles),
+            id="text-styles",
+        ),
     ],
 )
 def test_every_token_name_the_code_may_read_is_a_token_of_its_kind(
-    names: object, model: type[design.Node]
+    names: object, tokens: Callable[[], dict[str, object]]
 ):
-    assert get_args(names) == tuple(model.model_fields)
+    assert get_args(names) == tuple(tokens())
 
 
 def test_every_button_look_is_a_button_of_the_shared_buttons():
     path = REPOSITORY / "app" / "languages" / "buttons.yml"
     buttons = strict_yaml(path.read_text(encoding="utf-8"), path.name)
 
-    assert sorted(set(design.tokens().buttons) - set(buttons)) == []
+    assert sorted(set(design.tokens().keiko.buttons) - set(buttons)) == []
 
 
 @pytest.mark.parametrize("path", COMPONENT_FILES, ids=_ids(COMPONENT_FILES))
 def test_every_copy_key_a_component_names_reads_in_both_locales(path: Path):
-    found = design.component(path.stem)
-    named = [
-        *found.copy_keys,
-        *(key for slot in found.anatomy for key in slot.copy_keys),
-    ]
+    named = design.component(path.stem).interface.source.content
     texts = texts_by_key()
 
     missing = [
@@ -280,7 +318,8 @@ def test_every_copy_key_a_component_names_reads_in_both_locales(path: Path):
 def test_every_function_a_component_names_draws_in_the_code(path: Path):
     found = design.component(path.stem)
 
-    missing = [where for where in found.drawn_by if not _defined(*where.split(":", 1))]
+    files = found.interface.source.files
+    missing = [where for where in files if not _defined(*where.split(":", 1))]
     assert missing == [], f"{path.name} names code that does not exist"
 
 
@@ -291,7 +330,7 @@ def test_every_test_a_rule_names_exists(path: Path):
     missing = [
         test
         for rule in rules
-        for test in rule.pinned_by
+        for test in rule.by
         if "::" not in test or not _defined(*test.split("::", 1))
     ]
     assert missing == [], f"{path.name} pins its rules on tests that do not exist"
@@ -300,11 +339,13 @@ def test_every_test_a_rule_names_exists(path: Path):
 def _rules(path: Path) -> list[design.Rule]:
     catalog = design.catalog()
     if path == design.TOKENS:
-        return list(catalog.tokens.rules)
+        return list(catalog.tokens.interface.tests)
 
     if path == design.FLOWS:
-        return [rule for flow in catalog.flows.values() for rule in flow.rules]
-    return list(design.component(path.stem).rules)
+        return [
+            rule for flow in catalog.flows.values() for rule in flow.interface.tests
+        ]
+    return list(design.component(path.stem).interface.tests)
 
 
 def _defined(module: str, name: str) -> bool:
@@ -407,10 +448,11 @@ def _unresolved(names: tuple[str, ...]) -> str:
     if found is None:
         return f"no component {names[0]!r}"
 
-    if len(names) > 1 and names[1] not in found.rows:
+    rows = found.action_groups()
+    if len(names) > 1 and names[1] not in rows:
         return f"no row {names[1]!r} in {names[0]}"
 
-    if len(names) > 2 and names[2] not in {one.name for one in found.rows[names[1]]}:
+    if len(names) > 2 and names[2] not in {one.name for one in rows[names[1]]}:
         return f"no {names[2]!r} in {names[0]}.{names[1]}"
     return ""
 
@@ -432,7 +474,7 @@ def test_every_row_of_the_catalog_is_read_by_the_code():
     rows = {
         (name, row)
         for name, found in design.catalog().components.items()
-        for row in found.rows
+        for row in found.action_groups()
     }
 
     assert sorted(rows - read) == []
@@ -468,13 +510,15 @@ def test_every_button_token_is_read_by_a_row_or_the_code():
     placed = {
         button.name
         for found in design.catalog().components.values()
-        for buttons in found.rows.values()
+        for buttons in found.action_groups().values()
         for button in buttons
     }
 
-    unread = set(design.tokens().buttons) - placed - _token_reads()
+    unread = set(design.tokens().keiko.buttons) - placed - _token_reads()
     assert sorted(unread) == []
 
 
 def test_every_place_of_a_setup_is_a_row_of_the_setup_frame():
-    assert sorted(design.component("setup_frame").rows) == sorted(get_args(SetupPlace))
+    rows = design.component("setup_frame").action_groups()
+
+    assert sorted(rows) == sorted(get_args(SetupPlace))

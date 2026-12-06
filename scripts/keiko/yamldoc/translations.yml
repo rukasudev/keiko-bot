@@ -90,8 +90,10 @@ form.yml/IntroStep.footer:
   en-us: The footer of the step's screen; the shared footer when left out, none when `null`.
   pt-br: O rodapé da tela da etapa; o rodapé compartilhado quando omitido, nenhum quando `null`.
 form.yml/IntroStep.emoji:
-  en-us: 'The step''s emoji: leads its title, its rows on summaries and, on a card, its header.'
-  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos e, num card, do cabeçalho.'
+  en-us: 'The step''s emoji: leads its title, its rows on summaries (where a section''s or
+    a select''s own emoji wins for its keys) and, on a card, its header.'
+  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos (onde o emoji próprio
+    de uma seção ou de um select vale para as chaves dele) e, num card, do cabeçalho.'
 form.yml/IntroStep.panel:
   en-us: How the intro reads on the panel; the step's description when left out.
   pt-br: Como a intro aparece no painel; a descrição da etapa quando omitido.
@@ -107,8 +109,10 @@ form.yml/TextStep:
   en-us: A card of one item whose button opens a modal with one text input.
   pt-br: Um card de um item cujo botão abre um modal com um campo de texto.
 form.yml/TextStep.type:
-  en-us: Draws a card of one item whose button opens a modal with one text input, checked before it is answered.
-  pt-br: Desenha um card de um item cujo botão abre um modal com um campo de texto, validado antes de virar resposta.
+  en-us: Draws a card of one item whose button opens a modal with one required text input,
+    checked before it is answered.
+  pt-br: Desenha um card de um item cujo botão abre um modal com um campo de texto obrigatório,
+    validado antes de virar resposta.
 form.yml/TextStep.key:
   en-us: The answer key the step produces, unique among the form's top-level steps.
   pt-br: A chave de resposta que a etapa produz, única entre as etapas de primeiro nível do
@@ -125,8 +129,10 @@ form.yml/TextStep.footer:
   en-us: The footer of the step's screen; the shared footer when left out, none when `null`.
   pt-br: O rodapé da tela da etapa; o rodapé compartilhado quando omitido, nenhum quando `null`.
 form.yml/TextStep.emoji:
-  en-us: 'The step''s emoji: leads its title, its rows on summaries and, on a card, its header.'
-  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos e, num card, do cabeçalho.'
+  en-us: 'The step''s emoji: leads its title, its rows on summaries (where a section''s or
+    a select''s own emoji wins for its keys) and, on a card, its header.'
+  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos (onde o emoji próprio
+    de uma seção ou de um select vale para as chaves dele) e, num card, do cabeçalho.'
 form.yml/TextStep.appears_in:
   en-us: 'Where the step is asked: in the setup and on the panel, or only on the panel (`panel`,
     for a list filled after saving, left out of the setup and the intro); `setup` is refused,
@@ -185,9 +191,9 @@ form.yml/TextStep.button:
     omitido.
 form.yml/TextStep.lookup_answers:
   en-us: Keeps values the validator's lookup found as answers a later description, line or
-    picture reads.
+    picture reads, never listed and never saved.
   pt-br: Guarda valores que a busca do validador encontrou como respostas que uma descrição,
-    linha ou imagem posterior lê.
+    linha ou imagem posterior lê, nunca listadas e nunca salvas.
 form.yml/TextStep.subtitle:
   en-us: "Draws the step's title, its emoji after it, and its description as a subtitle under the setup frame; left out, the description reads under the item's label."
   pt-br: "Desenha o título da etapa, com o emoji depois dele, e a descrição como subtítulo abaixo da moldura do setup; se ausente, a descrição aparece abaixo do rótulo do item."
@@ -213,8 +219,10 @@ form.yml/SingleChoiceStep.footer:
   en-us: The footer of the step's screen; the shared footer when left out, none when `null`.
   pt-br: O rodapé da tela da etapa; o rodapé compartilhado quando omitido, nenhum quando `null`.
 form.yml/SingleChoiceStep.emoji:
-  en-us: 'The step''s emoji: leads its title, its rows on summaries and, on a card, its header.'
-  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos e, num card, do cabeçalho.'
+  en-us: 'The step''s emoji: leads its title, its rows on summaries (where a section''s or
+    a select''s own emoji wins for its keys) and, on a card, its header.'
+  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos (onde o emoji próprio
+    de uma seção ou de um select vale para as chaves dele) e, num card, do cabeçalho.'
 form.yml/SingleChoiceStep.appears_in:
   en-us: 'Where the step is asked: in the setup and on the panel, or only on the panel (`panel`,
     for a list filled after saving, left out of the setup and the intro); `setup` is refused,
@@ -263,8 +271,10 @@ form.yml/CardStep.footer:
   en-us: The footer of the step's screen; the shared footer when left out, none when `null`.
   pt-br: O rodapé da tela da etapa; o rodapé compartilhado quando omitido, nenhum quando `null`.
 form.yml/CardStep.emoji:
-  en-us: 'The step''s emoji: leads its title, its rows on summaries and, on a card, its header.'
-  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos e, num card, do cabeçalho.'
+  en-us: 'The step''s emoji: leads its title, its rows on summaries (where a section''s or
+    a select''s own emoji wins for its keys) and, on a card, its header.'
+  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos (onde o emoji próprio
+    de uma seção ou de um select vale para as chaves dele) e, num card, do cabeçalho.'
 form.yml/CardStep.appears_in:
   en-us: 'Where the step is asked: in the setup and on the panel, or only on the panel (`panel`,
     for a list filled after saving, left out of the setup and the intro); `setup` is refused,
@@ -323,8 +333,14 @@ form.yml/CardStep.default_overrides:
   en-us: "Defaults that follow the card's state: the first item whose rule holds seeds its defaults in place of the card's own, and a change that makes another default win replaces a key still holding the default it had, never a value the admin wrote (a menu's text per kind)."
   pt-br: "Padrões que seguem o estado do card: o primeiro item cuja regra vale preenche os seus padrões no lugar dos do card, e uma mudança que faz outro padrão vencer troca uma chave que ainda guarda o padrão que tinha, nunca um valor que o admin escreveu (o texto de um menu por tipo)."
 form.yml/CardStep.optionals_page:
-  en-us: "Draws the sections that can stay empty (none of their keys required or seeded) on a page of their own after Next, the essentials first; left out, every section is on the card."
-  pt-br: "Desenha as seções que podem ficar vazias (nenhuma chave delas obrigatória ou pré-preenchida) numa página própria depois do Avançar, as essenciais primeiro; se ausente, todas as seções ficam no card."
+  en-us: Draws the sections that can stay empty (none of their keys required or seeded) on
+    a page of their own after Next, the essentials first; left out, every section is on the
+    card and each that can stay empty reads "(optional)" after its label there and on the
+    review, never on the panel.
+  pt-br: Desenha as seções que podem ficar vazias (nenhuma chave delas obrigatória ou pré-preenchida)
+    numa página própria depois do Avançar, as essenciais primeiro; se ausente, todas as seções
+    ficam no card e cada uma que pode ficar vazia mostra "(opcional)" depois do rótulo ali
+    e na revisão, nunca no painel.
 form.yml/CardStep.subtitle:
   en-us: "Draws the card's title, its emoji after it, and its description as a subtitle under the setup frame, for a card that is one group among several (general settings with an optionals page after them); left out, the card draws only its items."
   pt-br: "Desenha o título do card, com o emoji depois dele, e a descrição como subtítulo abaixo da moldura do setup, para um card que é um grupo entre vários (as configurações gerais com uma página de opcionais depois delas); se ausente, o card desenha só os itens."
@@ -350,8 +366,10 @@ form.yml/ListStep.footer:
   en-us: The footer of the step's screen; the shared footer when left out, none when `null`.
   pt-br: O rodapé da tela da etapa; o rodapé compartilhado quando omitido, nenhum quando `null`.
 form.yml/ListStep.emoji:
-  en-us: 'The step''s emoji: leads its title, its rows on summaries and, on a card, its header.'
-  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos e, num card, do cabeçalho.'
+  en-us: 'The step''s emoji: leads its title, its rows on summaries (where a section''s or
+    a select''s own emoji wins for its keys) and, on a card, its header.'
+  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos (onde o emoji próprio
+    de uma seção ou de um select vale para as chaves dele) e, num card, do cabeçalho.'
 form.yml/ListStep.appears_in:
   en-us: 'Where the step is asked: in the setup and on the panel, or only on the panel (`panel`,
     for a list filled after saving, left out of the setup and the intro); `setup` is refused,
@@ -376,23 +394,27 @@ form.yml/ListStep.items:
   pt-br: Quantos itens a lista comporta e como.
 form.yml/ListStep.edit:
   en-us: 'What one Edit opens on the panel and the review: the whole list, or one item, each
-    drawn as its own block with Edit and Preview (`item`).'
+    drawn as its own block with Edit and Preview (`item`, for a list of a few items).'
   pt-br: 'O que um Editar abre no painel e na revisão: a lista inteira, ou um item, cada um
-    desenhado como um bloco próprio com Editar e Pré-visualizar (`item`).'
+    desenhado como um bloco próprio com Editar e Pré-visualizar (`item`, para uma lista de
+    poucos itens).'
 form.yml/ListStep.remove:
   en-us: 'Where items are removed: on the list''s own screen, or with a red Remove beside
     each item on the panel (`item`, needs `edit: item`).'
   pt-br: 'Onde os itens são removidos: na tela própria da lista, ou por um Remover vermelho
     ao lado de cada item no painel (`item`, precisa de `edit: item`).'
 form.yml/ListStep.search:
-  en-us: Adds a Search that finds an item by the member its `unique.key` picks, for a list
-    keyed by members.
-  pt-br: Adiciona um Pesquisar que acha um item pelo membro que a `unique.key` dele escolhe,
-    para uma lista indexada por membros.
+  en-us: Adds a Search to the panel's last row while the list holds an item, which asks for
+    a member and shows that member's item on a screen of its own, for a list whose `unique.key`
+    picks a member.
+  pt-br: Adiciona um Pesquisar à última fileira do painel enquanto a lista tem um item, que
+    pede um membro e mostra o item dele numa tela própria, para uma lista cuja `unique.key`
+    escolhe um membro.
 form.yml/ListStep.counter:
   en-us: The value beside the list's title on the panel and the review, with `$count` and
-    `$max`.
-  pt-br: O valor ao lado do título da lista no painel e na revisão, com `$count` e `$max`.
+    `$max`; a list with no item reads the empty value instead.
+  pt-br: O valor ao lado do título da lista no painel e na revisão, com `$count` e `$max`;
+    uma lista sem item mostra o valor vazio no lugar.
 form.yml/ListStep.last_item_warning:
   en-us: 'The warning before removing the last item of a list with `items.min: 1`, with `$item`
     and `$feature`.'
@@ -408,8 +430,10 @@ form.yml/ReviewStep:
   en-us: 'The last screen: the summary and the final Confirm.'
   pt-br: 'A última tela: o resumo e o Confirmar final.'
 form.yml/ReviewStep.type:
-  en-us: 'Draws the last screen: the summary and the final Confirm.'
-  pt-br: 'Desenha a última tela: o resumo e o Confirmar final.'
+  en-us: 'Draws the last screen: the summary and the final Confirm, which saves the setup
+    and turns the summary into the activation card.'
+  pt-br: 'Desenha a última tela: o resumo e o Confirmar final, que salva a configuração e
+    transforma o resumo no card de ativação.'
 form.yml/ReviewStep.key:
   en-us: The answer key the step produces, unique among the form's top-level steps.
   pt-br: A chave de resposta que a etapa produz, única entre as etapas de primeiro nível do
@@ -426,8 +450,10 @@ form.yml/ReviewStep.footer:
   en-us: The footer of the step's screen; the shared footer when left out, none when `null`.
   pt-br: O rodapé da tela da etapa; o rodapé compartilhado quando omitido, nenhum quando `null`.
 form.yml/ReviewStep.emoji:
-  en-us: 'The step''s emoji: leads its title, its rows on summaries and, on a card, its header.'
-  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos e, num card, do cabeçalho.'
+  en-us: 'The step''s emoji: leads its title, its rows on summaries (where a section''s or
+    a select''s own emoji wins for its keys) and, on a card, its header.'
+  pt-br: 'O emoji da etapa: vem antes do título, das linhas nos resumos (onde o emoji próprio
+    de uma seção ou de um select vale para as chaves dele) e, num card, do cabeçalho.'
 form.yml/ReviewStep.preview:
   en-us: Shows a Preview on the review while no list item previews itself.
   pt-br: Mostra um Pré-visualizar na revisão enquanto nenhum item de lista tiver prévia própria.
@@ -447,10 +473,12 @@ form.yml/ReviewStep.lines:
   pt-br: Linhas lidas de respostas que o documento nunca guarda, como o que uma busca encontrou.
 form.yml/ReviewStep.required:
   en-us: Refuses Confirm while a key of `all` is empty, or every key of `any`, across the
-    form's steps; a key of a step or a section its rule hides never counts.
-  pt-br: Recusa o Confirmar enquanto uma chave de `all` estiver vazia, ou todas as chaves de
-    `any`, olhando todas as etapas do form; a chave de uma etapa ou seção que a regra dela
-    esconde nunca conta.
+    form's steps (a key of a step or a section its rule hides never counts), and the panel
+    refuses an edit or a removal that would leave it unmet.
+  pt-br: Recusa o Confirmar enquanto uma chave de `all` estiver vazia, ou todas as chaves
+    de `any`, olhando todas as etapas do form (a chave de uma etapa ou seção que a regra dela
+    esconde nunca conta), e o painel recusa uma edição ou remoção que deixaria a regra sem
+    cumprir.
 form.yml/Text:
   en-us: One text in both locales Keiko speaks, the node every form and copy file writes.
   pt-br: Um texto nos dois idiomas que o Keiko fala, o nó que todo arquivo de form e de copy
@@ -582,8 +610,10 @@ form.yml/Option.label:
   en-us: The text of the choice's button or select row.
   pt-br: O texto do botão ou da linha do select da opção.
 form.yml/Option.value:
-  en-us: The value stored when the choice is picked; rules compare with it.
-  pt-br: O valor guardado quando a opção é escolhida; as regras comparam com ele.
+  en-us: The value stored when the choice is picked, typed as written (a number stays a number);
+    rules compare with it.
+  pt-br: O valor guardado quando a opção é escolhida, com o tipo em que foi escrito (um número
+    continua número); as regras comparam com ele.
 form.yml/Option.style:
   en-us: The colour of the choice's button on a single choice step, grey when left out; a select's
     option has no button.
@@ -598,18 +628,23 @@ form.yml/CardPreview:
   en-us: The Preview of a card that waits on keys or fills tokens.
   pt-br: O Pré-visualizar de um card que espera chaves ou preenche tokens.
 form.yml/CardPreview.required:
-  en-us: 'Keys the preview is drawn from: while they are empty, Preview answers `error` instead.'
+  en-us: 'Keys the preview is drawn from: while they are empty, Preview answers `error` on
+    Keiko''s warning card and the card stays as it was, never for a list item''s Preview,
+    which runs over an item Done already accepted.'
   pt-br: 'As chaves de onde a prévia é desenhada: enquanto elas estiverem vazias, o Pré-visualizar
-    responde com `error` no lugar.'
+    responde com `error` no card de aviso do Keiko e o card fica como estava, nunca no Pré-visualizar
+    de um item de lista, que roda sobre um item que o Avançar já aceitou.'
 form.yml/CardPreview.error:
   en-us: The error block whose message Preview answers while a key it requires is empty.
   pt-br: O bloco de erro cuja mensagem o Pré-visualizar mostra enquanto uma chave que ele
     exige estiver vazia.
 form.yml/CardPreview.tokens:
   en-us: Fills these `{token}` names in the previews of the messages the admin types, such
-    as the member, the server and the date.
+    as the member, the server and the date, read from the card's own draft first, a value
+    its `transform` derives included.
   pt-br: Preenche estes nomes `{token}` nas prévias das mensagens que o admin digita, como
-    o membro, o servidor e a data.
+    o membro, o servidor e a data, lidos primeiro do rascunho do próprio card, incluindo um
+    valor que o `transform` dele deriva.
 form.yml/Required:
   en-us: 'Keys that must hold a value: every one of some, or any one of others.'
   pt-br: 'Chaves que precisam ter um valor: todas de um grupo, ou qualquer uma de outro.'
@@ -714,9 +749,11 @@ form.yml/ItemsSpec.unique:
   pt-br: A chave do item que dois itens não podem repetir.
 form.yml/ItemsSpec.name:
   en-us: What an item reads as on the panel, the review and its card, written from the item's
-    own answers; its `unique.key` value when left out.
-  pt-br: Como um item aparece no painel, no resumo e no card dele, escrito com as respostas do
-    próprio item; o valor do `unique.key` quando não é declarado.
+    own answers; its `unique.key` value when left out, and on a select of items, which draws
+    no mention, in the words of its format.
+  pt-br: Como um item aparece no painel, na revisão e no card dele, escrito com as respostas
+    do próprio item; o valor do `unique.key` quando não é declarado, e num select de itens,
+    que não desenha menção, nas palavras do formato dele.
 form.yml/ItemsSpec.label:
   en-us: What the items are called together, the subtitle over them on the screen of a collapsed
     group titled like the list, its counter beside it in brackets; the list's title when left out.
@@ -783,8 +820,12 @@ form.yml/TitleContentSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/TitleContentSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/TitleContentSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -799,9 +840,9 @@ form.yml/TitleContentSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/TitleContentSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/TitleContentSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -823,8 +864,10 @@ form.yml/FileUploadSection:
   en-us: An image, default or uploaded.
   pt-br: Uma imagem, padrão ou enviada.
 form.yml/FileUploadSection.type:
-  en-us: Draws an image the admin keeps default or uploads.
-  pt-br: Desenha uma imagem que o admin mantém no padrão ou envia.
+  en-us: Draws an image the admin keeps default (while `keys.mode` says so) or uploads; with
+    no `mode` it holds only the uploaded image, set once there is one.
+  pt-br: Desenha uma imagem que o admin mantém no padrão (enquanto o `keys.mode` disser) ou
+    envia; sem `mode`, guarda só a imagem enviada e conta como preenchida quando há uma.
 form.yml/FileUploadSection.key:
   en-us: The section's id, unique in its card, named by groups and edits.
   pt-br: O id da seção, único no card, citado por grupos e edições.
@@ -835,8 +878,12 @@ form.yml/FileUploadSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/FileUploadSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/FileUploadSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -851,9 +898,9 @@ form.yml/FileUploadSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/FileUploadSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/FileUploadSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -867,9 +914,10 @@ form.yml/FileUploadSection.modal:
   pt-br: O modal onde a imagem é enviada.
 form.yml/FileUploadSection.validation:
   en-us: Runs a registered validator over the uploaded file's size, pixels and type before
-    Keiko keeps it, and refuses the file it rejects.
+    Keiko keeps it, and refuses the file it rejects, which is never uploaded.
   pt-br: Passa o arquivo enviado por um validador registrado, que confere o tamanho, os pixels
-    e o tipo antes de o Keiko guardá-lo, e recusa o arquivo que ele rejeitar.
+    e o tipo antes de o Keiko guardá-lo, e recusa o arquivo que ele rejeitar, que nunca é
+    enviado.
 form.yml/ChannelSelectSection:
   en-us: One channel chosen on a native select.
   pt-br: Um canal escolhido num select nativo.
@@ -886,8 +934,12 @@ form.yml/ChannelSelectSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/ChannelSelectSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/ChannelSelectSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -902,9 +954,9 @@ form.yml/ChannelSelectSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/ChannelSelectSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/ChannelSelectSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -944,8 +996,12 @@ form.yml/UserSelectSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/UserSelectSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/UserSelectSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -960,9 +1016,9 @@ form.yml/UserSelectSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/UserSelectSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/UserSelectSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -987,8 +1043,12 @@ form.yml/ValueSelectSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/ValueSelectSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/ValueSelectSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -1003,9 +1063,9 @@ form.yml/ValueSelectSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/ValueSelectSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/ValueSelectSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -1040,8 +1100,12 @@ form.yml/ModalInputSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/ModalInputSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/ModalInputSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -1056,9 +1120,9 @@ form.yml/ModalInputSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/ModalInputSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/ModalInputSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -1076,9 +1140,10 @@ form.yml/ModalInputSection.modal:
   en-us: The modal the value is typed in.
   pt-br: O modal onde o valor é digitado.
 form.yml/ModalInputSection.lookup_answers:
-  en-us: Keeps values the modal's lookup found as answers a later line or picture reads.
+  en-us: Keeps values the modal's lookup found as answers a later line or picture reads, never
+    listed and never saved.
   pt-br: Guarda valores que a busca do modal encontrou como respostas que uma linha ou imagem
-    posterior lê.
+    posterior lê, nunca listadas e nunca salvas.
 form.yml/MultiSelectSection:
   en-us: Several values chosen on a select of declared options.
   pt-br: Vários valores escolhidos num select de opções declaradas.
@@ -1095,8 +1160,12 @@ form.yml/MultiSelectSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/MultiSelectSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/MultiSelectSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -1111,9 +1180,9 @@ form.yml/MultiSelectSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/MultiSelectSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/MultiSelectSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -1133,8 +1202,12 @@ form.yml/MultiSelectSection.options:
   en-us: The values to pick among.
   pt-br: Os valores para escolher.
 form.yml/MultiSelectSection.format:
-  en-us: "How each picked value reads in the list: as it is, or in code like a link the admin typed."
-  pt-br: "Como cada valor escolhido aparece na lista: do jeito que é, ou em código, como um link que o admin digitou."
+  en-us: 'How each picked value reads on the review and the panel, one bullet each: as it
+    is, or in code like a link the admin typed; the card quotes the picked options'' labels
+    on one line.'
+  pt-br: 'Como cada valor escolhido aparece na revisão e no painel, um marcador cada: do jeito
+    que é, ou em código, como um link que o admin digitou; o card cita os rótulos das opções
+    escolhidas numa linha só.'
 form.yml/SelectsSection:
   en-us: Channels or roles picked on native selects, every select on one screen.
   pt-br: Canais ou cargos escolhidos em selects nativos, todos os selects numa tela só.
@@ -1151,8 +1224,12 @@ form.yml/SelectsSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/SelectsSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/SelectsSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -1167,9 +1244,9 @@ form.yml/SelectsSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/SelectsSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/SelectsSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -1199,8 +1276,12 @@ form.yml/ListSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/ListSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/ListSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -1215,9 +1296,9 @@ form.yml/ListSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/ListSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/ListSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -1225,15 +1306,19 @@ form.yml/ListSection.appears_in:
     que o primeiro setup oferece uma vez só), ou só depois que algo foi salvo (`panel`).'
 form.yml/ListSection.list:
   en-us: The list step whose items the card draws, adds and removes, for a list that belongs
-    on the card of its settings.
+    on the card of its settings; the setup never walks that list on its own, and the review
+    and the panel draw it as its own block.
   pt-br: A etapa de lista cujos itens o card desenha, adiciona e remove, para uma lista que
-    pertence ao card das configurações dela.
+    pertence ao card das configurações dela; a configuração nunca passa por essa lista sozinha,
+    e a revisão e o painel a desenham como um bloco próprio.
 form.yml/GroupSection:
   en-us: Other sections of the card, drawn on a screen of their own behind a button.
   pt-br: Outras seções do card, desenhadas numa tela própria atrás de um botão.
 form.yml/GroupSection.type:
-  en-us: Draws a button that opens other sections on a screen of their own.
-  pt-br: Desenha um botão que abre outras seções numa tela própria.
+  en-us: Draws a button that opens other sections on a screen of their own, where every pick
+    is a draft the card's Done saves.
+  pt-br: Desenha um botão que abre outras seções numa tela própria, onde cada escolha é um
+    rascunho que o Avançar do card salva.
 form.yml/GroupSection.key:
   en-us: The section's id, unique in its card, named by groups and edits.
   pt-br: O id da seção, único no card, citado por grupos e edições.
@@ -1244,8 +1329,12 @@ form.yml/GroupSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/GroupSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/GroupSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -1260,9 +1349,9 @@ form.yml/GroupSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/GroupSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/GroupSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -1291,8 +1380,10 @@ form.yml/DesignSection:
   en-us: One design chosen on a gallery of previews.
   pt-br: Um design escolhido numa galeria de prévias.
 form.yml/DesignSection.type:
-  en-us: Draws a design picked on a gallery of previews.
-  pt-br: Desenha um design escolhido numa galeria de prévias.
+  en-us: Draws a design picked on a select of the designs, the chosen design's preview under
+    its line, and the gallery of every design only on a part edit.
+  pt-br: Desenha um design escolhido num select dos designs, com a prévia do design escolhido
+    abaixo da linha dele, e a galeria de todos os designs só na edição de uma parte.
 form.yml/DesignSection.key:
   en-us: The section's id, unique in its card, named by groups and edits.
   pt-br: O id da seção, único no card, citado por grupos e edições.
@@ -1303,8 +1394,12 @@ form.yml/DesignSection.label:
   en-us: The section's heading on the card.
   pt-br: O título da seção no card.
 form.yml/DesignSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/DesignSection.keys:
   en-us: The state keys the section writes.
   pt-br: As chaves de estado que a seção grava.
@@ -1319,9 +1414,9 @@ form.yml/DesignSection.image:
     ao lado do valor e nenhuma imagem aparece.'
 form.yml/DesignSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/DesignSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`,
     for what a first setup offers once), or only once something is (`panel`).'
@@ -1418,8 +1513,10 @@ form.yml/InputsModal.validation:
   en-us: Runs a registered validator on submit, with any lookup it needs.
   pt-br: Roda um validador registrado no envio, com a busca que ele precisar.
 form.yml/InputsModal.inputs:
-  en-us: The modal's inputs, five at most.
-  pt-br: Os campos do modal, no máximo cinco.
+  en-us: The modal's inputs, which with its select and its image fit Discord's five components,
+    each label 45 characters at most and each description 100.
+  pt-br: Os campos do modal, que com o select e a imagem dele cabem nos cinco componentes
+    do Discord, cada rótulo com até 45 caracteres e cada descrição com até 100.
 form.yml/InputsModal.select:
   en-us: 'A select of declared options above the inputs, which the submit must answer, its value written to its own key (the unit of a time, chosen before its number is typed).'
   pt-br: 'Um seletor de opções declaradas acima dos campos, que o envio precisa responder, com o valor gravado na própria chave (a unidade de um tempo, escolhida antes de digitar o número).'
@@ -1448,18 +1545,24 @@ form.yml/ModalUpload:
   pt-br: Uma imagem opcional que o modal de uma seção `modal_input` recebe embaixo dos campos.
 form.yml/ModalUpload.validation:
   en-us: Runs a registered validator over the uploaded file's size, pixels and type before
-    Keiko keeps it, and refuses the file it rejects.
+    Keiko keeps it, and refuses the file it rejects, which is never uploaded.
   pt-br: Passa o arquivo enviado por um validador registrado, que confere o tamanho, os pixels
-    e o tipo antes de o Keiko guardá-lo, e recusa o arquivo que ele rejeitar.
+    e o tipo antes de o Keiko guardá-lo, e recusa o arquivo que ele rejeitar, que nunca é
+    enviado.
 form.yml/Select:
   en-us: One native select of a selects section.
   pt-br: Um select nativo de uma seção selects.
 form.yml/Select.type:
-  en-us: 'What the select picks: channels, roles, or only the roles Keiko can assign.'
-  pt-br: 'O que o select escolhe: canais, cargos, ou só os cargos que o Keiko consegue dar.'
+  en-us: 'What the select picks: channels, roles, or only the roles Keiko can assign (`assignable_roles`,
+    which drops a picked role Keiko cannot give and names it on a warning beside the card).'
+  pt-br: 'O que o select escolhe: canais, cargos, ou só os cargos que o Keiko consegue dar
+    (`assignable_roles`, que descarta um cargo escolhido que o Keiko não consegue dar e o
+    cita num aviso ao lado do card).'
 form.yml/Select.key:
-  en-us: The state key the picked ids are written to.
-  pt-br: A chave de estado onde os ids escolhidos são gravados.
+  en-us: 'The state key the picked ids are written to: one id as itself, several as a list,
+    none as an empty list.'
+  pt-br: 'A chave de estado onde os ids escolhidos são gravados: um id como ele mesmo, vários
+    como lista, nenhum como lista vazia.'
 form.yml/Select.emoji:
   en-us: Leads the select's line on the card, the section's emoji when left out.
   pt-br: Vem antes da linha do select no card; o emoji da seção quando omitido.
@@ -2635,74 +2738,128 @@ global.yml/ContextEntry.description:
   en-us: One sentence saying what the value is and where it comes from.
   pt-br: Uma frase dizendo o que é o valor e de onde ele vem.
 design/tokens.yml:
-  en-us: 'The foundations of Keiko''s design system: the colours, Keiko''s pictures, the signs
-    before an error''s and a warning''s title, the markdown of each text role, how each shared
-    button looks, the budgets of a setup''s texts and the rules every screen keeps.'
-  pt-br: 'Os fundamentos do design system do Keiko: as cores, as imagens do Keiko, os sinais antes
-    do título de um erro e de um aviso, o markdown de cada papel de texto, a aparência de cada
-    botão compartilhado, os limites dos textos de um setup e as regras que toda tela segue.'
+  en-us: 'The foundations of Keiko''s design system, in two blocks: what the bot reads to draw
+    (the colours, Keiko''s pictures, the markdown of each text style, the signs before an error''s
+    and a warning''s title, how each shared button looks) and what the tests hold every screen
+    to (the limits of a setup''s texts and the rules every screen keeps).'
+  pt-br: 'A base do design system do Keiko, em dois blocos: o que o bot lê para desenhar (as
+    cores, as imagens do Keiko, o markdown de cada estilo de texto, os sinais antes do título
+    de um erro e de um aviso, a aparência de cada botão compartilhado) e o que os testes cobram
+    de toda tela (os limites dos textos de um setup e as regras que toda tela segue).'
 design/tokens.yml/Tokens:
   en-us: '`app/design/tokens.yml`: the foundations every component reads.'
   pt-br: '`app/design/tokens.yml`: os fundamentos que todo componente lê.'
-design/tokens.yml/Tokens.colours:
+design/tokens.yml/Tokens.keiko:
+  en-us: The colours, pictures, text styles, signs and button looks the bot draws with.
+  pt-br: As cores, imagens, estilos de texto, sinais e aparências de botão com que o bot desenha.
+design/tokens.yml/Tokens.interface:
+  en-us: The limits and the rules the tests hold every screen to.
+  pt-br: Os limites e as regras que os testes cobram de toda tela.
+design/tokens.yml/TokensKeiko:
+  en-us: The tokens the bot reads to draw every screen.
+  pt-br: Os tokens que o bot lê para desenhar toda tela.
+design/tokens.yml/TokensKeiko.colors:
   en-us: The colours of every card, embed and picture Keiko draws.
   pt-br: As cores de todo card, embed e imagem que o Keiko desenha.
-design/tokens.yml/Tokens.platforms:
-  en-us: The colour of each service Keiko posts a live notice about, by the name its command reads
-    it under.
-  pt-br: A cor de cada serviço sobre o qual o Keiko posta uma notificação de live, pelo nome com
-    que o comando dele a lê.
-design/tokens.yml/Tokens.pictures:
+design/tokens.yml/TokensKeiko.images:
   en-us: Keiko's pictures, by name.
   pt-br: As imagens do Keiko, pelo nome.
-design/tokens.yml/Tokens.signs:
+design/tokens.yml/TokensKeiko.text_styles:
+  en-us: The markdown each text style of a screen is written in.
+  pt-br: O markdown em que cada estilo de texto de uma tela é escrito.
+design/tokens.yml/TokensKeiko.signs:
   en-us: The emoji before the title of an error and of a warning.
   pt-br: O emoji antes do título de um erro e de um aviso.
-design/tokens.yml/Tokens.text:
-  en-us: The markdown each role of a screen's text is written in.
-  pt-br: O markdown em que cada papel do texto de uma tela é escrito.
-design/tokens.yml/Tokens.buttons:
+design/tokens.yml/TokensKeiko.buttons:
   en-us: How each button of app/languages/buttons.yml looks, by its name there.
   pt-br: A aparência de cada botão de app/languages/buttons.yml, pelo nome dele lá.
-design/tokens.yml/Tokens.budgets:
+design/tokens.yml/TokensInterface:
+  en-us: 'What the tests hold every screen to: the limits of a setup''s texts and the rules
+    every screen keeps.'
+  pt-br: 'O que os testes cobram de toda tela: os limites dos textos de um setup e as regras
+    que toda tela segue.'
+design/tokens.yml/TokensInterface.limits:
   en-us: How long a setup's description and a step's line may be.
   pt-br: O tamanho que a descrição de um setup e a linha de uma etapa podem ter.
-design/tokens.yml/Tokens.rules:
-  en-us: The rules every screen keeps, each with the tests that pin it.
+design/tokens.yml/TokensInterface.tests:
+  en-us: The rules every screen keeps, each with the tests that guarantee it.
   pt-br: As regras que toda tela segue, cada uma com os testes que a garantem.
-design/tokens.yml/Colours:
-  en-us: Every colour Keiko draws with, by its role.
-  pt-br: Todas as cores com que o Keiko desenha, pelo papel de cada uma.
-design/tokens.yml/Colours.brand:
+design/tokens.yml/Colors:
+  en-us: Every colour Keiko draws with, by its role, and each platform's.
+  pt-br: Toda cor com que o Keiko desenha, pelo papel dela, e a de cada plataforma.
+design/tokens.yml/Colors.$type:
+  en-us: The W3C token type of every colour of the group.
+  pt-br: O tipo de token W3C de toda cor do grupo.
+design/tokens.yml/Colors.brand:
   en-us: Keiko blue, the accent of every card and embed by default.
   pt-br: O azul do Keiko, a cor de destaque de todo card e embed por padrão.
-design/tokens.yml/Colours.danger:
+design/tokens.yml/Colors.danger:
   en-us: The red of an error and of a question that deletes or removes.
   pt-br: O vermelho de um erro e de uma pergunta que apaga ou remove.
-design/tokens.yml/Colours.warning:
+design/tokens.yml/Colors.warning:
   en-us: The yellow of a warning, when Keiko kept or changed something and nothing needs fixing.
   pt-br: O amarelo de um aviso, quando o Keiko manteve ou mudou algo e não há nada para corrigir.
-design/tokens.yml/Colours.success:
+design/tokens.yml/Colors.success:
   en-us: The green of a report a member sent or answered, and of a resolved ticket.
   pt-br: O verde de um report que um membro enviou ou respondeu, e de um ticket resolvido.
-design/tokens.yml/Colours.muted:
+design/tokens.yml/Colors.muted:
   en-us: The grey of the step strip's next steps.
   pt-br: O cinza das próximas etapas da faixa de etapas.
-design/tokens.yml/Colours.gallery:
+design/tokens.yml/Colors.gallery:
   en-us: The accent of the design gallery's card.
   pt-br: A cor de destaque do card da galeria de designs.
-design/tokens.yml/Pictures:
+design/tokens.yml/Colors.platforms:
+  en-us: The colour of each service Keiko posts a live notice about, by the name its command
+    reads it under.
+  pt-br: A cor de cada serviço sobre o qual o Keiko posta uma notificação de live, pelo nome
+    com que o comando dele a lê.
+design/tokens.yml/Images:
   en-us: Keiko's pictures, by the name a form's intro gives its `thumbnail`.
   pt-br: As imagens do Keiko, pelo nome que a intro de um form dá ao `thumbnail` dela.
-design/tokens.yml/Pictures.default:
+design/tokens.yml/Images.default:
   en-us: Keiko's picture beside the title of every card by default.
   pt-br: A imagem do Keiko ao lado do título de todo card por padrão.
-design/tokens.yml/Pictures.nerd:
+design/tokens.yml/Images.nerd:
   en-us: Keiko with glasses, beside help, history, records and /setup.
   pt-br: O Keiko de óculos, ao lado da ajuda, do histórico, dos registros e do /setup.
-design/tokens.yml/Pictures.cake:
+design/tokens.yml/Images.cake:
   en-us: Keiko with a cake, beside the reminders of a member's day.
   pt-br: O Keiko com um bolo, ao lado dos lembretes de aniversário.
+design/tokens.yml/TextStyles:
+  en-us: The Discord markdown each text style of a screen is written in.
+  pt-br: O markdown do Discord em que cada estilo de texto de uma tela é escrito.
+design/tokens.yml/TextStyles.title:
+  en-us: The markdown of a card's title.
+  pt-br: O markdown do título de um card.
+design/tokens.yml/TextStyles.subtitle:
+  en-us: The markdown of a step's subtitle under the frame.
+  pt-br: O markdown do subtítulo de uma etapa abaixo da moldura.
+design/tokens.yml/TextStyles.message_title:
+  en-us: 'The markdown of the title of a card Keiko tells outside a setup and a panel: a success,
+    an error, a warning, a notice.'
+  pt-br: 'O markdown do título de um card que o Keiko informa fora de um setup e de um painel:
+    um sucesso, um erro, um aviso, uma nota.'
+design/tokens.yml/TextStyles.block_heading:
+  en-us: The markdown of a block's heading on the panel and the review.
+  pt-br: O markdown do título de um bloco no painel e na revisão.
+design/tokens.yml/TextStyles.label:
+  en-us: The markdown of a setting's label.
+  pt-br: O markdown do rótulo de uma configuração.
+design/tokens.yml/TextStyles.value:
+  en-us: The markdown of a setting's value under its label.
+  pt-br: O markdown do valor de uma configuração abaixo do rótulo dela.
+design/tokens.yml/TextStyles.secondary:
+  en-us: The markdown of a footer, a badge or an operation's line.
+  pt-br: O markdown de um rodapé, de um selo ou da linha de uma ação.
+design/tokens.yml/TextStyles.body:
+  en-us: The markdown of a card's running text.
+  pt-br: O markdown do texto corrido de um card.
+design/tokens.yml/TextStyles.list_item:
+  en-us: The markdown of one item of a list.
+  pt-br: O markdown de um item de uma lista.
+design/tokens.yml/TextStyles.messages:
+  en-us: The markdown of a field of several messages.
+  pt-br: O markdown de um campo de várias mensagens.
 design/tokens.yml/Signs:
   en-us: The emoji that opens the title of an error and of a warning.
   pt-br: O emoji que abre o título de um erro e de um aviso.
@@ -2712,41 +2869,6 @@ design/tokens.yml/Signs.error:
 design/tokens.yml/Signs.warning:
   en-us: The emoji before a warning's title, on its yellow card.
   pt-br: O emoji antes do título de um aviso, no card amarelo dele.
-design/tokens.yml/TextRoles:
-  en-us: The Discord markdown each role of a screen's text is written in.
-  pt-br: O markdown do Discord em que cada papel do texto de uma tela é escrito.
-design/tokens.yml/TextRoles.title:
-  en-us: The markdown of a card's title.
-  pt-br: O markdown do título de um card.
-design/tokens.yml/TextRoles.subtitle:
-  en-us: The markdown of a step's subtitle under the frame.
-  pt-br: O markdown do subtítulo de uma etapa abaixo da moldura.
-design/tokens.yml/TextRoles.message_title:
-  en-us: 'The markdown of the title of a card Keiko tells outside a setup and a panel: a success, an error,
-    a warning, a notice.'
-  pt-br: 'O markdown do título de um card que o Keiko informa fora de um setup e de um painel: um
-    sucesso, um erro, um aviso, uma nota.'
-design/tokens.yml/TextRoles.block_heading:
-  en-us: The markdown of a block's heading on the panel and the review.
-  pt-br: O markdown do título de um bloco no painel e na revisão.
-design/tokens.yml/TextRoles.label:
-  en-us: The markdown of a setting's label.
-  pt-br: O markdown do rótulo de uma configuração.
-design/tokens.yml/TextRoles.value:
-  en-us: The markdown of a setting's value under its label.
-  pt-br: O markdown do valor de uma configuração abaixo do rótulo dela.
-design/tokens.yml/TextRoles.secondary:
-  en-us: The markdown of a footer, a badge or an operation's line.
-  pt-br: O markdown de um rodapé, de um selo ou da linha de uma ação.
-design/tokens.yml/TextRoles.body:
-  en-us: The markdown of a card's running text.
-  pt-br: O markdown do texto corrido de um card.
-design/tokens.yml/TextRoles.list_item:
-  en-us: The markdown of one item of a list.
-  pt-br: O markdown de um item de uma lista.
-design/tokens.yml/TextRoles.messages:
-  en-us: The markdown of a field of several messages.
-  pt-br: O markdown de um campo de várias mensagens.
 design/tokens.yml/ButtonLook:
   en-us: How one button of app/languages/buttons.yml looks wherever no row says otherwise.
   pt-br: A aparência de um botão de app/languages/buttons.yml onde nenhuma linha diz outra coisa.
@@ -2754,232 +2876,308 @@ design/tokens.yml/ButtonLook.style:
   en-us: 'The button''s colour: blue `primary`, grey `secondary`, green `success` or red `danger`.'
   pt-br: 'A cor do botão: azul `primary`, cinza `secondary`, verde `success` ou vermelho `danger`.'
 design/tokens.yml/ButtonLook.emoji:
-  en-us: 'The emoji before the button''s label: empty for none, `:name:` for one of Keiko''s application
-    emojis.'
-  pt-br: 'O emoji antes do texto do botão: vazio para nenhum, `:nome:` para um dos emojis de aplicação
-    do Keiko.'
-design/tokens.yml/Budgets:
+  en-us: 'The emoji before the button''s label: empty for none, `:name:` for one of Keiko''s
+    application emojis.'
+  pt-br: 'O emoji antes do texto do botão: vazio para nenhum, `:nome:` para um dos emojis de
+    aplicação do Keiko.'
+design/tokens.yml/Limits:
   en-us: The most characters a text of a setup screen may hold.
   pt-br: O máximo de caracteres que um texto de uma tela de setup pode ter.
-design/tokens.yml/Budgets.description:
+design/tokens.yml/Limits.description:
   en-us: The most characters of a setup's description under its title, which the tests hold
     every setup to.
   pt-br: O máximo de caracteres da descrição de um setup abaixo do título dele, que os testes
     cobram de todo setup.
-design/tokens.yml/Budgets.step_line:
+design/tokens.yml/Limits.step_line:
   en-us: The most characters of the line under a step's subtitle, which the tests hold every
     step to.
   pt-br: O máximo de caracteres da linha abaixo do subtítulo de uma etapa, que os testes cobram
     de toda etapa.
 design/tokens.yml/Rule:
-  en-us: One rule of the design and the tests that pin it.
+  en-us: One rule of the design and the tests that guarantee it.
   pt-br: Uma regra do design e os testes que a garantem.
-design/tokens.yml/Rule.says:
+design/tokens.yml/Rule.rule:
   en-us: The rule in one or two sentences, as the design page says it.
   pt-br: A regra em uma ou duas frases, como a página do design system diz.
-design/tokens.yml/Rule.pinned_by:
+design/tokens.yml/Rule.by:
   en-us: The tests that fail when the rule breaks, each `<test file>::<test function>`.
-  pt-br: Os testes que falham quando a regra quebra, cada um `<arquivo de teste>::<função de teste>`.
-design/tokens.yml/Colour:
-  en-us: One colour of the catalog and what it is for.
-  pt-br: Uma cor do catálogo e para que ela serve.
-design/tokens.yml/Colour.hex:
-  en-us: The colour as six upper-case hex digits, drawn as a card's accent, an embed's colour
-    or a picture's paint.
-  pt-br: A cor em seis dígitos hexadecimais maiúsculos, desenhada como destaque de um card, cor
-    de um embed ou tinta de uma imagem.
-design/tokens.yml/Colour.use:
+  pt-br: Os testes que falham quando a regra quebra, cada um `<arquivo de teste>::<função de
+    teste>`.
+design/tokens.yml/ColorToken:
+  en-us: One colour of the catalog and what it is for, a design token in the W3C format.
+  pt-br: Uma cor do catálogo e para que ela serve, um token de design no formato W3C.
+design/tokens.yml/ColorToken.$value:
+  en-us: The colour as `#` and six upper-case hex digits, drawn as a card's accent, an embed's
+    colour or a picture's paint.
+  pt-br: A cor como `#` e seis dígitos hexadecimais maiúsculos, desenhada como destaque de um
+    card, cor de um embed ou tinta de uma imagem.
+design/tokens.yml/ColorToken.$description:
   en-us: What the colour is for, as the design page says it.
   pt-br: Para que a cor serve, como a página do design system diz.
-design/tokens.yml/Picture:
-  en-us: One picture of Keiko and where it shows.
-  pt-br: Uma imagem do Keiko e onde ela aparece.
-design/tokens.yml/Picture.url:
+design/tokens.yml/ImageToken:
+  en-us: One picture of Keiko and where it shows, a design token in the W3C format.
+  pt-br: Uma imagem do Keiko e onde ela aparece, um token de design no formato W3C.
+design/tokens.yml/ImageToken.$value:
   en-us: The address Discord loads the picture from.
   pt-br: O endereço de onde o Discord carrega a imagem.
-design/tokens.yml/Picture.use:
+design/tokens.yml/ImageToken.$description:
   en-us: Where the picture shows, as the design page says it.
   pt-br: Onde a imagem aparece, como a página do design system diz.
 design/components/*.yml:
-  en-us: 'One component of Keiko''s design system, its id the file''s name: where a form picks
-    it, the code that draws it, its accent and picture, its parts, its rows of buttons, its variants
-    and its rules, each with the tests that pin it.'
-  pt-br: 'Um componente do design system do Keiko, com o nome do arquivo como id: onde um form
-    o escolhe, o código que o desenha, o destaque e a imagem dele, as partes, as linhas de botões,
-    as variantes e as regras, cada uma com os testes que a garantem.'
+  en-us: 'One component of Keiko''s design system, its name the file''s, in three blocks: its
+    docs (what it is, when to use it, what to do and avoid), what the bot reads to draw it (its
+    colour, its picture, its rows of buttons) and its interface (where a form picks it, its
+    parts, its variants, its rules with the tests that guarantee them, the code that draws it).'
+  pt-br: 'Um componente do design system do Keiko, com o nome do arquivo, em três blocos: a
+    documentação (o que ele é, quando usar, o que fazer e evitar), o que o bot lê para desenhá-lo
+    (a cor, a imagem, as linhas de botões) e a interface (onde um form o escolhe, as partes,
+    as variantes, as regras com os testes que as garantem, o código que o desenha).'
 design/components/*.yml/Component:
-  en-us: '`app/design/components/<id>.yml`: one piece every screen is made of; its id is its file''s
-    name.'
-  pt-br: '`app/design/components/<id>.yml`: uma peça de que toda tela é feita; o id dela é o nome
-    do arquivo.'
+  en-us: '`app/design/components/<id>.yml`: one piece every screen is made of; its name is its
+    file''s name.'
+  pt-br: '`app/design/components/<id>.yml`: uma peça de que toda tela é feita; o nome dela é
+    o nome do arquivo.'
 design/components/*.yml/Component.name:
+  en-us: The component's id, the name of its file without `.yml`.
+  pt-br: O id do componente, o nome do arquivo dele sem `.yml`.
+design/components/*.yml/Component.docs:
+  en-us: What people and agents read about the component.
+  pt-br: O que pessoas e agentes leem sobre o componente.
+design/components/*.yml/Component.keiko:
+  en-us: What the bot reads to draw the component.
+  pt-br: O que o bot lê para desenhar o componente.
+design/components/*.yml/Component.interface:
+  en-us: The component's contract, checked by the code and the tests.
+  pt-br: O contrato do componente, conferido pelo código e pelos testes.
+design/components/*.yml/ComponentDocs:
+  en-us: What people and agents read about the component, which the bot never reads.
+  pt-br: O que pessoas e agentes leem sobre o componente, que o bot nunca lê.
+design/components/*.yml/ComponentDocs.title:
   en-us: The component's name on the design page.
   pt-br: O nome do componente na página do design system.
-design/components/*.yml/Component.summary:
+design/components/*.yml/ComponentDocs.category:
+  en-us: 'The kind of piece the component is: an input, a feedback, a layout, a navigation,
+    an overlay or a display.'
+  pt-br: 'O tipo de peça que o componente é: uma entrada (input), um retorno (feedback), um
+    layout, uma navegação, uma sobreposição (overlay) ou uma exibição (display).'
+design/components/*.yml/ComponentDocs.description:
   en-us: What the component is and how it draws, in a few sentences.
   pt-br: O que o componente é e como ele é desenhado, em poucas frases.
-design/components/*.yml/Component.use_for:
+design/components/*.yml/ComponentDocs.when_to_use:
   en-us: What the component is used for.
   pt-br: Para que o componente é usado.
-design/components/*.yml/Component.picked_by:
-  en-us: Where a form picks the component; none when only the engine draws it.
-  pt-br: Onde um form escolhe o componente; nenhum quando só o motor o desenha.
-design/components/*.yml/Component.engine:
-  en-us: When the engine draws the component unasked, for one no form picks.
-  pt-br: Quando o motor desenha o componente sem ninguém pedir, para um que nenhum form escolhe.
-design/components/*.yml/Component.drawn_by:
-  en-us: The functions that draw the component, each `<module path>:<function>`.
-  pt-br: As funções que desenham o componente, cada uma `<caminho do módulo>:<função>`.
-design/components/*.yml/Component.accent:
-  en-us: The colour of the component's card, by its name in tokens.yml; none when the code picks
-    it among the colours, as `in_code` says.
-  pt-br: A cor do card do componente, pelo nome dela em tokens.yml; nenhuma quando o código a
-    escolhe entre as cores, como `in_code` diz.
-design/components/*.yml/Component.picture:
-  en-us: Keiko's picture beside the component's title, by its name in tokens.yml; none when it
-    has no picture of its own.
-  pt-br: A imagem do Keiko ao lado do título do componente, pelo nome dela em tokens.yml; nenhuma
-    quando ele não tem imagem própria.
-design/components/*.yml/Component.copy_keys:
-  en-us: The copy keys the component's words come from.
-  pt-br: As chaves de texto de onde vêm as palavras do componente.
-design/components/*.yml/Component.anatomy:
-  en-us: The component's parts, top to bottom.
-  pt-br: As partes do componente, de cima para baixo.
-design/components/*.yml/Component.rows:
-  en-us: The component's rows of buttons, each its buttons in order.
-  pt-br: As linhas de botões do componente, cada uma com os botões dela em ordem.
-design/components/*.yml/Component.variants:
-  en-us: The ways the component draws, by name.
-  pt-br: Os jeitos como o componente é desenhado, pelo nome.
-design/components/*.yml/Component.rules:
-  en-us: The component's rules, each with the tests that pin it.
-  pt-br: As regras do componente, cada uma com os testes que a garantem.
-design/components/*.yml/Component.do:
+design/components/*.yml/ComponentDocs.do:
   en-us: What to do when a form uses the component.
   pt-br: O que fazer quando um form usa o componente.
-design/components/*.yml/Component.dont:
+design/components/*.yml/ComponentDocs.dont:
   en-us: What never to do with the component.
   pt-br: O que nunca fazer com o componente.
-design/components/*.yml/Component.in_code:
+design/components/*.yml/ComponentDocs.notes:
   en-us: What the code decides and the page cannot change.
   pt-br: O que o código decide e a página não pode mudar.
-design/components/*.yml/Component.questions:
-  en-us: Where the code and the design system disagree today, each a question for the owner, never
-    a fix.
-  pt-br: Onde o código e o design system discordam hoje, cada uma uma pergunta para o dono do Keiko,
-    nunca uma correção.
-design/components/*.yml/Pick:
+design/components/*.yml/ComponentDocs.open_questions:
+  en-us: Where the code and the design system disagree today, each a question for the owner,
+    never a fix.
+  pt-br: Onde o código e o design system discordam hoje, cada uma uma pergunta para o dono do
+    Keiko, nunca uma correção.
+design/components/*.yml/ComponentKeiko:
+  en-us: 'What the bot reads to draw the component: its colour, its picture and its rows of
+    buttons.'
+  pt-br: 'O que o bot lê para desenhar o componente: a cor, a imagem e as linhas de botões.'
+design/components/*.yml/ComponentKeiko.tokens:
+  en-us: The colour and the picture of the component's card.
+  pt-br: A cor e a imagem do card do componente.
+design/components/*.yml/ComponentKeiko.actions:
+  en-us: The component's rows of buttons, each its buttons in order.
+  pt-br: As linhas de botões do componente, cada uma com os botões dela em ordem.
+design/components/*.yml/ComponentInterface:
+  en-us: 'The component''s contract: where a form picks it, its parts, its variants, its rules
+    and its code, checked by the loader and the tests.'
+  pt-br: 'O contrato do componente: onde um form o escolhe, as partes, as variantes, as regras
+    e o código, conferido pelo carregador e pelos testes.'
+design/components/*.yml/ComponentInterface.props:
+  en-us: Where a form picks the component; none when only the engine draws it.
+  pt-br: Onde um form escolhe o componente; nenhum quando só o motor o desenha.
+design/components/*.yml/ComponentInterface.slots:
+  en-us: The component's parts, top to bottom.
+  pt-br: As partes do componente, de cima para baixo.
+design/components/*.yml/ComponentInterface.variants:
+  en-us: The ways the component draws, by name.
+  pt-br: Os jeitos como o componente é desenhado, pelo nome.
+design/components/*.yml/ComponentInterface.tests:
+  en-us: The component's rules, each with the tests that guarantee it.
+  pt-br: As regras do componente, cada uma com os testes que a garantem.
+design/components/*.yml/ComponentInterface.source:
+  en-us: The functions that draw the component and the copy it draws.
+  pt-br: As funções que desenham o componente e a copy que ele desenha.
+design/components/*.yml/ComponentTokens:
+  en-us: The colour and the picture the bot draws the component's card with.
+  pt-br: A cor e a imagem com que o bot desenha o card do componente.
+design/components/*.yml/ComponentTokens.color:
+  en-us: The colour of the component's card, by its name in tokens.yml; null when the code picks
+    it among the colours, as `notes` says.
+  pt-br: A cor do card do componente, pelo nome dela no tokens.yml; null quando o código a escolhe
+    entre as cores, como `notes` diz.
+design/components/*.yml/ComponentTokens.image:
+  en-us: Keiko's picture beside the component's title, by its name in tokens.yml; null when
+    it has no picture of its own.
+  pt-br: A imagem do Keiko ao lado do título do componente, pelo nome dela no tokens.yml; null
+    quando ele não tem imagem própria.
+design/components/*.yml/ActionGroup:
+  en-us: One row of a component's buttons, by the name the code reads it under.
+  pt-br: Uma linha de botões de um componente, pelo nome com que o código a lê.
+design/components/*.yml/ActionGroup.group:
+  en-us: The row's name, unique in its component, as the code reads it.
+  pt-br: O nome da linha, único no componente, como o código o lê.
+design/components/*.yml/ActionGroup.items:
+  en-us: The row's buttons, in order.
+  pt-br: Os botões da linha, em ordem.
+design/components/*.yml/Prop:
   en-us: 'Where a form picks the component: a step or section `type`, or a key.'
   pt-br: 'Onde um form escolhe o componente: um `type` de etapa ou de seção, ou uma chave.'
-design/components/*.yml/Pick.at:
-  en-us: 'Where in a form the component is picked: a step, a card section, a root group or a Response
-    block.'
+design/components/*.yml/Prop.name:
+  en-us: 'Where in a form the component is picked: a step, a card section, a root group or a
+    Response block.'
   pt-br: 'Onde no form o componente é escolhido: uma etapa, uma seção de card, um grupo da raiz
     ou um bloco Response.'
-design/components/*.yml/Pick.type:
+design/components/*.yml/Prop.type:
   en-us: The step or section `type` that picks the component.
   pt-br: O `type` de etapa ou de seção que escolhe o componente.
-design/components/*.yml/Pick.key:
+design/components/*.yml/Prop.key:
   en-us: The key that picks the component where no `type` does.
   pt-br: A chave que escolhe o componente onde nenhum `type` escolhe.
 design/components/*.yml/Slot:
-  en-us: One part of a component's anatomy, top to bottom, and the role its text takes.
-  pt-br: Uma parte da anatomia de um componente, de cima para baixo, e o papel que o texto dela
-    tem.
-design/components/*.yml/Slot.id:
+  en-us: One part of the component's screen, top to bottom, and the style its text takes.
+  pt-br: Uma parte da tela do componente, de cima para baixo, e o estilo que o texto dela usa.
+design/components/*.yml/Slot.name:
   en-us: The part's name, unique in its component.
   pt-br: O nome da parte, único no componente dela.
-design/components/*.yml/Slot.kind:
-  en-us: 'What the part is: a text, a picture, a divider, a control, buttons or the body other
+design/components/*.yml/Slot.type:
+  en-us: 'What the part is: a text, an image, a divider, a control, buttons or the body other
     components fill.'
-  pt-br: 'O que a parte é: um texto, uma imagem, um divisor, um controle, botões ou o corpo que
-    outros componentes preenchem.'
-design/components/*.yml/Slot.role:
-  en-us: The text role a text part is written in, from tokens.yml, as the design page says it.
-  pt-br: O papel de texto em que uma parte de texto é escrita, de tokens.yml, como a página do
-    design system diz.
-design/components/*.yml/Slot.copy_keys:
+  pt-br: 'O que a parte é: um texto, uma imagem, um divisor, um controle, botões ou o corpo
+    que outros componentes preenchem.'
+design/components/*.yml/Slot.style:
+  en-us: The text style a text part is written in, from tokens.yml, as the design page says
+    it.
+  pt-br: O estilo de texto em que uma parte de texto é escrita, do tokens.yml, como a página
+    do design system diz.
+design/components/*.yml/Slot.content:
   en-us: The copy keys the part's words come from.
   pt-br: As chaves de texto de onde vêm as palavras da parte.
-design/components/*.yml/Slot.says:
+design/components/*.yml/Slot.description:
   en-us: What the part shows, as the design page says it.
   pt-br: O que a parte mostra, como a página do design system diz.
-design/components/*.yml/RowButton:
-  en-us: 'One button of a component''s row: its name, and a style or an emoji of its own in this
-    row; or the place of the buttons a feature adds, which wear their own.'
-  pt-br: 'Um botão da linha de um componente: o nome dele, e um estilo ou um emoji próprios nesta
-    linha; ou o lugar dos botões que uma funcionalidade acrescenta, que usam a aparência deles.'
-design/components/*.yml/RowButton.name:
-  en-us: The button's name in app/languages/buttons.yml, whose label and look it takes; left out
-    for the place of a feature's buttons.
-  pt-br: O nome do botão em app/languages/buttons.yml, de onde vêm o texto e a aparência dele;
-    omitido no lugar dos botões de uma funcionalidade.
-design/components/*.yml/RowButton.style:
-  en-us: A colour of its own in this row; the button's look in tokens.yml when left out.
-  pt-br: Uma cor própria nesta linha; a aparência do botão em tokens.yml quando omitida.
-design/components/*.yml/RowButton.emoji:
-  en-us: An emoji of its own in this row, empty for none; the button's look in tokens.yml when
-    left out.
-  pt-br: Um emoji próprio nesta linha, vazio para nenhum; a aparência do botão em tokens.yml quando
-    omitido.
-design/components/*.yml/RowButton.feature:
-  en-us: Marks the place of the buttons a feature adds to the row, each in the look its copy
-    writes, in place of a button of the catalog.
-  pt-br: Marca o lugar dos botões que uma funcionalidade acrescenta à linha, cada um com a
-    aparência que o copy dele define, no lugar de um botão do catálogo.
-design/components/*.yml/RowButton.says:
-  en-us: When the button shows or what it does, as the design page says it.
-  pt-br: Quando o botão aparece ou o que ele faz, como a página do design system diz.
 design/components/*.yml/Variant:
   en-us: One way the component draws, and the keys or facts that select it.
   pt-br: Um jeito como o componente é desenhado, e as chaves ou os fatos que o escolhem.
-design/components/*.yml/Variant.says:
-  en-us: How the component draws this way, as the design page says it.
-  pt-br: Como o componente é desenhado desse jeito, como a página do design system diz.
-design/components/*.yml/Variant.keys:
+design/components/*.yml/Variant.name:
+  en-us: The variant's name, unique in its component.
+  pt-br: O nome da variante, único no componente.
+design/components/*.yml/Variant.props:
   en-us: The YAML keys a form writes to draw this way, as the design page lists them.
   pt-br: As chaves do YAML que um form escreve para desenhar desse jeito, como a página do design
     system lista.
 design/components/*.yml/Variant.facts:
   en-us: The facts whose value draws this way, as the design page lists them.
   pt-br: Os fatos cujo valor desenha desse jeito, como a página do design system lista.
+design/components/*.yml/Variant.description:
+  en-us: How the component draws this way, as the design page says it.
+  pt-br: Como o componente é desenhado desse jeito, como a página do design system diz.
 design/components/*.yml/Rule:
-  en-us: One rule of the design and the tests that pin it.
+  en-us: One rule of the design and the tests that guarantee it.
   pt-br: Uma regra do design e os testes que a garantem.
-design/components/*.yml/Rule.says:
+design/components/*.yml/Rule.rule:
   en-us: The rule in one or two sentences, as the design page says it.
   pt-br: A regra em uma ou duas frases, como a página do design system diz.
-design/components/*.yml/Rule.pinned_by:
+design/components/*.yml/Rule.by:
   en-us: The tests that fail when the rule breaks, each `<test file>::<test function>`.
-  pt-br: Os testes que falham quando a regra quebra, cada um `<arquivo de teste>::<função de teste>`.
+  pt-br: Os testes que falham quando a regra quebra, cada um `<arquivo de teste>::<função de
+    teste>`.
+design/components/*.yml/Source:
+  en-us: The code that draws the component, and the copy it draws.
+  pt-br: O código que desenha o componente e a copy que ele desenha.
+design/components/*.yml/Source.entry:
+  en-us: When the engine draws the component unasked, for one no form picks.
+  pt-br: Quando o motor desenha o componente sem ninguém pedir, para um que nenhum form escolhe.
+design/components/*.yml/Source.files:
+  en-us: The functions that draw the component, each `<module path>:<function>`.
+  pt-br: As funções que desenham o componente, cada uma `<caminho do módulo>:<função>`.
+design/components/*.yml/Source.content:
+  en-us: Every copy key the component's words come from, its slots' among them, in the order
+    the design page lists them.
+  pt-br: Toda chave de copy de onde vêm as palavras do componente, as das partes entre elas,
+    na ordem em que a página do design system as lista.
+design/components/*.yml/Action:
+  en-us: 'One button of a component''s row: its name, and a style or an emoji of its own in
+    this row; or the place of the buttons a feature adds, which wear their own.'
+  pt-br: 'Um botão da linha de um componente: o nome dele, e um estilo ou um emoji próprios
+    nesta linha; ou o lugar dos botões que uma funcionalidade acrescenta, que usam a aparência
+    deles.'
+design/components/*.yml/Action.name:
+  en-us: The button's name in app/languages/buttons.yml, whose label and look it takes; left
+    out for the place of a feature's buttons.
+  pt-br: O nome do botão em app/languages/buttons.yml, de onde vêm o texto e a aparência dele;
+    omitido no lugar dos botões de uma funcionalidade.
+design/components/*.yml/Action.style:
+  en-us: A colour of its own in this row; the button's look in tokens.yml when left out.
+  pt-br: Uma cor própria nesta linha; a aparência do botão em tokens.yml quando omitida.
+design/components/*.yml/Action.emoji:
+  en-us: An emoji of its own in this row, empty for none; the button's look in tokens.yml when
+    left out.
+  pt-br: Um emoji próprio nesta linha, vazio para nenhum; a aparência do botão em tokens.yml
+    quando omitido.
+design/components/*.yml/Action.feature:
+  en-us: Marks the place of the buttons a feature adds to the row, each in the look its copy
+    writes, in place of a button of the catalog.
+  pt-br: Marca o lugar dos botões que uma funcionalidade acrescenta à linha, cada um com a aparência
+    que o copy dele define, no lugar de um botão do catálogo.
+design/components/*.yml/Action.description:
+  en-us: When the button shows or what it does, as the design page says it.
+  pt-br: Quando o botão aparece ou o que ele faz, como a página do design system diz.
 design/flows.yml:
-  en-us: 'The flows of Keiko''s design system: each journey an admin walks, its screens in order,
-    each drawn by one component, and the rules the journey keeps, each with the tests that pin
-    it.'
-  pt-br: 'Os fluxos do design system do Keiko: cada jornada que um admin percorre, as telas dela
-    em ordem, cada uma desenhada por um componente, e as regras que a jornada segue, cada uma
-    com os testes que a garantem.'
+  en-us: 'The flows of Keiko''s design system: each journey an admin walks, its docs, then its
+    screens in order, each drawn by one component, and the rules the journey keeps, each with
+    the tests that guarantee it.'
+  pt-br: 'Os fluxos do design system do Keiko: cada jornada que um admin percorre, a documentação
+    dela, depois as telas em ordem, cada uma desenhada por um componente, e as regras que a
+    jornada segue, cada uma com os testes que a garantem.'
 design/flows.yml/Flows:
   en-us: '`app/design/flows.yml`: the flows that join the components into journeys.'
   pt-br: '`app/design/flows.yml`: os fluxos que juntam os componentes em jornadas.'
 design/flows.yml/Flows.flows:
-  en-us: Every flow, by its id.
-  pt-br: Todos os fluxos, pelo id.
+  en-us: Every flow, each with its id.
+  pt-br: Todo fluxo, cada um com o id dele.
 design/flows.yml/Flow:
   en-us: 'One flow: the screens an admin walks through, in order, and its rules.'
   pt-br: 'Um fluxo: as telas que um admin percorre, em ordem, e as regras dele.'
 design/flows.yml/Flow.name:
+  en-us: The flow's id, unique in the file.
+  pt-br: O id do fluxo, único no arquivo.
+design/flows.yml/Flow.docs:
+  en-us: What people and agents read about the flow.
+  pt-br: O que pessoas e agentes leem sobre o fluxo.
+design/flows.yml/Flow.interface:
+  en-us: The flow's screens and its rules.
+  pt-br: As telas e as regras do fluxo.
+design/flows.yml/FlowDocs:
+  en-us: What people and agents read about a flow.
+  pt-br: O que pessoas e agentes leem sobre um fluxo.
+design/flows.yml/FlowDocs.title:
   en-us: The flow's name on the design page.
   pt-br: O nome do fluxo na página do design system.
-design/flows.yml/Flow.summary:
+design/flows.yml/FlowDocs.description:
   en-us: What the flow is for and how it goes, in a few sentences.
   pt-br: Para que o fluxo serve e como ele segue, em poucas frases.
-design/flows.yml/Flow.steps:
+design/flows.yml/FlowInterface:
+  en-us: A flow's screens, each drawn by a component the loader checks, and its rules.
+  pt-br: As telas de um fluxo, cada uma desenhada por um componente que o carregador confere,
+    e as regras dele.
+design/flows.yml/FlowInterface.steps:
   en-us: The flow's screens in the order the admin meets them.
   pt-br: As telas do fluxo na ordem em que o admin as encontra.
-design/flows.yml/Flow.rules:
-  en-us: The flow's rules, each with the tests that pin it.
+design/flows.yml/FlowInterface.tests:
+  en-us: The flow's rules, each with the tests that guarantee it.
   pt-br: As regras do fluxo, cada uma com os testes que a garantem.
 design/flows.yml/FlowStep:
   en-us: 'One screen of a flow: the component that draws it and what happens there.'
@@ -2987,67 +3185,78 @@ design/flows.yml/FlowStep:
 design/flows.yml/FlowStep.component:
   en-us: The id of the component that draws the screen.
   pt-br: O id do componente que desenha a tela.
-design/flows.yml/FlowStep.says:
+design/flows.yml/FlowStep.description:
   en-us: What the screen shows or what the admin does there, as the design page says it.
   pt-br: O que a tela mostra ou o que o admin faz nela, como a página do design system diz.
 design/flows.yml/Rule:
-  en-us: One rule of the design and the tests that pin it.
+  en-us: One rule of the design and the tests that guarantee it.
   pt-br: Uma regra do design e os testes que a garantem.
-design/flows.yml/Rule.says:
+design/flows.yml/Rule.rule:
   en-us: The rule in one or two sentences, as the design page says it.
   pt-br: A regra em uma ou duas frases, como a página do design system diz.
-design/flows.yml/Rule.pinned_by:
+design/flows.yml/Rule.by:
   en-us: The tests that fail when the rule breaks, each `<test file>::<test function>`.
-  pt-br: Os testes que falham quando a regra quebra, cada um `<arquivo de teste>::<função de teste>`.
+  pt-br: Os testes que falham quando a regra quebra, cada um `<arquivo de teste>::<função de
+    teste>`.
 design/styles.yml:
-  en-us: 'The field and screen catalog of Keiko''s design system: each style a field draws its data in,
-    why, the forms that prove it and when a new command picks it; the review''s patterns, the screens
-    that differ on purpose and the drifts left for a later round.'
-  pt-br: 'O catálogo de campos e telas do design system do Keiko: cada estilo em que um campo desenha
-    o dado dele, por quê, os forms que o provam e quando um comando novo o escolhe; os padrões da revisão,
-    as telas que diferem de propósito e os desvios deixados para uma rodada futura.'
+  en-us: 'The field and screen catalog of Keiko''s design system: each style a field draws its
+    data in, why, the forms that prove it and when a new command picks it; the review''s patterns,
+    the screens that differ on purpose and the drifts left for a later round.'
+  pt-br: 'O catálogo de campos e telas do design system do Keiko: cada estilo em que um campo
+    desenha o dado dele, por quê, os forms que o provam e quando um comando novo o escolhe;
+    os padrões da revisão, as telas que diferem de propósito e os desvios deixados para uma
+    rodada futura.'
 design/styles.yml/Styles:
   en-us: '`app/design/styles.yml`: the field and screen catalog, what each style a field draws
     in is for, so a new command picks the style that fits its data.'
-  pt-br: '`app/design/styles.yml`: o catálogo de campos e telas, para que serve cada estilo em que um
-    campo desenha, para um comando novo escolher o estilo que combina com o dado dele.'
-design/styles.yml/Styles.summary:
-  en-us: Why two fields of one command may look different on purpose, and how a new command reads the
-    catalog.
-  pt-br: Por que dois campos de um mesmo comando podem parecer diferentes de propósito, e como um comando
-    novo lê o catálogo.
-design/styles.yml/Styles.fields:
+  pt-br: '`app/design/styles.yml`: o catálogo de campos e telas, para que serve cada estilo
+    em que um campo desenha, para um comando novo escolher o estilo que combina com o dado dele.'
+design/styles.yml/Styles.docs:
+  en-us: The field and screen catalog, which the bot never reads.
+  pt-br: O catálogo de campos e telas, que o bot nunca lê.
+design/styles.yml/StylesDocs:
+  en-us: The field and screen catalog, what each style a field draws in is for.
+  pt-br: 'O catálogo de campos e telas: para que serve cada estilo em que um campo desenha.'
+design/styles.yml/StylesDocs.description:
+  en-us: Why two fields of one command may look different on purpose, and how a new command
+    reads the catalog.
+  pt-br: Por que dois campos de um mesmo comando podem parecer diferentes de propósito, e como
+    um comando novo lê o catálogo.
+design/styles.yml/StylesDocs.fields:
   en-us: Each style in use, by the data it draws.
   pt-br: Cada estilo em uso, pelo dado que ele desenha.
-design/styles.yml/Styles.colons:
+design/styles.yml/StylesDocs.colons:
   en-us: When a value follows its label after a colon and when it reads under the bare label.
-  pt-br: Quando um valor segue o rótulo depois de dois-pontos e quando ele aparece embaixo do rótulo sozinho.
-design/styles.yml/Styles.reviews:
+  pt-br: Quando um valor segue o rótulo depois de dois-pontos e quando ele aparece embaixo do
+    rótulo sozinho.
+design/styles.yml/StylesDocs.reviews:
   en-us: The ways a review draws its blocks.
   pt-br: Os jeitos como uma revisão desenha os blocos dela.
-design/styles.yml/Styles.panel:
+design/styles.yml/StylesDocs.panel:
   en-us: How the panel draws its review's blocks.
   pt-br: Como o painel desenha os blocos da revisão dele.
-design/styles.yml/Styles.by_design:
+design/styles.yml/StylesDocs.by_design:
   en-us: The screens that differ from one command to another on purpose.
   pt-br: As telas que diferem de um comando para outro de propósito.
-design/styles.yml/Styles.drifts:
-  en-us: Where a command draws otherwise than its style today, left for a later round, never fixed silently.
-  pt-br: Onde um comando desenha hoje de um jeito diferente do estilo dele, deixado para uma rodada
-    futura, nunca corrigido em silêncio.
+design/styles.yml/StylesDocs.drifts:
+  en-us: Where a command draws otherwise than its style today, left for a later round, never
+    fixed silently.
+  pt-br: Onde um comando desenha hoje de um jeito diferente do estilo dele, deixado para uma
+    rodada futura, nunca corrigido em silêncio.
 design/styles.yml/FieldStyle:
   en-us: One style a field draws its data in, why, and when a new command picks it.
-  pt-br: Um estilo em que um campo desenha o dado dele, por quê, e quando um comando novo o escolhe.
-design/styles.yml/FieldStyle.data:
+  pt-br: Um estilo em que um campo desenha o dado dele, por quê, e quando um comando novo o
+    escolhe.
+design/styles.yml/FieldStyle.name:
   en-us: The data the style draws, as the field and screen catalog names it.
   pt-br: O dado que o estilo desenha, como o catálogo de campos e telas o chama.
 design/styles.yml/FieldStyle.component:
   en-us: The id of the component that draws the style.
   pt-br: O id do componente que desenha o estilo.
-design/styles.yml/FieldStyle.step:
+design/styles.yml/FieldStyle.on_step:
   en-us: How a setup step draws the data.
   pt-br: Como uma etapa do setup desenha o dado.
-design/styles.yml/FieldStyle.review:
+design/styles.yml/FieldStyle.on_review:
   en-us: How the review and the panel read the data.
   pt-br: Como a revisão e o painel leem o dado.
 design/styles.yml/FieldStyle.why:
@@ -3056,7 +3265,7 @@ design/styles.yml/FieldStyle.why:
 design/styles.yml/FieldStyle.proven_by:
   en-us: The forms and keys that draw the style today.
   pt-br: Os forms e as chaves que desenham o estilo hoje.
-design/styles.yml/FieldStyle.use_when:
+design/styles.yml/FieldStyle.when_to_use:
   en-us: When a new command picks the style for its data.
   pt-br: Quando um comando novo escolhe o estilo para o dado dele.
 design/styles.yml/ReviewPattern:
@@ -3065,15 +3274,15 @@ design/styles.yml/ReviewPattern:
 design/styles.yml/ReviewPattern.name:
   en-us: The pattern's letter and name.
   pt-br: A letra e o nome do padrão.
-design/styles.yml/ReviewPattern.draws:
-  en-us: What the review draws in this pattern.
-  pt-br: O que a revisão desenha nesse padrão.
-design/styles.yml/ReviewPattern.why:
-  en-us: Why the review draws its blocks this way.
-  pt-br: Por que a revisão desenha os blocos dela desse jeito.
 design/styles.yml/ReviewPattern.commands:
   en-us: The commands whose review draws the pattern, each as the code names it.
   pt-br: Os comandos cuja revisão desenha o padrão, cada um como o código o chama.
+design/styles.yml/ReviewPattern.why:
+  en-us: Why the review draws its blocks this way.
+  pt-br: Por que a revisão desenha os blocos dela desse jeito.
+design/styles.yml/ReviewPattern.description:
+  en-us: What the review draws in this pattern.
+  pt-br: O que a revisão desenha nesse padrão.
 catalog.yml:
   en-us: 'Every analytics event Keiko records: its collection, its actor, the props it may
     carry and how it advances a server''s lifetime counters.'
@@ -3254,8 +3463,12 @@ form.yml/MessagesSection.default:
   pt-br: O texto de cópia que o Keiko posta enquanto o admin mantém o padrão, e a primeira mensagem
     de uma personalização.
 form.yml/MessagesSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/MessagesSection.emoji:
   en-us: Leads the section's heading and lines.
   pt-br: Vem antes do título e das linhas da seção.
@@ -3310,9 +3523,9 @@ form.yml/MessagesSection.type:
     que abre as mensagens do admin numa tela própria, cada uma digitada num modal.
 form.yml/MessagesSection.when:
   en-us: Shows the section only while the rule over the card's state holds; a hidden section
-    is never required.
+    is never required and reads no line on the review or the panel.
   pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
-    nunca é obrigatória.
+    nunca é obrigatória e não vira linha na revisão nem no painel.
 form.yml/TextField.description:
   en-us: 'The line under the input''s label in the modal: what it accepts, such as the variables
     a message fills.'
@@ -3336,44 +3549,70 @@ form.yml/About.link:
   en-us: 'The state key or lookup answer that holds the account''s page, drawn as a link under the value, over a line that asks to check the picture.'
   pt-br: 'A chave de estado ou resposta de busca que guarda a página da conta, desenhada como link abaixo do valor, acima de uma linha que pede para conferir a imagem.'
 form.yml/ChannelSelectSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/DesignSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/FileUploadSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/GroupSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/ListSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/MessagesSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/ModalInputSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/MultiSelectSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/SelectsSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/TextStep.about:
-  en-us: 'The link a pictured value reads beside its picture, over a line that asks to check the picture.'
-  pt-br: 'O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.'
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/TitleContentSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/UserSelectSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/ValueSelectSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 copy.yml/CardRow.overrides:
   en-us: The body drawn while a rule on the facts the code passes holds, the first item whose
     rule holds winning.
@@ -3453,9 +3692,10 @@ form.yml/ValueTextsSection:
   pt-br: Um texto opcional por valor que outra seção do card escolheu (um emoji por cargo), digitado num
     modal só, com um campo por valor.
 form.yml/ValueTextsSection.about:
-  en-us: The link a pictured value reads beside its picture, over a line that asks to check the picture.
-  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para conferir
-    a imagem.
+  en-us: The link a pictured value reads beside its picture, over a line that asks to check
+    the picture; only with `image`.
+  pt-br: O link que um valor com imagem mostra ao lado dela, acima de uma linha que pede para
+    conferir a imagem; só com `image`.
 form.yml/ValueTextsSection.appears_in:
   en-us: 'Where the card draws the section: always, only while nothing is saved (`setup`, for what a first
     setup offers once), or only once something is (`panel`).'
@@ -3470,8 +3710,12 @@ form.yml/ValueTextsSection.button:
   en-us: The button that opens the section, Edit when left out.
   pt-br: O botão que abre a seção; Editar quando omitido.
 form.yml/ValueTextsSection.description:
-  en-us: Lines under the heading while the card is edited.
-  pt-br: Linhas abaixo do título enquanto o card é editado.
+  en-us: Lines under the heading while the card is edited, their `${answer...}` and `${context...}`
+    tokens filled, for what the admin needs while editing that part (the variables a message
+    takes).
+  pt-br: Linhas abaixo do título enquanto o card é editado, com os tokens `${answer...}` e
+    `${context...}` preenchidos, para o que o admin precisa ao editar aquela parte (as variáveis
+    que uma mensagem aceita).
 form.yml/ValueTextsSection.emoji:
   en-us: Leads the section's heading and lines.
   pt-br: Vem antes do título e das linhas da seção.
@@ -3511,6 +3755,121 @@ form.yml/ValueTextsSection.values_of:
   pt-br: 'A chave de estado cujos valores ganham cada um um texto: um select do mesmo card, os valores
     lidos no formato dele.'
 form.yml/ValueTextsSection.when:
-  en-us: Shows the section only while the rule over the card's state holds; a hidden section is never
-    required.
-  pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida nunca é obrigatória.
+  en-us: Shows the section only while the rule over the card's state holds; a hidden section
+    is never required and reads no line on the review or the panel.
+  pt-br: Só mostra a seção enquanto a regra sobre o estado do card vale; uma seção escondida
+    nunca é obrigatória e não vira linha na revisão nem no painel.
+copy.yml/ActionText:
+  en-us: "A line that tells the reader to do something by hand, and the buttons its message carries to do it."
+  pt-br: "Uma linha que pede para fazer algo à mão, e os botões que a mensagem dela leva para fazer isso."
+copy.yml/ActionText.text:
+  en-us: "The line, which keeps naming the way to do it by hand; `$name` marks a value the code fills ($count, $days)."
+  pt-br: "A linha, que continua dizendo como fazer à mão; `$name` marca um valor que o código preenche ($count, $days)."
+copy.yml/ActionText.actions:
+  en-us: "The buttons the line's message carries, in the order of the design catalog's `message_actions` row."
+  pt-br: "Os botões que a mensagem da linha leva, na ordem da linha `message_actions` do catálogo de design."
+copy.yml/Card.place:
+  en-us: "The subtext line above the title that says where the screen lives, for a screen a message's button opens away from its home; none when left out."
+  pt-br: "A linha de texto secundário acima do título que diz onde a tela fica, para uma tela que o botão de uma mensagem abre longe da casa dela; nenhuma quando omitida."
+copy.yml/ErrorBlock.actions:
+  en-us: "The buttons the error carries that do what its message tells the reader to do by hand (`/reportar`, `/suporte`, Editar on the item a refusal names), in the order of the design catalog's `message_actions` row; none when left out."
+  pt-br: "Os botões que o erro leva e que fazem o que a mensagem dele pede para fazer à mão (`/reportar`, `/suporte`, Editar no item que uma recusa nomeia), na ordem da linha `message_actions` do catálogo de design; nenhum quando omitido."
+copy.yml/Response.actions:
+  en-us: "The buttons the message carries that do what its text tells the reader to do by hand (its footer's `/suporte`), in the order of the design catalog's `message_actions` row; none when left out."
+  pt-br: "Os botões que a mensagem leva e que fazem o que o texto dela pede para fazer à mão (o `/suporte` do rodapé), na ordem da linha `message_actions` do catálogo de design; nenhum quando omitido."
+languages/commands.yml/Response.actions:
+  en-us: "The buttons the message carries that do what its text tells the reader to do by hand (its footer's `/suporte`), in the order of the design catalog's `message_actions` row; none when left out."
+  pt-br: "Os botões que a mensagem leva e que fazem o que o texto dela pede para fazer à mão (o `/suporte` do rodapé), na ordem da linha `message_actions` do catálogo de design; nenhum quando omitido."
+languages/errors.yml/ErrorBlock.actions:
+  en-us: "The buttons the error carries that do what its message tells the reader to do by hand (`/reportar`, `/suporte`, Editar on the item a refusal names), in the order of the design catalog's `message_actions` row; none when left out."
+  pt-br: "Os botões que o erro leva e que fazem o que a mensagem dele pede para fazer à mão (`/reportar`, `/suporte`, Editar no item que uma recusa nomeia), na ordem da linha `message_actions` do catálogo de design; nenhum quando omitido."
+languages/texts.yml/ActionText:
+  en-us: "A line that tells the reader to do something by hand, and the buttons its message carries to do it."
+  pt-br: "Uma linha que pede para fazer algo à mão, e os botões que a mensagem dela leva para fazer isso."
+languages/texts.yml/ActionText.text:
+  en-us: "The line, which keeps naming the way to do it by hand; `$name` marks a value the code fills ($count, $days)."
+  pt-br: "A linha, que continua dizendo como fazer à mão; `$name` marca um valor que o código preenche ($count, $days)."
+languages/texts.yml/ActionText.actions:
+  en-us: "The buttons the line's message carries, in the order of the design catalog's `message_actions` row."
+  pt-br: "Os botões que a mensagem da linha leva, na ordem da linha `message_actions` do catálogo de design."
+languages/errors.yml/All:
+  en-us: "True when every rule holds."
+  pt-br: "Vale quando todas as regras valem."
+languages/errors.yml/All.all:
+  en-us: "The rules that must all hold."
+  pt-br: "As regras que precisam valer todas."
+languages/errors.yml/AnyOf:
+  en-us: "True when at least one rule holds."
+  pt-br: "Vale quando pelo menos uma regra vale."
+languages/errors.yml/AnyOf.any:
+  en-us: "The rules one of which must hold."
+  pt-br: "As regras das quais uma precisa valer."
+languages/errors.yml/Count:
+  en-us: "Bounds on how many values an answer holds."
+  pt-br: "Limites de quantos valores uma resposta guarda."
+languages/errors.yml/Count.max:
+  en-us: "The most values the rule accepts."
+  pt-br: "O máximo de valores que a regra aceita."
+languages/errors.yml/Count.min:
+  en-us: "The fewest values the rule accepts."
+  pt-br: "O mínimo de valores que a regra aceita."
+languages/errors.yml/Leaf:
+  en-us: "One test on one key of the scope chain, with exactly one operator."
+  pt-br: "Um teste sobre uma chave da cadeia de escopos, com exatamente um operador."
+languages/errors.yml/Leaf.count:
+  en-us: "Holds while the number of values is within these bounds."
+  pt-br: "Vale enquanto o número de valores está dentro destes limites."
+languages/errors.yml/Leaf.in:
+  en-us: "Holds while the value is one of these."
+  pt-br: "Vale enquanto o valor é um destes."
+languages/errors.yml/Leaf.is:
+  en-us: "Holds while the value equals this one."
+  pt-br: "Vale enquanto o valor é igual a este."
+languages/errors.yml/Leaf.key:
+  en-us: "The value the rule tests: in a form, an answer key, behind `parent.` or `item.` for an outer session or a list item, or `items.count`; in a copy file, a fact by its address (`<owner>.facts.<name>`)."
+  pt-br: "O valor que a regra testa: num form, uma chave de resposta, atrás de `parent.` ou `item.` para uma sessão externa ou um item de lista, ou `items.count`; num arquivo de copy, um fato pelo endereço dele (`<owner>.facts.<name>`)."
+languages/errors.yml/Leaf.matches:
+  en-us: "Holds while the value matches this regular expression."
+  pt-br: "Vale enquanto o valor bate com esta expressão regular."
+languages/errors.yml/Leaf.not_in:
+  en-us: "Holds while the value is none of these."
+  pt-br: "Vale enquanto o valor não é nenhum destes."
+languages/errors.yml/Leaf.present:
+  en-us: "Holds while the value is filled, or while it is empty when `false`."
+  pt-br: "Vale enquanto o valor está preenchido, ou enquanto está vazio quando `false`."
+languages/errors.yml/Not:
+  en-us: "True when the rule does not hold."
+  pt-br: "Vale quando a regra não vale."
+languages/errors.yml/Not.not:
+  en-us: "The rule that must not hold."
+  pt-br: "A regra que não pode valer."
+copy.yml/ErrorOverride:
+  en-us: "What an error says while a rule holds, in place of its own words."
+  pt-br: "O que um erro diz enquanto uma regra vale, no lugar das próprias palavras."
+copy.yml/ErrorOverride.title:
+  en-us: "The title drawn while the rule holds; absent keeps the error's."
+  pt-br: "O título desenhado enquanto a regra vale; se ausente, mantém o do erro."
+copy.yml/ErrorOverride.message:
+  en-us: "The message drawn while the rule holds; absent keeps the error's."
+  pt-br: "A mensagem desenhada enquanto a regra vale; se ausente, mantém a do erro."
+copy.yml/ErrorBlock.overrides:
+  en-us: "The title or message drawn while a rule on the facts the code passes holds, the first item whose rule holds winning (an item already on the list, once its Editar sits under the line)."
+  pt-br: "O título ou a mensagem desenhados enquanto uma regra sobre os fatos que o código passa vale; o primeiro item cuja regra vale vence (um item que já está na lista, quando o Editar dele fica embaixo da linha)."
+copy.yml/ErrorOverride.when:
+  en-us: "The rule under which this item's fields replace the block's."
+  pt-br: "A regra sob a qual os campos deste item substituem os do bloco."
+languages/errors.yml/ErrorOverride:
+  en-us: "What an error says while a rule holds, in place of its own words."
+  pt-br: "O que um erro diz enquanto uma regra vale, no lugar das próprias palavras."
+languages/errors.yml/ErrorOverride.title:
+  en-us: "The title drawn while the rule holds; absent keeps the error's."
+  pt-br: "O título desenhado enquanto a regra vale; se ausente, mantém o do erro."
+languages/errors.yml/ErrorOverride.message:
+  en-us: "The message drawn while the rule holds; absent keeps the error's."
+  pt-br: "A mensagem desenhada enquanto a regra vale; se ausente, mantém a do erro."
+languages/errors.yml/ErrorBlock.overrides:
+  en-us: "The title or message drawn while a rule on the facts the code passes holds, the first item whose rule holds winning (an item already on the list, once its Editar sits under the line)."
+  pt-br: "O título ou a mensagem desenhados enquanto uma regra sobre os fatos que o código passa vale; o primeiro item cuja regra vale vence (um item que já está na lista, quando o Editar dele fica embaixo da linha)."
+languages/errors.yml/ErrorOverride.when:
+  en-us: "The rule under which this item's fields replace the block's."
+  pt-br: "A regra sob a qual os campos deste item substituem os do bloco."

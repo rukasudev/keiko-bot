@@ -125,6 +125,16 @@ ScheduleHandler = Callable[[Sequence[Mapping[str, Any]]], Awaitable[None]]
 Opener = Callable[[Any, str], Awaitable[None]]
 
 
+@dataclass(frozen=True)
+class MessageActionHandler:
+    """What a button a message carries does when a command owns it: `opens` its screen
+    with what the message was about, for whoever configures Keiko alone when
+    `for_admins`."""
+
+    opens: Opener
+    for_admins: bool = False
+
+
 _Child = TypeVar("_Child")
 
 Open = dict[str, _Child]
@@ -196,6 +206,7 @@ class Command:
     webhooks: Mapping[str, WebhookHandler] = field(default_factory=dict)
     schedules: Mapping[str, ScheduleHandler] = field(default_factory=dict)
     opens: Opener | None = None
+    actions: Mapping[str, MessageActionHandler] = field(default_factory=dict)
     group: ParentGroup | Literal[""] = ""
     on_setup: bool = False
     emoji: str = ""
@@ -226,6 +237,7 @@ def commands() -> tuple[Command, ...]:
     _owned("reminder title", _reminders(listed))
     _owned("webhook event", _webhooks(listed))
     _owned("schedule kind", _schedules(listed))
+    _owned("message action", _actions(listed))
     return listed
 
 
@@ -444,10 +456,11 @@ YAML_TYPES: tuple[YamlType, ...] = (
         files="app/design/tokens.yml",
         schema="app.core.design:Tokens",
         purpose=(
-            "The foundations of Keiko's design system: the colours, Keiko's pictures, "
-            "the signs before an error's and a warning's title, the markdown of each "
-            "text role, how each shared button looks, the budgets of a setup's texts "
-            "and the rules every screen keeps."
+            "The foundations of Keiko's design system, in two blocks: what the bot "
+            "reads to draw (the colours, Keiko's pictures, the markdown of each text "
+            "style, the signs before an error's and a warning's title, how each "
+            "shared button looks) and what the tests hold every screen to (the limits "
+            "of a setup's texts and the rules every screen keeps)."
         ),
         readers=(
             "app/core/design.py: catalog() reads it at boot, tokens(), colour() and "
@@ -461,10 +474,11 @@ YAML_TYPES: tuple[YamlType, ...] = (
         files="app/design/components/*.yml",
         schema="app.core.design:Component",
         purpose=(
-            "One component of Keiko's design system, its id the file's name: where a "
-            "form picks it, the code that draws it, its accent and picture, its parts, "
-            "its rows of buttons, its variants and its rules, each with the tests "
-            "that pin it."
+            "One component of Keiko's design system, its name the file's, in three "
+            "blocks: its docs (what it is, when to use it, what to do and avoid), what "
+            "the bot reads to draw it (its colour, its picture, its rows of buttons) "
+            "and its interface (where a form picks it, its parts, its variants, its "
+            "rules with the tests that guarantee them, the code that draws it)."
         ),
         readers=(
             "app/core/design.py: catalog() reads every file at boot and checks the "
@@ -478,8 +492,8 @@ YAML_TYPES: tuple[YamlType, ...] = (
         schema="app.core.design:Flows",
         purpose=(
             "The flows of Keiko's design system: each journey an admin walks, its "
-            "screens in order, each drawn by one component, and the rules the "
-            "journey keeps, each with the tests that pin it."
+            "docs, then its screens in order, each drawn by one component, and the "
+            "rules the journey keeps, each with the tests that guarantee it."
         ),
         readers=(
             "app/core/design.py: catalog() reads it at boot and checks that every "
@@ -525,6 +539,14 @@ SHARED_COPY: tuple[str, ...] = tuple(
     if Path(kind.files).parent == Path("app/languages")
 )
 """The stems the shared copy files of `app/languages/` load their keys under."""
+
+
+def message_action(name: str) -> MessageActionHandler:
+    """What the button `name` a message carries does, from the command that owns it."""
+    owned = dict(_actions(commands()))
+    if name not in owned:
+        raise KeyError(f"no command owns the message action {name!r}")
+    return owned[name]
 
 
 def opener(key: str) -> Opener:
@@ -652,6 +674,16 @@ def _webhooks(listed: Iterable[Command]) -> Iterable[tuple[str, WebhookHandler]]
         (name, handler)
         for command in listed
         for name, handler in command.webhooks.items()
+    )
+
+
+def _actions(
+    listed: Iterable[Command],
+) -> Iterable[tuple[str, MessageActionHandler]]:
+    return (
+        (name, handler)
+        for command in listed
+        for name, handler in command.actions.items()
     )
 
 

@@ -40,6 +40,7 @@ from app.core.utils import (
 from app.integrations.notion import NotionIntegration
 from app.ui.buttons import SupportButton, button_look, button_style
 from app.ui.embed import response_embed, response_error_embed
+from app.ui.message_actions import carrying, error_items, response_items
 
 
 def command_facts(**values: Any) -> Facts:
@@ -66,9 +67,9 @@ class Page:
     url: str | None = None
 
 
-async def open_report(interaction: discord.Interaction[Any]) -> None:
-    """Open the report's modal, or tell a member who already sent the most reports a
-    day takes when they may send another."""
+async def open_report(interaction: discord.Interaction[Any], about: str = "") -> None:
+    """Open the report's modal, the command `about` names already chosen, or tell a
+    member who already sent the most reports a day takes when they may send another."""
     locale = parse_locale(interaction.locale)
     counted = await _daily_count(interaction.user.id)
     refusal = _limit_reached(counted, locale, interaction.created_at)
@@ -78,14 +79,23 @@ async def open_report(interaction: discord.Interaction[Any]) -> None:
 
     listed = await listed_commands(interaction.client.tree, locale)
     await interaction.response.send_modal(
-        ReportModal(locale=locale, listed=listed, counted=counted is not None)
+        ReportModal(
+            locale=locale, listed=listed, counted=counted is not None, chosen=about
+        )
     )
 
 
 class ReportModal(discord.ui.Modal):
     """The modal a member reports in: what happened, in which command, and a file."""
 
-    def __init__(self, *, locale: str, listed: Sequence[Listed], counted: bool) -> None:
+    def __init__(
+        self,
+        *,
+        locale: str,
+        listed: Sequence[Listed],
+        counted: bool,
+        chosen: str = "",
+    ) -> None:
         super().__init__(
             title=_modal_text("title", locale)[: DiscordLimits.MODAL_TITLE],
             timeout=view_constants.LONG_TIMEOUT_SECONDS,
@@ -100,7 +110,7 @@ class ReportModal(discord.ui.Modal):
         )
         self.command: discord.ui.Select[Any] = discord.ui.Select(
             placeholder=_modal_text("command_placeholder", locale),
-            options=command_options(locale=locale, listed=listed),
+            options=command_options(locale=locale, listed=listed, chosen=chosen),
             required=True,
         )
         self.file: discord.ui.FileUpload[Any] = discord.ui.FileUpload(
@@ -133,14 +143,16 @@ class ReportModal(discord.ui.Modal):
 
 
 def command_options(
-    *, locale: str, listed: Sequence[Listed]
+    *, locale: str, listed: Sequence[Listed], chosen: str = ""
 ) -> list[discord.SelectOption]:
     """Every command a reader is offered, named in `locale` and valued by its English
-    name, then the option for something else, at most `DiscordLimits.SELECT_OPTIONS`."""
+    name, the one `chosen` names already picked, then the option for something else,
+    at most `DiscordLimits.SELECT_OPTIONS`."""
     commands = [
         discord.SelectOption(
             label=command.name[: DiscordLimits.SELECT_OPTION_TEXT],
             value=command.english[: DiscordLimits.SELECT_OPTION_TEXT],
+            default=bool(chosen) and command.english == chosen,
         )
         for command in listed
     ]
@@ -178,7 +190,8 @@ async def submit_report(
         if sent is not None:
             await _give_back(user_id)
         embed = response_error_embed("generic", locale)
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        items = error_items("generic", locale, admin=False, about=written.command)
+        await interaction.followup.send(embed=embed, ephemeral=True, **carrying(items))
         return
     message, attachment = posted
     analytics.record(
@@ -201,6 +214,7 @@ async def submit_report(
             command=written.command_name,
             attachment=written.attachment.filename if written.attachment else None,
         ),
+        **carrying(response_items("report.ui.responses.ticket", locale, admin=False)),
     )
     answer = response_embed(
         "report.ui.responses.sent",
@@ -569,7 +583,8 @@ async def answer_team(
     ) or await _reply_on_ticket(interaction, channel, button.message_id, answer)
     if not posted:
         embed = response_error_embed("generic", button.locale)
-        await interaction.followup.send(embed=embed, ephemeral=True)
+        items = error_items("generic", button.locale, admin=False)
+        await interaction.followup.send(embed=embed, ephemeral=True, **carrying(items))
         return
     thanks = response_embed(
         "report.ui.responses.answered",
@@ -614,7 +629,7 @@ async def _apply_status(
         return
 
     message = interaction.message
-    view = None
+    view = discord.ui.View(timeout=None)
     if question is not None and message is not None:
         view = answer_view(
             message_id=message.id,
@@ -622,6 +637,10 @@ async def _apply_status(
             locale=button.locale,
             ticket=button.ticket,
         )
+    for item in response_items(
+        "report.ui.responses.status", button.locale, admin=False
+    ):
+        view.add_item(item)
     dm = status_dm(
         locale=button.locale,
         ticket=button.ticket,
@@ -881,11 +900,14 @@ async def _answer_failure(
         exc_info=error,
     )
     embed = response_error_embed("generic", locale)
+    shown = carrying(error_items("generic", locale, admin=False))
     try:
         if interaction.response.is_done():
-            await interaction.followup.send(embed=embed, ephemeral=True)
+            await interaction.followup.send(embed=embed, ephemeral=True, **shown)
         else:
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+            await interaction.response.send_message(
+                embed=embed, ephemeral=True, **shown
+            )
     except discord.HTTPException as answer_error:
         logger.warn(
             f"Could not tell someone {where} failed: {type(answer_error).__name__}",

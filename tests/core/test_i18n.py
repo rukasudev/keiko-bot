@@ -478,11 +478,11 @@ def test_a_command_name_in_copy_is_its_slash_command_in_each_language(
 
     assert (
         i18n.collect("en-us")["one.ui.texts.hint"]
-        == "Run `/moderations block links` or `/moderations`"
+        == "Run `/moderation block links` or `/moderation`"
     )
     assert (
         i18n.collect("pt-br")["one.ui.texts.hint"]
-        == "Rode `/moderações bloquear links` ou `/moderações`"
+        == "Rode `/moderação bloquear links` ou `/moderação`"
     )
 
 

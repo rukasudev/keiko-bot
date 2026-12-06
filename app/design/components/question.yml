@@ -1,91 +1,138 @@
-name: Panel question
-summary: 'An operation that changes the server asks first, on a card beside Keiko''s picture that explains what will happen with the real counts: Sim blue, Não grey. Não takes the question''s message away; Sim draws the result over the question, a progress card then the outcome, and nothing else is sent.'
-use_for: Cargos Automáticos' "🔄 Sincronizar cargos?" from the panel's Ações.
-picked_by:
-- at: response
-  key: card
-drawn_by:
-- app/forms/discord/callbacks.py:question_card
-- app/forms/discord/callbacks.py:_see_all_button
-- app/ui/embed.py:response_card
-- app/ui/confirm_action.py:ConfirmActionCard
-- app/ui/confirm_action.py:answer_with
-- app/ui/confirm_action.py:take_away
-picture: default
-copy_keys:
-- default_roles.ui.responses.sync_confirm
-- default_roles.ui.responses.syncing
-- default_roles.ui.responses.synced
-- buttons.confirm
-- buttons.cancel
-- buttons.see_all
-anatomy:
-- id: title
-  kind: text
-  role: title
-  copy_keys:
-  - default_roles.ui.responses.sync_confirm
-  says: The question with its one leading emoji ("🔄 Sincronizar cargos?"), Keiko's picture beside it.
-- id: description
-  kind: text
-  role: body
-  copy_keys:
-  - default_roles.ui.responses.sync_confirm
-  says: What will happen, with the real counts and the roles.
-- id: info
-  kind: text
-  role: body
-  says: The block's closing note after a divider, when it writes `info`.
-- id: footer
-  kind: text
-  role: secondary
-  says: A divider and the footer the block decides.
-- id: buttons
-  kind: buttons
-  says: One row below the card, the declining answer last.
-# open: a row of the question -> its buttons, in order
-rows:
-  answered:
-  - name: confirm
-    style: primary
-    says: Labelled by the block's `answers.now` (Sim).
-  - name: see_all
-    says: Before the declining answer, when the question cuts a list short.
-  - name: cancel
+name: question
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Panel question
+  category: overlay
+  description: >-
+    An operation that changes the server asks first, on a card beside Keiko's picture
+    that explains what will happen with the real counts: Sim blue, Não grey. Não takes
+    the question's message away; Sim draws the result over the question, a progress card
+    then the outcome, and nothing else is sent.
+  when_to_use: Cargos Automáticos' "🔄 Sincronizar cargos?" from the panel's Ações.
+  do:
+  - >-
+    Write the question as a Response block with `card: true` and its `answers: {now,
+    later}` (Sim / Não; Sim / Depois for a question that asks now or later), an optional
+    `info` closing note; a `FollowUp.see_all` adds a grey 🔎 Ver todos before the answer
+    that declines.
+  dont:
+  - 'Never send the result on a message of its own: Sim draws it over the question.'
+  notes: >-
+    What the counts read comes from the aside's confirm_values; whether Ver todos shows
+    from the FollowUp or the aside; what each answer does from the aside's handler. The
+    page sets the picture and the look of each row.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: default
+  actions:
+  - group: answered
+    items:
+    - name: confirm
+      style: primary
+      description: Labelled by the block's `answers.now` (Sim).
+    - name: see_all
+      description: Before the declining answer, when the question cuts a list short.
+    - name: cancel
+      style: secondary
+      description: Labelled by `answers.later` (Não); it takes the question away.
+  - group: confirmed
+    items:
+    - name: confirm
+      description: The green Confirmar, while the block writes no `answers`.
+    - name: see_all
+    - name: cancel
+      description: The red Cancelar, always last.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Props: what you write in form.yml or copy.yml to get it.
+  props:
+  - name: response
+    key: card
+
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    content: [default_roles.ui.responses.sync_confirm]
+    description: >-
+      The question with its one leading emoji ("🔄 Sincronizar cargos?"), Keiko's picture
+      beside it.
+  - name: description
+    type: text
+    style: body
+    content: [default_roles.ui.responses.sync_confirm]
+    description: What will happen, with the real counts and the roles.
+  - name: info
+    type: text
+    style: body
+    description: The block's closing note after a divider, when it writes `info`.
+  - name: footer
+    type: text
     style: secondary
-    says: Labelled by `answers.later` (Não); it takes the question away.
-  confirmed:
-  - name: confirm
-    says: The green Confirmar, while the block writes no `answers`.
-  - name: see_all
-  - name: cancel
-    says: The red Cancelar, always last.
-# open: variant names -> how a screen comes to draw it
-variants:
-  answered:
-    says: 'A Response with `answers`: a blue Sim and a grey Depois in place of the green Confirmar and the red Cancelar.'
-    keys:
-    - answers
-  with_note:
-    says: A closing note after a divider and above the footer, its overrides choosing the words.
-    keys:
-    - info
-    - overrides
-  embed:
-    says: A Response without `card` asks on an embed with the green Confirmar and the red Cancelar (ConfirmActionView), as the birthdays ask a member before replacing their date.
-    keys:
-    - card
-  progress:
-    says: 'Sim draws a progress card over the question ("### 🔄 Sincronizando cargos..."), then the outcome ("### ✨ Cargos sincronizados com sucesso!"), on the question''s message, both in the smaller message title: a card that tells, not one that asks.'
-rules:
-- says: An operation that changes the server asks first, on a card that explains what will happen with the real counts; Sim draws the result over the question, as a card, in place, and nothing else is sent.
-  pinned_by:
-  - tests/forms/discord/test_discord_adapter.py::test_a_card_question_of_the_panel_answers_over_itself
-- says: Sim is blue and Não grey; outside the setup the declining answer is always the last button, after the view's own actions.
-- says: 'Explaining well beats being short when the screen asks for a decision: the owner prefers the longer text, with the counts and the roles.'
-- says: A question answered twice defers the second click (ConfirmActionCard._answer).
-do:
-- 'Write the question as a Response block with `card: true` and its `answers: {now, later}` (Sim / Não; Sim / Depois for a question that asks now or later), an optional `info` closing note; a `FollowUp.see_all` adds a grey 🔎 Ver todos before the answer that declines.'
-dont:
-- 'Never send the result on a message of its own: Sim draws it over the question.'
-in_code: What the counts read comes from the aside's confirm_values; whether Ver todos shows from the FollowUp or the aside; what each answer does from the aside's handler. The page sets the picture and the look of each row.
+    description: A divider and the footer the block decides.
+  - name: buttons
+    type: buttons
+    description: One row below the card, the declining answer last.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: answered
+    props: [answers]
+    description: >-
+      A Response with `answers`: a blue Sim and a grey Depois in place of the green
+      Confirmar and the red Cancelar.
+  - name: with_note
+    props: [info, overrides]
+    description: >-
+      A closing note after a divider and above the footer, its overrides choosing the
+      words.
+  - name: embed
+    props: [card]
+    description: >-
+      A Response without `card` asks on an embed with the green Confirmar and the red
+      Cancelar (ConfirmActionView), as the birthdays ask a member before replacing their
+      date.
+  - name: progress
+    description: >-
+      Sim draws a progress card over the question ("### 🔄 Sincronizando cargos..."),
+      then the outcome ("### ✨ Cargos sincronizados com sucesso!"), on the question's
+      message, both in the smaller message title: a card that tells, not one that asks.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      An operation that changes the server asks first, on a card that explains what will
+      happen with the real counts; Sim draws the result over the question, as a card, in
+      place, and nothing else is sent.
+    by:
+    - tests/forms/discord/test_discord_adapter.py::test_a_card_question_of_the_panel_answers_over_itself
+  - rule: >-
+      Sim is blue and Não grey; outside the setup the declining answer is always the
+      last button, after the view's own actions.
+  - rule: >-
+      Explaining well beats being short when the screen asks for a decision: the owner
+      prefers the longer text, with the counts and the roles.
+  - rule: A question answered twice defers the second click (ConfirmActionCard._answer).
+
+  # Source: the code that draws it.
+  source:
+    files:
+    - app/forms/discord/callbacks.py:question_card
+    - app/forms/discord/callbacks.py:_see_all_button
+    - app/ui/embed.py:response_card
+    - app/ui/confirm_action.py:ConfirmActionCard
+    - app/ui/confirm_action.py:answer_with
+    - app/ui/confirm_action.py:take_away
+    content:
+    - default_roles.ui.responses.sync_confirm
+    - default_roles.ui.responses.syncing
+    - default_roles.ui.responses.synced
+    - buttons.confirm
+    - buttons.cancel
+    - buttons.see_all
