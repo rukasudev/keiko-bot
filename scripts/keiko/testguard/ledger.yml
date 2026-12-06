@@ -1899,10 +1899,9 @@ entries:
     refusal card drawn as it got the cake beside its title, and a card drawn beside the picture
     its caller passed kept no record of it on the screen its message keeps.
 - id: pb-272
-  test: tests/scripts/test_design_page.py::test_a_picture_another_zlib_packed_keeps_its_name_and_its_file
-  guarantee: a picture of the page is named by what it shows, a file that shows the same picture
-    packed another way is current and kept as it is, and a file that shows another picture
-    is stale.
+  test: tests/scripts/test_design_page.py::test_the_site_links_only_repository_files_and_the_svg_it_draws
+  guarantee: the site writes no painted picture; every picture it links is a file of the
+    repository or an SVG it draws, so a Mac and CI write the same site.
   broke: the page named each picture it drew (the step strips) by a digest of its PNG bytes,
     and the Pillow wheels pack the same pixels differently (zlib-ng on macOS, zlib on Linux),
     so the page `make docs` wrote on a Mac was stale in CI.

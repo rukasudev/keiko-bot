@@ -2,8 +2,9 @@
 Twemoji SVG of every emoji it shows (committed beside the template), Keiko's pictures
 (local files), the intro GIFs and the platforms' pictures (read from
 `app/assets/intros/` and `app/assets/platforms/` by relative path) and every other
-attachment a story carried, written once into `docs/design-system/`, named by what it
-shows, so a picture another zlib packed keeps its name and its file.
+attachment a story carried, kept once and named by what it shows, so a picture another
+zlib packed keeps its name; the edit tool serves it, and the site draws a step strip as
+SVG instead (`site.py`), so `docs/` holds no painted picture.
 
     python -m scripts.keiko design emoji   # fetches the missing Twemoji, the only
                                            # command of the page that uses the network
@@ -125,8 +126,8 @@ def linked(path: Path) -> str:
 
 @dataclass
 class Assets:
-    """Every file the page links, by a short key, and the files the build writes into
-    `docs/design-system/`, by their path under `docs/`."""
+    """Every file the page links, by a short key, and the pictures it drew, by their
+    path under `docs/` (`design-system/<name>`)."""
 
     links: dict[str, str] = field(default_factory=dict)
     written: dict[str, bytes] = field(default_factory=dict)
@@ -138,7 +139,7 @@ class Assets:
         return key
 
     def drawn(self, data: bytes, suffix: str) -> str:
-        """Write the picture `data` once into `docs/design-system/`, named by what it
+        """Keep the picture `data` once, under `design-system/`, named by what it
         shows."""
         if len(data) > LARGEST:
             raise MissingFile(f"a {suffix} of {len(data)} bytes is over {LARGEST}")
@@ -180,28 +181,6 @@ def picture_digest(data: bytes) -> str:
     with Image.open(BytesIO(data)) as picture:
         pixels = picture.convert("RGBA")
     return hashlib.sha256(repr(pixels.size).encode() + pixels.tobytes()).hexdigest()
-
-
-def holds_picture(path: Path, data: bytes) -> bool:
-    """Whether the file at `path` is the picture `data`: the same bytes, or the same
-    pixels another zlib packed."""
-    if not path.is_file():
-        return False
-
-    held = path.read_bytes()
-    if held == data:
-        return True
-
-    try:
-        return picture_digest(held) == picture_digest(data)
-    except OSError:
-        return False
-
-
-def write_picture(path: Path, data: bytes) -> None:
-    """Write the picture `data` at `path`, keeping a file there that shows it."""
-    if not holds_picture(path, data):
-        path.write_bytes(data)
 
 
 def _checked(name: str, data: bytes, digest: str) -> None:

@@ -358,7 +358,17 @@ tree whose screen model names no component), the frame it sits in, every copy ke
 draws and the
 name Discord shows for each channel, role and member it mentions, as the harness's
 server knows them. Keys are sorted, so two runs of one commit write the same bytes
-(`test_stories_write_every_state_a_golden_path_draws_alike_on_every_run`).
+(`test_stories_write_every_state_a_golden_path_draws_alike_on_every_run`). Each
+state the admin reached by a click, a pick or a modal's submit says how in
+`reached`: the action, the state that showed the control, the control's place in
+that state's payload, the options picked or the fields typed. `--every-locale` runs
+every path in both locales, writes each modal the flow opened as a state of its own
+(its title and its components as Discord received them) and checks no book
+(`test_a_paths_stories_hold_its_modals_and_the_control_that_reached_each_screen`):
+the design site (`make docs`, `python -m scripts.keiko design serve`) takes its
+stories that way, so every screen is drawn in Portuguese and in English, and "Jogar"
+walks the moves `reached` records. Without it the states are the messages alone, so
+a snapshot of an older tree is written as that tree writes it.
 
 - `python -m scripts.keiko design snapshot DIR` writes this tree's stories, the
   golden screens' and the catalog's, into a new or empty DIR.

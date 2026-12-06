@@ -15,6 +15,15 @@ are its cards' sections' (`SectionView.kind`) in the order they are drawn, and t
 frame is the setup frame when the screen sits in one. A tree whose screen model
 names no component (one older than it) records none of the three, so a diff against
 it compares what was drawn.
+
+Asked for its modals (the design site's run, `--every-locale`), a modal the path
+opened is a state of its own, in the order it was opened, with its title and its
+components as Discord received them; otherwise the states are the messages alone, as
+an older tree writes them. A state the admin reached by a
+click, a pick or a modal's submit says how (`reached`): the action, the state that
+showed the control and, when the harness noted where it pressed, the control's place
+in that state's payload (`components.0.components.3`, `modal.submit`), with the
+options picked or the fields typed. The design site plays the paths with it.
 """
 import hashlib
 import json
@@ -26,6 +35,9 @@ from tests.behavioral.harness.golden import LINE, canonical, flow_lines, load_bo
 
 STRIPPED = ("custom_id",)
 SHOWN = ("kind", "message", "ephemeral", "content", "delete_after")
+ACTED = ("click", "select", "modal_submit")
+LOCALES = ("pt-br", "en-us")
+SUBMIT = "modal.submit"
 MENTION = re.compile(r"<(#|@&|@!?)(\d+)>")
 KEYED = re.compile(r"⟨([\w.$-]+)")
 FRAME = "setup_frame"
@@ -41,13 +53,16 @@ def stripped(node: Any) -> Any:
     return node
 
 
-def book_screens(book_path: Path, flow_id: str,
-                 outputs: Iterable[Dict[str, Any]]) -> Dict[int, Optional[str]]:
+def book_screens(book_path: Path, flow_id: str, outputs: Iterable[Dict[str, Any]],
+                 twins: Iterable[str] = ()) -> Dict[int, Optional[str]]:
     """The screen the book at `book_path` names for each event of `outputs`, by the
-    event's `seq`; None for every event while the book has no such flow."""
+    event's `seq`, read in the flow of a twin locale (`twins`) when the book has no
+    `flow_id`; None for every event while the book has none of them."""
     events = list(outputs)
     book = load_book(book_path) if book_path.exists() else {"flows": {}}
-    lines = flow_lines(book["flows"].get(flow_id) or [])
+    flows = book["flows"]
+    named_in = next((flow for flow in (flow_id, *twins) if flows.get(flow)), flow_id)
+    lines = flow_lines(flows.get(named_in) or [])
     named: Dict[int, Optional[str]] = {}
     line = 0
     for event in events:
@@ -114,45 +129,134 @@ def drawn_parts(screen: Any) -> Tuple[Optional[str], List[str], Optional[str]]:
     return component, kinds, FRAME if screen.frame is not None else None
 
 
+def place_of(node: Any, custom_id: Optional[str], at: str = "") -> Optional[str]:
+    """The dotted path of the component whose custom id is `custom_id` in `node`."""
+    if custom_id is None:
+        return None
+
+    if isinstance(node, dict):
+        if node.get("custom_id") == custom_id:
+            return at
+
+        for key, value in node.items():
+            found = place_of(value, custom_id, f"{at}.{key}" if at else key)
+            if found:
+                return found
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            found = place_of(value, custom_id, f"{at}.{index}" if at else str(index))
+            if found:
+                return found
+    return None
+
+
+def picked_labels(control: Any, values: Iterable[Any]) -> List[str]:
+    """The labels of the options `values` names on the select `control`, a value
+    no option holds kept as it is."""
+    options = control.get("options") if isinstance(control, dict) else None
+    labels = {option.get("value"): option.get("label") for option in options or ()}
+    return [str(labels.get(value) or value) for value in values]
+
+
+def node_at(payload: Any, place: str) -> Any:
+    """The node at the dotted `place` of `payload`."""
+    node = payload
+    for step in place.split("."):
+        node = node[int(step)] if isinstance(node, list) else node.get(step)
+    return node
+
+
+def reached_by(outputs: Iterable[Dict[str, Any]],
+               drawn: List[Any]) -> Dict[int, Dict[str, Any]]:
+    """How each drawn state (numbered from 1) was reached: the click, pick or
+    submit before it, the state that showed the control and the control's place."""
+    state_of = {item.event["seq"]: number for number, item in enumerate(drawn, start=1)}
+    shown: Dict[Optional[str], int] = {}
+    modal = 0
+    action: Optional[Dict[str, Any]] = None
+    reached: Dict[int, Dict[str, Any]] = {}
+    for event in outputs:
+        number = state_of.get(event["seq"])
+        if number is not None:
+            if action is not None:
+                reached[number] = action
+            if event.get("kind") == "modal":
+                modal = number
+            else:
+                shown[event.get("message")] = number
+            continue
+
+        if event.get("actor") != "user":
+            continue
+
+        action = None
+        if event.get("kind") == "modal_submit" and modal:
+            action = {"by": "submit", "from": modal, "control": SUBMIT,
+                      "typed": dict(event.get("fields") or {})}
+        elif event.get("kind") in ACTED and event.get("message") in shown:
+            origin = shown[event["message"]]
+            place = event.get("control")
+            action = {"by": event["kind"], "from": origin, "control": place}
+            if event["kind"] == "select":
+                payload = {"components": drawn[origin - 1].components}
+                control = node_at(payload, place) if place else None
+                action["values"] = picked_labels(control, event.get("values") or ())
+    return reached
+
+
 def stories_of(scenario: Any, book_path: Path, form: str, path: str,
-               locale: str, trace: Any = None) -> List[Dict[str, Any]]:
-    """Every message state the path drew, oldest first, as its stories."""
-    screens = book_screens(book_path, f"{path}.{locale}", scenario.outputs)
+               locale: str, trace: Any = None,
+               modals: bool = False) -> List[Dict[str, Any]]:
+    """Every message state the path drew, and with `modals` every modal it opened,
+    oldest first, as its stories."""
+    twins = [f"{path}.{other}" for other in LOCALES if other != locale]
+    screens = book_screens(book_path, f"{path}.{locale}", scenario.outputs, twins)
     keyer = trace.keyer() if trace is not None else None
+    opened = scenario.store.drawn_modals if modals else []
+    drawn = sorted([*scenario.drawn, *opened], key=lambda item: item.event["seq"])
+    reached = reached_by(scenario.outputs, drawn)
     stories = []
-    for state, drawn in enumerate(scenario.drawn, start=1):
-        [event] = canonical(project([drawn.event]))
-        texts = [*strings(drawn.components), *strings(drawn.embeds),
+    for state, item in enumerate(drawn, start=1):
+        [event] = canonical(project([item.event]))
+        texts = [*strings(item.components), *strings(item.embeds),
                  *strings(event.get("content") or "")]
-        component, kinds, frame = drawn_parts(drawn.screen)
-        stories.append({
+        component, kinds, frame = drawn_parts(item.screen)
+        shown = {field: event[field] for field in SHOWN if field in event}
+        if event.get("kind") == "modal":
+            shown["title"] = event["modal"]["title"]
+            texts.append(shown["title"])
+        story = {
             "form": form,
             "path": path,
             "locale": locale,
             "state": state,
-            "screen": screens.get(drawn.event["seq"]),
-            "event": {field: event[field] for field in SHOWN if field in event},
-            "components": stripped(drawn.components),
-            "embeds": stripped(drawn.embeds),
+            "screen": screens.get(item.event["seq"]),
+            "event": shown,
+            "components": stripped(item.components),
+            "embeds": stripped(item.embeds),
             "files": {
                 name: hashlib.sha256(data).hexdigest()
-                for name, data in sorted(drawn.files.items())
+                for name, data in sorted(item.files.items())
             },
             "component": component,
             "kinds": kinds,
             "frame": frame,
             "copy": copy_keys(keyer, texts),
             "names": mention_names(scenario.guild, texts),
-        })
+        }
+        if state in reached:
+            story["reached"] = reached[state]
+        stories.append(story)
     return stories
 
 
 def write_stories(folder: Path, scenario: Any, book_path: Path, form: str, path: str,
-                  locale: str, trace: Any = None) -> Path:
-    """Write the path's stories to `folder/<form>/<path>.<locale>.json`."""
+                  locale: str, trace: Any = None, modals: bool = False) -> Path:
+    """Write the path's stories, with its modals when asked, to
+    `folder/<form>/<path>.<locale>.json`."""
     target = folder / form / f"{path}.{locale}.json"
     target.parent.mkdir(parents=True, exist_ok=True)
-    stories = stories_of(scenario, book_path, form, path, locale, trace)
+    stories = stories_of(scenario, book_path, form, path, locale, trace, modals)
     text = json.dumps(stories, indent=1, ensure_ascii=False, sort_keys=True) + "\n"
     target.write_text(text, encoding="utf-8")
     return target
