@@ -309,6 +309,10 @@ class _Build:
                 {"name": name, "hex": colour["hex"], "use": colour["use"]}
                 for name, colour in tokens["platforms"].items()
             ],
+            "paint": [
+                {"name": name, "hex": colour["hex"], "use": colour["use"]}
+                for name, colour in tokens["paint"].items()
+            ],
             "pictures": self.pictures(tokens["pictures"]),
             "text": self.text_roles(tokens["text"]),
             "markdowns": list(SYNTAX),
@@ -1355,6 +1359,19 @@ def _md_foundations(foundations: Plain) -> list[str]:
     out += [
         f"| `{p['name']}` | `#{p['hex']}` | {p['use']} |"
         for p in foundations["platforms"]
+    ]
+    out += [
+        "",
+        "### Picture colours",
+        "",
+        "The profile, the ranking, the level up and the day's digest are painted in "
+        "these colours; eight hex digits lay a colour over what is under it.",
+        "",
+        "| Name | Hex | Use |",
+        "|---|---|---|",
+    ]
+    out += [
+        f"| `{p['name']}` | `#{p['hex']}` | {p['use']} |" for p in foundations["paint"]
     ]
     out += ["", "### Pictures", "", "| Name | File | Use |", "|---|---|---|"]
     out += [

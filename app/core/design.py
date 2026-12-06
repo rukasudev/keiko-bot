@@ -23,7 +23,9 @@ COMPONENTS = DESIGN / "components"
 FLOWS = DESIGN / "flows.yml"
 STYLES = DESIGN / "styles.yml"
 
-ColourName = Literal["brand", "danger", "warning", "success", "muted", "gallery"]
+ColourName = Literal[
+    "brand", "danger", "warning", "success", "muted", "gallery", "secondary"
+]
 PictureName = Literal["default", "nerd", "cake"]
 TextRole = Literal[
     "title",
@@ -103,8 +105,34 @@ class ColorToken(Node):
         return self.value.removeprefix("#")
 
 
+class PaintToken(Node):
+    """One colour of the pictures Keiko paints, solid or laid over what is under it,
+    a design token in the W3C format."""
+
+    value: str = Field(
+        alias="$value",
+        pattern=r"^#[0-9A-F]{6}([0-9A-F]{2})?$",
+        description="The colour as `#` and six upper-case hex digits, and two more "
+        "for how much it covers when what is under it shows through.",
+        examples=["#1E2126", "#0E1014B4"],
+        json_schema_extra={"role": "visual"},
+    )
+    description: str = Field(
+        alias="$description",
+        description="What the colour paints, as the design page says it.",
+        json_schema_extra={"role": "docs"},
+    )
+
+    @property
+    def channels(self) -> tuple[int, ...]:
+        """The red, green and blue of the colour, and its cover when it has one."""
+        digits = self.value.removeprefix("#")
+        return tuple(int(digits[at : at + 2], 16) for at in range(0, len(digits), 2))
+
+
 class Colors(Node):
-    """Every colour Keiko draws with, by its role, and each platform's."""
+    """Every colour Keiko draws with, by its role, each platform's and the
+    pictures'."""
 
     type: Literal["color"] = Field(
         alias="$type",
@@ -137,9 +165,20 @@ class Colors(Node):
         description="The accent of the design gallery's card.",
         json_schema_extra={"role": "visual"},
     )
+    secondary: ColorToken = Field(
+        description="Keiko's orange, the ring of a drawn level up when it gives no "
+        "role.",
+        json_schema_extra={"role": "visual"},
+    )
     platforms: Open[ColorToken] = Field(
         description="The colour of each service Keiko posts a live notice about, by "
         "the name its command reads it under.",
+        json_schema_extra={"role": "structure"},
+    )
+    paint: Open[PaintToken] = Field(
+        description="The colours of the pictures Keiko paints, the profile, the "
+        "ranking, the level up and the day's digest, by the name the painter reads "
+        "each under.",
         json_schema_extra={"role": "structure"},
     )
 
@@ -152,6 +191,7 @@ class Colors(Node):
             "success": self.success,
             "muted": self.muted,
             "gallery": self.gallery,
+            "secondary": self.secondary,
         }
 
 
@@ -992,6 +1032,34 @@ def platform_colour(name: str) -> str:
     """The six hex digits of the colour of the platform `name`, refused naming the
     closest platform."""
     return _named(tokens().keiko.colors.platforms, name, "platform", TOKENS).hex
+
+
+def paint(name: str) -> tuple[int, int, int]:
+    """The red, green and blue of the solid picture colour `name`, refused naming
+    the closest colour of the pictures, or when it lets what is under it show."""
+    red, green, blue, *cover = _paint(name).channels
+    if cover:
+        raise DesignError(
+            f"{_name(TOKENS)}: the paint {name!r} is laid over; read it with paint_over"
+        )
+    return red, green, blue
+
+
+def paint_over(name: str) -> tuple[int, int, int, int]:
+    """The red, green, blue and cover of the picture colour `name` laid over what is
+    under it, refused naming the closest colour of the pictures, or when it is
+    solid."""
+    channels = _paint(name).channels
+    if len(channels) != 4:
+        raise DesignError(
+            f"{_name(TOKENS)}: the paint {name!r} is solid; read it with paint"
+        )
+    red, green, blue, cover = channels
+    return red, green, blue, cover
+
+
+def _paint(name: str) -> PaintToken:
+    return _named(tokens().keiko.colors.paint, name, "paint", TOKENS)
 
 
 def picture(name: PictureName) -> str:

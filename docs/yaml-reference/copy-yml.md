@@ -161,10 +161,12 @@ One embed Keiko answers with, drawn by `response_embed`: an answer, a `ConfirmAc
 | `title` | text in both locales | required | The embed's title, with one leading emoji; `$name` marks a value the code fills. Examples: `{"en-us": "🏓 Pong!", "pt-br": "🏓 Pong!"}`. |
 | `description` | text in both locales or null | `null` | The embed's body; `$name` marks a value the code fills; absent, the embed has no body (the /report ticket, whose fields say it all). Examples: `{"en-us": "I answered in $ping ms.", "pt-br": "Respondi em $ping ms."}`. |
 | `info` | text in both locales or null | `null` | The note that closes the card, after a divider and above its footer; `$name` marks a fact the code passes; absent draws none, and only a block with `card` writes it. Examples: `{"en-us": "🔎 To see every member, click **See all** below!", "pt-br": "🔎 Para ver todos, clique em **Ver todos** abaixo!"}`. |
-| `tone` | one of `default`, `warning` | `"default"` | The embed's colour: Keiko's blue, or the yellow of a warning, for a message that tells the admin Keiko changed what they did (a mention taken out of a text). |
+| `tone` | one of `default`, `warning`, `danger` | `"default"` | The embed's colour: Keiko's blue, the yellow of a warning, for a message that tells the admin Keiko changed what they did (a mention taken out of a text), or the red of a question whose yes cannot be undone, whose yes is red too. |
 | `card` | yes or no | `false` | Asks the question as a Components V2 card like Keiko's other cards, its title and text beside Keiko's picture and its buttons in a row below it, instead of an embed (a panel aside's confirmation, the question a save asks). |
 | `answers` | ResponseAnswers or null | `null` | The question's two buttons when it asks now or later, a blue now and a grey later in place of the green Confirm and the red Cancel (the question a setup's save asks); only a block with `card` writes it. |
-| `footer` | text in both locales or null | `null` | The closing subtext line: absent draws the standard /report line, null draws none, a text draws that text. |
+| `typed` | TypedConfirmation or null | `null` | A modal the question's yes opens, where the admin types the words before it goes ahead; absent, the yes goes ahead at once; only a block with `card` writes it. |
+| `caption` | text in both locales or null | `null` | The text right under the card's picture, or under its body when it sends none, with no divider between them; `$name` marks a fact the code passes; absent, or filled to nothing, draws none, and only a block with `card` writes it. Examples: `{"en-us": "Now you've got the $given_role role!", "pt-br": "Agora você recebeu o cargo $given_role!"}`. |
+| `footer` | text in both locales or null | `null` | The closing subtext line: absent draws the standard /report line, null draws none, a text draws that text, `$name` marking a fact the code passes, and none when it fills to nothing. |
 | `empty` | text in both locales or null | `null` | The body drawn instead of `description` while there is nothing to list (the /setup permissions report). |
 | `overrides` | list of ResponseOverride | `[]` | The title or description drawn while a rule on the facts holds, the first item whose rule holds winning (the link check, once it would block the message). |
 | `actions` | list of one of `report_problem`, `support`, `permissions` | `[]` | The buttons the message carries that do what its text tells the reader to do by hand (its footer's `/suporte`), in the order of the design catalog's `message_actions` row; none when left out. Examples: `["support"]`. |
@@ -213,6 +215,7 @@ One parameter of a command's slash commands, shared by every command of the fold
 |---|---|---|---|
 | `name` | text in both locales | required | The parameter's name Discord shows: lowercase, no spaces. Examples: `{"en-us": "member", "pt-br": "membro"}`. |
 | `description` | text in both locales | required | The parameter's caption Discord shows. |
+| `choices` | map of text in both locales | optional | The labels of the parameter's fixed choices Discord lists, keyed by the value the code receives; read with the type `params.<name>.choices.<value>`. Examples: `{"week": {"en-us": "Week", "pt-br": "Semana"}}`. |
 
 ## SlashCommand
 
@@ -333,6 +336,16 @@ The two buttons of a question that asks now or later, in place of Confirm and Ca
 | `now` | text in both locales | required | The blue button that runs it now. Examples: `{"en-us": "Yes", "pt-br": "Sim"}`. |
 | `later` | text in both locales | required | The grey button that leaves it for later. Examples: `{"en-us": "Later", "pt-br": "Depois"}`. |
 
+## TypedConfirmation
+
+The words an admin types in a modal before a question that cannot be undone goes ahead.
+
+| Key | Type | Required or default | What it does |
+|---|---|---|---|
+| `title` | text in both locales | required | The modal's title. Examples: `{"en-us": "Reset the Server's XP", "pt-br": "Zerar o XP do Servidor"}`. |
+| `label` | text in both locales | required | The label of the modal's text input, naming the words to type. |
+| `phrase` | text in both locales | required | The words to type, in each language; what the admin types is compared with them ignoring case and the spaces around, and other words leave the question as it was, its buttons still there. Examples: `{"en-us": "reset xp", "pt-br": "zerar xp"}`. |
+
 ## ResponseOverride
 
 What a response draws while a rule holds, in place of its own title, description or closing note.
@@ -343,6 +356,7 @@ What a response draws while a rule holds, in place of its own title, description
 | `title` | text in both locales or null | `null` | The title drawn while the rule holds; absent keeps the block's. |
 | `description` | text in both locales or null | `null` | The description drawn while the rule holds; absent keeps the block's. |
 | `info` | text in both locales or null | `null` | The closing note of the card drawn while the rule holds; absent keeps the block's. |
+| `caption` | text in both locales or null | `null` | The text under the card's picture drawn while the rule holds; absent keeps the block's. |
 
 ## ResponseField
 

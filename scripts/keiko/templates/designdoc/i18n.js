@@ -42,7 +42,17 @@ window.KDS_I18N = {
     colours: { "1": "Azul", "2": "Cinza", "3": "Verde", "4": "Vermelho", "5": "Link", "6": "Premium" },
     accents: {
       brand: "Azul Keiko", danger: "Vermelho", warning: "Amarelo", success: "Verde", muted: "Cinza",
-      gallery: "Azul da galeria", kick: "Verde Kick", twitch: "Roxo Twitch", youtube: "Vermelho YouTube", none: "Sem cor",
+      gallery: "Azul da galeria", secondary: "Laranja Keiko", kick: "Verde Kick", twitch: "Roxo Twitch", youtube: "Vermelho YouTube", none: "Sem cor",
+    },
+    paints: {
+      canvas: "Fundo do perfil", veil: "Véu", panel: "Painel", text: "Texto", muted: "Texto secundário", lit: "Figura sem avatar",
+      unlit: "Cargo sem cor", tile: "Lugar vago", track: "Trilho da barra", dark_ink: "Tinta escura", server_disc: "Disco do servidor",
+      medal_gold: "Ouro", medal_silver: "Prata", medal_bronze: "Bronze", flame_outer: "Chama acesa, fora", flame_inner: "Chama acesa, dentro",
+      cold_flame_outer: "Chama apagada, fora", cold_flame_inner: "Chama apagada, dentro", confetti_pink: "Confete rosa",
+      confetti_blue: "Confete azul", confetti_yellow: "Confete amarelo", confetti_green: "Confete verde", confetti_purple: "Confete roxo",
+      confetti_orange: "Confete laranja", jewel: "Joia da coroa", sky_top: "Céu, em cima", sky_bottom: "Céu, embaixo",
+      photo_strip: "Faixa da foto", hairline: "Fio", rest_disc: "Disco do resto", quiet: "Data da foto", label: "Rótulos",
+      context: "Linha do servidor", dim: "Valor zerado", faint: "Caixa do progresso", rule: "Linhas da lista",
     },
     pictures: { default: "Padrão", nerd: "Nerd", cake: "Bolo", other: "Outra" },
     editor: {
@@ -168,9 +178,10 @@ window.KDS_I18N = {
     },
     style: {
       line: "As cores, imagens e limites que todas as telas usam.", colours: "Cores", platforms: "Plataformas",
+      paint: "Cores das imagens", paintLine: "O perfil, o ranking, a subida de nível e o resumo do dia são pintados nessas cores.",
       pictures: "Imagens do Keiko", buttons: "Botões", buttonsLine: "As cores de botão que o Discord oferece e o emoji que cada ação leva.",
       texts: "Textos", limits: "Limites", rules: "Regras gerais", editColour: "Editar cor", editLimit: "Editar limite",
-      hexBad: "Use 6 dígitos hexadecimais, como 4F97F9.", numBad: "Use um número entre 20 e 400.", chars: "{n} caracteres",
+      hexBad: "Use 6 dígitos hexadecimais, como 4F97F9.", hexBadOver: "Use 8 dígitos hexadecimais, como 0E1014B4.", numBad: "Use um número entre 20 e 400.", chars: "{n} caracteres",
       description: "descrição da introdução", step_line: "linha do passo", usedOn: "Usada em {n} telas", signs: "Sinais",
       error: "Erro", warning: "Aviso", noEmoji: "sem emoji", and: " e ",
       standIn: "{names} aparecem com a imagem padrão: o site ainda não tem os arquivos delas.",
@@ -245,7 +256,17 @@ window.KDS_I18N = {
     colours: { "1": "Blue", "2": "Grey", "3": "Green", "4": "Red", "5": "Link", "6": "Premium" },
     accents: {
       brand: "Keiko blue", danger: "Red", warning: "Yellow", success: "Green", muted: "Grey",
-      gallery: "Gallery blue", kick: "Kick green", twitch: "Twitch purple", youtube: "YouTube red", none: "No colour",
+      gallery: "Gallery blue", secondary: "Keiko orange", kick: "Kick green", twitch: "Twitch purple", youtube: "YouTube red", none: "No colour",
+    },
+    paints: {
+      canvas: "Profile background", veil: "Veil", panel: "Panel", text: "Text", muted: "Secondary text", lit: "Figure without avatar",
+      unlit: "Role without colour", tile: "Open place", track: "Bar track", dark_ink: "Dark ink", server_disc: "Server disc",
+      medal_gold: "Gold", medal_silver: "Silver", medal_bronze: "Bronze", flame_outer: "Lit flame, outside", flame_inner: "Lit flame, inside",
+      cold_flame_outer: "Unlit flame, outside", cold_flame_inner: "Unlit flame, inside", confetti_pink: "Pink confetti",
+      confetti_blue: "Blue confetti", confetti_yellow: "Yellow confetti", confetti_green: "Green confetti", confetti_purple: "Purple confetti",
+      confetti_orange: "Orange confetti", jewel: "Crown jewel", sky_top: "Sky, top", sky_bottom: "Sky, bottom",
+      photo_strip: "Photo strip", hairline: "Hairline", rest_disc: "Rest disc", quiet: "Photo's day", label: "Labels",
+      context: "Server line", dim: "Value at zero", faint: "Progress box", rule: "List rules",
     },
     pictures: { default: "Default", nerd: "Nerd", cake: "Cake", other: "Other" },
     editor: {
@@ -371,9 +392,10 @@ window.KDS_I18N = {
     },
     style: {
       line: "The colours, pictures and limits every screen uses.", colours: "Colours", platforms: "Platforms",
+      paint: "Picture colours", paintLine: "The profile, the ranking, the level up and the day's digest are painted in these colours.",
       pictures: "Keiko's pictures", buttons: "Buttons", buttonsLine: "The button colours Discord offers and the emoji each action carries.",
       texts: "Texts", limits: "Limits", rules: "General rules", editColour: "Edit colour", editLimit: "Edit limit",
-      hexBad: "Use 6 hex digits, like 4F97F9.", numBad: "Use a number from 20 to 400.", chars: "{n} characters",
+      hexBad: "Use 6 hex digits, like 4F97F9.", hexBadOver: "Use 8 hex digits, like 0E1014B4.", numBad: "Use a number from 20 to 400.", chars: "{n} characters",
       description: "intro description", step_line: "step line", usedOn: "Used on {n} screens", signs: "Signs",
       error: "Error", warning: "Warning", noEmoji: "no emoji", and: " and ",
       standIn: "{names} show the default picture: the site does not have their files yet.",

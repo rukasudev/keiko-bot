@@ -61,7 +61,7 @@ The colour and the picture the bot draws the component's card with.
 
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
-| `color` | one of `brand`, `danger`, `warning`, `success`, `muted`, `gallery` or null | required | The colour of the component's card, by its name in tokens.yml; null when the code picks it among the colours, as `notes` says. |
+| `color` | one of `brand`, `danger`, `warning`, `success`, `muted`, `gallery`, `secondary` or null | required | The colour of the component's card, by its name in tokens.yml; null when the code picks it among the colours, as `notes` says. |
 | `image` | one of `default`, `nerd`, `cake` or null | required | Keiko's picture beside the component's title, by its name in tokens.yml; null when it has no picture of its own. |
 
 ## ActionGroup

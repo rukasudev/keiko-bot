@@ -67,6 +67,8 @@ def _prose(found: Catalog) -> set[str]:
     texts: list[str] = [colour.description for colour in found.colours.values()]
     platforms = found.tokens.keiko.colors.platforms
     texts += [colour.description for colour in platforms.values()]
+    paint = found.tokens.keiko.colors.paint
+    texts += [colour.description for colour in paint.values()]
     texts += [picture.description for picture in found.pictures.values()]
     texts += list(_rules(found.tokens.interface.tests))
     for component in found.components.values():

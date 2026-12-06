@@ -33,6 +33,7 @@ SLOT_KINDS = {"image": "picture"}
 TOKEN_GROUPS: dict[Any, tuple[str, ...]] = {
     "colours": ("keiko", "colors"),
     "platforms": ("keiko", "colors", "platforms"),
+    "paint": ("keiko", "colors", "paint"),
     "pictures": ("keiko", "images"),
     "text": ("keiko", "text_styles"),
     "signs": ("keiko", "signs"),
@@ -232,10 +233,13 @@ def page_tokens(spec: Plain) -> Plain:
         "colours": {
             name: _page_colour(colour)
             for name, colour in colors.items()
-            if name not in ("type", "platforms")
+            if name not in ("type", "platforms", "paint")
         },
         "platforms": {
             name: _page_colour(colour) for name, colour in colors["platforms"].items()
+        },
+        "paint": {
+            name: _page_colour(colour) for name, colour in colors["paint"].items()
         },
         "pictures": {
             name: {"url": image["value"], "use": image["description"]}

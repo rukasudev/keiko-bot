@@ -652,13 +652,13 @@
     };
   }
 
-  function colourRows(group) {
+  function colourRows(group, names = "accents") {
     return Object.entries(TOK[group]).map(([key, tok]) => {
       const used = countAccent(parseInt(tok.hex, 16));
       return `<div class="tok" data-tok="${group}.${key}"><span class="sw" style="background:#${esc(tok.hex)}"></span>
-        <span class="txt"><b>${esc(t("accents." + key))}</b><span class="hex">#${esc(tok.hex)}</span><span class="use">${esc(plainProse(tok.use))}${used ? " " + esc(t("style.usedOn", { n: used })) + "." : ""}</span>
+        <span class="txt"><b>${esc(t(names + "." + key))}</b><span class="hex">#${esc(tok.hex)}</span><span class="use">${esc(plainProse(tok.use))}${used ? " " + esc(t("style.usedOn", { n: used })) + "." : ""}</span>
         <span class="tok-edit" hidden></span></span>
-        <button class="ib" type="button" data-edit-tok="${group}.${key}" aria-label="${esc(t("style.editColour"))}: ${esc(t("accents." + key))}" data-tip="${esc(t("style.editColour"))}">${ic("pencil")}</button></div>`;
+        <button class="ib" type="button" data-edit-tok="${group}.${key}" aria-label="${esc(t("style.editColour"))}: ${esc(t(names + "." + key))}" data-tip="${esc(t("style.editColour"))}">${ic("pencil")}</button></div>`;
     }).join("");
   }
   function countAccent(value) {
@@ -687,6 +687,7 @@
         <div class="doc-head"><div><h1>${esc(t("nav.style").replace(/^./, (c) => c.toUpperCase()))}</h1><p>${esc(t("style.line"))}</p></div></div>
         <section class="sec"><h2>${esc(t("style.colours"))}</h2>${colourRows("colours")}</section>
         <section class="sec"><h2>${esc(t("style.platforms"))}</h2>${colourRows("platforms")}</section>
+        <section class="sec"><h2>${esc(t("style.paint"))}</h2><p>${esc(t("style.paintLine"))}</p>${colourRows("paint", "paints")}</section>
         <section class="sec"><h2>${esc(t("style.pictures"))}</h2>${pics}${standInPictures().length ? `<p class="muted note-line">${ic("info", 16)}<span>${esc(t(standInPictures().length === 1 ? "style.standInOne" : "style.standIn", { names: standInPictures().map((k) => t("pictures." + k)).join(t("style.and")) }))}</span></p>` : ""}</section>
         <section class="sec"><h2>${esc(t("style.buttons"))}</h2><p>${esc(t("style.buttonsLine"))}</p>${styles}<div class="emoji-grid" style="margin-top:16px">${emoGrid}</div></section>
         <section class="sec"><h2>${esc(t("style.signs"))}</h2><div class="emoji-grid">${signs}</div></section>
@@ -2552,13 +2553,14 @@
     const [group, key] = path.split(".");
     const isBudget = group === "budgets";
     const current = isBudget ? String(TOK.budgets[key]) : TOK[group][key].hex;
+    const digits = isBudget ? 3 : current.length;
     box.hidden = false;
-    box.innerHTML = `<input type="text" value="${esc(current)}" aria-label="${esc(isBudget ? t("style.editLimit") : t("style.editColour"))}" inputmode="${isBudget ? "numeric" : "text"}" maxlength="${isBudget ? 3 : 6}">
+    box.innerHTML = `<input type="text" value="${esc(current)}" aria-label="${esc(isBudget ? t("style.editLimit") : t("style.editColour"))}" inputmode="${isBudget ? "numeric" : "text"}" maxlength="${digits}">
       <span class="ed-reason muted">${esc(t("editor.unchanged"))}</span>
       <button class="btn2" type="button" data-tk="cancel">${esc(t("editor.cancel"))}</button><button class="btn1" type="button" data-tk="save" disabled>${esc(t("editor.save"))}</button>`;
     const input = box.querySelector("input");
     const saveBtn = box.querySelector('[data-tk="save"]');
-    const valid = (v) => (isBudget ? /^\d{2,3}$/.test(v) && Number(v) >= 20 && Number(v) <= 400 : /^[0-9a-fA-F]{6}$/.test(v));
+    const valid = (v) => (isBudget ? /^\d{2,3}$/.test(v) && Number(v) >= 20 && Number(v) <= 400 : new RegExp(`^[0-9a-fA-F]{${digits}}$`).test(v));
     input.addEventListener("input", () => { const dirty = input.value !== current; saveBtn.disabled = !dirty; box.querySelector(".ed-reason").hidden = dirty; });
     const close = () => { box.hidden = true; box.innerHTML = ""; row.querySelector("[data-edit-tok]").focus(); };
     const save = () => {
@@ -2566,7 +2568,7 @@
       if (!valid(v)) {
         let err = box.querySelector(".err");
         if (!err) { err = D.createElement("span"); err.className = "err"; err.setAttribute("role", "alert"); box.appendChild(err); }
-        err.innerHTML = `${ic("alert", 16)}${esc(isBudget ? t("style.numBad") : t("style.hexBad"))}`;
+        err.innerHTML = `${ic("alert", 16)}${esc(isBudget ? t("style.numBad") : t(digits === 8 ? "style.hexBadOver" : "style.hexBad"))}`;
         input.focus();
         return;
       }

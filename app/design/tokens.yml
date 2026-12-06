@@ -24,6 +24,11 @@ keiko:
       $value: '#5865F2'
       $description: >-
         The design gallery's card, Discord's blurple (an open question for the owner).
+    secondary:
+      $value: '#F5A524'
+      $description: >-
+        Keiko's orange, the ring of a drawn level up when the level gives no role (an
+        open question for the owner).
     # open: the platform a live notice is about -> its colour
     platforms:
       kick:
@@ -35,6 +40,134 @@ keiko:
       youtube:
         $value: '#FF0033'
         $description: YouTube's red, a YouTube video or live notice.
+    # open: the name the painter reads a colour of the pictures under -> the colour
+    paint:
+      canvas:
+        $value: '#1E2126'
+        $description: >-
+          The profile's background when the member has no avatar to blur, and the shade
+          of the face drawn for a member with no avatar.
+      veil:
+        $value: '#0E1014B4'
+        $description: >-
+          The dark layer over a blurred avatar, on the profile, the level up and the
+          podium.
+      panel:
+        $value: '#08090CDC'
+        $description: >-
+          The panel the profile's texts sit on, and the border of a face's badge on the
+          podium.
+      text:
+        $value: '#F6F7F9'
+        $description: The main text of every picture.
+      muted:
+        $value: '#BEC2C8'
+        $description: >-
+          The quieter words: the server's name beside its icon, the words under a face
+          on the podium and an open place's word.
+      lit:
+        $value: '#E8EAED'
+        $description: The figure of the face drawn for a member with no avatar.
+      unlit:
+        $value: '#8E9298'
+        $description: The dot of a role with no colour of its own.
+      tile:
+        $value: '#FFFFFF10'
+        $description: The disc of an open place on the podium.
+      track:
+        $value: '#FFFFFF1E'
+        $description: The empty part of the profile's progress bar.
+      dark_ink:
+        $value: '#0E1014'
+        $description: >-
+          A letter or a number over a bright colour, an accent, a medal or a ring.
+      server_disc:
+        $value: '#4F545C'
+        $description: The disc with a server's initials when it has no icon.
+      medal_gold:
+        $value: '#FFCC4D'
+        $description: >-
+          The first place: its ring, badge, halo and crown on the podium, its place on
+          the profile, and the podium's period.
+      medal_silver:
+        $value: '#D0D8E2'
+        $description: >-
+          The second place: its ring and badge on the podium and its place on the
+          profile.
+      medal_bronze:
+        $value: '#DE925C'
+        $description: >-
+          The third place: its ring and badge on the podium and its place on the
+          profile.
+      flame_outer:
+        $value: '#FF8A1C'
+        $description: The outside of a lit streak's flame on the profile.
+      flame_inner:
+        $value: '#FFD640'
+        $description: The inside of a lit streak's flame on the profile.
+      cold_flame_outer:
+        $value: '#787C82'
+        $description: The outside of an unlit streak's flame on the profile.
+      cold_flame_inner:
+        $value: '#A0A4AA'
+        $description: The inside of an unlit streak's flame on the profile.
+      confetti_pink:
+        $value: '#FF4081'
+        $description: One of the six confetti colours of a level up.
+      confetti_blue:
+        $value: '#40C4FF'
+        $description: One of the six confetti colours of a level up.
+      confetti_yellow:
+        $value: '#FFD600'
+        $description: One of the six confetti colours of a level up.
+      confetti_green:
+        $value: '#00E676'
+        $description: One of the six confetti colours of a level up.
+      confetti_purple:
+        $value: '#7C4DFF'
+        $description: One of the six confetti colours of a level up.
+      confetti_orange:
+        $value: '#FF9100'
+        $description: One of the six confetti colours of a level up.
+      jewel:
+        $value: '#E53935'
+        $description: The jewel of the first place's crown.
+      sky_top:
+        $value: '#1F273C'
+        $description: The top of the day's digest, behind the group photo.
+      sky_bottom:
+        $value: '#13151B'
+        $description: The bottom of the day's digest, behind the group photo.
+      photo_strip:
+        $value: '#00000050'
+        $description: >-
+          The strip at the foot of the group photo, with the server and the day.
+      hairline:
+        $value: '#FFFFFF14'
+        $description: >-
+          The thin line over the photo's strip and around the disc of the rest.
+      rest_disc:
+        $value: '#202329'
+        $description: The disc that counts the members the group photo leaves out.
+      quiet:
+        $value: '#969CA5'
+        $description: The day on the photo's strip.
+      label:
+        $value: '#989EA7'
+        $description: >-
+          The profile's labels, the tiles' words, the About me and the goal of the bar.
+      context:
+        $value: '#80868F'
+        $description: The line at the foot of the profile with the server's name.
+      dim:
+        $value: '#70757D'
+        $description: A tile's value and word when it is still zero.
+      faint:
+        $value: '#FFFFFF0C'
+        $description: The box of the profile's progress.
+      rule:
+        $value: '#FFFFFF16'
+        $description: The line between the rows of the profile's tiles.
   images:
     default:
       $value: https://cdn.discordapp.com/attachments/927208560360820766/1246698994160242739/KEIKO_DEFAULT.png?ex=665d566a&is=665c04ea&hm=5b3fe0e80b2a83e0e88b5bded1db17a6b98b4661e175b460b3e6e4a27d59711e&

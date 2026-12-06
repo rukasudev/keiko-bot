@@ -65,6 +65,7 @@ SERVED = (
 TOKEN_EDITS = (
     ("colours", "*", "hex"),
     ("platforms", "*", "hex"),
+    ("paint", "*", "hex"),
     ("budgets", "*"),
     ("buttons", "*", "style"),
     ("buttons", "*", "emoji"),

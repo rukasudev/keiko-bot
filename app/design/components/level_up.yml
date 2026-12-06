@@ -1,0 +1,105 @@
+name: level_up
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Level up announcement
+  category: feedback
+  description: >-
+    What XP e Níveis posts in a server's channel when a member reaches a milestone
+    level: a card titled "🔥 Subiu de nível!" with the server's message, the drawn
+    picture of the member's new level and, when the level gave a role, the line naming
+    it under the picture; Keiko reacts with 🔥. Once a day instead, the digest: "🔥 Quem
+    subiu de nível ontem!" over the group photo, the mentions of who leveled up and Ver
+    ranking, with Ver todos when the mentions leave some out.
+  when_to_use: >-
+    A milestone level (1, 3, 5, 7, 10, then every 5), announced at once or in the daily
+    digest, as the feature's settings say.
+  do:
+  - Mention the members without pinging them (no allowed mentions).
+  dont:
+  - Never put buttons under a level up; the reaction invites the server to celebrate.
+  notes: >-
+    The message, the channel and when it goes out come from the saved settings
+    (levelup_message, announce_where, levelup_channel, announce_every); the picture's
+    ring takes the colour of the role given, or Keiko's orange (`secondary`). Ver
+    ranking is the command's own button, its look beside its label in
+    `ui.buttons.see_ranking` of the copy.yml. The page sets the text roles.
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: null
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: message_title
+    content: [levels.ui.responses.level_up, levels.ui.responses.digest]
+    description: '"🔥 Subiu de nível!", or the digest''s "🔥 Quem subiu de nível ontem!".'
+  - name: message
+    type: text
+    style: body
+    content: [levels.ui.responses.level_up]
+    description: >-
+      The server's message for the member, their mention and the level in bold.
+  - name: picture
+    type: image
+    description: The drawn level up, or the digest's group photo.
+  - name: caption
+    type: text
+    style: body
+    content: [levels.ui.responses.level_up, levels.ui.responses.digest]
+    description: >-
+      Under the picture, the role the level gave ("Agora você recebeu o cargo @Ouro!"),
+      or the digest's mentions.
+  - name: footer
+    type: text
+    style: secondary
+    content: [levels.ui.responses.level_up, levels.ui.responses.digest]
+    description: '"Dê os parabéns reagindo abaixo!", or how to earn XP under a digest.'
+  - name: buttons
+    type: buttons
+    content: [levels.ui.buttons.see_ranking, buttons.see_all]
+    description: Under a digest only, Ver ranking, and Ver todos when some are left out.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: at_once
+    description: >-
+      A milestone announced as it is reached, in the chat's channel or the one chosen,
+      with the role line when a role came with it.
+  - name: digest
+    description: >-
+      At the server's midnight, everyone who reached a milestone that day, at most 50
+      mentioned, the highest level first.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      Only a milestone level is announced, once, and the card pings nobody; Keiko reacts
+      with 🔥.
+    by:
+    - tests/behavioral/scenarios/test_levels_flow.py::test_a_level_up_is_recorded_once_and_only_a_milestone_is_announced
+    - tests/behavioral/scenarios/test_levels_flow.py::test_a_level_up_card_pings_nobody_and_keiko_reacts_to_it
+  - rule: The digest mentions up to fifty, the highest level first.
+    by:
+    - tests/behavioral/scenarios/test_levels_flow.py::test_the_digest_mentions_up_to_fifty_the_highest_level_first
+
+  # Source: the code that draws it.
+  source:
+    entry: The write of the XP members gathered, and the daily digest's schedule.
+    files:
+    - app/commands/levels/service.py:level_up_message
+    - app/commands/levels/members.py:digest_message
+    - app/commands/levels/profile.py:paint_level_up
+    - app/commands/levels/profile.py:paint_digest
+    content:
+    - levels.ui.responses.level_up
+    - levels.ui.responses.digest
+    - levels.ui.buttons.see_ranking
+    - buttons.see_all
