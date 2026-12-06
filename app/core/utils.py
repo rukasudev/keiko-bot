@@ -4,7 +4,7 @@ import hashlib
 import hmac
 from importlib import import_module
 from io import BytesIO
-from re import finditer
+from re import finditer, fullmatch
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
 
 import discord
@@ -77,7 +77,9 @@ def format_discord_timestamp(created_at: Any) -> str:
     return f"<t:{int(created_at.timestamp())}:R>"
 
 
-HTTP_LINK_PATTERN = r"http[s]?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*(),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+"
+HTTP_LINK_PATTERN = (
+    r"http[s]?://(?:[a-zA-Z]|[0-9]|[$-_@.&+]|[!*(),]|(?:%[0-9a-fA-F][0-9a-fA-F]))+"
+)
 # Schemeless links need "www." or a path, so "package.json" never matches.
 SCHEMELESS_LINK_PATTERN = (
     r"(?<![\w@./-])"
@@ -101,7 +103,9 @@ def get_message_links(message: str) -> List[str]:
     return links
 
 
-def verify_hmac_sha256(secret: str, message: str, signature: str, prefix: str = "") -> bool:
+def verify_hmac_sha256(
+    secret: str, message: str, signature: str, prefix: str = ""
+) -> bool:
     """Whether `signature` is the prefixed SHA-256 HMAC of `message` under `secret`."""
     digest = hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256)
     expected = prefix + digest.hexdigest()
@@ -136,6 +140,18 @@ def ensure_list(value: Any) -> list:
     if isinstance(value, (list, tuple, set)):
         return list(value)
     return [value]
+
+
+def whole_number(value: Any) -> Optional[int]:
+    """A stored or typed whole number as one; None for anything else, a yes or no
+    included."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return value
+
+    text = str(value).strip()
+    return int(text) if fullmatch(r"[+-]?\d+", text) else None
 
 
 def check_two_lists_intersection(x: list, y: list) -> bool:
@@ -342,7 +358,9 @@ def get_command_display_name(bot: Any, key: str, locale: str | discord.Locale) -
     feature_command = setup_feature(key)
     if feature_command:
         group = ml(f"texts.groups.{feature_command.group}", locale=valid_locale_value)
-        subgroup = command_text(feature_command, "command.slash.subgroup", valid_locale_value)
+        subgroup = command_text(
+            feature_command, "command.slash.subgroup", valid_locale_value
+        )
         name = command_text(feature_command, "command.slash.name", valid_locale_value)
         return " ".join(part for part in (group, subgroup, name) if part)
 
@@ -385,6 +403,16 @@ def join_names(names: List[str], locale: str) -> str:
     if len(names) <= 1:
         return "".join(names)
     return f"{', '.join(names[:-1])}{ml('texts.list_and', locale)}{names[-1]}"
+
+
+def number_label(number: float, locale: str) -> str:
+    """A number with the thousands and decimal marks of `locale`: "1,500", "1.500",
+    "1.5", "1,5"."""
+    whole = isinstance(number, int) or float(number).is_integer()
+    grouped = f"{int(number):,}" if whole else f"{number:,}"
+    if parse_locale(locale) != "pt-br":
+        return grouped
+    return grouped.translate(str.maketrans({",": ".", ".": ","}))
 
 
 def at_least(count: int, locale: str) -> str:
@@ -526,7 +554,9 @@ def parse_log_filename_with_date(
 
 def split_messages(stored: Any) -> List[str]:
     """The messages a saved value holds, as a list or `;`-joined, blanks left out."""
-    entries = stored if isinstance(stored, (list, tuple)) else str(stored or "").split(";")
+    entries = (
+        stored if isinstance(stored, (list, tuple)) else str(stored or "").split(";")
+    )
     return [str(entry).lstrip() for entry in entries if str(entry).strip()]
 
 

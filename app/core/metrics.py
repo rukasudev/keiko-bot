@@ -73,6 +73,43 @@ HELD_ENTRIES = Gauge(
     "Entries each in-process structure that can grow holds, read at every scrape",
     ["structure"],
 )
+HOOK_MESSAGES = Counter(
+    "keiko_hook_messages_total",
+    "Messages a command's message hook read, and the ones it counted",
+    ["command", "outcome"],
+)
+TALLIES_FLUSH_KEYS = Histogram(
+    "keiko_tallies_flush_keys",
+    "How many keys each write of a counter buffer handed its writer",
+    ["tally"],
+    buckets=constants.TALLIES_FLUSH_KEYS_BUCKETS,
+)
+TALLIES_FLUSH_SECONDS = Histogram(
+    "keiko_tallies_flush_seconds",
+    "How long each write of a counter buffer took, every bulk of it",
+    ["tally"],
+    buckets=Dependencies.LATENCY_BUCKETS,
+)
+PICTURES_PAINTED_SECONDS = Histogram(
+    "keiko_pictures_painted_seconds",
+    "How long each picture Keiko painted took, by the name its command gave it",
+    ["picture"],
+    buckets=Dependencies.LATENCY_BUCKETS,
+)
+VOICE_MEMBERS = Gauge(
+    "keiko_voice_members",
+    "Members in a call a command's voice hook follows now, bots left out, read at "
+    "every scrape",
+    ["command"],
+)
+VOICE_CREDITS = Counter(
+    "keiko_voice_credited_total",
+    "What a command's voice hook credited the members of its calls, by unit",
+    ["command", "unit"],
+)
+
+HookOutcome = Literal["seen", "counted"]
+VoiceUnit = Literal["xp", "seconds"]
 
 
 def record_interaction(
@@ -161,6 +198,34 @@ def watch_held_entries(structure: str, count: Callable[[], int]) -> None:
             return math.nan
 
     HELD_ENTRIES.labels(structure=structure).set_function(read)
+
+
+def record_hook_message(command: str, outcome: HookOutcome) -> None:
+    """Count one message the hook of `command` read, or the one it counted."""
+    HOOK_MESSAGES.labels(command=command, outcome=outcome).inc()
+
+
+def watch_voice_members(command: str, count: Callable[[], int]) -> None:
+    """Expose `count()` as `keiko_voice_members{command}`, read at every scrape."""
+    VOICE_MEMBERS.labels(command=command).set_function(lambda: float(count()))
+
+
+def record_voice_credit(command: str, unit: VoiceUnit, amount: int) -> None:
+    """Count what the voice hook of `command` credited, in XP or in seconds."""
+    if amount > 0:
+        VOICE_CREDITS.labels(command=command, unit=unit).inc(amount)
+
+
+def record_tallies_flush(tally: str, keys: int, seconds: float) -> None:
+    """Count one write of the counter buffer `tally`: its keys and how long it took."""
+    TALLIES_FLUSH_KEYS.labels(tally=tally).observe(keys)
+    TALLIES_FLUSH_SECONDS.labels(tally=tally).observe(max(0.0, seconds))
+
+
+def record_painted(picture: str, seconds: float) -> None:
+    """Count one picture painted under the name its command gave it, with how long
+    the drawing took."""
+    PICTURES_PAINTED_SECONDS.labels(picture=picture).observe(max(0.0, seconds))
 
 
 def record_dependency_latency(dependency: str, seconds: float) -> None:

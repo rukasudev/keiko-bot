@@ -17,6 +17,7 @@ from app.data.events.changes import Changes
 from app.data.events.interactions import Interactions
 from app.data.guild.analytics_archives import Archives
 from app.data.guild.cogs import Cogs
+from app.data.guild.levels import Levels
 from app.data.guild.members import Members
 from app.data.guild.messages import Messages
 from app.data.guild.settings import Settings as GuildSettings
@@ -42,6 +43,7 @@ class Data:
     guild_settings: GuildSettings
     guild_members: Members
     guild_messages: Messages
+    guild_levels: Levels
     guild_logs: Logs
     guild_logs_files: LogsFiles
     guild_analytics_archives: Archives
@@ -74,6 +76,7 @@ def build(client: Client) -> Data:
         guild_settings=GuildSettings(guild["settings"]),
         guild_members=Members(guild["members"]),
         guild_messages=Messages(guild["messages"]),
+        guild_levels=Levels(guild["levels"]),
         guild_logs=Logs(guild["logs"]),
         guild_logs_files=LogsFiles(guild["logs_files"]),
         guild_analytics_archives=Archives(guild["analytics_archives"]),

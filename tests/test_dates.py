@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.core.dates import (
+    duration_label,
     format_mm_dd_label,
     nearest_mm_dd_occurrence,
     parse_if_time,
@@ -155,9 +156,42 @@ def test_a_members_time_in_the_server_reads_in_the_largest_whole_units(
 
 
 @pytest.mark.parametrize(
+    "joined, expected",
+    [
+        (date(2025, 9, 22), "1 ano"),
+        (date(2019, 3, 1), "7 anos"),
+        (date(2026, 3, 30), "7 meses"),
+        (date(2026, 11, 1), "3 semanas"),
+    ],
+)
+def test_a_time_in_one_unit_keeps_only_the_largest(joined, expected):
+    """The profile's tiles read "7 anos no servidor": the years alone once a year
+    went by, never "7 anos e 3 meses" squeezed into a tile."""
+    from app.core.dates import elapsed_label
+
+    assert elapsed_label(joined, date(2026, 11, 22), "pt-br", parts=1) == expected
+
+
+@pytest.mark.parametrize(
     "locale, expected", [("pt-br", "05/03/2025"), ("en-us", "March 5, 2025")]
 )
 def test_a_join_date_reads_with_its_year_in_each_locale(locale, expected):
     from app.core.dates import full_date_label
 
     assert full_date_label(date(2025, 3, 5), locale) == expected
+
+
+@pytest.mark.parametrize(
+    "seconds, locale, expected",
+    [
+        (0, "pt-br", "0 min"),
+        (59, "en-us", "0 min"),
+        (32 * 60, "pt-br", "32 min"),
+        (4 * 3600 + 32 * 60 + 40, "pt-br", "4 h 32 min"),
+        (612 * 3600, "en-us", "612 h"),
+        (1_234 * 3600 + 60, "pt-br", "1.234 h 1 min"),
+        (1_234 * 3600, "en-us", "1,234 h"),
+    ],
+)
+def test_a_duration_reads_as_its_whole_hours_and_minutes(seconds, locale, expected):
+    assert duration_label(seconds=seconds, locale=locale) == expected

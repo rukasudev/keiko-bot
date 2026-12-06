@@ -8,7 +8,7 @@ from typing import Any, cast
 import discord
 from discord import app_commands
 
-from app.core.commands import PARENT_GROUPS, ParentGroup, commands
+from app.core.commands import PARENT_GROUPS, Command, ParentGroup, commands
 from app.core.utils import get_command_display_name, parse_valid_locale
 
 ENGLISH = discord.Locale.american_english
@@ -19,7 +19,7 @@ class Listed:
     """One app command a reader can run: its name in the reader's language and in
     English, its caption, the key of the command a subgroup's leaf opens (the one whose
     cog declares the leaf, in a subgroup it may share), the parent group it sits under,
-    and whether it is for whoever configures Keiko."""
+    whether it is for whoever configures Keiko, and whether it is about Keiko itself."""
 
     name: str
     english: str
@@ -28,6 +28,7 @@ class Listed:
     menu: bool
     configures: bool
     group: ParentGroup | None = None
+    about: bool = False
 
 
 async def listed_commands(
@@ -90,14 +91,23 @@ def _slash(
         menu=False,
         configures=group is not None or _gated(command),
         group=group,
+        about=_about_keiko(command),
     )
 
 
-def _declared_by(command: app_commands.Command[Any, ..., Any]) -> str | None:
-    if command.parent is None:
-        return None
+def _owner(command: app_commands.Command[Any, ..., Any]) -> Command | None:
     cog = type(command.binding)
-    return next((declared.key for declared in commands() if cog in declared.cogs), None)
+    return next((declared for declared in commands() if cog in declared.cogs), None)
+
+
+def _declared_by(command: app_commands.Command[Any, ..., Any]) -> str | None:
+    owner = _owner(command) if command.parent is not None else None
+    return owner.key if owner is not None else None
+
+
+def _about_keiko(command: app_commands.Command[Any, ..., Any]) -> bool:
+    owner = _owner(command)
+    return owner is not None and owner.about_keiko
 
 
 def _extra(

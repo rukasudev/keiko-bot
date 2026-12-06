@@ -50,7 +50,7 @@ import pytest
 import app.data as data_layer
 from app.constants import DBConfigs, Dependencies, LogTypes
 from app.data import data, wait
-from app.core import analytics, analytics_writer, debug_logs, threads
+from app.core import analytics, analytics_writer, debug_logs, tallies, threads
 from app.bot import DiscordBot
 from tests.generators.events import record_event
 
@@ -730,6 +730,56 @@ async def test_unloading_the_analytics_cog_writes_both_queues(stored):
 
     assert len(stored.events) == 1 and len(stored.logs) == 1
     assert stored.exits == []
+
+
+class Tally:
+    """A tally whose writer keeps each bulk, its first write taking `seconds`."""
+
+    def __init__(self, seconds=0.0):
+        self.bulks = []
+        self.seconds = seconds
+        self.writing = asyncio.Event()
+        self.counts = tallies.Tallies("stop", self.write)
+
+    async def write(self, bulk):
+        self.writing.set()
+        if self.seconds and not self.bulks:
+            await asyncio.sleep(self.seconds)
+        self.bulks.append(list(bulk))
+
+    def written(self):
+        return sorted(key for bulk in self.bulks for key, _counts in bulk)
+
+
+async def test_unloading_a_tallies_loop_lets_its_write_end_then_writes_what_is_held():
+    """The loop a command's tallies flush on writes on the bot's loop; closing the bot
+    unloads its cog, which lets the write under way end, for a bounded time, before the
+    last flush."""
+    tally = Tally(seconds=0.3)
+    tally.counts.add(("1", "1"), {"messages": 1})
+    under_way = asyncio.ensure_future(tally.counts.flush())
+    await tally.writing.wait()
+    tally.counts.add(("1", "2"), {"messages": 1})
+    loop = tallies.TalliesFlush(SimpleNamespace(), tally.counts)
+    loop.flush_tallies.get_task = lambda: under_way
+
+    await loop.cog_unload()
+
+    assert under_way.done() and not under_way.cancelled()
+    assert tally.written() == [("1", "1"), ("1", "2")]
+
+
+def test_a_sigterm_writes_what_every_tally_holds_before_the_process_ends(
+    sigterm, stored
+):
+    tally = Tally()
+    tally.counts.add(("1", "1"), {"messages": 2})
+
+    with pytest.raises(ProcessEnded):
+        bot_module.run(RunningBot(), "token")
+
+    assert tally.bulks == [[(("1", "1"), {"messages": 2})]]
+    assert stored.exits == [(0, 0, 0)]
 
 
 def test_a_sigterm_before_the_loop_exists_stops_the_way_ctrl_c_does():

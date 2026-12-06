@@ -21,6 +21,10 @@ class Cursor(Protocol):
         """The same documents in the order of `key`."""
         ...
 
+    def skip(self, skip: int, /) -> "Cursor":
+        """The documents after the first `skip`."""
+        ...
+
     def limit(self, limit: int, /) -> "Cursor":
         """At most `limit` of the documents."""
         ...

@@ -48,6 +48,7 @@ from app.forms.form.responses.summary import (
     unwrap,
 )
 from app.ui.buttons import button_look
+from app.ui.message_actions import said
 
 
 class PanelInfoOverride(Override):
@@ -224,6 +225,34 @@ class JobDone:
     clause: str = ""
     failure: str = ""
     actions: tuple[MessageAction, ...] = ()
+
+
+async def job_done(
+    work: Awaitable[object] | None,
+    texts: str,
+    clause: str,
+    failure: str,
+    locale: str,
+) -> JobDone:
+    """Run a setup's job and tell it: its clause `clause` of the copy block `texts`,
+    or its failure line `failure` there, with the buttons it names, when there is no
+    work to run or the work raised."""
+    line = said(f"{texts}.{failure}", locale)
+    failed = JobDone(failure=line.text, actions=line.actions)
+    if work is None:
+        return failed
+
+    try:
+        await work
+    except Exception as error:
+        logger.error(
+            f"Failed the job {texts}.{clause}: {type(error).__name__}: {error}",
+            log_type=logconstants.COMMAND_ERROR_TYPE,
+            exc_info=True,
+        )
+        return failed
+
+    return JobDone(clause=text(f"{texts}.{clause}", locale))
 
 
 AsideHandler = Callable[[Any, Sequence[Mapping[str, Any]]], Awaitable[None]]

@@ -1,23 +1,24 @@
+from datetime import timezone, tzinfo
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from zoneinfo import available_timezones
 
 import app as app_module
 from app.constants import Commands as commands_constants
-from app.constants import DBConfigs
-from app.constants import supported_locales
-from app.data import data
-from app.exceptions import InvalidServerSetting, ServerSettingsMissing
+from app.constants import DBConfigs, supported_locales
+from app.core import analytics
 from app.core.cache import (
     forget_remembered,
     remembered,
     remove_all_cache_by_guild,
     remove_cog_cache_by_guild,
 )
-from app.core import analytics
 from app.core.cogs import is_feature_on
 from app.core.commands import setup_features
-from app.core.utils import parse_locale, speak
+from app.core.dates import zone_or_utc
 from app.core.threads import to_thread
+from app.core.utils import parse_locale, speak
+from app.data import data
+from app.exceptions import InvalidServerSetting, ServerSettingsMissing
 
 
 async def set_feature_enabled(
@@ -139,9 +140,23 @@ async def server_timezone(guild_id: str) -> str:
     return await _server_setting(guild_id, commands_constants.SERVER_TIMEZONE_KEY)
 
 
+async def server_zone(guild_id: str) -> tzinfo:
+    """The time zone a server's days start and end in, UTC while it saved none."""
+    try:
+        return zone_or_utc(await server_timezone(guild_id))
+    except ServerSettingsMissing:
+        return timezone.utc
+
+
 async def server_prefix(guild_id: str) -> str:
     """The chat prefix of a server."""
     return await _server_setting(guild_id, commands_constants.SERVER_PREFIX_KEY)
+
+
+def has_premium(_guild_id: str) -> bool:
+    """Whether a server has Keiko Premium, the one check every premium option reads:
+    none has it until Premium arrives."""
+    return False
 
 
 async def save_server_setting(guild_id: str, key: str, value: Any) -> None:

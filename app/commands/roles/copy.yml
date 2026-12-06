@@ -9,9 +9,6 @@ facts:
   climbed:
     type: number
     description: How many members got the time role they reached.
-  climbers:
-    type: text
-    description: The first members a time role goes to, one line each with when they joined and their time in the server, and how many more.
   gives_bots:
     type: boolean
     description: Whether the bots get any role when they join.
@@ -91,8 +88,8 @@ ui:
   # open: the lines the ladder question is built from -> a text
   texts:
     ladder_group:
-      en-us: "<@&$role>: more than $rule ($count)\n$climbers"
-      pt-br: "<@&$role>: mais de $rule ($count)\n$climbers"
+      en-us: "<@&$role>: more than $rung_rule ($count)\n$climbers"
+      pt-br: "<@&$role>: mais de $rung_rule ($count)\n$climbers"
     ladder_member:
       en-us: "- $user (joined on $date): $time_in_server"
       pt-br: "- $user (entrou em $date): $time_in_server"

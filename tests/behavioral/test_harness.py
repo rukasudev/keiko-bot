@@ -983,6 +983,21 @@ async def test_later_moves_the_clock_of_what_runs_inside(scenario_factory):
     ], "the token of a click sixteen minutes old is dead: nothing is edited"
 
 
+def test_later_moves_the_clock_of_a_members_cooldown(scenario_factory):
+    from app.core.cooldowns import Cooldowns
+
+    scenario = scenario_factory()
+    waits = Cooldowns(60, ceiling=10)
+    waits.take("member")
+
+    with scenario.later(59):
+        early = waits.take("member")
+    with scenario.later(61):
+        late = waits.take("member")
+
+    assert (early, late) == (False, True)
+
+
 async def test_discord_refuses_a_call_as_often_as_it_is_told(scenario_factory):
     scenario = await scenario_factory().start("block_links")
     refused = discord.HTTPException(SimpleNamespace(status=503, reason="busy"), "busy")
@@ -1637,3 +1652,24 @@ def test_a_copy_key_reads_as_the_book_names_it_with_its_values_filled():
         "buttons.pause.label", "en-us"
     ), "a copy file's key reads as `ml` reads it"
     assert copy_keys.copy_text("no.such.key", "pt-br") == "no.such.key"
+
+
+async def test_a_message_is_checked_for_the_files_it_carries(scenario_factory):
+    """A message is checked by the names of its files, and each file is read back as
+    the bytes it was sent with; a name it does not carry is refused, naming those it
+    does."""
+    import io
+
+    scenario = scenario_factory()
+    interaction = scenario.interaction()
+    picture = discord.File(io.BytesIO(b"png"), filename="profile.png")
+    view = discord.ui.LayoutView()
+    view.add_item(discord.ui.Container(discord.ui.TextDisplay("card")))
+    view.add_item(discord.ui.ActionRow(discord.ui.Button(label="Edit")))
+
+    await interaction.response.send_message(view=view, file=picture)
+
+    scenario.expect_message(files=["profile.png"])
+    assert scenario.attachment("profile.png") == b"png"
+    with pytest.raises(LocatorError, match="profile.png"):
+        scenario.attachment("other.png")

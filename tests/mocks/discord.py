@@ -137,10 +137,15 @@ class MockRole:
     guild: "MockGuild" = None
     bot_id: Optional[int] = None
     permissions: discord.Permissions = field(default_factory=discord.Permissions.none)
+    colour: discord.Colour = field(default_factory=discord.Colour.default)
 
     @property
     def mention(self) -> str:
         return f"<@&{self.id}>"
+
+    def is_default(self) -> bool:
+        """The server's @everyone, whose id is the server's, as discord.Role answers."""
+        return self.guild is not None and self.id == self.guild.id
 
 @dataclass
 class MockChannel:
@@ -186,6 +191,7 @@ class MockChannel:
             embeds=[embed] if embed else [],
             attachments=[kwargs["file"]] if kwargs.get("file") else list(kwargs.get("files") or []),
             view=view,
+            allowed_mentions=kwargs.get("allowed_mentions"),
         )
         self._sent_messages.append(message)
         return message
@@ -246,6 +252,51 @@ class MockChannel:
 
 
 @dataclass
+class MockVoiceChannel:
+    """A server's call, as discord.VoiceChannel: its `voice_states` are those of every
+    member in it, whether the member cache holds them or not, and its `members` the
+    cached ones among them, the way discord.py reads them from the voice states."""
+    id: int
+    name: str
+    guild: "MockGuild" = None
+
+    @property
+    def members(self) -> List["MockMember"]:
+        return [
+            member for member in self.guild.members
+            if member.voice is not None and member.voice.channel is self
+        ]
+
+    @property
+    def voice_states(self) -> Dict[int, "MockVoiceState"]:
+        return {
+            member.id: member.voice for member in self.guild.server_members.values()
+            if member.voice is not None and member.voice.channel is self
+        }
+
+    @property
+    def mention(self) -> str:
+        return f"<#{self.id}>"
+
+
+@dataclass
+class MockVoiceState:
+    """A member's voice state, as discord.VoiceState: the call they are in (None out of
+    every call), whether they muted or deafened themselves and whether the server did."""
+    channel: Optional[MockVoiceChannel] = None
+    self_mute: bool = False
+    self_deaf: bool = False
+    mute: bool = False
+    deaf: bool = False
+
+    @property
+    def afk(self) -> bool:
+        """In the server's AFK call, as discord.py reads it."""
+        guild = self.channel.guild if self.channel is not None else None
+        return guild is not None and guild.afk_channel is self.channel
+
+
+@dataclass
 class MockMember:
     """Mock de discord.Member."""
     id: int
@@ -255,6 +306,7 @@ class MockMember:
     bot: bool = False
     display_name: str = None
     joined_at: Optional[datetime] = None
+    voice: Optional[MockVoiceState] = None
 
     def __post_init__(self):
         if self.display_name is None:
@@ -273,10 +325,23 @@ class MockMember:
         return discord.Asset(None, url=self._avatar_url, key=f"avatar-{self.id}")
 
     @property
+    def created_at(self) -> datetime:
+        """When the account was made, read from its id as discord.Member reads it."""
+        return discord.utils.snowflake_time(self.id)
+
+    @property
     def top_role(self) -> MockRole:
         if not self.roles:
             return MockRole(id=0, name="@everyone", position=0)
         return max(self.roles, key=lambda r: r.position)
+
+    @property
+    def colour(self) -> discord.Colour:
+        """The colour of the highest role that has one, as discord.Member renders it."""
+        coloured = [role for role in self.roles if role.colour.value]
+        if not coloured:
+            return discord.Colour.default()
+        return max(coloured, key=lambda role: role.position).colour
 
     async def add_roles(self, *roles, reason=None):
         await self._add_roles(*roles, reason=reason)
@@ -331,6 +396,9 @@ class MockGuild:
     id: int
     name: str
     text_channels: List[MockChannel] = field(default_factory=list)
+    voice_channels: List[MockVoiceChannel] = field(default_factory=list)
+    stage_channels: List[MockVoiceChannel] = field(default_factory=list)
+    afk_channel: Optional[MockVoiceChannel] = None
     roles: List[MockRole] = field(default_factory=list)
     members: List[MockMember] = field(default_factory=list)
     me: MockMember = None
@@ -350,7 +418,7 @@ class MockGuild:
         self.pages_fetched = 0
 
         # Conecta canais ao guild
-        for channel in self.text_channels:
+        for channel in [*self.text_channels, *self.voice_channels]:
             channel.guild = self
             self._channel_map[channel.id] = channel
 
@@ -407,6 +475,15 @@ class MockGuild:
         self.text_channels.append(channel)
         self._channel_map[channel.id] = channel
 
+    def add_voice_channel(self, channel: MockVoiceChannel, afk: bool = False):
+        """A call of the server, its AFK call when `afk`."""
+        channel.guild = self
+        self.voice_channels.append(channel)
+        self._channel_map[channel.id] = channel
+        if afk:
+            self.afk_channel = channel
+        return channel
+
 
 @dataclass
 class MockMessage:
@@ -419,6 +496,7 @@ class MockMessage:
     embeds: List[Any] = field(default_factory=list)
     attachments: List[Any] = field(default_factory=list)
     view: Any = None
+    allowed_mentions: Optional[discord.AllowedMentions] = None
 
     def __post_init__(self):
         self._delete = AsyncMock()
@@ -695,6 +773,29 @@ def create_message(
         author=author,
         channel=channel
     )
+
+
+def voice_change(
+    member: MockMember, channel: Optional[MockVoiceChannel] = None, **state: bool
+):
+    """Put `member` in `channel`, muted or deafened as `state` says (`self_mute`,
+    `self_deaf`, `mute`, `deaf`), or out of every call when `channel` is None, as
+    Discord reports it: the voice states before and after, for
+    `Events.on_voice_state_update(member, before, after)`."""
+    before = member.voice or MockVoiceState()
+    after = MockVoiceState(channel=channel, **state) if channel is not None else MockVoiceState()
+    member.voice = after if channel is not None else None
+    return before, after
+
+
+def member_removed(member: MockMember) -> SimpleNamespace:
+    """`member` leaving their server, as Discord sends it whether its cache held them or
+    not: the raw event, for `Events.on_raw_member_remove(payload)`."""
+    guild = member.guild
+    guild.server_members.pop(member.id, None)
+    if member in guild.members:
+        guild.members.remove(member)
+    return SimpleNamespace(guild_id=guild.id, user=member)
 
 
 async def the_tree_checks(interaction: Any) -> None:

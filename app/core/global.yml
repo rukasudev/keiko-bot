@@ -6,6 +6,9 @@ facts:
   channel:
     type: text
     description: A channel a line names, as its mention.
+  climbers:
+    type: text
+    description: The first members a role of a ladder goes to, one line each, and how many more.
   closing:
     type: text
     description: The closing line of a setup screen without its bullet, as the step counter writes it after the step.
@@ -96,6 +99,9 @@ facts:
   name:
     type: text
     description: The name a line or a title names, of a command or of a parent group, in the reader's language.
+  option:
+    type: text
+    description: The label of the choice a warning names, as its select shows it.
   page_count:
     type: number
     description: How many pages a paged card turns through, for the counter of its footer.
@@ -121,6 +127,9 @@ facts:
   roles:
     type: text
     description: The roles a line names, joined in one line.
+  rung_rule:
+    type: text
+    description: What a rung of a ladder of roles needs, in the reader's words, when its threshold is a time in the server.
   server_emoji:
     type: text
     description: One of the server's own emojis Keiko can use, by its name (`:valorant:`), for a line that offers the server's emojis.
@@ -201,3 +210,23 @@ context:
     type: text
     public: false
     description: How many bots the server has, as the feature that opened the form counted them.
+  weight_multiplier:
+    type: text
+    public: true
+    description: How many times more XP the source a server favours earns, written in the reader's language, as the feature that opened the form fills it from Keiko's table.
+  call_join_xp:
+    type: text
+    public: true
+    description: The XP the first call of the day with someone else earns, as the feature that opened the form fills it from Keiko's table.
+  call_minute_xp:
+    type: text
+    public: true
+    description: The XP each minute in a call with someone else earns, as the feature that opened the form fills it from Keiko's table.
+  level_milestones:
+    type: text
+    public: true
+    description: The first levels whose level up Keiko announces, joined in the reader's language, as the feature that opened the form fills them from Keiko's table.
+  milestone_every:
+    type: text
+    public: true
+    description: How many levels apart Keiko announces a level up after the first ones, as the feature that opened the form fills it from Keiko's table.

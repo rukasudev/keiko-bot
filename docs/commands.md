@@ -109,13 +109,15 @@ the helpers it calls, and the whole of `app/commands` is linted by ruff and type
 | `hooks` | A `Hooks`: what it does on the Discord events every command shares. |
 | `reminders` | Reminder title → sync handler, run on the Flask thread. |
 | `webhooks` | Webhook event name (`<service>.<event>`) → sync handler, run on the Flask thread (`kick.stream.online` and `kick.stream.offline` of `notifications_kick`, dispatched by `app/integrations/kick/webhook.py` with the lowercased channel slug as the subject). |
-| `schedules` | Schedule kind (the `kind` of a `keiko.schedules` entry) → async handler, run on the bot's loop with the entries of that kind that are due; the handler deletes or moves each one it took (`youtube_live` of `notifications_youtube_live`, a scheduled live read again at its time; `role_ladder` of `default_roles`, one server's daily pass of the roles by time, due at the server's next midnight and moved there before the pass runs). |
+| `schedules` | Schedule kind (the `kind` of a `keiko.schedules` entry) → async handler, run on the bot's loop with the entries of that kind that are due; the handler deletes or moves each one it took (`youtube_live` of `notifications_youtube_live`, a scheduled live read again at its time; `role_ladder` of `default_roles`, one server's daily pass of the roles by time, due at the server's next midnight and moved there before the pass runs; `levels_digest` of `levels`, one server's daily digest of who leveled up, due at its next midnight while it announces once a day). |
+| `previews` | Preview name → async handler the operator's `/admin debug` runs to post a screen through its real code path and write nothing (`level_up`, `digest` and `podium` of `levels`, `test-level-up`, `test-digest`, `test-podium`). |
 | `opens` | What a button on another command's screen opens of this one: `async (interaction, source)`. |
 | `actions` | The buttons a message carries that this command answers, by name (`report_problem` for /report, `permissions` for /setup): a `MessageActionHandler(opens, for_admins)`, `opens` called `async (interaction, about)` with what the message was about. A message names them in its copy (`actions:` of an error block, a Response or an `ActionText` line); `app/ui/message_actions.py` draws them in the order of the catalog's `message_actions` row and routes their clicks, after a restart too. |
-| `group` | The parent slash group, a key of `PARENT_GROUPS` in `app/core/commands.py` (`moderations`, `notifications`, `integrations`, typed `ParentGroup`). |
+| `group` | The parent slash group, a key of `PARENT_GROUPS` in `app/core/commands.py` (`moderations`, `notifications`, `community`, `integrations`, typed `ParentGroup`); a parent group no command uses is left out of Discord. |
 | `on_setup`, `emoji` | Its row on /setup and the greeting; a command without `on_setup` is not offered there. |
 | `category` | Where /setup places it, a key of `PARENT_GROUPS`; the `group` unless declared. A command on /setup needs one. |
 | `channel_permissions`, `server_permissions`, `assigns_roles` | What Keiko needs for it, checked by the feature health line. |
+| `about_keiko` | `True` for a command about Keiko itself (help, report, ping, support), listed by /help in its own category, "Truques do Keiko", after the server's commands. |
 | `lazy` | `True` for a command whose cogs load once Keiko is ready instead of at startup (admin, config). |
 
 Discord takes one subgroup per name under a parent group, so `app/core/groups.py`
@@ -163,6 +165,9 @@ objects in it are typed `Any`.
 | `message_sent` | `MessageSent(guild_id, user_id, channel_id, content, message, prefix, prefix_handled)` | On every message, direct messages included (`guild_id` is `None` there); `prefix_handled` is `True` once a prefix hook answered or failed, or the prefix could not be read. |
 | `prefixed_message` | `MessageSent` | On a message that starts with the server's prefix; returns `True` when it answered; the first that answers or fails stops the rest. |
 | `message_edited` | `MessageEdited(guild_id, channel_id, payload, client)` | On every edited message. |
+| `member_left` | `MemberLeft(guild_id, user_id, user)` | On every member who leaves a server or is removed from it, raw, the ones discord.py holds and the others (XP deletes the member's levels). |
+| `voice_changed` | `VoiceChanged(guild_id, user_id, member, before, after)` | On every member who joins, leaves or moves between a server's calls, or changes their state in one; bots reach none (the `voice_states` intent; discord.py's own cache of members in calls stays off, so a command keeps its own bounded list). |
+| `guild_left` | `GuildLeft(guild_id, guild)` | When a server removes Keiko, after the leave is recorded (XP deletes the server's levels). |
 | `guild_joined` | `GuildJoined(guild_id, guild)` | When a server adds Keiko, after the join is recorded. |
 | `reaction_changed` | `ReactionChanged(guild_id, channel_id, message_id, user_id, emoji, added, guild, member)` | On every reaction a member adds to (`added`, with the `member`) or takes from (no member, as Discord reports it) a server's message, raw, so a message Keiko holds in no cache counts too; Keiko's own reactions and direct messages reach none (the `guild_reactions` intent, `gateway_intents` in `app/bot.py`; a role menu of reactions, step 52 round 9). |
 | `persistent_views` | none | On ready: the views Keiko keeps listening to after a restart. |

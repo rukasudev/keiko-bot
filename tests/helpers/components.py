@@ -1,6 +1,7 @@
 """What a Discord message shows, read off its components: the texts of a Components V2
-card, top to bottom, the titles it shows, the labels of the buttons a message
-carries, the options it draws as blocks, and the emojis a text draws."""
+card, top to bottom, with where its picture sits, the rows under the card, the titles
+it shows, the labels of the buttons a message carries, the options it draws as
+blocks, and the emojis a text draws."""
 
 import re
 
@@ -87,3 +88,39 @@ def button_beside(message, wanted):
             if isinstance(child, discord.ui.TextDisplay)
         )
     )
+
+
+def card_parts(view):
+    """What a Components V2 message's card shows, top to bottom: each text, and
+    `picture` where a picture sits."""
+    return [
+        "picture" if isinstance(item, discord.ui.MediaGallery) else item.content
+        for item in walk_items(view)
+        if isinstance(item, (discord.ui.TextDisplay, discord.ui.MediaGallery))
+    ]
+
+
+def rows_under_the_card(view):
+    """The rows a Components V2 message draws under its card, outside it, each as
+    the labels of its buttons or the placeholder of its select, in order."""
+    return [
+        [_label(item) for item in row.children]
+        for row in view.children
+        if isinstance(row, discord.ui.ActionRow)
+    ]
+
+
+def _label(item):
+    shown = item.item if isinstance(item, discord.ui.DynamicItem) else item
+    return getattr(shown, "label", None) or "select"
+
+
+def row_custom_ids(view):
+    """The custom id of each item in the rows under a Components V2 message's card,
+    in order."""
+    return [
+        item.custom_id
+        for row in view.children
+        if isinstance(row, discord.ui.ActionRow)
+        for item in row.children
+    ]

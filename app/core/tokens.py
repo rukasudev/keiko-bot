@@ -44,6 +44,7 @@ ADMIN_ALIASES: dict[str, str] = {
     "server": "servidor",
     "member_count": "total_membros",
     "role": "cargo",
+    "level": "nivel",
     "date": "data",
     "stream_link": "link_da_live",
     "video_link": "link_do_video",

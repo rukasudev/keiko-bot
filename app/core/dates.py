@@ -1,5 +1,5 @@
-"""Calendar dates: the `MM-DD` a yearly date is stored as, month names, time zones, and
-the spans of time a member spends in a server."""
+"""Calendar dates: the `MM-DD` a yearly date is stored as, month names, time zones, the
+spans of time a member spends in a server, and how long a duration lasts."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from app.core.calendar import (
     safe_date,
     span_label,
 )
-from app.core.utils import fill, format_relative_time, ml
+from app.core.utils import fill, format_relative_time, ml, number_label
 from app.translator import locale_str
 
 
@@ -70,10 +70,11 @@ def nearest_mm_dd_occurrence(mm_dd: str, today: date) -> date:
     return min(candidates, key=lambda candidate: abs((candidate - today).days))
 
 
-def elapsed_label(start: date, today: date, locale: Any) -> str:
+def elapsed_label(start: date, today: date, locale: Any, parts: int = 2) -> str:
     """How long since `start`, as a member's time in a server reads: its years and
-    months once a month went by (`1 ano e 2 meses`), its weeks from two weeks on
-    (`3 semanas`), its days before (`12 dias`)."""
+    months once a month went by (`1 ano e 2 meses`, or only the years with `parts`
+    1, `1 ano`), its weeks from two weeks on (`3 semanas`), its days before
+    (`12 dias`)."""
 
     def copy(key: str) -> str:
         return ml(key, locale)
@@ -81,16 +82,29 @@ def elapsed_label(start: date, today: date, locale: Any) -> str:
     months = _whole_months(start, today)
     if months:
         years, rest = divmod(months, 12)
-        parts = [
+        spans = [
             span_label(amount, unit, copy)
             for amount, unit in ((years, "years"), (rest, "months"))
             if amount
         ]
-        return copy("texts.list_and").join(parts)
+        return copy("texts.list_and").join(spans[:parts])
     days = max((today - start).days, 0)
     if days >= 14:
         return span_label(days // 7, "weeks", copy)
     return span_label(days, "days", copy)
+
+
+def duration_label(seconds: int, locale: Any) -> str:
+    """A duration in hours and minutes, the short way a time in a call reads:
+    `4 h 32 min`, `612 h`, `0 min`."""
+    hours, minutes = divmod(max(seconds, 0) // 60, 60)
+    parts = []
+    if hours:
+        hours_text = ml("texts.duration_units.hours", locale)
+        parts.append(fill(hours_text, count=number_label(hours, locale)))
+    if minutes or not hours:
+        parts.append(fill(ml("texts.duration_units.minutes", locale), count=minutes))
+    return " ".join(parts)
 
 
 def _whole_months(start: date, today: date) -> int:
