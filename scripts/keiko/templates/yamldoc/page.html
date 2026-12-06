@@ -17,6 +17,7 @@
 .role-conditions { --rc: var(--r-conditions); }
 .role-data { --rc: var(--r-data); }
 .role-structure { --rc: var(--r-structure); }
+.role-docs { --rc: var(--r-docs); }
 .role-other { --rc: var(--r-other); }
 .role-none { --rc: var(--muted); }
 
@@ -234,7 +235,7 @@ button.rc.off { opacity: .45; }
 (function () {
 'use strict';
 const DATA = JSON.parse(document.getElementById('data').textContent);
-const ROLES = ['identity', 'copy', 'visual', 'behavior', 'conditions', 'data', 'structure'];
+const ROLES = ['identity', 'copy', 'visual', 'behavior', 'conditions', 'data', 'structure', 'docs'];
 const GROUPS = ROLES.concat(['other']);
 const ROLE_TXT = {
   identity: [['Identity', 'Identidade'], ['Names the item and its kind.', 'Dá nome ao item e diz qual é o tipo dele.']],
@@ -244,6 +245,7 @@ const ROLE_TXT = {
   conditions: [['Conditions', 'Condições'], ['When and where it shows.', 'Quando e onde aparece.']],
   data: [['Data', 'Dados'], ['Answer and state keys it reads or writes.', 'Chaves de resposta e de estado que lê ou grava.']],
   structure: [['Structure', 'Estrutura'], ['The nested parts it holds.', 'As partes aninhadas que ele contém.']],
+  docs: [['Docs', 'Documentação'], ['What the design page says; the bot carries it and never draws it.', 'O que a página do design system diz; o bot carrega e nunca desenha.']],
   other: [['Other', 'Outros'], ['The schema declares no role for it yet.', 'O schema ainda não declara um papel para ele.']],
 };
 const TM = {

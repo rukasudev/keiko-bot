@@ -48,6 +48,7 @@ from app.forms.form.effects import (
 )
 from app.forms.form.form_state import FormSession
 from app.ui.embed import (
+    CardMessage,
     base_embed,
     is_field_refusal,
     message_card,
@@ -148,18 +149,18 @@ class Closing:
     def view(
         self, clauses: Sequence[str] = (), notes: Sequence[str] = ()
     ) -> discord.ui.LayoutView:
-        """The card, its sentence ending with `clauses`, `notes` above its footer,
-        and its button."""
-        view = discord.ui.LayoutView(timeout=None)
+        """The card, drawn as the design catalog's activation, its sentence ending
+        with `clauses`, `notes` above its footer, and its button."""
         described = (
             self.done(" ".join(clauses))
             if clauses and self.done is not None
             else self.description
         )
-        view.add_item(message_card(self.title, described, self.footer, notes=notes))
-        if self.opener is not None:
-            view.add_item(discord.ui.ActionRow(self.opener))
-        return view
+        card = message_card(
+            "activation", self.title, described, self.footer, notes=notes
+        )
+        opener = () if self.opener is None else (discord.ui.ActionRow(self.opener),)
+        return CardMessage(card, *opener)
 
 
 @dataclass
@@ -433,9 +434,7 @@ class Executor:
             card = response_error_card(
                 effect.key, self.locale, facts=told, warning=True
             )
-            view = discord.ui.LayoutView(timeout=None)
-            view.add_item(card)
-            payload = {"view": view}
+            payload = {"view": CardMessage(card)}
         elif is_field_refusal(effect.key):
             payload = {"content": error_message(effect.key, effect.args, self.locale)}
         else:
@@ -518,9 +517,7 @@ class Executor:
             return
         if kind in ("error", "duplicate"):
             error_key = "item_already_registered" if kind == "duplicate" else "generic"
-            view = discord.ui.LayoutView(timeout=None)
-            view.add_item(response_error_card(error_key, self.locale))
-            await self._final(view)
+            await self._final(CardMessage(response_error_card(error_key, self.locale)))
             return
 
         worded = self._event_copy(kind)

@@ -47,7 +47,7 @@ Keiko is a friendly, loyal dog companion. Two voices coexist depending on **wher
 ### Cards over embeds
 - Every screen of the configuration form is a Components V2 card, never an embed: the intro, every step, the optionals screen, the review, a question asked during the setup, the activation message that closes it, the error that ends a setup, and the manager panel with its screens (Histórico included, paged inside the card).
 - Prefer a card for every other screen Keiko draws; the messages outside the configuration form stay embeds until step 50 of the v1 roadmap moves them.
-- A card's accent keeps the embed colors: `Style.BACKGROUND_COLOR` (`0x4F97F9`), `Style.RED_COLOR` for an error or a red question.
+- A card's accent keeps the embed colors: `colour("brand")` (`0x4F97F9`, `app/design/tokens.yml`), `colour("danger")` for an error or a red question.
 
 ### The setup screen standard
 Every screen of a setup, from the intro to the review, top to bottom (the engine draws the frame; a form writes only its copy):
@@ -76,15 +76,15 @@ A single choice still waits for Avançar. A list command (Twitch, YouTube, YouTu
 - On a card with an optionals screen, never tag a field "(opcional)" / "(optional)": the screen it sits on already says so. On a card with none, a field that can stay empty reads "(opcional)" / "(optional)" after its label, outside the bold.
 
 ### Embeds
-- **Default color:** `Style.BACKGROUND_COLOR` = `0x4F97F9` (light blue).
-- **Error color:** `Style.RED_COLOR` = `0xff0000`.
-- **Warning color:** `Style.WARNING_COLOR` = `0xFEE75C` (Discord's yellow), for a message that tells the admin Keiko changed something they did, with no error to fix (the typed mention taken out, `commands.responses.mention_removed`). The Response block declares `tone: warning`, read by `response_embed` and the forms' `Announce`.
-- **Title format:** `"{emoji} {Title Text}"` — exactly one leading emoji, Title Case body. Errors prefix with `🚨` automatically (`response_error_embed`). The one exception is a setup screen's step subtitle, its emoji after the text (`## Perfil do servidor 👤`).
+- **Default color:** the `brand` colour (`colour("brand")`, `app/design/tokens.yml`) = `0x4F97F9` (light blue).
+- **Error color:** the `danger` colour (`colour("danger")`) = `0xFF0000`.
+- **Warning color:** the `warning` colour (`colour("warning")`) = `0xFEE75C` (Discord's yellow), for a message that tells the admin Keiko changed something they did, with no error to fix (the typed mention taken out, `commands.responses.mention_removed`). The Response block declares `tone: warning`, read by `response_embed` and the forms' `Announce`.
+- **Title format:** `"{emoji} {Title text}"`, exactly one leading emoji, the title in sentence case. Errors prefix with `🚨` automatically (`response_error_embed`). The one exception is a setup screen's step subtitle, its emoji after the text (`## Perfil do servidor 👤`).
 - **Description vs fields:**
   - Use `description` for: a single message, a short body with one CTA, instructional copy, error messages.
   - Use `add_field(inline=False)` for: stacked record-style content (report DMs at `embed.py:120-129`), command/button caption lists (`buttons.py:333-347` Help embed), multi-section help.
 - **Footer:** Always prefixed with `"• "` when set, except the status line of a posted live notice (Kick, Twitch and YouTube lives), `🟢 Ao vivo` / `🔴 Live encerrada | ⌛️ Duração: 2h`, which stands alone (`lives.with_status`): it is the live's state, not a closing line. The closing line of an embed is `-# • {text}` subtext drawn by `with_footer` (`app/ui/embed.py`), always its last line: at the end of the description, or in a full-width field of its own under the fields when the embed has some; a `Response` block without `footer` draws the standard `/report` line, `footer: null` none. Standard form footer: `` • Passo N de M | Use o comando `/reportar` para me contar um bug `` on every setup screen, the engine writing the step before `fallbacks.footer` of `app/forms/vocabulary.yml` on every step that writes none; the panel and its screens keep the plain report line.
-- **Thumbnail:** Use `KeikoIcons.IMAGE_01` for branded responses; another of Keiko's pictures only where a screen names it (`KeikoIcons.IMAGE_03` on the resume screen, `app/forms/form/actions/resume.py`).
+- **Thumbnail:** Use Keiko's `default` picture (`picture("default")`, `app/design/tokens.yml`) for branded responses; `nerd` beside help, history and records, `cake` beside the birthdays.
 
 ### Buttons
 | Purpose | Style | Source |
@@ -125,7 +125,7 @@ Each step has: `type`, `key`, `title.{en-us,pt-br}`, `description.{en-us,pt-br}`
 ## 1.4 Messaging patterns
 
 ### Errors (always)
-1. Embed color: red (`ff0000`).
+1. Embed color: red (`FF0000`).
 2. Title: `"🚨 {Problem Name}"` (added automatically by `response_error_embed`).
 3. Message: starts with apology — `"I'm sorry, but ..."` or `"Oops! ..."`.
 4. Always offer the next step: `"Please try again later."`, `"Check the name and try again."`, or `"send us a report using the /report command"`.
@@ -350,13 +350,13 @@ The intro draws the "Configurando" title over that description and one **Configu
 23. KEEP pt-br tone identical to en-us (warm, 1st person, same emoji).
 
 **Embeds**
-24. USE `Style.BACKGROUND_COLOR` (`4F97F9`) by default; `Style.RED_COLOR` (`ff0000`) only for errors.
+24. USE `colour("brand")` (`4F97F9`, `app/design/tokens.yml`) by default; `colour("danger")` (`FF0000`) only for errors.
 25. USE `description` for short bodies; `add_field(inline=False)` only for record-style stacks (DM reports, captions, help indexes).
 26. CLOSE a response through its copy's `footer` (absent: the standard `/report` line; `null`: none), which `with_footer` draws as the last `-# • ` subtext line; `embed.set_footer(text=f"• ...")` only for a footer with no markdown (an announcement's status), keeping the bullet prefix.
-27. USE `KeikoIcons.IMAGE_01` for branded thumbnails unless the screen names another of Keiko's pictures (`KeikoIcons.IMAGE_03` on the resume screen).
+27. USE Keiko's `default` picture (`picture("default")`) for branded thumbnails unless the screen is one that wears `nerd` or `cake`.
 
 **Buttons**
-28. Confirm = `green`, Cancel and per-item Remove = `red`, Avançar/selected/a now-or-later question's Sim = `primary`, Voltar/its Depois = `secondary`, everything else = `gray`/`grey`.
+28. Confirm = `green`, Cancel and per-item Remove = `red`, Avançar/selected/a now-or-later question's Sim = `primary`, Voltar/its Depois = `secondary`, everything else = `gray`/`grey`. The colour and the emoji of every button come from the design catalog (`app/design/tokens.yml` `buttons` and each component's rows); where this line names a colour, the catalog wins.
 28a. A setup screen has no Cancel: Configurar on the intro, Avançar and Voltar on a step (after Pré-visualizar where its card declares one), Pré-visualizar, Confirmar and Voltar on the review. Outside the setup, Cancel is always last. The panel has no Ações button: its operations are its Ações category.
 29. REUSE generic labels from `app/languages/buttons.yml` (`confirm`, `cancel`, `edit`, `add`, `remove`, `back`, `select`, `choose`, `pause`, `unpause`, `disable`, `delete_all`, `reopen`, `preview`, `history`, `done`); only add a new key when the action is genuinely new.
 
@@ -412,7 +412,7 @@ VOCABULARY: prefer cozy, warmly, lovingly, loyal, personalized, just call me, do
 
 LOCALIZATION: every new string lives in en-us AND pt-br, one node with both: in the command's copy.yml, or app/languages/ for shared copy. Never hardcode in Python — go through ml(key, locale).
 
-EMBEDS: default color 0x4F97F9 (Style.BACKGROUND_COLOR), error 0xff0000, warning 0xFEE75C (Style.WARNING_COLOR, a Response block's `tone: warning`). Use `description` for short bodies, `add_field(inline=False)` for stacked records. Thumbnail = KeikoIcons.IMAGE_01.
+EMBEDS: default color 0x4F97F9 (the `brand` colour of `app/design/tokens.yml`), error 0xFF0000, warning 0xFEE75C (the `warning` colour, a Response block's `tone: warning`). Use `description` for short bodies, `add_field(inline=False)` for stacked records. Thumbnail = Keiko's `default` picture (`picture("default")`).
 
 BUTTONS: green=Confirm, red=Cancel and per-item Remove, primary=Avançar/selected/Sim, secondary=Voltar/Depois, gray=everything else. No Ações button: a panel's operations are its Ações category. Reuse generic keys from app/languages/buttons.yml. A setup has no Cancel; outside it, Cancel is last.
 

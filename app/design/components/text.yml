@@ -1,0 +1,96 @@
+name: Text step
+summary: 'A step of one typed value: a card of one item, its value quoted and marked while empty, with the button that opens its modal, then Avançar and Voltar. Its line reads under its subtitle when it declares one, else under the item''s label.'
+use_for: A custom link of Bloqueio de Links; StreamElements' streamer, beside its picture.
+picked_by:
+- at: step
+  type: text
+drawn_by:
+- app/forms/form/actions/modal.py:render
+- app/forms/form/actions/modal.py:modal_screen
+- app/forms/form/actions/action.py:card_buttons
+- app/forms/form/profiles.py:profile
+- app/forms/discord/views.py:_card_section
+- app/forms/discord/views.py:modal_of
+copy_keys:
+- texts.setup_frame.required_mark
+- texts.empty_value
+- buttons.edit
+anatomy:
+- id: subtitle
+  kind: text
+  role: subtitle
+  says: 'The step''s title with its emoji after it, only with `subtitle: true`.'
+- id: label
+  kind: text
+  role: label
+  copy_keys:
+  - texts.setup_frame.required_mark
+  says: The step's emoji and its label (its title when it has none), the asterisk while the value is empty.
+- id: line
+  kind: text
+  role: body
+  says: The step's description under the label, when the step declares no subtitle.
+- id: value
+  kind: text
+  role: value
+  copy_keys:
+  - texts.empty_value
+  says: The typed value quoted, "> Em branco" while empty.
+- id: picture
+  kind: picture
+  says: The looked-up account's picture beside the lines, with its page and the line asking to check it.
+- id: buttons
+  kind: buttons
+  says: Its Editar, beside the value while a declared picture is unknown, under the lines otherwise.
+# open: a row of the text step -> its buttons, in order
+rows:
+  card:
+  - name: edit
+    emoji: ''
+    says: Labelled by the step's `button.label` when it declares one.
+# open: variant names -> how a screen comes to draw it
+variants:
+  subtitled:
+    says: Its subtitle and line over the item; the item then carries no line.
+    keys:
+    - subtitle
+  pictured:
+    says: The value a lookup found shows the account's picture beside it, its page and the line asking to check it.
+    keys:
+    - image
+    - about
+  modal:
+    says: 'Its button opens a modal titled by the item''s emoji and name: one text input holding what was typed before.'
+    keys:
+    - label
+    - placeholder
+    - max_length
+  checked:
+    says: What is typed goes through its normalizer and its validator; a refusal reopens the modal holding what was typed.
+    keys:
+    - normalize
+    - validation
+rules:
+- says: A text step is a card of one item, its value quoted, marked while empty, with the button that opens its input.
+  pinned_by:
+  - tests/forms/actions/test_steps.py::test_a_text_step_is_a_card_of_one_item_marked_while_empty
+  - tests/forms/form/test_card_pages.py::test_a_text_step_is_a_card_item_whose_button_opens_its_input
+- says: A text step without a button label reads Editar.
+  pinned_by:
+  - tests/forms/form/test_card_pages.py::test_a_text_step_without_a_button_label_reads_edit
+- says: A step that declares a subtitle draws its title and line over the item.
+  pinned_by:
+  - tests/forms/actions/test_steps.py::test_a_text_step_that_declares_a_subtitle_draws_its_title_and_line_over_it
+- says: The modal opens only from the item's own button, never from Avançar; Avançar refuses the step while it holds no value, naming its field.
+  pinned_by:
+  - tests/forms/actions/test_steps.py::test_the_items_button_opens_the_modal_and_a_submit_keeps_the_card
+  - tests/forms/actions/test_steps.py::test_next_refuses_an_empty_text_step_naming_its_field
+- says: A refused value is told apart from the card and the modal reopens holding what was typed.
+  pinned_by:
+  - tests/behavioral/regressions/test_card.py::test_a_refused_modal_step_is_told_apart_and_reopens_prefilled
+do:
+- Give the input a realistic example as its placeholder ("shroud", "pewdiepie").
+- Keep `max_length` at 40, 100 at most for free text.
+dont:
+- Never open the modal from Avançar.
+in_code: Whether the button sits beside the value and whether the picture shows come from modal.py (render) and profiles.py; the buttons under the card are the setup frame's `step` row, drawn by card_buttons. The page sets the button's look and the text roles.

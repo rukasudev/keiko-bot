@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from typing import Any
 
+import app.core.markdown as markdown
 from app.core.calendar import mm_dd_label, stored_span_label
 from app.core.tokens import Token
 from app.forms.form.copy import text
@@ -73,25 +74,22 @@ def worded(value: Any, style: str | None, locale: str) -> str:
     return str(value)
 
 
-def quoted(value: str) -> str:
-    """`value` as a Discord quote, every line of it marked, not only its first."""
-    return "\n".join(f"> {line}" for line in value.split("\n"))
-
-
 def _lines(items: Sequence[str], style: str) -> str:
     if not items:
         return ""
 
-    if style == "quote" or (style == "code-block" and len(items) == 1):
-        return "".join(f"\n{quoted(item)}" for item in items)
+    if style == "quote":
+        return "".join(f"\n{markdown.value(item)}" for item in items)
 
     if style == "code-block":
-        return "\n```" + "\n".join(f"• {item}" for item in items) + "```"
+        return f"\n{markdown.messages(items)}"
     if style == "numbered":
-        return "".join(f"\n{index}. {item}" for index, item in enumerate(items, 1))
+        return "".join(
+            f"\n{markdown.numbered(index, item)}" for index, item in enumerate(items, 1)
+        )
     if style == "code":
-        return "".join(f"\n- `{item}`" for item in items)
-    return "".join(f"\n- {item}" for item in items)
+        return "".join(f"\n{markdown.list_item(f'`{item}`')}" for item in items)
+    return "".join(f"\n{markdown.list_item(item)}" for item in items)
 
 
 def format_single(value: Any, style: str | None, locale: str) -> str:

@@ -25,12 +25,39 @@ The rare fact that is essential and impossible to express in code may keep ONE s
 line. Short docstrings on public modules/classes/functions are fine; docstrings never
 appear mid-function.
 
-## 2. Magic values become constants in `app/constants.py`
+## 2. Magic values become constants in `app/constants.py`, looks become tokens
 
 Never define module-level constants in `app/ui/` or a command's folder. A shared or
 tunable value (a Discord limit, a window in seconds, the blank name of a field that
 carries only its value) goes to the matching class in `app/constants.py`
-(`DiscordLimits`, `Commands`, `Style`...: `Style.BLANK_FIELD_NAME`).
+(`DiscordLimits`, `Commands`, `Style`...: `Style.BLANK_FIELD_NAME`). A look is a
+token of the design catalog instead: a colour, a picture of Keiko, a button's look,
+a text role and a copy budget live in `app/design/tokens.yml`, read through
+`app/core/design.py` (`colour("danger")`, `picture("nerd")`,
+`platform_colour("kick")`, `markdown_of("label")`; the copy budgets by the tests,
+`tokens().budgets`), never as a hex, a URL or an emoji literal in the code. A command's
+own button writes its `style` and `emoji` beside its label in `ui.buttons.<name>` of
+its copy.yml, read through `button_look` and `copy_button` (`app/ui/buttons.py`), and
+`button_style` there is the one converter to discord.py's styles. A
+button's look is its component's row: the engine draws a row with
+`button_row("<component>", "<row>", pressed, locale)` or one button of it with
+`one_button`, app/ui and a command read `look()` of `app/core/design.py`, and a
+feature's own buttons sit in the row's place for them (`feature: true`) in their own
+look. Every `Screen` names the component that draws it
+(`Screen.component`), and a card drawn outside the engine names its own
+(`component_frame` and `CardMessage` in `app/ui/embed.py`); both wear that
+component's accent and picture (`component_accent()`, `component_picture()`), which
+`tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py`
+checks on every card drawn, refusing a Components V2 message that names none. `tests/forms/test_boundary.py` holds the line in the
+platform (`app/forms`), `app/ui` and every command (`app/commands`): it refuses there
+a colour written in code (a hex or a named discord.py colour) and a style or an emoji
+written in a button's own call, and anywhere in `app/` the address of a picture of
+Keiko. Two lists keep looks in code, and both only shrink: `KEPT_LOOKS`, the page
+arrows of `app/ui/pagination.py`, which no button of buttons.yml labels, and
+`KEPT_OPERATOR_LOOKS`, the team's own screens on the admin server. The log channels'
+colours and buttons (`LogTypes` in `app/constants.py`, `app/core/journey.py`) are the
+team's too and sit outside the scan. A Discord limit, a timing and a domain value
+stay in `app/constants.py`.
 
 ## 3. No hyper-specific constant explosions
 
@@ -121,17 +148,20 @@ means the helper is in the wrong module (rule 24).
 Timeouts, cooldowns, notice lifetimes, and preview limits live in `ViewConstants`
 (`app/constants.py`), and every view/modal reads them from there — never a literal,
 never a command-prefixed constant. Domain numerics (a retention TTL, a per-message
-cap) keep the command's prefix in `Commands`. Refines rules 2-3: a UI tunable is
-always "genuinely shared".
+cap) keep the command's prefix in `Commands`. What a screen looks like (its colours,
+pictures, button looks, text roles and copy budgets) is no tunable of
+`ViewConstants`: it is a token of `app/design/tokens.yml` (rule 2). Refines rules
+2-3: a UI tunable is always "genuinely shared".
 
 ## 13. The typed layers are typed, linted and silent
 
 `make lint` runs `ruff` (format plus `E`, `F`, `I`, `D1xx` on public names, `C901`,
 `ARG`, `RET`) at 88 columns, with two blank lines between top-level definitions, over
 `app/forms/`, `app/data/`, `app/migrations/`, the whole of `app/commands/`, the
-registry, the `when` grammar, the facts, dispatch, groups, copy loader, copy schema and
-calendar of `app/core/` (`commands.py`, `conditions.py`, `facts.py`, `dispatch.py`,
-`groups.py`, `i18n.py`, `copy_schema.py`, `calendar.py`, `tokens.py`), `app/decorators.py`, `app/types/cogs.py`, the pagination, embeds,
+registry, the `when` grammar, the facts, dispatch, groups, copy loader, copy schema,
+design catalog, text roles and calendar of `app/core/` (`commands.py`,
+`conditions.py`, `design.py`, `markdown.py`, `facts.py`, `dispatch.py`, `groups.py`, `i18n.py`, `copy_schema.py`,
+`calendar.py`, `tokens.py`), `app/decorators.py`, `app/types/cogs.py`, the pagination, embeds,
 records browser and step strip of `app/ui/` (`pagination.py`, `embed.py`,
 `records.py`, `step_strip.py`),
 `tests/forms/` and `tests/core/`, and `ruff check --select F401,F821` over all of
@@ -355,7 +385,8 @@ command, a cog module without its `setup(bot)` (`docs/commands.md`).
 ## 27. Every YAML type is its own schema, and its reference is generated
 
 Every kind of YAML Keiko reads (`form.yml`, `vocabulary.yml`, `copy.yml`, each file of
-`app/languages/`, `global.yml`, `catalog.yml`) has one pydantic root model registered
+`app/languages/`, `global.yml`, `catalog.yml`, the design catalog's `tokens.yml`,
+`components/<id>.yml`, `flows.yml` and `styles.yml` under `app/design/`) has one pydantic root model registered
 in `YAML_TYPES` (`app/core/commands.py`), and the YAML is that model: `extra="forbid"`
 at every level, no alias layer (what an author writes is the field's name), no node
 rebuilt from known keys, `type` as the discriminator of step and section types, and
@@ -367,7 +398,9 @@ an open map of states the code picks by name. Every field carries a
 `Field(description=...)` of one sentence saying what it makes the bot do, with an
 `examples=` where the value is not obvious, and its role,
 `json_schema_extra={"role": ...}` (`identity`, `copy`, `visual`, `behavior`,
-`conditions`, `data`, `structure`: `docs/commands.md`); its English has a Portuguese in
+`conditions`, `data`, `structure`, and `docs` for the design catalog's prose and
+references, which the design page reads and the tests check, and which the bot
+carries but never draws: `docs/commands.md`); its English has a Portuguese in
 `scripts/keiko/yamldoc/translations.yml`. A mapping whose keys the author chooses is an
 `Open[T]` (`app/core/commands.py`), never a plain `dict` or `Mapping[str, Any]`, and a
 file writes it under one comment line `# open: <what the keys are> -> <what each child
@@ -443,7 +476,9 @@ When a block ends in a `return` and more code follows it at the level the block
 returns to, a blank line separates them, so the early exit reads as a step of its
 own. A `return` that ends its function needs nothing after it, and an `elif`, `else`,
 `except` or `finally` that continues the same statement follows it directly. Refines
-rule 20.
+rule 20. `tests/forms/test_boundary.py` refuses a block that returns followed by more
+code with no blank line in the files its `KEEPS_A_BLANK_AFTER_RETURN` lists, every
+module the design system added among them, a list that only grows.
 
 ```python
 # WRONG

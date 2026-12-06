@@ -13,7 +13,7 @@ change touches.
 | A new or changed test | `.claude/rules/testing.md` (where it goes, how it drives Keiko, what it asserts), then `docs/form-scenario-testing.md` for the harness's actions |
 | A new command, or a change to one command's folder | `docs/commands.md` |
 | A form, a card, a panel, the engine | `docs/form-configuration.md` §3 (schema and step types), §5 (extension points) and §6 (feature modules); §7 for the Discord adapter |
-| A setup or panel screen, a dialog, a question, a posted notice | `docs/design-system.md` (each component, when to use it and the key that draws it; section 17, the catalog, for which field style fits which data in a new command), then the skill below for its words |
+| A setup or panel screen, a dialog, a question, a posted notice | "The design system" below, then `docs/design-system.md` (each component, when to use it, the `type` and keys that pick it; its field and screen catalog for which field style fits which data in a new command) and the skill below for its words |
 | Text a user sees | `.claude/skills/keiko-writing-style/SKILL.md`, the copy block of the primitive that draws it in `docs/commands.md`, and "The token syntax" there for any value the text does not hold |
 | Any YAML key (a form, a copy, a shared copy file, the vocabulary, the catalog) | `docs/yaml-reference.html`, the reference generated from the schemas (`make docs` after a change) |
 | A metric, an event or a log line | `docs/analytics.md` |
@@ -34,6 +34,15 @@ change touches.
 - /configurar and the greeting: `app/commands/setup/`; statistics: `app/core/feature_health.py`.
 - Developer tooling: `scripts/keiko/` (`make logs`, `make repair-birthdays`, `make soak`, `make command`); never imported by `app/`, left out of the image.
 - Tests: `tests/forms/` (form engine contracts), `tests/behavioral/{scenarios,contracts,regressions,golden}/`, the tree's guards `tests/test_structure.py`, `tests/test_commands.py`, `tests/core/test_i18n.py`, and the YAML guards `tests/test_yaml_reference.py` (the reference is current, every field described) and `tests/test_yaml_layout.py` (every file in schema order, an `# open:` line above each open block).
+
+## The design system
+
+- The source of truth is the design catalog in `app/design/`: `tokens.yml` (colours, pictures, button looks, text roles, copy budgets), `components/<id>.yml` (each component, its rows, variants and rules), `flows.yml` (the screens an admin walks through) and `styles.yml` (the field and screen catalog: what each field style is for, the review's patterns, the screens that differ on purpose and the known drifts). `app/core/design.py` reads it once at boot, and the bot draws every colour, picture, button look, row and text role from it.
+- `docs/design-system.html` and `docs/design-system.md` are generated from it by `make docs`; never edit them by hand.
+- A new screen starts from the `new_screen` flow and is built by picking components: the step or section `type` and the keys each component lists under `picked_by` and its variants.
+- A look changes in the catalog, by hand or with `python -m scripts.keiko design serve`, never as a literal in code; `tests/forms/test_boundary.py` refuses one.
+- Prove every change with `python -m scripts.keiko design diff <base>`. A change that moves a screen gets its row in `docs/ux-changes.md` and its goldens.
+- Production changes only with a reviewed commit and a published version.
 
 ## The gate
 

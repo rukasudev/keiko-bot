@@ -28,8 +28,9 @@ The engine splits a session in layers with a fixed dependency direction
 features; the engine depends on nothing internal but itself, `app/constants.py`,
 the pure calendar `app/core/calendar.py`, the pure registry `app/core/commands.py`,
 the `when` grammar and its evaluator `app/core/conditions.py`, the leading emoji of
-a label `app/core/emoji.py`, the facts and the
-context `app/core/facts.py`, and the copy loader `app/core/i18n.py`, through which it
+a label `app/core/emoji.py`, the facts and the context `app/core/facts.py`, the
+design catalog `app/core/design.py` and its text roles `app/core/markdown.py`, and
+the copy loader `app/core/i18n.py`, through which it
 reads a shared block's overrides (`block_texts` in `app/forms/form/copy.py`; the
 removal question)):
 
@@ -179,14 +180,14 @@ lines are enforced by `tests/forms/test_boundary.py` and, for the key literals,
    also starts on the message the click came from, and the
    adapter tells the engine so (`Context.back_to_opener`); the engine then
    draws the first screen of the setup (`Form.returns_to_opener`: the first
-   allowed step) with a grey Back where its Cancel was (`Form.framed`, on
-   every screen `show` and `rerender` draw for that step), and that Back,
-   which has no previous step to land on, closes the session as a discard:
+   allowed step) with its grey Back, and that Back, which has no previous
+   step to land on, closes the session as a discard (`_back_to_opener`):
    `setup.discarded`, `Status.CANCELLED`, the discarded story, no keep or
    discard question, and `ReturnToOpener` in place of `Finalize("discarded")`,
    which the `Executor` runs by drawing the view `back` returns on the
    setup's message (`Executor.return_to_opener`, through `hand_back`). Every
-   later screen keeps its own Back and Cancel, and so does a child session.
+   later screen keeps its own Back, and no screen of a setup or of a child
+   session has a Cancel (3.6).
    A manager opened with one ends its panel's row with a grey Back
    (`Manager.panel_screen`, after Ajuda: a view's own actions come before Back,
    and the panel has no Cancel), which closes the session quietly
@@ -265,7 +266,7 @@ the form says today.
 
 | `type` | Model | What it renders |
 |---|---|---|
-| `intro` | `IntroStep` | the first screen: the setup frame alone (3.6), its title and `description` saying what the feature does, then Confirm; `media` is a picture or GIF of the feature at work drawn under the description and the step strip and sent as one of the message's files (3.6): a file under `app/assets/`, or the name its locale files share (`intros/<command>.gif` for `intros/<command>.pt-br.gif` and `intros/<command>.en-us.gif`), the session's locale drawn and the Portuguese file when that locale has none (`IntroStep.media_path`, resolved when the form compiles, refused when a locale has no file); every intro shows its command's GIF, one per locale, under `app/assets/intros/` (drawn offline from the prints renderer's chat scenes; the generators stay outside the repo, code-style rule 9); `thumbnail` (`default`, `nerd` or `cake`, `KeikoIcons.BY_NAME`; `default` when left out) is the picture beside the title of every setup screen; `panel: {description}` is the manager panel's intro, written as what the feature is doing (falls back to `description`) |
+| `intro` | `IntroStep` | the first screen: the setup frame alone (3.6), its title and `description` saying what the feature does, then Confirm; `media` is a picture or GIF of the feature at work drawn under the description and the step strip and sent as one of the message's files (3.6): a file under `app/assets/`, or the name its locale files share (`intros/<command>.gif` for `intros/<command>.pt-br.gif` and `intros/<command>.en-us.gif`), the session's locale drawn and the Portuguese file when that locale has none (`IntroStep.media_path`, resolved when the form compiles, refused when a locale has no file); every intro shows its command's GIF, one per locale, under `app/assets/intros/` (drawn offline from the prints renderer's chat scenes; the generators stay outside the repo, code-style rule 9); `thumbnail` (`default`, `nerd` or `cake`, the `pictures` of `app/design/tokens.yml`; `default` when left out) is the picture beside the title of every setup screen; `panel: {description}` is the manager panel's intro, written as what the feature is doing (falls back to `description`) |
 | `text` | `TextStep` | a card of one item whose button opens a modal with one text input, always required (its `description` under the item's label, or, with `subtitle: true`, its title and description as the screen's subtitle; `label`, the title when left out, `placeholder`, `max_length`, `normalize: {name}`: a registered input normalizer such as `handle`, no spaces around, no leading @, lower case, or `lowercase`; `validation`, `transform`, `format`); `lookup_answers` keeps named values of the lookup its modal ran (`answer_key: service.field`) as hidden answers a later description reads with `${answer.answer_key\|fallback}`, never listed and never saved; `image` names one of them that holds the picture of this step's value (the StreamElements streamer's avatar) and `about: {link}` the one of its page: the step, the review and the panel draw the picture beside the value, the page's link and a line asking to check the picture (never the account's bio), the button on a row under them ("A looked-up value's picture"); the compiler refuses a key the step does not look up |
 | `single_choice` | `SingleChoiceStep` | one button per `options` entry (`label`, `value`, `style` (the button's colour), `description`), or, when every option declares a `description`, one block per option, its label in bold over its sentence with a Choose beside it (`Choice.button_label`, block links' "Qual o alcance da regra?", step 52 round 8), the chosen option's reading Chosen, blue (`Choice.chosen_label`, `buttons.chosen`, `block_labels` in `actions/action.py`; round 13), the others Choose in their `style`, grey by default; `required` refuses Confirm with nothing chosen; a press answers the option's value, typed as the option declares it; summaries show the chosen option's label unless the step declares a `format` |
 | `card` | `CardStep` | a Components V2 card whose sections each edit part of the answer (3.3) |
@@ -364,8 +365,8 @@ lines, in place of a button that would open a screen of its own (the section
 kind's `controls`): a channel select, a member select, a select of the declared
 options (each option's `description` under its label), a select of several
 options, the native selects of a `selects` section, a select of the designs,
-and two buttons Sim / Não for a yes or no, the current one primary and the other
-secondary (Discord's radio group only lives inside a modal). A section's picture is
+and a select of Sim / Não for a yes or no (a `value_select` of two options;
+Discord's radio group only lives inside a modal). A section's picture is
 drawn under its lines, or under its select when the section draws no lines (a
 banner, an uploaded image); a picked member's picture (a section kind that declares
 `portrait`) is not drawn on a step: small beside a short label it left a hole above
@@ -400,16 +401,16 @@ Independent of both, an asterisk marks a required field only while it is empty
 either kind of card; it goes away once the field holds a value, and a field required
 under a condition (`required: {when}`) carries it only while the condition holds. Next
 refuses an empty required field on its own step. A pick on the card
-is a `Drafted` change of that section's key, the way a select reports it, and a
-button reports its value as `set:<key>=<value>`; the card is drawn again with
-the new draft. A section typed in a modal (`title_content`, `file_upload`,
+is a `Drafted` change of that section's key, the way a select reports it (only a
+`single_choice` step's buttons report `set:<key>=<value>`); the card is drawn
+again with the new draft. A section typed in a modal (`title_content`, `file_upload`,
 `modal_input`) keeps the button that opens it, a `list` keeps its Add and
 Remove, and a `group` keeps the button that opens its screen. The screen a section's button opened (`press`) stays only for an
 `edit: field` part edit, which opens that one section from the panel or the
 review: the channel select, the role selects, the design gallery with every
-banner drawn, each select on the value saved (`test_a_part_edit_picker_opens_on_the_saved_value`).
-A section with no `press` (`value_select`, `user_select`) has no such screen: its
-part edit draws the card, its select on the value saved, and the pick saves
+banner drawn, each on the value saved (`test_a_part_edit_picker_opens_on_the_saved_value`).
+A section with no `press` (`value_select`, `user_select`) has no screen of its own: its
+part edit draws the card again, its select on the value saved, and the pick saves
 (`_open_section` draws the card when the press brings neither a screen nor a change;
 `test_a_part_edit_of_a_select_drawn_on_the_card_opens_the_card_on_the_saved_value`).
 
@@ -629,7 +630,8 @@ asks the feature's `prefetch` for it (`Runtime._accounts`, kept in `KeptAccounts
 `Context.accounts`; nothing is stored in the document.
 The feature's own operations (`PanelExtras.actions`, one `Operation(title,
 description, button)` per aside of its `panel_asides`, the name and line read from
-`command.panel.actions.<aside>` of its copy) are the panel's last category, `###
+`command.panel.actions.<aside>` of its copy, the button and its emoji from
+`ui.buttons.<aside>`) are the panel's last category, `###
 Ações` (`texts.panel_actions.title`), one row each: its bold name over what it does
 in `-#` subtext, with its button beside, the operation's emoji drawn once, on the
 button (`_operations` in `manager.py`); there is no Ações button. The settings above
@@ -730,7 +732,7 @@ stays a modal. Nothing a form declares draws it, and no step kind repeats it.
   title's leading emoji (`leading_emoji` in `summary.py`, or the intro's
   `emoji`) before `texts.setup_frame.title` (`Configurando $feature`, the title
   without its emoji), the intro's `description` with its tokens filled, and
-  `KeikoIcons.BY_NAME[intro.thumbnail]`. An edit the panel opened (the feature
+  `picture(intro.thumbnail)` (`app/core/design.py`). An edit the panel opened (the feature
   has a saved document) is titled instead for what it edits, by the name the
   panel gives it: an item's heading (`Notificação #1`), the list's item card's
   title for an addition, a part's label (`Canal`) or the step's title, over
@@ -781,8 +783,8 @@ stays a modal. Nothing a form declares draws it, and no step kind repeats it.
 - The step strip is the counter drawn, the owner's numbered design: right under
   the description of every screen whose frame counts its step, one circle per
   step on a line, the steps done checked in Keiko's blue
-  (`Style.BACKGROUND_COLOR`), the current one filled blue with its number inside
-  a soft halo, the next ones outlined grey (`Style.MUTED_COLOR`), the line blue up
+  (the `brand` colour), the current one filled blue with its number inside
+  a soft halo, the next ones outlined grey (the `muted` colour), the line blue up
   to the current step and grey after it. `strip_png(number, count)`
   (`app/ui/step_strip.py`) paints it with PIL and Poppins Bold
   (`app/assets/fonts/`), at `ViewConstants.STEP_STRIP_SCALE` times
@@ -875,9 +877,12 @@ stays a modal. Nothing a form declares draws it, and no step kind repeats it.
   and `optionals_description`, each item its value and a Configurar, and Back
   returns to the essentials. A saved feature's edit draws the whole card.
 - The buttons below a setup screen follow `actions/action.py`, never a Cancel:
-  `setup_buttons(place, locale, *, back, preview=False)` draws the `intro`'s one
-  blue Configurar (`buttons.configure`, answering the intro) and, on the `last`
-  screen, Pré-visualizar when declared (grey, first) then a green Confirmar;
+  `setup_buttons(place, locale, *, back, preview=False)` draws the setup frame's
+  row of its place (`intro`, `step`, `last` or `saves`): the intro's blue
+  Configurar (`buttons.configure`, answering the intro), a step's blue Avançar, a
+  green Confirmar on the `last` screen and on a step that `saves`, Pré-visualizar
+  before it when declared (grey, first), each followed by a grey Voltar when there
+  is somewhere to go back to;
   `card_buttons(context, previewed, back)` draws a step's: a card's grey
   Pré-visualizar when it declares a `preview`, then a blue Avançar
   (`buttons.done`), or a green Confirmar when the step saves; each followed by a
@@ -960,8 +965,8 @@ screen that asked again and then answers with the message of the error block
 (`error_message`, `app/forms/form/copy.py`) in the admin's locale on an ephemeral message of its own (`ShowError`), the last
 thing the admin sees: a card section's modal reopens with what was typed, and
 a modal step (Discord takes no second modal after a modal submit) becomes a
-one-field card with the typed value and an Edit that reopens the modal
-prefilled (`render` in `app/forms/form/actions/modal.py`). A refusal without a target (a picker
+card whose modal reopens with what was typed (`render` in
+`app/forms/form/actions/modal.py`). A refusal without a target (a picker
 confirmed empty) only sends the message.
 `setup.required_missing` is emitted only for missing fields, every other
 refusal emits `setup.validation_failed`, whose `error_key` is the error's bare
@@ -1104,7 +1109,7 @@ labels in `value`, because v0.9.0 shows and matches them.
   components (`CV2_MAX_COMPONENTS`), counted by `card_components`: the frame
   (the header, the step strip, the divider and the footer), each section's one text (its heading,
   its description and its lines, joined) and divider, its controls with their rows
-  (`controls_drawn`: a select and its row, two buttons and their row for a yes or no, each select of a
+  (`controls_drawn`: a select and its row, each select of a
   `selects` section, Edit and Reset for a section that keeps a default), one
   more for a picture (`pictured`), and the buttons below with their rows
   (Preview when declared, Back only on a card some step other than the intro

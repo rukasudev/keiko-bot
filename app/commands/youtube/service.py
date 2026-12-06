@@ -10,7 +10,7 @@ import discord
 from app import bot, logger
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
-from app.core import analytics
+from app.core import analytics, design
 from app.core.cache import claim_redis_key, release_redis_key
 from app.core.commands import WebhookEvent, WebhookReply
 from app.core.mentions import mention_of
@@ -240,7 +240,7 @@ def create_video_notification_embed(
             "tags": ", ".join((video_info.get("tags") or [])[:3]),
         },
         url=video_url(video_id),
-        colour=discord.Colour(constants.YOUTUBE_COLOR),
+        colour=discord.Colour(int(design.platform_colour("youtube"), 16)),
         thumbnail=str(picture.get("url") or ""),
         author=str(youtuber_info.get("title") or handle),
         author_url=f"https://www.youtube.com/{handle}" if handle else "",

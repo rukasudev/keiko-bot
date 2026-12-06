@@ -3,8 +3,11 @@ from typing import Any, Awaitable, Callable, Optional, Sequence, Tuple
 import discord
 
 from app.constants import ViewConstants as view_constants
+from app.core.design import look
 from app.core.trace import trace_scope
 from app.core.utils import is_guild_admin, ml, speak
+from app.ui.buttons import button_style
+from app.ui.embed import NamedCard, CardMessage
 
 
 class ConfirmActionView(discord.ui.View):
@@ -25,6 +28,10 @@ class ConfirmActionView(discord.ui.View):
         self.locale = locale
         self.confirm.label = ml(confirm_label_key, locale=locale)
         self.cancel.label = ml(cancel_label_key, locale=locale)
+        confirm = look("question", "confirmed", "confirm")
+        cancel = look("question", "confirmed", "cancel")
+        self.confirm.style = button_style(confirm.style)
+        self.cancel.style = button_style(cancel.style)
         if more:
             self.remove_item(self.cancel)
             for item in more:
@@ -40,7 +47,7 @@ class ConfirmActionView(discord.ui.View):
             return
         await interaction.response.edit_message(view=None)
 
-    @discord.ui.button(style=discord.ButtonStyle.green)
+    @discord.ui.button()
     async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         speak(interaction, self.locale)
         if self._trace_name:
@@ -56,7 +63,7 @@ class ConfirmActionView(discord.ui.View):
             await self._on_confirm(interaction)
         self.stop()
 
-    @discord.ui.button(style=discord.ButtonStyle.red)
+    @discord.ui.button()
     async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
         speak(interaction, self.locale)
         if self._on_cancel:
@@ -67,19 +74,20 @@ class ConfirmActionView(discord.ui.View):
 
 
 Answered = Callable[[discord.Interaction], Awaitable[None]]
-Redraw = Callable[[discord.ui.Container[Any]], Awaitable[None]]
+Redraw = Callable[[NamedCard], Awaitable[None]]
 
 
-class ConfirmActionCard(discord.ui.LayoutView):
+class ConfirmActionCard(CardMessage):
     """A question drawn as a Components V2 card, with Confirm, the `more` items and
     Cancel in one row below it, answered once; `answers` (now and later) turn them
     into a blue now and a grey later. Cancel takes the question away unless
-    `on_cancel` answers it, and `on_timeout` runs when nobody answers in time. Its
-    buttons' ids end in the view's own id, so two cards never share a click."""
+    `on_cancel` answers it, and `on_timeout` runs when nobody answers in time; the
+    message names the component its card is drawn as. Its buttons' ids end in the
+    view's own id, so two cards never share a click."""
 
     def __init__(
         self,
-        card: discord.ui.Container[Any],
+        card: NamedCard,
         on_confirm: Answered,
         locale: str,
         more: Sequence[discord.ui.Item[Any]] = (),
@@ -87,7 +95,7 @@ class ConfirmActionCard(discord.ui.LayoutView):
         on_cancel: Optional[Answered] = None,
         on_timeout: Optional[Callable[[], Awaitable[None]]] = None,
     ) -> None:
-        super().__init__(timeout=view_constants.SHORT_TIMEOUT_SECONDS)
+        super().__init__(card, timeout=view_constants.SHORT_TIMEOUT_SECONDS)
         self._on_confirm = on_confirm
         self._on_cancel = on_cancel or take_away
         self._on_late = on_timeout
@@ -97,14 +105,16 @@ class ConfirmActionCard(discord.ui.LayoutView):
             ml("buttons.confirm.label", locale=locale),
             ml("buttons.cancel.label", locale=locale),
         )
+        yes = look("question", "answered" if answers else "confirmed", "confirm")
+        no = look("question", "answered" if answers else "confirmed", "cancel")
         confirm: discord.ui.Button[Any] = discord.ui.Button(
             label=now,
-            style=discord.ButtonStyle.primary if answers else discord.ButtonStyle.green,
+            style=button_style(yes.style),
             custom_id=f"card_confirm:{self.id}",
         )
         cancel: discord.ui.Button[Any] = discord.ui.Button(
             label=later,
-            style=discord.ButtonStyle.secondary if answers else discord.ButtonStyle.red,
+            style=button_style(no.style),
             custom_id=f"card_cancel:{self.id}",
         )
         confirm.callback = self._confirmed
@@ -112,7 +122,6 @@ class ConfirmActionCard(discord.ui.LayoutView):
         self.buttons: discord.ui.ActionRow[Any] = discord.ui.ActionRow(
             confirm, *more, cancel
         )
-        self.add_item(card)
         self.add_item(self.buttons)
 
     async def close(
@@ -155,16 +164,14 @@ async def take_away(interaction: discord.Interaction) -> None:
     await interaction.delete_original_response()
 
 
-async def answer_with(
-    interaction: discord.Interaction, card: discord.ui.Container[Any]
-) -> Redraw:
+async def answer_with(interaction: discord.Interaction, card: NamedCard) -> Redraw:
     """Draw `card` as the answer to the click: over the message clicked while nothing
     answered the click yet (the question a yes answers), else on a message of its
     own; what it returns draws the next card in the same place."""
     if not interaction.response.is_done():
         await interaction.response.edit_message(view=_shown(card))
 
-        async def over_the_question(again: discord.ui.Container[Any]) -> None:
+        async def over_the_question(again: NamedCard) -> None:
             await interaction.edit_original_response(view=_shown(again))
 
         return over_the_question
@@ -173,13 +180,11 @@ async def answer_with(
         view=_shown(card), ephemeral=True, wait=True
     )
 
-    async def on_its_message(again: discord.ui.Container[Any]) -> None:
+    async def on_its_message(again: NamedCard) -> None:
         await message.edit(view=_shown(again))
 
     return on_its_message
 
 
-def _shown(card: discord.ui.Container[Any]) -> discord.ui.LayoutView:
-    view = discord.ui.LayoutView()
-    view.add_item(card)
-    return view
+def _shown(card: NamedCard) -> CardMessage:
+    return CardMessage(card)

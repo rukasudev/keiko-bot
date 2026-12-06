@@ -6,6 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
+import app.core.markdown as markdown
 from app.forms.form.actions import Refusal
 from app.forms.form.actions.action import (
     Context,
@@ -17,7 +18,6 @@ from app.forms.form.actions.action import (
 )
 from app.forms.form.actions.configuration_card import joined_labels
 from app.forms.form.components import (
-    Button,
     Card,
     CardHeader,
     Input,
@@ -28,6 +28,7 @@ from app.forms.form.components import (
 from app.forms.form.copy import text
 from app.forms.form.form_state import Answer, FormSession
 from app.forms.form.form_yaml import TextStep
+from app.forms.form.looks import Pressed, button_row
 from app.forms.form.profiles import Pictured, profile
 from app.forms.form.responses.styles import empty_value, format_value
 from app.forms.form.responses.summary import step_title
@@ -79,16 +80,23 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
     described = description_of(step, session, context)
     pictured = Pictured(step.image, step.about, step.lookup_answers)
     found = profile(pictured, value, session.values(), context.accounts, locale)
+    edit = {"edit": Pressed("section:0", pressed or None)}
+    buttons = (
+        button_row("looked_up_picture", "step", edit, locale)
+        if found
+        else button_row("text", "card", edit, locale)
+    )
     item = SectionView(
         0,
         step.key,
-        f"{step.emoji or ''} **{_name(step, context)}**{mark}".strip(),
-        (f"> {shown}",),
-        (Button(pressed or text("buttons.edit.label", locale), "section:0"),),
+        f"{step.emoji or ''} {markdown.label(_name(step, context))}{mark}".strip(),
+        (markdown.value_line(shown),),
+        buttons,
         description="" if step.subtitle else described,
         beside=found is None and bool(step.image),
         thumbnail=found.picture if found else "",
         about=found.lines if found else (),
+        kind="text",
     )
     header = (
         CardHeader(heading_of(step, locale, context.scope), described)
@@ -100,6 +108,7 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
         buttons=card_buttons(context),
         flavour="components_v2",
         layout_footer=footer_of(step, locale),
+        component="text",
     )
 
 
@@ -119,6 +128,7 @@ def modal_screen(step: Any, session: FormSession, context: Context) -> Screen:
         modal_title=f"{step.emoji or ''} {titled}".strip(),
         components=(TextInputs(step.key, (typed,)),),
         flavour="modal",
+        component="text",
     )
 
 

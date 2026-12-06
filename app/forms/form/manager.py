@@ -11,14 +11,15 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from app.constants import Emojis, KeikoIcons
+import app.core.markdown as markdown
+from app.constants import Emojis
 from app.core.conditions import Scope
+from app.core.design import component_picture
 from app.core.emoji import leading_emoji, without_leading_emoji
 from app.core.facts import filled
 from app.forms.form import events as ev
 from app.forms.form.actions.action import (
     Context,
-    back_button,
     caption,
     feature_name,
     footer_of,
@@ -95,6 +96,7 @@ from app.forms.form.form_yaml import (
     overridden_text,
     produced_keys,
 )
+from app.forms.form.looks import Pressed, button_row, one_button
 from app.forms.form.profiles import Accounts, Looked, pictured_groups
 from app.forms.form.responses.responses import (
     document_answers,
@@ -112,6 +114,7 @@ from app.forms.form.responses.summary import (
     kept_items,
     led_by_its_list,
     list_adder,
+    list_adding,
     listed,
     panel_groups,
     panel_rows,
@@ -259,7 +262,8 @@ class Manager(Engine):
         if not self.context.back_to_opener:
             return screen
 
-        return replace(screen, buttons=(*screen.buttons, back_button(self.locale)))
+        back = button_row("panel", "below", {"back": Pressed("back")}, self.locale)
+        return replace(screen, buttons=(*screen.buttons, *back))
 
     def open_child(
         self,
@@ -573,7 +577,7 @@ def panel_screen(
         info=panel.info,
         info_title=panel.info_title,
         info_action=panel.info_action,
-        thumbnail=KeikoIcons.IMAGE_01,
+        thumbnail=component_picture("panel"),
         edit_label=label("edit", locale),
         remove_label=label("remove_item", locale),
     )
@@ -585,6 +589,7 @@ def panel_screen(
         buttons=_without_its_emoji(buttons, leading_emoji(named)),
         flavour="components_v2",
         layout_footer=first.footer.get(locale) if first.footer else "",
+        component="panel",
     )
 
 
@@ -618,7 +623,7 @@ def _draws_its_list(definition: FormDefinition, groups: Sequence[PanelGroup]) ->
     if screened is not None and screened.collapsed:
         return True
     add = f"add:{composition.key}"
-    actions = [part.action for group in groups for part in group.parts]
+    actions = [part.button for group in groups for part in group.parts]
     actions += [button.action for group in groups for button in group.actions]
     actions += [
         button.action
@@ -667,18 +672,19 @@ def _pages(
         return ()
     index = min(max(page, 0), len(pages) - 1)
     shown = pages[index]
-    heading = f"### {shown.title}"
+    heading = markdown.block_heading(shown.title)
     head = (heading, shown.description) if shown.description else (heading,)
     composition = definition.composition
     actions: tuple[Button, ...] = ()
 
     if len(pages) > 1:
         last = len(pages) - 1
-        previous, following = label("previous_page", locale), label("next_page", locale)
-        actions = (
-            Button(previous, f"page:{max(index - 1, 0)}", disabled=index == 0),
-            Button(following, f"page:{min(index + 1, last)}", disabled=index == last),
-        )
+        before, after = f"page:{max(index - 1, 0)}", f"page:{min(index + 1, last)}"
+        pressed = {
+            "previous_page": Pressed(before, disabled=index == 0),
+            "next_page": Pressed(after, disabled=index == last),
+        }
+        actions = button_row("list", "pages", pressed, locale)
     if composition is None:
         return (PanelGroup(None, heading, (*head, *shown.lines), actions=actions),)
 
@@ -689,17 +695,7 @@ def _pages(
 
     count = len(items_of(document, composition.key))
     add = list_adder(composition, count, f"add:{composition.key}", locale)
-    part = PanelPart(
-        composition.key,
-        head,
-        add.label,
-        add.action,
-        add.emoji or "",
-        shown.lines,
-        actions,
-        add.disabled,
-        add.description,
-    )
+    part = PanelPart(composition.key, head, add, shown.lines, actions)
     return (PanelGroup(None, heading, (), (part,), keys=(composition.key,)),)
 
 
@@ -712,21 +708,16 @@ def _footer(
     beside: frozenset[str] = frozenset(),
     paged: bool = False,
 ) -> tuple[PanelGroup, ...]:
-    buttons: list[Button] = []
+    pressed: dict[str, Pressed] = {}
     composition = definition.composition
     searched = composition is not None and composition.search is not None
     if composition is not None and searched and composition.key not in empty:
-        buttons.append(
-            Button(
-                label("search", locale),
-                "search",
-                emoji="🔎",
-                description=caption("search", locale),
-            )
-        )
+        pressed["search"] = Pressed("search", description=caption("search", locale))
     if composition is not None and searched and paged:
         count = len(items_of(document, composition.key))
-        buttons.append(list_adder(composition, count, f"add:{composition.key}", locale))
+        adding = list_adding(composition, count, f"add:{composition.key}", locale)
+        pressed["add"] = adding
+    buttons = list(button_row("panel", "under_blocks", pressed, locale))
     entries: dict[str, Button] = {}
     for row in rows:
         if row.group in beside:
@@ -747,7 +738,7 @@ def _titled_settings(
     if not panel.actions or not groups or groups[0].heading:
         return tuple(groups)
 
-    heading = f"### {text('texts.panel_actions.settings', locale)}"
+    heading = markdown.block_heading(text("texts.panel_actions.settings", locale))
     first = groups[0]
     titled = replace(first, heading=heading, lines=(heading, *first.lines))
     return (titled, *groups[1:])
@@ -757,15 +748,15 @@ def _operations(panel: PanelExtras, locale: str) -> tuple[PanelGroup, ...]:
     if not panel.actions:
         return ()
 
-    heading = f"### {text('texts.panel_actions.title', locale)}"
+    heading = markdown.block_heading(text("texts.panel_actions.title", locale))
     parts = tuple(
         PanelPart(
             operation.button.action,
-            (f"**{operation.title}**", f"-# {operation.description}"),
-            operation.button.label,
-            operation.button.action,
-            operation.button.emoji or "",
-            description=operation.button.description,
+            (
+                markdown.label(operation.title),
+                markdown.secondary(operation.description),
+            ),
+            operation.button,
         )
         for operation in panel.actions
     )
@@ -782,34 +773,32 @@ def panel_buttons(
 ) -> tuple[Button, ...]:
     """Every manager button in the order the panel shows them, the views of the
     settings the feature adds first."""
-    buttons: list[Button] = list(panel.extra_buttons)
+    pressed: dict[str, Pressed] = {}
 
     if not sections_cover:
-        buttons.append(_button("edit", "edit", "📝", locale))
+        pressed["edit"] = _pressed("edit", "edit", locale)
     if panel.enabled:
-        buttons.append(_button("pause", "lifecycle:pause", "⏸️", locale))
+        pressed["pause"] = _pressed("pause", "lifecycle:pause", locale)
     else:
-        buttons.append(_button("unpause", "lifecycle:unpause", "▶️", locale))
-    buttons.append(_button("disable", "lifecycle:disable", "⏹️", locale))
+        pressed["unpause"] = _pressed("unpause", "lifecycle:unpause", locale)
+    pressed["disable"] = _pressed("disable", "lifecycle:disable", locale)
     composition = definition.composition
 
     if composition is not None and not inline:
         count = len(items_of(document, composition.key))
         if count < composition.items.max:
-            buttons.append(_button("add", "add", Emojis.ADD_EMOJI, locale))
+            pressed["add"] = _pressed("add", "add", locale)
         if count > kept_items(composition) and composition.search is None:
-            buttons.append(_button("remove", "remove", "🗑️", locale))
-    buttons.append(_button("history", "aside:history", "📜", locale))
-    buttons.append(_button("stats", "aside:stats", "📊", locale))
-    buttons.append(_button("help", "aside:help", "🙋", locale))
+            pressed["remove"] = _pressed("remove", "remove", locale)
+    pressed["history"] = _pressed("history", "aside:history", locale)
+    pressed["stats"] = _pressed("stats", "aside:stats", locale)
+    pressed["help"] = _pressed("help", "aside:help", locale)
 
-    return tuple(buttons)
+    return button_row("panel", "below", pressed, locale, panel.extra_buttons)
 
 
-def _button(key: str, action: str, emoji: str | None, locale: str) -> Button:
-    return Button(
-        label(key, locale), action, "secondary", emoji, description=caption(key, locale)
-    )
+def _pressed(key: str, action: str, locale: str) -> Pressed:
+    return Pressed(action, description=caption(key, locale))
 
 
 def group_screen(
@@ -939,14 +928,17 @@ def _group_blocks(
             )
             for option in options
         )
-        heading = f"{icon} **{row.title}:**".strip()
+        heading = f"{icon} {markdown.label(f'{row.title}:')}".strip()
         return [
             PanelGroup(None, "", (heading,), choices=choices, choice_target=row.key)
         ]
 
     line = row_line(row, *row_value(row, locale))
     target = row.target or row.key
-    part = PanelPart(target, (line,), row.edit_label, media=row_picture(row))
+    editing = Pressed(f"edit:{target}", row.edit_label)
+    edit = one_button("panel", "block", "edit", editing)
+    beside = None if row.edit_label is None else edit
+    part = PanelPart(target, (line,), beside, media=row_picture(row))
     return [PanelGroup(None, "", (), (part,))]
 
 
@@ -979,20 +971,27 @@ def found_screen(
         None,
         title,
         (*item_lines(titled, locale), *extra.lines),
-        actions=(
-            Button(label("edit", locale), f"edit:{target}", "secondary", "✏️"),
-            Button(label("remove", locale), f"remove_this:{target}", "danger", "🗑️"),
+        actions=button_row(
+            "member_picker",
+            "found",
+            {
+                "edit": Pressed(f"edit:{target}"),
+                "remove": Pressed(f"remove_this:{target}"),
+            },
+            locale,
         ),
         keys=(target,),
         thumbnail=picture,
     )
     first = definition.steps[0]
     shown = Panel(title=title, intro="", groups=(block,))
+    back = {"back": Pressed("picker_back")}
     return Screen(
         components=(shown,),
-        buttons=(Button(label("back", locale), "picker_back"),),
+        buttons=button_row("member_picker", "found_below", back, locale),
         flavour="components_v2",
         layout_footer=first.footer.get(locale) if first.footer else "",
+        component="member_picker",
     )
 
 

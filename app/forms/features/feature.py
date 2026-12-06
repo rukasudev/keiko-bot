@@ -47,6 +47,7 @@ from app.forms.form.responses.summary import (
     responses,
     unwrap,
 )
+from app.ui.buttons import button_look
 
 
 class PanelInfoOverride(Override):
@@ -357,9 +358,9 @@ class GenericCogFeature:
             ),
         )
 
-    panel_asides: ClassVar[Mapping[str, str]] = {}
-    """The operations the panel's Actions draw, each an aside with its emoji; the
-    button's copy is `ui.buttons.<aside>` of the feature's copy, its name and what it
+    panel_asides: ClassVar[tuple[str, ...]] = ()
+    """The operations the panel's Actions draw, each an aside; the button's copy and
+    its emoji are `ui.buttons.<aside>` of the feature's copy, its name and what it
     does `command.panel.actions.<aside>`."""
 
     fills_panel_info: ClassVar[bool] = False
@@ -387,23 +388,22 @@ class GenericCogFeature:
             Operation(
                 text(f"{self.key}.command.panel.actions.{aside}.title", locale),
                 text(f"{self.key}.command.panel.actions.{aside}.description", locale),
-                self.panel_button(aside, emoji, locale),
+                self.panel_button(aside, locale),
             )
-            for aside, emoji in self.panel_asides.items()
+            for aside in self.panel_asides
         )
 
-    def panel_button(
-        self, aside: str, emoji: str, locale: str, copy: str = ""
-    ) -> Button:
-        """The panel button that runs `aside`, its label and caption read from
+    def panel_button(self, aside: str, locale: str, copy: str = "") -> Button:
+        """The panel button that runs `aside`, its label, caption and look read from
         `ui.buttons.<aside>` of the feature's copy, or from the ButtonCopy block
         `copy`."""
         block = copy or f"{self.key}.ui.buttons.{aside}"
+        shown = button_look(block)
         return Button(
             text(f"{block}.label", locale),
             f"aside:{aside}",
-            "secondary",
-            emoji,
+            shown.style,
+            shown.emoji or None,
             description=text(f"{block}.description", locale),
         )
 

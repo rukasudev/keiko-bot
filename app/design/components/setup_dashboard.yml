@@ -1,0 +1,123 @@
+name: /setup and the greeting
+summary: 'What /setup opens and what it turns into, one message edited in place, outside the forms: a card of its title beside Keiko''s picture, its intro, its rows each beside its button, and its footer, then a row of buttons under the card. The first page holds the server settings and each category; a category''s page its features, a page at a time; the server settings one row per value with its select. The greeting a new server gets is the same card, posted in its channel.'
+use_for: The first page of /setup, each category's page, the server settings, and the greeting Keiko posts when it joins a server.
+engine: /setup, or the greeting's Configurar, opens the first page (open_setup_dashboard); its buttons draw the other pages over it, and a setup opened from a category ends on that category's page. Keiko posts the greeting when it joins a server (greet_server).
+drawn_by:
+- app/commands/setup/service.py:setup_dashboard
+- app/commands/setup/service.py:category_view
+- app/commands/setup/service.py:settings_screen
+- app/commands/setup/service.py:greeting_card
+- app/commands/setup/service.py:SetupView
+- app/commands/setup/service.py:GreetingsView
+- app/ui/embed.py:component_frame
+- app/ui/embed.py:card_header
+- app/ui/pagination.py:paged_footer
+picture: default
+copy_keys:
+- setup.ui.cards.dashboard
+- setup.ui.cards.category
+- setup.ui.cards.settings
+- setup.ui.cards.greeting
+- setup.ui.cards.category.rows.feature
+- setup.ui.buttons.start
+- setup.ui.buttons.open
+- setup.ui.buttons.manage
+- setup.ui.buttons.permissions
+- setup.ui.buttons.dashboard
+- buttons.help
+- buttons.history
+- buttons.support
+- buttons.previous_page
+- buttons.next_page
+- buttons.back
+- texts.page_footer
+- vocabulary.fallbacks.footer
+anatomy:
+- id: title
+  kind: text
+  role: title
+  copy_keys:
+  - setup.ui.cards.dashboard
+  - setup.ui.cards.category
+  - setup.ui.cards.settings
+  - setup.ui.cards.greeting
+  says: '"## 🐶 Configuração do Servidor" on the first page, the category''s emoji and name on its page, Keiko''s picture beside it.'
+- id: description
+  kind: text
+  role: body
+  copy_keys:
+  - setup.ui.cards.dashboard
+  - setup.ui.cards.category
+  says: What the page is for; once everything is set up the first page congratulates, and a category's page says once which feature was just turned on or off.
+- id: rows
+  kind: text
+  copy_keys:
+  - setup.ui.cards.dashboard
+  - setup.ui.cards.category.rows.feature
+  says: A divider, then one row per server setting, category or feature, each its name in bold over one subtext line, beside its button.
+- id: selects
+  kind: control
+  says: On the server settings, the select that changes each value, under its row.
+- id: footer
+  kind: text
+  role: secondary
+  copy_keys:
+  - texts.page_footer
+  - vocabulary.fallbacks.footer
+  says: A divider and the report line, the page counted before it on a category of more than one page; the greeting has none.
+- id: buttons
+  kind: buttons
+  says: One row under the card.
+# open: a row of the setup card -> its buttons, in order
+rows:
+  beside:
+  - name: configure
+    style: secondary
+    emoji: ''
+    says: The look of the button beside each row of the first page, labelled by /setup's own Configurar beside the server settings and Abrir beside each category.
+  navigation:
+  - name: previous_page
+    says: Only on a category of more than one page, turned off on its first.
+  - name: next_page
+    says: Turned off on the last page.
+  - name: back
+    says: Last, on a category's page and on the server settings; it draws the first page again.
+  below:
+  - name: help
+    emoji: 📚
+    says: First under the first page's card, and after Configurar on the greeting; it opens the command list.
+  - name: history
+    says: After Ajuda under the first page's card, the server's changes across every feature; Permissões, /setup's own button, and the Suporte link follow it.
+# open: variant names -> how a screen comes to draw it
+variants:
+  first_page:
+    says: 'The first page: the server settings, then each category in the order /setup declares it, how many of its features are on and what it does, each beside a grey button; under the card Ajuda, Histórico, Permissões and Suporte.'
+  category:
+    says: 'A category''s page: each of its features with its state as a word and what it does, beside a blue Configurar until it is set up and a grey Gerenciar after; under the card a grey Voltar.'
+  paged:
+    says: A category with more features than a page holds (ViewConstants.SETUP_PAGE_SIZE) shows them a page at a time, the blue Anterior and Próxima before Voltar, the one leading nowhere turned off, and the page counted in the footer.
+  settings:
+    says: 'The server settings: one row per value, the value quoted under what it is for, its select under it, then a grey Voltar.'
+  greeting:
+    says: 'What a server gets when Keiko joins, in its language: the card with the tricks of each category, then its language select, the blue 🔧 Configurar and the grey 📚 Ajuda.'
+rules:
+- says: The first page lists the server settings, then each category in the order /setup declares it, each beside a grey button.
+  pinned_by:
+  - tests/behavioral/contracts/test_setup_dashboard.py::test_the_first_page_lists_the_server_settings_then_each_category
+- says: A feature's button reads Configurar, blue, until the feature is set up, and Gerenciar, grey, after.
+  pinned_by:
+  - tests/behavioral/contracts/test_setup_dashboard.py::test_the_button_reads_manage_when_set_up_and_set_up_otherwise
+- says: A category turns its pages with the blue Anterior and Próxima, and Voltar comes last, grey, always.
+  pinned_by:
+  - tests/behavioral/scenarios/test_setup_flow.py::test_the_first_page_opens_a_category_turns_its_pages_and_comes_back
+  - tests/behavioral/regressions/test_ui.py::test_the_voltar_of_a_category_page_is_grey
+- says: The server settings end with a grey Voltar that draws the first page again.
+  pinned_by:
+  - tests/behavioral/scenarios/test_setup_flow.py::test_voltar_on_the_settings_screen_goes_back_to_the_first_page
+  - tests/behavioral/regressions/test_ui.py::test_the_voltar_of_the_settings_screen_is_grey
+- says: The greeting is drawn like /setup, Keiko beside its title, and offers its language, then Configurar and Ajuda.
+  pinned_by:
+  - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_is_a_card_with_keiko_beside_its_title
+  - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_offers_the_language_then_setup_and_help
+in_code: 'Which categories and features are listed, in which order, their state and how many pages a category takes come from the registry and the saved documents (setup_features, PARENT_GROUPS, ViewConstants.SETUP_PAGE_SIZE); the words, and the look of /setup''s own buttons (Configurar and Gerenciar beside a feature, Permissões, the greeting''s Configurar), from its copy.yml. The page sets the look of the buttons beside the first page''s rows (the row `beside`), of Anterior, Próxima and Voltar (the row `navigation`), of Ajuda and Histórico (the row `below`), the accent, Keiko''s picture and the text roles. The feature buttons of greetings sent before beta.2 are registered so they keep answering, never drawn again: Discord keeps their look on the old message.'
+questions: []

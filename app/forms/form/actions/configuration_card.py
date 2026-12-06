@@ -12,7 +12,8 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from app.constants import DiscordLimits, Emojis
+import app.core.markdown as markdown
+from app.constants import DiscordLimits
 from app.core.conditions import Scope, evaluate
 from app.core.emoji import emoji_key, plain_emoji, without_leading_emoji
 from app.core.facts import filled
@@ -76,12 +77,12 @@ from app.forms.form.form_yaml import (
     owned_keys,
     review_of,
 )
+from app.forms.form.looks import Pressed, button_row, one_button
 from app.forms.form.profiles import Pictured, profile, unpictured_page
 from app.forms.form.responses.responses import document_values
 from app.forms.form.responses.styles import (
     empty_value,
     format_value,
-    quoted,
     stored_style,
 )
 from app.forms.form.responses.summary import (
@@ -391,18 +392,27 @@ def _section_view(
         customized = custom(section, state)
         shown = "custom" if customized else "default"
         badge = text(f"texts.badges.{shown}", locale)
-        titled = f"{section.emoji} **{label}**\n-# {badge}"
+        titled = f"{section.emoji} {markdown.label(label)}\n{markdown.secondary(badge)}"
         buttons: tuple[Button, ...]
 
         if customized:
-            buttons = (
-                Button(text("buttons.edit.label", locale), f"section:{index}"),
-                Button(text("buttons.reset.label", locale), f"reset:{index}"),
-            )
+            resetting = {
+                "edit": Pressed(f"section:{index}"),
+                "reset": Pressed(f"reset:{index}"),
+            }
+            buttons = button_row("field", "custom", resetting, locale)
         else:
-            buttons = (Button(customize, f"section:{index}"),)
+            customizing = {"edit": Pressed(f"section:{index}", customize)}
+            buttons = button_row("field", "card", customizing, locale)
         return SectionView(
-            index, section.key, titled, lines, buttons, media, description
+            index,
+            section.key,
+            titled,
+            lines,
+            buttons,
+            media,
+            description,
+            kind=section.type,
         )
 
     mark = _required_mark(section, card, state, session, context) or _optional_mark(
@@ -410,10 +420,17 @@ def _section_view(
     )
     own = SECTION_KINDS[section.type].buttons
     if own is not None:
-        heading = f"{section.emoji} **{label}**{mark}"
+        heading = f"{section.emoji} {markdown.label(label)}{mark}"
         drawn = own(section, card, index, state, context)
         return SectionView(
-            index, section.key, heading, lines, drawn, media, description
+            index,
+            section.key,
+            heading,
+            lines,
+            drawn,
+            media,
+            description,
+            kind=section.type,
         )
 
     if section.adds_to():
@@ -424,24 +441,33 @@ def _section_view(
     edit_label = customize or text("buttons.edit.label", locale)
     if section.collapsed_on_card():
         collapsed = _collapsed_lines(section, state, card, session, context)
-        button = Button(edit_label, f"section:{index}")
-        return SectionView(index, section.key, "\n".join(collapsed), (), (button,))
+        opening = {"edit": Pressed(f"section:{index}", edit_label)}
+        buttons = button_row("group", "card", opening, locale)
+        joined = "\n".join(collapsed)
+        return SectionView(index, section.key, joined, (), buttons, kind=section.type)
 
     pictured = Pictured(section.image, section.about, section.looked_up())
     value = state.get(section.keys.value or "")
     found = profile(pictured, value, state, context.accounts, locale)
     page = () if found else unpictured_page(pictured, value, state, context.accounts)
+    edit = {"edit": Pressed(f"section:{index}", edit_label)}
+    buttons = (
+        button_row("looked_up_picture", "step", edit, locale)
+        if found
+        else button_row("field", "card", edit, locale)
+    )
     return SectionView(
         index,
         section.key,
-        f"{section.emoji} **{label}**{mark}",
+        f"{section.emoji} {markdown.label(label)}{mark}",
         (*lines, *page),
-        (Button(edit_label, f"section:{index}"),),
+        buttons,
         media,
         description,
         beside=found is None and _one_typed_value(section),
         thumbnail=found.picture if found else "",
         about=found.lines if found else (),
+        kind=section.type,
     )
 
 
@@ -465,8 +491,8 @@ def _optional_view(
     if section.adds_to():
         return view
 
-    label = text("buttons.configure.label", context.locale)
-    configure = (Button(label, f"section:{index}"),)
+    configuring = {"configure": Pressed(f"section:{index}")}
+    configure = button_row("optionals_page", "item", configuring, context.locale)
     if not section.holds():
         return replace(view, buttons=configure)
 
@@ -480,9 +506,16 @@ def _optional_view(
         if len(held) == 1
         else _group_preview(section, state, card, session, context)[0]
     )
-    titled = f"{section.emoji} **{section.label.get(context.locale)}**"
+    titled = f"{section.emoji} {markdown.label(section.label.get(context.locale))}"
     return SectionView(
-        index, section.key, titled, lines, configure, None, view.description
+        index,
+        section.key,
+        titled,
+        lines,
+        configure,
+        None,
+        view.description,
+        kind=section.type,
     )
 
 
@@ -521,8 +554,10 @@ def _list_view(
     title = step_title(composition, locale, Scope(state))
     add = list_adder(composition, len(items), f"section:{index}", locale)
     buttons = (add, *list_remover(composition, len(items), locale))
-    titled = f"{section.emoji} **{title}**{mark}"
-    return SectionView(index, section.key, titled, lines, buttons, None, description)
+    titled = f"{section.emoji} {markdown.label(title)}{mark}"
+    return SectionView(
+        index, section.key, titled, lines, buttons, None, description, kind=section.type
+    )
 
 
 def _list_preview(
@@ -535,7 +570,7 @@ def _list_preview(
     locale = context.locale
     composition, items = _listed(section, session, context)
     if composition is None or not items:
-        return ((f"> {empty_value(locale)}",), None)
+        return ((markdown.value_line(empty_value(locale)),), None)
     return (list_bullets(composition, items, locale), None)
 
 
@@ -624,8 +659,11 @@ def _labelled_lines(
             line
             for select in section.picks()
             for line in (
-                f"{select.emoji or section.emoji} **{select.label.get(locale)}**{mark}",
-                quoted(_formatted(state.get(select.key), select.value_style(), locale)),
+                f"{select.emoji or section.emoji} "
+                f"{markdown.label(select.label.get(locale))}{mark}",
+                markdown.value(
+                    _formatted(state.get(select.key), select.value_style(), locale)
+                ),
             )
         )
 
@@ -633,12 +671,15 @@ def _labelled_lines(
         composition, items = _listed(section, session, context)
         assert composition is not None
         title = step_title(composition, locale, Scope(state))
-        empty = (quoted(empty_value(locale)),)
+        empty = (markdown.value(empty_value(locale)),)
         shown = list_bullets(composition, items, locale) if items else empty
-        return (f"{section.emoji} **{title}**{mark}", *shown)
+        return (f"{section.emoji} {markdown.label(title)}{mark}", *shown)
 
     lines, _ = preview(section, state, card, session, context)
-    return (f"{section.emoji} **{section.label.get(locale)}**{mark}", *lines)
+    return (
+        f"{section.emoji} {markdown.label(section.label.get(locale))}{mark}",
+        *lines,
+    )
 
 
 def _held_lines(
@@ -651,8 +692,10 @@ def _held_lines(
     locale = context.locale
     if section.picks():
         return tuple(
-            f"> **{select.label.get(locale)}:** "
-            f"{_formatted(state.get(select.key), select.value_style(), locale)}"
+            markdown.labelled_value(
+                select.label.get(locale),
+                _formatted(state.get(select.key), select.value_style(), locale),
+            )
             for select in section.picks()
         )
 
@@ -664,16 +707,16 @@ def _held_lines(
             item_name(composition, item, index, locale, styled=True)
             for index, item in enumerate(items)
         )
-        return (f"> **{title}:** {names or empty_value(locale)}",)
+        return (markdown.labelled_value(title, names or empty_value(locale)),)
 
     if section.typed_at_once():
         return typed_lines(section, state, locale)
 
     lines, picture = preview(section, state, card, session, context)
-    value = " ".join(line.removeprefix("> ") for line in lines)
+    value = " ".join(markdown.unwritten("value", line) for line in lines)
     if not value:
         value = text("texts.file_attached", locale) if picture else empty_value(locale)
-    return (f"> **{section.label.get(locale)}:** {value}",)
+    return (markdown.labelled_value(section.label.get(locale), value),)
 
 
 def _header(card: CardStep, session: FormSession, context: Context) -> CardHeader:
@@ -723,7 +766,7 @@ def _with_controls(
         value = _formatted(
             state.get(section.keys.value or ""), section.value_style(), context.locale
         )
-        shown = view.preview or (f"> {value}",)
+        shown = view.preview or (markdown.value_line(value),)
         return replace(view, preview=shown, buttons=(), controls=())
     controls = SECTION_KINDS[section.type].controls
     if controls is None:
@@ -774,14 +817,17 @@ def _group_screen(
         return group_screen_of(shown, intro, blocks, locale, footer_of(card, locale))
 
     sections = tuple(
-        replace(view, heading="") if view.heading.replace("**", "") == title else view
+        replace(view, heading="")
+        if markdown.unmarked("label", view.heading) == title
+        else view
         for view in _drawn(card, group.holds(), state, session, context)
     )
     return Screen(
         components=(Card(card.key, CardHeader(shown, intro), sections),),
-        buttons=(Button(text("buttons.back.label", locale), "picker_back"),),
+        buttons=button_row("group", "screen", {"back": Pressed("picker_back")}, locale),
         flavour="components_v2",
         layout_footer=footer_of(card, locale),
+        component="group",
     )
 
 
@@ -820,7 +866,9 @@ def _collapsed_blocks(
         lines = _row_line(section, state, card, locale, led) or _labelled_lines(
             section, state, card, session, context
         )
-        part = PanelPart(section.key, lines, action=f"section:{index}")
+        editing = {"edit": Pressed(f"section:{index}")}
+        [edit] = button_row("panel", "block", editing, locale)
+        part = PanelPart(section.key, lines, edit)
         settings.append(PanelGroup(None, "", (), (part,)))
     listed = [block for row in rows for block in group_list(row, locale, named, True)]
     return [*settings, *listed]
@@ -916,6 +964,7 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
         buttons=card_buttons(context, card.previewed(), back=optionals),
         flavour="components_v2",
         layout_footer=footer_of(card, locale),
+        component="optionals_page" if optionals else "card",
     )
 
 
@@ -1107,7 +1156,7 @@ def required_labels(card: CardStep, locale: str) -> dict[str, str]:
 
 def joined_labels(labels: Sequence[str], locale: str) -> str:
     """The labels in bold, joined in one line with the locale's last "and"."""
-    emphasized = [f"**{label}**" for label in labels]
+    emphasized = [markdown.label(label) for label in labels]
     if len(emphasized) <= 1:
         return emphasized[0] if emphasized else ""
     conjunction = text("texts.list_and", locale)
@@ -1194,10 +1243,10 @@ def _value_preview(
     shown = _formatted(
         state.get(section.keys.value or ""), section.value_style(), context.locale
     )
-    if shown.startswith("\n```"):
+    if shown.startswith("\n") and markdown.opens("messages", shown[1:]):
         return ((shown.lstrip("\n"),), None)
 
-    return ((quoted(shown.lstrip("\n")),), None)
+    return ((markdown.value(shown.lstrip("\n")),), None)
 
 
 @dataclass(frozen=True)
@@ -1243,15 +1292,16 @@ def _picker_screen(
     section: Section,
     locale: str,
     components: Sequence[Any],
-    buttons: Sequence[Button] = (),
 ) -> Screen:
+    back = {"back": Pressed("picker_back")}
     return Screen(
         title=_screen_heading(section, locale),
         description=_localized(section.own_screen_description(), locale) or "",
         components=tuple(components),
-        buttons=(*buttons, Button(text("buttons.back.label", locale), "picker_back")),
+        buttons=button_row("picker", "below", back, locale),
         flavour="components_v2",
         layout_footer=footer_of(card, locale),
+        component="picker",
     )
 
 
@@ -1295,9 +1345,9 @@ def _title_content_preview(
     lines = []
 
     if title:
-        lines.append(f"> **{templated(title, variables)}**")
+        lines.append(markdown.value_line(markdown.label(templated(title, variables))))
     if content:
-        lines.append(quoted(templated(content, variables)))
+        lines.append(markdown.value(templated(content, variables)))
     return (tuple(lines), None)
 
 
@@ -1372,6 +1422,7 @@ def _title_content_modal(
         modal_title=_modal_title(section, locale),
         components=(TextInputs(card.key, pair, slot=section.key),),
         flavour="modal",
+        component="field",
     ), None
 
 
@@ -1424,7 +1475,7 @@ def _image_preview(
     if section.keys.mode:
         return ((), None)
 
-    return ((f"> {empty_value(context.locale)}",), None)
+    return ((markdown.value_line(empty_value(context.locale)),), None)
 
 
 def _image_modal(
@@ -1445,6 +1496,7 @@ def _image_modal(
         modal_title=_modal_title(section, locale),
         components=(component,),
         flavour="modal",
+        component="field",
     ), None
 
 
@@ -1611,7 +1663,7 @@ def setting_select(
 
 def setting_heading(title: str) -> str:
     """The label a setting reads over its select on a collapsed group's screen."""
-    return f"**{title}**"
+    return markdown.label(title)
 
 
 def _picked(
@@ -1635,7 +1687,8 @@ def _option_preview(
     locale = context.locale
     value = state.get(section.keys.value or "")
     label = without_leading_emoji(option_label(section.options, value, locale) or "")
-    return ((f"> {label or _formatted(value, section.value_style(), locale)}",), None)
+    shown = label or _formatted(value, section.value_style(), locale)
+    return ((markdown.value_line(shown),), None)
 
 
 def _value_change(
@@ -1679,7 +1732,7 @@ def _values_preview(
     context: Context,
 ) -> Lines:
     shown = ", ".join(_chosen_labels(section, state, context.locale))
-    return ((f"> {shown or empty_value(context.locale)}",), None)
+    return ((markdown.value_line(shown or empty_value(context.locale)),), None)
 
 
 def _chosen_labels(
@@ -1841,6 +1894,7 @@ def _fields_modal(
         modal_title=_modal_title(section, locale),
         components=components,
         flavour="modal",
+        component="field",
     ), None
 
 
@@ -1950,9 +2004,9 @@ def _selects_preview(
     }
 
     if len(section.selects) == 1:
-        return ((f"> {shown[section.selects[0].key]}",), None)
+        return ((markdown.value_line(shown[section.selects[0].key]),), None)
     lines = tuple(
-        f"> **{select.label.get(locale)}:** {shown[select.key]}"
+        markdown.labelled_value(select.label.get(locale), shown[select.key])
         for select in section.selects
     )
     return (lines, None)
@@ -2022,7 +2076,7 @@ def _design_preview(
         None,
     )
     drawn = context.previews.get(str(value)) if value else None
-    return ((f"> {chosen or _formatted(value, None, locale)}",), drawn)
+    return ((markdown.value_line(chosen or _formatted(value, None, locale)),), drawn)
 
 
 def _gallery(
@@ -2033,8 +2087,18 @@ def _gallery(
     context: Context,
 ) -> tuple[Screen | None, Changes | None]:
     gallery = design_gallery(card.key, section.options, context)
-    screen = _picker_screen(card, section, context.locale, (gallery,))
-    return replace(screen, description=screen.description or gallery.header), None
+    locale = context.locale
+    screen = _picker_screen(card, section, locale, (gallery,))
+    back = button_row(
+        "design_gallery", "screen", {"back": Pressed("picker_back")}, locale
+    )
+    shown = replace(
+        screen,
+        description=screen.description or gallery.header,
+        buttons=back,
+        component="design_gallery",
+    )
+    return shown, None
 
 
 def _design_change(
@@ -2113,15 +2177,19 @@ def _messages_preview(
     shown = _shown_messages(section, state, locale)
     messages = _written(shown.get(section.keys.value or ""))
     if section.one_entry():
-        return ((quoted(messages[0] if messages else empty_value(locale)),), None)
+        return (
+            (markdown.value(messages[0] if messages else empty_value(locale)),),
+            None,
+        )
 
     block = _formatted(messages, section.value_style(), locale).strip()
-    lines = [block if block.startswith(("```", "> ")) else quoted(block)]
+    marked = markdown.opens("messages", block) or markdown.opens("value", block)
+    lines = [block if marked else markdown.value(block)]
     for name, part in section.parts():
         written = shown.get(part.key)
         if written in EMPTY:
             continue
-        line = f"> **{part.label.get(locale)}:** {written}"
+        line = markdown.labelled_value(part.label.get(locale), str(written))
         lines.insert(0 if name == "title" else len(lines), line)
     return (tuple(lines), None)
 
@@ -2224,13 +2292,13 @@ def _part_block(
 ) -> PanelGroup:
     part = dict(section.parts())[name]
     written = state.get(part.key)
-    shown = (
-        quoted(str(written)) if written not in EMPTY else quoted(empty_value(locale))
+    shown = markdown.value(
+        str(written) if written not in EMPTY else empty_value(locale)
     )
-    edit = text("buttons.edit.label", locale)
-    action = Button(edit, f"section:{index}${name}", emoji="✏️")
+    editing = {"edit": Pressed(f"section:{index}${name}")}
+    [action] = button_row("messages", "part", editing, locale)
     named = part.label.get(locale)
-    return PanelGroup(None, named, (f"**{named}**", shown), actions=(action,))
+    return PanelGroup(None, named, (markdown.label(named), shown), actions=(action,))
 
 
 def _message_blocks(
@@ -2238,12 +2306,11 @@ def _message_blocks(
 ) -> list[PanelGroup]:
     blocks = []
     for number, message in enumerate(written):
-        edit = text("buttons.edit.label", locale)
-        actions = [Button(edit, f"section:{index}${number}", emoji="✏️")]
+        pressed = {"edit": Pressed(f"section:{index}${number}")}
         if len(written) > 1:
-            remove = text("buttons.remove.label", locale)
-            actions.append(Button(remove, f"reset:{index}${number}", "danger", "🗑️"))
-        line = f"**{number + 1}.** {message}"
+            pressed["remove"] = Pressed(f"reset:{index}${number}")
+        actions = button_row("messages", "entry", pressed, locale)
+        line = f"{markdown.label(f'{number + 1}.')} {message}"
         first = apart and number == 0
         blocks.append(
             PanelGroup(None, "", (line,), actions=tuple(actions), apart=first)
@@ -2263,31 +2330,26 @@ def _messages_screen(
     written = _written(state.get(section.keys.value or ""))
     described = section.own_screen_description()
     intro = described.get(locale) if described else ""
-    lines = [f"## {_screen_heading(section, locale)}"]
-    lines += [apply_tokens(intro, session, context, state).rstrip()] if intro else []
-    add = Button(
-        text("buttons.add.label", locale),
-        f"section:{index}${len(written)}",
-        emoji=Emojis.ADD_EMOJI,
-        disabled=len(written) >= section.max,
+    lines = [markdown.title(_screen_heading(section, locale))]
+    lines += (
+        [markdown.body(apply_tokens(intro, session, context, state).rstrip())]
+        if intro
+        else []
     )
+    adding = Pressed(
+        f"section:{index}${len(written)}", disabled=len(written) >= section.max
+    )
+    [add] = button_row("messages", "heading", {"add": adding}, locale)
     parts = dict(section.parts())
 
     def adder(shown: tuple[str, ...]) -> PanelGroup:
-        part = PanelPart(
-            section.key,
-            shown,
-            add.label,
-            add.action,
-            Emojis.ADD_EMOJI,
-            disabled=add.disabled,
-        )
+        part = PanelPart(section.key, shown, add)
         return PanelGroup(None, "", (), (part,))
 
     if not parts:
         blocks = [adder(tuple(lines))]
     else:
-        heading = (f"**{_messages_name(section, card).get(locale)}**",)
+        heading = (markdown.label(_messages_name(section, card).get(locale)),)
         blocks = [PanelGroup(None, "", tuple(lines))]
         blocks += [_part_block(section, index, "title", state, locale)] * (
             "title" in parts
@@ -2296,7 +2358,9 @@ def _messages_screen(
     blocks += _message_blocks(section, index, written, locale, not parts)
     if "footer" in parts:
         blocks.append(_part_block(section, index, "footer", state, locale))
-    return group_screen_of("", "", blocks, locale, footer_of(card, locale))
+    screen = group_screen_of("", "", blocks, locale, footer_of(card, locale))
+    back = button_row("messages", "screen", {"back": Pressed("picker_back")}, locale)
+    return replace(screen, buttons=back, component="messages")
 
 
 def _messages_name(section: MessagesSection, card: CardStep) -> Text:
@@ -2344,6 +2408,7 @@ def _message_modal(
         modal_title=_modal_title(section, locale, modal),
         components=(TextInputs(card.key, (typed,), slot=section.key),),
         flavour="modal",
+        component="messages",
     )
 
 
@@ -2366,9 +2431,9 @@ def _texts_preview(
 ) -> Lines:
     lines = worn_lines(section, card, state, context.locale)
     if not lines:
-        return ((quoted(empty_value(context.locale)),), None)
+        return ((markdown.value(empty_value(context.locale)),), None)
 
-    return (tuple(quoted(line) for line in lines), None)
+    return (tuple(markdown.value(line) for line in lines), None)
 
 
 def _texts_buttons(
@@ -2384,7 +2449,8 @@ def _texts_buttons(
     values = texted_values(section, state)
     pages = _modal_pages(values)
     if len(pages) <= 1:
-        return (Button(label, f"section:{index}", disabled=not values),)
+        opening = {"edit": Pressed(f"section:{index}", label, disabled=not values)}
+        return button_row("value_texts", "card", opening, locale)
 
     size = DiscordLimits.MODAL_INPUTS
     places = text("texts.setup_frame.value_places", locale)
@@ -2393,7 +2459,8 @@ def _texts_buttons(
         first, last = page * size + 1, page * size + len(chunk)
         named = filled(places, {"first": first, "last": last})
         action = f"section:{index}${page}" if page else f"section:{index}"
-        buttons.append(Button(f"{label} {named}", action))
+        paged = Pressed(action, f"{label} {named}")
+        buttons.append(one_button("value_texts", "card", "edit", paged))
     return tuple(buttons)
 
 
@@ -2453,6 +2520,7 @@ def _texts_modal(
         description=note if room else "",
         components=(TextInputs(card.key, tuple(inputs), slot=section.key),),
         flavour="modal",
+        component="value_texts",
     )
 
 

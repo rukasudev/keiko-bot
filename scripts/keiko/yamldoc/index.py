@@ -21,6 +21,13 @@ REFERENCE_SUMMARY = (
     "Every key of every YAML file Keiko reads, generated from the schemas, with a "
     "real file of each type and every text in English and Portuguese."
 )
+DESIGN = "design-system.html"
+DESIGN_TITLE = "Keiko Design System"
+DESIGN_SUMMARY = (
+    "Every component a screen is made of, drawn from the payloads the bot sends, with "
+    "its rules, its options, how a form picks it and every golden screen of every "
+    "command."
+)
 SUMMARY_LENGTH = 180
 SHORT_SUMMARY = 60
 HEADING = re.compile(r"#\s+(.+?)\s*#*\s*$")
@@ -53,6 +60,7 @@ GROUPS: tuple[Group, ...] = (
             "commands.md",
             "keiko-writing-style.md",
             "design-system.md",
+            DESIGN,
             "form-scenario-testing.md",
             "migrations.md",
             "releasing.md",
@@ -125,7 +133,7 @@ def unplaced(files: Sequence[str], groups: Sequence[Group] = GROUPS) -> list[str
     """What keeps `files` from one card each: a doc no group lists, a doc listed
     twice and a listed doc that does not exist."""
     listed = Counter(name for group in groups for name in group.files)
-    known = {*files, REFERENCE}
+    known = {*files, REFERENCE, DESIGN}
     return [
         *(
             f"docs/{name} is in no group: add it to GROUPS in "
@@ -201,10 +209,7 @@ def _cut(text: str) -> str:
 
 
 def _group(group: Group, read: Mapping[str, Doc], kinds: Sequence[YamlType]) -> str:
-    cards = "\n".join(
-        _reference(kinds) if name == REFERENCE else _card(read[name])
-        for name in group.files
-    )
+    cards = "\n".join(_placed(name, read, kinds) for name in group.files)
     return (
         f'<section class="grp" id="{slug(group.name)}">\n'
         f"<h2>{_html(group.name)}</h2>\n"
@@ -212,6 +217,15 @@ def _group(group: Group, read: Mapping[str, Doc], kinds: Sequence[YamlType]) -> 
         f'<div class="cards">\n{cards}\n</div>\n'
         "</section>"
     )
+
+
+def _placed(name: str, read: Mapping[str, Doc], kinds: Sequence[YamlType]) -> str:
+    if name == REFERENCE:
+        return _reference(kinds)
+
+    if name == DESIGN:
+        return _card(Doc(DESIGN, DESIGN_TITLE, DESIGN_SUMMARY))
+    return _card(read[name])
 
 
 def _card(doc: Doc, extra: str = "", kind: str = "card") -> str:

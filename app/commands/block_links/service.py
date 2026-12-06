@@ -774,7 +774,7 @@ async def send_blocked_links_message(
 class BlockLinksFeature(GenericCogFeature):
     """The link blocker: its document predates the card, so reads normalize."""
 
-    panel_asides = {"blocked_list": "🔎"}
+    panel_asides = ("blocked_list",)
 
     def __init__(self) -> None:
         super().__init__("block_links")

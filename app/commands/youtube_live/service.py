@@ -14,7 +14,7 @@ from requests import RequestException
 from app import bot, logger
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
-from app.core import lives
+from app.core import design, lives
 from app.core.commands import WebhookEvent, WebhookReply
 from app.core.threads import to_thread
 from app.core.utils import ml
@@ -468,7 +468,7 @@ def create_live_embed(live: LiveVideo, locale: str = "en-us") -> discord.Embed:
         copy="notifications_youtube_live.ui.announcement",
         locale=locale,
         url=live.link or None,
-        colour=discord.Colour(constants.YOUTUBE_COLOR),
+        colour=discord.Colour(int(design.platform_colour("youtube"), 16)),
         thumbnail=str(avatar.get("url") or ""),
         author=str(live.channel.get("title") or live.youtuber),
         author_url=live.channel_link,

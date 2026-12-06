@@ -18,7 +18,13 @@ from app.core.servers import interaction_language, server_language
 from app.core.utils import fill, is_guild_admin, ml, parse_locale
 from app.forms import run_feature_command
 from app.forms.features import feature_keys
-from app.ui.buttons import BackButton, GenericButton
+from app.ui.buttons import (
+    BackButton,
+    GenericButton,
+    button_look,
+    button_style,
+    copy_button,
+)
 from app.ui.embed import response_embed
 from app.ui.pagination import PageSelect, PaginationView
 
@@ -92,10 +98,10 @@ class ExecuteCommandButton(discord.ui.Button[discord.ui.View]):
 
     def __init__(self, command_key: str, locale: str) -> None:
         self.command_key = command_key
-        label = ml("help.ui.buttons.execute.label", locale=locale)
+        block = "help.ui.buttons.execute"
         super().__init__(
-            label=label,
-            style=discord.ButtonStyle.primary,
+            label=ml(f"{block}.label", locale=locale),
+            style=button_style(button_look(block).style),
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
@@ -203,12 +209,7 @@ def _setup_button(locale: str) -> GenericButton:
     async def open_dashboard(interaction: discord.Interaction) -> None:
         await opener("setup")(interaction, "help_button")
 
-    return GenericButton(
-        ml("setup.ui.buttons.dashboard.label", locale),
-        open_dashboard,
-        discord.ButtonStyle.primary,
-        emoji="🔧",
-    )
+    return copy_button("setup.ui.buttons.dashboard", open_dashboard, locale)
 
 
 def ping_embed(bot: DiscordBot, locale: str | discord.Locale) -> discord.Embed:

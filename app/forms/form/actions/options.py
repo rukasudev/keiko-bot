@@ -18,6 +18,7 @@ from app.forms.form.actions.action import (
 from app.forms.form.components import Choice, ChoiceOption, Screen
 from app.forms.form.form_state import Answer, FormSession
 from app.forms.form.form_yaml import SingleChoiceStep
+from app.forms.form.looks import option_style
 
 
 def _selected(step: SingleChoiceStep, session: FormSession) -> list[str]:
@@ -38,9 +39,9 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
         ChoiceOption(
             label=option.label.get(locale),
             value=str(option.value),
-            style="primary"
-            if str(option.value) in selected
-            else option.style or "secondary",
+            style=option_style(
+                "single_choice", str(option.value) in selected, option.style
+            ),
             selected=str(option.value) in selected,
             description=option.description.get(locale) if option.description else "",
         )
@@ -59,6 +60,7 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
         buttons=card_buttons(context),
         flavour="components_v2",
         layout_footer=footer_of(step, locale),
+        component="single_choice",
     )
 
 

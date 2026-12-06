@@ -15,9 +15,11 @@ from typing import Any, cast
 
 import discord
 
-from app.constants import DiscordLimits, FeaturePermissions, Style
+import app.core.markdown as markdown
+from app.constants import DiscordLimits, FeaturePermissions
 from app.constants import ViewConstants as view_constants
 from app.core import app_emojis, members
+from app.core.design import colour, component_accent, component_picture, look
 from app.core.emoji import leading_emoji, without_leading_emoji
 from app.core.images import Asset
 from app.core.utils import givable_role_ids, why_not_givable
@@ -53,11 +55,13 @@ from app.forms.form.form_yaml import (
     IntroStep,
     registry,
 )
+from app.forms.form.looks import Pressed, one_button, option_style
 from app.forms.form.responses.validations import (
     ValidationContext,
     uploaded,
     validator,
 )
+from app.ui.buttons import button_style
 from app.ui.embed import (
     card_footer,
     card_frame,
@@ -70,13 +74,6 @@ from app.ui.select import select_option
 from app.ui.step_strip import strip_name, strip_png
 
 Dispatch = Callable[[discord.Interaction, str, Any], Awaitable[None]]
-
-BUTTON_STYLES = {
-    "primary": discord.ButtonStyle.primary,
-    "secondary": discord.ButtonStyle.secondary,
-    "success": discord.ButtonStyle.success,
-    "danger": discord.ButtonStyle.danger,
-}
 
 
 class Dispatcher:
@@ -103,7 +100,7 @@ class ActionButton(discord.ui.Button[Any]):
     ):
         super().__init__(
             label=spec.label or None,
-            style=BUTTON_STYLES[spec.style],
+            style=button_style(spec.style),
             emoji=application_emoji(spec.emoji),
             disabled=spec.disabled,
             custom_id=custom_id,
@@ -126,12 +123,7 @@ class ReopenButton(
     """A button that opens its feature, from an expired message or the activation,
     after a restart too."""
 
-    def __init__(
-        self,
-        custom_id: str,
-        label: str,
-        style: discord.ButtonStyle = discord.ButtonStyle.primary,
-    ) -> None:
+    def __init__(self, custom_id: str, label: str, style: discord.ButtonStyle) -> None:
         super().__init__(
             discord.ui.Button(label=label, style=style, custom_id=custom_id)
         )
@@ -162,12 +154,14 @@ class ReopenButton(
 
 def reopen_button(feature: str, ids: Ids, label: str) -> ReopenButton:
     """The button that opens `feature` again from its expired message."""
-    return ReopenButton(ids(REOPEN, feature), label)
+    shown = look("expired", "below", "reopen")
+    return ReopenButton(ids(REOPEN, feature), label, button_style(shown.style))
 
 
 def panel_button(feature: str, ids: Ids, label: str) -> ReopenButton:
     """The grey button that opens the panel of `feature` from its activation."""
-    return ReopenButton(ids(OPEN_PANEL, feature), label, discord.ButtonStyle.grey)
+    shown = look("activation", "below", "open_panel")
+    return ReopenButton(ids(OPEN_PANEL, feature), label, button_style(shown.style))
 
 
 class LateComponent(
@@ -404,7 +398,7 @@ def _button(
 def embed_of(screen: Screen) -> discord.Embed:
     """The embed of an embed-flavoured screen."""
     embed = discord.Embed(
-        color=int(screen.color or Style.BACKGROUND_COLOR, base=16),
+        color=int(_colour(screen) or colour("brand"), base=16),
         title=screen.title or None,
         description=screen.description or None,
     )
@@ -427,7 +421,7 @@ def view_of(screen: Screen, ids: Ids, dispatcher: Dispatcher) -> discord.ui.View
                 spec = Button(
                     option.label,
                     f"pick:{option.value}",
-                    "primary" if option.selected else option.style,
+                    option_style("single_choice", option.selected, option.style),
                 )
                 view.add_item(_button(dispatcher, ids, spec))
         elif isinstance(component, (Picker, OptionSelect)):
@@ -459,7 +453,9 @@ def _gallery(
 
     for index, design in enumerate(gallery.designs):
         container.add_item(
-            discord.ui.TextDisplay(f"**{design.label}**\n{design.description}")
+            discord.ui.TextDisplay(
+                f"{markdown.label(design.label)}\n{design.description}"
+            )
         )
         if design.preview_url:
             container.add_item(
@@ -467,10 +463,11 @@ def _gallery(
                     discord.MediaGalleryItem(media=design.preview_url)
                 )
             )
+        selecting = Pressed(f"design:{design.key}", gallery.select_label)
         button = _button(
             dispatcher,
             ids,
-            Button(gallery.select_label, f"design:{design.key}", "primary"),
+            one_button("design_gallery", "design", "select", selecting),
         )
         container.add_item(discord.ui.ActionRow(button))
 
@@ -497,11 +494,11 @@ def _card(
 
 def _card_header(container: discord.ui.Container[Any], card: Card) -> None:
     header = card.header
-    lines = [f"## {header.title}"]
+    lines = [markdown.title(header.title)]
 
     if header.description:
-        lines.append(header.description)
-    lines += list(header.lines)
+        lines.append(markdown.body(header.description))
+    lines += [markdown.body(line) for line in header.lines]
     if header.thumbnail:
         container.add_item(
             discord.ui.Section(
@@ -574,7 +571,8 @@ def _panel(
                 _group_row(container, body, accessory, group, apart)
         elif group.lines:
             if accessory is None and group.key:
-                spec = Button(panel.edit_label, f"edit:{group.key}", "secondary", "✏️")
+                editing = Pressed(f"edit:{group.key}", panel.edit_label)
+                spec = one_button("panel", "block", "edit", editing)
                 accessory = _button(dispatcher, ids, spec)
             body = "\n".join(group.lines)
             _group_row(container, body, accessory, group, not group.joined)
@@ -589,7 +587,8 @@ def _panel(
         _toggles(container, group, ids, dispatcher)
 
     if panel.info:
-        heading = f"### {panel.info_title}\n" if panel.info_title else ""
+        titled = f"{markdown.block_heading(panel.info_title)}\n"
+        heading = titled if panel.info_title else ""
         action = panel.info_action
         accessory = _button(dispatcher, ids, action) if action is not None else None
         card_row(container, f"{heading}{panel.info}", accessory)
@@ -651,7 +650,7 @@ def _toggles(
                 option.label,
                 f"{'turn_off' if option.selected else 'turn_on'}:"
                 f"{group.choice_target}={option.value}",
-                "success" if option.selected else "secondary",
+                option_style("group", option.selected),
             ),
         )
         for option in group.choices
@@ -672,14 +671,8 @@ def _panel_parts(
         accessory = _beside_heading(group, ids, dispatcher)
         card_row(container, "\n".join(group.lines), accessory)
     for index, part in enumerate(group.parts):
-        spec = Button(
-            part.label or panel.edit_label,
-            part.button,
-            "secondary",
-            part.emoji,
-            part.disabled,
-            part.description,
-        )
+        editing = Pressed(part.button, panel.edit_label)
+        spec = part.beside or one_button("panel", "block", "edit", editing)
         if part.thumbnail:
             _separated(container, index == 0 and not group.lines)
             _pictured(container, ("\n".join(part.lines), *part.about), part.thumbnail)
@@ -709,9 +702,13 @@ def _picker_screen(
     dispatcher: Dispatcher,
 ) -> None:
     if screen.frame is None:
-        card_header(container, screen.title, screen.description, screen.thumbnail or "")
+        shown = screen.thumbnail or (
+            component_picture(screen.component) if screen.component else ""
+        )
+        card_header(container, screen.title, screen.description, shown)
     for field in screen.fields:
-        container.add_item(discord.ui.TextDisplay(f"**{field.name}**\n{field.value}"))
+        shown = f"{markdown.label(field.name)}\n{field.value}"
+        container.add_item(discord.ui.TextDisplay(shown))
     for component in screen.components:
         if isinstance(component, (Picker, OptionSelect)):
             container.add_item(
@@ -730,14 +727,14 @@ def _choice(
     action = f"set:{choice.slot}=" if choice.slot else "pick:"
     if choice.button_label:
         for option in choice.options:
-            style = "primary" if option.selected else option.style
+            style = option_style("single_choice", option.selected, option.style)
             named = choice.chosen_label if option.selected else ""
             spec = Button(
                 named or choice.button_label, f"{action}{option.value}", style
             )
             emoji = leading_emoji(option.label)
-            name = without_leading_emoji(option.label).strip()
-            named = f"{emoji} **{name}**" if emoji else f"**{name}**"
+            name = markdown.label(without_leading_emoji(option.label).strip())
+            named = f"{emoji} {name}" if emoji else name
             body = f"{named}\n{option.description}"
             card_row(container, body, _button(dispatcher, ids, spec))
         return
@@ -754,14 +751,16 @@ def _choice(
         container.add_item(discord.ui.ActionRow(*buttons[index : index + row]))
 
 
+def _colour(screen: Screen) -> str | None:
+    """The colour a screen draws in: its own, else its component's accent."""
+    if screen.color or not screen.component:
+        return screen.color
+    return component_accent(screen.component)
+
+
 def _accent(screen: Screen) -> discord.Colour | None:
-    if any(isinstance(component, Gallery) for component in screen.components):
-        return discord.Colour.blurple()
-
-    if screen.color:
-        return discord.Colour(int(screen.color, 16))
-
-    return None
+    shown = _colour(screen)
+    return discord.Colour(int(shown, 16)) if shown else None
 
 
 def framed_pictures(screen: Screen) -> tuple[Asset, ...]:
@@ -832,10 +831,18 @@ def _frame(
         lines += list(first.header.lines)
     elif not (title or screen.description) and isinstance(first, Panel):
         title, lines = first.title, [first.intro]
-    shown = [f"## {title}"] if title else []
-    shown += [line for line in lines if line]
+    shown = [markdown.subtitle(title)] if title else []
+    shown += [markdown.body(line) for line in lines if line]
     if shown:
         container.add_item(discord.ui.TextDisplay("\n".join(shown)))
+
+
+class Drawing(discord.ui.LayoutView):
+    """A Components V2 view that keeps the `Screen` it was drawn from."""
+
+    def __init__(self, screen: Screen, timeout: float | None) -> None:
+        super().__init__(timeout=timeout)
+        self.screen = screen
 
 
 def layout_of(
@@ -843,11 +850,11 @@ def layout_of(
     ids: Ids,
     dispatcher: Dispatcher,
     links: Mapping[str, str] | None = None,
-) -> discord.ui.LayoutView:
+) -> Drawing:
     """The Components V2 view of a layout-flavoured screen, inside the setup frame
     when the screen has one, each picture of the frame drawn from its link in
     `links` when given, else from the message's file."""
-    view = discord.ui.LayoutView(timeout=view_constants.LONG_TIMEOUT_SECONDS)
+    view = Drawing(screen, timeout=view_constants.LONG_TIMEOUT_SECONDS)
     container = card_frame(_accent(screen))
     framed = screen.frame is not None
     is_picker = not screen.components or not isinstance(
@@ -884,9 +891,9 @@ def layout_of(
 
 def _whole_headings(container: discord.ui.Container[Any]) -> None:
     for item in container.walk_children():
-        if isinstance(item, discord.ui.TextDisplay) and "## " in item.content:
+        if isinstance(item, discord.ui.TextDisplay):
             item.content = "\n".join(
-                whole_words(line) if line.startswith("## ") else line
+                whole_words(line) if markdown.is_heading(line) else line
                 for line in item.content.split("\n")
             )
 

@@ -8,10 +8,10 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 import discord
 
 from app import logger
-from app.constants import Commands, KeikoIcons, supported_locales
+from app.constants import Commands, supported_locales
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
-from app.core import analytics
+from app.core import analytics, design
 from app.core.cogs import find_changes, is_feature_on
 from app.core.commands import (
     PARENT_GROUPS,
@@ -41,14 +41,22 @@ from app.core.utils import (
 from app.data import data
 from app.exceptions import InvalidServerSetting
 from app.integrations.google_translate import GoogleTranslate
-from app.ui.buttons import GenericButton, SupportButton
+from app.ui.buttons import (
+    GenericButton,
+    SupportButton,
+    button_look,
+    button_style,
+    copy_button,
+)
 from app.ui.embed import (
+    CardMessage,
+    NamedCard,
     card_copy,
     card_footer,
-    card_frame,
     card_header,
     card_row,
     card_row_text,
+    component_frame,
     response_embed,
     response_error_embed,
 )
@@ -106,7 +114,7 @@ async def permission_report(
         "setup.ui.responses.permissions",
         locale,
         empty=not configured,
-        thumbnail=KeikoIcons.IMAGE_02,
+        thumbnail=design.picture("nerd"),
     )
     for spec in configured:
         views = await saved_settings(spec.key, guild_id, user_id, locale, guild)
@@ -209,37 +217,53 @@ def _guild_id(interaction: discord.Interaction) -> str:
 
 
 def _card_buttons(locale: str) -> List[discord.ui.Item[Any]]:
-    grey = discord.ButtonStyle.secondary
     return [
-        GenericButton(
-            ml("buttons.help.label", locale), _open_commands, grey, emoji="📚"
-        ),
-        GenericButton(
-            ml("buttons.history.label", locale), send_history, grey, emoji="📜"
-        ),
-        GenericButton(
-            ml("setup.ui.buttons.permissions.label", locale),
-            send_permissions,
-            grey,
-            emoji="🩺",
-        ),
+        _below("help", _open_commands, locale),
+        _below("history", send_history, locale),
+        copy_button("setup.ui.buttons.permissions", send_permissions, locale),
         SupportButton(locale),
     ]
 
 
-def _navigation(
-    label_key: str,
-    opens: Opens,
-    locale: str,
-    style: discord.ButtonStyle = discord.ButtonStyle.primary,
-    **options: Any,
+def _shared(
+    button: str, shown: design.ButtonLook, opens: Opens, locale: str, **options: Any
 ) -> GenericButton:
-    return GenericButton(ml(label_key, locale), opens, style, **options)
+    return GenericButton(
+        ml(f"buttons.{button}.label", locale),
+        opens,
+        button_style(shown.style),
+        emoji=shown.emoji or None,
+        **options,
+    )
 
 
-def _back(locale: str) -> GenericButton:
-    grey = discord.ButtonStyle.secondary
-    return _navigation("buttons.back.label", show_first_page, locale, grey)
+def _navigation(
+    button: str, opens: Opens, locale: str, **options: Any
+) -> GenericButton:
+    shown = design.look("setup_dashboard", "navigation", button)
+    return _shared(button, shown, opens, locale, **options)
+
+
+def _below(button: str, opens: Opens, locale: str) -> GenericButton:
+    shown = design.look("setup_dashboard", "below", button)
+    return _shared(button, shown, opens, locale)
+
+
+def _beside(label_key: str, opens: Opens, locale: str) -> GenericButton:
+    shown = design.look("setup_dashboard", "beside", "configure")
+    return GenericButton(
+        ml(label_key, locale),
+        opens,
+        button_style(shown.style),
+        emoji=shown.emoji or None,
+    )
+
+
+def _card(title: str, intro: str) -> NamedCard:
+    card = component_frame("setup_dashboard")
+    picture = design.component_picture("setup_dashboard")
+    card_header(card.container, title, intro, picture)
+    return card
 
 
 def _footer(card: discord.ui.Container[Any], line: str) -> None:
@@ -278,16 +302,14 @@ class SetupFeatureButton(discord.ui.Button[Any]):
     def __init__(
         self,
         command_key: str,
-        label: str,
-        configured: bool,
+        block: str,
+        locale: str,
         category: ParentGroup,
         page: int,
     ) -> None:
         super().__init__(
-            label=label,
-            style=discord.ButtonStyle.secondary
-            if configured
-            else discord.ButtonStyle.primary,
+            label=ml(f"{block}.label", locale),
+            style=button_style(button_look(block).style),
         )
         self.command_key = command_key
         self.category = category
@@ -309,22 +331,21 @@ class SetupFeatureButton(discord.ui.Button[Any]):
 def _feature_button(
     feature: Command, state: str, locale: str, category: ParentGroup, page: int
 ) -> SetupFeatureButton:
-    label_key = (
-        "setup.ui.buttons.start.label"
-        if state == "pending"
-        else "setup.ui.buttons.manage.label"
+    block = (
+        "setup.ui.buttons.start" if state == "pending" else "setup.ui.buttons.manage"
     )
-    configured = state != "pending"
-    return SetupFeatureButton(
-        feature.key, ml(label_key, locale), configured, category, page
-    )
+    return SetupFeatureButton(feature.key, block, locale, category, page)
 
 
-class SetupView(discord.ui.LayoutView):
-    """The /setup card as a view."""
+class SetupView(CardMessage):
+    """The /setup card as a view, and the buttons under it."""
 
-    def __init__(self) -> None:
-        super().__init__(timeout=view_constants.SHORT_TIMEOUT_SECONDS)
+    def __init__(self, card: NamedCard, *buttons: discord.ui.Item[Any]) -> None:
+        super().__init__(
+            card,
+            discord.ui.ActionRow(*buttons),
+            timeout=view_constants.SHORT_TIMEOUT_SECONDS,
+        )
 
     async def on_error(
         self,
@@ -339,13 +360,6 @@ class SetupView(discord.ui.LayoutView):
             log_type=logconstants.COMMAND_ERROR_TYPE,
             exc_info=True,
         )
-
-
-def _view(card: discord.ui.Container[Any], *buttons: discord.ui.Item[Any]) -> SetupView:
-    view = SetupView()
-    view.add_item(card)
-    view.add_item(discord.ui.ActionRow(*buttons))
-    return view
 
 
 async def open_setup_dashboard(interaction: discord.Interaction, source: str) -> None:
@@ -375,20 +389,18 @@ async def setup_dashboard(guild_id: str) -> discord.ui.LayoutView:
         "setup.ui.cards.dashboard", locale, command_facts(all_configured=not pending)
     )
 
-    card = card_frame()
-    card_header(card, copy.title, copy.description, KeikoIcons.IMAGE_01)
-    grey = discord.ButtonStyle.secondary
-    settings = _navigation("setup.ui.buttons.start.label", open_settings, locale, grey)
-    card_row(card, _settings_text(locale), settings)
+    card = _card(copy.title, copy.description)
+    settings = _beside("setup.ui.buttons.start.label", open_settings, locale)
+    card_row(card.container, _settings_text(locale), settings)
     for category, members in _categories(states):
         opens = _category_opener(category, 0)
         card_row(
-            card,
+            card.container,
             _category_text(category, members, locale),
-            _navigation("setup.ui.buttons.open.label", opens, locale, grey),
+            _beside("setup.ui.buttons.open.label", opens, locale),
         )
-    _footer(card, copy.footer)
-    return _view(card, *_card_buttons(locale))
+    _footer(card.container, copy.footer)
+    return SetupView(card, *_card_buttons(locale))
 
 
 async def show_first_page(interaction: discord.Interaction) -> None:
@@ -465,31 +477,30 @@ def category_view(
         ),
     )
 
-    card = card_frame()
-    card_header(card, copy.title, copy.description, KeikoIcons.IMAGE_01)
+    card = _card(copy.title, copy.description)
     for feature, state in rows:
         button = _feature_button(feature, state, locale, category, page)
-        card_row(card, _row_text(feature, state, locale), button)
-    _footer(card, paged_footer(copy.footer, page + 1, pages, locale))
+        card_row(card.container, _row_text(feature, state, locale), button)
+    _footer(card.container, paged_footer(copy.footer, page + 1, pages, locale))
 
     buttons = []
     if pages > 1:
         buttons += [
             _navigation(
-                "buttons.previous_page.label",
+                "previous_page",
                 _category_opener(category, page - 1),
                 locale,
                 disabled=page == 0,
             ),
             _navigation(
-                "buttons.next_page.label",
+                "next_page",
                 _category_opener(category, page + 1),
                 locale,
                 disabled=page == pages - 1,
             ),
         ]
-    buttons.append(_back(locale))
-    return _view(card, *buttons)
+    buttons.append(_navigation("back", show_first_page, locale))
+    return SetupView(card, *buttons)
 
 
 async def open_settings(interaction: discord.Interaction) -> None:
@@ -523,8 +534,7 @@ async def settings_screen(guild_id: str) -> discord.ui.LayoutView:
     prefixes = {value: value for value in Commands.SERVER_PREFIXES}
 
     copy = card_copy("setup.ui.cards.settings", locale)
-    card = card_frame()
-    card_header(card, copy.title, copy.description, KeikoIcons.IMAGE_01)
+    card = _card(copy.title, copy.description)
     language, zone, prefix = (settings[key] for key in Commands.SERVER_SETTING_KEYS)
     rows = (
         (
@@ -544,11 +554,12 @@ async def settings_screen(guild_id: str) -> discord.ui.LayoutView:
     for key, name, shown, options in rows:
         row = f"{base}.rows.{name}"
         body = fill(ml(f"{row}.description", locale), value=shown, prefix=prefix)
-        card_row(card, body)
+        card_row(card.container, body)
         placeholder = ml(f"{row}.placeholder", locale)
-        card.add_item(discord.ui.ActionRow(_setting_select(key, placeholder, options)))
-    _footer(card, copy.footer)
-    return _view(card, _back(locale))
+        select = _setting_select(key, placeholder, options)
+        card.container.add_item(discord.ui.ActionRow(select))
+    _footer(card.container, copy.footer)
+    return SetupView(card, _navigation("back", show_first_page, locale))
 
 
 async def change_setting(
@@ -588,12 +599,7 @@ class SetupButton(discord.ui.Button[Any]):
         self, command_key: str, label: str, emoji: str, custom_id: str
     ) -> None:
         self.command_key = command_key
-        super().__init__(
-            label=label,
-            emoji=emoji,
-            style=discord.ButtonStyle.grey,
-            custom_id=custom_id,
-        )
+        super().__init__(label=label, emoji=emoji, custom_id=custom_id)
 
     async def callback(self, interaction: discord.Interaction) -> None:
         """Open the feature for an admin, or say that it needs one."""
@@ -613,10 +619,11 @@ class DashboardButton(discord.ui.Button[Any]):
 
     def __init__(self, label: str, locale: str) -> None:
         self.locale = locale
+        shown = button_look("setup.ui.buttons.dashboard")
         super().__init__(
             label=label,
-            emoji="🔧",
-            style=discord.ButtonStyle.primary,
+            emoji=shown.emoji or None,
+            style=button_style(shown.style),
             custom_id="greetings:setup:dashboard",
         )
 
@@ -630,10 +637,11 @@ class CommandsButton(discord.ui.Button[Any]):
     """Opens the command list, like the Help button of /setup."""
 
     def __init__(self, label: str) -> None:
+        shown = design.look("setup_dashboard", "below", "help")
         super().__init__(
             label=label,
-            emoji="📚",
-            style=discord.ButtonStyle.secondary,
+            emoji=shown.emoji or None,
+            style=button_style(shown.style),
             custom_id="greetings:commands",
         )
 
@@ -690,7 +698,7 @@ def _category_lines(locale: str) -> str:
     return "\n".join(lines)
 
 
-def greeting_card(locale: str) -> discord.ui.Container[Any]:
+def greeting_card(locale: str) -> NamedCard:
     """The greeting a server gets when Keiko joins, in `locale`: Keiko beside its
     title, the tricks of each category naming the features /setup places in it, how
     to start and where the commands are."""
@@ -698,12 +706,11 @@ def greeting_card(locale: str) -> discord.ui.Container[Any]:
     copy = card_copy("setup.ui.cards.greeting", locale)
     tricks = ml(f"{rows}.tricks.description", locale)
 
-    card = card_frame()
-    card_header(card, copy.title, copy.description, KeikoIcons.IMAGE_01)
-    card_row(card, fill(tricks, categories=_category_lines(locale)))
-    card_row(card, ml(f"{rows}.start.description", locale))
-    card_row(card, ml(f"{rows}.help.description", locale))
-    _footer(card, copy.footer)
+    card = _card(copy.title, copy.description)
+    card_row(card.container, fill(tricks, categories=_category_lines(locale)))
+    card_row(card.container, ml(f"{rows}.start.description", locale))
+    card_row(card.container, ml(f"{rows}.help.description", locale))
+    _footer(card.container, copy.footer)
     return card
 
 
@@ -735,7 +742,9 @@ class GreetingsView(discord.ui.LayoutView):
         self._build(locale)
 
     def _build(self, locale: str) -> None:
-        self.add_item(greeting_card(locale))
+        card = greeting_card(locale)
+        self.screen = card.screen()
+        self.add_item(card.container)
         language = _build_language_select(locale, self.language_callback)
         self.add_item(discord.ui.ActionRow(language))
 

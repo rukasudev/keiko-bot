@@ -1,0 +1,132 @@
+summary: 'Keiko draws a value the way its data reads best, so two fields of one command may look different on purpose: a mention reads on one line, an admin''s message in a quote, a list under its counter. This catalog keeps the idea behind each style in use today, so a new command picks the style that fits the data it configures instead of forcing one, and mixes the ideas that suit it (Lucas, step 52 round 13). It describes the code as it is; where a command drifts from its style, the drift is listed among the known drifts, not fixed here. The keys are in each component and in docs/yaml-reference.html.'
+fields:
+- data: A channel, a role, a member
+  component: field
+  step: 'a native select, the pick quoted under the label (`> #lives`)'
+  review: 'one line beside the label, `📺 **Canal:** #lives`; several roles comma separated'
+  why: a mention is short and Discord draws it as a pill, so one line reads it as a fact
+  proven_by: '`welcome/form.yml` `channel`; `roles/form.yml` `default_roles`; `reaction_roles/form.yml` `roles`'
+  use_when: the value is something the server already has
+- data: Yes or no, or one of a few options
+  component: field
+  step: a select, each option's sentence under its label in the dropdown; the value quoted with no emoji
+  review: one line, `**Modo:** Vários cargos`
+  why: the choice is made in the dropdown, where each option explains itself; once made, the word alone says it
+  proven_by: '`birthdays/form.yml` `self_registration`, `timezone`; `reaction_roles/form.yml` `kind`, `mode`, `picture`; `roles/form.yml` `ladder_accumulate`'
+  use_when: a closed list of short answers; emoji on the options only for a flag or a step drawn around them
+- data: A choice each option of which needs a sentence
+  component: single_choice
+  step: 'its own screen of option blocks: the label in bold over its sentence, **Escolher** beside it, **Escolhido** and blue on the chosen one'
+  review: the item reads its typed value alone (the link); the reach is not drawn
+  why: the question echoes what the admin just typed, and a button beside each sentence maps the line to the answer
+  proven_by: '`block_links/form.yml` `match_type` (`single_choice`)'
+  use_when: the answer changes how an earlier value is read
+- data: One typed value
+  component: field
+  step: quoted under the label, its button beside it
+  review: quoted under the bare bold label, `💬 **Minha resposta ao bloquear**` over `> Nada de links por aqui! :p`
+  why: free text may be long and carry markdown; a quote keeps the admin's words apart from Keiko's
+  proven_by: '`block_links/form.yml` `answer`; `twitch/form.yml` `streamer`; `roles/form.yml` `time`'
+  use_when: a name, a short reply, a number
+- data: A text of several parts
+  component: field
+  step: one quoted line per part, `> **Título:** <the title>`
+  review: the same lines
+  why: each part keeps its own label, so a title is never read as the body
+  proven_by: '`reaction_roles/form.yml` `message`; `birthdays/form.yml` `default_message`'
+  use_when: a title and a body, or parts with an optional footer
+- data: A list of names
+  component: list
+  step: '`**Label:** N de M` with **Adicionar** beside it, a bullet per item, `Em branco` while empty'
+  review: bullets under `**Label:**`, a link in backticks
+  why: the counter tells the room left; bullets read names one under another
+  proven_by: '`block_links/form.yml` `custom_links`, `allowed_links`; `birthdays/form.yml` `reminders_birthday`'
+  use_when: each item is one value
+- data: Items of several settings
+  component: list
+  step: 'one block per item, `### Notificação #1`, labels with no emoji; Editar, Pré-visualizar and a red Remover per item'
+  review: the same blocks
+  why: an emoji on each label of a repeated block makes a column of icons; the heading and its number say which item
+  proven_by: '`twitch/form.yml` `notifications` (`edit: item`); `reaction_roles/form.yml` `menus`'
+  use_when: an item is a small card of its own (a notice, a menu)
+- data: One message
+  component: messages
+  step: the mode select (Padrão do Keiko, Personalizado, Nenhuma), the message quoted under the label
+  review: quoted under the bare bold label
+  why: a message is the admin's text the server will read, shown whole like any typed text
+  proven_by: '`reaction_roles/form.yml` `reply` (`max: 1`); a notice with one message'
+  use_when: Keiko posts one text the admin may rewrite
+- data: Several messages
+  component: messages
+  step: the mode select and **Editar mensagens**; one code block of `• ` lines
+  review: the code block under the bare bold label, no colon (round 13)
+  why: a code block shows each message whole, one per line, its `{variables}` and mentions as typed
+  proven_by: '`welcome/form.yml` `messages` (with its title and footer); `twitch/form.yml` `messages`'
+  use_when: Keiko picks one of several texts at random
+- data: A looked-up account
+  component: looked_up_picture
+  step: 'its picture beside four lines: the label, the value, the account''s link, "Confira pela foto se é este mesmo"; the button under them'
+  review: each notice's block beside its picture; StreamElements' value quoted with its link and check line
+  why: a name can match the wrong account; the photo lets the admin confirm it at a glance
+  proven_by: '`twitch/form.yml` `streamer`; `youtube/form.yml` `youtuber`; `stream_elements/form.yml` `streamer` (Kick''s lookup gives no photo)'
+  use_when: a lookup finds the value and returns a picture
+- data: A group of related settings
+  component: group
+  step: its heading, one quoted `> **label:** value` per setting, a button to its own screen
+  review: the same quoted lines inside its block
+  why: settings that read as one thing and change rarely stay visible without crowding the card
+  proven_by: '`reaction_roles/form.yml` `content`; `roles/form.yml` `ladder_screen`; `block_links/form.yml` `exceptions`'
+  use_when: three or more settings belong to one idea
+- data: A text for each picked value
+  component: value_texts
+  step: the bare label, then `> 🎮 @Gamer` per line, one button opening a modal of a field per value
+  review: the same lines in a quote
+  why: each value pairs with its own text; one pair per line keeps them readable
+  proven_by: '`reaction_roles/form.yml` `emojis` (`value_texts`)'
+  use_when: each picked value takes a short text of its own
+- data: Fields that can stay empty
+  component: optionals_page
+  step: an optionals page after the essentials, each with **Configurar**; or "(opcional)" after the label
+  review: '"(opcional)" after the label, on the card and the review; never on the panel'
+  why: several such fields would bury the essentials; one or two need only a mark
+  proven_by: '`block_links/form.yml` `link_settings` (`optionals_page: true`); `roles/form.yml` `default_roles_bot`'
+  use_when: several fields can stay empty (the optionals page), or one or two ("(opcional)")
+colons: 'A value that fits the line sits beside its label after a colon (`**Canal:** #lives`). A value that goes below reads under the bare bold label when it is a quote or a code block (a typed text, one or several messages, the emoji of each role), and under `**Label:**` when it is a list of bullets. The round 12 audit proposed the bare label over lists too; not decided.'
+reviews:
+- name: A. One block, an emoji on each label
+  draws: each value of one line beside its label, a heading only where the block is one group among several, one Editar per block
+  why: the block appears once, so each label carries its own emoji and the eye finds a setting by it
+  commands:
+  - '`birthdays` (`birthday_config`)'
+  - '`block_links` (Configurações Gerais and Exceções)'
+- name: B. One line per field, each with its Editar
+  draws: 'the same lines, each with its own Editar opening that field alone (`edit: field`); a value is often a mention'
+  why: each field has an edit screen of its own, so the button sits on the line it changes
+  commands:
+  - '`welcome`'
+  - '`roles`'
+- name: C. Repeated items, no emoji on the labels
+  draws: '`📋 **Menus:** 1 de 3` with Adicionar, then `### Menu #1` per item, its labels plain'
+  why: a repeated block keeps one emoji, on the list's counter; the heading names the item by its number
+  commands:
+  - '`kick`'
+  - '`twitch`'
+  - '`youtube_live`'
+  - '`youtube`'
+  - '`reaction_roles`'
+- name: D. A looked-up value with its photo
+  draws: the value quoted under its label, the link and the check line, the picture beside them, Editar under them; then the lines the lookup found, under a divider
+  why: the admin confirms the account by its photo before Keiko starts using it
+  commands:
+  - '`stream_elements`'
+panel: 'The panel draws its review''s blocks: the same blocks, in the same order, with the same words, without "(opcional)", adding only Remover, the Ações category and the lists the card does not draw.'
+by_design:
+- 'Optionals page or "(opcional)": Bloqueio de Links has many fields that can stay empty, Cargos Automáticos two. Both are intended.'
+- 'Removing from a list: one Remover for the whole list that opens a select of the items (a short list of names, `block_links`), a red Remover on each item (a list of blocks, the notices, `reaction_roles`, the time roles), and Pesquisar then the member''s own screen (a long list keyed by a member, `birthdays`).'
+drifts:
+- Lembretes de Aniversário. The review heads its only block "Configurações"; the birthday message shows its mode's name ("Padrão do Keiko") instead of the message, behind a "Padrão do Keiko" badge and **Personalizar mensagem** rather than the messages field's mode select; the panel swaps the review's block for "📋 Resumo" (the total and the next birthdays) and a Configurações button, whose screen names the channel "Canal de aniversário" (`command.panel.rows.channel`) and leaves out Permitir autocadastro (`birthday_settings_rows` in `app/commands/birthdays/service.py`).
+- Comandos do StreamElements. The panel drops the streamer's picture, link and the lookup's lines that the review draws.
+- Bloqueio de Links. Sites populares permitidos is a block of its own on the review, its bare label beside Adicionar, and a line inside Exceções on the panel, `**Label:**` over its bullets.
+- Editing one field from the panel. Mensagens de Boas-Vindas and Cargos Automáticos open a question as the subtitle and the bare control, with no quoted value and no Confirmar; the other commands open the standard card. The welcome's banner design edit paints the card Discord's blurple, not Keiko's blue.
+- 'Removing a menu. The question names it "Menus #2", the list''s plural, where the naming rule asks for "Menu #2".'
+- Histórico. The filter picker's Cancelar is grey, where Cancel is red everywhere else; it goes back to the records.

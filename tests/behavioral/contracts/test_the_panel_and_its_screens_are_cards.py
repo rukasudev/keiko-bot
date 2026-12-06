@@ -14,7 +14,7 @@ Boas-Vindas.
 import discord
 import pytest
 
-from app.constants import Style
+from app.core.design import colour
 from app.core.manager import change_label
 from app.core.utils import ml
 from app.forms.discord.views import Dispatcher, Ids, layout_of
@@ -151,7 +151,7 @@ async def test_every_panels_disable_question_offers_the_pause_while_it_is_on(
 
     question = scenario.current_message
     assert question is panel and question.flags.components_v2 and not question.embeds
-    assert _accent(question) == discord.Colour(int(Style.RED_COLOR, 16))
+    assert _accent(question) == discord.Colour(int(colour("danger"), 16))
     title = ml("commands.responses.delete.title", LOCALE)
     shown, on, *_footer = card_texts(question.view)
     assert shown == f"## {title}"
@@ -195,9 +195,9 @@ def _arrows(message):
 async def test_the_history_is_a_card_turned_a_page_at_a_time(scenario_factory, deps):
     """Step 52 round 4 (T-3): the page counts in the footer as /setup counts its
     pages, "• Página 1 de 2 | Use o comando...". Round 9 (Lucas on round 8's
-    drawing, t30): the four arrows became two grey buttons, **Anterior** and
-    **Próxima**, as every other page turn reads, the one that leads nowhere turned
-    off."""
+    drawing, t30): the four arrows became two buttons, **Anterior** and
+    **Próxima**, the one that leads nowhere turned off; blue, as every page turn
+    reads (Lucas's D273)."""
     seed_document(deps, welcome.FORM, welcome.ENABLED)
     seed_history(
         deps, welcome.FORM, "enabled", "edited", "paused", "unpaused", "edited"
@@ -218,10 +218,10 @@ async def test_the_history_is_a_card_turned_a_page_at_a_time(scenario_factory, d
     )
     assert ml("commands.records.history.lines.edited", LOCALE) in "\n".join(texts)
     assert enabled not in "\n".join(texts), "the oldest change is on the last page"
-    grey = discord.ButtonStyle.secondary
+    blue = discord.ButtonStyle.primary
     previous = ml("buttons.previous_page.label", LOCALE)
     following = ml("buttons.next_page.label", LOCALE)
-    assert _arrows(history) == [(previous, grey), (following, grey)]
+    assert _arrows(history) == [(previous, blue), (following, blue)]
     assert [item.disabled for item in _turns(history)] == [True, False]
 
     await scenario.click(following, on=history)

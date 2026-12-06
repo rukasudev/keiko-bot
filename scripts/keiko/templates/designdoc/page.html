@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-mode="static">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keiko Design System</title>
+<meta name="description" content="Keiko's Discord components, drawn from the bot's real payloads, with their rules, options, YAML and copy.">
+<meta name="generator" content="make docs (scripts/keiko/designdoc)">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="FONTS_LINK">
+<style>
+/*style*/
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <button class="icon-btn menu-btn" id="menu" aria-label="Open the navigation">Menu</button>
+    <div class="brand"><b>Keiko Design System</b><a href="index.html">Docs</a></div>
+    <div class="crumb" id="crumb"></div>
+    <div class="tools">
+      <span class="tool loc"><span class="tool-label">Locale</span>
+      <span class="seg" role="group" aria-label="Locale">
+        <button data-locale="pt-br">pt-br</button><button data-locale="en-us">en-us</button><button data-locale="both">Both</button>
+      </span></span>
+      <span class="tool vp"><span class="tool-label">Viewport</span>
+      <span class="seg" role="group" aria-label="Viewport">
+        <button data-vp="desktop">Desktop</button><button data-vp="phone">Phone</button>
+      </span></span>
+    </div>
+    <button class="icon-btn" id="theme" aria-label="Switch the page theme">Theme: Auto</button>
+  </header>
+  <aside class="side" id="side" aria-label="Navigation">
+    <div class="side-brand"><b>Keiko Design System</b><a href="index.html">Docs</a></div>
+    <div class="search"><input id="search" type="search" placeholder="Search  /" aria-label="Search the page"></div>
+    <nav class="tree" id="tree"></nav>
+    <div class="credit">Renders drawn from the payloads the bot sends under the behavioral harness. Emoji: Twemoji by X Corp and contributors, CC-BY 4.0.</div>
+  </aside>
+  <main class="main" id="main"></main>
+</div>
+<script type="application/json" id="catalog"><!--data--></script>
+<script>
+/*renderer*/
+</script>
+<script>
+/*app*/
+</script>
+<!--edit-->
+</body>
+</html>

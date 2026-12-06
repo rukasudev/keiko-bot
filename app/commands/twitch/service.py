@@ -10,7 +10,7 @@ from dateutil import parser
 from app import bot, logger
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
-from app.core import lives
+from app.core import design, lives
 from app.core.commands import WebhookEvent, WebhookReply
 from app.core.threads import to_thread
 from app.core.utils import (
@@ -210,7 +210,7 @@ def create_stream_notification_embed(
         locale=locale,
         fields={"game": stream_info.get("game_name")},
         url=LIVES.link(streamer),
-        colour=discord.Colour(constants.TWITCH_COLOR),
+        colour=discord.Colour(int(design.platform_colour("twitch"), 16)),
         thumbnail=str(user_info.get("profile_image_url") or ""),
         author=str(user_info.get("display_name") or streamer),
         author_url=LIVES.link(streamer),

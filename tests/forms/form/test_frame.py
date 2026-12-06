@@ -6,8 +6,8 @@ it."""
 import discord
 import pytest
 
-from app.constants import KeikoIcons
 from app.core.conditions import Scope
+from app.core.design import picture
 from app.core.utils import ml
 from app.forms.discord.views import Dispatcher, Ids, attached_files, layout_of
 from app.forms.form import events as ev
@@ -82,7 +82,7 @@ def test_every_setup_opens_with_the_command_setting_up_beside_its_picture(form, 
     assert frame is not None
     setting_up = copy_text("texts.setup_frame.title", locale, feature=name)
     assert frame.title == f"{emoji} {setting_up}"
-    assert frame.thumbnail == KeikoIcons.BY_NAME[intro.thumbnail]
+    assert frame.thumbnail == picture(intro.thumbnail)
     assert frame.description, "what the command does, under its title"
 
 
@@ -172,7 +172,7 @@ def test_the_review_heads_the_frame_with_its_own_title_and_the_feature_it_turns_
     title, line = (child.content for child in head.children)
     assert title == f"## {ml('texts.setup_frame.review_title', locale)}"
     assert f"**{named}**" in line and "$feature" not in line
-    assert head.accessory.media.url == KeikoIcons.BY_NAME["default"]
+    assert head.accessory.media.url == picture("default")
     assert strip.items[0].media.url == f"attachment://{strip_name(3, 3)}"
     assert isinstance(divider, discord.ui.Separator)
     assert not getattr(first, "content", "").startswith("## ")
@@ -379,7 +379,7 @@ def test_a_child_of_the_panel_draws_the_frame_with_no_counter():
 
 
 def test_a_screen_without_a_footer_counts_no_step_and_draws_no_strip():
-    frame = Frame("🧪 Fixture", "intro", KeikoIcons.BY_NAME["default"], (2, 3))
+    frame = Frame("🧪 Fixture", "intro", picture("default"), (2, 3))
 
     counted = in_frame(Screen(footer="• report"), frame, "pt-br")
     silent = in_frame(Screen(footer=""), frame, "pt-br")

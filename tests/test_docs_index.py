@@ -17,6 +17,7 @@ if ROOT not in sys.path:
 
 from scripts.keiko.yamldoc import DOCS, INDEX, docs_index, main, write  # noqa: E402
 from scripts.keiko.yamldoc.index import (  # noqa: E402
+    DESIGN,
     REFERENCE,
     SUMMARY_LENGTH,
     Group,
@@ -137,11 +138,11 @@ def test_a_long_first_sentence_is_cut_at_a_word_and_never_inside_code():
     assert "`" not in cut
 
 
-def test_every_doc_and_the_reference_have_a_card():
+def test_every_doc_the_reference_and_the_design_page_have_a_card():
     page = (DOCS / INDEX).read_text(encoding="utf-8")
     titled = re.findall(r'<h3><a href="([^"]+)">', page)
 
-    assert sorted(titled) == sorted([*_markdown_files(), REFERENCE])
+    assert sorted(titled) == sorted([*_markdown_files(), REFERENCE, DESIGN])
 
 
 def test_every_link_of_the_index_is_relative_and_reaches_a_file():

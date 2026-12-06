@@ -21,8 +21,8 @@ streamer has no picture, its link under it and its button beside it.
 import discord
 import pytest
 
+from app.core.design import picture
 from app.commands.kick.service import LIVES as KICK_LIVES
-from app.constants import KeikoIcons
 from tests.behavioral.flows import kick, stream_elements, twitch, youtube, youtube_live
 from tests.behavioral.flows.common import seed_document
 from tests.behavioral.harness.copy_keys import copy_text
@@ -41,7 +41,7 @@ def _pictured(view):
         for item in view.walk_children()
         if isinstance(item, discord.ui.Section)
         and isinstance(item.accessory, discord.ui.Thumbnail)
-        and item.accessory.media.url != KeikoIcons.IMAGE_01
+        and item.accessory.media.url != picture("default")
     ]
 
 

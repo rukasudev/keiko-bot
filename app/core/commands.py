@@ -440,6 +440,69 @@ YAML_TYPES: tuple[YamlType, ...] = (
         ),
     ),
     YamlType(
+        name="design/tokens.yml",
+        files="app/design/tokens.yml",
+        schema="app.core.design:Tokens",
+        purpose=(
+            "The foundations of Keiko's design system: the colours, Keiko's pictures, "
+            "the signs before an error's and a warning's title, the markdown of each "
+            "text role, how each shared button looks, the budgets of a setup's texts "
+            "and the rules every screen keeps."
+        ),
+        readers=(
+            "app/core/design.py: catalog() reads it at boot, tokens(), colour() and "
+            "picture() hand its values out",
+            "app/ui/embed.py, app/ui/step_strip.py and app/forms: every colour, "
+            "picture and sign a screen draws",
+        ),
+    ),
+    YamlType(
+        name="design/components/*.yml",
+        files="app/design/components/*.yml",
+        schema="app.core.design:Component",
+        purpose=(
+            "One component of Keiko's design system, its id the file's name: where a "
+            "form picks it, the code that draws it, its accent and picture, its parts, "
+            "its rows of buttons, its variants and its rules, each with the tests "
+            "that pin it."
+        ),
+        readers=(
+            "app/core/design.py: catalog() reads every file at boot and checks the "
+            "buttons its rows name, component() hands one out",
+            "tests/core/test_design.py: checks its copy keys, its code and its tests",
+        ),
+    ),
+    YamlType(
+        name="design/flows.yml",
+        files="app/design/flows.yml",
+        schema="app.core.design:Flows",
+        purpose=(
+            "The flows of Keiko's design system: each journey an admin walks, its "
+            "screens in order, each drawn by one component, and the rules the "
+            "journey keeps, each with the tests that pin it."
+        ),
+        readers=(
+            "app/core/design.py: catalog() reads it at boot and checks that every "
+            "step names a component",
+        ),
+    ),
+    YamlType(
+        name="design/styles.yml",
+        files="app/design/styles.yml",
+        schema="app.core.design:Styles",
+        purpose=(
+            "The field and screen catalog of Keiko's design system: each style a "
+            "field draws its data in, why, the forms that prove it and when a new "
+            "command picks it; the review's patterns, the screens that differ on "
+            "purpose and the drifts left for a later round."
+        ),
+        readers=(
+            "app/core/design.py: catalog() reads it at boot and checks that every "
+            "style names a component",
+            "scripts/keiko/designdoc: writes it into docs/design-system.md",
+        ),
+    ),
+    YamlType(
         name="catalog.yml",
         files="app/analytics/catalog.yml",
         schema="app.core.analytics:Catalog",
