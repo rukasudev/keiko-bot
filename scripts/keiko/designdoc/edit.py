@@ -38,7 +38,6 @@ from scripts.keiko.designdoc.page import (
     NOTICE,
     PAGE,
     PLAY,
-    TEXT,
     Built,
     build,
     inputs,
@@ -386,12 +385,12 @@ class Editor:
         return change, drawn, moved
 
     def rebuild(self, drawn: source.Stories) -> None:
-        """Write the site, its text for agents and its data into `docs`."""
+        """Write the site, its texts for agents and its data into `docs`."""
         built = build(inputs(self.folder, drawn))
         self.built = built
         for written, content in {
             PAGE: built.html,
-            TEXT: built.text,
+            **built.texts,
             **built.files,
         }.items():
             target = self.docs / written

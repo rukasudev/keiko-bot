@@ -1,8 +1,8 @@
 """Operational metrics any layer records: interactions, loop lag, the build, refusals,
 and how long each outside dependency takes.
 
-Prometheus, never product analytics (docs/analytics.md). Every label is a closed
-vocabulary, and no label is ever a guild or a user id.
+Prometheus, never product analytics (docs/releasing.md, "Operational metrics"). Every
+label is a closed vocabulary, and no label is ever a guild or a user id.
 """
 import math
 import re

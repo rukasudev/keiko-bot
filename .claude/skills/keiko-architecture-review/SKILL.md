@@ -1,6 +1,6 @@
 ---
 name: keiko-architecture-review
-description: Use when the user asks for an architecture or conventions review of Keiko Bot code, e.g. "review my branch", "review this PR/diff", "check this file against Keiko conventions", "audit this directory", "does this follow the architecture", or "full architecture review". Supports four scopes chosen by the argument given - no argument or "branch" = current branch vs its base branch; a file path = that file; a directory path = that directory; "project"/"everything" = the entire codebase. Checks compliance with the YAML-first core principle and decision order (CLAUDE.md), reuse of form-engine capabilities and known exceptions (docs/form-configuration.md), planning-contract anti-patterns (.claude/rules/implementation-planning.md), and writing-style/localization/Discord UI rules (keiko-writing-style skill). Review-only - produces a structured findings report with Blocking/Important/Suggestion severities and never edits code.
+description: Use when the user asks for an architecture or conventions review of Keiko Bot code, e.g. "review my branch", "review this PR/diff", "check this file against Keiko conventions", "audit this directory", "does this follow the architecture", or "full architecture review". Supports four scopes chosen by the argument given - no argument or "branch" = current branch vs its base branch; a file path = that file; a directory path = that directory; "project"/"everything" = the entire codebase. Checks the YAML-first core principle and decision order (CLAUDE.md), every rule of .claude/rules/code-style.md, the design catalog (app/design/) as the source of every look, the planning contract's anti-patterns and exceptions, which exist only when a plan declares one (.claude/rules/implementation-planning.md §5), and the keiko-writing-style skill. Review-only - produces a structured findings report with Blocking/Important/Suggestion severities and never edits code.
 ---
 
 # Keiko Architecture Review
@@ -37,7 +37,7 @@ Rules for every mode:
   stay focused on the selected target. Do not report unrelated legacy issues in branch,
   file, or directory mode unless the reviewed code depends on them.
 
-**Current branch** — determine the base and diff against the merge base, including
+**Current branch**: determine the base and diff against the merge base, including
 committed, staged, unstaged, and untracked work:
 
 ```bash
@@ -53,75 +53,45 @@ git diff "$MERGE_BASE" -- <paths>       # full content as needed
 If the current branch IS the base branch or the diff is empty, say so and ask which scope
 the user wants. Focus findings on code introduced or affected by the branch.
 
-**File / directory** — analyze the given path; inspect its imports, callers, related form
+**File / directory**: analyze the given path; inspect its imports, callers, related form
 YAML, localization keys, and tests as context.
 
-**Entire project** — prioritize high-impact structural findings; group repeated instances
+**Entire project**: prioritize high-impact structural findings; group repeated instances
 into patterns instead of listing every occurrence; distinguish the current architecture
 from historical or isolated code; surface the biggest reuse and standardization
 opportunities rather than an unstructured list of minor style issues. You MAY launch
 parallel Explore agents, one per area (`app/commands`, `app/core`+`app/integrations`,
-`app/forms`+`app/ui`, `app/languages`+`app/data`, tests); give each the required-reading paths and the finding format below, then
-dedupe, classify severity, and assemble the single report yourself.
+`app/forms`+`app/ui`, `app/design`, `app/languages`+`app/data`+`app/migrations`, tests);
+give each the required-reading paths and the finding format below, then dedupe, classify
+severity, and assemble the single report yourself.
 
 ## Required reading
 
 Read these before producing findings (they are the review criteria; do not restate their
 contents in the report beyond what a finding needs):
 
-- `CLAUDE.md` — the core principle and the mandatory decision order.
-- `docs/form-configuration.md` — the form-platform map. Read §3 (the schema and step
-  types) and §5 (extension points/registries) before claiming a capability does or
-  doesn't exist; §6 says what a feature module may and may not do; §7 the adapter's
-  choreography; §9 the decision order for a change; §10 names the enforcement suites.
-  Anything in `app/forms/` that names a command key, imports `discord` outside
-  `app/forms/discord/`, blocks the event loop, or reaches another feature's document is
-  a Blocking finding (`tests/forms/test_boundary.py`, `tests/test_structure.py`).
-- `.claude/rules/implementation-planning.md` — decision order details and the anti-patterns
-  list findings should cite.
-- `.claude/rules/code-style.md` — maintainer-reviewed code patterns (comments, constants,
-  data-layer shape, `app/ui/` scope, Redis key naming, versioned migrations, generic
-  orchestration extracted to generic views, generic helpers in `app/core/` not in a
-  command's folder, global UI tunables in `ViewConstants`; rule 13: the layers `make
-  lint` types and lints; rules 14 to 18 for `app/forms/`: one-sentence docstrings, no
-  reflection, typed boundaries, no command key, nothing blocking; rules 19 to 21: a
-  name says what it holds, a blank line between the blocks of a function and no section
-  markers, functions that tell a story in files that hold one context; rules 22 to 26:
-  shared layers never name a command, a command folder never imports another, shared
-  layers reach a command only through the registry, a command's copy and form live in
-  its folder's bilingual `copy.yml` and `form.yml`, a command is declared once; rule 27:
-  every YAML type is its own schema, every field described, open nodes `Open[T]` under
-  one `# open:` line, the reference `docs/yaml-reference.html` regenerated; rule 30: a
-  blank line between a block that returns and the code after it). Audit the
-  scope against every rule in it; these came from real review comments and repeat
-  findings.
-- `docs/commands.md`, "The copy schema and the primitives that read it" — read whenever
-  the scope touches copy: each text belongs to the block of the primitive that draws it
-  (under `command` the fixed places `slash`, `setup`, `stats`, `panel`; under `ui`
-  `cards`, `texts` only for what no primitive draws, `records.<name>` for
-  `RecordsBrowser`, `responses.<name>` for `response_embed`, `errors.<name>`,
-  `buttons`, `announcement`), snake_case keys, `$name` for a value the code fills, and
-  an address that follows the file (`<key>.ui.responses.<name>`). A text a primitive
-  draws filed under `ui.texts`, a hand-built embed
-  that a primitive draws, or a `{name}` in copy is a finding.
-- `docs/commands.md`, "The token syntax" — read whenever the scope touches a YAML text
-  or the code that fills one (code-style rule 29): every value a text does not hold is
-  a token of the one syntax (`$count`, `${prefix}ping`, `${answer.<key>}`,
-  `${plural.<key>|<one>|<many>}`, `${context.<name>}`, `${ref.<name>}`, `$$`), read by
-  `app/core/tokens.py` alone. A hand-written `str.replace("$...")` or a regular
-  expression of its own over a Keiko text, an old spelling (`{context:...}`,
-  `{answer:...}`, `{ref: name}`), a `$` token in a default of an admin's template, and
-  Keiko's reader run over what an admin typed or a StreamElements reply are findings.
-- `docs/testing-strategy.md` — read whenever the scope touches shared
-  infrastructure (the form platform, its step types and extensions, the Discord
-  adapter, components, formatters, i18n helpers) or test code: it defines the
-  regression workflow, the consumer contracts, the golden transcripts and the
-  change→suite impact map the review must check against.
-- `.claude/skills/keiko-writing-style/SKILL.md` — MANDATORY read whenever the scope touches
-  user-facing text, `app/languages/`, a command's `copy.yml` or `form.yml`, `app/forms/vocabulary.yml`, embeds, forms, modals, buttons, notifications,
-  errors, or any visual presentation. It is the source of truth for personality, voice,
-  Discord UI conventions, form structure, and localization. Read the current file each
-  time; never rely on a summary, and never copy its rules into this skill or the report.
+- `CLAUDE.md`: the core principle and the mandatory decision order; then what
+  `CLAUDE.md`, "What to read, by kind of change" names for each kind of change the scope
+  holds (a form or the engine, a command's folder, copy and its tokens, a screen, a YAML
+  key, data, tests), before claiming a capability does or doesn't exist. When the scope
+  touches shared infrastructure or test code, that is `docs/testing-strategy.md`: the
+  regression workflow, the consumer contracts, the golden transcripts and the impact map
+  the review must check against.
+- `.claude/rules/code-style.md`: check every rule of it against the scope; these came from
+  real review comments and repeat findings.
+- `.claude/rules/implementation-planning.md`: decision order details and the anti-patterns
+  list findings should cite. An architecture exception exists only where a plan declares
+  it (`.claude/rules/implementation-planning.md` §5): the platform has none of its own,
+  so code outside the architecture that no plan declared is a finding, never a known
+  exception.
+- The design catalog: `app/design/` is the source of every look (colour, picture, button
+  style and emoji, row, text role); a look written in code is a finding, and
+  `tests/forms/test_boundary.py` refuses it.
+- `.claude/skills/keiko-writing-style/SKILL.md`: MANDATORY read whenever the scope touches
+  what a user sees (`app/languages/`, a `copy.yml` or `form.yml`, the vocabulary, embeds,
+  modals, buttons, notifications, errors): the source of truth for voice, Discord UI
+  conventions, form structure and localization. Read the current file each time; never
+  rely on a summary, and never copy its rules into this skill or the report.
 
 ## Review process
 
@@ -153,15 +123,18 @@ Follow all six steps before writing findings.
    success messages, and transitions match Keiko's personality; new forms follow the
    established interaction structure; no competing visual or writing pattern introduced.
 
-**Regression protection (mandatory when shared code changed).** When the
-reviewed scope modifies a shared component, flag as findings (category
-`Testing and regression risk`): changes that add no regression coverage;
-tests that exercise only the new consumer while existing consumers remain
-untested; failure to identify the existing consumers of the changed code;
-command-specific fixes for failures that originate in generic behavior; and
-bug fixes merged without a permanent failing-first test
-(`.claude/rules/bug-fix-protocol.md`). Verify the related consumer contracts
-(`pytest -m "shared_contract"`) were run or run them yourself.
+**Code that arrived later** (a pull, another branch, a helper the base gained meanwhile)
+gets the same method as the old code: what it is, why it exists, whether we would choose
+it from scratch, and what replaces it if not. It is evidence and a constraint, judged
+against the core principle, never a base to integrate as is: being newer does not make
+it the design.
+
+**Regression protection (mandatory when shared code changed).** When the scope modifies
+a shared component, these are findings (`Testing and regression risk`): no regression
+coverage; tests of the new consumer only; existing consumers not identified; a
+command-specific fix for a generic failure; a bug fix without a permanent failing-first
+test (`.claude/rules/bug-fix-protocol.md`). Verify the consumer contracts
+(`pytest -m "shared_contract"`) were run, or run them yourself.
 
 ## Finding categories
 
@@ -175,7 +148,10 @@ Group findings under these categories when applicable; never create empty sectio
 
 - **Blocking** — should not merge as is: breaks existing behavior; unsafe duplication in a
   critical path; bypasses an important shared mechanism; significant architectural
-  conflict; violates required localization or user-facing constraints; high regression risk.
+  conflict; violates required localization or user-facing constraints; high regression
+  risk. Anything in `app/forms/` that names a command key, imports `discord` outside
+  `app/forms/discord/`, blocks the event loop, or reaches another feature's document is
+  Blocking (`tests/forms/test_boundary.py`, `tests/test_structure.py`).
 - **Important** — works but should change: duplicates reusable logic; unnecessary
   command-specific behavior; misses an existing YAML-driven solution; new primitive too
   specific; avoidable maintenance cost; conflicts with established conventions.
@@ -219,11 +195,9 @@ executing them.
 - Every scope: run the architectural contract suite once,
   `.venv/bin/python -m pytest tests/forms -q` (boundary, invariants, compiler, engine,
   adapter). A failure caused by the reviewed code is a Blocking finding. When the scope
-  touches a layer `make lint` checks (`app/forms/`, `app/data/`, `app/commands/`,
-  `app/migrations/`, the registry, dispatch, groups, copy loader and copy schema of
-  `app/core/`, the pagination, embeds and records browser of `app/ui/`), also run
-  `make lint` (ruff and `mypy --strict`, code-style rule 13). When it touches a YAML
-  file or a schema, also run `tests/test_yaml_layout.py` and
+  touches a file `make lint` checks (its file list is the `lint` target of the Makefile),
+  also run `make lint` (ruff and `mypy --strict`, code-style rule 13). When it touches a
+  YAML file or a schema, also run `tests/test_yaml_layout.py` and
   `tests/test_yaml_reference.py` (a stale reference means `make docs` was not run).
 - File/directory: also run the matching tests (`tests/test_<module>.py`, else
   `git grep -l <symbol> tests/`). If none exist, record
@@ -288,12 +262,7 @@ Requires architectural adjustments | Conflicts with the current architecture
   contract; do not require a new DSL, a parser or an AST on top of them.
 - Do not suggest a large refactor when a small reuse change solves the issue.
 - Do not recommend YAML-only implementation when the behavior genuinely requires runtime code.
-- Do not treat every new method as duplication.
 - Do not invent existing capabilities, and do not claim a component can be reused without
   inspecting it.
-- Do not report unrelated legacy problems in branch, file, or directory reviews.
-- Do not duplicate the Keiko writing-style skill.
 - Do not enforce personal style preferences that are not project conventions, and do not
   report formatting already handled by project tooling unless it reveals a larger problem.
-- Do not claim tests passed unless they were executed.
-- Do not alter the selected scope without making that expansion explicit.

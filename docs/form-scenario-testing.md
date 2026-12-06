@@ -112,7 +112,8 @@ was read from `scenario.session.id`, or the one on screen, stands as `status`:
 description_contains=, content_contains=, ephemeral=, components_v2=,
 has_component=)` (the title is the embed's, or a Components V2 card's first `## `
 heading: on a setup screen, the frame's "Configurando ..."), `expect_component(label_or_action=, disabled=)`,
-`expect_error(text)`, `expect_modal(title_contains=, field_labels=)`,
+`expect_error(text)`, `expect_warning(text)` (the last warning embed sent, in the
+warning colour, holds `text`), `expect_modal(title_contains=, field_labels=)`,
 `expect_configuration_values(*values)` (manager summary),
 `expect_persisted(db, collection, filter, subset)` /
 `expect_not_persisted(...)` / `get_persisted(...)`.
@@ -138,6 +139,9 @@ engine's state, read from the session store through the ids on screen:
   behind the current message, or the child it opened when that child shows
   a modal;
 - `scenario.answers` — the raw answers of that session, by key;
+- `scenario.rendered_summary`: every text the admin reads on the current screen (an
+  embed's description and fields, or a Components V2 card's text displays), the text
+  `expect_configuration_values` reads;
 - `scenario.card_state` — the state the card on screen is drawn from,
   defaults included (empty when the current step is not a card);
 - `scenario.sessions` — every session the runtime still holds, open or ended;
@@ -162,9 +166,9 @@ a new action of the driver, added in the same change.
 
 ## Flows: the steps tests share (`tests/behavioral/flows/`)
 
-One module per command folder of `app/commands/` (`block_links`, `birthdays`,
-`reaction_roles`, `report`, `roles`, `stream_elements`, `twitch`, `welcome`, `youtube`)
-plus `common`: the
+One module per command folder of `app/commands/` with a flow of its own
+(`birthdays`, `block_links`, `kick`, `reaction_roles`, `report`, `roles`,
+`stream_elements`, `twitch`, `welcome`, `youtube`, `youtube_live`) plus `common`: the
 command's saved documents (`FORM`, `ENABLED`, `PAUSED`), its seeds (`seed`,
 `seed_paused`, `seed_config`) and one function per intention that takes more
 than a click (`open_card`, `pick_channel`, `submit_streamer`, `type_day`,
@@ -293,10 +297,9 @@ of every form, in one file per command: `tests/behavioral/golden/<form>.yml`.
 The paths are the drivers registered with `@golden_path(form, name, locales)` in
 `tests/behavioral/golden/paths/<form>.py`; the same module declares the book
 with `golden_book(FORM, rendered=(<panel>, <review>))`. The books are the UX
-contract of the platform (`docs/form-platform-architecture-review.md`, II.3):
-a change to what an admin sees must be listed first in `docs/ux-changes.md`, which
-also keeps the history of every delta the platform introduced (ux-1 to ux-9); a book
-that moves only because the tests changed takes no row.
+contract of the platform (the header of `docs/ux-changes.md`): a change to what an
+admin sees must be listed first in `docs/ux-changes.md`; a book that moves only
+because the tests changed takes no row.
 
 ### What a book holds
 
@@ -452,22 +455,8 @@ path can never leak its edits into the next.
 
 ## Regression scenarios
 
-Location: a function in the group file of its command or shared component,
-`tests/behavioral/regressions/test_<command or component>.py`
-(`.claude/rules/testing.md`). Rules:
-
-- name the test after the **lasting contract**, not the incident
-  (`test_manager_form_renders_existing_configuration`,
-  not `test_fix_issue_42`);
-- the "Broke as" docstring records: what broke, which shared behavior was
-  affected, which consumer exposed it, what must remain guaranteed, and its
-  entry in `scripts/keiko/testguard/ledger.yml` names the test (`python -m
-  scripts.keiko testguard ledger --sync` adds it);
-- mark with `@pytest.mark.regression` plus the relevant
-  `@pytest.mark.shared_contract("<component>")`;
-- never delete a passing regression test.
-
-Full bug-fix workflow: `.claude/rules/bug-fix-protocol.md`.
+A regression scenario follows `.claude/rules/bug-fix-protocol.md`, and its module carries
+`@pytest.mark.regression` plus the relevant `@pytest.mark.shared_contract("<component>")`.
 
 ## Shared-component consumer contracts
 
