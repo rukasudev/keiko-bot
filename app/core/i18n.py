@@ -297,6 +297,12 @@ def load() -> None:
     i18n.set("fallback", "en")
 
 
+def strict() -> None:
+    """Make a copy key that resolves to no text raise where it is read, instead of
+    drawing as the key itself, so a screen can never show one unnoticed."""
+    i18n.set("error_on_missing_translation", True)
+
+
 def keys(locale: str) -> dict[str, Any]:
     """Every loaded key of a locale with its value."""
     return dict(translations.container.get(locale, {}))

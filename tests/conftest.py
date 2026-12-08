@@ -28,6 +28,7 @@ from app.data import build as build_data, install as install_data
 from app.core import i18n
 
 i18n.load()
+i18n.strict()
 
 from tests.mocks import (
     create_guild,

@@ -1651,7 +1651,8 @@ def test_a_copy_key_reads_as_the_book_names_it_with_its_values_filled():
     assert copy_keys.copy_text("buttons.pause.label", "en-us") == ml(
         "buttons.pause.label", "en-us"
     ), "a copy file's key reads as `ml` reads it"
-    assert copy_keys.copy_text("no.such.key", "pt-br") == "no.such.key"
+    with pytest.raises(KeyError):
+        copy_keys.copy_text("no.such.key", "pt-br")
 
 
 async def test_a_message_is_checked_for_the_files_it_carries(scenario_factory):

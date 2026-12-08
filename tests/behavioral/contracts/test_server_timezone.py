@@ -206,7 +206,8 @@ def test_the_not_applied_copy_and_error_are_gone():
     assert not hasattr(moderations_service, "register_setting_applier")
     for language in ("pt-br", "en-us"):
         key = "errors.server_setting_not_applied.timezone.title"
-        assert ml(key, language) == key
+        with pytest.raises(KeyError):
+            ml(key, language)
 
 
 @pytest.mark.parametrize(
