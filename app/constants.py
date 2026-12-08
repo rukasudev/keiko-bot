@@ -465,6 +465,7 @@ class ViewConstants:
     QUESTION_GROUPS_SHOWN: Final[int] = 3
     TYPED_CONFIRM_MAX_LENGTH: Final[int] = 40
     QUESTION_GROUP_ITEMS_SHOWN: Final[int] = 5
+    WORDS_SHOWN: Final[int] = 20  # the words a list draws before "and N more"
     COMMANDS_PAGE_SIZE: Final[int] = 5
     SETUP_PAGE_SIZE: Final[int] = 4
     HELP_PAGE_SIZE: Final[int] = 2
@@ -510,6 +511,16 @@ class DiscordLimits:
     ATTACHMENT_URL_REFRESH_SECONDS: Final[int] = 82800  # an hour before the link dies
     FILES_PER_MESSAGE: Final[int] = 10
     UPLOAD_BYTES: Final[int] = 8 * 1024 * 1024  # under the 10 MiB a message may carry
+    TEXT_INPUT: Final[int] = 4000
+    AUTOMOD_KEYWORDS: Final[int] = 1000
+    AUTOMOD_KEYWORD_LENGTH: Final[int] = 60
+    AUTOMOD_WORD_LENGTH: Final[int] = 58  # a keyword, less the * a match adds each side
+    AUTOMOD_KEYWORD_RULES: Final[int] = 6  # keyword rules a server may hold
+    AUTOMOD_EXEMPT_ROLES: Final[int] = 20
+    AUTOMOD_EXEMPT_CHANNELS: Final[int] = 50
+    AUTOMOD_BLOCK_MESSAGE: Final[int] = 150
+    BULK_DELETE_MESSAGES: Final[int] = 100
+    BULK_DELETE_DAYS: Final[int] = 14  # older messages cannot be bulk deleted
 
 
 class TraceTitles:

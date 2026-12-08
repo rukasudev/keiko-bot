@@ -151,18 +151,14 @@ steps:
           - type: channels
             key: allowed_chats
             emoji: "#️⃣"
-            label:
-              en-us: Allowed channels
-              pt-br: Canais permitidos
+            label: ${ref.allowed_channels}
             placeholder:
               en-us: Channels where I never delete links
               pt-br: Canais onde eu nunca apago links
           - type: roles
             key: allowed_roles
             emoji: 🏷️
-            label:
-              en-us: Allowed roles
-              pt-br: Cargos permitidos
+            label: ${ref.allowed_roles}
             placeholder:
               en-us: Roles whose links I never delete
               pt-br: Cargos que podem mandar links

@@ -8,6 +8,12 @@ fallbacks:
 
 # open: ref names -> a text
 texts:
+  allowed_channels:
+    en-us: Allowed channels
+    pt-br: Canais permitidos
+  allowed_roles:
+    en-us: Allowed roles
+    pt-br: Cargos permitidos
   blocked_links:
     en-us: Blocked links
     pt-br: Links bloqueados

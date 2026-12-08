@@ -12,7 +12,7 @@ import asyncio
 import functools
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import List, Optional, Any, Dict, Set
 from unittest.mock import AsyncMock, MagicMock
@@ -161,6 +161,7 @@ class MockChannel:
 
     def __post_init__(self):
         self._sent_messages: List["MockMessage"] = []
+        self.bulk_deleted: List[Any] = []
         self._send = AsyncMock(side_effect=self._handle_send)
         self._fetch_message = AsyncMock(side_effect=self._handle_fetch_message)
 
@@ -209,6 +210,46 @@ class MockChannel:
 
     async def fetch_message(self, message_id: int):
         return await self._fetch_message(message_id)
+
+    async def history(self, *, limit: Optional[int] = 100):
+        """The channel's messages, newest first, `limit` at most, as
+        discord.TextChannel.history reads them."""
+        for message in list(reversed(self._sent_messages))[:limit]:
+            yield message
+
+    async def delete_messages(self, messages, *, reason=None):
+        """Delete `messages` at once, as discord.TextChannel.delete_messages: refused
+        with 403 without Manage Messages, and with 400, as Discord's bulk delete, when
+        one of them is older than 14 days."""
+        if "manage_messages" in self.denied:
+            raise discord.Forbidden(
+                SimpleNamespace(status=403, reason="Forbidden"),
+                {"code": 50013, "message": "Missing Permissions"},
+            )
+        oldest = discord.utils.utcnow() - timedelta(days=14)
+        if any(message.created_at <= oldest for message in messages):
+            raise discord.HTTPException(
+                SimpleNamespace(status=400, reason="Bad Request"),
+                {"code": 50034, "message": "You can only bulk delete messages that are under 14 days old."},
+            )
+        gone = {message.id for message in messages}
+        self._sent_messages[:] = [m for m in self._sent_messages if m.id not in gone]
+        self.bulk_deleted.append((sorted(gone), reason))
+
+    def chat(self, author: "MockMember", count: int = 1, *, days_ago: float = 0,
+             pinned: bool = False) -> List["MockMessage"]:
+        """`count` messages `author` sent in the channel `days_ago` days ago, the
+        newest last, pinned when asked."""
+        sent_at = discord.utils.utcnow() - timedelta(days=days_ago)
+        posted = []
+        for _ in range(count):
+            message = MockMessage(
+                id=5000 + len(self._sent_messages), content="oi", author=author,
+                channel=self, guild=self.guild, pinned=pinned, created_at=sent_at,
+            )
+            self._sent_messages.append(message)
+            posted.append(message)
+        return posted
 
     def register_message(self, message: "MockMessage") -> "MockMessage":
         """Make an already existing message fetchable through fetch_message
@@ -391,6 +432,48 @@ def clicked_by(member: MockMember) -> ClickedMember:
 
 
 @dataclass
+class MockAutoModRule:
+    """One rule of a server's AutoMod, as discord.AutoModRule: what it was created
+    with, changed by `edit` and gone from its server once deleted."""
+    id: int
+    guild: "MockGuild"
+    name: str
+    event_type: Any
+    trigger: discord.AutoModTrigger
+    actions: List[discord.AutoModRuleAction]
+    enabled: bool
+    exempt_roles: List[Any] = field(default_factory=list)
+    exempt_channels: List[Any] = field(default_factory=list)
+
+    @property
+    def exempt_role_ids(self) -> Set[int]:
+        return {role.id for role in self.exempt_roles}
+
+    @property
+    def exempt_channel_ids(self) -> Set[int]:
+        return {channel.id for channel in self.exempt_channels}
+
+    async def edit(self, *, reason=None, **changes):
+        """Change what `changes` names, as discord.AutoModRule.edit."""
+        self.guild._refuse_without_manage_server()
+        if self.id not in self.guild.automod_rules:
+            raise discord.NotFound(
+                SimpleNamespace(status=404, reason="Not Found"),
+                {"code": 10066, "message": "Unknown auto moderation rule"},
+            )
+        for name, value in changes.items():
+            setattr(self, name, value)
+        self.guild.automod_log.append(("edit", self.id, reason))
+        return self
+
+    async def delete(self, *, reason=None):
+        """Take the rule out of its server, as discord.AutoModRule.delete."""
+        self.guild._refuse_without_manage_server()
+        self.guild.automod_rules.pop(self.id, None)
+        self.guild.automod_log.append(("delete", self.id, reason))
+
+
+@dataclass
 class MockGuild:
     """Mock de discord.Guild."""
     id: int
@@ -406,6 +489,7 @@ class MockGuild:
     system_channel: Optional[MockChannel] = None
     self_role: Optional[MockRole] = None
     emojis: List[MockEmoji] = field(default_factory=list)
+    automod_rules: Dict[int, "MockAutoModRule"] = field(default_factory=dict)
 
     def __post_init__(self):
         self._icon_url = f"https://cdn.discordapp.com/icons/{self.id}/fake.png"
@@ -416,6 +500,8 @@ class MockGuild:
         }
         self.fetched: List[int] = []
         self.pages_fetched = 0
+        # Every change Keiko made to the server's AutoMod, oldest first.
+        self.automod_log: List[Any] = []
 
         # Conecta canais ao guild
         for channel in [*self.text_channels, *self.voice_channels]:
@@ -469,6 +555,54 @@ class MockGuild:
             for member in everyone[start:start + 1000]:
                 yield member
 
+    def _refuse_without_manage_server(self) -> None:
+        if not self.me.guild_permissions.manage_guild:
+            raise discord.Forbidden(
+                SimpleNamespace(status=403, reason="Forbidden"),
+                {"code": 50013, "message": "Missing Permissions"},
+            )
+
+    async def create_automod_rule(self, *, name, event_type, trigger, actions,
+                                  enabled=False, exempt_roles=(), exempt_channels=(),
+                                  reason=None):
+        """A new AutoMod rule, as discord.Guild.create_automod_rule: refused with 403
+        without Manage Server, and with Discord's 30035 once the server holds its
+        most keyword rules."""
+        self._refuse_without_manage_server()
+        keyword = discord.AutoModRuleTriggerType.keyword
+        held = [rule for rule in self.automod_rules.values() if rule.trigger.type is keyword]
+        if trigger.type is keyword and len(held) >= 6:
+            raise discord.HTTPException(
+                SimpleNamespace(status=400, reason="Bad Request"),
+                {"code": 30035, "message": "Maximum number of rules of this type reached"},
+            )
+        rule = MockAutoModRule(
+            id=7000 + len(self.automod_log),
+            guild=self, name=name, event_type=event_type, trigger=trigger,
+            actions=list(actions), enabled=enabled,
+            exempt_roles=list(exempt_roles), exempt_channels=list(exempt_channels),
+        )
+        self.automod_rules[rule.id] = rule
+        self.automod_log.append(("create", rule.id, reason))
+        return rule
+
+    async def fetch_automod_rule(self, rule_id: int):
+        """The AutoMod rule `rule_id`, as discord.Guild.fetch_automod_rule: 404 once
+        the server has none by that id."""
+        self._refuse_without_manage_server()
+        rule = self.automod_rules.get(int(rule_id))
+        if rule is None:
+            raise discord.NotFound(
+                SimpleNamespace(status=404, reason="Not Found"),
+                {"code": 10066, "message": "Unknown auto moderation rule"},
+            )
+        return rule
+
+    async def fetch_automod_rules(self):
+        """Every AutoMod rule of the server, as discord.Guild.fetch_automod_rules."""
+        self._refuse_without_manage_server()
+        return list(self.automod_rules.values())
+
     def add_channel(self, channel: MockChannel):
         """Adiciona um canal ao guild."""
         channel.guild = self
@@ -497,6 +631,8 @@ class MockMessage:
     attachments: List[Any] = field(default_factory=list)
     view: Any = None
     allowed_mentions: Optional[discord.AllowedMentions] = None
+    pinned: bool = False
+    created_at: datetime = field(default_factory=discord.utils.utcnow)
 
     def __post_init__(self):
         self._delete = AsyncMock()

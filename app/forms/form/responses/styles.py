@@ -10,7 +10,9 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 import app.core.markdown as markdown
+from app.constants import ViewConstants
 from app.core.calendar import mm_dd_label, stored_span_label
+from app.core.facts import filled
 from app.core.tokens import Token
 from app.forms.form.copy import text
 from app.forms.form.responses.links import link_host
@@ -29,6 +31,7 @@ STYLES: tuple[str, ...] = (
     "time_span",
     "composition",
     "quote",
+    "words",
 )
 WORDED: tuple[str, ...] = ("mm_dd", "time_span")
 SAVED_AS: dict[str, str] = {
@@ -64,6 +67,19 @@ def format_mm_dd(value: Any, locale: str) -> str:
 def format_time_span(value: Any, locale: str) -> str:
     """`5 meses` or `1 week` from a stored span such as `P5M`."""
     return stored_span_label(value, lambda key: text(key, locale))
+
+
+def format_words(value: Any, locale: str) -> str:
+    """Words kept one per line, each in backticks on one line: the first
+    `ViewConstants.WORDS_SHOWN`, then how many more."""
+    words = [word for word in str(value).split("\n") if word]
+    shown = ", ".join(f"`{word}`" for word in words[: ViewConstants.WORDS_SHOWN])
+    hidden = len(words) - ViewConstants.WORDS_SHOWN
+    if hidden <= 0:
+        return shown
+
+    more = filled(text("texts.and_more", locale), {"count": hidden})
+    return f"{shown} {more}"
 
 
 def worded(value: Any, style: str | None, locale: str) -> str:
@@ -142,6 +158,8 @@ def empty_value(locale: str) -> str:
 
 def format_value(value: Any, style: str | None, locale: str) -> str:
     """A stored value as the user reads it, scalar or list."""
+    if style == "words":
+        return format_words(value or "", locale) or empty_value(locale)
     if isinstance(value, (str, bool, int, float)) or value is None:
         return format_single(value, style, locale)
     return format_list(list(value), style)

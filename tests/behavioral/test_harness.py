@@ -1673,3 +1673,70 @@ async def test_a_message_is_checked_for_the_files_it_carries(scenario_factory):
     assert scenario.attachment("profile.png") == b"png"
     with pytest.raises(LocatorError, match="profile.png"):
         scenario.attachment("other.png")
+
+
+def test_an_interaction_resolves_the_members_and_keikos_permissions_in_its_channel(
+    scenario_factory,
+):
+    """The member who acts holds every permission unless the test gave theirs, and
+    Keiko holds every one its channel does not deny."""
+    scenario = scenario_factory()
+    scenario.guild.text_channels[0].denied = {"read_message_history"}
+
+    granted = scenario.interaction()
+    assert granted.permissions.manage_messages is True
+    assert granted.app_permissions.manage_messages is True
+    assert granted.app_permissions.read_message_history is False
+
+    scenario.user.guild_permissions = discord.Permissions(send_messages=True)
+    assert scenario.interaction().permissions.manage_messages is False
+
+
+async def test_the_servers_automod_refuses_what_discord_refuses(scenario_factory):
+    """A rule is created, fetched, edited and deleted as Discord does it; a seventh
+    keyword rule, a deleted rule fetched and any call without Manage Server are
+    refused with Discord's errors."""
+    guild = scenario_factory().guild
+
+    def created(number):
+        return guild.create_automod_rule(
+            name=f"rule {number}",
+            event_type=discord.AutoModRuleEventType.message_send,
+            trigger=discord.AutoModTrigger(keyword_filter=["spam"]),
+            actions=[discord.AutoModRuleAction()],
+        )
+
+    rules = [await created(number) for number in range(6)]
+    with pytest.raises(discord.HTTPException, match="Maximum"):
+        await created(7)
+
+    await rules[0].edit(enabled=True)
+    assert (await guild.fetch_automod_rule(rules[0].id)).enabled is True
+    await rules[0].delete()
+    with pytest.raises(discord.NotFound):
+        await guild.fetch_automod_rule(rules[0].id)
+
+    guild.me.guild_permissions = discord.Permissions.none()
+    with pytest.raises(discord.Forbidden):
+        await guild.fetch_automod_rules()
+
+
+async def test_a_channel_bulk_deletes_only_what_discord_lets_it(scenario_factory):
+    """A channel reads its chat newest first and bulk deletes it, refusing a message
+    older than 14 days and refusing everything without Manage Messages."""
+    scenario = scenario_factory()
+    channel = scenario.guild.text_channels[0]
+    old = channel.chat(scenario.user, 1, days_ago=15)
+    recent = channel.chat(scenario.user, 2)
+
+    newest = [message async for message in channel.history(limit=2)]
+    assert newest == recent[::-1]
+    with pytest.raises(discord.HTTPException, match="14 days"):
+        await channel.delete_messages(old)
+
+    await channel.delete_messages(recent)
+    assert channel.get_all_messages() == old
+
+    channel.denied = {"manage_messages"}
+    with pytest.raises(discord.Forbidden):
+        await channel.delete_messages(old)

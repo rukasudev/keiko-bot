@@ -297,6 +297,12 @@ permission_names:
   manage_messages:
     en-us: Manage Messages
     pt-br: Gerenciar mensagens
+  manage_guild:
+    en-us: Manage Server
+    pt-br: Gerenciar servidor
+  read_message_history:
+    en-us: Read Message History
+    pt-br: Ver histórico de mensagens
 
 # open: how a feature's last days went -> the closing line of its statistics
 recent:

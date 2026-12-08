@@ -13,7 +13,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.constants import DBConfigs, FormConstants
+from app.constants import DBConfigs, DiscordLimits, FormConstants
 from app.core.calendar import (
     is_day,
     parse_date_parts,
@@ -164,6 +164,18 @@ def _time_span(_value: Any, context: ValidationContext) -> str | None:
     return None if fits else "invalid_time_span"
 
 
+def _word_list(value: Any, context: ValidationContext) -> str | None:
+    words = [word for word in str(value or "").split("\n") if word]
+    if any("*" in word for word in words):
+        return _named(context.params["error"], "wildcard")
+
+    fits = (
+        0 < len(words) <= DiscordLimits.AUTOMOD_KEYWORDS
+        and max(map(len, words)) <= DiscordLimits.AUTOMOD_WORD_LENGTH
+    )
+    return None if fits else _named(context.params["error"], "refused")
+
+
 def _image(_value: Any, context: ValidationContext) -> str | None:
     upload = context.upload
     accepted = {f"image/{name.lower()}" for name in DBConfigs.IMAGE_FORMATS}
@@ -214,6 +226,16 @@ VALIDATORS: dict[str, Validator] = {
         },
     ),
     "image": Validator("image", ("upload",), _image),
+    "word_list": Validator(
+        "word_list",
+        (),
+        _word_list,
+        ("error",),
+        facts={
+            "words_max": str(DiscordLimits.AUTOMOD_KEYWORDS),
+            "word_length_max": str(DiscordLimits.AUTOMOD_WORD_LENGTH),
+        },
+    ),
     "emoji": Validator(
         "emoji", ("server_emojis",), _emoji, ("error",), keeps=_emoji_kept
     ),

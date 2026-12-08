@@ -59,6 +59,7 @@ from app.forms.form.form_yaml import (
 )
 from app.forms.form.responses.validations import VALIDATORS
 from tests.behavioral.flows import roles
+from tests.behavioral.flows.block_words import kept_rule, type_words
 from tests.behavioral.flows.common import panel_after_the_setup
 from tests.behavioral.flows.levels import LEVEL_TOTALS, in_discord, keiko_writes, says
 from tests.behavioral.harness import locators
@@ -95,6 +96,8 @@ FILLED = object()
 VARIABLES: Mapping[tuple[str, str], frozenset[str]] = {
     ("block_links", "answer"): frozenset({"user"}),
     ("block_links", "link"): frozenset(),
+    ("block_words", "answer"): frozenset(),
+    ("block_words", "words"): frozenset(),
     ("default_roles", "amount"): frozenset(),
     ("notifications_twitch", "notification_messages"): frozenset(
         {"streamer", "stream_link"}
@@ -262,6 +265,7 @@ SHAPES: Mapping[str | None, Shape] = {
     "registered_found_and_counted": (_plain, True, False),
     "date": (_plain, True, False),
     "time_span": (_plain, True, False),
+    "word_list": (_plain, True, False),
 }
 
 
@@ -1042,6 +1046,19 @@ class StreamElements(Journey):
         run.scenario.dismiss_modal()
 
 
+class BlockWords(Journey):
+    form = "block_words"
+
+    async def card(self, run: Run) -> None:
+        await run.scenario.confirm()
+        if run.typed.key != "words":
+            await type_words(run.scenario, "spoiler", LOCALE)
+
+    async def sent(self, run: Run) -> None:
+        rule = kept_rule(run.scenario)
+        run.check("automod rule", texts=[rule.actions[0].custom_message or ""])
+
+
 JOURNEYS: Mapping[str, Journey] = {
     journey.form: journey
     for journey in (
@@ -1052,6 +1069,7 @@ JOURNEYS: Mapping[str, Journey] = {
         YouTubeLives(),
         Birthdays(),
         BlockLinks(),
+        BlockWords(),
         ReactionRoles(),
         AutoRoles(),
         StreamElements(),

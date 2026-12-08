@@ -549,6 +549,7 @@ def test_setup_lists_the_features_in_the_order_it_always_did():
         "default_roles",
         "reaction_roles",
         "block_links",
+        "block_words",
         "reminders_birthday",
         "notifications_twitch",
         "notifications_kick",

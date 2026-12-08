@@ -355,6 +355,7 @@ def test_the_operator_lists_are_every_declared_feature():
         "default_roles",
         "reaction_roles",
         "block_links",
+        "block_words",
         "reminders_birthday",
         "notifications_twitch",
         "notifications_kick",

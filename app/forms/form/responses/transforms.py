@@ -98,6 +98,13 @@ def lowercase(value: str) -> str:
     return value.lower()
 
 
+def word_list(value: str) -> str:
+    """Words typed apart by commas or line breaks, one per line: each trimmed, its
+    spaces collapsed and in lower case, an empty one or a repeat left out."""
+    words = (" ".join(part.split()).lower() for part in re.split(r"[,\n]", value))
+    return "\n".join(dict.fromkeys(word for word in words if word))
+
+
 def without_group_mentions(value: str) -> str:
     """A typed text without its @everyone, @here and role mentions, a member's kept."""
     lines = []
@@ -123,6 +130,7 @@ NORMALIZERS: dict[str, Normalizer] = {
     "handle": Normalizer(handle),
     "lowercase": Normalizer(lowercase),
     "without_group_mentions": Normalizer(without_group_mentions, "mention_removed"),
+    "word_list": Normalizer(word_list),
 }
 
 

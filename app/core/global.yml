@@ -166,6 +166,12 @@ facts:
   warning:
     type: text
     description: A warning already filled in, the one a list writes before its last item goes or the lines a card's warning embed tells about the roles just picked.
+  word_length_max:
+    type: number
+    description: The most characters one word of a list of words may hold, Discord's limit for an AutoMod keyword less the two wildcards a match may add.
+  words_max:
+    type: number
+    description: The most words a list of words may hold, Discord's limit for one AutoMod keyword rule.
   year:
     type: number
     description: The year a full date label writes.
