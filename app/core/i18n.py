@@ -29,7 +29,17 @@ from app.core.commands import (
     copy_file,
     strict_yaml,
 )
-from app.core.conditions import Override, Scope, When, leaves, winner
+from app.core.conditions import (
+    All,
+    AnyOf,
+    Leaf,
+    Not,
+    Override,
+    Scope,
+    When,
+    leaves,
+    winner,
+)
 from app.core.facts import (
     FactError,
     Facts,
@@ -215,10 +225,10 @@ def texts(
     node: dict[str, Any], prefix: str, name: str
 ) -> Iterator[tuple[str, dict[str, str]]]:
     """Every text below a block with its words in each locale, refusing a text that
-    misses a locale or carries one Keiko does not speak."""
+    misses a locale or carries one Keiko does not speak; a rule (`when`) holds none."""
     for key, value in node.items():
         full = f"{prefix}.{key}" if prefix else str(key)
-        if isinstance(value, list):
+        if isinstance(value, list) or key == "when":
             continue
         if not isinstance(value, dict):
             if key in setting_keys() and isinstance(value, (str, bool)):
@@ -479,8 +489,9 @@ def _texts(node: Any, skipped: tuple[str, ...] = ()) -> Iterator[tuple[str, Text
 
 def _rules(node: Any, skipped: tuple[str, ...] = ()) -> Iterator[tuple[str, When]]:
     for path, found in _nodes(node, "", ("facts", "when", *skipped)):
-        if isinstance(found, Override):
-            yield path, found.when
+        rule = found.__dict__.get("when") if isinstance(found, BaseModel) else None
+        if isinstance(rule, (Leaf, All, AnyOf, Not)):
+            yield path, rule
 
 
 def _nodes(node: Any, path: str, skipped: tuple[str, ...]) -> Iterator[tuple[str, Any]]:

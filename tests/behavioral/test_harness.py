@@ -1721,9 +1721,10 @@ async def test_the_servers_automod_refuses_what_discord_refuses(scenario_factory
         await guild.fetch_automod_rules()
 
 
-async def test_a_channel_bulk_deletes_only_what_discord_lets_it(scenario_factory):
-    """A channel reads its chat newest first and bulk deletes it, refusing a message
-    older than 14 days and refusing everything without Manage Messages."""
+async def test_a_channel_deletes_only_what_discord_lets_it(scenario_factory):
+    """A channel reads its chat newest first and deletes it as Discord does: several
+    at once only when none is older than 14 days, one alone whatever its age, a gone
+    one refused with 404, and everything refused without Manage Messages."""
     scenario = scenario_factory()
     channel = scenario.guild.text_channels[0]
     old = channel.chat(scenario.user, 1, days_ago=15)
@@ -1732,11 +1733,15 @@ async def test_a_channel_bulk_deletes_only_what_discord_lets_it(scenario_factory
     newest = [message async for message in channel.history(limit=2)]
     assert newest == recent[::-1]
     with pytest.raises(discord.HTTPException, match="14 days"):
-        await channel.delete_messages(old)
-
-    await channel.delete_messages(recent)
-    assert channel.get_all_messages() == old
+        await channel.delete_messages([*old, recent[0]])
 
     channel.denied = {"manage_messages"}
     with pytest.raises(discord.Forbidden):
+        await channel.delete_messages(recent)
+
+    channel.denied = set()
+    await channel.delete_messages(recent)
+    await channel.delete_messages(old)
+    assert channel.get_all_messages() == []
+    with pytest.raises(discord.NotFound):
         await channel.delete_messages(old)

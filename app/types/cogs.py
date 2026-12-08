@@ -41,6 +41,15 @@ class Group(app_commands.Group):
         app_commands_decorator(cls)
 
 
+class Leaves(app_commands.Group):
+    """The slash commands of a command that sit straight under its parent group,
+    with no subgroup of their own."""
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        app_commands_decorator(cls)
+
+
 class Cog(commands.Cog):
     """A cog of slash commands, context menus or listeners."""
 

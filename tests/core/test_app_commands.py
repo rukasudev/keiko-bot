@@ -82,6 +82,21 @@ async def test_a_command_under_a_parent_group_names_that_group(locale):
         assert command.group == expected, command.name
 
 
+@pytest.mark.parametrize("locale", LOCALES)
+async def test_a_command_whose_cog_is_leaves_sits_straight_under_its_group(locale):
+    listed = (await synced_tree()).listed[locale]
+    group = ml("texts.groups.moderations", locale)
+
+    clear = named(listed, f"/{group} {ml('clear_messages.command.slash.name', locale)}")
+    profile = named(
+        listed, f"/{ml('levels.command.slash.commands.profile.name', locale)}"
+    )
+
+    assert clear.group == "moderations" and clear.configures is True
+    assert clear.key == "clear_messages"
+    assert profile.group is None and profile.configures is False
+
+
 async def test_a_command_bound_to_one_server_is_never_listed():
     """The admin server's commands (/admin, /config, its inspection menus) are bound
     to that server; a reader anywhere else is never offered them."""

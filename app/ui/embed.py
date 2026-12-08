@@ -13,7 +13,7 @@ from pydantic import Field, model_validator
 from app.constants import Style as constants
 from app.core import app_emojis, design, i18n, markdown
 from app.core.commands import Open, Text
-from app.core.conditions import Override
+from app.core.conditions import Override, Scope, When, evaluate
 from app.core.facts import Facts
 from app.core.i18n import CopyBlock, CopyError, CopyText, MessageAction
 from app.core.utils import fill, parse_locale
@@ -26,35 +26,6 @@ class FieldOverride(Override):
         None,
         description="The value drawn while the rule holds; `$name` marks a fact the "
         "code passes.",
-        json_schema_extra={"role": "copy"},
-    )
-
-
-class ResponseOverride(Override):
-    """What a response draws while a rule holds, in place of its own title,
-    description or closing note."""
-
-    title: CopyText | None = Field(
-        None,
-        description="The title drawn while the rule holds; absent keeps the block's.",
-        json_schema_extra={"role": "copy"},
-    )
-    description: CopyText | None = Field(
-        None,
-        description="The description drawn while the rule holds; absent keeps the "
-        "block's.",
-        json_schema_extra={"role": "copy"},
-    )
-    info: CopyText | None = Field(
-        None,
-        description="The closing note of the card drawn while the rule holds; absent "
-        "keeps the block's.",
-        json_schema_extra={"role": "copy"},
-    )
-    caption: CopyText | None = Field(
-        None,
-        description="The text under the card's picture drawn while the rule holds; "
-        "absent keeps the block's.",
         json_schema_extra={"role": "copy"},
     )
 
@@ -132,6 +103,47 @@ class TypedConfirmation(CopyBlock):
         "leave the question as it was, its buttons still there.",
         examples=[{"en-us": "reset xp", "pt-br": "zerar xp"}],
         json_schema_extra={"role": "copy"},
+    )
+
+
+class ResponseOverride(Override):
+    """What a response draws while a rule holds, in place of its own title,
+    description or closing note."""
+
+    title: CopyText | None = Field(
+        None,
+        description="The title drawn while the rule holds; absent keeps the block's.",
+        json_schema_extra={"role": "copy"},
+    )
+    description: CopyText | None = Field(
+        None,
+        description="The description drawn while the rule holds; absent keeps the "
+        "block's.",
+        json_schema_extra={"role": "copy"},
+    )
+    info: CopyText | None = Field(
+        None,
+        description="The closing note of the card drawn while the rule holds; absent "
+        "keeps the block's.",
+        json_schema_extra={"role": "copy"},
+    )
+    caption: CopyText | None = Field(
+        None,
+        description="The text under the card's picture drawn while the rule holds; "
+        "absent keeps the block's.",
+        json_schema_extra={"role": "copy"},
+    )
+    answers: ResponseAnswers | None = Field(
+        None,
+        description="The question's two buttons while the rule holds; absent keeps "
+        "the block's.",
+        json_schema_extra={"role": "structure"},
+    )
+    typed: TypedConfirmation | None = Field(
+        None,
+        description="The words typed before the question's yes goes ahead while the "
+        "rule holds; absent keeps the block's.",
+        json_schema_extra={"role": "behavior"},
     )
 
 
@@ -258,12 +270,14 @@ class Response(CopyBlock):
         written = [self.info, *(override.info for override in self.overrides)]
         if not self.card and any(note is not None for note in written):
             raise ValueError("`info` closes a card: the block writes `card: true`")
-        if not self.card and self.answers is not None:
+        answered = [self.answers, *(override.answers for override in self.overrides)]
+        if not self.card and any(answers is not None for answers in answered):
             raise ValueError("`answers` label a card's buttons: write `card: true`")
         captions = [self.caption, *(override.caption for override in self.overrides)]
         if not self.card and any(caption is not None for caption in captions):
             raise ValueError("`caption` sits under a card's picture: `card: true`")
-        if not self.card and self.typed is not None:
+        typed = [self.typed, *(override.typed for override in self.overrides)]
+        if not self.card and any(words is not None for words in typed):
             raise ValueError("`typed` confirms a card's question: `card: true`")
         return self
 
@@ -438,6 +452,13 @@ class CardRow(CopyBlock):
         description="The placeholder of the select drawn under the row.",
         json_schema_extra={"role": "copy"},
     )
+    when: When | None = Field(
+        None,
+        description="Draws the row only while the rule on the facts the code passes "
+        "holds; absent, the row always shows.",
+        examples=[{"key": "global.facts.feature_state", "is": "active"}],
+        json_schema_extra={"role": "conditions"},
+    )
     overrides: tuple[CardRowOverride, ...] = Field(
         (),
         description="The body drawn while a rule on the facts the code passes holds, "
@@ -603,16 +624,18 @@ def response_card(
     thumbnail: str = "",
     component: str = "question",
     attachment: discord.File | None = None,
+    notes: Sequence[str] = (),
 ) -> NamedCard:
     """The Components V2 card of the Response block `multilang_key`, drawn as the
     design catalog's `component` (a question unless told otherwise): its title and
     body, beside `thumbnail`, which its screen names as its own, or, when `image`,
     the component's picture, the picture `attachment` carries under them, its caption
-    right under that picture (or under the body without one), its closing note after a
-    divider and the footer its copy decides, with the overrides its `facts` choose in
-    place, in the component's accent, a warning's yellow or a danger's red; the title
-    is a screen's heading when the block asks a question (`card`), and a message's
-    smaller one otherwise; the message sends `attachment` with it."""
+    right under that picture (or under the body without one), the `notes` the code
+    filled in one block after a divider, its closing note after a divider and the
+    footer its copy decides, with the overrides its `facts` choose in place, in the
+    component's accent, a warning's yellow or a danger's red; the title is a screen's
+    heading when the block asks a question (`card`), and a message's smaller one
+    otherwise; the message sends `attachment` with it."""
     copy, values = i18n.resolved(multilang_key, Response, facts)
     language = parse_locale(locale)
     body = copy.description
@@ -632,6 +655,8 @@ def response_card(
     caption = fill(copy.caption.get(language), **values) if copy.caption else ""
     if caption.strip():
         frame.add_item(discord.ui.TextDisplay(caption))
+    if notes:
+        card_row(frame, "\n".join(notes))
     if copy.info:
         card_row(frame, fill(copy.info.get(language), **values))
     footer = _footer(copy.footer, "footer" in copy.model_fields_set, locale)
@@ -870,6 +895,14 @@ def card_row_text(key: str, locale: str | discord.Locale, facts: Facts) -> str:
     `$name`s filled from them."""
     row, values = i18n.resolved(key, CardRow, facts)
     return fill(row.description.get(parse_locale(locale)), **values)
+
+
+def card_rows_shown(key: str, facts: Facts) -> tuple[str, ...]:
+    """The rows of the Card block `key` whose `when` holds for `facts`, in the order
+    its copy writes them."""
+    card = i18n.block(key, Card)
+    scope = Scope(dict(facts))
+    return tuple(name for name, row in card.rows.items() if evaluate(row.when, scope))
 
 
 def card_frame(accent: discord.Colour | None = None) -> discord.ui.Container[Any]:

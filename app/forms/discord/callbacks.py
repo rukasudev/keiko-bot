@@ -1396,21 +1396,24 @@ def _see_all_button(
 def question_card(
     question: str,
     locale: str,
-    values: Mapping[str, str | bool],
+    values: Mapping[str, str | int | bool],
     see_all: Callable[[Any], Awaitable[None]] | None,
     on_confirm: Callable[[discord.Interaction], Awaitable[None]],
     on_cancel: Callable[[discord.Interaction], Awaitable[None]] | None = None,
     on_timeout: Callable[[], Awaitable[None]] | None = None,
     component: str = "question",
+    back: Callable[[discord.Interaction], Awaitable[None]] | None = None,
 ) -> Any:
     """The card of the Response block `question`, drawn as the design catalog's
     `component` (a question unless told otherwise), its text reading `values`, with
-    its yes, Ver todos when `see_all` shows the whole list, and its later in one row
-    below it, in the look of the question's row for its answers."""
+    its yes, Ver todos when `see_all` shows the whole list, Voltar when `back` draws
+    the screen it was asked from, and its later in one row below it, in the look of
+    the question's row for its answers."""
+    from app.ui.buttons import GenericButton, button_style
     from app.ui.confirm_action import ConfirmActionCard, Typed
 
-    asking = i18n.block(question, Response)
     filled = facts(owner_of(question), **values)
+    asking, _values = i18n.resolved(question, Response, filled)
     card = response_card(
         question, locale, image=True, facts=filled, component=component
     )
@@ -1420,6 +1423,15 @@ def question_card(
         else None
     )
     more = _see_all_button(see_all, locale, answered=answers is not None)
+    if back is not None:
+        if asking.tone == "danger":
+            shown = design.look("question", "dangerous", "back")
+        elif answers is not None:
+            shown = design.look("question", "answered", "back")
+        else:
+            shown = design.look("question", "confirmed", "back")
+        label = text("buttons.back.label", locale)
+        more = (*more, GenericButton(label, back, button_style(shown.style)))
     words = asking.typed
     typed = (
         Typed(

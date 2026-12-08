@@ -494,9 +494,11 @@ def test_no_command_folder_holds_a_feature_module_of_its_own():
 
 async def test_every_feature_command_is_registered_where_its_spec_says():
     """Each feature's subgroup sits under the parent group its command declares,
-    named by its own copy, and no other subgroup sits under a parent group."""
-    from app.core.commands import PARENT_GROUPS, setup_features
+    named by its own copy, a command whose cog is `Leaves` sits there by its own
+    name, and nothing else sits under a parent group."""
+    from app.core.commands import PARENT_GROUPS, commands, setup_features
     from app.core.utils import ml
+    from app.types.cogs import Leaves
     from tests.helpers.slash_tree import synced_tree
 
     paths = (await synced_tree()).paths()
@@ -510,6 +512,12 @@ async def test_every_feature_command_is_registered_where_its_spec_says():
             f"/{ml(f'texts.groups.{spec.group}', locale)} "
             f"{ml(f'{spec.key}.command.slash.subgroup', locale)}"
             for spec in setup_features()
+        }
+        declared |= {
+            f"/{ml(f'texts.groups.{command.group}', locale)} "
+            f"{ml(f'{command.key}.command.slash.name', locale)}"
+            for command in commands()
+            if any(issubclass(cog, Leaves) for cog in command.cogs)
         }
         assert registered == declared
 

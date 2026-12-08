@@ -1,0 +1,546 @@
+# open: fact names -> a fact the code passes
+facts:
+  by:
+    type: enum
+    values: [amount, period]
+    description: How the admin picks the messages on the card, by how many of the latest or by a period.
+  deleted:
+    type: number
+    description: How many messages Keiko deleted so far, or in the whole cleanup.
+  everything:
+    type: boolean
+    description: Whether the admin picked every message since the channel began (Sempre), which goes with a person or a filter.
+  filtered:
+    type: boolean
+    description: Whether the admin picked a filter besides how many messages Keiko reads.
+  filters:
+    type: text
+    description: The filters the admin picked, joined in one phrase ("de @Ana, com links e com o texto `oi`"), empty without any.
+  member:
+    type: text
+    description: A member, as a mention.
+  messages:
+    type: text
+    description: A count of messages with its noun, one or many ("1 mensagem", "1.800 mensagens").
+  month_cleanups:
+    type: text
+    description: How many cleanups the server had this month, with the noun ("1 faxina", "3 faxinas").
+  month_messages:
+    type: text
+    description: How many messages the server's cleanups deleted this month, with the noun ("12 mensagens").
+  month_runs:
+    type: number
+    description: How many cleanups the server had this month.
+  nothing:
+    type: boolean
+    description: Whether the filters picked no message Keiko can delete, or the cleanup deleted none.
+  permissions:
+    type: text
+    description: The permissions Keiko misses in the channel, by the names Discord gives them, joined in one phrase.
+  scope:
+    type: text
+    description: Which of the channel's messages Keiko reads, as a phrase ("as últimas 100 mensagens").
+  slow:
+    type: boolean
+    description: Whether the cleanup deletes so many messages one by one that it takes a few minutes.
+  stays:
+    type: text
+    description: The pinned messages the filters picked, which stay, as a line; empty when none.
+  stopped:
+    type: boolean
+    description: Whether the cleanup stopped before the end because it ran out of the time Keiko gives one cleanup.
+  total:
+    type: number
+    description: How many messages the cleanup deletes in all.
+  value:
+    type: text
+    description: What a filter of the card holds now, as the card shows it.
+  window:
+    type: number
+    description: How many of the channel's latest messages Keiko reads.
+  words:
+    type: text
+    description: The text the admin asked the messages to hold.
+
+command:
+  slash:
+    name:
+      en-us: clear
+      pt-br: limpar
+    description:
+      en-us: Keiko deletes the channel's messages you pick and shows how many before it does
+      pt-br: Keiko apaga as mensagens do canal que você escolher e mostra quantas são antes
+
+ui:
+  # open: card names -> a Card
+  cards:
+    filters:
+      title:
+        en-us: 🧹 Clear messages
+        pt-br: 🧹 Limpar mensagens
+      description:
+        en-us: Pick which messages of $channel I delete. Before deleting, I count them and show you!
+        pt-br: Escolha quais mensagens de $channel eu apago. Antes de apagar, eu conto quantas são e te mostro!
+      overrides:
+        - when:
+            key: clear_messages.facts.nothing
+            is: true
+          description:
+            en-us: I didn't find any message to delete among $scope of $channel with these filters. Change a filter and click **Next** again!
+            pt-br: Não encontrei nenhuma mensagem para apagar entre $scope de $channel com esses filtros. Troque um filtro e clique em **Avançar** de novo!
+      # open: filter names -> a CardRow
+      rows:
+        by:
+          description:
+            en-us: "🧭 **How I pick the messages**\n> $value"
+            pt-br: "🧭 **Como eu escolho as mensagens**\n> $value"
+          placeholder:
+            en-us: Choose how
+            pt-br: Escolha como
+        window:
+          description:
+            en-us: "🔢 **Messages I read**\n> $value"
+            pt-br: "🔢 **Mensagens que eu leio**\n> $value"
+          placeholder:
+            en-us: Choose how many
+            pt-br: Escolha quantas
+          when:
+            key: clear_messages.facts.by
+            is: amount
+        period:
+          description:
+            en-us: "📅 **Period**\n> $value"
+            pt-br: "📅 **Período**\n> $value"
+          placeholder:
+            en-us: Choose the period
+            pt-br: Escolha o período
+          when:
+            key: clear_messages.facts.by
+            is: period
+        member:
+          description:
+            en-us: "👤 **From whom**\n> $value"
+            pt-br: "👤 **De quem**\n> $value"
+          placeholder:
+            en-us: Choose a member
+            pt-br: Escolha um membro
+        kind:
+          description:
+            en-us: "🏷️ **Which ones**\n> $value"
+            pt-br: "🏷️ **Quais**\n> $value"
+          placeholder:
+            en-us: Choose which ones
+            pt-br: Escolha quais
+        text:
+          description:
+            en-us: "🔤 **With the text** (optional)\n> $value"
+            pt-br: "🔤 **Com o texto** (opcional)\n> $value"
+
+  # open: text names -> a text, or a table of texts
+  texts:
+    reason:
+      en-us: Deleted with ${context.commands.clear_messages} by $user
+      pt-br: Apagadas com ${context.commands.clear_messages} por $user
+    everyone:
+      en-us: Everyone
+      pt-br: Todo mundo
+    # open: how the admin picks the messages -> the option that picks it
+    by:
+      amount:
+        en-us: Amount
+        pt-br: Quantidade
+      period:
+        en-us: Period
+        pt-br: Período
+    # open: how the admin picks the messages -> what the option does
+    by_hints:
+      amount:
+        en-us: I read the channel's latest messages, as many as you choose.
+        pt-br: Eu leio as mensagens mais recentes do canal, quantas você escolher.
+      period:
+        en-us: I read the messages of a period, like the last hour or this month.
+        pt-br: Eu leio as mensagens de um período, como a última hora ou este mês.
+    # open: how many Keiko reads -> the option that picks it
+    windows:
+      last:
+        en-us: The last $window messages
+        pt-br: As últimas $window mensagens
+    # open: periods -> the option that picks it
+    periods:
+      hour:
+        en-us: Last hour
+        pt-br: Última hora
+      day:
+        en-us: Last 24 hours
+        pt-br: Últimas 24 horas
+      week:
+        en-us: This week
+        pt-br: Esta semana
+      month:
+        en-us: This month
+        pt-br: Este mês
+      always:
+        en-us: Always
+        pt-br: Sempre
+    # open: periods -> what the option does
+    period_hints:
+      hour:
+        en-us: Messages sent in the last hour.
+        pt-br: Mensagens mandadas na última hora.
+      day:
+        en-us: Messages sent in the last 24 hours.
+        pt-br: Mensagens mandadas nas últimas 24 horas.
+      week:
+        en-us: Messages sent since $date (Monday).
+        pt-br: Mensagens mandadas desde $date (segunda-feira).
+      month:
+        en-us: Messages sent since the first day of $month_name.
+        pt-br: Mensagens mandadas desde o primeiro dia de $month_lower.
+      always:
+        en-us: Since the channel began.
+        pt-br: Desde o início do canal.
+    # open: kinds of message -> the option that picks it
+    kinds:
+      any:
+        en-us: All of them
+        pt-br: Todas
+      bots:
+        en-us: Only the ones from bots
+        pt-br: Só as de bots
+      links:
+        en-us: Only the ones with links
+        pt-br: Só as com links
+      attachments:
+        en-us: Only the ones with images or attachments
+        pt-br: Só as com imagens ou anexos
+    # open: kinds of message -> what the option does
+    kind_hints:
+      any:
+        en-us: I delete every message the other filters pick.
+        pt-br: Eu apago toda mensagem que passar pelos outros filtros.
+      bots:
+        en-us: I delete only the messages bots and apps sent.
+        pt-br: Eu apago só as mensagens que bots e apps mandaram.
+      links:
+        en-us: I delete only the messages that hold a link.
+        pt-br: Eu apago só as mensagens que têm um link.
+      attachments:
+        en-us: I delete only the messages with an image, a video or a file.
+        pt-br: Eu apago só as mensagens com uma imagem, um vídeo ou um arquivo.
+    # open: the text's modal -> its words
+    text_modal:
+      title:
+        en-us: With the text
+        pt-br: Com o texto
+      label:
+        en-us: The text the messages hold
+        pt-br: O texto que as mensagens têm
+      description:
+        en-us: I don't mind capital letters. Leave it empty to take the filter out.
+        pt-br: Eu não diferencio maiúsculas. Deixe em branco para tirar o filtro.
+      placeholder:
+        en-us: spoiler
+        pt-br: spoiler
+    # open: which messages Keiko read -> a phrase
+    scopes:
+      last:
+        en-us: the last $window messages
+        pt-br: as últimas $window mensagens
+      hour:
+        en-us: the messages of the last hour
+        pt-br: as mensagens da última hora
+      day:
+        en-us: the messages of the last 24 hours
+        pt-br: as mensagens das últimas 24 horas
+      week:
+        en-us: this week's messages
+        pt-br: as mensagens desta semana
+      month:
+        en-us: this month's messages
+        pt-br: as mensagens deste mês
+      everything:
+        en-us: all the messages
+        pt-br: todas as mensagens
+      capped:
+        en-us: the latest $window messages, the most I read at once
+        pt-br: as $window mensagens mais recentes, o máximo que eu leio de uma vez
+    # open: filters -> the part of the phrase it adds
+    filters:
+      member:
+        en-us: from $member
+        pt-br: de $member
+      bots:
+        en-us: from bots
+        pt-br: de bots
+      links:
+        en-us: with links
+        pt-br: com links
+      attachments:
+        en-us: with images or attachments
+        pt-br: com imagens ou anexos
+      text:
+        en-us: with the text `$words`
+        pt-br: com o texto `$words`
+      some_text:
+        en-us: with a chosen text
+        pt-br: com um texto escolhido
+    # open: what stays -> its line
+    stays:
+      pinned:
+        en-us: "- Pinned, which stay: **$count**"
+        pt-br: "- Fixadas, que ficam: **$count**"
+    messages:
+      one:
+        en-us: 1 message
+        pt-br: 1 mensagem
+      other:
+        en-us: $count messages
+        pt-br: $count mensagens
+    cleanups:
+      one:
+        en-us: 1 cleanup
+        pt-br: 1 faxina
+      other:
+        en-us: $count cleanups
+        pt-br: $count faxinas
+    # open: parts of a cleanup's result -> a heading or a line
+    breakdown:
+      authors:
+        en-us: "**Who had the most messages**"
+        pt-br: "**Quem mais tinha mensagens**"
+      author:
+        en-us: "- $member: **$count**"
+        pt-br: "- $member: **$count**"
+      kinds:
+        en-us: "**Among the deleted ones**"
+        pt-br: "**Entre as apagadas**"
+      bots:
+        en-us: "- From bots: **$count**"
+        pt-br: "- De bots: **$count**"
+      links:
+        en-us: "- With links: **$count**"
+        pt-br: "- Com links: **$count**"
+      attachments:
+        en-us: "- With images or attachments: **$count**"
+        pt-br: "- Com imagens ou anexos: **$count**"
+      stayed:
+        en-us: "**What stayed**"
+        pt-br: "**O que ficou**"
+      pinned:
+        en-us: "- Pinned: **$count**"
+        pt-br: "- Fixadas: **$count**"
+
+  # open: list names -> a Records block
+  records:
+    history:
+      title:
+        en-us: 📜 Cleanup history
+        pt-br: 📜 Histórico de faxinas
+      description:
+        en-us: "The cleanups I did with `${context.commands.clear_messages}` in the last 90 days. This month, I deleted **$month_messages** in **$month_cleanups**."
+        pt-br: "As faxinas que eu fiz com `${context.commands.clear_messages}` nos últimos 90 dias. Este mês, apaguei **$month_messages** em **$month_cleanups**."
+      empty:
+        en-us: I haven't cleaned anything here in the last 90 days. Each cleanup shows up here as soon as you run one! 🐶
+        pt-br: Ainda não fiz nenhuma faxina por aqui nos últimos 90 dias. Cada faxina aparece aqui assim que você fizer uma! 🐶
+      overrides:
+        - when:
+            key: clear_messages.facts.month_runs
+            is: 0
+          description:
+            en-us: "The cleanups I did with `${context.commands.clear_messages}` in the last 90 days. None yet this month."
+            pt-br: "As faxinas que eu fiz com `${context.commands.clear_messages}` nos últimos 90 dias. Nenhuma ainda este mês."
+      # open: parts of a cleanup's line -> a line template
+      lines:
+        deleted:
+          en-us: $messages in $channel
+          pt-br: $messages em $channel
+        scope:
+          en-us: "-# $scope"
+          pt-br: "-# $scope"
+        filters:
+          en-us: "-# $scope, $filters"
+          pt-br: "-# $scope, $filters"
+        by:
+          en-us: $user · $date
+          pt-br: $user · $date
+
+  # open: response names -> a Response
+  responses:
+    counting:
+      title:
+        en-us: 🔎 Counting the messages...
+        pt-br: 🔎 Contando as mensagens...
+      description:
+        en-us: I'm reading $scope of $channel to see which ones match your filters. It takes just a moment!
+        pt-br: Estou lendo $scope de $channel para ver quais batem com os filtros. Leva só um instante!
+    confirm:
+      title:
+        en-us: 🧹 Delete $messages?
+        pt-br: 🧹 Apagar $messages?
+      description:
+        en-us: "Among $scope of $channel, I'll delete **$count**: the ones $filters."
+        pt-br: "Entre $scope de $channel, vou apagar **$count**: as $filters."
+      info:
+        en-us: 🚨 **This can't be undone!**
+        pt-br: 🚨 **Isso não pode ser desfeito!**
+      tone: danger
+      card: true
+      answers:
+        now:
+          en-us: Delete
+          pt-br: Apagar
+        later:
+          en-us: Cancel
+          pt-br: Cancelar
+      caption:
+        en-us: $stays
+        pt-br: $stays
+      overrides:
+        - when:
+            all:
+              - key: clear_messages.facts.everything
+                is: true
+              - key: clear_messages.facts.slow
+                is: true
+          info:
+            en-us: "🚨 **This can't be undone!**\n-# That's a lot, so it may take a few minutes. I'll show you how it's going right here!"
+            pt-br: "🚨 **Isso não pode ser desfeito!**\n-# É bastante coisa, então pode levar alguns minutos. Eu mostro o andamento aqui mesmo!"
+          answers:
+            now:
+              en-us: Delete everything
+              pt-br: Apagar tudo
+            later:
+              en-us: Cancel
+              pt-br: Cancelar
+          typed:
+            title:
+              en-us: Delete everything
+              pt-br: Apagar tudo
+            label:
+              en-us: Type delete everything to confirm
+              pt-br: Digite apagar tudo para confirmar
+            phrase:
+              en-us: delete everything
+              pt-br: apagar tudo
+        - when:
+            key: clear_messages.facts.everything
+            is: true
+          answers:
+            now:
+              en-us: Delete everything
+              pt-br: Apagar tudo
+            later:
+              en-us: Cancel
+              pt-br: Cancelar
+          typed:
+            title:
+              en-us: Delete everything
+              pt-br: Apagar tudo
+            label:
+              en-us: Type delete everything to confirm
+              pt-br: Digite apagar tudo para confirmar
+            phrase:
+              en-us: delete everything
+              pt-br: apagar tudo
+        - when:
+            all:
+              - key: clear_messages.facts.filtered
+                is: false
+              - key: clear_messages.facts.slow
+                is: true
+          description:
+            en-us: Among $scope of $channel, I'll delete **$count**.
+            pt-br: Entre $scope de $channel, vou apagar **$count**.
+          info:
+            en-us: "🚨 **This can't be undone!**\n-# That's a lot, so it may take a few minutes. I'll show you how it's going right here!"
+            pt-br: "🚨 **Isso não pode ser desfeito!**\n-# É bastante coisa, então pode levar alguns minutos. Eu mostro o andamento aqui mesmo!"
+        - when:
+            key: clear_messages.facts.filtered
+            is: false
+          description:
+            en-us: Among $scope of $channel, I'll delete **$count**.
+            pt-br: Entre $scope de $channel, vou apagar **$count**.
+        - when:
+            key: clear_messages.facts.slow
+            is: true
+          info:
+            en-us: "🚨 **This can't be undone!**\n-# That's a lot, so it may take a few minutes. I'll show you how it's going right here!"
+            pt-br: "🚨 **Isso não pode ser desfeito!**\n-# É bastante coisa, então pode levar alguns minutos. Eu mostro o andamento aqui mesmo!"
+    clearing:
+      title:
+        en-us: 🧹 Cleaning up... $deleted of $total
+        pt-br: 🧹 Faxinando... $deleted de $total
+      description:
+        en-us: I'm deleting the messages of $channel. Leave it with me! 🐶
+        pt-br: Estou apagando as mensagens de $channel. Pode deixar comigo! 🐶
+      overrides:
+        - when:
+            key: clear_messages.facts.slow
+            is: true
+          description:
+            en-us: I'm deleting the messages of $channel. That's a lot, so it may take a few minutes. Leave it with me! 🐶
+            pt-br: Estou apagando as mensagens de $channel. É bastante coisa, então pode levar alguns minutos. Pode deixar comigo! 🐶
+    cleared:
+      title:
+        en-us: 🧹 All clean!
+        pt-br: 🧹 Faxina feita!
+      description:
+        en-us: Among $scope of $channel, I deleted **$deleted**. The channel is spotless! 🐶
+        pt-br: Entre $scope de $channel, apaguei **$deleted**. O canal está limpinho! 🐶
+      overrides:
+        - when:
+            key: clear_messages.facts.nothing
+            is: true
+          title:
+            en-us: 🔎 No message deleted
+            pt-br: 🔎 Nenhuma mensagem apagada
+          description:
+            en-us: The messages I found were already gone before I got to them. 🐶
+            pt-br: As mensagens que encontrei já tinham sumido antes de eu chegar nelas. 🐶
+        - when:
+            key: clear_messages.facts.stopped
+            is: true
+          title:
+            en-us: 🧹 Part of the cleanup is done!
+            pt-br: 🧹 Parte da faxina feita!
+          description:
+            en-us: Among $scope of $channel, I deleted **$deleted** of **$total**. This channel is big and it took a while, so I stopped here for now. Use `${context.commands.clear_messages}` again to keep going! 🐶
+            pt-br: Entre $scope de $channel, apaguei **$deleted** das **$total**. Esse canal é grande e levou um tempinho, então parei por aqui. Use `${context.commands.clear_messages}` de novo para continuar! 🐶
+        - when:
+            key: clear_messages.facts.deleted
+            is: 1
+          description:
+            en-us: Among $scope of $channel, I deleted **1**. The channel is spotless! 🐶
+            pt-br: Entre $scope de $channel, apaguei **1**. O canal está limpinho! 🐶
+
+  # open: error names -> an ErrorBlock
+  errors:
+    member_lacks:
+      title:
+        en-us: Manage Messages missing
+        pt-br: Falta a permissão Gerenciar mensagens
+      message:
+        en-us: I'm sorry, but only whoever can **Manage Messages** in this channel can ask me to delete its messages. Ask an admin for that permission and try again!
+        pt-br: Sinto muito, mas só quem pode **Gerenciar mensagens** neste canal pode me pedir para apagar as mensagens dele. Peça essa permissão a um admin e tente de novo!
+    keiko_lacks:
+      title:
+        en-us: Permission missing
+        pt-br: Falta uma permissão
+      message:
+        en-us: "I'm sorry, but I can't delete messages here without **$permissions** in this channel. Give me that in the channel's settings, under **Permissions**, and try again!"
+        pt-br: "Sinto muito, mas não consigo apagar mensagens aqui sem **$permissions** neste canal. Me dê isso nas configurações do canal, em **Permissões**, e tente de novo!"
+    always_needs_a_filter:
+      title:
+        en-us: Pick a filter
+        pt-br: Escolha um filtro
+      message:
+        en-us: Oops! To clean since the channel began, pick a person in **From whom** or a filter in **Which ones** or **With the text**.
+        pt-br: Ops! Para limpar desde o início do canal, escolha uma pessoa em **De quem** ou um filtro em **Quais** ou **Com o texto**.
+      refusal: field
+    busy:
+      title:
+        en-us: Cleanup in progress
+        pt-br: Faxina em andamento
+      message:
+        en-us: I'm sorry, but I'm already cleaning this channel. Wait for that cleanup to end and try again! 🧹
+        pt-br: Sinto muito, mas já estou fazendo uma faxina neste canal. Espere ela terminar e tente de novo! 🧹

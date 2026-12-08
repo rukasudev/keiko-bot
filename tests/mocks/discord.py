@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from types import SimpleNamespace
-from typing import List, Optional, Any, Dict, Set
+from typing import List, Optional, Any, Dict, Sequence, Set
 from unittest.mock import AsyncMock, MagicMock
 import discord
 
@@ -218,34 +218,49 @@ class MockChannel:
             yield message
 
     async def delete_messages(self, messages, *, reason=None):
-        """Delete `messages` at once, as discord.TextChannel.delete_messages: refused
-        with 403 without Manage Messages, and with 400, as Discord's bulk delete, when
-        one of them is older than 14 days."""
+        """Delete `messages`, given as messages or by their ids (`discord.Object`), as
+        discord.TextChannel.delete_messages: more than 100 refused as discord.py
+        refuses them, refused with 403 without Manage Messages; one alone is deleted
+        on its own, whatever its age, and refused with 404 when it is gone; several are
+        Discord's bulk delete, which skips the ones already gone and refuses with 400
+        when one of them is older than 14 days."""
+        gone = {message.id for message in messages}
+        if len(gone) > 100:
+            raise discord.ClientException("Can only bulk delete messages up to 100 messages")
         if "manage_messages" in self.denied:
             raise discord.Forbidden(
                 SimpleNamespace(status=403, reason="Forbidden"),
                 {"code": 50013, "message": "Missing Permissions"},
             )
         oldest = discord.utils.utcnow() - timedelta(days=14)
-        if any(message.created_at <= oldest for message in messages):
+        stored = [message for message in self._sent_messages if message.id in gone]
+        if len(gone) == 1 and not stored:
+            raise discord.NotFound(
+                SimpleNamespace(status=404, reason="Not Found"),
+                {"code": 10008, "message": "Unknown Message"},
+            )
+        if len(gone) > 1 and any(message.created_at <= oldest for message in stored):
             raise discord.HTTPException(
                 SimpleNamespace(status=400, reason="Bad Request"),
                 {"code": 50034, "message": "You can only bulk delete messages that are under 14 days old."},
             )
-        gone = {message.id for message in messages}
         self._sent_messages[:] = [m for m in self._sent_messages if m.id not in gone]
         self.bulk_deleted.append((sorted(gone), reason))
 
     def chat(self, author: "MockMember", count: int = 1, *, days_ago: float = 0,
-             pinned: bool = False) -> List["MockMessage"]:
-        """`count` messages `author` sent in the channel `days_ago` days ago, the
-        newest last, pinned when asked."""
-        sent_at = discord.utils.utcnow() - timedelta(days=days_ago)
+             pinned: bool = False, content: str = "oi",
+             attachments: Sequence[str] = (),
+             at: Optional[datetime] = None) -> List["MockMessage"]:
+        """`count` messages `author` sent in the channel `days_ago` days ago, or at the
+        moment `at` when given, the newest last, pinned when asked, each saying
+        `content` and carrying a file of each name in `attachments`."""
+        sent_at = at or discord.utils.utcnow() - timedelta(days=days_ago)
         posted = []
         for _ in range(count):
             message = MockMessage(
-                id=5000 + len(self._sent_messages), content="oi", author=author,
+                id=5000 + len(self._sent_messages), content=content, author=author,
                 channel=self, guild=self.guild, pinned=pinned, created_at=sent_at,
+                attachments=[SimpleNamespace(filename=name) for name in attachments],
             )
             self._sent_messages.append(message)
             posted.append(message)

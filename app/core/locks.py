@@ -27,6 +27,10 @@ class KeyedLocks:
                 del self._needed[key]
                 del self._locks[key]
 
+    def held(self, key: Hashable) -> bool:
+        """Whether a holder or a waiter needs the lock of `key` now."""
+        return key in self._locks
+
     def __len__(self) -> int:
         """How many keys a holder or a waiter needs now."""
         return len(self._locks)

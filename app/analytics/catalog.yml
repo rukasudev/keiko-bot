@@ -276,6 +276,14 @@ events:
     actor: user
     props: [level]
 
+  messages.cleared:
+    version: 1
+    collection: activity
+    description: A cleanup of /clear deleted messages of a channel; the admin who asked for it is the actor, and the text a filter asked for is never kept, only that there was one.
+    recorded_in: app/commands/clear_messages/service.py — record_cleanup
+    actor: user
+    props: [channel_id, scope, window, period, kind, member_id, with_text, deleted, pinned, stopped]
+
   feature.tested:
     version: 1
     collection: interactions

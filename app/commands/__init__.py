@@ -5,6 +5,7 @@ from app.commands import (
     birthdays,
     block_links,
     block_words,
+    clear_messages,
     config,
     help,
     kick,
@@ -41,6 +42,7 @@ COMMANDS: tuple[Command, ...] = (
     report.COMMAND,
     support.COMMAND,
     translate.COMMAND,
+    clear_messages.COMMAND,
     config.COMMAND,
     admin.COMMAND,
 )

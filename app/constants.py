@@ -327,6 +327,13 @@ class Commands:
     DEFAULT_ROLES_LADDER_SERVERS_AT_ONCE: Final[int] = 4
     REACTION_ROLES_MENUS_MAX: Final[int] = 3
     REACTION_ROLES_ROLES_MAX: Final[int] = 10
+    CLEAR_MESSAGES_WINDOWS: Final[Tuple[int, ...]] = (10, 50, 100, 500, 1000)
+    CLEAR_MESSAGES_WINDOW: Final[int] = 100  # how many messages the card reads at first
+    CLEAR_MESSAGES_READ_MAX: Final[int] = 10000  # the ids one cleanup keeps, ~1 MB
+    CLEAR_MESSAGES_SECONDS: Final[int] = 780  # deleting stops under a click's 15 minutes
+    CLEAR_MESSAGES_PATIENCE: Final[int] = 60  # one-by-one deletes before "takes a while"
+    CLEAR_MESSAGES_TOP_AUTHORS: Final[int] = 3
+    CLEAR_MESSAGES_TEXT_LENGTH: Final[int] = 100
 
     # community
     LEVELS_MESSAGE_XP: Final[Tuple[int, int]] = (15, 25)
@@ -456,6 +463,7 @@ class ViewConstants:
     SYNC_COOLDOWN_SECONDS: Final[int] = 60
     ACTION_NOTICE_SECONDS: Final[int] = 5
     ACTION_REFUSAL_SECONDS: Final[int] = 30  # a refusal with a button, time to press it
+    PROGRESS_EDIT_SECONDS: Final[float] = 2.0  # a progress card is drawn again at most this often
     COMPOSITION_PREVIEW_LIMIT: Final[int] = 10
     COMMANDS_PREVIEW_LIMIT: Final[int] = 5
     DEFER_AFTER_SECONDS: Final[float] = 1.5

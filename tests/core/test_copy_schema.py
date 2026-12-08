@@ -182,6 +182,29 @@ def test_an_override_writes_its_rule_and_at_least_one_field():
     )
 
 
+@pytest.mark.parametrize(
+    "written",
+    [
+        pytest.param({"answers": {"now": TEXT, "later": TEXT}}, id="answers"),
+        pytest.param(
+            {"typed": {"title": TEXT, "label": TEXT, "phrase": TEXT}}, id="typed"
+        ),
+    ],
+)
+def test_a_question_override_changes_its_buttons_or_typed_words_only_on_a_card(
+    written: dict[str, Any],
+):
+    rule = {"key": "global.facts.feature_state", "is": "paused"}
+    override = {"when": rule, **written}
+
+    with pytest.raises(ValidationError, match="card: true"):
+        Response.model_validate({"title": TEXT, "overrides": [override]})
+    question = Response.model_validate(
+        {"title": TEXT, "card": True, "overrides": [override]}
+    )
+    assert question.overrides[0].written().keys() == written.keys()
+
+
 def test_an_enum_fact_names_its_values_and_no_other_fact_does():
     with pytest.raises(ValidationError, match="an enum fact names its `values`"):
         FactSpec.model_validate({"type": "enum", "description": "x"})

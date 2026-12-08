@@ -36,6 +36,8 @@ keiko:
       description: Labelled by the block's `answers.now` (Sim).
     - name: see_all
       description: Before the declining answer, when the question cuts a list short.
+    - name: back
+      description: Voltar, when the question was asked from a screen it goes back to.
     - name: cancel
       style: secondary
       description: Labelled by `answers.later` (Não); it takes the question away.
@@ -44,6 +46,7 @@ keiko:
     - name: confirm
       description: The green Confirmar, while the block writes no `answers`.
     - name: see_all
+    - name: back
     - name: cancel
       description: The red Cancelar, always last.
   - group: dangerous
@@ -53,6 +56,10 @@ keiko:
       description: >-
         The red yes of a question that cannot be undone (`tone: danger`), labelled by
         `answers.now` (Zerar servidor).
+    - name: back
+      description: >-
+        Voltar, when the question was asked from a screen it goes back to (/limpar's
+        filters).
     - name: cancel
       style: secondary
       description: The grey later, so only the yes is red, always last.

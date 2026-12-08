@@ -21,7 +21,7 @@ from app.core.commands import (
     setup_feature,
 )
 from app.core.facts import filled
-from app.core.i18n import CopyBlock, CopyText
+from app.core.i18n import CopyBlock, CopyText, Plural, block
 from app.core.tokens import admin_names, fact_names, plain, templated
 from app.exceptions import DestinationNotFound
 
@@ -413,6 +413,13 @@ def number_label(number: float, locale: str) -> str:
     if parse_locale(locale) != "pt-br":
         return grouped
     return grouped.translate(str.maketrans({",": ".", ".": ","}))
+
+
+def plural_text(key: str, count: int, locale: str) -> str:
+    """The Plural block `key` read for `count` in `locale`, its `$count` written with
+    the thousands mark of `locale`: "1 mensagem", "1.800 mensagens"."""
+    words = block(key, Plural).for_count(count).get(parse_locale(locale))
+    return fill(words, count=number_label(count, locale))
 
 
 def at_least(count: int, locale: str) -> str:

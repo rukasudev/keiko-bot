@@ -7,7 +7,7 @@ from discord.app_commands import locale_str
 
 from app.bot import DiscordBot
 from app.core.commands import PARENT_GROUPS, ParentGroup, commands
-from app.types.cogs import GroupCog
+from app.types.cogs import GroupCog, Leaves
 
 
 @app_commands.guild_only()
@@ -59,6 +59,10 @@ def _is_subgroup(cog: type[Any]) -> bool:
 
 
 def _attach(group: app_commands.Group, subgroup: app_commands.Group) -> None:
+    if isinstance(subgroup, Leaves):
+        for leaf in subgroup.commands:
+            group.add_command(leaf)
+        return
     shared = group.get_command(subgroup.name)
     if not isinstance(shared, app_commands.Group):
         group.add_command(subgroup)
@@ -70,8 +74,9 @@ def _attach(group: app_commands.Group, subgroup: app_commands.Group) -> None:
 async def setup(bot: DiscordBot) -> None:
     """Add each parent group that holds a subgroup, with the subgroups the commands
     declare under it, one per name, each command adding its leaves to the subgroup of
-    its name, and refuse a subgroup whose command names no parent group; a parent group
-    no command uses is left out, so Discord never lists an empty one."""
+    its name, or straight to the group when its cog is `Leaves`, and refuse a subgroup
+    whose command names no parent group; a parent group no command uses is left out,
+    so Discord never lists an empty one."""
     parents = {
         parent.group_key: parent
         for parent in (

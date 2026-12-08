@@ -334,6 +334,13 @@ SAW = (
             "ui:\n  texts:\n    hint: {en-us: 'On ${context.server_name}', pt-br: x}\n",
             "is no context a copy reads",
         ),
+        (
+            FACTS + "ui:\n  cards:\n    seen:\n      title: {en-us: x, pt-br: x}\n"
+            "      description: {en-us: x, pt-br: x}\n      rows:\n        shape:\n"
+            "          description: {en-us: x, pt-br: x}\n"
+            "          when: {key: one.facts.gone, is: true}\n",
+            r"ui.cards.seen.rows.shape.when: one.facts.gone: no such fact in one",
+        ),
     ],
     ids=[
         "unknown fact",
@@ -345,6 +352,7 @@ SAW = (
         "fact twice",
         "unknown command",
         "context filled at render",
+        "card row rule",
     ],
 )
 def test_a_fact_or_a_context_the_catalogs_do_not_allow_is_refused_at_load(
