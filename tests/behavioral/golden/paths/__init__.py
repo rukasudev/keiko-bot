@@ -1,13 +1,14 @@
-"""The canonical admin paths of every form, one registry.
+"""The canonical admin paths of every form, and of every command with screens of its
+own and no form (/limpar), one registry.
 
 Each path is an async driver `run(scenario_factory, deps, locale) -> FormScenario`
 registered with `@golden_path(form, name, locales)` in the module named after its
-form, which `all_paths` finds through the registry. The same module declares
-the form's book with `golden_book(FORM, rendered=(<panel>, <review>))`, and the
-golden test module records or checks the flow `<name>.<locale>` of every
-(path, locale) pair in that one book, `tests/behavioral/golden/<form>.yml`.
-Drivers speak only the harness API, never the engine, so the same path runs on
-the old and the new engine.
+command's key, which `all_paths` finds through the registry. The same module
+declares the book with `golden_book(FORM, rendered=(<first>, <second>))`, a form's
+panel and review or a command's first screen and its outcome, and the golden test
+module records or checks the flow `<name>.<locale>` of every (path, locale) pair in
+that one book, `tests/behavioral/golden/<key>.yml`. Drivers speak only the harness
+API, never the engine, so the same path runs on the old and the new engine.
 """
 import importlib
 import importlib.util
@@ -15,7 +16,6 @@ from dataclasses import dataclass
 from typing import Awaitable, Callable, Dict, FrozenSet, Iterable, List, Tuple
 
 from app.core.commands import commands
-from app.forms.form.form_yaml import DiskSource
 
 
 @dataclass(frozen=True)
@@ -65,10 +65,10 @@ def golden_path(form: str, name: str, locales=("pt-br",)):
 
 
 def all_paths() -> List[GoldenPath]:
-    """Every path of the modules named after a declared form, each form's own."""
-    forms = set(DiskSource().list())
+    """Every path of the modules named after a declared command, each command's
+    own."""
     for command in commands():
         module = f"{__name__}.{command.key}"
-        if command.key in forms and importlib.util.find_spec(module) is not None:
+        if importlib.util.find_spec(module) is not None:
             importlib.import_module(module)
     return list(REGISTRY)

@@ -18,9 +18,9 @@ Variants:
 
 Rows:
 
-- `answered`: `confirm` (Confirmar, primary), `see_all` (Ver todos, secondary 🔎), `cancel` (Cancelar, secondary)
-- `confirmed`: `confirm` (Confirmar, success), `see_all` (Ver todos, secondary 🔎), `cancel` (Cancelar, danger)
-- `dangerous`: `confirm` (Confirmar, danger), `cancel` (Cancelar, secondary)
+- `answered`: `confirm` (Confirmar, primary), `see_all` (Ver todos, secondary 🔎), `back` (Voltar, secondary), `cancel` (Cancelar, secondary)
+- `confirmed`: `confirm` (Confirmar, success), `see_all` (Ver todos, secondary 🔎), `back` (Voltar, secondary), `cancel` (Cancelar, danger)
+- `dangerous`: `confirm` (Confirmar, danger), `back` (Voltar, secondary), `cancel` (Cancelar, secondary)
 
 Options: the key `card` of `Response`, in `docs/yaml-reference/copy-yml.md`, "Response".
 

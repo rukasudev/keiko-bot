@@ -3,6 +3,8 @@ member chatting or in a call in the server, the clock calls are counted on, Keik
 starting, stopping and leaving a server, Keiko writing what it gathered, a member
 asking for a profile or the ranking of a period, and editing their profile."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from itertools import count
 from types import SimpleNamespace
@@ -81,6 +83,18 @@ _MESSAGE_IDS = count(9000)
 def today():
     """The server's day now."""
     return utc_now().astimezone(ZONE).date()
+
+
+RANKED_AT = datetime(2026, 12, 6, 12, 0, tzinfo=timezone.utc)
+"""The moment the ranking's paths read the ranking at, whatever day the suite runs."""
+
+
+@contextmanager
+def ranked_at(moment: datetime = RANKED_AT) -> Iterator[datetime]:
+    """The ranking read at `moment`: its week, its month and its select of periods."""
+    with pytest.MonkeyPatch.context() as clock:
+        clock.setattr(members, "utc_now", lambda: moment)
+        yield moment
 
 
 def seed(deps, **changes: Any) -> None:

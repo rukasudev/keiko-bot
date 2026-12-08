@@ -14,17 +14,19 @@ from app.core.dates import utc_now
 from app.data.guild.levels import period_on
 from tests.behavioral.flows.levels import (
     FORM,
+    RANKED_AT,
+    ZONE,
     add_rung,
     asks_profile,
     asks_ranking,
     clicks_edit_profile,
     open_card,
     open_optional,
+    ranked_at,
     reset_phrase,
     resets_the_xp,
     seed,
     seed_paused,
-    today,
     edits_profile,
 )
 from tests.behavioral.flows.common import abandon, back_to_intro, open_manager
@@ -189,21 +191,23 @@ async def member_ranking(scenario_factory, deps, locale):
     for user, xp in (("771", 4_675), ("772", 1_284), ("555", 900), ("773", 40)):
         seed_member_xp(deps.mongo_client, "123456789", user, xp=xp)
     scenario = scenario_factory(locale=locale)
-    await asks_ranking(scenario, deps.bot)
+    with ranked_at():
+        await asks_ranking(scenario, deps.bot)
     return scenario
 
 
 @golden_path(FORM, "member_ranking_week", locales=("pt-br", "en-us"))
 async def member_ranking_week(scenario_factory, deps, locale):
     seed(deps)
-    week = period_on("week", today()).key
+    week = period_on("week", RANKED_AT.astimezone(ZONE).date()).key
     for user, xp, earned in (("771", 4_675, 120), ("772", 1_284, 300), ("773", 40, 40)):
         seed_member_xp(
             deps.mongo_client, "123456789", user, xp=xp, week=period_xp(week, earned)
         )
     seed_member_xp(deps.mongo_client, "123456789", "555", xp=900)
     scenario = scenario_factory(locale=locale)
-    await asks_ranking(scenario, deps.bot, "week")
+    with ranked_at():
+        await asks_ranking(scenario, deps.bot, "week")
     return scenario
 
 

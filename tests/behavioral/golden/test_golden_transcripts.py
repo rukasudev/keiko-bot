@@ -1,7 +1,8 @@
-"""Golden books: every canonical admin path of every form, one book per form.
+"""Golden books: every canonical admin path of every form, and of every command with
+screens of its own and no form (/limpar), one book per command.
 
-These are the UX contract of the form engine. Each form keeps one
-`tests/behavioral/golden/<form>.yml`: every screen once, every text written as
+These are the UX contract of the form engine. Each keeps one
+`tests/behavioral/golden/<key>.yml`: every screen once, every text written as
 the copy key that wrote it, and the words of the screens its paths module names
 in `golden_book(FORM, rendered=...)` in both locales. Record them with
 `pytest tests/behavioral/golden --update-golden`, once per change; a change to what
@@ -47,8 +48,9 @@ async def test_golden_transcript(path, locale, scenario_factory, deps, golden,
 
 def test_every_form_keeps_the_words_of_its_panel_and_its_review():
     """A book written only as keys passes a broken fill or a bad translation, so
-    every form with paths declares its book and names the two screens, its panel
-    and its review, whose words the book keeps in both locales."""
+    every command with paths declares its book and names the two screens whose
+    words the book keeps in both locales: a form's panel and review, a command
+    without a form its first screen and its outcome."""
     forms = {path.form for path in all_paths()}
 
     assert sorted(forms - set(BOOKS)) == []

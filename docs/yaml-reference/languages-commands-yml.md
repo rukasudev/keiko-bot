@@ -102,6 +102,8 @@ What a response draws while a rule holds, in place of its own title, description
 | `description` | text in both locales or null | `null` | The description drawn while the rule holds; absent keeps the block's. |
 | `info` | text in both locales or null | `null` | The closing note of the card drawn while the rule holds; absent keeps the block's. |
 | `caption` | text in both locales or null | `null` | The text under the card's picture drawn while the rule holds; absent keeps the block's. |
+| `answers` | ResponseAnswers or null | `null` | The question's two buttons while the rule holds; absent keeps the block's. |
+| `typed` | TypedConfirmation or null | `null` | The words typed before the question's yes goes ahead while the rule holds; absent keeps the block's. |
 
 ## ResponseField
 
