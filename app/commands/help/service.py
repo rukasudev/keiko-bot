@@ -196,22 +196,12 @@ def _setup_button(locale: str) -> GenericButton:
     return copy_button("setup.ui.buttons.dashboard", open_dashboard, locale)
 
 
-def help_categories(locale: str) -> str:
-    """One short line per category /setup offers features in: its emoji, its name and
-    a few of its features in plain words."""
-    return category_lines(
-        locale,
-        "help.ui.texts.category",
-        lambda group: ml(f"help.ui.texts.categories.{group}", locale),
-    )
-
-
 def help_card(locale: str, *, configures: bool) -> NamedCard:
     """What Keiko does with its GIF under it, a short line per category, then how to
     start for whoever configures Keiko or where the commands and the support are for
     a member."""
     key = "help.ui.cards.help"
-    told = command_facts(configures=configures, categories=help_categories(locale))
+    told = command_facts(configures=configures, categories=category_lines(locale))
     copy = card_copy(key, locale, told)
     card = card_head(component_frame("help"), copy, design.component_picture("help"))
     for row in card_rows_shown(key, told):

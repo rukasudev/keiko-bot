@@ -208,9 +208,28 @@ category_briefs:
     en-us: I connect the server to other platforms, like StreamElements
     pt-br: Conecto o servidor a outras plataformas, como o StreamElements
 
-category_features:
-  en-us: $emoji **$name:** $features.
-  pt-br: $emoji **$name:** $features.
+category_line:
+  en-us: $emoji **$name** · $features
+  pt-br: $emoji **$name** · $features
+
+# open: a parent group -> a few of its features, in plain words
+category_highlights:
+  moderations:
+    en-us: welcomes, roles and blocking
+    pt-br: boas-vindas, cargos e bloqueios
+  notifications:
+    en-us: streams, videos and birthdays
+    pt-br: lives, vídeos e aniversários
+  community:
+    en-us: XP and levels
+    pt-br: XP e níveis
+  integrations:
+    en-us: StreamElements commands
+    pt-br: comandos do StreamElements
+
+utility_line:
+  en-us: 🌐 **Utility** · message translation
+  pt-br: 🌐 **Utilitário** · tradução de mensagens
 
 # open: a parent slash group -> its name
 groups:

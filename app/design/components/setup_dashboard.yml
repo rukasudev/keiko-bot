@@ -10,7 +10,8 @@ docs:
     its button, and its footer, then a row of buttons under the card. The first page
     holds the server settings and each category; a category's page its features, a page
     at a time; the server settings one row per value with its select. The greeting a new
-    server gets is the same card, posted in its channel.
+    server gets is a card of the same look, posted in its channel: Keiko's welcome, what
+    he can do, its GIF and one closing line.
   when_to_use: >-
     The first page of /setup, each category's page, the server settings, and the
     greeting Keiko posts when it joins a server.
@@ -23,8 +24,11 @@ docs:
     beside the first page's rows (the row `beside`), of Anterior, Próxima and Voltar
     (the row `navigation`), of Comandos and Histórico (the row `below`), the accent,
     Keiko's picture and the text roles. The feature buttons of greetings sent before
-    beta.2 are registered so they keep answering, never drawn again: Discord keeps their
-    look on the old message.
+    beta.2, and the language select every earlier greeting carried, are registered so
+    they keep answering, never drawn again: Discord keeps their look on the old message,
+    and a language picked there turns it into today's greeting. The greeting's language
+    is the server's own, guessed from its preferred locale and changed in the server
+    settings.
   open_questions: []
 
 # Keiko: what the bot reads to draw; changing it changes the screen.
@@ -98,17 +102,23 @@ interface:
       a category's page says once which feature was just turned on or off.
   - name: media
     type: image
-    content: [setup.ui.cards.dashboard]
+    content: [setup.ui.cards.dashboard, setup.ui.cards.greeting]
     description: >-
-      Only on the first page: the GIF its card's `media` names, the file of the server's
-      language, small beside the title in place of Keiko's picture (`media_place:
-      thumbnail`).
+      Only on the first page and the greeting: the GIF their card's `media` names, the
+      file of the server's language, where its `media_place` puts it: on the first page
+      small beside the title, in place of Keiko's picture (`thumbnail`), on the greeting
+      full width under what Keiko can do (`text`).
   - name: rows
     type: text
-    content: [setup.ui.cards.dashboard, setup.ui.cards.category.rows.feature]
+    content:
+    - setup.ui.cards.dashboard
+    - setup.ui.cards.category.rows.feature
+    - setup.ui.cards.greeting
+    - texts.category_line
     description: >-
       A divider, then one row per server setting, category or feature, each its name in
-      bold over one subtext line, beside its button.
+      bold over one subtext line, beside its button; on the greeting, "### O que eu sei
+      fazer" over a short line per category, and one closing `-#` line under the GIF.
   - name: selects
     type: control
     description: >-
@@ -159,10 +169,12 @@ interface:
       (message_actions), its Voltar still drawing the first page there.
   - name: greeting
     description: >-
-      What a server gets when Keiko joins, in its language: the card with the tricks of
-      each category, how to start, the line that says who configures (admins and
-      Gerentes do Keiko, through /configurar) and who moderates (/moderação), then its
-      language select, the blue 🔧 Configurar and the grey 📚 Comandos.
+      What a server gets when Keiko joins, in its language: a welcome, not a manual.
+      Keiko's picture beside its title and his hello; "O que eu sei fazer" over the
+      short line per category /ajuda draws; the GIF under them (none in a channel where
+      Keiko may not attach files); one closing line that invites the reader to /ajuda;
+      then the blue 🔧 Configurar, the grey 📚 Comandos and the Suporte link, with no
+      language select.
 
   # Tests: the rules it must keep, and the tests that guarantee them.
   tests:
@@ -187,23 +199,33 @@ interface:
     - tests/behavioral/scenarios/test_setup_flow.py::test_voltar_on_the_settings_screen_goes_back_to_the_first_page
     - tests/behavioral/regressions/test_ui.py::test_the_voltar_of_the_settings_screen_is_grey
   - rule: >-
-      The greeting is drawn like /setup, Keiko beside its title, and offers its
-      language, then Configurar and Comandos.
+      The greeting is drawn like /setup, Keiko beside its title and his welcome to the
+      server, then what he can do in the short line per category /ajuda draws, the GIF
+      and one closing line; it offers Configurar, Comandos and Suporte, and no language
+      select.
     by:
     - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_is_a_card_with_keiko_beside_its_title
-    - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_offers_the_language_then_setup_and_help
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_lists_each_category_as_help_does
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_points_at_help
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_offers_setup_help_and_support
   - rule: >-
       The first page shows its GIF small beside the title, in place of Keiko's picture,
-      in the server's language; no other page shows one, and the Voltar of a category or
-      of the server settings draws the first page with it again.
+      and the greeting under what Keiko can do, in the server's language; no other page
+      shows one, and the Voltar of a category or of the server settings draws the first
+      page with it again.
     by:
-    - tests/behavioral/contracts/test_setup_dashboard.py::test_the_first_page_and_help_show_their_gif
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_the_first_page_and_help_show_their_gif
     - tests/behavioral/contracts/test_setup_dashboard.py::test_only_the_first_page_draws_its_gif_and_voltar_draws_it_again
   - rule: >-
       The first page's GIF is a file its message carries until Keiko keeps it uploaded,
-      then drawn from that link.
+      then drawn from that link; the greeting, which stays in its channel longer than a
+      link lives, always carries its file, and a channel where Keiko may not attach
+      files gets the greeting without it.
     by:
     - tests/behavioral/contracts/test_setup_dashboard.py::test_once_kept_the_gifs_of_help_and_the_first_page_go_by_link
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_a_greeting_where_keiko_may_not_attach_files_comes_without_its_gif
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_a_language_pick_where_keiko_may_not_attach_files_draws_no_gif
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_a_card_whose_message_may_carry_no_file_keeps_its_own_picture
 
   # Source: the code that draws it.
   source:
@@ -219,9 +241,11 @@ interface:
     - app/commands/setup/service.py:greeting_card
     - app/commands/setup/service.py:SetupView
     - app/commands/setup/service.py:GreetingsView
+    - app/core/utils.py:category_lines
     - app/ui/embed.py:component_frame
     - app/ui/embed.py:card_header
     - app/ui/embed.py:card_head
+    - app/ui/embed.py:card_media
     - app/ui/pagination.py:paged_footer
     content:
     - setup.ui.cards.dashboard
@@ -242,4 +266,8 @@ interface:
     - buttons.next_page
     - buttons.back
     - texts.page_footer
+    - texts.categories
+    - texts.category_line
+    - texts.category_highlights
+    - texts.utility_line
     - vocabulary.fallbacks.footer

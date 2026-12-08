@@ -58,6 +58,7 @@ from app.ui.embed import (
     card_footer,
     card_head,
     card_header,
+    card_media,
     card_row,
     card_row_text,
     component_frame,
@@ -65,6 +66,7 @@ from app.ui.embed import (
     error_line,
     response_error_embed,
     sent_files,
+    takes_files,
 )
 from app.ui.message_actions import refuse_member
 from app.ui.pagination import paged_footer
@@ -282,10 +284,10 @@ def _beside(label_key: str, opens: Opens, locale: str) -> GenericButton:
     )
 
 
-def _card(copy: CardCopy) -> NamedCard:
+def _card(copy: CardCopy, *, lasting: bool = False, pictured: bool = True) -> NamedCard:
     card = component_frame("setup_dashboard")
     picture = design.component_picture("setup_dashboard")
-    return card_head(card, copy, picture)
+    return card_head(card, copy, picture, lasting=lasting, pictured=pictured)
 
 
 def _footer(card: discord.ui.Container[Any], line: str) -> None:
@@ -822,34 +824,19 @@ def _build_language_select(locale: str, callback: Opens) -> Select[discord.ui.Vi
     )
 
 
-def _feature_names(category: str, locale: str) -> str:
-    return join_names(
-        [
-            command_text(feature, "command.setup.label", locale)
-            for feature in setup_features()
-            if feature.category == category
-        ],
-        locale,
-    )
-
-
-def greeting_card(locale: str) -> NamedCard:
-    """The greeting a server gets when Keiko joins, in `locale`: Keiko beside its
-    title, the tricks of each category naming the features /setup places in it, how
-    to start and where the commands are."""
+def greeting_card(locale: str, *, pictured: bool = True) -> NamedCard:
+    """The greeting a server gets when Keiko joins, in `locale`: Keiko beside his
+    hello, what he can do in a short line per category, the GIF under them while the
+    message may carry it (`pictured`), and one closing line."""
     rows = "setup.ui.cards.greeting.rows"
-    copy = card_copy("setup.ui.cards.greeting", locale)
-    tricks = ml(f"{rows}.tricks.description", locale)
+    told = command_facts(categories=category_lines(locale))
+    copy = card_copy("setup.ui.cards.greeting", locale, told)
 
-    card = _card(copy)
-    categories = category_lines(
-        locale, "texts.category_features", lambda group: _feature_names(group, locale)
-    )
-    card_row(card.container, fill(tricks, categories=categories))
-    card_row(card.container, ml(f"{rows}.start.description", locale))
-    card_row(card.container, ml(f"{rows}.who.description", locale))
-    card_row(card.container, ml(f"{rows}.help.description", locale))
-    _footer(card.container, copy.footer)
+    card = _card(copy, lasting=True, pictured=pictured)
+    card_row(card.container, card_row_text(f"{rows}.tricks", locale, told))
+    card = card_media(card, copy.media, lasting=True, pictured=pictured)
+    closing = card_row_text(f"{rows}.closing", locale, told)
+    card_row(card.container, closing, separated=False)
     return card
 
 
@@ -871,27 +858,27 @@ def _greeting_failed(interaction: discord.Interaction, error: Exception) -> None
 
 
 class GreetingsView(discord.ui.LayoutView):
-    """The greeting a new server gets: Keiko's card, then its language, the /setup
-    card and the commands."""
+    """The greeting a new server gets: Keiko's card, then the /setup card, the
+    commands and the support server, and the files its message carries for the
+    card, its GIF left out where the message may carry no file (`pictured`)."""
 
-    def __init__(self, locale: str = "en-us") -> None:
+    def __init__(self, locale: str = "en-us", *, pictured: bool = True) -> None:
         super().__init__(timeout=None)
         self.locale = locale
-        self.selected_options: List[str] = []
-        self._build(locale)
+        self._build(locale, pictured)
 
-    def _build(self, locale: str) -> None:
-        card = greeting_card(locale)
+    def _build(self, locale: str, pictured: bool = True) -> None:
+        card = greeting_card(locale, pictured=pictured)
         self.screen = card.screen()
+        self.files = card.files
         self.add_item(card.container)
-        language = _build_language_select(locale, self.language_callback)
-        self.add_item(discord.ui.ActionRow(language))
 
         dashboard_label = ml("setup.ui.buttons.dashboard.label", locale)
         self.add_item(
             discord.ui.ActionRow(
                 DashboardButton(label=dashboard_label, locale=locale),
                 CommandsButton(ml("buttons.commands.label", locale)),
+                SupportButton(locale),
             )
         )
 
@@ -906,19 +893,19 @@ class GreetingsView(discord.ui.LayoutView):
 
     async def send(self, guild: discord.Guild) -> Optional[discord.Message]:
         """Greet `guild` in its language, in its system channel when Keiko may write
-        there, otherwise on the first channel he may."""
+        there, otherwise on the first channel he may, with its GIF where he may
+        attach a file."""
         locale = await server_language(str(guild.id))
         self.locale = locale
-
-        self.clear_items()
-        self._build(locale)
 
         channel = _greeting_channel(guild)
         if channel is None:
             self._emit_greeting_sent(guild, channel_found=False)
             return None
 
-        sent = await channel.send(view=self)
+        self.clear_items()
+        self._build(locale, pictured=takes_files(channel))
+        sent = await channel.send(view=self, **sent_files(self.files))
         self._emit_greeting_sent(guild, channel_found=True)
         return sent
 
@@ -932,25 +919,34 @@ class GreetingsView(discord.ui.LayoutView):
             },
         )
 
-    async def language_callback(self, interaction: discord.Interaction) -> None:
-        """Turn the greeting into the card in the language picked, an old embed
-        greeting included, leaving this view to answer every other greeting; when
-        Discord refuses that edit, the clicker gets the card privately."""
-        selected = parse_locale(self.selected_options[0])
-        card = GreetingsView(selected)
-        try:
-            await interaction.response.edit_message(embed=None, view=card)
-        except discord.HTTPException:
-            await interaction.response.send_message(view=card, ephemeral=True)
-
 
 class LegacyGreetingButtons(discord.ui.View):
-    """The feature buttons of greetings sent before beta.2: registered, never sent."""
+    """The controls of greetings sent before today's: the feature buttons of
+    beta.2's and the language select every greeting carried, registered, never
+    sent."""
 
     def __init__(self) -> None:
         super().__init__(timeout=None)
+        self.selected_options: List[str] = []
         for button in _build_setup_buttons("en-us"):
             self.add_item(button)
+        self.add_item(_build_language_select("en-us", self.language_callback))
+
+    async def language_callback(self, interaction: discord.Interaction) -> None:
+        """Turn an old greeting into today's card in the language picked, an embed
+        greeting included, with its GIF where Keiko may attach a file, leaving this
+        view to answer every other greeting; when Discord refuses that edit, the
+        clicker gets the card privately, without its GIF."""
+        selected = parse_locale(self.selected_options[0])
+        pictured = interaction.app_permissions.attach_files
+        card = GreetingsView(selected, pictured=pictured)
+        try:
+            await interaction.response.edit_message(
+                embed=None, view=card, **edited_files(card.files)
+            )
+        except discord.HTTPException:
+            private = GreetingsView(selected, pictured=False)
+            await interaction.response.send_message(view=private, ephemeral=True)
 
     async def on_error(
         self,

@@ -50,8 +50,8 @@ ui:
       rows:
         tricks:
           description:
-            en-us: "$categories\n🌐 **Utility** · message translation"
-            pt-br: "$categories\n🌐 **Utilitário** · tradução de mensagens"
+            en-us: $categories
+            pt-br: $categories
         start:
           description:
             en-us: To get started, tap **Setup** below and I'll guide you step by step! ⚙️
@@ -69,23 +69,6 @@ ui:
 
   # open: text names -> a text, or a table of texts
   texts:
-    category:
-      en-us: $emoji **$name** · $features
-      pt-br: $emoji **$name** · $features
-    # open: a category of features -> a few of its features, in plain words
-    categories:
-      moderations:
-        en-us: welcomes, roles and blocking
-        pt-br: boas-vindas, cargos e bloqueios
-      notifications:
-        en-us: streams, videos and birthdays
-        pt-br: lives, vídeos e aniversários
-      community:
-        en-us: XP and levels
-        pt-br: XP e níveis
-      integrations:
-        en-us: StreamElements commands
-        pt-br: comandos do StreamElements
     # open: the barks Keiko may answer a mention with -> a text
     woof:
       once:

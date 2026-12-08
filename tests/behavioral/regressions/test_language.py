@@ -307,7 +307,9 @@ def test_no_module_guesses_a_servers_language_from_its_discord_locale():
 
 def _guild(db, preferred_locale):
     channel = SimpleNamespace(
-        permissions_for=lambda _member: SimpleNamespace(send_messages=True),
+        permissions_for=lambda _member: SimpleNamespace(
+            send_messages=True, attach_files=True
+        ),
         send=AsyncMock(),
     )
     guild = SimpleNamespace(
@@ -317,20 +319,19 @@ def _guild(db, preferred_locale):
         text_channels=[channel],
         me=SimpleNamespace(),
     )
+    channel.guild = guild
     recorded_server(db, guild.id, **guess_server_settings(guild))
     return guild, channel
 
 
 GREETING = {
     "pt-br": {
-        "buttons": ["Configurar", "Comandos"],
-        "language": "🇧🇷 Português",
-        "category": "🔔 **Notificações:** Lembretes de Aniversário, Lives da Twitch, Lives da Kick, Vídeos do YouTube e Lives do YouTube.",
+        "buttons": ["Configurar", "Comandos", "Suporte"],
+        "category": "🔔 **Notificações** · lives, vídeos e aniversários",
     },
     "en-us": {
-        "buttons": ["Setup", "Commands"],
-        "language": "🇺🇸 English",
-        "category": "🔔 **Notifications:** Birthday Reminders, Twitch Streams, Kick Streams, YouTube Videos and YouTube Streams.",
+        "buttons": ["Setup", "Commands", "Support"],
+        "category": "🔔 **Notifications** · streams, videos and birthdays",
     },
 }
 
@@ -353,8 +354,7 @@ async def test_the_greeting_is_sent_in_the_servers_language(deps, preferred_loca
     (`guess_server_settings`), which every server-facing message reads
     (`server_language`). Consumer that exposed it: the onboarding greeting.
     Guaranteed: a server whose preferred locale is Brazilian Portuguese reads the
-    greeting, its buttons and its language select in pt-br, and any other server keeps
-    English.
+    greeting and its buttons in pt-br, and any other server keeps English.
     """
     from app.commands.setup.service import GreetingsView
 
@@ -367,10 +367,7 @@ async def test_the_greeting_is_sent_in_the_servers_language(deps, preferred_loca
     assert shown[0] == f"## {ml('setup.ui.cards.greeting.title', locale)}"
     assert f"\n{GREETING[locale]['category']}\n" in "\n".join(shown)
     buttons = [item for item in walk_items(view) if isinstance(item, discord.ui.Button)]
-    selects = [item for item in walk_items(view) if isinstance(item, discord.ui.Select)]
     assert [button.label for button in buttons] == GREETING[locale]["buttons"]
-    assert len(selects) == 1
-    assert selects[0].placeholder == GREETING[locale]["language"]
 
 
 async def test_an_en_us_admin_sees_english_fields_after_a_pt_br_run(

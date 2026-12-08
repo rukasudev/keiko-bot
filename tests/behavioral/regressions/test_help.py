@@ -5,9 +5,9 @@ Keiko does and where to start."""
 import discord
 import pytest
 
-from app.commands.help.service import help_categories, send_commands, send_help
+from app.commands.help.service import send_commands, send_help
 from app.core.facts import facts
-from app.core.utils import ml
+from app.core.utils import category_lines, ml
 from app.ui.embed import card_copy
 from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server
@@ -229,7 +229,7 @@ async def test_help_shows_what_keiko_does_and_where_to_start_for_its_reader(
     tricks = copy_text(
         "help.ui.cards.help.rows.tricks.description",
         locale,
-        categories=help_categories(locale),
+        categories=category_lines(locale),
     )
     start = "start" if configures else "more"
     other = "more" if configures else "start"

@@ -10,7 +10,6 @@ import discord
 import pytest
 
 from app.commands.setup.service import (
-    GreetingsView,
     LegacyGreetingButtons,
     change_setting,
     feature_choices,
@@ -234,15 +233,6 @@ async def test_a_moderator_is_refused_by_a_panel_button(scenario_factory, deps):
     assert scenario.sessions == []
     _texts, link = refusal(scenario)
     assert link.url.endswith("?source=refusal-block_links")
-
-
-def test_the_greeting_says_who_configures_and_who_moderates():
-    """The greeting says, once, that admins and Gerentes do Keiko configure Keiko and
-    that moderators use /moderação."""
-    greeting = card_texts(GreetingsView(LOCALE))
-
-    who = ml("setup.ui.cards.greeting.rows.who.description", LOCALE)
-    assert greeting.count(who) == 1
 
 
 async def role_picker(scenario, picker):

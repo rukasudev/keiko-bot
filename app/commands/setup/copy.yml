@@ -11,7 +11,7 @@ facts:
     description: What a category or a feature does, in one line.
   categories:
     type: text
-    description: The greeting's line per category, joined.
+    description: The greeting's short line per category, joined.
   checked:
     type: number
     description: How many set-up features the permissions screen checks.
@@ -224,30 +224,24 @@ ui:
             pt-br: ✅ Tudo certo por aqui
     greeting:
       title:
-        en-us: 🐶 Hi, I'm Keiko!
-        pt-br: 🐶 Oi, eu sou o Keiko!
+        en-us: 🐶 Hey, I'm here!
+        pt-br: 🐶 Opa, cheguei!
       description:
-        en-us: I'm your loyal Discord companion, and I'm super excited to make new friends and help make your server even more awesome! ✨
-        pt-br: Sou o seu leal companheiro do Discord e estou super animado para fazer novos amigos e ajudar a deixar o seu servidor ainda mais incrível! ✨
+        en-us: I'm **Keiko**, the server's new pup, and I came to make this little corner even cozier! ✨
+        pt-br: Eu sou o **Keiko**, o novo cãozinho do servidor, e vim deixar este cantinho ainda mais aconchegante! ✨
+      media: intros/greeting_cheguei.gif
+      media_place: text
       footer: null
       # open: row names -> a CardRow
       rows:
         tricks:
           description:
-            en-us: "Here are some tricks I know:\n$categories\n🌐 **Utility:** Message translation to any language."
-            pt-br: "Olha só alguns truques que eu sei fazer:\n$categories\n🌐 **Utilitário:** Tradução de mensagens para qualquer idioma."
-        start:
+            en-us: "### What I can do\n$categories"
+            pt-br: "### O que eu sei fazer\n$categories"
+        closing:
           description:
-            en-us: "You can use the **Setup** button below to get started 🚀 or run `${context.commands.setup}` at any time to see and manage all my features!\n\nAll of this is easy to manage with Discord buttons, so you can edit, pause or turn off whatever you want ✏️"
-            pt-br: "Use o botão **Configurar** abaixo para começar 🚀 ou rode `${context.commands.setup}` quando quiser para ver e gerenciar todas as minhas funcionalidades!\n\nE é tudo pelos botões do Discord: dá para editar, pausar ou desativar o que quiser de um jeito fácil! ✏️"
-        who:
-          description:
-            en-us: Admins and **Keiko Managers** set me up with `${context.commands.setup}`, and moderators use `${context.groups.moderations}`.
-            pt-br: Admins e **Gerentes do Keiko** me configuram pelo `${context.commands.setup}`, e moderadores usam o `${context.groups.moderations}`.
-        help:
-          description:
-            en-us: "To see every command I have, just tap **Commands**. And if you ever get stuck, just call me with `${context.commands.support}` ❤️"
-            pt-br: "Para ver todos os meus comandos, toque em **Comandos**. E se precisar de *aujuda*, é só chamar com `${context.commands.support}` ❤️"
+            en-us: "-# Want to get to know me better? Just call me with `${context.commands.help}`!"
+            pt-br: "-# Quer me conhecer melhor? É só chamar com `${context.commands.help}`!"
 
   # open: text names -> a text, or a table of texts
   texts:
