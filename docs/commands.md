@@ -459,10 +459,10 @@ that writes no footer, as every form step does.
 | `command.setup` | `SetupRow` | `command_text(command, "command.setup.label")` | the row on /setup and the greeting |
 | `command.stats` | `Stats` | `send_feature_stats`, `figure_lines`, `health_line` | the statistics embed and the recent-activity line (`command.stats.delivered.one`, `command.stats.delivered.other`) |
 | `command.panel` | `Panel` | `GenericCogFeature` (`panel_info`, `panel_info_copy`, `panel_actions`) and the feature's own panel | `command.panel.info`, `.pages`, `.rows`, `.actions` |
-| `ui.cards.<name>` | `Card` | `card_copy`, then `card_header`, `card_row`, `card_footer` | a Components V2 card |
+| `ui.cards.<name>` | `Card` | `card_copy`, then `card_header` or `card_head`, `card_media`, `card_row`, `card_footer` | a Components V2 card, its picture included |
 | `ui.texts.<name>` | `CopyText`, a `StateText`, or one level of table | the command's own code, `state_text` for a `StateText` | what no primitive draws |
 | `ui.records.<name>` | `Records` | `RecordsBrowser(copy=...)` | a browsable list, its empty state and its member filter |
-| `ui.responses.<name>` | `Response` | `response_embed`, `response_card` (a question with `card: true`), `block_texts` (the form engine) | an answer, a confirmation question, an aside's result |
+| `ui.responses.<name>` | `Response` | `response_embed`, `response_card` (a question with `card: true`), `block_texts` (the form engine), `response_files` (the file of its `media`, which an embed's message sends; none with `pictured=False`) | an answer, a confirmation question, an aside's result, its picture included |
 | `ui.errors.<name>` | `ErrorBlock` | `response_error_embed`, `error_message`, a form's `error:` | a red error embed, or, when the block writes `refusal: field`, the plain line a form tells under its screen |
 | `ui.buttons.<name>` | `CommandButton` | `panel_asides`, `panel_button`, `button_look`, `copy_button`, the command's views | a button's label, its Help caption (`description`) and its look (`style`, `emoji`) |
 | `ui.announcement` | `Announcement` | `announcement_embed` and the command | `fields`, `samples`, `defaults` of what it posts in a channel |
@@ -575,10 +575,22 @@ that writes no footer, as every form step does.
   `command_text(command, "command.setup.label")`.
 - `ui.cards` (`Card`) are drawn by the command through `card_copy("<key>.ui.cards.<name>",
   locale, facts)`, which gives the title, intro, note and closing line of the block
-  with its overrides chosen and its `$name`s filled, then `card_header`, `card_row` and
+  with its overrides chosen and its `$name`s filled, and the file of its picture in
+  the reader's locale (`media`, a file under `app/assets/` as an intro's) with where
+  the card shows it (`media_place`: under the `title`, beside it as the `thumbnail`,
+  or under the `text`, which the command draws), then `card_head` (the title, the
+  intro and the picture its place puts there), `card_media`, `card_row` and
   `card_footer`; `card_footer_text(card, locale)` applies the same footer rule as a
-  response. A card's `rows`, like a block's `lines`, are templates the command fills
-  one by one; a row that writes `when` shows only while that rule holds on the facts
+  response. `card_media` draws the picture from the link Keiko keeps of it (the
+  picture of every `Card` and of every `Response` drawn as a card is uploaded at
+  startup, with the setup's) or from a file the message carries, always for a message
+  that stays in a channel (`lasting`, the greeting): the command sends the card's
+  message with `sent_files(view.files)` and draws it over another with
+  `edited_files(view.files)`. Where the message may carry no file, the command passes
+  `pictured=False` (from `takes_files(channel)`, or the interaction's
+  `app_permissions`) to `card_head`, `card_media`, `response_embed` and
+  `response_files`, and the card or the embed is drawn without its picture. A card's
+  `rows`, like a block's `lines`, are templates the command fills one by one; a row that writes `when` shows only while that rule holds on the facts
   the command passes, and `card_rows_shown("<key>.ui.cards.<name>", facts)` gives the
   rows to draw, in the copy's order, so which rows a card holds is decided in the YAML
   (/limpar's how many by amount, its period by period).

@@ -43,6 +43,7 @@ from app.core.facts import (
     with_context,
     written_texts,
 )
+from app.core.i18n import media_files, media_in
 from app.core.tokens import Token, TokenError, hint, tokens
 from app.forms.form.responses.styles import TOKEN_FORMATTERS, stored_style
 from app.forms.form.responses.transforms import NORMALIZERS, TRANSFORMS
@@ -1866,18 +1867,8 @@ class IntroStep(StepBase):
 
     @model_validator(mode="after")
     def _media_inside_the_assets(self) -> IntroStep:
-        if self.media is None:
-            return self
-
-        root = FormConstants.ASSETS_ROOT.resolve()
-        named = FormConstants.ASSETS_ROOT / self.media
-        found: dict[str, Path] = {
-            locale: in_locale(named, locale) for locale in LOCALES
-        }
-        for path in found.values():
-            if not path.resolve().is_relative_to(root) or not path.is_file():
-                raise ValueError(f"media {self.media!r} is no file under app/assets")
-        self._media_files = found
+        if self.media is not None:
+            self._media_files = media_files(self.media)
         return self
 
     def media_path(self, locale: str) -> Path | None:
@@ -1886,18 +1877,7 @@ class IntroStep(StepBase):
         if self.media is None:
             return None
 
-        fallback = self._media_files[FormConstants.MEDIA_FALLBACK_LOCALE]
-        return self._media_files.get(str(locale).lower(), fallback)
-
-
-def in_locale(named: Path, locale: str) -> Path:
-    """The file `named` stands for in `locale`, Portuguese's when it has none."""
-    for spoken in (locale, FormConstants.MEDIA_FALLBACK_LOCALE):
-        found = named.with_name(f"{named.stem}.{spoken}{named.suffix}")
-        if found.is_file():
-            return found
-
-    return named
+        return media_in(self._media_files, locale)
 
 
 class TextStep(ContentStep):

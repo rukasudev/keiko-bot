@@ -153,10 +153,11 @@ class FormScenario:
         self.store.step_provider = self._current_step_key
         return interaction
 
-    def post(self, view: discord.ui.View, *, embed=None) -> FakeMessage:
+    def post(self, view: discord.ui.View, *, embed=None, files=()) -> FakeMessage:
         """The bot posts `view` outside any command (the greeting it sends on
-        joining a server): the message is on screen and the admin may click it."""
-        message = self.store.create([embed] if embed else [], view, False)
+        joining a server), carrying `files` as discord.py sends them: the message is
+        on screen and the admin may click it."""
+        message = self.store.create([embed] if embed else [], view, False, files)
         self.store.record("channel_send", message=message.id, embeds=message.embeds,
                           view=view, ephemeral=False)
         return message

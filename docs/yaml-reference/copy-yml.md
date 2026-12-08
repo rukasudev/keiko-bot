@@ -98,7 +98,7 @@ What a feature adds to its manager panel through `PanelExtras`; the panel's own 
 
 ## Card
 
-One Components V2 card a command draws through `card_header`, `card_row` and `card_footer`.
+One Components V2 card a command draws through `card_header`, or `card_head` when it shows its `media`, then `card_row` and `card_footer`.
 
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
@@ -106,6 +106,8 @@ One Components V2 card a command draws through `card_header`, `card_row` and `ca
 | `title` | text in both locales | required | The card's `## title`, with one emoji. |
 | `description` | text in both locales | required | The intro under the title. |
 | `note` | text in both locales or null | `null` | The subtext line under the intro; `$name` marks a value the code fills ($page, $pages). |
+| `media` | text or null | `null` | A picture or GIF the card shows where `media_place` says, sent with the card's message or drawn from the link Keiko keeps of it: a file under `app/assets/`, or the name its locale files share (`intros/x.gif` for `intros/x.pt-br.gif` and `intros/x.en-us.gif`), the reader's locale picked and Portuguese when that locale has none; none when left out. Examples: `"intros/help_truques.gif"`. |
+| `media_place` | one of `title`, `thumbnail`, `text` | `"title"` | Where the card shows its `media`: `title`, full width right under the title and the intro; `thumbnail`, small beside the title, in place of the card's own picture; `text`, full width under the card's text, where its command draws it. Examples: `"thumbnail"`. |
 | `footer` | text in both locales or null | `null` | The card's closing subtext line: absent draws the standard /report line, null draws none, a text draws that text. |
 | `overrides` | list of CardOverride | `[]` | The title, intro or note drawn while a rule on the facts holds, the first item whose rule holds winning (the dashboard once everything is configured). |
 | `rows` | map of CardRow | optional | The card's rows, keyed by what each row shows. |
@@ -169,6 +171,7 @@ One embed Keiko answers with, drawn by `response_embed`: an answer, a `ConfirmAc
 |---|---|---|---|
 | `title` | text in both locales | required | The embed's title, with one leading emoji; `$name` marks a value the code fills. Examples: `{"en-us": "🏓 Pong!", "pt-br": "🏓 Pong!"}`. |
 | `description` | text in both locales or null | `null` | The embed's body; `$name` marks a value the code fills; absent, the embed has no body (the /report ticket, whose fields say it all). Examples: `{"en-us": "I answered in $ping ms.", "pt-br": "Respondi em $ping ms."}`. |
+| `media` | text or null | `null` | A picture or GIF the answer shows: the embed's picture, sent with its message, or on a `card` full width right under the title and the body: a file under `app/assets/`, or the name its locale files share (`intros/x.gif` for `intros/x.pt-br.gif` and `intros/x.en-us.gif`), the reader's locale picked and Portuguese when that locale has none; none when left out. Examples: `"intros/ping_woof.gif"`. |
 | `info` | text in both locales or null | `null` | The note that closes the card, after a divider and above its footer; `$name` marks a fact the code passes; absent draws none, and only a block with `card` writes it. Examples: `{"en-us": "🔎 To see every member, click **See all** below!", "pt-br": "🔎 Para ver todos, clique em **Ver todos** abaixo!"}`. |
 | `tone` | one of `default`, `warning`, `danger` | `"default"` | The embed's colour: Keiko's blue, the yellow of a warning, for a message that tells the admin Keiko changed what they did (a mention taken out of a text), or the red of a question whose yes cannot be undone, whose yes is red too. |
 | `card` | yes or no | `false` | Asks the question as a Components V2 card like Keiko's other cards, its title and text beside Keiko's picture and its buttons in a row below it, instead of an embed (a panel aside's confirmation, the question a save asks). |

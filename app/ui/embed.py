@@ -5,13 +5,14 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any, Literal
 
 import discord
-from pydantic import Field, model_validator
+from pydantic import Field, PrivateAttr, model_validator
 
 from app.constants import Style as constants
-from app.core import app_emojis, design, i18n, markdown
+from app.core import app_emojis, design, i18n, images, markdown
 from app.core.commands import Open, Text
 from app.core.conditions import Override, Scope, When, evaluate
 from app.core.facts import Facts
@@ -167,6 +168,16 @@ class Response(CopyBlock):
         ],
         json_schema_extra={"role": "copy"},
     )
+    media: str | None = Field(
+        None,
+        description="A picture or GIF the answer shows: the embed's picture, sent with "
+        "its message, or on a `card` full width right under the title and the body: a "
+        "file under `app/assets/`, or the name its locale files share (`intros/x.gif` "
+        "for `intros/x.pt-br.gif` and `intros/x.en-us.gif`), the reader's locale "
+        "picked and Portuguese when that locale has none; none when left out.",
+        examples=["intros/ping_woof.gif"],
+        json_schema_extra={"role": "visual"},
+    )
     info: CopyText | None = Field(
         None,
         description="The note that closes the card, after a divider and above its "
@@ -280,6 +291,22 @@ class Response(CopyBlock):
         if not self.card and any(words is not None for words in typed):
             raise ValueError("`typed` confirms a card's question: `card: true`")
         return self
+
+    _media_files: dict[str, Path] = PrivateAttr(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _media_inside_the_assets(self) -> Response:
+        if self.media is not None:
+            self._media_files = i18n.media_files(self.media)
+        return self
+
+    def media_path(self, locale: str | discord.Locale) -> str:
+        """The file of the answer's picture in `locale`, Portuguese's when that locale
+        has none, empty when the block declares none."""
+        if self.media is None:
+            return ""
+
+        return str(i18n.media_in(self._media_files, parse_locale(locale)))
 
 
 class ErrorOverride(Override):
@@ -489,8 +516,8 @@ class CardOverride(Override):
 
 
 class Card(CopyBlock):
-    """One Components V2 card a command draws through `card_header`, `card_row` and
-    `card_footer`."""
+    """One Components V2 card a command draws through `card_header`, or `card_head`
+    when it shows its `media`, then `card_row` and `card_footer`."""
 
     place: CopyText | None = Field(
         None,
@@ -519,6 +546,25 @@ class Card(CopyBlock):
         "fills ($page, $pages).",
         json_schema_extra={"role": "copy"},
     )
+    media: str | None = Field(
+        None,
+        description="A picture or GIF the card shows where `media_place` says, sent "
+        "with the card's message or drawn from the link Keiko keeps of it: a file "
+        "under `app/assets/`, or the name its locale files share (`intros/x.gif` for "
+        "`intros/x.pt-br.gif` and `intros/x.en-us.gif`), the reader's locale picked "
+        "and Portuguese when that locale has none; none when left out.",
+        examples=["intros/help_truques.gif"],
+        json_schema_extra={"role": "visual"},
+    )
+    media_place: Literal["title", "thumbnail", "text"] = Field(
+        "title",
+        description="Where the card shows its `media`: `title`, full width right under "
+        "the title and the intro; `thumbnail`, small beside the title, in place of the "
+        "card's own picture; `text`, full width under the card's text, where its "
+        "command draws it.",
+        examples=["thumbnail"],
+        json_schema_extra={"role": "visual"},
+    )
     footer: CopyText | None = Field(
         None,
         description="The card's closing subtext line: absent draws the standard "
@@ -537,6 +583,24 @@ class Card(CopyBlock):
         description="The card's rows, keyed by what each row shows.",
         json_schema_extra={"role": "structure"},
     )
+
+    _media_files: dict[str, Path] = PrivateAttr(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _media_inside_the_assets(self) -> Card:
+        if self.media is None and "media_place" in self.model_fields_set:
+            raise ValueError("`media_place` places the card's `media`: write one")
+        if self.media is not None:
+            self._media_files = i18n.media_files(self.media)
+        return self
+
+    def media_path(self, locale: str | discord.Locale) -> str:
+        """The file of the card's picture in `locale`, Portuguese's when that locale
+        has none, empty when the card declares none."""
+        if self.media is None:
+            return ""
+
+        return str(i18n.media_in(self._media_files, parse_locale(locale)))
 
 
 def standard_footer(locale: str | discord.Locale) -> str:
@@ -588,10 +652,12 @@ def response_embed(
     empty: bool = False,
     thumbnail: str = "",
     inline: bool = False,
+    pictured: bool = True,
 ) -> discord.Embed:
     """The embed of the Response block `multilang_key`: the overrides its `facts`
-    choose in place, its `$name`s filled from them, its fields from `fields`, closed
-    by the footer its copy decides."""
+    choose in place, its `$name`s filled from them, its fields from `fields`, its
+    picture from the file `response_files` gives while its message may carry a file
+    (`pictured`), closed by the footer its copy decides."""
     copy, values = i18n.resolved(multilang_key, Response, facts)
     language = parse_locale(locale)
     body = _description(copy, empty, multilang_key)
@@ -604,10 +670,22 @@ def response_embed(
 
     if thumbnail or image:
         embed.set_thumbnail(url=thumbnail or design.picture("default"))
+    if copy.media and pictured:
+        embed.set_image(url=f"attachment://{Path(copy.media_path(language)).name}")
     if not said_by_buttons(copy.actions):
         written = "footer" in copy.model_fields_set
         with_footer(embed, _footer(copy.footer, written, locale))
     return embed
+
+
+def response_files(
+    multilang_key: str, locale: str | discord.Locale, *, pictured: bool = True
+) -> tuple[images.Asset, ...]:
+    """The files the embed of the Response block `multilang_key` draws its picture
+    from, which its message sends: the one of `locale`, none when it declares none
+    or its message may carry no file (`pictured`)."""
+    path = i18n.block(multilang_key, Response).media_path(locale) if pictured else ""
+    return (images.Asset(path, Path(path).name, path),) if path else ()
 
 
 def _tone_color(copy: Response) -> int:
@@ -629,13 +707,14 @@ def response_card(
     """The Components V2 card of the Response block `multilang_key`, drawn as the
     design catalog's `component` (a question unless told otherwise): its title and
     body, beside `thumbnail`, which its screen names as its own, or, when `image`,
-    the component's picture, the picture `attachment` carries under them, its caption
-    right under that picture (or under the body without one), the `notes` the code
-    filled in one block after a divider, its closing note after a divider and the
-    footer its copy decides, with the overrides its `facts` choose in place, in the
-    component's accent, a warning's yellow or a danger's red; the title is a screen's
-    heading when the block asks a question (`card`), and a message's smaller one
-    otherwise; the message sends `attachment` with it."""
+    the component's picture, the picture its copy declares (`media`) and the one
+    `attachment` carries under them, its caption right under that picture (or under
+    the body without one), the `notes` the code filled in one block after a divider,
+    its closing note after a divider and the footer its copy decides, with the
+    overrides its `facts` choose in place, in the component's accent, a warning's
+    yellow or a danger's red; the title is a screen's heading when the block asks a
+    question (`card`), and a message's smaller one otherwise; the message sends
+    `attachment` and the files of the card it returns with it."""
     copy, values = i18n.resolved(multilang_key, Response, facts)
     language = parse_locale(locale)
     body = copy.description
@@ -649,6 +728,7 @@ def response_card(
         thumbnail or (design.component_picture(component) if image else ""),
         small=not copy.card,
     )
+    card = card_media(card, copy.media_path(language))
 
     if attachment is not None:
         card_image(frame, attachment)
@@ -864,20 +944,23 @@ def message_card(
 @dataclass(frozen=True)
 class CardCopy:
     """The texts of one Card block in one language: its overrides chosen, its `$name`s
-    filled, and the closing line its footer decides."""
+    filled, the closing line its footer decides, and the file of its picture and
+    where the card shows it."""
 
     title: str
     description: str
     note: str
     footer: str
     place: str = ""
+    media: str = ""
+    media_place: str = "title"
 
 
 def card_copy(
     key: str, locale: str | discord.Locale, facts: Facts | None = None
 ) -> CardCopy:
     """The texts of the Card block `key`, with the overrides `facts` choose and its
-    `$name`s filled from them."""
+    `$name`s filled from them, and the file of its picture in `locale`."""
     card, values = i18n.resolved(key, Card, facts)
     language = parse_locale(locale)
     note = fill(card.note.get(language), **values) if card.note else ""
@@ -887,6 +970,8 @@ def card_copy(
         note=note,
         footer=card_footer_text(card, locale),
         place=card.place.get(language) if card.place else "",
+        media=card.media_path(language),
+        media_place=card.media_place,
     )
 
 
@@ -928,13 +1013,15 @@ class CardScreen:
 @dataclass(frozen=True)
 class NamedCard:
     """A card drawn outside the form engine, the design catalog's component it is
-    drawn as, the colour it is drawn in when not that component's accent, and the
-    picture beside its title when not that component's."""
+    drawn as, the colour it is drawn in when not that component's accent, the
+    picture beside its title when not that component's, and the files its message
+    carries for the pictures it draws from them."""
 
     container: discord.ui.Container[Any]
     component: str
     color: str | None = None
     thumbnail: str = ""
+    files: tuple[images.Asset, ...] = ()
 
     def screen(self) -> CardScreen:
         """The screen its message keeps, naming its component, its colour and its
@@ -954,7 +1041,7 @@ def component_frame(component: str, tone: design.ColourName | None = None) -> Na
 class CardMessage(discord.ui.LayoutView):
     """A Components V2 message of one card drawn outside the form engine and the
     rows under it, keeping the screen that names the card's component, as the form
-    engine's `Drawing` does."""
+    engine's `Drawing` does, and the files the message carries for its card."""
 
     def __init__(
         self,
@@ -964,9 +1051,88 @@ class CardMessage(discord.ui.LayoutView):
     ) -> None:
         super().__init__(timeout=timeout)
         self.screen = card.screen()
+        self.files = card.files
         self.add_item(card.container)
         for row in rows:
             self.add_item(row)
+
+
+def picture_link(
+    media: str, *, lasting: bool = False
+) -> tuple[str, tuple[images.Asset, ...]]:
+    """Where a card draws the picture at `media` from, and the files its message
+    carries for it: the link Keiko keeps of it, or the file itself while Keiko keeps
+    none and always on a message that stays in a channel (`lasting`), which outlives
+    any link."""
+    asset = images.Asset(media, Path(media).name, media)
+    link = "" if lasting else images.shelved(asset.key)
+    if link:
+        return link, ()
+
+    if not lasting:
+        images.shelve_later(asset)
+    return f"attachment://{asset.filename}", (asset,)
+
+
+def card_media(
+    card: NamedCard, media: str, *, lasting: bool = False, pictured: bool = True
+) -> NamedCard:
+    """`card` with the picture at `media` full width under what it holds, from where
+    `picture_link` says, its file kept for the message; `card` as it is when `media`
+    is empty or its message may carry no file (`pictured`)."""
+    if not media or not pictured:
+        return card
+
+    drawn, files = picture_link(media, lasting=lasting)
+    card.container.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem(drawn)))
+    return replace(card, files=(*card.files, *files))
+
+
+def card_head(
+    card: NamedCard,
+    copy: CardCopy,
+    picture: str,
+    *,
+    lasting: bool = False,
+    pictured: bool = True,
+) -> NamedCard:
+    """`card` with the head its copy writes: the title and the intro beside
+    `picture`, or beside the copy's `media` when it places it on the `thumbnail`,
+    and that `media` full width under them when it places it on the `title`, while
+    its message may carry a file (`pictured`); one placed under the `text` is left
+    for the command to draw."""
+    if pictured and copy.media and copy.media_place == "thumbnail":
+        picture, files = picture_link(copy.media, lasting=lasting)
+        card = replace(card, thumbnail=picture, files=(*card.files, *files))
+    card_header(card.container, copy.title, copy.description, picture)
+    media = copy.media if copy.media_place == "title" else ""
+    return card_media(card, media, lasting=lasting, pictured=pictured)
+
+
+def sent_files(files: Sequence[images.Asset]) -> dict[str, Any]:
+    """The keywords of a send whose message carries `files`, a fresh upload of each;
+    none when it carries none."""
+    return {"files": [asset.file() for asset in files]} if files else {}
+
+
+def edited_files(files: Sequence[images.Asset]) -> dict[str, Any]:
+    """The keywords of an edit whose message must carry `files` in place of the ones
+    it carried; none when it needs none, which keeps what it carried."""
+    return {"attachments": [asset.file() for asset in files]} if files else {}
+
+
+def card_pictures() -> tuple[images.Asset, ...]:
+    """Every picture a Card block or a Response block drawn as a card (`card`)
+    declares, in each locale, to be kept uploaded before a card asks for it."""
+    cards = [block for block in i18n.blocks(Response) if block.card]
+    blocks: list[Card | Response] = [*i18n.blocks(Card), *cards]
+    paths = {
+        block.media_path(locale)
+        for block in blocks
+        for locale in i18n.locales()
+        if block.media is not None
+    }
+    return tuple(images.Asset(path, Path(path).name, path) for path in sorted(paths))
 
 
 def _colour(name: design.ColourName) -> discord.Colour:

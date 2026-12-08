@@ -1922,6 +1922,9 @@ copy.yml/Response.description:
     body (the /report ticket, whose fields say it all).
   pt-br: O corpo do embed; `$name` marca um valor que o código preenche; se ausente, o embed
     não tem corpo (o ticket do /report, cujos campos já dizem tudo).
+copy.yml/Response.media:
+  en-us: "A picture or GIF the answer shows: the embed's picture, sent with its message, or on a `card` full width right under the title and the body: a file under `app/assets/`, or the name its locale files share (`intros/x.gif` for `intros/x.pt-br.gif` and `intros/x.en-us.gif`), the reader's locale picked and Portuguese when that locale has none; none when left out."
+  pt-br: "Uma imagem ou GIF que a resposta mostra: a imagem do embed, enviada com a mensagem dele, ou, num `card`, na largura toda logo abaixo do título e do corpo: um arquivo em `app/assets/`, ou o nome que os arquivos de cada idioma compartilham (`intros/x.gif` por `intros/x.pt-br.gif` e `intros/x.en-us.gif`), escolhido o idioma de quem lê e o português quando esse idioma não tem um; nenhuma quando omitida."
 copy.yml/Response.info:
   en-us: "The note that closes the card, after a divider and above its footer; `$name` marks a fact the code passes; absent draws none, and only a block with `card` writes it."
   pt-br: "A nota que fecha o card, depois de um divisor e acima do rodapé; `$name` marca um fato que o código passa; se ausente, não desenha nenhuma, e só um bloco com `card` a escreve."
@@ -2019,8 +2022,8 @@ copy.yml/CommandButton.emoji:
   pt-br: O emoji antes do rótulo do botão, `:nome:` para um dos emojis de aplicação do Keiko;
     nenhum quando fica de fora.
 copy.yml/Card:
-  en-us: One Components V2 card a command draws through `card_header`, `card_row` and `card_footer`.
-  pt-br: Um card Components V2 que um comando desenha via `card_header`, `card_row` e `card_footer`.
+  en-us: One Components V2 card a command draws through `card_header`, or `card_head` when it shows its `media`, then `card_row` and `card_footer`.
+  pt-br: Um card Components V2 que um comando desenha via `card_header`, ou `card_head` quando mostra a sua `media`, depois `card_row` e `card_footer`.
 copy.yml/Card.title:
   en-us: The card's `## title`, with one emoji.
   pt-br: O `## title` do card, com um emoji.
@@ -2031,6 +2034,12 @@ copy.yml/Card.note:
   en-us: The subtext line under the intro; `$name` marks a value the code fills ($page, $pages).
   pt-br: A linha em letra pequena abaixo da introdução; `$name` marca um valor que o código
     preenche ($page, $pages).
+copy.yml/Card.media:
+  en-us: "A picture or GIF the card shows where `media_place` says, sent with the card's message or drawn from the link Keiko keeps of it: a file under `app/assets/`, or the name its locale files share (`intros/x.gif` for `intros/x.pt-br.gif` and `intros/x.en-us.gif`), the reader's locale picked and Portuguese when that locale has none; none when left out."
+  pt-br: "Uma imagem ou GIF que o card mostra onde o `media_place` diz, enviada com a mensagem do card ou desenhada do link que o Keiko guarda dela: um arquivo em `app/assets/`, ou o nome que os arquivos de cada idioma compartilham (`intros/x.gif` por `intros/x.pt-br.gif` e `intros/x.en-us.gif`), escolhido o idioma de quem lê e o português quando esse idioma não tem um; nenhuma quando omitida."
+copy.yml/Card.media_place:
+  en-us: "Where the card shows its `media`: `title`, full width right under the title and the intro; `thumbnail`, small beside the title, in place of the card's own picture; `text`, full width under the card's text, where its command draws it."
+  pt-br: "Onde o card mostra o `media` dele: `title`, na largura toda logo abaixo do título e da introdução; `thumbnail`, pequeno ao lado do título, no lugar da imagem do próprio card; `text`, na largura toda abaixo do texto do card, onde o comando dele o desenha."
 copy.yml/Card.footer:
   en-us: 'The card''s closing subtext line: absent draws the standard /report line, null draws
     none, a text draws that text.'
@@ -2438,6 +2447,9 @@ languages/commands.yml/Response.description:
     body (the /report ticket, whose fields say it all).
   pt-br: O corpo do embed; `$name` marca um valor que o código preenche; se ausente, o embed
     não tem corpo (o ticket do /report, cujos campos já dizem tudo).
+languages/commands.yml/Response.media:
+  en-us: "A picture or GIF the answer shows: the embed's picture, sent with its message, or on a `card` full width right under the title and the body: a file under `app/assets/`, or the name its locale files share (`intros/x.gif` for `intros/x.pt-br.gif` and `intros/x.en-us.gif`), the reader's locale picked and Portuguese when that locale has none; none when left out."
+  pt-br: "Uma imagem ou GIF que a resposta mostra: a imagem do embed, enviada com a mensagem dele, ou, num `card`, na largura toda logo abaixo do título e do corpo: um arquivo em `app/assets/`, ou o nome que os arquivos de cada idioma compartilham (`intros/x.gif` por `intros/x.pt-br.gif` e `intros/x.en-us.gif`), escolhido o idioma de quem lê e o português quando esse idioma não tem um; nenhuma quando omitida."
 languages/commands.yml/Response.info:
   en-us: "The note that closes the card, after a divider and above its footer; `$name` marks a fact the code passes; absent draws none, and only a block with `card` writes it."
   pt-br: "A nota que fecha o card, depois de um divisor e acima do rodapé; `$name` marca um fato que o código passa; se ausente, não desenha nenhuma, e só um bloco com `card` a escreve."

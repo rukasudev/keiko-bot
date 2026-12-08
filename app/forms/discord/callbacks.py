@@ -105,6 +105,7 @@ from app.forms.form.form_yaml import registry
 from app.forms.form.lookups import Lookup, lookup_for, pictured_lookups
 from app.ui.embed import (
     Response,
+    card_pictures,
     response_card,
     response_embed,
     response_error_embed,
@@ -1558,14 +1559,15 @@ async def open_feature(
 
 
 async def keep_setup_pictures() -> int:
-    """Upload once every picture a setup screen draws and every file a feature's
-    screens draw by link, so no screen has to send one; how many it uploaded."""
+    """Upload once every picture a setup screen draws, every file a feature's screens
+    draw by link and every picture a card's copy declares, so no screen has to send
+    one; how many it uploaded."""
     files = sorted(
         {path for key in feature_keys() for path in feature_for(key).pictures()}
     )
     owned = [images.Asset(path, os.path.basename(path), path) for path in files]
     painted = await to_thread(setup_pictures)
-    return await images.shelve_all([*painted, *owned])
+    return await images.shelve_all([*painted, *owned, *card_pictures()])
 
 
 async def run_feature_command(

@@ -360,6 +360,19 @@ async def test_a_message_carries_its_files_through_every_edit_like_discord():
     assert message.attachments == []
 
 
+def test_a_posted_message_carries_the_files_it_is_posted_with(scenario_factory):
+    """`post` puts the message on screen with its `files`, as `channel.send` sends
+    them, and refuses a picture drawn from a file it does not carry (50035)."""
+    scenario = scenario_factory()
+
+    posted = scenario.post(_pictured("a.gif"), files=[_file("a.gif", b"gif")])
+    with pytest.raises(discord.HTTPException) as refused:
+        scenario.post(_pictured("b.gif"))
+
+    assert [(a.filename, a.data) for a in posted.attachments] == [("a.gif", b"gif")]
+    assert refused.value.code == 50035
+
+
 async def test_requests_keeps_every_call_and_the_files_it_uploaded():
     """`requests` holds each call the bot made to Discord in order, refused ones
     included, with the names of the files it uploaded: none for an edit that keeps

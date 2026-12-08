@@ -103,7 +103,7 @@ User actions (each mints a fresh interaction, like Discord):
 | `finish()` | lets any task the flow scheduled settle, the work a feature started in the background (`in_background`, after a save or a yes) included, for a few seconds at most; call at the end of card/design flows, and before asserting on what that work did (yielding to the loop a few times is not enough: the work waits on threads) |
 | `open_from(card, source=, ending=, back=)` | every later command opens from a button on `card`, a caller's screen (a /setup row): the card is sent first (`scenario.launcher`), then the feature opens with the `source`, `ending` and `back` that caller passes |
 | `run(entry, *args, name=)` | reaches Keiko through an entry point the scenario does not open itself (`open_setup_dashboard`, a greeting's handler): `entry(interaction, *args)` with a fresh interaction of the admin |
-| `post(view, embed=None)` | the bot posts `view` outside any command (the greeting on joining a server); returns the message, which is now on screen to click |
+| `post(view, embed=None, files=())` | the bot posts `view` outside any command (the greeting on joining a server), carrying `files` (`discord.File`s, as `channel.send` takes them; a picture drawn from `attachment://<name>` without its file is refused); returns the message, which is now on screen to click |
 
 Assertions (all raise with the transcript attached):
 `expect_step(key)`, `expect_mode(kind, key=None)` (the session on screen runs
