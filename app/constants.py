@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Dict, Final, FrozenSet, List, Optional, Tuple
+from typing import Any, Dict, Final, FrozenSet, List, Optional, Tuple
 
 import discord
 
@@ -402,11 +402,17 @@ class Commands:
     SERVER_LANGUAGE_KEY: Final[str] = "language"
     SERVER_TIMEZONE_KEY: Final[str] = "timezone"
     SERVER_PREFIX_KEY: Final[str] = "prefix"
+    SERVER_MANAGERS_KEY: Final[str] = "managers"
+    SERVER_INVITE_KEY: Final[str] = "invite"
     SERVER_SETTING_KEYS: Final[Tuple[str, ...]] = (
         SERVER_LANGUAGE_KEY,
         SERVER_TIMEZONE_KEY,
         SERVER_PREFIX_KEY,
     )
+    SERVER_SETTING_DEFAULTS: Final[Dict[str, Any]] = {
+        SERVER_MANAGERS_KEY: (),
+        SERVER_INVITE_KEY: True,
+    }
     SERVER_PREFIXES: Final[Tuple[str, ...]] = (
         "k!", "ke!", "ke?", "ke$", "kb!", "kb?", "kb$", "k?", "k$",
     )
@@ -429,6 +435,10 @@ class Commands:
         "UTC": "utc",
     }
     SUPPORT_SERVER_URL: Final[str] = "https://discord.gg/Hdg239Cvbd"
+    INVITE_URL: Final[str] = "https://api.keikobot.com/v1/invite"
+    INVITE_PLACE_PATTERN: Final[str] = r"[a-z0-9_-]{1,64}"
+    INVITE_CLICKS_WINDOW_SECONDS: Final[int] = 60
+    INVITE_CLICKS_RECORDED_PER_WINDOW: Final[int] = 120
 
     # report
     REPORT_TEXT_MAX: Final[int] = 1000

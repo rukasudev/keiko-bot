@@ -535,8 +535,8 @@ ui:
         en-us: Manage Messages missing
         pt-br: Falta a permissão Gerenciar mensagens
       message:
-        en-us: I'm sorry, but only whoever can **Manage Messages** in this channel can ask me to delete its messages. Ask an admin for that permission and try again!
-        pt-br: Sinto muito, mas só quem pode **Gerenciar mensagens** neste canal pode me pedir para apagar as mensagens dele. Peça essa permissão a um admin e tente de novo!
+        en-us: I'm sorry, but only whoever can **Manage Messages** in this channel, or a **Keiko Manager**, can ask me to delete its messages. Ask an admin for that permission and try again!
+        pt-br: Sinto muito, mas só quem pode **Gerenciar mensagens** neste canal, ou um **Gerente do Keiko**, pode me pedir para apagar as mensagens dele. Peça essa permissão a um admin e tente de novo!
     keiko_lacks:
       title:
         en-us: Permission missing

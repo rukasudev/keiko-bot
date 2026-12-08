@@ -7,6 +7,7 @@ from importlib import import_module
 from http import HTTPStatus
 from os.path import dirname, join
 from pathlib import Path
+from re import fullmatch
 from threading import Thread
 from typing import Any
 
@@ -18,7 +19,8 @@ from app import logger
 from app.config import AppConfig
 from app.constants import Commands
 from app.constants import LogTypes as logconstants
-from app.core import metrics
+from app.core import analytics, metrics
+from app.core.cooldowns import Quota
 from app.core.trace import current_trace, run_traced, trace_scope
 
 basedir = os.path.abspath(os.path.dirname(__file__))
@@ -151,6 +153,11 @@ def schedule_webhook_job(coroutine: Any, name: str):
         raise
 
 
+_INVITE_CLICKS = Quota(
+    Commands.INVITE_CLICKS_RECORDED_PER_WINDOW, Commands.INVITE_CLICKS_WINDOW_SECONDS
+)
+
+
 def create_api(config_name: str):
     app = Flask(__name__)
     app.config.from_object(
@@ -169,6 +176,12 @@ def health():
     return "OK", 200
 
 def invite():
+    """Count the place the invite link was shown in, up to a cap a minute so a flood
+    of clicks cannot crowd out the other events, then send the visitor to it."""
+    shown = request.args.get("source", "")
+    place = shown if fullmatch(Commands.INVITE_PLACE_PATTERN, shown) else "unknown"
+    if _INVITE_CLICKS.take():
+        analytics.record("invite.clicked", props={"place": place})
     invite_url = current_app.config.get("INVITE_URL")
     return redirect(invite_url, code=302)
 

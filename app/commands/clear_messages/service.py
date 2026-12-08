@@ -21,7 +21,7 @@ from app.core.app_commands import english_path
 from app.core.dates import full_date_label, get_month_label, utc_now
 from app.core.facts import Facts, facts
 from app.core.locks import KeyedLocks
-from app.core.servers import interaction_language, server_zone
+from app.core.servers import interaction_language, may_moderate, server_zone
 from app.core.trace import settle, trace_scope
 from app.core.utils import (
     discord_time,
@@ -501,7 +501,7 @@ async def ask(interaction: discord.Interaction) -> None:
     """Open the card of filters, or tell why the channel cannot be cleared now, by
     them or by Keiko."""
     locale = await interaction_language(interaction)
-    refusal = _refusal(interaction, locale)
+    refusal = _refusal(interaction, locale, await may_moderate(interaction))
     if refusal is not None:
         settle("refused")
         await interaction.response.send_message(embed=refusal, ephemeral=True)
@@ -517,9 +517,10 @@ async def ask(interaction: discord.Interaction) -> None:
     )
 
 
-def _refusal(interaction: discord.Interaction, locale: str) -> discord.Embed | None:
-    member = interaction.permissions
-    if not (member.manage_messages or member.administrator):
+def _refusal(
+    interaction: discord.Interaction, locale: str, moderates: bool
+) -> discord.Embed | None:
+    if not moderates:
         return response_error_embed("clear_messages.ui.errors.member_lacks", locale)
 
     missing = missing_permissions(interaction, locale)

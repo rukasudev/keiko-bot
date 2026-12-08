@@ -21,12 +21,13 @@ from app.constants import DiscordLimits
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import images, metrics
-from app.core.app_commands import feature_path
+from app.core.app_commands import configure_path
 from app.core.commands import GLOBAL
 from app.core.facts import facts
 from app.core.i18n import MessageAction
 from app.core.manager import change_label
-from app.core.utils import discord_time, get_command_display_name, is_guild_admin
+from app.core.servers import may_configure
+from app.core.utils import discord_time
 from app.forms.discord import views
 from app.forms.features.feature import JobDone
 from app.forms.form.components import Screen
@@ -455,7 +456,10 @@ class Executor:
             payload = {"view": CardMessage(card)}
         else:
             items = error_items(
-                effect.key, self.locale, admin=self._by_admin(), about=self.about()
+                effect.key,
+                self.locale,
+                admin=await self._by_admin(),
+                about=self.about(),
             )
             told = facts(GLOBAL, **effect.args)
             shown = (
@@ -477,10 +481,10 @@ class Executor:
     def about(self) -> str:
         """The command a report from this session's messages names, in English, as
         the report's command select values it."""
-        return feature_path(self.interaction.client, self.key)
+        return configure_path()
 
-    def _by_admin(self) -> bool:
-        return is_guild_admin(self.interaction.user)
+    async def _by_admin(self) -> bool:
+        return await may_configure(self.interaction)
 
     async def warn(self, effect: Warn) -> None:
         """An ephemeral warning embed, in the colour of its block's tone."""
@@ -502,9 +506,6 @@ class Executor:
             self.locale,
             facts=facts(
                 GLOBAL,
-                command_name=get_command_display_name(
-                    interaction.client, self.key, interaction.locale
-                ),
                 feature=change_label(self.key, self.locale),
                 date=discord_time(interaction.created_at),
                 user=interaction.user.mention,
@@ -530,9 +531,6 @@ class Executor:
         )
         values = facts(
             GLOBAL,
-            command_name=get_command_display_name(
-                interaction.client, self.key, interaction.locale
-            ),
             feature=change_label(self.key, self.locale),
             date=discord_time(when),
             user=interaction.user.mention,
@@ -556,7 +554,7 @@ class Executor:
             error_key = "item_already_registered" if kind == "duplicate" else "generic"
             card = response_error_card(error_key, self.locale)
             items = error_items(
-                error_key, self.locale, admin=self._by_admin(), about=self.about()
+                error_key, self.locale, admin=await self._by_admin(), about=self.about()
             )
             await self._final(CardMessage(card, *action_row(items)))
             return

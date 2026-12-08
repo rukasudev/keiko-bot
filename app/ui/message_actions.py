@@ -13,13 +13,20 @@ from pydantic import BaseModel
 
 from app.constants import DiscordLimits
 from app.core import i18n
-from app.core.commands import message_action
+from app.core.commands import GLOBAL, message_action
 from app.core.design import ButtonLook, look, row
+from app.core.facts import facts
 from app.core.i18n import ActionText, MessageAction
-from app.core.servers import interaction_language
-from app.core.utils import is_guild_admin, ml, parse_locale
-from app.ui.buttons import SupportButton, button_style
-from app.ui.embed import Response, error_block, response_embed
+from app.core.manager import change_label
+from app.core.servers import interaction_language, may_configure
+from app.core.utils import ml, parse_locale
+from app.ui.buttons import InviteButton, SupportButton, button_style
+from app.ui.embed import (
+    CardMessage,
+    Response,
+    error_block,
+    response_card,
+)
 
 
 @dataclass(frozen=True)
@@ -50,7 +57,8 @@ def action_items(
 ) -> list[discord.ui.Item[Any]]:
     """The buttons of `actions`, in the order of the catalog's row: a button for
     admins left out for a reader who is not one (`admin`), and `about`, what the
-    message was about (the command a report names), carried by the routed ones."""
+    message was about, carried by the routed ones as the command a report names and
+    by the invite as the place it counts."""
     wanted = set(actions)
     items: list[discord.ui.Item[Any]] = []
 
@@ -63,6 +71,8 @@ def action_items(
         label = ml(f"buttons.{name}.label", locale)
         if name == "support":
             items.append(SupportButton(locale))
+        elif name == "invite":
+            items.append(InviteButton(locale, about))
         elif admin or not message_action(name).for_admins:
             items.append(routed_button(name, about, label, shown))
     return items
@@ -157,9 +167,27 @@ class MessageActionButton(
         name, _, about = (self.custom_id or "").removeprefix("ka:").partition(":")
         handler = message_action(name)
 
-        if handler.for_admins and not is_guild_admin(interaction.user):
-            locale = await interaction_language(interaction)
-            embed = response_embed("commands.responses.admin_only", locale)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        if handler.for_admins and not await may_configure(interaction):
+            await refuse_member(interaction)
             return
         await handler.opens(interaction, about)
+
+
+async def refuse_member(interaction: discord.Interaction, feature: str = "") -> None:
+    """Tell a member who may not configure Keiko so, privately, in the server's
+    language: who may and how to become one, then the invite to add Keiko to their own
+    server, naming `feature` when the member tried one."""
+    locale = await interaction_language(interaction)
+    key = "commands.responses.admin_only"
+    named = change_label(feature, locale) if feature else ""
+    card = response_card(
+        key, locale, facts=facts(GLOBAL, feature=named), component="refusal"
+    )
+    place = f"refusal-{feature}" if feature else "refusal"
+    items = response_items(key, locale, admin=False, about=place)
+    view = CardMessage(card, *action_row(items))
+    if interaction.response.is_done():
+        await interaction.followup.send(view=view, ephemeral=True)
+        return
+
+    await interaction.response.send_message(view=view, ephemeral=True)

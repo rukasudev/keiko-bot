@@ -45,6 +45,10 @@ keiko:
         for anyone.
     - name: support
       description: The link to Keiko's official server; for anyone.
+    - name: invite
+      description: >-
+        The link that adds Keiko to another server, counting the place it was shown in
+        (`invite_url`); for anyone.
     - name: permissions
       description: >-
         Opens 🩺 Permissões do Keiko on a message of its own, which says it lives on
@@ -108,4 +112,8 @@ interface:
     - app/ui/message_actions.py:MessageActionButton
     - app/ui/embed.py:said_by_buttons
     - app/forms/discord/transitions.py:Executor.show_error
-    content: [buttons.report_problem, buttons.support, buttons.permissions]
+    content:
+    - buttons.report_problem
+    - buttons.support
+    - buttons.invite
+    - buttons.permissions

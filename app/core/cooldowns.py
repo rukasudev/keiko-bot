@@ -1,8 +1,10 @@
 """Cooldowns kept in the process: whether a key may act again, each key held only
-while its window runs and never past a ceiling."""
+while its window runs and never past a ceiling, and quotas of how many acts a window
+takes."""
 
 from __future__ import annotations
 
+import threading
 import time
 import weakref
 from collections import OrderedDict
@@ -10,6 +12,7 @@ from collections.abc import Callable, Hashable
 from typing import Any
 
 _LIVE: weakref.WeakSet[Cooldowns[Any]] = weakref.WeakSet()
+_QUOTAS: weakref.WeakSet[Quota] = weakref.WeakSet()
 
 
 class Cooldowns[Key: Hashable]:
@@ -55,12 +58,42 @@ class Cooldowns[Key: Hashable]:
         return len(self._held)
 
 
+class Quota:
+    """At most `count` acts in each window of `seconds`, counted across threads: past
+    them, the rest of the window takes no more."""
+
+    def __init__(self, count: int, seconds: float) -> None:
+        self.count = count
+        self._seconds = seconds
+        self._window = -1
+        self._taken = 0
+        self._lock = threading.Lock()
+        _QUOTAS.add(self)
+
+    def take(self) -> bool:
+        """Whether one more act fits in the window now running."""
+        window = int(time.monotonic() // self._seconds)
+        with self._lock:
+            if window != self._window:
+                self._window, self._taken = window, 0
+            self._taken += 1
+            return self._taken <= self.count
+
+    def clear(self) -> None:
+        """Forget what the window now running took, as a fresh process would."""
+        with self._lock:
+            self._window, self._taken = -1, 0
+
+
 def held() -> int:
     """How many keys every cooldown of the process holds."""
     return sum(cooldowns.held() for cooldowns in list(_LIVE))
 
 
 def reset() -> None:
-    """Forget what every cooldown of the process holds, as a fresh process would."""
+    """Forget what every cooldown and quota of the process holds, as a fresh process
+    would."""
     for cooldowns in list(_LIVE):
         cooldowns._held.clear()
+    for quota in list(_QUOTAS):
+        quota.clear()

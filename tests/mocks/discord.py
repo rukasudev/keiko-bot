@@ -789,6 +789,13 @@ class MockInteraction:
 
         return followup
 
+    @property
+    def permissions(self) -> discord.Permissions:
+        """What the member may do in the channel: their own permissions, none when the
+        test gave them none."""
+        given = getattr(self.user, "guild_permissions", None)
+        return given if isinstance(given, discord.Permissions) else discord.Permissions.none()
+
     # Helpers para testes
     def get_last_response(self) -> Optional[dict]:
         return self._responses[-1] if self._responses else None

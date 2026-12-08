@@ -1354,7 +1354,8 @@ def _roles_refused(refused: tuple[tuple[str, str], ...], locale: str) -> Warn | 
         else "\n".join(markdown.list_item(line) for line in lines)
     )
     above = any(why == "above" for _role, why in refused)
-    return Warn(block, {"warning": warning, "above_keiko": above})
+    admins = all(why in ("keiko_manager", "powerful") for _role, why in refused)
+    return Warn(block, {"warning": warning, "above_keiko": above, "admin_only": admins})
 
 
 def _warn_of_refused_roles(form: Form, step: CardStep, warning: Warn) -> None:

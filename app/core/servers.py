@@ -1,10 +1,10 @@
 from datetime import timezone, tzinfo
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 from zoneinfo import available_timezones
 
 import app as app_module
 from app.constants import Commands as commands_constants
-from app.constants import DBConfigs, supported_locales
+from app.constants import DBConfigs, DiscordLimits, supported_locales
 from app.core import analytics
 from app.core.cache import (
     forget_remembered,
@@ -16,7 +16,13 @@ from app.core.cogs import is_feature_on
 from app.core.commands import setup_features
 from app.core.dates import zone_or_utc
 from app.core.threads import to_thread
-from app.core.utils import parse_locale, speak
+from app.core.utils import (
+    holds_a_role,
+    is_guild_admin,
+    moderates_the_server,
+    parse_locale,
+    speak,
+)
 from app.data import data
 from app.exceptions import InvalidServerSetting, ServerSettingsMissing
 
@@ -89,7 +95,8 @@ def default_prefix() -> str:
 
 
 def guess_server_settings(guild: Any) -> Dict[str, Any]:
-    """The settings Keiko guesses for a server it records for the first time."""
+    """The settings Keiko guesses for a server it records for the first time, with
+    no Gerentes do Keiko and the invite shown."""
     locale = str(guild.preferred_locale)
     timezones = commands_constants.SERVER_GUESSED_TIMEZONES
     return {
@@ -98,12 +105,15 @@ def guess_server_settings(guild: Any) -> Dict[str, Any]:
             locale, commands_constants.SERVER_GUESSED_TIMEZONE
         ),
         commands_constants.SERVER_PREFIX_KEY: default_prefix(),
+        **_defaults(),
     }
 
 
 async def server_settings(guild_id: str) -> Dict[str, Any]:
-    """The three saved settings of a server, kept in this process between saves;
-    ServerSettingsMissing when it has none or lacks one."""
+    """The saved settings of a server, kept in this process between saves: its
+    language, time zone and prefix, its Gerentes do Keiko and whether its messages
+    show the invite, these two at their defaults while unsaved; ServerSettingsMissing
+    when it has none or lacks one of the first three."""
     options = await remembered(
         _settings_memo(guild_id),
         lambda: _saved_options(guild_id),
@@ -153,6 +163,74 @@ async def server_prefix(guild_id: str) -> str:
     return await _server_setting(guild_id, commands_constants.SERVER_PREFIX_KEY)
 
 
+async def server_managers(guild_id: str) -> List[str]:
+    """The ids of the roles a server named its Gerentes do Keiko, none while it has no
+    settings, and never the server's own `@everyone`."""
+    try:
+        settings = await server_settings(guild_id)
+    except ServerSettingsMissing:
+        return []
+
+    roles = settings[commands_constants.SERVER_MANAGERS_KEY]
+    return [str(role) for role in roles if str(role) != str(guild_id)]
+
+
+async def shows_invite(guild_id: str) -> bool:
+    """Whether a server lets Keiko show his invite in the messages he posts there, as
+    it does until an admin turns it off."""
+    try:
+        settings = await server_settings(guild_id)
+    except ServerSettingsMissing:
+        return True
+
+    return bool(settings[commands_constants.SERVER_INVITE_KEY])
+
+
+async def may_configure(interaction: Any) -> bool:
+    """Whether the member behind `interaction` may configure Keiko in its server:
+    Administrator, Manage Server, or one of the server's Gerentes do Keiko."""
+    if interaction.guild_id is None:
+        return False
+
+    if is_guild_admin(interaction.user):
+        return True
+
+    managers = await server_managers(str(interaction.guild_id))
+    return is_guild_admin(interaction.user, managers)
+
+
+async def may_moderate(interaction: Any) -> bool:
+    """Whether the member behind `interaction` may run Keiko's moderator actions in
+    its channel: Manage Messages or Administrator there, or one of the server's
+    Gerentes do Keiko."""
+    if interaction.guild_id is None:
+        return False
+
+    permissions = interaction.permissions
+    if permissions.manage_messages or permissions.administrator:
+        return True
+
+    managers = await server_managers(str(interaction.guild_id))
+    return holds_a_role(interaction.user, managers)
+
+
+async def withheld_roles(interaction: Any, roles: Iterable[Any]) -> dict[str, str]:
+    """The roles of `roles` the member behind `interaction` may not have Keiko give,
+    each id with why: a Gerente do Keiko's (`keiko_manager`) or one that lets its
+    holder moderate or manage the server (`powerful`); none for an admin."""
+    if interaction.guild_id is None or is_guild_admin(interaction.user):
+        return {}
+
+    managers = set(await server_managers(str(interaction.guild_id)))
+    withheld: dict[str, str] = {}
+    for role in roles:
+        if str(role.id) in managers:
+            withheld[str(role.id)] = "keiko_manager"
+        elif moderates_the_server(role):
+            withheld[str(role.id)] = "powerful"
+    return withheld
+
+
 def has_premium(_guild_id: str) -> bool:
     """Whether a server has Keiko Premium, the one check every premium option reads:
     none has it until Premium arrives."""
@@ -160,9 +238,10 @@ def has_premium(_guild_id: str) -> bool:
 
 
 async def save_server_setting(guild_id: str, key: str, value: Any) -> None:
-    """Save one setting of a server: InvalidServerSetting when its key cannot hold `value`,
+    """Save one setting of a server: InvalidServerSetting when its key cannot hold `value`
+    (the server's own `@everyone` among the Gerentes do Keiko included),
     ServerSettingsMissing when the server has no settings to change."""
-    if not _valid_setting(key, value):
+    if not _valid_setting(key, value) or _everyone_manages(guild_id, key, value):
         raise InvalidServerSetting(key)
     await server_settings(guild_id)
     await data().guild_settings.set_option(guild_id, key, value)
@@ -181,7 +260,10 @@ async def _saved_options(guild_id: str) -> Optional[Dict[str, Any]]:
     document = await data().guild_settings.find_settings(guild_id)
     if document is None:
         return None
-    keys = commands_constants.SERVER_SETTING_KEYS
+    keys = (
+        *commands_constants.SERVER_SETTING_KEYS,
+        *commands_constants.SERVER_SETTING_DEFAULTS,
+    )
     return {key: document[key] for key in keys if key in document}
 
 
@@ -190,10 +272,29 @@ def _complete(guild_id: str, options: Optional[Dict[str, Any]]) -> Dict[str, Any
         key not in options for key in commands_constants.SERVER_SETTING_KEYS
     ):
         raise ServerSettingsMissing(guild_id)
-    return dict(options)
+    return {**_defaults(), **options}
+
+
+def _defaults() -> Dict[str, Any]:
+    return {
+        key: list(value) if isinstance(value, tuple) else value
+        for key, value in commands_constants.SERVER_SETTING_DEFAULTS.items()
+    }
+
+
+def _everyone_manages(guild_id: str, key: str, value: Any) -> bool:
+    return key == commands_constants.SERVER_MANAGERS_KEY and str(guild_id) in value
 
 
 def _valid_setting(key: str, value: Any) -> bool:
+    if key == commands_constants.SERVER_MANAGERS_KEY:
+        return (
+            isinstance(value, list)
+            and len(value) <= DiscordLimits.SELECT_VALUES
+            and all(isinstance(role, str) and role.isdigit() for role in value)
+        )
+    if key == commands_constants.SERVER_INVITE_KEY:
+        return isinstance(value, bool)
     if not isinstance(value, str):
         return False
     if key == commands_constants.SERVER_LANGUAGE_KEY:

@@ -203,6 +203,8 @@ keiko:
     choose: {}
     chosen:
       style: primary
+    commands:
+      emoji: 📚
     configure:
       style: primary
     confirm:
@@ -220,6 +222,8 @@ keiko:
       emoji: 🙋
     history:
       emoji: 📜
+    invite:
+      emoji: 🐶
     next_message:
       emoji: ➡️
     next_page:

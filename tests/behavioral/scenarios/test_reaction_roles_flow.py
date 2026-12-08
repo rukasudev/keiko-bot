@@ -147,6 +147,7 @@ async def test_a_role_that_moderates_the_server_is_kept_with_a_warning(
     gamer = guild.get_role(flows.ROLES["Gamer"])
     gamer.permissions = discord.Permissions(**{power: True})
     scenario = await flows.open_card(scenario_factory, deps, "pt-br", guild)
+    scenario.user.guild_permissions = discord.Permissions(administrator=True)
     seen = len(scenario.outputs)
 
     await flows.pick_roles(scenario, "Gamer", "Artista")

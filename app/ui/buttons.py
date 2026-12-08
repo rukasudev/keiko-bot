@@ -9,7 +9,7 @@ from app.constants import Commands
 from app.core import design, i18n
 from app.core.i18n import CopyBlock, CopyText
 from app.core.servers import interaction_language
-from app.core.utils import ml
+from app.core.utils import invite_url, ml
 
 
 class ButtonCopy(CopyBlock):
@@ -104,6 +104,19 @@ class SupportButton(discord.ui.Button):
             emoji=design.button("support").emoji or None,
             style=discord.ButtonStyle.link,
             url=Commands.SUPPORT_SERVER_URL,
+        )
+
+
+class InviteButton(discord.ui.Button):
+    """A link that adds Keiko to another server, counting the place it was shown in
+    (`source`)."""
+
+    def __init__(self, locale: str | discord.Locale, source: str) -> None:
+        super().__init__(
+            label=ml("buttons.invite.label", locale=locale),
+            emoji=design.button("invite").emoji or None,
+            style=discord.ButtonStyle.link,
+            url=invite_url(source),
         )
 
 
