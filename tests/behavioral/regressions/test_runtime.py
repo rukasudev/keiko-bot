@@ -354,6 +354,53 @@ async def test_the_slash_ping_answers_with_the_same_embed(deps):
     assert (embed.title, embed.description) == pong("pt-br")
 
 
+@pytest.mark.parametrize("asked", ["prefix", "prefix_where_files_are_refused", "slash"])
+async def test_ping_shows_its_gif_and_sends_its_file(deps, asked):
+    """Lucas (GIFs round, 2026-12): the /ping answer, by the prefix or the slash
+    command, shows its GIF as the embed's picture, its file sent with the message; a
+    channel where Keiko may not attach files gets the same answer without it."""
+    from app.commands.help.ping import Ping
+    from app.core import i18n
+    from app.ui.embed import Response
+
+    deps.bot.latency = 0.0421
+    if asked == "slash":
+        interaction = MagicMock()
+        interaction.locale = "pt-br"
+        interaction.response.send_message = AsyncMock()
+        await Ping.ping.callback(Ping(deps.bot), interaction)
+        sent = interaction.response.send_message.await_args.kwargs
+    else:
+        guild = server("pt-br", "ke?")
+        if asked == "prefix_where_files_are_refused":
+            guild.text_channels[0].denied.add("attach_files")
+        sent = (await say(deps.bot, guild, "ke?ping"))._reply.await_args.kwargs
+
+    block = i18n.block("help.ui.responses.ping", Response)
+    named = Path(block.media_path("pt-br")).name
+    pictured = asked != "prefix_where_files_are_refused"
+    assert sent["embed"].image.url == (f"attachment://{named}" if pictured else None)
+    assert [file.filename for file in sent.get("files", [])] == (
+        [named] if pictured else []
+    )
+
+
+def test_only_the_gifs_a_card_draws_are_kept_uploaded():
+    """The GIFs kept uploaded at startup are the ones a card draws from their link:
+    the refusal's card keeps its GIF there, while /ping's, an embed's picture that
+    always goes with its message, is never uploaded ahead."""
+    from app.core import i18n
+    from app.ui.embed import Response, card_pictures
+
+    kept = {asset.filename for asset in card_pictures()}
+
+    def gif(key):
+        return Path(i18n.block(key, Response).media_path("pt-br")).name
+
+    assert gif("commands.responses.admin_only") in kept
+    assert gif("help.ui.responses.ping") not in kept
+
+
 async def test_ping_after_another_prefix_gets_no_reply(deps):
     guild = server("pt-br", "ke?")
 

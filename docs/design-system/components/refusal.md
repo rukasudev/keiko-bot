@@ -12,12 +12,12 @@ Variants:
 
 - `field`: A typed value or a step refused, or an item the list already holds: a plain ephemeral sentence under the card that removes itself, naming the fields or pointing at the item, its error block writing `refusal: field`.
 - `typed_again`: A refused modal opens again holding what was typed.
-- `member`: A member who may not configure Keiko: an ephemeral card of the refusal, the invite under it and the Adicionar o Keiko link below the card, in the server's language.
+- `member`: A member who may not configure Keiko: an ephemeral card of the refusal, its GIF under the title, the invite under it and the Adicionar o Keiko link below the card, in the server's language.
 
 Rules:
 
 - A refused value is told on an ephemeral message below the card, never inside it. Pinned by `tests/behavioral/regressions/test_card.py::test_done_with_fields_missing_is_told_apart_from_the_card`, `tests/forms/form/test_form.py::test_a_refused_value_shows_the_error_and_keeps_the_screen`.
-- A member who may not configure Keiko is refused privately, whatever they tried (/configurar, a feature, a panel's button, a setting), with the invite naming the feature and the link counting it. Pinned by `tests/behavioral/contracts/test_admin_access.py::test_a_member_is_refused_with_the_invite_wherever_they_try_to_configure`.
+- A member who may not configure Keiko is refused privately, whatever they tried (/configurar, a feature, a panel's button, a setting), under the refusal's GIF, its file carried by the message, with the invite naming the feature and the link counting it. Pinned by `tests/behavioral/contracts/test_admin_access.py::test_a_member_is_refused_with_the_invite_wherever_they_try_to_configure`.
 - The modal reopens with what was typed. Pinned by `tests/behavioral/regressions/test_card.py::test_a_refused_modal_step_is_told_apart_and_reopens_prefilled`.
 - An item the list already holds is refused once, on the plain line, which points at the item and does not apologize. Pinned by `tests/behavioral/regressions/test_panel.py::test_each_duplicate_birthday_is_told_once_and_the_next_member_is_not`, `tests/behavioral/regressions/test_panel.py::test_each_duplicate_streamer_is_told_once_and_the_next_streamer_is_not`.
 - A value is refused where it is entered (code-style rule 31). An item a list already holds is refused on the card that adds or edits one, as its key is entered, the field empty again, or its modal opened again on what was typed; the line names the field to pick another one in ("Esse membro já está na lista! Escolha outro em **Membro**. 🐶", `errors.item_already_listed`); a notice's streamer or youtuber is refused in its modal, the line pointing at the card's own button; a save that lost a race tells `errors.item_already_registered` on the screen drawn again. Pinned by `tests/behavioral/contracts/test_a_value_is_refused_where_it_is_entered.py::test_a_value_the_list_holds_is_refused_on_the_card_it_is_entered_on`, `tests/behavioral/regressions/test_birthdays.py::test_a_member_already_on_the_list_is_refused_when_picked_on_the_add_card`, `tests/behavioral/scenarios/test_panel_flow.py::test_the_refusal_of_a_streamer_already_listed_points_at_the_cards_button`.
@@ -32,6 +32,7 @@ Drawn by:
 
 - `app/ui/embed.py:response_card`
 - `app/ui/message_actions.py:refuse_member`
+- `app/ui/embed.py:card_media`
 - `app/ui/embed.py:is_field_refusal`
 - `app/forms/form/form.py:Form.refuse`
 - `app/forms/form/manager.py:Manager.refuse_change`

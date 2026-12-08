@@ -28,6 +28,7 @@ responses:
     description:
       en-us: Only the server's admins set me up here. If you think you should be able to, ask an admin to add you to the **Keiko Managers**!
       pt-br: Quem me configura aqui são os admins do servidor. Se você acha que deveria conseguir, peça a um admin para liberar você nos **Gerentes do Keiko**!
+    media: intros/refusal_timido.gif
     card: true
     caption:
       en-us: "-# Want **$feature** on your own server too? Just add me there!"

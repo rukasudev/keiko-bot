@@ -26,6 +26,7 @@ from app.ui.embed import (
     Response,
     error_block,
     response_card,
+    sent_files,
 )
 
 
@@ -175,8 +176,8 @@ class MessageActionButton(
 
 async def refuse_member(interaction: discord.Interaction, feature: str = "") -> None:
     """Tell a member who may not configure Keiko so, privately, in the server's
-    language: who may and how to become one, then the invite to add Keiko to their own
-    server, naming `feature` when the member tried one."""
+    language, under its picture: who may and how to become one, then the invite to
+    add Keiko to their own server, naming `feature` when the member tried one."""
     locale = await interaction_language(interaction)
     key = "commands.responses.admin_only"
     named = change_label(feature, locale) if feature else ""
@@ -187,7 +188,11 @@ async def refuse_member(interaction: discord.Interaction, feature: str = "") -> 
     items = response_items(key, locale, admin=False, about=place)
     view = CardMessage(card, *action_row(items))
     if interaction.response.is_done():
-        await interaction.followup.send(view=view, ephemeral=True)
+        await interaction.followup.send(
+            view=view, ephemeral=True, **sent_files(view.files)
+        )
         return
 
-    await interaction.response.send_message(view=view, ephemeral=True)
+    await interaction.response.send_message(
+        view=view, ephemeral=True, **sent_files(view.files)
+    )

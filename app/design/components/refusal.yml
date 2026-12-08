@@ -57,6 +57,12 @@ interface:
       admin can add them to the Gerentes do Keiko, then, right under it in subtext, the
       invite naming the feature the member tried ("Quer **Bloqueio de Links** no seu
       servidor também?"), or Keiko's help when none was named.
+  - name: media
+    type: image
+    content: [commands.responses.admin_only]
+    description: >-
+      On a member's refusal, the GIF its copy's `media` names, full width right under
+      the title and the body, above the invite.
   - name: buttons
     type: buttons
     description: >-
@@ -74,8 +80,9 @@ interface:
     description: A refused modal opens again holding what was typed.
   - name: member
     description: >-
-      A member who may not configure Keiko: an ephemeral card of the refusal, the invite
-      under it and the Adicionar o Keiko link below the card, in the server's language.
+      A member who may not configure Keiko: an ephemeral card of the refusal, its GIF
+      under the title, the invite under it and the Adicionar o Keiko link below the
+      card, in the server's language.
 
   # Tests: the rules it must keep, and the tests that guarantee them.
   tests:
@@ -86,8 +93,9 @@ interface:
     - tests/forms/form/test_form.py::test_a_refused_value_shows_the_error_and_keeps_the_screen
   - rule: >-
       A member who may not configure Keiko is refused privately, whatever they tried
-      (/configurar, a feature, a panel's button, a setting), with the invite naming the
-      feature and the link counting it.
+      (/configurar, a feature, a panel's button, a setting), under the refusal's GIF,
+      its file carried by the message, with the invite naming the feature and the link
+      counting it.
     by:
     - tests/behavioral/contracts/test_admin_access.py::test_a_member_is_refused_with_the_invite_wherever_they_try_to_configure
   - rule: The modal reopens with what was typed.
@@ -119,6 +127,7 @@ interface:
     files:
     - app/ui/embed.py:response_card
     - app/ui/message_actions.py:refuse_member
+    - app/ui/embed.py:card_media
     - app/ui/embed.py:is_field_refusal
     - app/forms/form/form.py:Form.refuse
     - app/forms/form/manager.py:Manager.refuse_change

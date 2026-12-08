@@ -143,4 +143,5 @@ ui:
       description:
         en-us: My current latency is **$ping ms** 🐾
         pt-br: Minha latência atual é de **$ping ms** 🐾
+      media: intros/ping_woof.gif
       footer: null

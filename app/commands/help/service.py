@@ -41,7 +41,9 @@ from app.ui.embed import (
     card_rows_shown,
     component_frame,
     response_embed,
+    response_files,
     sent_files,
+    takes_files,
 )
 from app.ui.pagination import PageSelect, PaginationView
 
@@ -245,32 +247,36 @@ async def send_help(
     )
 
 
-def ping_embed(bot: DiscordBot, locale: str | discord.Locale) -> discord.Embed:
-    """The /ping answer: Pong and Keiko's gateway latency in ms."""
-    return response_embed(
-        "help.ui.responses.ping",
-        locale,
-        facts=command_facts(ping=round(bot.latency * 1000)),
-    )
+def ping_message(
+    bot: DiscordBot, locale: str | discord.Locale, *, pictured: bool = True
+) -> Dict[str, Any]:
+    """What the /ping answer sends: Pong and Keiko's gateway latency in ms, with its
+    GIF while the message may carry its file (`pictured`)."""
+    key = "help.ui.responses.ping"
+    told = command_facts(ping=round(bot.latency * 1000))
+    embed = response_embed(key, locale, facts=told, pictured=pictured)
+    return {
+        "embed": embed,
+        **sent_files(response_files(key, locale, pictured=pictured)),
+    }
 
 
-def _own_command(
-    content: str, prefix: str
-) -> Optional[Callable[[DiscordBot, str], discord.Embed]]:
-    answers = {"ping": ping_embed}
+def _own_command(content: str, prefix: str) -> Optional[Callable[..., Dict[str, Any]]]:
+    answers = {"ping": ping_message}
     return answers.get(content[len(prefix) :].split(" ")[0])
 
 
 async def answer_prefix_command(
     bot: DiscordBot, guild_id: str, message: discord.Message, prefix: str
 ) -> bool:
-    """Answer one of Keiko's own prefix commands in the server's language, True when
-    the message was one."""
+    """Answer one of Keiko's own prefix commands in the server's language, its
+    picture only where Keiko may attach a file, True when the message was one."""
     answer = _own_command(message.content, prefix)
     if answer is None:
         return False
     locale = await server_language(guild_id)
-    await message.reply(embed=answer(bot, locale))
+    pictured = message.guild is None or takes_files(message.channel)
+    await message.reply(**answer(bot, locale, pictured=pictured))
     return True
 
 
