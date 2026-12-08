@@ -101,3 +101,11 @@ or a real database waits for the maintainer. Each rule says why it exists.
     the base branch's run is read too. Why: the `mongo` job runs the tests that skip
     locally without a real replica set, and a PR once merged with it red left the
     release branch red.
+20. Before a PR is proposed or opened, its branch passes two reviews against its base:
+    `.claude/skills/keiko-architecture-review/SKILL.md` in branch mode, with the tests
+    that skill runs, and a review of every user-facing string the branch adds or
+    changes against `.claude/skills/keiko-writing-style/SKILL.md`, both locales. Every
+    Blocking and Important finding is fixed, or declined by the maintainer, and the gate
+    runs again before the PR is offered. Why: the gate proves the code runs, not that it
+    follows the architecture and Keiko's voice; three PRs once reached the PR step
+    without either review.
