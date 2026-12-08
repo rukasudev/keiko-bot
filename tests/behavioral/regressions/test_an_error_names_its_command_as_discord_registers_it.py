@@ -10,7 +10,8 @@ in `app/core/facts.py`) from the command's own `slash` copy under its parent gro
 Consumer that exposed it: `set_on_default_roles_sync` (`app/commands/roles/service.py`),
 the error `default_roles.ui.errors.deactivated`. Guaranteed: the error names exactly
 the path the synced tree registers for the default roles command, in the reader's
-language; every other text is held by
+language, which since admin access (D306) is /configurar, the one command auto
+roles are turned on through; every other text is held by
 `tests/behavioral/contracts/test_a_text_names_only_registered_commands.py`.
 """
 
@@ -19,7 +20,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.core.commands import command_for
+from app.core.commands import configure_command
 from tests.helpers.components import card_texts
 from tests.helpers.slash_tree import synced_tree
 
@@ -47,6 +48,6 @@ async def test_the_roles_sync_of_a_server_without_the_feature_names_its_real_com
 
     view = interaction.followup.send.await_args.kwargs["view"]
     _title, message, *_footer = card_texts(view)
-    registered = tree.path_of(command_for("default_roles").cogs, locale)
+    registered = tree.path_of(configure_command().cogs, locale)
     assert len(registered) == 1
     assert NAMED.findall(message) == registered

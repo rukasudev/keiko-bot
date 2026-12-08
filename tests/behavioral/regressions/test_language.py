@@ -323,12 +323,12 @@ def _guild(db, preferred_locale):
 
 GREETING = {
     "pt-br": {
-        "buttons": ["Configurar", "Ajuda"],
+        "buttons": ["Configurar", "Comandos"],
         "language": "🇧🇷 Português",
         "category": "🔔 **Notificações:** Lembretes de Aniversário, Lives da Twitch, Lives da Kick, Vídeos do YouTube e Lives do YouTube.",
     },
     "en-us": {
-        "buttons": ["Setup", "Help"],
+        "buttons": ["Setup", "Commands"],
         "language": "🇺🇸 English",
         "category": "🔔 **Notifications:** Birthday Reminders, Twitch Streams, Kick Streams, YouTube Videos and YouTube Streams.",
     },

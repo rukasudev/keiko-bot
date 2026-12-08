@@ -1,15 +1,4 @@
 command:
-  slash:
-    subgroup:
-      en-us: youtube
-      pt-br: youtube
-    name:
-      en-us: videos
-      pt-br: vídeos
-    description:
-      en-us: Keiko lets the server know whenever your favorite YouTubers post a new video
-      pt-br: Keiko avisa o servidor sempre que seus youtubers favoritos postam um vídeo novo
-
   setup:
     label:
       en-us: YouTube Videos

@@ -33,7 +33,7 @@ from itertools import cycle, islice
 import discord
 import pytest
 
-from app.commands.help.service import ExecuteCommandButton, send_help
+from app.commands.help.service import send_commands
 from app.commands.setup import service as setup
 from app.commands.setup.service import (
     GreetingsView,
@@ -75,7 +75,7 @@ pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("setup_dashboa
 GUILD_ID = "123456789"
 LOCALES = ["pt-br", "en-us"]
 CROWDED = 13
-TEXTS = "setup.ui.texts"
+TEXTS = "texts"
 HELP_LINES = "help.ui.records.commands.lines"
 
 
@@ -195,7 +195,7 @@ def category_row(category, specs, locale, active=0):
         command_facts(
             emoji=PARENT_GROUPS[category],
             name=ml(f"{TEXTS}.categories.{category}", locale),
-            brief=ml(f"{TEXTS}.briefs.{category}", locale),
+            brief=ml(f"{TEXTS}.category_briefs.{category}", locale),
             active=active,
             total=len(specs),
         ),
@@ -507,11 +507,13 @@ def test_every_category_has_its_page_and_brief_before_a_feature_lands_there(loca
         name = ml(f"{TEXTS}.categories.{category}", locale)
 
         assert shown[0] == f"## {emoji} {name}", category
-        assert ml(f"{TEXTS}.briefs.{category}", locale) != f"{TEXTS}.briefs.{category}"
+        assert ml(f"{TEXTS}.category_briefs.{category}", locale) != (
+            f"{TEXTS}.category_briefs.{category}"
+        )
 
 
 def test_every_category_a_feature_declares_is_listed_with_its_emoji():
-    declared = {command.group for command in setup_features()}
+    declared = {command.category for command in setup_features()}
 
     assert declared <= set(PARENT_GROUPS)
     assert all(PARENT_GROUPS.values())
@@ -544,6 +546,7 @@ async def test_a_row_button_opens_the_feature_through_the_setup_dashboard_source
     [
         pytest.param(discord.Permissions(administrator=True), id="administrator"),
         pytest.param(discord.Permissions(manage_guild=True), id="manage-server"),
+        pytest.param(None, id="gerente-do-keiko"),
     ],
 )
 async def test_whoever_may_configure_keiko_sets_a_feature_up_from_configurar(
@@ -553,14 +556,21 @@ async def test_whoever_may_configure_keiko_sets_a_feature_up_from_configurar(
     Admins" on /configurar and on every button of it (PR9, D9-04).
 
     Shared behaviour: `is_guild_admin` (`app/core/utils.py`), the one rule of who
-    configures Keiko, read by /configurar and by every button of its card. Consumer
-    that exposed it: /configurar opened by a moderator with Manage Server, on the PR9
-    front-door review.
+    configures Keiko, read through `may_configure` (`app/core/servers.py`) by
+    /configurar and by every button of its card. Consumer that exposed it:
+    /configurar opened by a moderator with Manage Server, on the PR9 front-door
+    review.
 
-    Guaranteed: whoever holds Administrator or Manage Server opens /configurar, a
-    category of it and a feature's setup from that category.
+    Guaranteed: whoever holds Administrator or Manage Server, or a role the server
+    named among its Gerentes do Keiko, opens /configurar, a category of it and a
+    feature's setup from that category.
     """
     scenario = admin(scenario_factory)
+    if permissions is None:
+        [role] = [role for role in scenario.guild.roles if role.name == "Moderator"]
+        scenario.user.roles.append(role)
+        recorded_server(scenario.db, scenario.guild.id, managers=[str(role.id)])
+        permissions = discord.Permissions.none()
     scenario.user.guild_permissions = permissions
     await configurar(scenario)
     await scenario.click(category_button(scenario, "moderations"))
@@ -647,11 +657,11 @@ async def test_the_button_row_sits_below_the_card_not_inside_it(configured):
 
 async def test_the_card_ends_with_help_history_permissions_and_support(configured):
     """Lucas (PR15 round 2, e09): the first button opens the same command list,
-    now named Ajuda."""
+    now /comandos, named Comandos."""
     buttons = action_row_buttons(await dashboard())
 
     assert [(button.label, button.emoji.name) for button in buttons] == [
-        (ml("buttons.help.label", "pt-br"), "📚"),
+        (ml("buttons.commands.label", "pt-br"), "📚"),
         (ml("buttons.history.label", "pt-br"), "📜"),
         (ml("buttons.permissions.label", "pt-br"), "🩺"),
         (ml("buttons.support.label", "pt-br"), "💬"),
@@ -671,13 +681,14 @@ async def test_stream_elements_commands_is_listed_on_setup(deps):
 
 
 async def help_opened(scenario):
-    """`/ajuda` typed by the scenario's member: the command list on screen."""
-    await scenario.run(send_help, name="/ajuda")
+    """`/comandos` typed by the scenario's member: the command list on screen."""
+    await scenario.run(send_commands, name="/comandos")
     return scenario
 
 
 async def help_for(scenario_factory, permissions):
-    """`/ajuda` typed by a member holding `permissions`: the command list on screen."""
+    """`/comandos` typed by a member holding `permissions`: the command list on
+    screen."""
     scenario = admin(scenario_factory)
     scenario.user.guild_permissions = permissions
     return await help_opened(scenario)
@@ -735,9 +746,9 @@ async def test_help_mentions_setup_and_its_button_opens_the_dashboard_for_admins
 async def test_the_help_offers_configurar_only_to_whoever_configures_keiko(
     configured, scenario_factory, permissions, offered
 ):
-    """A member's /ajuda shows no Configurar, a button that could only tell them they
-    need the Manage Server permission (PR9, D9-06 A), and its intro neither points
-    them at /configurar nor promises to run the command they pick."""
+    """A member's /comandos shows no Configurar, a button that could only tell them
+    they may not configure Keiko (PR9, D9-06 A), and its intro does not point them at
+    /configurar."""
     scenario = await help_for(scenario_factory, permissions)
 
     intro = "description" if offered else "overrides.0.description"
@@ -765,7 +776,7 @@ async def test_a_picked_command_shows_its_description_and_a_way_back(
 
 
 async def test_a_picked_message_menu_says_where_to_find_it(scenario_factory):
-    menu = await listed_command(menu=True, configures=False)
+    menu = await listed_command(menu=True, audience="everyone")
     scenario = await help_for(scenario_factory, discord.Permissions.none())
     await page_listing(scenario, menu)
 
@@ -777,33 +788,6 @@ async def test_a_picked_message_menu_says_where_to_find_it(scenario_factory):
         ml(f"{HELP_LINES}.menus_path", "pt-br"),
         fill(ml(f"{HELP_LINES}.message_command", "pt-br"), name=menu.name),
     ]
-
-
-async def test_a_picked_feature_offers_to_open_it_to_whoever_configures_keiko(
-    scenario_factory,
-):
-    block_links = await listed_command(key="block_links")
-    scenario = await help_for(scenario_factory, discord.Permissions(manage_guild=True))
-    await page_listing(scenario, block_links)
-
-    await scenario.select_option(block_links.name)
-
-    assert button_labels(scenario.current_message) == [
-        ml("buttons.back.label", "pt-br"),
-        ml("help.ui.buttons.execute.label", "pt-br"),
-    ]
-
-
-def test_the_help_runs_a_command_from_a_blue_button_without_an_emoji():
-    """A blue ▶️ inside a green button looked broken; the run button is blue with its label
-    only (PR15 rounds 6 and 7, m03)."""
-    button = ExecuteCommandButton("block_links", "pt-br")
-
-    assert (button.label, button.emoji, button.style) == (
-        ml("help.ui.buttons.execute.label", "pt-br"),
-        None,
-        discord.ButtonStyle.primary,
-    )
 
 
 async def history_of(scenario):
@@ -1013,9 +997,10 @@ def greeting_texts(locale):
 @pytest.mark.parametrize("locale", LOCALES)
 def test_the_greeting_is_a_card_with_keiko_beside_its_title(locale):
     """#52 (D9-01 A, PR9): the greeting is drawn like /configurar, a card with
-    Keiko's picture beside its title and intro, and today's text under it in three
-    blocks, each under a separator: the tricks, how to start and where the help is.
-    The embed had no closing line, and the card has none."""
+    Keiko's picture beside its title and intro, and today's text under it in four
+    blocks, each under a separator: the tricks, how to start, who configures and who
+    moderates, and where the commands are. The embed had no closing line, and the
+    card has none."""
     view = GreetingsView(locale)
     copy = card_copy("setup.ui.cards.greeting", locale)
     rows = "setup.ui.cards.greeting.rows"
@@ -1026,10 +1011,11 @@ def test_the_greeting_is_a_card_with_keiko_beside_its_title(locale):
     card = view.children[0]
     assert [type(item) for item in card.children] == [
         discord.ui.Section,
-        *[discord.ui.Separator, discord.ui.TextDisplay] * 3,
-    ], "three blocks under separators, no closing line"
+        *[discord.ui.Separator, discord.ui.TextDisplay] * 4,
+    ], "four blocks under separators, no closing line"
     assert greeting_texts(locale)[3:] == [
         ml(f"{rows}.start.description", locale),
+        ml(f"{rows}.who.description", locale),
         ml(f"{rows}.help.description", locale),
     ]
 
@@ -1038,8 +1024,8 @@ def test_the_greeting_is_a_card_with_keiko_beside_its_title(locale):
 def test_the_greeting_offers_the_language_then_setup_and_help(locale):
     """Lucas (beta.2 review, PR15 round 4): seven feature buttons crowded the
     greeting, which /setup already lists. Under its card the greeting offers the
-    language select, then Configurar and Ajuda, the help button /configurar
-    carries, both readable in the chosen language."""
+    language select, then Configurar and Comandos, the command list button
+    /configurar carries, both readable in the chosen language."""
     card, languages, buttons = GreetingsView(locale).children
 
     assert isinstance(card, discord.ui.Container)
@@ -1047,7 +1033,7 @@ def test_the_greeting_offers_the_language_then_setup_and_help(locale):
     assert isinstance(select, discord.ui.Select)
     assert [(button.label, button.emoji.name) for button in buttons.children] == [
         (ml("setup.ui.buttons.dashboard.label", locale), "🔧"),
-        (ml("buttons.help.label", locale), "📚"),
+        (ml("buttons.commands.label", locale), "📚"),
     ]
 
 
@@ -1056,7 +1042,7 @@ def test_the_greeting_points_at_its_buttons_by_their_labels(locale):
     message = "\n".join(greeting_texts(locale))
 
     assert f"**{ml('setup.ui.buttons.dashboard.label', locale)}**" in message
-    assert f"**{ml('buttons.help.label', locale)}**" in message
+    assert f"**{ml('buttons.commands.label', locale)}**" in message
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -1156,7 +1142,7 @@ def test_a_refused_setting_has_a_message_for_each_server_setting_only(locale):
         key[len(prefix) :].split(".")[0] for key in i18n.keys(locale) if key.startswith(prefix)
     }
 
-    assert sorted(refused) == ["language", "prefix", "timezone"]
+    assert sorted(refused) == ["invite", "language", "managers", "prefix", "timezone"]
 
 
 @pytest.mark.shared_contract("setup_features")

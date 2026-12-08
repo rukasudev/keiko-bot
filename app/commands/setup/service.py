@@ -9,7 +9,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 import discord
 
 from app import logger
-from app.constants import Commands, supported_locales
+from app.constants import Commands, DiscordLimits, supported_locales
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import analytics, design
@@ -27,11 +27,13 @@ from app.core.feature_health import feature_problems
 from app.core.manager import change_label, parse_history_data
 from app.core.servers import (
     interaction_language,
+    may_configure,
     save_server_setting,
     server_language,
     server_settings,
 )
 from app.core.utils import (
+    category_lines,
     command_text,
     fill,
     is_guild_admin,
@@ -57,9 +59,10 @@ from app.ui.embed import (
     card_row,
     card_row_text,
     component_frame,
-    response_embed,
+    error_line,
     response_error_embed,
 )
+from app.ui.message_actions import refuse_member
 from app.ui.pagination import paged_footer
 from app.ui.select import Select
 
@@ -194,11 +197,10 @@ def _row_text(feature: Command, state: str, locale: str) -> str:
 
 
 def _category_text(category: ParentGroup, members: List[Row], locale: str) -> str:
-    base = "setup.ui.texts"
     facts = command_facts(
         emoji=PARENT_GROUPS[category],
-        name=ml(f"{base}.categories.{category}", locale),
-        brief=ml(f"{base}.briefs.{category}", locale),
+        name=ml(f"texts.categories.{category}", locale),
+        brief=ml(f"texts.category_briefs.{category}", locale),
         active=sum(1 for _feature, state in members if state == "configured"),
         total=len(members),
     )
@@ -235,7 +237,7 @@ def _guild_id(interaction: discord.Interaction) -> str:
 
 def _card_buttons(locale: str) -> List[discord.ui.Item[Any]]:
     return [
-        _below("help", _open_commands, locale),
+        _below("commands", _open_commands, locale),
         _below("history", send_history, locale),
         _below("permissions", show_permissions, locale),
         SupportButton(locale),
@@ -379,14 +381,57 @@ class SetupView(CardMessage):
         )
 
 
-async def open_setup_dashboard(interaction: discord.Interaction, source: str) -> None:
-    """Send the /setup card privately to an admin, or say that it needs one."""
-    if interaction.guild is None or not is_guild_admin(interaction.user):
-        embed = response_embed(
-            "commands.responses.admin_only", await interaction_language(interaction)
+def _feature_label(feature: Command, locale: str) -> str:
+    return command_text(feature, "command.setup.label", locale)
+
+
+async def feature_choices(
+    interaction: discord.Interaction, typed: str
+) -> List[discord.app_commands.Choice[str]]:
+    """The features /setup offers whose name holds what was typed, each by its emoji
+    and its name in the server's language, valued by its key."""
+    locale = await interaction_language(interaction)
+    wanted = typed.strip().casefold()
+    choices = [
+        discord.app_commands.Choice(
+            name=f"{feature.emoji} {_feature_label(feature, locale)}",
+            value=feature.key,
         )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        for feature in setup_features()
+    ]
+    found = [choice for choice in choices if wanted in choice.name.casefold()]
+    return found[: DiscordLimits.AUTOCOMPLETE_CHOICES]
+
+
+def chosen_feature(picked: str, locale: str) -> str:
+    """The key of the feature /setup offers that `picked` names, by its key or by its
+    name as typed, empty when it names none."""
+    wanted = picked.strip().casefold()
+    for feature in setup_features():
+        label = _feature_label(feature, locale).casefold()
+        if wanted in (feature.key, label, f"{feature.emoji} {label}"):
+            return feature.key
+    return ""
+
+
+async def open_setup_dashboard(
+    interaction: discord.Interaction, source: str, feature: str = ""
+) -> None:
+    """Send the /setup card privately to whoever may configure Keiko, or open the
+    feature `feature` names, its setup or its panel; anyone else is told who may,
+    with the invite."""
+    locale = await interaction_language(interaction)
+    key = chosen_feature(feature, locale) if feature else ""
+    if interaction.guild is None or not await may_configure(interaction):
+        await refuse_member(interaction, key)
         return
+
+    if key:
+        from app.forms import open_feature
+
+        await open_feature(interaction, key, source)
+        return
+
     analytics.record(
         "dashboard.opened",
         guild_id=interaction.guild_id,
@@ -484,7 +529,7 @@ def category_view(
 ) -> discord.ui.LayoutView:
     """The page drawn: the category header, its features, the page turns and Voltar;
     `told`, a change and the feature it turned on or off, said under the header."""
-    name = ml(f"setup.ui.texts.categories.{category}", locale)
+    name = ml(f"texts.categories.{category}", locale)
     change, changed = told or ("none", "")
     copy = card_copy(
         "setup.ui.cards.category",
@@ -522,25 +567,71 @@ def category_view(
 
 async def open_settings(interaction: discord.Interaction) -> None:
     """Turn the message into the server settings screen."""
-    view = await settings_screen(_guild_id(interaction))
+    view = await settings_screen(
+        _guild_id(interaction), picks_managers=is_guild_admin(interaction.user)
+    )
     await interaction.response.edit_message(view=view)
 
 
 def _setting_select(
-    key: str, placeholder: str, options: Dict[str, str]
+    key: str,
+    placeholder: str,
+    options: Dict[str, str],
+    read: Callable[[str], Any] = str,
 ) -> Select[discord.ui.View]:
     select: Select[discord.ui.View]
 
     async def chosen(interaction: discord.Interaction) -> None:
-        await change_setting(interaction, key, select.values[0])
+        await change_setting(interaction, key, read(select.values[0]))
 
     select = Select(placeholder, options, custom_callback=chosen, unique=1)
     return select
 
 
-async def settings_screen(guild_id: str) -> discord.ui.LayoutView:
+def _managers_select(
+    placeholder: str, managers: List[str]
+) -> discord.ui.RoleSelect[Any]:
+    select: discord.ui.RoleSelect[Any] = discord.ui.RoleSelect(
+        placeholder=placeholder,
+        min_values=0,
+        max_values=DiscordLimits.SELECT_VALUES,
+        default_values=[discord.Object(id=int(role)) for role in managers],
+    )
+
+    async def chosen(interaction: discord.Interaction) -> None:
+        picked = [str(role.id) for role in select.values]
+        if str(interaction.guild_id) in picked:
+            await refuse_everyone(interaction)
+            return
+
+        await change_setting(interaction, Commands.SERVER_MANAGERS_KEY, picked)
+
+    select.callback = chosen  # type: ignore[method-assign]
+    return select
+
+
+async def refuse_everyone(interaction: discord.Interaction) -> None:
+    """Keep the Gerentes do Keiko as they were when @everyone is picked among them:
+    the settings drawn again, and one line under them saying why."""
+    locale = await interaction_language(interaction)
+    view = await settings_screen(_guild_id(interaction))
+    await interaction.response.edit_message(view=view)
+    line = error_line("setup.ui.errors.everyone_manager", locale)
+    told = await interaction.followup.send(content=line, ephemeral=True, wait=True)
+    await told.delete(delay=view_constants.ACTION_REFUSAL_SECONDS)
+
+
+def _role_mentions(roles: List[str], locale: str) -> str:
+    mentions = [f"<@&{role}>" for role in roles]
+    return join_names(mentions, locale) if mentions else ml("texts.empty_value", locale)
+
+
+async def settings_screen(
+    guild_id: str, picks_managers: bool = True
+) -> discord.ui.LayoutView:
     """The server settings in the server's language, one row per value with what
-    changes it, then Voltar."""
+    changes it, the Gerentes do Keiko with their select only for an admin
+    (`picks_managers`), then Voltar."""
     base = "setup.ui.cards.settings"
     settings = await server_settings(guild_id)
     locale = settings[Commands.SERVER_LANGUAGE_KEY]
@@ -575,18 +666,47 @@ async def settings_screen(guild_id: str) -> discord.ui.LayoutView:
         placeholder = ml(f"{row}.placeholder", locale)
         select = _setting_select(key, placeholder, options)
         card.container.add_item(discord.ui.ActionRow(select))
+
+    managers = settings[Commands.SERVER_MANAGERS_KEY]
+    row = f"{base}.rows.managers"
+    told = command_facts(
+        value=_role_mentions(managers, locale), picks_managers=picks_managers
+    )
+    card_row(card.container, card_row_text(row, locale, told))
+    if picks_managers:
+        placeholder = ml(f"{row}.placeholder", locale)
+        picker = _managers_select(placeholder, managers)
+        card.container.add_item(discord.ui.ActionRow(picker))
+
+    answer = "yes" if settings[Commands.SERVER_INVITE_KEY] else "no"
+    row = f"{base}.rows.invite"
+    body = fill(
+        ml(f"{row}.description", locale), value=ml(f"texts.boolean.{answer}", locale)
+    )
+    card_row(card.container, body)
+    answers = {value: ml(f"texts.boolean.{value}", locale) for value in ("yes", "no")}
+    invite = _setting_select(
+        Commands.SERVER_INVITE_KEY,
+        ml(f"{row}.placeholder", locale),
+        answers,
+        read=lambda value: value == "yes",
+    )
+    card.container.add_item(discord.ui.ActionRow(invite))
     _footer(card.container, copy.footer)
     return SetupView(card, _navigation("back", show_first_page, locale))
 
 
 async def change_setting(
-    interaction: discord.Interaction, key: str, value: str
+    interaction: discord.Interaction, key: str, value: Any
 ) -> None:
-    """Save one server setting an admin picked, then draw the settings screen again."""
+    """Save one server setting whoever may configure Keiko picked, the Gerentes do
+    Keiko only an admin, then draw the settings screen again."""
     locale = await interaction_language(interaction)
-    if interaction.guild is None or not is_guild_admin(interaction.user):
-        embed = response_embed("commands.responses.admin_only", locale)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+    admin = is_guild_admin(interaction.user)
+    managers = key == Commands.SERVER_MANAGERS_KEY
+    allowed = admin if managers else await may_configure(interaction)
+    if interaction.guild is None or not allowed:
+        await refuse_member(interaction)
         return
 
     guild_id = str(interaction.guild.id)
@@ -606,7 +726,8 @@ async def change_setting(
         props={"source": "setup_dashboard", "changed_keys": [key], "changed_count": 1},
     )
     await analytics.written()
-    await interaction.edit_original_response(view=await settings_screen(guild_id))
+    view = await settings_screen(guild_id, picks_managers=admin)
+    await interaction.edit_original_response(view=view)
 
 
 class SetupButton(discord.ui.Button[Any]):
@@ -619,11 +740,9 @@ class SetupButton(discord.ui.Button[Any]):
         super().__init__(label=label, emoji=emoji, custom_id=custom_id)
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        """Open the feature for an admin, or say that it needs one."""
-        locale = await interaction_language(interaction)
-        if not is_guild_admin(interaction.user):
-            embed = response_embed("commands.responses.admin_only", locale)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        """Open the feature for whoever may configure Keiko, or say who may."""
+        if not await may_configure(interaction):
+            await refuse_member(interaction, self.command_key)
             return
 
         from app.forms import run_feature_command
@@ -654,7 +773,7 @@ class CommandsButton(discord.ui.Button[Any]):
     """Opens the command list, like the Help button of /setup."""
 
     def __init__(self, label: str) -> None:
-        shown = design.look("setup_dashboard", "below", "help")
+        shown = design.look("setup_dashboard", "below", "commands")
         super().__init__(
             label=label,
             emoji=shown.emoji or None,
@@ -663,8 +782,7 @@ class CommandsButton(discord.ui.Button[Any]):
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        """Open the command list from the greeting."""
-        await interaction_language(interaction)
+        """Open the command list from the greeting, in the server's language."""
         await opener("help")(interaction, "greeting_button")
 
 
@@ -699,22 +817,15 @@ def _build_language_select(locale: str, callback: Opens) -> Select[discord.ui.Vi
     )
 
 
-def _category_lines(locale: str) -> str:
-    line = ml("setup.ui.texts.greeting_category", locale)
-    lines = []
-    for category, emoji in PARENT_GROUPS.items():
-        names = [
+def _feature_names(category: str, locale: str) -> str:
+    return join_names(
+        [
             command_text(feature, "command.setup.label", locale)
             for feature in setup_features()
             if feature.category == category
-        ]
-        if not names:
-            continue
-        name = ml(f"setup.ui.texts.categories.{category}", locale)
-        lines.append(
-            fill(line, emoji=emoji, name=name, features=join_names(names, locale))
-        )
-    return "\n".join(lines)
+        ],
+        locale,
+    )
 
 
 def greeting_card(locale: str) -> NamedCard:
@@ -726,8 +837,12 @@ def greeting_card(locale: str) -> NamedCard:
     tricks = ml(f"{rows}.tricks.description", locale)
 
     card = _card(copy.title, copy.description)
-    card_row(card.container, fill(tricks, categories=_category_lines(locale)))
+    categories = category_lines(
+        locale, "texts.category_features", lambda group: _feature_names(group, locale)
+    )
+    card_row(card.container, fill(tricks, categories=categories))
     card_row(card.container, ml(f"{rows}.start.description", locale))
+    card_row(card.container, ml(f"{rows}.who.description", locale))
     card_row(card.container, ml(f"{rows}.help.description", locale))
     _footer(card.container, copy.footer)
     return card
@@ -771,7 +886,7 @@ class GreetingsView(discord.ui.LayoutView):
         self.add_item(
             discord.ui.ActionRow(
                 DashboardButton(label=dashboard_label, locale=locale),
-                CommandsButton(ml("buttons.help.label", locale)),
+                CommandsButton(ml("buttons.commands.label", locale)),
             )
         )
 

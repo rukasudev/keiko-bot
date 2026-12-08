@@ -32,6 +32,7 @@ from app.core.servers import interaction_language
 from app.core.utils import ml
 from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server
+from tests.helpers.components import card_texts
 from tests.mocks.discord import (
     MockInteraction,
     create_guild,
@@ -114,7 +115,8 @@ async def test_an_error_speaks_the_servers_language(deps, server):
 
     answer = interaction.get_last_response()
     assert answer["ephemeral"] is True
-    assert answer["embed"].title == ml("commands.responses.admin_only.title", server)
+    title = ml("commands.responses.admin_only.title", server)
+    assert card_texts(answer["view"])[0] == f"## {title}"
 
 
 @LANGUAGES

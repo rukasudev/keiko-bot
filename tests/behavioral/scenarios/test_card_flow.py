@@ -458,8 +458,8 @@ async def test_only_an_admin_opens_an_expired_form_again(scenario_factory, deps)
 
     await scenario.click_after_restart(reopen, on=message)
 
-    told = scenario.outputs[-1]
-    assert told["embed"]["title"] == ml("commands.responses.admin_only.title", LOCALE)
+    title = ml("commands.responses.admin_only.title", LOCALE)
+    assert card_texts(scenario.live_messages[-1].view)[0] == f"## {title}"
     assert scenario.sessions == [], "nothing opened"
 
 

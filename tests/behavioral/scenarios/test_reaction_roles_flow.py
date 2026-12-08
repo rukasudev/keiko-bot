@@ -173,13 +173,13 @@ async def test_a_role_that_moderates_the_server_is_kept_with_a_warning(
 
 
 async def test_the_slash_command_opens_the_reaction_roles_setup(scenario_factory, deps):
-    """`/moderações cargos reação` opens the same first screen of the Cargos por
-    Reação setup that `/configurar` opens."""
-    from app.commands.reaction_roles.cog import ReactionRoles
+    """`/configurar funcionalidade:Cargos por Reação` opens the same first screen of
+    the Cargos por Reação setup that `/configurar`'s button opens."""
+    from app.commands.setup.service import open_setup_dashboard
 
     by_command = scenario_factory(locale="pt-br")
     by_command.user.guild_permissions = discord.Permissions(administrator=True)
-    await by_command.run_command(ReactionRoles.reaction_roles, ReactionRoles(deps.bot))
+    await by_command.run(open_setup_dashboard, "slash", flows.FORM, name="/configurar")
     by_setup = await scenario_factory(locale="pt-br").start_command(flows.FORM)
 
     assert by_command.rendered_summary == by_setup.rendered_summary

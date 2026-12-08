@@ -11,8 +11,9 @@ from app.types.cogs import GroupCog, Leaves
 
 
 @app_commands.guild_only()
+@app_commands.default_permissions(manage_messages=True)
 class Moderations(GroupCog, name=locale_str("moderations", type="groups")):
-    """/moderations."""
+    """/moderations, shown to whoever may manage messages."""
 
     group_key: ParentGroup = "moderations"
 

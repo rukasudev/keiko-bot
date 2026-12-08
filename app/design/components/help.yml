@@ -1,0 +1,106 @@
+name: help
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: /ajuda
+  category: display
+  description: >-
+    A private card about Keiko itself, beside Keiko's nerd picture, in short blocks of
+    one idea each: who Keiko is, a short line per category of features, then how to
+    start for whoever configures Keiko or where the commands and the support are for a
+    member, with Configurar (only for whoever configures Keiko), Comandos, Suporte and
+    Adicionar o Keiko under the card.
+  when_to_use: /ajuda.
+  dont:
+  - Never offer Configurar or tell a member to turn features on.
+  - >-
+    Never list every feature of a category or a command in code on this card: a
+    category's line names a few of its features in plain words.
+  notes: >-
+    Whether the reader configures Keiko comes from may_configure; which categories have
+    features from the registry (help_categories, through category_lines). /comandos is
+    the paged list of the commands the reader can use, an embed outside this catalog
+    (send_commands). The page sets the picture, the Comandos look and the text roles.
+  open_questions: []
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: nerd
+  actions:
+  - group: below
+    items:
+    - name: commands
+      description: >-
+        Under /ajuda's card, after Configurar when it shows; it opens /comandos.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    content: [help.ui.cards.help]
+    description: '"## 🐶 Oi, eu sou o Keiko!", Keiko''s nerd picture beside it.'
+  - name: description
+    type: text
+    style: body
+    content: [help.ui.cards.help]
+    description: Who Keiko is, one sentence.
+  - name: rows
+    type: text
+    content: [help.ui.cards.help]
+    description: >-
+      A short line per category, then how to start or where the commands and the support
+      are, each block under a divider.
+  - name: footer
+    type: text
+    style: secondary
+    content: [vocabulary.fallbacks.footer]
+    description: A divider and the report line.
+  - name: buttons
+    type: buttons
+    description: >-
+      One row under the card: Configurar for whoever configures Keiko, then Comandos,
+      Suporte and Adicionar o Keiko.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: admin
+    description: >-
+      For an admin or a Gerente do Keiko: the last block says to tap Configurar, which
+      comes first under the card.
+  - name: member
+    description: >-
+      For anyone else: the last block says where the commands and the support are, and
+      no Configurar.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      /ajuda shows a short line per category and how to start for its reader, then
+      Configurar only for whoever configures Keiko, Comandos, Suporte and Adicionar o
+      Keiko.
+    by:
+    - tests/behavioral/regressions/test_help.py::test_help_shows_what_keiko_does_and_where_to_start_for_its_reader
+
+  # Source: the code that draws it.
+  source:
+    entry: /ajuda (send_help).
+    files:
+    - app/commands/help/service.py:help_card
+    - app/commands/help/service.py:send_help
+    - app/commands/help/service.py:help_categories
+    - app/core/utils.py:category_lines
+    content:
+    - help.ui.cards.help
+    - help.ui.texts.category
+    - help.ui.texts.categories
+    - texts.categories
+    - setup.ui.buttons.dashboard
+    - buttons.commands
+    - buttons.support
+    - buttons.invite
+    - vocabulary.fallbacks.footer

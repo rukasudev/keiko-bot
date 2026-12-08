@@ -1,15 +1,4 @@
 command:
-  slash:
-    subgroup:
-      en-us: youtube
-      pt-br: youtube
-    name:
-      en-us: lives
-      pt-br: lives
-    description:
-      en-us: Keiko lets the server know when your favorite channels go live on YouTube
-      pt-br: Keiko avisa o servidor quando seus canais favoritos entram ao vivo no YouTube
-
   setup:
     label:
       en-us: YouTube Streams

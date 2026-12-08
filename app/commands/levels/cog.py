@@ -1,39 +1,14 @@
-"""The /community xp levels command, and the loops that write the XP it gathers and
-credit the time members spend in a call."""
+"""The loops that write the XP members gather and credit the time they spend in a
+call."""
 
 from typing import Any
 
-import discord
 from discord.ext import tasks
 
 from app.bot import DiscordBot
 from app.commands.levels.service import checkpoint_calls, gathered, rebuild_calls
 from app.constants import Commands as constants
 from app.core.tallies import TalliesFlush
-from app.decorators import keiko_admin_only, keiko_command
-from app.forms import open_feature
-from app.translator import locale_str
-from app.types.cogs import Group
-
-
-class Levels(  # noqa: D101 - discord.py sends a Group's docstring as its description
-    Group,
-    name=locale_str("xp", type="subgroup", namespace="levels.command.slash"),
-):
-    def __init__(self, bot: DiscordBot) -> None:
-        self.bot = bot
-        super().__init__()
-
-    @keiko_command(
-        name=locale_str("levels", type="name", namespace="levels.command.slash"),
-        description=locale_str(
-            "desc", type="description", namespace="levels.command.slash"
-        ),
-    )
-    @keiko_admin_only
-    async def levels(self, interaction: discord.Interaction) -> None:
-        """Open the setup form, or the manager of XP and levels."""
-        await open_feature(interaction, "levels")
 
 
 class LevelsFlush(TalliesFlush):

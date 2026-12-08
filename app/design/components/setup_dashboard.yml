@@ -21,7 +21,7 @@ docs:
     look of /setup's own buttons (Configurar and Gerenciar beside a feature, Permissões,
     the greeting's Configurar), from its copy.yml. The page sets the look of the buttons
     beside the first page's rows (the row `beside`), of Anterior, Próxima and Voltar
-    (the row `navigation`), of Ajuda and Histórico (the row `below`), the accent,
+    (the row `navigation`), of Comandos and Histórico (the row `below`), the accent,
     Keiko's picture and the text roles. The feature buttons of greetings sent before
     beta.2 are registered so they keep answering, never drawn again: Discord keeps their
     look on the old message.
@@ -53,14 +53,14 @@ keiko:
         again.
   - group: below
     items:
-    - name: help
+    - name: commands
       emoji: 📚
       description: >-
         First under the first page's card, and after Configurar on the greeting; it
-        opens the command list.
+        opens the command list, /comandos.
     - name: history
       description: >-
-        After Ajuda under the first page's card, the server's changes across every
+        After Comandos under the first page's card, the server's changes across every
         feature.
     - name: permissions
       description: >-
@@ -123,7 +123,7 @@ interface:
     description: >-
       The first page: the server settings, then each category in the order /setup
       declares it, how many of its features are on and what it does, each beside a grey
-      button; under the card Ajuda, Histórico, Permissões and Suporte.
+      button; under the card Comandos, Histórico, Permissões and Suporte.
   - name: category
     description: >-
       A category's page: each of its features with its state as a word and what it does,
@@ -137,7 +137,10 @@ interface:
   - name: settings
     description: >-
       The server settings: one row per value, the value quoted under what it is for, its
-      select under it, then a grey Voltar.
+      select under it: the language, the time zone, the prefix, the Gerentes do Keiko
+      (roles that configure Keiko besides the admins, picked on a role select only an
+      admin sees, @everyone refused where it is picked) and whether Keiko shows his
+      invite in his messages (Sim or Não), then a grey Voltar.
   - name: permissions
     description: >-
       Keiko's permissions: a `-#` line above the title says where the page lives
@@ -149,8 +152,9 @@ interface:
   - name: greeting
     description: >-
       What a server gets when Keiko joins, in its language: the card with the tricks of
-      each category, then its language select, the blue 🔧 Configurar and the grey 📚
-      Ajuda.
+      each category, how to start, the line that says who configures (admins and
+      Gerentes do Keiko, through /configurar) and who moderates (/moderação), then its
+      language select, the blue 🔧 Configurar and the grey 📚 Comandos.
 
   # Tests: the rules it must keep, and the tests that guarantee them.
   tests:
@@ -176,7 +180,7 @@ interface:
     - tests/behavioral/regressions/test_ui.py::test_the_voltar_of_the_settings_screen_is_grey
   - rule: >-
       The greeting is drawn like /setup, Keiko beside its title, and offers its
-      language, then Configurar and Ajuda.
+      language, then Configurar and Comandos.
     by:
     - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_is_a_card_with_keiko_beside_its_title
     - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_offers_the_language_then_setup_and_help
@@ -210,7 +214,7 @@ interface:
     - setup.ui.cards.permissions
     - buttons.permissions
     - setup.ui.buttons.dashboard
-    - buttons.help
+    - buttons.commands
     - buttons.history
     - buttons.support
     - buttons.previous_page

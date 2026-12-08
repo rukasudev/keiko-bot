@@ -11,17 +11,6 @@ facts:
     description: The StreamElements channel the feature answers for.
 
 command:
-  slash:
-    subgroup:
-      en-us: streamelements
-      pt-br: comandos
-    name:
-      en-us: commands
-      pt-br: streamelements
-    description:
-      en-us: Keiko answers StreamElements commands right here in your Discord chat
-      pt-br: Keiko responde a comandos do StreamElements aqui no chat do Discord
-
   setup:
     label:
       en-us: StreamElements Commands

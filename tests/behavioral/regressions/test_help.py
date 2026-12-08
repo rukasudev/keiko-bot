@@ -1,13 +1,17 @@
-"""/help (`/ajuda`): the list of Keiko's commands, answered only to whoever asked, with
-the slash commands and the message apps everyone can run first and, for whoever takes
-care of the server, what configures Keiko."""
+"""/comandos (`/commands`): the paged list of the commands a member can use in the
+server, answered only to whoever asked, the commands everyone can run first and, for
+whoever may run them, the moderator's and the setup's; and /ajuda (`/help`), what
+Keiko does and where to start."""
 import discord
 import pytest
 
-from app.commands.help.service import ExecuteCommandButton, send_help
-from app.core.commands import PARENT_GROUPS, commands
-from app.core.utils import fill, ml
-from app.forms.features import feature_keys
+from app.commands.help.service import help_categories, send_commands, send_help
+from app.core.facts import facts
+from app.core.utils import ml
+from app.ui.embed import card_copy
+from tests.behavioral.harness.copy_keys import copy_text
+from tests.generators.moderations import recorded_server
+from tests.helpers.components import button_labels, card_texts
 from tests.helpers.slash_tree import synced_tree
 from tests.mocks.discord import create_guild, create_member
 
@@ -18,15 +22,21 @@ pytestmark = [
 ]
 
 LINES = "help.ui.records.commands.lines"
+GERENTE_ROLE = "Moderator"
 
 
-def reader(scenario_factory, permissions, locale="pt-br"):
-    """A scenario whose member holds `permissions` in a server Keiko may do anything in."""
+def reader(scenario_factory, permissions, locale="pt-br", gerente=False):
+    """A scenario whose member holds `permissions` in a server Keiko may do anything
+    in, and the role the server named among its Gerentes do Keiko when `gerente`."""
     server = create_guild()
     server.me.guild_permissions = discord.Permissions.all()
-    member = create_member(server, id=555, name="Reader")
+    roles = [GERENTE_ROLE] if gerente else []
+    member = create_member(server, id=555, name="Reader", roles=roles)
     member.guild_permissions = permissions
-    return scenario_factory(locale=locale, guild=server, user=member)
+    scenario = scenario_factory(locale=locale, guild=server, user=member)
+    gerentes = [str(role.id) for role in server.roles if role.name == GERENTE_ROLE]
+    recorded_server(scenario.db, server.id, language=locale, managers=gerentes)
+    return scenario
 
 
 def shown_commands(value, listed):
@@ -46,9 +56,9 @@ def shown_commands(value, listed):
 
 
 async def every_page(scenario, listed):
-    """`/ajuda` typed by the scenario's member, every page turned: each field's title
-    with the commands it names, the titles of each page, and the first answer."""
-    await scenario.run(send_help, name="/ajuda")
+    """`/comandos` typed by the scenario's member, every page turned: each field's
+    title with the commands it names, the titles of each page, and the first answer."""
+    await scenario.run(send_commands, name="/comandos")
     answer = scenario.outputs[-1]
     fields = {}
     pages = []
@@ -62,16 +72,16 @@ async def every_page(scenario, listed):
         await scenario.click(">")
 
 
-def group_title(group, locale):
-    """A group's field title: its emoji and its name as members type it, capitalized."""
-    name = ml(f"texts.groups.{group}", locale).capitalize()
-    return fill(ml(f"{LINES}.group", locale), emoji=PARENT_GROUPS[group], name=name)
-
-
-def under(group, listed, locale):
-    """The commands a reader types under `group`."""
-    path = f"/{ml(f'texts.groups.{group}', locale)} "
-    return [command.name for command in listed if command.name.startswith(path)]
+def names(listed, audience, menu=False, about=None):
+    """The names of the listed commands for `audience`, menus or slash commands, in
+    name order, only the ones about Keiko or only the others when `about` says."""
+    return sorted(
+        command.name
+        for command in listed
+        if command.audience == audience
+        and command.menu == menu
+        and (about is None or command.about == about)
+    )
 
 
 def menus_field(fields, locale):
@@ -89,17 +99,16 @@ async def test_the_help_lists_what_a_member_can_run(scenario_factory, locale):
     for the whole channel.
 
     Shared behaviour: `listed_commands` (`app/core/app_commands.py`), the commands of
-    the tree Keiko syncs, read by `send_help`. Consumer that exposed it: /ajuda typed by
-    a member, on the PR9 front-door review.
+    the tree Keiko syncs, read by `send_commands`. Consumer that exposed it: /ajuda
+    typed by a member, on the PR9 front-door review.
 
-    Guaranteed: a member's /help, answered only to them, lists every slash command
-    anyone can run under the general commands on the first page, the ones about
-    Keiko itself (/help, /ping, /report, /support) under Keiko's Tricks on the next,
-    then every message app anyone can run under how to reach them on a page of
-    their own, and nothing that configures Keiko.
+    Guaranteed: a member's /comandos, answered only to them, lists every slash command
+    anyone can run under the general commands on the first page, the ones about Keiko
+    itself (/help, /commands, /ping, /report, /support) under Keiko's Tricks on the
+    next, then every message app anyone can run under how to reach them on a page of
+    their own, and nothing that moderates or configures Keiko.
     """
     listed = (await synced_tree()).listed[locale]
-    anyone = [command for command in listed if not command.configures]
 
     fields, pages, answer = await every_page(
         reader(scenario_factory, discord.Permissions.none(), locale), listed
@@ -107,127 +116,151 @@ async def test_the_help_lists_what_a_member_can_run(scenario_factory, locale):
 
     general, about = ml(f"{LINES}.general", locale), ml(f"{LINES}.about", locale)
     assert pages == [[general], [about], [ml(f"{LINES}.menus", locale)]]
-    assert sorted(fields[general]) == sorted(
-        command.name for command in anyone if not command.menu and not command.about
-    )
-    assert sorted(fields[about]) == sorted(
-        command.name for command in anyone if command.about
-    )
-    assert {command.english for command in anyone if command.about} == {
+    assert sorted(fields[general]) == names(listed, "everyone", about=False)
+    assert sorted(fields[about]) == names(listed, "everyone", about=True)
+    assert {command.english for command in listed if command.about} == {
         "/help",
+        "/commands",
         "/ping",
         "/report",
         "/support",
     }
     assert menus_field(fields, locale) == (
         ml(f"{LINES}.menus_path", locale),
-        sorted(command.name for command in anyone if command.menu),
+        names(listed, "everyone", menu=True),
     )
     assert answer["ephemeral"] is True
 
 
 @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+@pytest.mark.parametrize(
+    "permissions,gerente,moderates,configures",
+    [
+        pytest.param(
+            discord.Permissions(manage_messages=True), False, True, False, id="moderator"
+        ),
+        pytest.param(
+            discord.Permissions(manage_guild=True), False, False, True, id="manager"
+        ),
+        pytest.param(
+            discord.Permissions(administrator=True), False, True, True, id="administrator"
+        ),
+        pytest.param(discord.Permissions.none(), True, True, True, id="gerente"),
+    ],
+)
 async def test_the_help_adds_what_configures_keiko_for_whoever_manages_the_server(
-    scenario_factory, locale
+    scenario_factory, locale, permissions, gerente, moderates, configures
 ):
     """Broke as: /help listed no /setup, no /integrations command and no message menu
     to anyone, and gave a moderator the same list as a member.
 
-    Shared behaviour: `listed_commands` (`app/core/app_commands.py`) and the one rule
-    of who configures Keiko, `is_guild_admin` (`app/core/utils.py`), read by
-    `send_help`. Consumer that exposed it: /ajuda typed by a moderator with Manage
-    Server, on the PR9 front-door review.
+    Shared behaviour: `listed_commands` (`app/core/app_commands.py`) and the rules of
+    who moderates and who configures Keiko, `may_moderate` and `may_configure`
+    (`app/core/servers.py`), read by `send_commands`. Consumer that exposed it: /ajuda
+    typed by a moderator with Manage Server, on the PR9 front-door review.
 
-    Guaranteed: whoever holds Manage Server gets, after the general commands and the
-    ones about Keiko, every
-    message app, the link check among them, then the slash commands that configure
-    Keiko outside a group under setup, then one field per parent group in /setup's
-    order, titled by its emoji and its name, each listing every command under it,
-    two fields a page, privately; a parent group that holds no command yet has no
-    field.
+    Guaranteed: whoever configures Keiko (Administrator, Manage Server or a Gerente do
+    Keiko) gets the slash commands that do (/configurar) under Setup first and the
+    message apps that configure Keiko, the link check among them, two fields a page,
+    privately; whoever may manage messages or is a Gerente do Keiko gets the
+    moderator's commands (/moderação limpar) under Moderation, after the general
+    commands and Keiko's tricks and before the message apps, which come last (Lucas,
+    admin access round on the local bot); a moderator who does not configure Keiko
+    never sees /configurar.
     """
     listed = (await synced_tree()).listed[locale]
-    grouped = {group: under(group, listed, locale) for group in PARENT_GROUPS}
-    in_a_group = {name for names in grouped.values() for name in names}
+    scenario = reader(scenario_factory, permissions, locale, gerente=gerente)
 
-    fields, pages, answer = await every_page(
-        reader(scenario_factory, discord.Permissions(manage_guild=True), locale), listed
-    )
+    fields, pages, answer = await every_page(scenario, listed)
 
     titles = [
+        *([ml(f"{LINES}.setup", locale)] if configures else []),
         ml(f"{LINES}.general", locale),
         ml(f"{LINES}.about", locale),
+        *([ml(f"{LINES}.moderation", locale)] if moderates else []),
         ml(f"{LINES}.menus", locale),
-        ml(f"{LINES}.setup", locale),
-        *(group_title(group, locale) for group in PARENT_GROUPS if grouped[group]),
     ]
-    assert pages == [titles[index : index + 2] for index in range(0, len(titles), 2)]
-    assert not any(
-        group_title(group, locale) in fields
-        for group in PARENT_GROUPS
-        if not grouped[group]
-    )
-    assert menus_field(fields, locale) == (
-        ml(f"{LINES}.menus_path", locale),
-        sorted(command.name for command in listed if command.menu),
-    )
-    assert sorted(fields[ml(f"{LINES}.setup", locale)]) == sorted(
-        command.name
-        for command in listed
-        if command.configures and not command.menu and command.name not in in_a_group
-    )
-    used = {command.group for command in commands() if command.group}
-    for group, names in grouped.items():
-        assert bool(names) == (group in used), group
-        if names:
-            assert sorted(fields[group_title(group, locale)]) == sorted(names), group
+    size = 2 if configures else 1
+    assert pages == [titles[index : index + size] for index in range(0, len(titles), size)]
+    menus = names(listed, "everyone", menu=True)
+    if configures:
+        menus = sorted([*menus, *names(listed, "admins", menu=True)])
+        assert sorted(fields[ml(f"{LINES}.setup", locale)]) == names(listed, "admins")
+    assert menus_field(fields, locale) == (ml(f"{LINES}.menus_path", locale), menus)
+    if moderates:
+        moderation = sorted(fields[ml(f"{LINES}.moderation", locale)])
+        assert moderation == names(listed, "moderators")
+        assert all(
+            command.english.startswith("/moderation ")
+            for command in listed
+            if command.audience == "moderators"
+        )
+    admins = {command.english for command in listed if command.audience == "admins"}
+    assert "/setup" in admins
     assert answer["ephemeral"] is True
 
 
-async def features_offered(scenario):
-    """`/ajuda` typed by the scenario's member, every command of every page picked:
-    the features its Executar button opens, by the command's name."""
-    await scenario.run(send_help, name="/ajuda")
-    offered = {}
-    while True:
-        [select] = [
-            item
-            for item in scenario.current_message.registered_items
-            if isinstance(item, discord.ui.Select)
-        ]
-        for name in [option.label for option in select.options]:
-            await scenario.select_option(name)
-            offered[name] = [
-                item.command_key
-                for item in scenario.current_message.registered_items
-                if isinstance(item, ExecuteCommandButton)
-            ]
-            await scenario.click(ml("buttons.back.label", scenario.locale))
-        if scenario.component(">").disabled:
-            return offered
-        await scenario.click(">")
-
-
-async def test_every_feature_opens_from_the_help_for_whoever_configures_keiko(
-    scenario_factory,
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+@pytest.mark.parametrize(
+    "permissions,gerente,configures",
+    [
+        pytest.param(discord.Permissions(administrator=True), False, True, id="admin"),
+        pytest.param(discord.Permissions.none(), True, True, id="gerente"),
+        pytest.param(
+            discord.Permissions(manage_messages=True), False, False, id="moderator"
+        ),
+        pytest.param(discord.Permissions.none(), False, False, id="member"),
+    ],
+)
+async def test_help_shows_what_keiko_does_and_where_to_start_for_its_reader(
+    scenario_factory, locale, permissions, gerente, configures
 ):
-    """Broke as: picking /moderações aniversários lembretes in /ajuda showed no
-    Executar button: the help took a command's feature from the name of the Python
-    method behind it (`reminders`), while the birthdays feature is
-    `reminders_birthday`.
+    """/ajuda, privately, shows what Keiko does, a short line per category for every
+    reader, then how to start: whoever configures Keiko is told to tap Configurar,
+    which comes first under the card and opens /configurar; anyone else is told where
+    the commands and the support are, and gets no Configurar. Comandos opens the
+    command list, and the invite counts /ajuda as its place."""
+    scenario = reader(scenario_factory, permissions, locale, gerente=gerente)
 
-    Shared behaviour: the feature `listed_commands` (`app/core/app_commands.py`)
-    gives each listed command, read by the help's command select. Consumer that
-    exposed it: /ajuda by a Manage Server moderator, on the PR9 round 4 review.
+    await scenario.run(send_help, name="/ajuda")
 
-    Guaranteed: whoever configures Keiko finds every feature /setup offers behind
-    exactly one command of /ajuda, whose Executar opens it; no other command offers
-    Executar.
-    """
-    scenario = reader(scenario_factory, discord.Permissions(manage_guild=True))
+    texts = card_texts(scenario.current_message.view)
+    assert texts[0] == f"## {card_copy('help.ui.cards.help', locale).title}"
+    tricks = copy_text(
+        "help.ui.cards.help.rows.tricks.description",
+        locale,
+        categories=help_categories(locale),
+    )
+    start = "start" if configures else "more"
+    other = "more" if configures else "start"
+    rows = "help.ui.cards.help.rows"
+    assert tricks in texts
+    assert copy_text(f"{rows}.{start}.description", locale) in texts
+    assert copy_text(f"{rows}.{other}.description", locale) not in texts
+    setup = [ml("setup.ui.buttons.dashboard.label", locale)] if configures else []
+    assert button_labels(scenario.current_message) == [
+        *setup,
+        ml("buttons.commands.label", locale),
+        ml("buttons.support.label", locale),
+        ml("buttons.invite.label", locale),
+    ]
+    [invite] = [
+        item
+        for item in scenario.current_message.registered_items
+        if isinstance(item, discord.ui.Button) and item.url and "source" in item.url
+    ]
+    assert invite.url.endswith("?source=help")
+    assert scenario.outputs[-1]["ephemeral"] is True
+    help_message = scenario.current_message
 
-    offered = await features_offered(scenario)
+    await scenario.click(ml("buttons.commands.label", locale))
 
-    opened = [key for keys in offered.values() for key in keys]
-    assert sorted(opened) == sorted(feature_keys())
-    assert all(len(keys) <= 1 for keys in offered.values())
+    title = ml("help.ui.records.commands.title", locale)
+    assert scenario.outputs[-1]["embed"]["title"] == title
+
+    if configures:
+        await scenario.click(ml("setup.ui.buttons.dashboard.label", locale), on=help_message)
+
+        told = facts("setup", all_configured=False)
+        hub = card_copy("setup.ui.cards.dashboard", locale, told).title
+        assert card_texts(scenario.live_messages[-1].view)[0] == f"## {hub}"

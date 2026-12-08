@@ -1,15 +1,4 @@
 command:
-  slash:
-    subgroup:
-      en-us: block
-      pt-br: bloquear
-    name:
-      en-us: words
-      pt-br: palavras
-    description:
-      en-us: Keiko asks Discord's AutoMod to block the words you don't want in your server
-      pt-br: Keiko pede ao AutoMod do Discord para bloquear as palavras que você não quer no servidor
-
   setup:
     label:
       en-us: Word Blocking

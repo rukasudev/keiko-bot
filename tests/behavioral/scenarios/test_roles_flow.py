@@ -1380,13 +1380,13 @@ async def test_time_roles_are_kept_shortest_first(scenario_factory, deps):
 
 
 async def test_the_slash_command_opens_the_auto_roles_setup(scenario_factory, deps):
-    """`/moderações cargos automáticos` opens the same first screen of the Cargos
-    Automáticos setup that `/configurar` opens."""
-    from app.commands.roles.cog import Roles
+    """`/configurar funcionalidade:Cargos Automáticos` opens the same first screen of
+    the Cargos Automáticos setup that `/configurar`'s button opens."""
+    from app.commands.setup.service import open_setup_dashboard
 
     by_command = scenario_factory(locale="pt-br")
     by_command.user.guild_permissions = discord.Permissions(administrator=True)
-    await by_command.run_command(Roles.default_roles, Roles(deps.bot))
+    await by_command.run(open_setup_dashboard, "slash", roles.FORM, name="/configurar")
     by_setup = await scenario_factory(locale="pt-br").start_command(roles.FORM)
 
     assert by_command.rendered_summary == by_setup.rendered_summary

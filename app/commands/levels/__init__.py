@@ -1,7 +1,7 @@
 """XP and levels: XP for chatting and for calls, the levels it reaches, the roles by
 XP and the announcement of who levels up, declared once."""
 
-from app.commands.levels.cog import Levels, LevelsFlush
+from app.commands.levels.cog import LevelsFlush
 from app.commands.levels.members import (
     LevelsMembers,
     member_buttons,
@@ -21,9 +21,9 @@ from app.core.commands import Command, Hooks
 
 COMMAND = Command(
     key="levels",
-    cogs=(Levels, LevelsFlush, LevelsMembers),
+    cogs=(LevelsFlush, LevelsMembers),
     feature=FEATURE,
-    group="community",
+    category="community",
     on_setup=True,
     emoji="⭐",
     hooks=Hooks(

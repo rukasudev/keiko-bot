@@ -52,6 +52,9 @@ facts:
     type: enum
     values: [not_configured, paused, active]
     description: Whether a feature is set up in the server, and whether it is on.
+  features:
+    type: text
+    description: The features of a category, joined in one phrase.
   field:
     type: text
     description: The label of the field a refusal points at, as the card draws it.

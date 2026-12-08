@@ -5,7 +5,7 @@ import hmac
 from importlib import import_module
 from io import BytesIO
 from re import finditer, fullmatch
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
 from urllib.parse import urlencode
 
 import discord
@@ -17,11 +17,13 @@ from app.constants import Commands as commands_constants
 from app.constants import FeaturePermissions, supported_locales
 from app.constants import LogTypes as logconstants
 from app.core.commands import (
+    PARENT_GROUPS,
     Command,
     command_for,
     commands,
     configure_command,
     setup_feature,
+    setup_features,
 )
 from app.core.facts import filled
 from app.core.i18n import CopyBlock, CopyText, Plural, block
@@ -362,6 +364,23 @@ class SetupRow(CopyBlock):
 def command_text(command: Command, path: str, locale: str | discord.Locale) -> str:
     """The text a command writes under `path` of its own copy, as `ml` resolves it."""
     return ml(f"{command.key}.{path}", locale)
+
+
+def category_lines(locale: str, line: str, features: Callable[[str], str]) -> str:
+    """One line per category /setup offers features in, in the declared order: the
+    text `line` names, filled with the category's emoji, its name and what
+    `features` says of its features."""
+    offered = {feature.category for feature in setup_features()}
+    return "\n".join(
+        fill(
+            ml(line, locale),
+            emoji=emoji,
+            name=ml(f"texts.categories.{category}", locale),
+            features=features(category),
+        )
+        for category, emoji in PARENT_GROUPS.items()
+        if category in offered
+    )
 
 
 def get_command_by_key(bot, key: str) -> discord.app_commands.Command:

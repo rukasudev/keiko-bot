@@ -380,7 +380,7 @@ events:
     version: 1
     collection: interactions
     description: The /setup dashboard was opened.
-    recorded_in: app/commands/setup/service.py — open_setup_dashboard, from /setup and the greeting's Setup button
+    recorded_in: app/commands/setup/service.py — open_setup_dashboard, from /setup, the greeting's Setup button and the Configurar of /ajuda and /comandos
     actor: user
     props: [source]
 

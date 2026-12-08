@@ -1,8 +1,11 @@
 # open: fact names -> a fact the code passes
 facts:
+  categories:
+    type: text
+    description: The line of each category of features, joined.
   configures:
     type: boolean
-    description: Whether the reader of the command list may configure Keiko in the server.
+    description: Whether the reader may configure Keiko in the server.
   ping:
     type: number
     description: Keiko's latency to Discord, in milliseconds.
@@ -13,10 +16,17 @@ command:
       en-us: help
       pt-br: ajuda
     description:
-      en-us: Keiko shows you how to use his commands
-      pt-br: Keiko te mostra como usar os comandos dele
-    # open: the folder's other app commands -> a SlashCommand
+      en-us: Keiko shows what he does and where to get help
+      pt-br: Keiko mostra o que ele faz e onde pedir ajuda
+    # open: the folder's other app commands -> the command Discord shows
     commands:
+      list:
+        name:
+          en-us: commands
+          pt-br: comandos
+        description:
+          en-us: Keiko lists the commands you can use here
+          pt-br: Keiko mostra os comandos que você pode usar aqui
       ping:
         name:
           en-us: ping
@@ -26,8 +36,55 @@ command:
           pt-br: Keiko mostra o tempo de resposta dele agora
 
 ui:
+  # open: screen names -> a Card
+  cards:
+    help:
+      title:
+        en-us: 🐶 Hi, I'm Keiko!
+        pt-br: 🐶 Oi, eu sou o Keiko!
+      description:
+        en-us: I'm a pup who helps look after your server! Here's what I can do ✨
+        pt-br: Sou um cãozinho que ajuda a cuidar do seu servidor! Olha só o que eu sei fazer ✨
+      # open: row names -> a CardRow
+      rows:
+        tricks:
+          description:
+            en-us: "$categories\n🌐 **Utility** · message translation"
+            pt-br: "$categories\n🌐 **Utilitário** · tradução de mensagens"
+        start:
+          description:
+            en-us: To get started, tap **Setup** below and I'll guide you step by step! ⚙️
+            pt-br: Para começar, toque em **Configurar** aqui embaixo e eu te guio passo a passo! ⚙️
+          when:
+            key: help.facts.configures
+            is: true
+        more:
+          description:
+            en-us: Tap **Commands** to see what you can use here. And if you ever get stuck, my team answers in **Support** ❤️
+            pt-br: Toque em **Comandos** para ver o que você pode usar por aqui. E se precisar de *aujuda*, a minha equipe responde no **Suporte** ❤️
+          when:
+            key: help.facts.configures
+            is: false
+
   # open: text names -> a text, or a table of texts
   texts:
+    category:
+      en-us: $emoji **$name** · $features
+      pt-br: $emoji **$name** · $features
+    # open: a category of features -> a few of its features, in plain words
+    categories:
+      moderations:
+        en-us: welcomes, roles and blocking
+        pt-br: boas-vindas, cargos e bloqueios
+      notifications:
+        en-us: streams, videos and birthdays
+        pt-br: lives, vídeos e aniversários
+      community:
+        en-us: XP and levels
+        pt-br: XP e níveis
+      integrations:
+        en-us: StreamElements commands
+        pt-br: comandos do StreamElements
     # open: the barks Keiko may answer a mention with -> a text
     woof:
       once:
@@ -44,10 +101,10 @@ ui:
         en-us: 📚 Available commands
         pt-br: 📚 Comandos disponíveis
       description:
-        en-us: "Here are my commands to make your server even cozier! ✨\n\nTaking care of this server? Use `${context.commands.setup}` to turn on and adjust my features! ⚙️\n\nPick a command below to see what it does and run it right away ⬇️"
-        pt-br: "Esses são os meus comandos para deixar seu servidor ainda mais aconchegante! ✨\n\nCuida deste servidor? Use `${context.commands.setup}` para ativar e ajustar minhas funcionalidades! ⚙️\n\nEscolha um comando abaixo para ver o que ele faz e usar na hora ⬇️"
+        en-us: "Here are my commands to make your server even cozier! ✨\n\nTaking care of this server? Use `${context.commands.setup}` to turn on and adjust my features! ⚙️\n\nPick a command below to see what it does ⬇️"
+        pt-br: "Esses são os meus comandos para deixar seu servidor ainda mais aconchegante! ✨\n\nCuida deste servidor? Use `${context.commands.setup}` para ativar e ajustar minhas funcionalidades! ⚙️\n\nEscolha um comando abaixo para ver o que ele faz ⬇️"
       placeholder:
-        en-us: Select a command
+        en-us: Pick a command
         pt-br: Escolha um comando
       detail:
         title:
@@ -77,12 +134,12 @@ ui:
         menus_path:
           en-us: "Right-click a message (or long-press it on mobile), then go to **Apps** → **Keiko**:"
           pt-br: "Clique com o botão direito numa mensagem (ou segure ela no celular) e vá em **Apps** → **Keiko**:"
+        moderation:
+          en-us: 🛡️ Moderation
+          pt-br: 🛡️ Moderação
         setup:
           en-us: ⚙️ Setup
           pt-br: ⚙️ Configuração
-        group:
-          en-us: $emoji $name
-          pt-br: $emoji $name
         slash_command:
           en-us: ":flying_disc: `$name`"
           pt-br: ":flying_disc: `$name`"
@@ -103,11 +160,3 @@ ui:
         en-us: My current latency is **$ping ms** 🐾
         pt-br: Minha latência atual é de **$ping ms** 🐾
       footer: null
-
-  # open: button names -> a ButtonCopy
-  buttons:
-    execute:
-      label:
-        en-us: Run
-        pt-br: Usar
-      style: primary

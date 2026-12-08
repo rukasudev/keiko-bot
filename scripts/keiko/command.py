@@ -34,15 +34,17 @@ def placeholders(name: str, form: bool) -> Dict[str, str]:
 
 def plan(name: str, form: bool) -> List[Tuple[str, str]]:
     """Each file to write, as (template, path relative to the repository): a form
-    command's cog opens its form itself, so only a plain command gets a service."""
+    command is a feature /configurar opens, with no slash command and no service of
+    its own; a plain command gets its slash command and its service."""
     variant = "form" if form else "plain"
     folder = f"app/commands/{name}"
-    own = "form.yml" if form else "service.py"
-    template = "form.yml.tmpl" if form else "service.plain.py.tmpl"
+    own = [("form.yml.tmpl", f"{folder}/form.yml")] if form else [
+        ("cog.plain.py.tmpl", f"{folder}/cog.py"),
+        ("service.plain.py.tmpl", f"{folder}/service.py"),
+    ]
     return [
-        ("__init__.py.tmpl", f"{folder}/__init__.py"),
-        (f"cog.{variant}.py.tmpl", f"{folder}/cog.py"),
-        (template, f"{folder}/{own}"),
+        (f"__init__.{variant}.py.tmpl", f"{folder}/__init__.py"),
+        *own,
         (f"copy.{variant}.yml.tmpl", f"{folder}/copy.yml"),
         (f"test.{variant}.py.tmpl", f"tests/test_{name}.py"),
     ]

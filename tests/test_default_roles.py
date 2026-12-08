@@ -17,7 +17,6 @@ from app.commands.roles.service import (
     get_roles_to_add,
     set_on_member_join,
 )
-from app.core.commands import command_for
 from app.core.jobs import hand_due_schedules
 from app.core.utils import fill, ml
 from app.data import data
@@ -26,7 +25,6 @@ from app.forms.discord.callbacks import RUNTIME
 from tests.behavioral.harness.driver import FormScenario
 from tests.generators import moderations
 from tests.generators.moderations import recorded_server
-from tests.helpers.slash_tree import synced_tree
 from tests.mocks import MockRole, create_guild, create_member
 
 WARNING = "default_roles.command.panel.info.description"
@@ -563,15 +561,3 @@ class TestTheRolesByTime:
 
         assert await saved_pass(guild.id) is None
         assert roles_of(member) == []
-
-
-@pytest.mark.parametrize(
-    ("locale", "typed"),
-    [("en-us", "/moderation roles auto"), ("pt-br", "/moderação cargos automáticos")],
-)
-async def test_auto_roles_is_typed_by_its_new_name(locale, typed):
-    """The command was `/moderations default roles` (`/moderações cargos padrão`)
-    until it gained the roles by time and became Auto Roles."""
-    tree = await synced_tree()
-
-    assert tree.path_of(command_for("default_roles").cogs, locale) == [typed]

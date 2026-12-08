@@ -6,6 +6,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from discord import app_commands
+from discord.ext import tasks
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
 from app.core.commands import Command, Open, commands
@@ -125,8 +127,8 @@ class CommandCopy(CopyBlock):
     command: CommandPlaces = Field(
         default_factory=CommandPlaces,
         description="The fixed places Keiko's shared screens fill, each read under "
-        "`<key>.command.`; `slash` is required for a command with cogs, `setup` and "
-        "`stats` for one /setup offers.",
+        "`<key>.command.`; `slash` is required for a command with cogs, unless its "
+        "cogs only run loops, `setup` and `stats` for one /setup offers.",
         json_schema_extra={"role": "structure"},
     )
     ui: CommandUi = Field(
@@ -211,8 +213,20 @@ def validated(document: Mapping[str, Any], prefix: str, shared: bool) -> BaseMod
 
 def _missing(command: Command, copy: CommandCopy) -> list[str]:
     needed: list[tuple[str, BaseModel | None, bool]] = [
-        ("command.slash", copy.command.slash, bool(command.cogs)),
+        ("command.slash", copy.command.slash, _offers_app_commands(command)),
         ("command.setup", copy.command.setup, command.on_setup),
         ("command.stats", copy.command.stats, command.on_setup),
     ]
     return [name for name, written, wanted in needed if wanted and written is None]
+
+
+def _offers_app_commands(command: Command) -> bool:
+    return any(not _runs_only_loops(cog) for cog in command.cogs)
+
+
+def _runs_only_loops(cog: type[Any]) -> bool:
+    declared: list[Any] = list(getattr(cog, "__cog_app_commands__", None) or [])
+    if issubclass(cog, app_commands.Group) or declared:
+        return False
+
+    return any(isinstance(value, tasks.Loop) for value in vars(cog).values())
