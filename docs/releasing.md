@@ -510,9 +510,9 @@ the session ends. A saved session reads as a summary:
 
 ```
 ✅ Setup Saved
-`/moderations block links`
+`/setup`
 User @rukasu · Guild `1` · Source `slash` · Admin `yes` · 1m26s · saved
-`00:18:10` `/moderations block links` started
+`00:18:10` `/setup` started
 `00:18:10` setup opened
 `00:19:08` ⚠️ `Link or Website` rejected — link-not-recognized (try 1)
 `00:19:36` 🟢 feature enabled
@@ -524,9 +524,9 @@ A session that went wrong keeps every step:
 
 ```
 ❌ Command Error
-`/moderations block links`
+`/setup`
 User @rukasu · Guild `1` · Source `slash` · Admin `yes` · 52s · failure
-`00:18:10` `/moderations block links` started
+`00:18:10` `/setup` started
 `00:18:10` setup opened
 `00:18:10` step: 🚫 Link Blocking (intro)
 `00:18:16` step: Link Settings (card)

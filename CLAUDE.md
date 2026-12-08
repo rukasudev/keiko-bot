@@ -61,8 +61,8 @@ repository (`tests/test_docs_index.py` fails on one).
 ## Repo map
 
 - `app/commands/<command>/` — one command, one folder: `__init__.py` declares it
-  (`COMMAND = Command(...)`), `cog.py` its slash commands (thin; a feature's calls
-  `open_feature(interaction, key)`), `service.py` its rule and, at its end, `FEATURE`,
+  (`COMMAND = Command(...)`), `cog.py` its slash commands (thin; a feature has none,
+  /configurar opens it), `service.py` its rule and, at its end, `FEATURE`,
   its `FeatureModule`, `copy.yml` its copy and `form.yml` its form, both found beside
   the package; `app/commands/__init__.py` lists them in `COMMANDS`, in load and
   dispatch order (`docs/commands.md`). /configurar and the greeting are

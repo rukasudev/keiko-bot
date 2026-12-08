@@ -67,9 +67,10 @@ engine that moves no screen moves no book.
 
 ## 2. Load and execution path
 
-1. A command's slash command (`app/commands/<command>/cog.py`) calls
-   `open_feature(interaction, key)` (`app/forms/discord/callbacks.py`). The
-   `/setup` buttons reach the same function through `run_feature_command`,
+1. /configurar's `funcionalidade` option (`app/commands/setup/`) calls
+   `open_feature(interaction, key)` (`app/forms/discord/callbacks.py`); a feature
+   has no slash command of its own. The `/setup` buttons and every button that
+   reopens a feature reach the same function through `run_feature_command`,
    beside it (`app.forms`), each caller passing its source.
 2. `Runtime.open_feature` asks the feature module (`feature_for(key)`,
    `app/forms/features/__init__.py`, which reads the `feature` of
@@ -555,10 +556,10 @@ a form that compiles; then:
    follows `.claude/skills/keiko-writing-style/SKILL.md`, and its screens are
    picked from the design system (`docs/design-system.md`, "Flows").
    `pytest tests/forms/form -q` compiles every form on disk.
-2. **The cog**, `app/commands/<x>/cog.py`: the slash command's body calls
-   `open_feature(interaction, key)` (through the service's `manager`, the
-   convention every feature follows), in a subgroup whose `namespace` is the
-   command's `<key>.command.slash` block, under the group the declaration names.
+2. **The declaration**, `app/commands/<x>/__init__.py`: `on_setup=True`, its
+   `emoji` and its `category`, so /configurar lists it on its category page and
+   offers it in its `funcionalidade` option; a feature writes no cog to open its
+   form (a cog only for its own loops or member commands).
 3. **The copy**, `app/commands/<x>/copy.yml` beside it, every text in `en-us` and
    `pt-br` under a key relative to the command, each in the block of the
    primitive that draws it (`docs/commands.md`), a filled value written `$name`;

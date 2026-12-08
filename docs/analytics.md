@@ -90,6 +90,7 @@ is specific to it.
 | `Events.on_interaction` / `on_guild_join` / `on_guild_remove` | `app/core/events.py` | `command.invoked`, `guild.joined`, `guild.removed` |
 | `Errors.on_app_command_error` | `app/core/errors.py` | `command.failed`, with the command and the error type; the traceback stays in the error channel and the logs |
 | `GreetingsView.send` | `app/commands/setup/service.py` | `guild.greeting_sent` |
+| `invite` (the Flask route `/v1/invite`) | `app/integrations/http.py` | `invite.clicked`, with the place the link was shown in (`?source=`, kept only as a short slug, `unknown` otherwise), before it redirects to the invite |
 
 The engine decides *which* event a decision produces (`Engine.show`,
 `Engine.refuse`, `_on_back`, `_on_commit_succeeded`, `_back_to_opener`,

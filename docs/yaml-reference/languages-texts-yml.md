@@ -24,4 +24,4 @@ A line that tells the reader to do something by hand, and the buttons its messag
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
 | `text` | text in both locales | required | The line, which keeps naming the way to do it by hand; `$name` marks a value the code fills ($count, $days). |
-| `actions` | list of one of `report_problem`, `support`, `permissions` | required | The buttons the line's message carries, in the order of the design catalog's `message_actions` row. Examples: `["report_problem"]`. Rules: minItems 1. |
+| `actions` | list of one of `report_problem`, `support`, `invite`, `permissions` | required | The buttons the line's message carries, in the order of the design catalog's `message_actions` row. Examples: `["report_problem"]`. Rules: minItems 1. |

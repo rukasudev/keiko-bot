@@ -35,7 +35,7 @@ One embed Keiko answers with, drawn by `response_embed`: an answer, a `ConfirmAc
 | `footer` | text in both locales or null | `null` | The closing subtext line: absent draws the standard /report line, null draws none, a text draws that text, `$name` marking a fact the code passes, and none when it fills to nothing. |
 | `empty` | text in both locales or null | `null` | The body drawn instead of `description` while there is nothing to list (the /setup permissions report). |
 | `overrides` | list of ResponseOverride | `[]` | The title or description drawn while a rule on the facts holds, the first item whose rule holds winning (the link check, once it would block the message). |
-| `actions` | list of one of `report_problem`, `support`, `permissions` | `[]` | The buttons the message carries that do what its text tells the reader to do by hand (its footer's `/suporte`), in the order of the design catalog's `message_actions` row; none when left out. Examples: `["support"]`. |
+| `actions` | list of one of `report_problem`, `support`, `invite`, `permissions` | `[]` | The buttons the message carries that do what its text tells the reader to do by hand (its footer's `/suporte`), in the order of the design catalog's `message_actions` row; none when left out. Examples: `["support"]`. |
 | `lines` | map of text in both locales | optional | Line templates the code repeats into the body, keyed by what each says (one line per category). |
 | `fields` | map of ResponseField | optional | The stacked fields below the body, drawn in the order written, keyed by the value the code gives each. |
 

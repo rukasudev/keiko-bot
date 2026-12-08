@@ -10,18 +10,18 @@ What /setup opens and what it turns into, one message edited in place, outside t
 
 Variants:
 
-- `first_page`: The first page: the server settings, then each category in the order /setup declares it, how many of its features are on and what it does, each beside a grey button; under the card Ajuda, Histórico, Permissões and Suporte.
+- `first_page`: The first page: the server settings, then each category in the order /setup declares it, how many of its features are on and what it does, each beside a grey button; under the card Comandos, Histórico, Permissões and Suporte.
 - `category`: A category's page: each of its features with its state as a word and what it does, beside a blue Configurar until it is set up and a grey Gerenciar after; under the card a grey Voltar.
 - `paged`: A category with more features than a page holds (ViewConstants.SETUP_PAGE_SIZE) shows them a page at a time, the blue Anterior and Próxima before Voltar, the one leading nowhere turned off, and the page counted in the footer.
-- `settings`: The server settings: one row per value, the value quoted under what it is for, its select under it, then a grey Voltar.
+- `settings`: The server settings: one row per value, the value quoted under what it is for, its select under it: the language, the time zone, the prefix, the Gerentes do Keiko (roles that configure Keiko besides the admins, picked on a role select only an admin sees, @everyone refused where it is picked) and whether Keiko shows his invite in his messages (Sim or Não), then a grey Voltar.
 - `permissions`: Keiko's permissions: a `-#` line above the title says where the page lives (`/configurar` › Permissões), Keiko's nerd picture beside the title, one row per set-up feature with what Keiko is missing for it or "✅ Tudo certo por aqui", then a grey Voltar that draws the first page; drawn over the first page by its Permissões, and on a message of its own by the Permissões a message carries (message_actions), its Voltar still drawing the first page there.
-- `greeting`: What a server gets when Keiko joins, in its language: the card with the tricks of each category, then its language select, the blue 🔧 Configurar and the grey 📚 Ajuda.
+- `greeting`: What a server gets when Keiko joins, in its language: the card with the tricks of each category, how to start, the line that says who configures (admins and Gerentes do Keiko, through /configurar) and who moderates (/moderação), then its language select, the blue 🔧 Configurar and the grey 📚 Comandos.
 
 Rows:
 
 - `beside`: `configure` (Configurar, secondary)
 - `navigation`: `previous_page` (Anterior, primary), `next_page` (Próxima, primary), `back` (Voltar, secondary)
-- `below`: `help` (Ajuda, secondary 📚), `history` (Histórico, secondary 📜), `permissions` (Permissões, secondary 🩺)
+- `below`: `commands` (Comandos, secondary 📚), `history` (Histórico, secondary 📜), `permissions` (Permissões, secondary 🩺)
 
 Rules:
 
@@ -29,9 +29,9 @@ Rules:
 - A feature's button reads Configurar, blue, until the feature is set up, and Gerenciar, grey, after. Pinned by `tests/behavioral/contracts/test_setup_dashboard.py::test_the_button_reads_manage_when_set_up_and_set_up_otherwise`.
 - A category turns its pages with the blue Anterior and Próxima, and Voltar comes last, grey, always. Pinned by `tests/behavioral/scenarios/test_setup_flow.py::test_the_first_page_opens_a_category_turns_its_pages_and_comes_back`, `tests/behavioral/regressions/test_ui.py::test_the_voltar_of_a_category_page_is_grey`.
 - The server settings end with a grey Voltar that draws the first page again. Pinned by `tests/behavioral/scenarios/test_setup_flow.py::test_voltar_on_the_settings_screen_goes_back_to_the_first_page`, `tests/behavioral/regressions/test_ui.py::test_the_voltar_of_the_settings_screen_is_grey`.
-- The greeting is drawn like /setup, Keiko beside its title, and offers its language, then Configurar and Ajuda. Pinned by `tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_is_a_card_with_keiko_beside_its_title`, `tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_offers_the_language_then_setup_and_help`.
+- The greeting is drawn like /setup, Keiko beside its title, and offers its language, then Configurar and Comandos. Pinned by `tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_is_a_card_with_keiko_beside_its_title`, `tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_offers_the_language_then_setup_and_help`.
 
-In code: Which categories and features are listed, in which order, their state and how many pages a category takes come from the registry and the saved documents (setup_features, PARENT_GROUPS, ViewConstants.SETUP_PAGE_SIZE); the words, and the look of /setup's own buttons (Configurar and Gerenciar beside a feature, Permissões, the greeting's Configurar), from its copy.yml. The page sets the look of the buttons beside the first page's rows (the row `beside`), of Anterior, Próxima and Voltar (the row `navigation`), of Ajuda and Histórico (the row `below`), the accent, Keiko's picture and the text roles. The feature buttons of greetings sent before beta.2 are registered so they keep answering, never drawn again: Discord keeps their look on the old message.
+In code: Which categories and features are listed, in which order, their state and how many pages a category takes come from the registry and the saved documents (setup_features, PARENT_GROUPS, ViewConstants.SETUP_PAGE_SIZE); the words, and the look of /setup's own buttons (Configurar and Gerenciar beside a feature, Permissões, the greeting's Configurar), from its copy.yml. The page sets the look of the buttons beside the first page's rows (the row `beside`), of Anterior, Próxima and Voltar (the row `navigation`), of Comandos and Histórico (the row `below`), the accent, Keiko's picture and the text roles. The feature buttons of greetings sent before beta.2 are registered so they keep answering, never drawn again: Discord keeps their look on the old message.
 
 Drawn by:
 

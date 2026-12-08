@@ -1713,10 +1713,11 @@ copy.yml/CommandCopy.facts:
     para app/core/global.yml.
 copy.yml/CommandCopy.command:
   en-us: 'The fixed places Keiko''s shared screens fill, each read under `<key>.command.`;
-    `slash` is required for a command with cogs, `setup` and `stats` for one /setup offers.'
+    `slash` is required for a command with cogs, unless its cogs only run loops, `setup`
+    and `stats` for one /setup offers.'
   pt-br: 'Os lugares fixos que as telas compartilhadas do Keiko preenchem, cada um lido em
-    `<key>.command.`; `slash` é obrigatório para um comando com cogs, e `setup` e `stats` para
-    um que o /setup oferece.'
+    `<key>.command.`; `slash` é obrigatório para um comando com cogs, a não ser que os cogs
+    dele só rodem loops, e `setup` e `stats` para um que o /setup oferece.'
 copy.yml/CommandCopy.ui:
   en-us: 'What the command draws itself, each block read under `<key>.ui.` by the one
     primitive that draws it.'
@@ -1773,13 +1774,15 @@ copy.yml/Slash:
     `locale_str(namespace="<key>.command.slash")`.
   pt-br: Os nomes e legendas dos app commands de um comando, lidos pelo `Translator` via `locale_str(namespace="<key>.command.slash")`.
 copy.yml/Slash.subgroup:
-  en-us: The subgroup under the parent group, written when the command declares a `group`;
-    /setup quotes it on the row.
-  pt-br: O subgrupo abaixo do grupo pai, escrito quando o comando declara um `group`; o /setup
-    o cita na linha.
+  en-us: The subgroup under the parent group, written when the command declares a `group`
+    and its leaves sit in a subgroup of their own.
+  pt-br: O subgrupo abaixo do grupo pai, escrito quando o comando declara um `group` e as
+    folhas dele ficam num subgrupo próprio.
 copy.yml/Slash.name:
-  en-us: The slash command's name, or the label of a context menu.
-  pt-br: O nome do slash command, ou o rótulo de um menu de contexto.
+  en-us: The slash command's name, or the label of a context menu; absent when every app
+    command of the folder is one of `commands`.
+  pt-br: O nome do slash command, ou o rótulo de um menu de contexto; ausente quando todo app
+    command da pasta é um dos `commands`.
 copy.yml/Slash.description:
   en-us: The slash command's caption, in the third person; a context menu has none.
   pt-br: A legenda do slash command, em terceira pessoa; um menu de contexto não tem.

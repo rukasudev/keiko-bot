@@ -14,7 +14,7 @@ make command name=greet            # a slash command that answers
 make command name=greet form=yes   # the same, opening a form
 ```
 
-It writes the folder, its `copy.yml` (and, with `form=yes`, its `form.yml` and no `service.py`: its cog opens the form itself) and a test, and refuses a folder that already exists. Then add
+It writes the folder, its `copy.yml` (and, with `form=yes`, its `form.yml` and neither a cog nor a `service.py`: a feature is declared `on_setup` and /configurar opens its form) and a test, and refuses a folder that already exists. Then add
 the command to `app/commands/__init__.py`: import its folder and put its `COMMAND` in
 `COMMANDS`. The tuple is explicit and ordered: /setup lists the commands in that order,
 their hooks run in it, and their cogs load in it.
@@ -30,20 +30,23 @@ The form suites read every form from the registry. A command with a form needs o
 golden module, `tests/behavioral/golden/paths/<key>.py`, with its `setup_happy` path,
 and its flows module, `tests/behavioral/flows/<folder>.py` (its saved documents and
 the steps its drivers and tests share).
-To offer it on /setup, give it `on_setup=True` and an `emoji`, and write its row's copy
-in its own `copy.yml`, at the fixed places the shared layers read under `command`:
-`command.setup.label`, `command.setup.description`, `command.stats.title`,
-`command.stats.delivered.one`, `command.stats.delivered.other`, and
-`command.slash.subgroup` and `command.slash.name` of its slash command
-(`tests/test_commands.py` checks them).
+To offer it on /setup, give it `on_setup=True`, an `emoji` and a `category`, and write
+its row's copy in its own `copy.yml`, at the fixed places the shared layers read under
+`command`: `command.setup.label`, `command.setup.description`, `command.stats.title`,
+`command.stats.delivered.one` and `command.stats.delivered.other`
+(`tests/test_commands.py` checks them). A feature has no slash command of its own:
+/configurar opens it, from its category page or from its `funcionalidade` option, which
+offers every feature /setup lists, and every button that opens a panel reaches it through
+the runtime (`open_feature`, `run_feature_command`). A text that tells an admin where to
+change a feature names `${context.commands.setup}`.
 
 ## One command folder
 
 ```
 app/commands/greet/
   __init__.py    COMMAND = Command(...): the one declaration of the command
-  cog.py         the slash commands and context menus, thin: they call the service, or
-                 `open_feature(interaction, key)` for a feature;
+  cog.py         the slash commands, context menus and loops, thin: they call the
+                 service (a feature has none that opens it: /configurar does);
                  ends with `async def setup(bot)`, the entry point load_extension calls
   service.py     the command's rule; it may be wholly specific to the command, and it
                  ends with `FEATURE`, its FeatureModule, when the generic save of a
@@ -104,7 +107,7 @@ the helpers it calls, and the whole of `app/commands` is linted by ruff and type
 | Field | What it holds |
 | --- | --- |
 | `key` | The immutable key: the `_id` in `guild.cogs` and the analytics `cog`. |
-| `cogs` | The cog classes of the command (one or more). An `app_commands.Group` is attached under the command's `group` by `app/core/groups.py`, which refuses one whose command names no group; any other cog loads through the `setup(bot)` of its module, and a module without one is refused. A loop only one command runs is such a cog, beside its subgroup in its `cog.py`, never in the shared `app/core/jobs.py`: `YoutubeRenewals` subscribes YouTube again at start, `KickResyncLoop` leaves Kick one live subscription per followed streamer at start and every `Commands.KICK_RESYNC_HOURS`, each pass traced as a job. |
+| `cogs` | The cog classes of the command (one or more). An `app_commands.Group` is attached under the command's `group` by `app/core/groups.py`, which refuses one whose command names no group; any other cog loads through the `setup(bot)` of its module, and a module without one is refused. A loop only one command runs is such a cog, in its `cog.py`, never in the shared `app/core/jobs.py`: `YoutubeRenewals` subscribes YouTube again at start, `KickResyncLoop` leaves Kick one live subscription per followed streamer at start and every `Commands.KICK_RESYNC_HOURS`, each pass traced as a job. |
 | `feature` | Its `FeatureModule`, the typed contract with the form engine, declared as `FEATURE` at the end of its `service.py`, or `None`: a command with a form and no feature is saved by `GenericCogFeature`. A feature whose storage is not the plain `guild.cogs` document overrides `config_states`, the read of every server's configuration the reports use. |
 | `hooks` | A `Hooks`: what it does on the Discord events every command shares. |
 | `reminders` | Reminder title → sync handler, run on the Flask thread. |
@@ -113,24 +116,34 @@ the helpers it calls, and the whole of `app/commands` is linted by ruff and type
 | `previews` | Preview name → async handler the operator's `/admin debug` runs to post a screen through its real code path and write nothing (`level_up`, `digest` and `podium` of `levels`, `test-level-up`, `test-digest`, `test-podium`). |
 | `opens` | What a button on another command's screen opens of this one: `async (interaction, source)`. |
 | `actions` | The buttons a message carries that this command answers, by name (`report_problem` for /report, `permissions` for /setup): a `MessageActionHandler(opens, for_admins)`, `opens` called `async (interaction, about)` with what the message was about. A message names them in its copy (`actions:` of an error block, a Response or an `ActionText` line); `app/ui/message_actions.py` draws them in the order of the catalog's `message_actions` row and routes their clicks, after a restart too. |
-| `group` | The parent slash group, a key of `PARENT_GROUPS` in `app/core/commands.py` (`moderations`, `notifications`, `community`, `integrations`, typed `ParentGroup`); a parent group no command uses is left out of Discord. |
+| `group` | The parent slash group its slash commands sit under, a key of `PARENT_GROUPS` in `app/core/commands.py` (typed `ParentGroup`); only `moderations` is a group on Discord today (/moderação, shown to whoever may manage messages), and a parent group no command uses is left out of Discord. |
 | `on_setup`, `emoji` | Its row on /setup and the greeting; a command without `on_setup` is not offered there. |
 | `category` | Where /setup places it, a key of `PARENT_GROUPS`; the `group` unless declared. A command on /setup needs one. |
 | `channel_permissions`, `server_permissions`, `assigns_roles` | What Keiko needs for it, checked by the feature health line. |
-| `about_keiko` | `True` for a command about Keiko itself (help, report, ping, support), listed by /help in its own category, "Truques do Keiko", after the server's commands. |
+| `about_keiko` | `True` for a command about Keiko itself (help, report, ping, support), listed by /comandos in its own category, "Truques do Keiko", after the server's commands. |
+| `configures` | `True` for the one command every feature is set up through (/configurar): a text, a trace and a report name it for a feature (`configure_command()`, `configure_path()`); the registry refuses two. |
 | `lazy` | `True` for a command whose cogs load once Keiko is ready instead of at startup (admin, config). |
 
 Discord takes one subgroup per name under a parent group, so `app/core/groups.py`
 keeps one subgroup per (parent group, subgroup name), shared by every command that
 declares it: the first command's subgroup is attached, and each later one adds its
 leaves to it. Each command still writes its own `Group` class in its own `cog.py`,
-named by its own `command.slash` copy, with only its own leaves: `/notifications
-youtube videos` and `/notifications youtube lives` are the `Youtube` and `YoutubeLive`
-subgroups of the video and the lives commands, one `youtube` subgroup on Discord,
-and default roles and reaction roles share one subgroup of `/moderations` (`cargos`).
-Commands that share a subgroup name it alike in every locale (`tests/test_commands.py`),
-a leaf name is taken once, and `app/core/app_commands.py` files a leaf under the
-command whose cog declares it, so /help and /report list each as before.
+named by its own `command.slash` copy, with only its own leaves; a command whose leaves
+sit straight under the group with no subgroup of their own writes a `Leaves` class
+instead (/moderação limpar). Commands that share a subgroup name it alike in every
+locale (`tests/test_commands.py`), and a leaf name is taken once.
+
+Who a command is for is what /comandos sorts it by (`Listed.audience` in
+`app/core/app_commands.py`): what it declares in its `extras` (`{"audience":
+"admins"}` on /configurar and on the link check menu, which every member sees so a
+Gerente do Keiko sees them too), else Discord's default permissions of it or of its
+group (Manage Messages, moderators; Manage Server or Administrator, admins), else
+everyone. Whoever may configure Keiko is one rule, `is_guild_admin(user, managers)`
+(Administrator, Manage Server, or a role of the server's Gerentes do Keiko), read by
+`may_configure(interaction)` in `app/core/servers.py` at every gate; a moderator's
+action reads `may_moderate(interaction)` (Manage Messages in the channel, or a Gerente).
+Whoever is refused gets `refuse_member(interaction, feature)`
+(`app/ui/message_actions.py`), with the invite.
 
 The declared exception of PR12 is the upkeep of YouTube's hub, which belongs
 to the platform but lives in the video command. The hub follow is shared by every
@@ -203,7 +216,8 @@ the standard library, so the form engine may read it like the pure calendar.
 - `reminder_handlers()`, `webhook_handlers()`, `schedule_handlers()`: name → handler,
   one owner each.
 - `opener(key)`: what the command `key` opens from another command's screen; how
-  /help and /setup open each other without importing each other.
+  /comandos and /setup open each other without importing each other.
+- `configure_command()`: the command every feature is set up through.
 - `copy_file(key)` and `form_file(key)`: the `copy.yml` and the `form.yml` of the
   command `key`, or `None`; `copy_files()` and `form_files()` map every key to its
   file. The copy loader (`app/core/i18n.py`) reads each `copy.yml` whole, the form
@@ -248,9 +262,10 @@ reads them through the repositories of `app/data/`, passing its key.
   `ml("<key>.<path>", locale)` (`ml("block_links.command.stats.empty", locale)`); a shared
   layer reads a command's fixed places with `command_text(command, path, locale)`. The
   slash names and descriptions live there too, under `command.slash`
-  (`command.slash.name`, `command.slash.description`, `command.slash.subgroup`), and
-  the cog names the block:
-  `locale_str("links", type="name", namespace="block_links.command.slash")`. An error of
+  (`command.slash.name`, `command.slash.description`, `command.slash.subgroup`, and
+  `command.slash.commands.<name>` for the folder's other app commands), and the cog
+  names the block:
+  `locale_str("clear", type="name", namespace="clear_messages.command.slash")`. An error of
   the command is shown by its block: `response_error_embed("<key>.ui.errors.<name>",
   locale)`. Generic copy (buttons, shared responses, lists, texts and errors) stays
   in `app/languages/<namespace>.yml`, bilingual the same way. A text missing a locale,
@@ -409,8 +424,8 @@ a value the code fills is written `$name`, a fact the command's `facts:` or
 `app/core/global.yml` declares (a `{name}` is refused, braces belong to the
 templates an admin writes; `fill` refuses a line that names a given value in braces),
 and `${ref.<name>}` writes a text of `app/forms/vocabulary.yml`, as in a form. A command
-with cogs writes `command.slash`; one /setup offers writes `command.setup` and
-`command.stats`. The shared files
+with cogs writes `command.slash`, unless its cogs only run loops (Kick's resync,
+YouTube's renewals); one /setup offers writes `command.setup` and `command.stats`. The shared files
 of `app/languages` have their own schemas (`SHARED_FILES`): `buttons.yml` holds only
 buttons (`ButtonCopy`), `errors.yml` only error blocks, `texts.yml` the shared lines
 and tables (months, parent groups, notices, permission lines), `locales.yml` one name
@@ -663,8 +678,8 @@ once in the `context:` of `app/core/global.yml` (`type`, `description`, and `pub
 whether a message every member sees may show it), and read in a copy or a form text as
 `${context.<name>}`. A family (`each: command` or `each: group`) is written in when the
 file loads, in each locale: `${context.commands.setup}` reads `/setup` or
-`/configurar`, `${context.commands.block_links}` `/moderations block links`, and
-`${context.groups.moderations}` `/moderations`, from the command's own `command.slash` copy and
+`/configurar`, `${context.commands.clear_messages}` `/moderation clear`, and
+`${context.groups.moderations}` `/moderation`, from the command's own `command.slash` copy and
 `texts.groups`. Copy reads only those families for now; a form also reads the
 entries the adapter fills (`server_name`, `prefix`, `server_language`,
 `server_timezone`, `command`, and a feature's `Opened.values`), and its compiler
@@ -675,7 +690,7 @@ refuses an undeclared one. A command or a group a text names is never typed in.
 - `app/commands/birthdays/`: two cogs (the admin's and the member's), a form, the
   member's birthday in `guild.members`, a reminder per date in `keiko.schedules`,
   and the `birthday_reminder` title in `reminders`.
-- `app/commands/block_links/`: a subgroup of `/moderations` and a context menu (its own
+- `app/commands/block_links/`: a feature /configurar opens and a context menu (its own
   cog, `LinkCheck`), a form, the `message_sent` and `message_edited` hooks, and a
   `link.blocked` event per removed message.
 

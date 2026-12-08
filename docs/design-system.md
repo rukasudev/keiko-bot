@@ -101,6 +101,7 @@ The profile, the ranking, the level up and the day's digest are painted in these
 | `cancel` | danger | none | Cancelar |
 | `choose` | secondary | none | Escolher |
 | `chosen` | primary | none | Escolhido |
+| `commands` | secondary | 📚 | Comandos |
 | `configure` | primary | none | Configurar |
 | `confirm` | success | none | Confirmar |
 | `delete_all` | danger | 🗑️ | Desativar e apagar |
@@ -109,6 +110,7 @@ The profile, the ranking, the level up and the day's digest are painted in these
 | `edit` | secondary | ✏️ | Editar |
 | `help` | secondary | 🙋 | Ajuda |
 | `history` | secondary | 📜 | Histórico |
+| `invite` | secondary | 🐶 | Adicionar o Keiko |
 | `next_message` | secondary | ➡️ | Próxima mensagem |
 | `next_page` | primary | none | Próxima |
 | `open_panel` | secondary | none | Abrir painel do comando |
@@ -160,6 +162,7 @@ The profile, the ranking, the level up and the day's digest are painted in these
 
 ## Components
 
+- /ajuda (`help`). Use for: /ajuda. Drawn unasked: /ajuda (send_help). Its text: `docs/design-system/components/help.md`.
 - /setup and the greeting (`setup_dashboard`). Use for: The first page of /setup, each category's page, the server settings, and the greeting Keiko posts when it joins a server. Drawn unasked: /setup, or the greeting's Configurar, opens the first page (open_setup_dashboard); its buttons draw the other pages over it, and a setup opened from a category ends on that category's page. Keiko posts the greeting when it joins a server (greet_server). Its text: `docs/design-system/components/setup_dashboard.md`.
 - A text per value (`value_texts`). Use for: Cargos por Reação's ✨ Emoji de cada cargo, on a menu of reactions only: a pasted emoji, or a server emoji by `:name:`, `name` or `<:name:id>` that Keiko can use; empty keeps the role's number; no emoji twice in one menu. Pick it in YAML: `type: value_texts` in a card's `sections`. Its text: `docs/design-system/components/value_texts.md`.
 - Activation (`activation`). Use for: The end of every setup opened by its own command. Drawn unasked: The save that ends a setup (Finalize("enabled")), after its questions. Its text: `docs/design-system/components/activation.md`.
@@ -188,7 +191,7 @@ The profile, the ranking, the level up and the day's digest are painted in these
 - Profile card (`profile_card`). Use for: XP e Níveis' `/perfil`, alone or naming a member. Drawn unasked: The `/perfil` slash command and the profile's Editar perfil. Its text: `docs/design-system/components/profile_card.md`.
 - Question after Confirm (`follow_up`). Use for: Cargos Automáticos: "🔄 Give the roles to everyone already in the server today?" / "🔄 Dar os cargos para quem já está no servidor hoje?", then "⏳ Give the roles by time now?" / "⏳ Dar os cargos por tempo agora?". Pick it in YAML: `answers` on a Response block of a copy file. Its text: `docs/design-system/components/follow_up.md`.
 - Ranking card (`ranking`). Use for: XP e Níveis' `/ranking`, and its Ver ranking under a digest. Drawn unasked: The `/ranking` slash command and a digest's Ver ranking. Its text: `docs/design-system/components/ranking.md`.
-- Refusal (`refusal`). Use for: A value a validator refused; Avançar with a required field empty; an item the list already holds. Drawn unasked: The engine's ShowError after Form.refuse. Its text: `docs/design-system/components/refusal.md`.
+- Refusal (`refusal`). Use for: A value a validator refused; Avançar with a required field empty; an item the list already holds; a member who is neither an admin nor a Gerente do Keiko trying /configurar, a feature, a panel's button or a setting. Drawn unasked: The engine's ShowError after Form.refuse. Its text: `docs/design-system/components/refusal.md`.
 - Remove dialog (`dialog_remove`). Use for: Every Remover of a list: the panel's, a list's under its items, an item's own. Drawn unasked: A list's Remover once the items it removes are chosen (confirm_removal). Its text: `docs/design-system/components/dialog_remove.md`.
 - Review (`review`). Use for: The last step of every form. Pick it in YAML: `type: review` in a form's `steps`. Its text: `docs/design-system/components/review.md`.
 - Setup card (`card`). Use for: Every step of settings: Bloqueio de Links' Configurações Gerais, a notice's card, the welcome's card, Cargos Automáticos' one card. Pick it in YAML: `type: card` in a form's `steps`. Its text: `docs/design-system/components/card.md`.

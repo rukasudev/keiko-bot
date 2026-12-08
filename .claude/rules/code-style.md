@@ -324,10 +324,11 @@ notifications_twitch.ui.errors.preview_needs_streamer`), never by a `.message` l
 /setup is its own copy too, under the fixed places the shared layers read through
 `command_text(command, path, locale)` (`command.setup.label`,
 `command.setup.description`, `command.stats.title`, `command.stats.delivered.one`,
-`command.stats.delivered.other`, `command.slash.subgroup`, `command.slash.name`;
-`tests/test_commands.py`); a shared layer never builds a key from a command's old key
-path. A form writes only what differs from the engine's defaults and names a shared
-text with `${ref.<name>}`; no YAML anchor or alias anywhere, in either file.
+`command.stats.delivered.other`; `tests/test_commands.py`; a feature writes no
+`command.slash` name, /configurar opens it); a shared layer never builds a key from a
+command's old key path. A form writes only what differs from the engine's defaults
+and names a shared text with `${ref.<name>}`; no YAML anchor or alias anywhere, in
+either file.
 
 Each block, the primitive that reads it and the address it takes:
 `docs/commands.md`, "The copy schema and the primitives that read it" and "Copy and
