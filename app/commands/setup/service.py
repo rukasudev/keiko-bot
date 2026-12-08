@@ -51,16 +51,20 @@ from app.ui.buttons import (
     button_style,
 )
 from app.ui.embed import (
+    CardCopy,
     CardMessage,
     NamedCard,
     card_copy,
     card_footer,
+    card_head,
     card_header,
     card_row,
     card_row_text,
     component_frame,
+    edited_files,
     error_line,
     response_error_embed,
+    sent_files,
 )
 from app.ui.message_actions import refuse_member
 from app.ui.pagination import paged_footer
@@ -278,11 +282,10 @@ def _beside(label_key: str, opens: Opens, locale: str) -> GenericButton:
     )
 
 
-def _card(title: str, intro: str) -> NamedCard:
+def _card(copy: CardCopy) -> NamedCard:
     card = component_frame("setup_dashboard")
     picture = design.component_picture("setup_dashboard")
-    card_header(card.container, title, intro, picture)
-    return card
+    return card_head(card, copy, picture)
 
 
 def _footer(card: discord.ui.Container[Any], line: str) -> None:
@@ -439,19 +442,21 @@ async def open_setup_dashboard(
         props={"source": source},
     )
     view = await setup_dashboard(str(interaction.guild.id))
-    await interaction.response.send_message(view=view, ephemeral=True)
+    await interaction.response.send_message(
+        view=view, ephemeral=True, **sent_files(view.files)
+    )
 
 
-async def setup_dashboard(guild_id: str) -> discord.ui.LayoutView:
-    """The /setup first page for this guild in its language: its server settings and
-    its categories."""
+async def setup_dashboard(guild_id: str) -> SetupView:
+    """The /setup first page for this guild in its language: its GIF beside the
+    title, its server settings and its categories."""
     states, locale = await asyncio.gather(_states(guild_id), server_language(guild_id))
     pending = any(state == "pending" for _feature, state in states)
     copy = card_copy(
         "setup.ui.cards.dashboard", locale, command_facts(all_configured=not pending)
     )
 
-    card = _card(copy.title, copy.description)
+    card = _card(copy)
     settings = _beside("setup.ui.buttons.start.label", open_settings, locale)
     card_row(card.container, _settings_text(locale), settings)
     for category, members in _categories(states):
@@ -468,7 +473,7 @@ async def setup_dashboard(guild_id: str) -> discord.ui.LayoutView:
 async def show_first_page(interaction: discord.Interaction) -> None:
     """Turn the message back into the /setup first page."""
     view = await setup_dashboard(_guild_id(interaction))
-    await interaction.response.edit_message(view=view)
+    await interaction.response.edit_message(view=view, **edited_files(view.files))
 
 
 def _category_opener(category: ParentGroup, page: int) -> Opens:
@@ -539,7 +544,7 @@ def category_view(
         ),
     )
 
-    card = _card(copy.title, copy.description)
+    card = _card(copy)
     for feature, state in rows:
         button = _feature_button(feature, state, locale, category, page)
         card_row(card.container, _row_text(feature, state, locale), button)
@@ -642,7 +647,7 @@ async def settings_screen(
     prefixes = {value: value for value in Commands.SERVER_PREFIXES}
 
     copy = card_copy("setup.ui.cards.settings", locale)
-    card = _card(copy.title, copy.description)
+    card = _card(copy)
     language, zone, prefix = (settings[key] for key in Commands.SERVER_SETTING_KEYS)
     rows = (
         (
@@ -836,7 +841,7 @@ def greeting_card(locale: str) -> NamedCard:
     copy = card_copy("setup.ui.cards.greeting", locale)
     tricks = ml(f"{rows}.tricks.description", locale)
 
-    card = _card(copy.title, copy.description)
+    card = _card(copy)
     categories = category_lines(
         locale, "texts.category_features", lambda group: _feature_names(group, locale)
     )

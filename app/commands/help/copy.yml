@@ -45,6 +45,7 @@ ui:
       description:
         en-us: I'm a pup who helps look after your server! Here's what I can do ✨
         pt-br: Sou um cãozinho que ajuda a cuidar do seu servidor! Olha só o que eu sei fazer ✨
+      media: intros/help_truques.gif
       # open: row names -> a CardRow
       rows:
         tricks:

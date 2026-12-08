@@ -35,12 +35,13 @@ from app.ui.embed import (
     NamedCard,
     card_copy,
     card_footer,
-    card_header,
+    card_head,
     card_row,
     card_row_text,
     card_rows_shown,
     component_frame,
     response_embed,
+    sent_files,
 )
 from app.ui.pagination import PageSelect, PaginationView
 
@@ -206,15 +207,13 @@ def help_categories(locale: str) -> str:
 
 
 def help_card(locale: str, *, configures: bool) -> NamedCard:
-    """What Keiko does, a short line per category, then how to start for whoever
-    configures Keiko or where the commands and the support are for a member."""
+    """What Keiko does with its GIF under it, a short line per category, then how to
+    start for whoever configures Keiko or where the commands and the support are for
+    a member."""
     key = "help.ui.cards.help"
     told = command_facts(configures=configures, categories=help_categories(locale))
     copy = card_copy(key, locale, told)
-    card = component_frame("help")
-    card_header(
-        card.container, copy.title, copy.description, design.component_picture("help")
-    )
+    card = card_head(component_frame("help"), copy, design.component_picture("help"))
     for row in card_rows_shown(key, told):
         card_row(card.container, card_row_text(f"{key}.rows.{row}", locale, told))
     if copy.footer:
@@ -251,7 +250,9 @@ async def send_help(
         *setup, commands, SupportButton(locale), InviteButton(locale, "help")
     )
     view = CardMessage(help_card(locale, configures=configures), buttons)
-    await interaction.response.send_message(view=view, ephemeral=True)
+    await interaction.response.send_message(
+        view=view, ephemeral=True, **sent_files(view.files)
+    )
 
 
 def ping_embed(bot: DiscordBot, locale: str | discord.Locale) -> discord.Embed:

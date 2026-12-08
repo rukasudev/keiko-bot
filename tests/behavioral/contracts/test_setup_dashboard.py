@@ -29,11 +29,12 @@ answering.
 from collections import Counter
 from dataclasses import replace
 from itertools import cycle, islice
+from pathlib import Path
 
 import discord
 import pytest
 
-from app.commands.help.service import send_commands
+from app.commands.help.service import send_commands, send_help
 from app.commands.setup import service as setup
 from app.commands.setup.service import (
     GreetingsView,
@@ -47,12 +48,18 @@ from app.commands.setup.service import (
     setup_dashboard,
 )
 from app.constants import Commands, ViewConstants
-from app.core.design import picture
+from app.core.design import component_picture, picture
 from app.core import analytics, i18n
 from app.core.commands import PARENT_GROUPS, setup_features
 from app.core.manager import change_label
 from app.core.utils import command_text, fill, join_names, ml
-from app.ui.embed import card_copy, card_row_text
+from app.ui.embed import (
+    Card,
+    card_copy,
+    card_head,
+    card_row_text,
+    component_frame,
+)
 from tests.behavioral.flows import birthdays
 from tests.behavioral.flows.block_links import ENABLED as BLOCK_LINKS
 from tests.behavioral.flows.common import seed_document, seed_history
@@ -245,6 +252,14 @@ async def turn_to(scenario, command_key):
         ))
 
 
+def beside_text(scenario, text):
+    """The button beside the row whose text starts with `text`."""
+    return next(
+        row.accessory for row in rows(scenario.current_message.view)
+        if text_of(row).startswith(text)
+    )
+
+
 def category_button(scenario, category):
     """The Configurar beside `category`'s row on the first page."""
     name = f"**{ml(f'{TEXTS}.categories.{category}', scenario.locale_str)}**"
@@ -266,13 +281,18 @@ async def test_the_setup_screen_is_a_components_v2_card_with_keiko_on_the_right(
     configured, locale
 ):
     """Lucas (beta.2 review): the note under the intro repeated what the card
-    and its Comandos button already say, so the header keeps two lines."""
+    and its Comandos button already say, so the header keeps two lines. Since the
+    GIFs round, the picture beside the first page's title is its GIF, and a
+    category's page keeps Keiko's."""
     top = header_of(await dashboard(locale))
+    beside_category = header_of(await page("moderations", locale)).accessory
 
     assert [child.content for child in top.children] == header(locale), (
         "title and intro, no note"
     )
-    assert top.accessory.media.url == picture("default")
+    named = gif_of("setup.ui.cards.dashboard", locale)
+    assert top.accessory.media.url == f"attachment://{named}"
+    assert beside_category.media.url == picture("default")
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -1066,6 +1086,151 @@ def test_the_greeting_lists_each_category_with_its_configurar_features(locale):
     assert not any(
         line.startswith(("🎮", "🧰")) for line in lines
     ), "no emoji /configurar does not show, no line of no feature"
+
+
+def drawn_gif(view):
+    """The picture a card draws full width, None when it draws none."""
+    container = next(item for item in view.children if isinstance(item, discord.ui.Container))
+    found = [item for item in container.children if isinstance(item, discord.ui.MediaGallery)]
+    return found[0].items[0].media.url if found else None
+
+
+def drawn_under(view):
+    """What sits right above the picture a card draws: its title, or a text."""
+    container = next(item for item in view.children if isinstance(item, discord.ui.Container))
+    children = list(container.children)
+    for above, item in zip(children, children[1:]):
+        if isinstance(item, discord.ui.MediaGallery):
+            return "title" if isinstance(above, discord.ui.Section) else "text"
+    return None
+
+
+def shown_gif(view):
+    """Where a card shows its GIF and from where: full width under its title or
+    under its text, small beside its title (`thumbnail`), or nowhere."""
+    url = drawn_gif(view)
+    if url is not None:
+        return drawn_under(view), url
+
+    beside = header_of(view).accessory.media.url
+    if beside in (picture("default"), picture("nerd")):
+        return None, None
+
+    return "thumbnail", beside
+
+
+def gif_of(key, locale):
+    """The name of the file the Card block `key` declares as its picture in `locale`."""
+    return Path(i18n.block(key, Card).media_path(locale)).name
+
+
+async def opened(screen, scenario_factory, locale):
+    """The message `screen` is drawn on for an admin in `locale`, its view and the
+    names of the files it carries."""
+    scenario = admin(scenario_factory, locale)
+    speaks(locale)
+    if screen == "first_page":
+        await configurar(scenario)
+    else:
+        scenario.user.guild_permissions = discord.Permissions(
+            administrator=screen == "help_admin"
+        )
+        await scenario.run(send_help, name="/ajuda")
+    message = scenario.current_message
+    return message.view, [attached.filename for attached in message.attachments]
+
+
+GIF_SCREENS = {
+    "first_page": "setup.ui.cards.dashboard",
+    "help_admin": "help.ui.cards.help",
+    "help_member": "help.ui.cards.help",
+}
+GIF_PLACES = {
+    "first_page": "thumbnail",
+    "help_admin": "title",
+    "help_member": "title",
+}
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+@pytest.mark.parametrize("screen", GIF_SCREENS)
+async def test_the_first_page_and_help_show_their_gif(
+    scenario_factory, deps, screen, locale
+):
+    """Lucas (GIFs round, 2026-12): the first page of /configurar and /ajuda, both
+    for whoever configures Keiko and for a member, show the GIF their copy declares,
+    in the reader's language, and the message carries its file, where the copy
+    places it: on /ajuda right under the title, and on the first page small beside
+    the title, in place of Keiko's picture."""
+    view, carried = await opened(screen, scenario_factory, locale)
+    named = gif_of(GIF_SCREENS[screen], locale)
+
+    assert shown_gif(view) == (GIF_PLACES[screen], f"attachment://{named}")
+    assert carried == [named]
+
+
+async def test_only_the_first_page_draws_its_gif_and_voltar_draws_it_again(
+    configured, scenario_factory
+):
+    """Lucas (GIFs round, 2026-12): the GIF belongs to the first page of
+    /configurar, small beside its title; a category's page and the server settings
+    keep Keiko's picture, and their Voltar draws the first page with its GIF and
+    the file again."""
+    scenario = admin(scenario_factory)
+    speaks("pt-br")
+    await configurar(scenario)
+    named = f"attachment://{gif_of('setup.ui.cards.dashboard', 'pt-br')}"
+    seen = []
+
+    for opens in (
+        lambda: category_button(scenario, "moderations"),
+        lambda: beside_text(scenario, ml("setup.ui.cards.dashboard.rows.settings.title", "pt-br")),
+    ):
+        await scenario.click(opens())
+        seen.append(shown_gif(scenario.current_message.view))
+        await scenario.click(ml("buttons.back.label", "pt-br"))
+        carried = [attached.filename for attached in scenario.current_message.attachments]
+        seen.append((*shown_gif(scenario.current_message.view), carried))
+
+    first = ("thumbnail", named, [named.removeprefix("attachment://")])
+    assert seen == [(None, None), first, (None, None), first]
+
+
+def test_a_card_whose_message_may_carry_no_file_keeps_its_own_picture():
+    """A card whose copy places its GIF beside the title, drawn for a message that
+    may carry no file, keeps the component's own picture there and carries none."""
+    told = command_facts(all_configured=True)
+    copy = card_copy("setup.ui.cards.dashboard", "pt-br", told)
+    own = component_picture("setup_dashboard")
+
+    card = card_head(component_frame("setup_dashboard"), copy, own, pictured=False)
+
+    view = discord.ui.LayoutView()
+    view.add_item(card.container)
+    assert (header_of(view).accessory.media.url, card.files) == (own, ())
+
+
+async def test_once_kept_the_gifs_of_help_and_the_first_page_go_by_link(
+    configured, scenario_factory, monkeypatch
+):
+    """Once the pictures are kept uploaded (at startup), /ajuda and the first page of
+    /configurar draw their GIF from its link and upload no file."""
+    from app.core import images
+    from app.forms.discord.callbacks import keep_setup_pictures
+
+    async def uploaded(assets):
+        return [f"https://cdn.example.com/kept/{asset.filename}" for asset in assets]
+
+    monkeypatch.setattr(images, "upload_files", uploaded)
+    await keep_setup_pictures()
+
+    for screen in ("first_page", "help_admin"):
+        view, carried = await opened(screen, scenario_factory, "pt-br")
+        named = gif_of(GIF_SCREENS[screen], "pt-br")
+        assert (shown_gif(view), carried) == (
+            (GIF_PLACES[screen], f"https://cdn.example.com/kept/{named}"),
+            [],
+        )
 
 
 @pytest.mark.parametrize(

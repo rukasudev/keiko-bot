@@ -64,6 +64,8 @@ ui:
       description:
         en-us: Pick what you want to set up and I'll guide you step by step!
         pt-br: Escolha o que você quer ajustar e eu te guio passo a passo!
+      media: intros/setup_painel_de_controle.gif
+      media_place: thumbnail
       overrides:
         - when:
             key: setup.facts.all_configured

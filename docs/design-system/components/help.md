@@ -20,6 +20,7 @@ Rows:
 Rules:
 
 - /ajuda shows a short line per category and how to start for its reader, then Configurar only for whoever configures Keiko, Comandos, Suporte and Adicionar o Keiko. Pinned by `tests/behavioral/regressions/test_help.py::test_help_shows_what_keiko_does_and_where_to_start_for_its_reader`.
+- /ajuda shows its GIF right under the title, for whoever configures Keiko and for a member, in the reader's language: a file its message carries until Keiko keeps it uploaded, then drawn from that link. Pinned by `tests/behavioral/contracts/test_setup_dashboard.py::test_the_first_page_and_help_show_their_gif`, `tests/behavioral/contracts/test_setup_dashboard.py::test_once_kept_the_gifs_of_help_and_the_first_page_go_by_link`.
 
 Don't:
 
@@ -34,3 +35,5 @@ Drawn by:
 - `app/commands/help/service.py:send_help`
 - `app/commands/help/service.py:help_categories`
 - `app/core/utils.py:category_lines`
+- `app/ui/embed.py:card_head`
+- `app/ui/embed.py:card_media`

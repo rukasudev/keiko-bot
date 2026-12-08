@@ -49,6 +49,12 @@ interface:
     style: body
     content: [help.ui.cards.help]
     description: Who Keiko is, one sentence.
+  - name: media
+    type: image
+    content: [help.ui.cards.help]
+    description: >-
+      The GIF the card's `media` names, full width right under the title and the
+      description, the file of the reader's language.
   - name: rows
     type: text
     content: [help.ui.cards.help]
@@ -85,6 +91,13 @@ interface:
       Keiko.
     by:
     - tests/behavioral/regressions/test_help.py::test_help_shows_what_keiko_does_and_where_to_start_for_its_reader
+  - rule: >-
+      /ajuda shows its GIF right under the title, for whoever configures Keiko and for a
+      member, in the reader's language: a file its message carries until Keiko keeps it
+      uploaded, then drawn from that link.
+    by:
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_the_first_page_and_help_show_their_gif
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_once_kept_the_gifs_of_help_and_the_first_page_go_by_link
 
   # Source: the code that draws it.
   source:
@@ -94,6 +107,8 @@ interface:
     - app/commands/help/service.py:send_help
     - app/commands/help/service.py:help_categories
     - app/core/utils.py:category_lines
+    - app/ui/embed.py:card_head
+    - app/ui/embed.py:card_media
     content:
     - help.ui.cards.help
     - help.ui.texts.category
