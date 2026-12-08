@@ -11,7 +11,7 @@ screens:
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: section
         children:
-        - {type: text, content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«2»⟩'}
+        - {type: text, content: '🔔 **⟨texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«2»⟩'}
         - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
       - type: section
         children:
@@ -70,7 +70,7 @@ screens:
   form.panel+done:
     from: form.panel
     changes:
-    - set components.0.children.1.children.0.content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«2»⟩'
+    - set components.0.children.1.children.0.content: '🔔 **⟨texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«2»⟩'
     - set components.0.children.1.children.1.disabled: true
     - add components.0.children.4:
         type: section
@@ -109,7 +109,7 @@ screens:
   form.panel+start_command:
     from: form.panel
     changes:
-    - set components.0.children.1.children.0.content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«2»⟩'
+    - set components.0.children.1.children.0.content: '🔔 **⟨texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«2»⟩'
     - set components.0.children.1.children.1.disabled: true
     - add components.0.children.4:
         type: section
@@ -438,7 +438,7 @@ screens:
     - type: container
       children:
       - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
-      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_youtube_video.command.slash.subgroup⟩ ⟨notifications_youtube_video.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨notifications_youtube_video.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: date=«<t:1767268800:f>»; feature=«⟨notifications_youtube_video.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     components_v2: true
   changes.history:
@@ -953,7 +953,7 @@ screens:
         - step-3-of-3.png
       - type: section
         children:
-        - {type: text, content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«2»⟩'}
+        - {type: text, content: '🔔 **⟨texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«2»⟩'}
         - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
       - type: section
         children:
@@ -1025,7 +1025,7 @@ screens:
     - type: container
       children:
       - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
-      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_youtube_video.command.slash.subgroup⟩ ⟨notifications_youtube_video.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨notifications_youtube_video.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: date=«<t:1767268800:f>»; feature=«⟨notifications_youtube_video.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:

@@ -232,7 +232,7 @@ screens:
     - type: container
       children:
       - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
-      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     components_v2: true
   roles_for_members.editing:
@@ -541,7 +541,7 @@ screens:
     - type: container
       children:
       - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
-      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
@@ -550,11 +550,11 @@ screens:
   enabled+continue:
     from: enabled
     changes:
-    - set components.0.children.1.content: '⟨commands.responses.enabled.overrides.0.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; jobs_done=«⟨default_roles.ui.texts.done.synced⟩»; user=«<@555>»⟩'
+    - set components.0.children.1.content: '⟨commands.responses.enabled.overrides.0.description: date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; jobs_done=«⟨default_roles.ui.texts.done.synced⟩»; user=«<@555>»⟩'
   enabled+continue@setup_with_a_rung:
     from: enabled
     changes:
-    - set components.0.children.1.content: '⟨commands.responses.enabled.overrides.0.description: command_name=«⟨texts.groups.moderations⟩ ⟨default_roles.command.slash.subgroup⟩ ⟨default_roles.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; jobs_done=«⟨default_roles.ui.texts.done.synced⟩ ⟨default_roles.ui.texts.done.climbed⟩»; user=«<@555>»⟩'
+    - set components.0.children.1.content: '⟨commands.responses.enabled.overrides.0.description: date=«<t:1767268800:f>»; feature=«⟨default_roles.form.steps.form.title (no emoji)⟩»; jobs_done=«⟨default_roles.ui.texts.done.synced⟩ ⟨default_roles.ui.texts.done.climbed⟩»; user=«<@555>»⟩'
   screen:
     ephemeral: true
     components:

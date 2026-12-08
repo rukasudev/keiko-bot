@@ -113,7 +113,7 @@ screens:
     - type: container
       children:
       - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
-      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: date=«<t:1767268800:f>»; feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»; user=«<@555>»⟩'}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     components_v2: true
   streamer.editing:
@@ -428,7 +428,7 @@ screens:
     - type: container
       children:
       - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
-      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.integrations⟩ ⟨stream_elements_commands.command.slash.subgroup⟩ ⟨stream_elements_commands.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: date=«<t:1767268800:f>»; feature=«⟨stream_elements_commands.ui.records.commands.title (no emoji)⟩»; user=«<@555>»⟩'}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:
