@@ -12,6 +12,7 @@ from app.commands.roles import service as roles_service
 from app.commands.setup.service import GreetingsView, open_setup_dashboard
 from app.core.commands import setup_features
 from app.core.utils import command_text, ml
+from app.ui.embed import sent_files
 from tests.behavioral.flows import birthdays, block_links, kick, reaction_roles, roles
 from tests.behavioral.flows.common import seed_document
 from tests.behavioral.flows.reaction_roles import admin_screen
@@ -125,7 +126,8 @@ async def setup_dashboard_permissions(walk):
 @walk("setup_dashboard", "greeting", "setup")
 async def setup_dashboard_greeting(walk):
     scenario = walk.scenario()
-    scenario.post(GreetingsView(walk.locale))
+    greeting = GreetingsView(walk.locale)
+    scenario.post(greeting, **sent_files(greeting.files))
     walk.shoot(scenario)
 
 

@@ -20,7 +20,7 @@ from pydantic import (
     ValidationError,
 )
 
-from app.constants import supported_locales
+from app.constants import FormConstants, supported_locales
 from app.core.commands import (
     GLOBAL,
     RefusedFile,
@@ -166,6 +166,34 @@ class ActionText(CopyBlock):
 def locales() -> list[str]:
     """The locales the copy exists in, as the files name them."""
     return [locale.lower() for locale in supported_locales]
+
+
+def media_files(media: str) -> dict[str, Path]:
+    """The file `media` names under app/assets in each locale, the name its locale
+    files share or one file for every locale; refused when one is no file there."""
+    root = FormConstants.ASSETS_ROOT.resolve()
+    named = FormConstants.ASSETS_ROOT / media
+    found = {locale: in_locale(named, locale) for locale in locales()}
+    for path in found.values():
+        if not path.resolve().is_relative_to(root) or not path.is_file():
+            raise ValueError(f"media {media!r} is no file under app/assets")
+    return found
+
+
+def media_in(files: Mapping[str, Path], locale: str) -> Path:
+    """The file of `files` in `locale`, Portuguese's for a locale it does not hold."""
+    fallback = files[FormConstants.MEDIA_FALLBACK_LOCALE]
+    return files.get(str(locale).lower(), fallback)
+
+
+def in_locale(named: Path, locale: str) -> Path:
+    """The file `named` stands for in `locale`, Portuguese's when it has none."""
+    for spoken in (locale, FormConstants.MEDIA_FALLBACK_LOCALE):
+        found = named.with_name(f"{named.stem}.{spoken}{named.suffix}")
+        if found.is_file():
+            return found
+
+    return named
 
 
 def files() -> list[tuple[Path, str]]:
@@ -338,6 +366,16 @@ def block(key: str, kind: type[Block], required: bool = True) -> Block | None:
     if not isinstance(node, kind):
         raise CopyError(f"{key} is a {type(node).__name__}, not a {kind.__name__}")
     return node
+
+
+def blocks(kind: type[Block]) -> list[Block]:
+    """Every typed block of `kind` the copy writes, in the order its files load."""
+    return [
+        found
+        for copy in typed().values()
+        for _path, found in _nodes(copy, "", ("facts", "when"))
+        if isinstance(found, kind)
+    ]
 
 
 def fact_specs(owner: str) -> Mapping[str, FactSpec]:

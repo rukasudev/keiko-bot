@@ -6,17 +6,19 @@ where it was shown. A feature has no slash command of its own: /configurar opens
 each one, and every button that opens a panel keeps opening it. /moderação's actions
 answer whoever may manage messages and a Gerente do Keiko."""
 
+from pathlib import Path
+
 import discord
 import pytest
 
 from app.commands.setup.service import (
-    GreetingsView,
     LegacyGreetingButtons,
     change_setting,
     feature_choices,
     open_setup_dashboard,
 )
 from app.constants import Commands
+from app.core import i18n
 from app.core.commands import setup_features
 from app.core.utils import command_text, ml
 from app.forms.discord.interactions import encode
@@ -24,6 +26,7 @@ from app.forms.discord.views import ReopenButton
 from app.forms.features import feature_keys
 from app.integrations import http
 from app.integrations.http import create_api
+from app.ui.embed import Response
 from tests.behavioral.flows.clear_messages import asks_to_clear
 from tests.behavioral.flows.roles import submit_time
 from tests.behavioral.harness.copy_keys import copy_text
@@ -74,6 +77,19 @@ def refusal(scenario):
     return texts, link
 
 
+def picture_under_title(view):
+    """The picture a card draws under its title and body, before any divider, None
+    when it draws none."""
+    container = next(item for item in view.children if isinstance(item, discord.ui.Container))
+    pictures = [
+        item.items[0].media.url
+        for above, item in zip(container.children, container.children[1:])
+        if isinstance(item, discord.ui.MediaGallery)
+        and not isinstance(above, discord.ui.Separator)
+    ]
+    return pictures[0] if pictures else None
+
+
 def feature_name(key):
     spec = next(spec for spec in setup_features() if spec.key == key)
     return command_text(spec, "command.setup.label", LOCALE)
@@ -114,7 +130,8 @@ async def test_a_member_is_refused_with_the_invite_wherever_they_try_to_configur
 ):
     """A member is refused on /configurar, on /configurar with a feature, on an old
     greeting's feature button and on a server setting: each time the refusal names
-    who configures Keiko and the Gerentes do Keiko, then invites them to add Keiko,
+    who configures Keiko and the Gerentes do Keiko under its GIF (Lucas, GIFs round,
+    2026-12), its file carried by the message, then invites them to add Keiko,
     naming the feature they tried when there was one, the link counting
     `refusal-<feature>`."""
     tried = []
@@ -133,9 +150,13 @@ async def test_a_member_is_refused_with_the_invite_wherever_they_try_to_configur
     await scenario.run(change_setting, Commands.SERVER_INVITE_KEY, False)
     tried.append(("", refusal(scenario)))
 
+    pictured = Path(i18n.block(REFUSAL, Response).media_path(LOCALE)).name
     for feature, refused in tried:
         assert refused is not None, feature
         texts, link = refused
+        message = scenario.live_messages[-1]
+        assert picture_under_title(message.view) == f"attachment://{pictured}"
+        assert [attached.filename for attached in message.attachments] == [pictured]
         assert texts[1] == ml(f"{REFUSAL}.description", LOCALE)
         if feature:
             named = feature_name(feature)
@@ -234,15 +255,6 @@ async def test_a_moderator_is_refused_by_a_panel_button(scenario_factory, deps):
     assert scenario.sessions == []
     _texts, link = refusal(scenario)
     assert link.url.endswith("?source=refusal-block_links")
-
-
-def test_the_greeting_says_who_configures_and_who_moderates():
-    """The greeting says, once, that admins and Gerentes do Keiko configure Keiko and
-    that moderators use /moderação."""
-    greeting = card_texts(GreetingsView(LOCALE))
-
-    who = ml("setup.ui.cards.greeting.rows.who.description", LOCALE)
-    assert greeting.count(who) == 1
 
 
 async def role_picker(scenario, picker):

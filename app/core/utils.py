@@ -5,7 +5,7 @@ import hmac
 from importlib import import_module
 from io import BytesIO
 from re import finditer, fullmatch
-from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
 from urllib.parse import urlencode
 
 import discord
@@ -366,21 +366,22 @@ def command_text(command: Command, path: str, locale: str | discord.Locale) -> s
     return ml(f"{command.key}.{path}", locale)
 
 
-def category_lines(locale: str, line: str, features: Callable[[str], str]) -> str:
-    """One line per category /setup offers features in, in the declared order: the
-    text `line` names, filled with the category's emoji, its name and what
-    `features` says of its features."""
+def category_lines(locale: str) -> str:
+    """One short line per category /setup offers features in, its emoji, its name and
+    a few of its features in plain words, in the declared order, then the utility
+    line."""
     offered = {feature.category for feature in setup_features()}
-    return "\n".join(
+    lines = [
         fill(
-            ml(line, locale),
+            ml("texts.category_line", locale),
             emoji=emoji,
             name=ml(f"texts.categories.{category}", locale),
-            features=features(category),
+            features=ml(f"texts.category_highlights.{category}", locale),
         )
         for category, emoji in PARENT_GROUPS.items()
         if category in offered
-    )
+    ]
+    return "\n".join([*lines, ml("texts.utility_line", locale)])
 
 
 def get_command_by_key(bot, key: str) -> discord.app_commands.Command:

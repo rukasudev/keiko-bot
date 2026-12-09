@@ -48,13 +48,17 @@ def greeted_guild(db, *channels):
         text_channels=list(channels),
         me=SimpleNamespace(),
     )
+    for channel in channels:
+        channel.guild = guild
     recorded_server(db, guild.id)
     return guild
 
 
 def greeting_channel(writable=True, send=None):
     return SimpleNamespace(
-        permissions_for=lambda _member: SimpleNamespace(send_messages=writable),
+        permissions_for=lambda _member: SimpleNamespace(
+            send_messages=writable, attach_files=writable
+        ),
         send=send or AsyncMock(),
     )
 

@@ -35,12 +35,15 @@ from app.ui.embed import (
     NamedCard,
     card_copy,
     card_footer,
-    card_header,
+    card_head,
     card_row,
     card_row_text,
     card_rows_shown,
     component_frame,
     response_embed,
+    response_files,
+    sent_files,
+    takes_files,
 )
 from app.ui.pagination import PageSelect, PaginationView
 
@@ -195,26 +198,14 @@ def _setup_button(locale: str) -> GenericButton:
     return copy_button("setup.ui.buttons.dashboard", open_dashboard, locale)
 
 
-def help_categories(locale: str) -> str:
-    """One short line per category /setup offers features in: its emoji, its name and
-    a few of its features in plain words."""
-    return category_lines(
-        locale,
-        "help.ui.texts.category",
-        lambda group: ml(f"help.ui.texts.categories.{group}", locale),
-    )
-
-
 def help_card(locale: str, *, configures: bool) -> NamedCard:
-    """What Keiko does, a short line per category, then how to start for whoever
-    configures Keiko or where the commands and the support are for a member."""
+    """What Keiko does with its GIF under it, a short line per category, then how to
+    start for whoever configures Keiko or where the commands and the support are for
+    a member."""
     key = "help.ui.cards.help"
-    told = command_facts(configures=configures, categories=help_categories(locale))
+    told = command_facts(configures=configures, categories=category_lines(locale))
     copy = card_copy(key, locale, told)
-    card = component_frame("help")
-    card_header(
-        card.container, copy.title, copy.description, design.component_picture("help")
-    )
+    card = card_head(component_frame("help"), copy, design.component_picture("help"))
     for row in card_rows_shown(key, told):
         card_row(card.container, card_row_text(f"{key}.rows.{row}", locale, told))
     if copy.footer:
@@ -251,35 +242,41 @@ async def send_help(
         *setup, commands, SupportButton(locale), InviteButton(locale, "help")
     )
     view = CardMessage(help_card(locale, configures=configures), buttons)
-    await interaction.response.send_message(view=view, ephemeral=True)
-
-
-def ping_embed(bot: DiscordBot, locale: str | discord.Locale) -> discord.Embed:
-    """The /ping answer: Pong and Keiko's gateway latency in ms."""
-    return response_embed(
-        "help.ui.responses.ping",
-        locale,
-        facts=command_facts(ping=round(bot.latency * 1000)),
+    await interaction.response.send_message(
+        view=view, ephemeral=True, **sent_files(view.files)
     )
 
 
-def _own_command(
-    content: str, prefix: str
-) -> Optional[Callable[[DiscordBot, str], discord.Embed]]:
-    answers = {"ping": ping_embed}
+def ping_message(
+    bot: DiscordBot, locale: str | discord.Locale, *, pictured: bool = True
+) -> Dict[str, Any]:
+    """What the /ping answer sends: Pong and Keiko's gateway latency in ms, with its
+    GIF while the message may carry its file (`pictured`)."""
+    key = "help.ui.responses.ping"
+    told = command_facts(ping=round(bot.latency * 1000))
+    embed = response_embed(key, locale, facts=told, pictured=pictured)
+    return {
+        "embed": embed,
+        **sent_files(response_files(key, locale, pictured=pictured)),
+    }
+
+
+def _own_command(content: str, prefix: str) -> Optional[Callable[..., Dict[str, Any]]]:
+    answers = {"ping": ping_message}
     return answers.get(content[len(prefix) :].split(" ")[0])
 
 
 async def answer_prefix_command(
     bot: DiscordBot, guild_id: str, message: discord.Message, prefix: str
 ) -> bool:
-    """Answer one of Keiko's own prefix commands in the server's language, True when
-    the message was one."""
+    """Answer one of Keiko's own prefix commands in the server's language, its
+    picture only where Keiko may attach a file, True when the message was one."""
     answer = _own_command(message.content, prefix)
     if answer is None:
         return False
     locale = await server_language(guild_id)
-    await message.reply(embed=answer(bot, locale))
+    pictured = message.guild is None or takes_files(message.channel)
+    await message.reply(**answer(bot, locale, pictured=pictured))
     return True
 
 

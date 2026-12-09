@@ -29,11 +29,12 @@ answering.
 from collections import Counter
 from dataclasses import replace
 from itertools import cycle, islice
+from pathlib import Path
 
 import discord
 import pytest
 
-from app.commands.help.service import send_commands
+from app.commands.help.service import send_commands, send_help
 from app.commands.setup import service as setup
 from app.commands.setup.service import (
     GreetingsView,
@@ -47,12 +48,19 @@ from app.commands.setup.service import (
     setup_dashboard,
 )
 from app.constants import Commands, ViewConstants
-from app.core.design import picture
+from app.core.design import component_picture, picture
 from app.core import analytics, i18n
 from app.core.commands import PARENT_GROUPS, setup_features
 from app.core.manager import change_label
-from app.core.utils import command_text, fill, join_names, ml
-from app.ui.embed import card_copy, card_row_text
+from app.core.utils import category_lines, command_text, fill, ml
+from app.ui.embed import (
+    Card,
+    card_copy,
+    card_head,
+    card_row_text,
+    component_frame,
+    sent_files,
+)
 from tests.behavioral.flows import birthdays
 from tests.behavioral.flows.block_links import ENABLED as BLOCK_LINKS
 from tests.behavioral.flows.common import seed_document, seed_history
@@ -206,6 +214,11 @@ def in_category(category):
     return [spec for spec in setup_features() if spec.category == category]
 
 
+def posted(scenario, view, **options):
+    """`view` posted as Keiko posts a greeting, carrying the files its card draws."""
+    return scenario.post(view, **sent_files(view.files), **options)
+
+
 def admin(scenario_factory, locale="pt-br", administrator=True):
     """A scenario whose member is an admin of a server Keiko may do everything in."""
     server = create_guild()
@@ -245,6 +258,14 @@ async def turn_to(scenario, command_key):
         ))
 
 
+def beside_text(scenario, text):
+    """The button beside the row whose text starts with `text`."""
+    return next(
+        row.accessory for row in rows(scenario.current_message.view)
+        if text_of(row).startswith(text)
+    )
+
+
 def category_button(scenario, category):
     """The Configurar beside `category`'s row on the first page."""
     name = f"**{ml(f'{TEXTS}.categories.{category}', scenario.locale_str)}**"
@@ -266,13 +287,18 @@ async def test_the_setup_screen_is_a_components_v2_card_with_keiko_on_the_right(
     configured, locale
 ):
     """Lucas (beta.2 review): the note under the intro repeated what the card
-    and its Comandos button already say, so the header keeps two lines."""
+    and its Comandos button already say, so the header keeps two lines. Since the
+    GIFs round, the picture beside the first page's title is its GIF, and a
+    category's page keeps Keiko's."""
     top = header_of(await dashboard(locale))
+    beside_category = header_of(await page("moderations", locale)).accessory
 
     assert [child.content for child in top.children] == header(locale), (
         "title and intro, no note"
     )
-    assert top.accessory.media.url == picture("default")
+    named = gif_of("setup.ui.cards.dashboard", locale)
+    assert top.accessory.media.url == f"attachment://{named}"
+    assert beside_category.media.url == picture("default")
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -624,7 +650,7 @@ async def test_the_greeting_dashboard_button_sends_the_same_screen(
     """A moderator with Manage Server and no Administrator opens it too (PR9, D9-04)."""
     scenario = admin(scenario_factory)
     scenario.user.guild_permissions = permissions
-    scenario.post(GreetingsView("pt-br"))
+    posted(scenario, GreetingsView("pt-br"))
 
     await scenario.click("greetings:setup:dashboard")
 
@@ -994,16 +1020,27 @@ def greeting_texts(locale):
     return card_texts(GreetingsView(locale))
 
 
+def greeting_copy(locale):
+    """The greeting's card copy in `locale`."""
+    told = command_facts(categories=category_lines(locale))
+    return card_copy("setup.ui.cards.greeting", locale, told)
+
+
+def greeting_row(row, locale):
+    """The text of the greeting's row `row` in `locale`."""
+    told = command_facts(categories=category_lines(locale))
+    return card_row_text(f"setup.ui.cards.greeting.rows.{row}", locale, told)
+
+
 @pytest.mark.parametrize("locale", LOCALES)
 def test_the_greeting_is_a_card_with_keiko_beside_its_title(locale):
-    """#52 (D9-01 A, PR9): the greeting is drawn like /configurar, a card with
-    Keiko's picture beside its title and intro, and today's text under it in four
-    blocks, each under a separator: the tricks, how to start, who configures and who
-    moderates, and where the commands are. The embed had no closing line, and the
-    card has none."""
+    """Lucas (GIFs round, 2026-12): the greeting is a welcome to the server, not a
+    manual. Keiko's picture sits beside its title and his hello; under a separator
+    "O que eu sei fazer" heads a short line per category, then the GIF, then one
+    small closing line; no closing report line and no paragraph on how to configure
+    Keiko."""
     view = GreetingsView(locale)
-    copy = card_copy("setup.ui.cards.greeting", locale)
-    rows = "setup.ui.cards.greeting.rows"
+    copy = greeting_copy(locale)
 
     top = header_of(view)
     assert [child.content for child in top.children] == [f"## {copy.title}", copy.description]
@@ -1011,61 +1048,262 @@ def test_the_greeting_is_a_card_with_keiko_beside_its_title(locale):
     card = view.children[0]
     assert [type(item) for item in card.children] == [
         discord.ui.Section,
-        *[discord.ui.Separator, discord.ui.TextDisplay] * 4,
-    ], "four blocks under separators, no closing line"
-    assert greeting_texts(locale)[3:] == [
-        ml(f"{rows}.start.description", locale),
-        ml(f"{rows}.who.description", locale),
-        ml(f"{rows}.help.description", locale),
-    ]
+        discord.ui.Separator,
+        discord.ui.TextDisplay,
+        discord.ui.MediaGallery,
+        discord.ui.TextDisplay,
+    ], "the welcome, what Keiko can do, the GIF and one closing line"
+    tricks, closing = greeting_texts(locale)[2:]
+    assert tricks == greeting_row("tricks", locale)
+    assert tricks.startswith("### ")
+    assert closing == greeting_row("closing", locale)
+    assert closing.startswith("-# ")
 
 
 @pytest.mark.parametrize("locale", LOCALES)
-def test_the_greeting_offers_the_language_then_setup_and_help(locale):
+def test_the_greeting_offers_setup_help_and_support(locale):
     """Lucas (beta.2 review, PR15 round 4): seven feature buttons crowded the
-    greeting, which /setup already lists. Under its card the greeting offers the
-    language select, then Configurar and Comandos, the command list button
-    /configurar carries, both readable in the chosen language."""
-    card, languages, buttons = GreetingsView(locale).children
+    greeting, which /setup already lists. Under its card the greeting offers
+    Configurar and Comandos, the command list button /configurar carries, and
+    Suporte; no language select (GIFs round, 2026-12): the language comes from the
+    server's own and changes in /configurar's server settings."""
+    card, buttons = GreetingsView(locale).children
 
     assert isinstance(card, discord.ui.Container)
-    [select] = languages.children
-    assert isinstance(select, discord.ui.Select)
-    assert [(button.label, button.emoji.name) for button in buttons.children] == [
+    assert not any(isinstance(item, discord.ui.Select) for item in walk_items(buttons))
+    assert [(button.label, button.emoji.name) for button in buttons.children[:2]] == [
         (ml("setup.ui.buttons.dashboard.label", locale), "🔧"),
         (ml("buttons.commands.label", locale), "📚"),
     ]
+    support = buttons.children[2]
+    assert support.label == ml("buttons.support.label", locale)
+    assert support.url == Commands.SUPPORT_SERVER_URL
 
 
 @pytest.mark.parametrize("locale", LOCALES)
-def test_the_greeting_points_at_its_buttons_by_their_labels(locale):
-    message = "\n".join(greeting_texts(locale))
+def test_the_greeting_points_at_help(locale):
+    """The closing line invites whoever reads the greeting to call Keiko with
+    /ajuda."""
+    closing = greeting_texts(locale)[-1]
 
-    assert f"**{ml('setup.ui.buttons.dashboard.label', locale)}**" in message
-    assert f"**{ml('buttons.commands.label', locale)}**" in message
+    assert f"`/{ml('help.command.slash.name', locale)}`" in closing
 
 
 @pytest.mark.parametrize("locale", LOCALES)
-def test_the_greeting_lists_each_category_with_its_configurar_features(locale):
-    """Lucas (PR15 round 3 and round 4): the greeting led Integrations with 🎮
-    while /configurar shows 🔌, listed birthdays under moderation and ended
-    with a Base line of no feature. Each category line is now drawn from the
-    features /configurar places in it, by their names, so the two cannot drift."""
+def test_the_greeting_lists_each_category_as_help_does(locale):
+    """Lucas (PR15 rounds 3 and 4, GIFs round): each category line is drawn from the
+    categories /configurar offers features in, so the two cannot drift, and the
+    greeting reads them in the short form /ajuda uses, a few features in plain
+    words, then the utility line."""
     lines = "\n".join(greeting_texts(locale)).split("\n")
 
     for category, emoji in PARENT_GROUPS.items():
         name = ml(f"{TEXTS}.categories.{category}", locale)
-        start = f"{emoji} **{name}:** "
-        found = [line for line in lines if line.startswith(start)]
-        if not in_category(category):
-            assert found == [], f"{category} has no feature, so the greeting leaves it out"
-            continue
-        [line] = found
-        features = join_names([label(spec, locale) for spec in in_category(category)], locale)
-        assert line == f"{start}{features}."
+        found = [line for line in lines if line.startswith(f"{emoji} **{name}** · ")]
+        assert len(found) == (1 if in_category(category) else 0), category
+    assert category_lines(locale) in "\n".join(greeting_texts(locale))
     assert not any(
         line.startswith(("🎮", "🧰")) for line in lines
     ), "no emoji /configurar does not show, no line of no feature"
+
+
+def drawn_gif(view):
+    """The picture a card draws full width, None when it draws none."""
+    container = next(item for item in view.children if isinstance(item, discord.ui.Container))
+    found = [item for item in container.children if isinstance(item, discord.ui.MediaGallery)]
+    return found[0].items[0].media.url if found else None
+
+
+def drawn_under(view):
+    """What sits right above the picture a card draws: its title, or a text."""
+    container = next(item for item in view.children if isinstance(item, discord.ui.Container))
+    children = list(container.children)
+    for above, item in zip(children, children[1:]):
+        if isinstance(item, discord.ui.MediaGallery):
+            return "title" if isinstance(above, discord.ui.Section) else "text"
+    return None
+
+
+def shown_gif(view):
+    """Where a card shows its GIF and from where: full width under its title or
+    under its text, small beside its title (`thumbnail`), or nowhere."""
+    url = drawn_gif(view)
+    if url is not None:
+        return drawn_under(view), url
+
+    beside = header_of(view).accessory.media.url
+    if beside in (picture("default"), picture("nerd")):
+        return None, None
+
+    return "thumbnail", beside
+
+
+def gif_of(key, locale):
+    """The name of the file the Card block `key` declares as its picture in `locale`."""
+    return Path(i18n.block(key, Card).media_path(locale)).name
+
+
+async def greeted(locale, **denied):
+    """The greeting Keiko posts on joining a server that speaks `locale`, in a
+    channel that denies Keiko what `denied` names: its view and the names of the
+    files it carries."""
+    speaks(locale)
+    server = create_guild()
+    server.text_channels[0].denied.update(name for name, on in denied.items() if on)
+    await GreetingsView().send(server)
+    [message] = server.text_channels[0].get_all_messages()
+    return message.view, [attached.filename for attached in message.attachments]
+
+
+async def opened(screen, scenario_factory, locale):
+    """The message `screen` is drawn on for an admin in `locale`, its view and the
+    names of the files it carries."""
+    if screen == "greeting":
+        return await greeted(locale)
+
+    scenario = admin(scenario_factory, locale)
+    speaks(locale)
+    if screen == "first_page":
+        await configurar(scenario)
+    else:
+        scenario.user.guild_permissions = discord.Permissions(
+            administrator=screen == "help_admin"
+        )
+        await scenario.run(send_help, name="/ajuda")
+    message = scenario.current_message
+    return message.view, [attached.filename for attached in message.attachments]
+
+
+GIF_SCREENS = {
+    "greeting": "setup.ui.cards.greeting",
+    "first_page": "setup.ui.cards.dashboard",
+    "help_admin": "help.ui.cards.help",
+    "help_member": "help.ui.cards.help",
+}
+GIF_PLACES = {
+    "greeting": "text",
+    "first_page": "thumbnail",
+    "help_admin": "title",
+    "help_member": "title",
+}
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+@pytest.mark.parametrize("screen", GIF_SCREENS)
+async def test_the_greeting_the_first_page_and_help_show_their_gif(
+    scenario_factory, deps, screen, locale
+):
+    """Lucas (GIFs round, 2026-12): the greeting Keiko posts on joining a server,
+    the first page of /configurar and /ajuda, both for whoever configures Keiko and
+    for a member, show the GIF their copy declares, in the reader's language, and
+    the message carries its file, where the copy places it: on /ajuda right under
+    the title, on the greeting under what Keiko can do, and on the first page small
+    beside the title, in place of Keiko's picture."""
+    view, carried = await opened(screen, scenario_factory, locale)
+    named = gif_of(GIF_SCREENS[screen], locale)
+
+    assert shown_gif(view) == (GIF_PLACES[screen], f"attachment://{named}")
+    assert carried == [named]
+
+
+async def test_only_the_first_page_draws_its_gif_and_voltar_draws_it_again(
+    configured, scenario_factory
+):
+    """Lucas (GIFs round, 2026-12): the GIF belongs to the first page of
+    /configurar, small beside its title; a category's page and the server settings
+    keep Keiko's picture, and their Voltar draws the first page with its GIF and
+    the file again."""
+    scenario = admin(scenario_factory)
+    speaks("pt-br")
+    await configurar(scenario)
+    named = f"attachment://{gif_of('setup.ui.cards.dashboard', 'pt-br')}"
+    seen = []
+
+    for opens in (
+        lambda: category_button(scenario, "moderations"),
+        lambda: beside_text(scenario, ml("setup.ui.cards.dashboard.rows.settings.title", "pt-br")),
+    ):
+        await scenario.click(opens())
+        seen.append(shown_gif(scenario.current_message.view))
+        await scenario.click(ml("buttons.back.label", "pt-br"))
+        carried = [attached.filename for attached in scenario.current_message.attachments]
+        seen.append((*shown_gif(scenario.current_message.view), carried))
+
+    first = ("thumbnail", named, [named.removeprefix("attachment://")])
+    assert seen == [(None, None), first, (None, None), first]
+
+
+async def test_a_greeting_where_keiko_may_not_attach_files_comes_without_its_gif(deps):
+    """A server whose channel lets Keiko write but not attach files still gets the
+    greeting, the same card without its GIF."""
+    view, carried = await greeted("pt-br", attach_files=True)
+
+    assert drawn_gif(view) is None
+    assert carried == []
+    assert card_texts(view) == greeting_texts("pt-br")
+
+
+def test_a_card_whose_message_may_carry_no_file_keeps_its_own_picture():
+    """A card whose copy places its GIF beside the title, drawn for a message that
+    may carry no file, keeps the component's own picture there and carries none."""
+    told = command_facts(all_configured=True)
+    copy = card_copy("setup.ui.cards.dashboard", "pt-br", told)
+    own = component_picture("setup_dashboard")
+
+    card = card_head(component_frame("setup_dashboard"), copy, own, pictured=False)
+
+    view = discord.ui.LayoutView()
+    view.add_item(card.container)
+    assert (header_of(view).accessory.media.url, card.files) == (own, ())
+
+
+@pytest.mark.parametrize("screen", ["greeting", "first_page", "help_admin"])
+async def test_a_gif_with_words_comes_in_the_servers_language(
+    scenario_factory, deps, screen
+):
+    """The GIFs of the greeting, /ajuda and the first page of /configurar have words
+    in them, so, like a feature's intro, a server that speaks English gets the
+    English file and one that speaks Portuguese the Portuguese one."""
+    shared = Path(i18n.block(GIF_SCREENS[screen], Card).media)
+    carried = {}
+    for locale in LOCALES:
+        _view, carried[locale] = await opened(screen, scenario_factory, locale)
+
+    assert carried == {
+        locale: [f"{shared.stem}.{locale}{shared.suffix}"] for locale in LOCALES
+    }
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+async def test_once_kept_the_gifs_of_help_and_the_first_page_go_by_link(
+    configured, scenario_factory, monkeypatch, locale
+):
+    """Once the pictures are kept uploaded (at startup), one link for each language's
+    file, /ajuda and the first page of /configurar draw their GIF from the link of
+    the reader's language and upload no file; the greeting, which stays in its
+    channel longer than a link lives, still carries its own."""
+    from app.core import images
+    from app.forms.discord.callbacks import keep_setup_pictures
+
+    async def uploaded(assets):
+        return [f"https://cdn.example.com/kept/{asset.filename}" for asset in assets]
+
+    monkeypatch.setattr(images, "upload_files", uploaded)
+    await keep_setup_pictures()
+
+    for screen in ("first_page", "help_admin", "greeting"):
+        view, carried = await opened(screen, scenario_factory, locale)
+        named = gif_of(GIF_SCREENS[screen], locale)
+        if screen == "greeting":
+            assert (shown_gif(view), carried) == (
+                ("text", f"attachment://{named}"),
+                [named],
+            )
+        else:
+            assert (shown_gif(view), carried) == (
+                (GIF_PLACES[screen], f"https://cdn.example.com/kept/{named}"),
+                [],
+            )
 
 
 @pytest.mark.parametrize(
@@ -1097,40 +1335,68 @@ async def test_the_greeting_lands_in_the_system_channel_when_keiko_may_write_the
 async def test_a_language_pick_turns_an_old_embed_greeting_into_the_card(
     scenario_factory, deps
 ):
-    """A greeting posted before PR9 is an embed above the same select, which the
-    registered card view answers: the first pick turns that message into the card
-    in the language picked, with no embed left on it."""
+    """A greeting posted before PR9 is an embed above the language select, which the
+    view of old greetings still answers: the first pick turns that message into the
+    card in the language picked, its GIF and its file included, with no embed left
+    on it."""
     scenario = admin(scenario_factory)
-    old = scenario.post(GreetingsView(), embed=discord.Embed(title="Hello, I'm Keiko"))
+    old = scenario.post(
+        LegacyGreetingButtons(), embed=discord.Embed(title="Hello, I'm Keiko")
+    )
 
     await scenario.select_option("pt-BR")
 
-    copy = card_copy("setup.ui.cards.greeting", "pt-br")
+    copy = greeting_copy("pt-br")
+    named = gif_of("setup.ui.cards.greeting", "pt-br")
     assert old.embeds == []
     assert card_texts(old.view)[:2] == [f"## {copy.title}", copy.description]
+    assert shown_gif(old.view) == ("text", f"attachment://{named}")
+    assert [attached.filename for attached in old.attachments] == [named]
     assert last_answer(scenario)["components_v2"]
+
+
+async def test_a_language_pick_where_keiko_may_not_attach_files_draws_no_gif(
+    scenario_factory, deps
+):
+    """An old greeting in a channel where Keiko may not attach files turns into the
+    same card without its GIF, and the message carries no file."""
+    scenario = admin(scenario_factory)
+    scenario.guild.text_channels[0].denied.add("attach_files")
+    old = scenario.post(
+        LegacyGreetingButtons(), embed=discord.Embed(title="Hello, I'm Keiko")
+    )
+
+    await scenario.select_option("pt-BR")
+
+    assert card_texts(old.view) == greeting_texts("pt-br")
+    assert drawn_gif(old.view) is None
+    assert old.attachments == []
 
 
 async def test_an_old_greeting_discord_will_not_turn_into_the_card_answers_privately(
     scenario_factory, deps
 ):
     """Discord may refuse to turn an embed message into a Components V2 one: the
-    clicker then gets the card in the language picked, only for them, and the old
-    greeting stays as it was."""
+    clicker then gets the card in the language picked, only for them and without its
+    GIF or its file, and the old greeting stays as it was."""
     scenario = admin(scenario_factory)
-    old = scenario.post(GreetingsView(), embed=discord.Embed(title="Hello, I'm Keiko"))
+    old = scenario.post(
+        LegacyGreetingButtons(), embed=discord.Embed(title="Hello, I'm Keiko")
+    )
     scenario.discord_refuses("response.edit_message", times=1)
 
     await scenario.select_option("pt-BR")
 
-    copy = card_copy("setup.ui.cards.greeting", "pt-br")
+    copy = greeting_copy("pt-br")
     answer = last_answer(scenario)
     assert (answer["kind"], answer["ephemeral"], answer["components_v2"]) == (
         "send",
         True,
         True,
     )
-    assert card_texts(scenario.current_message.view)[:2] == [f"## {copy.title}", copy.description]
+    private = scenario.current_message
+    assert card_texts(private.view)[:2] == [f"## {copy.title}", copy.description]
+    assert (drawn_gif(private.view), private.attachments) == (None, [])
     assert old.embeds != []
 
 
@@ -1173,7 +1439,7 @@ def test_every_button_an_old_greeting_carries_still_answers():
 
 async def test_the_greeting_help_button_opens_the_command_list(scenario_factory, deps):
     scenario = admin(scenario_factory)
-    scenario.post(GreetingsView("pt-br"))
+    posted(scenario, GreetingsView("pt-br"))
 
     await scenario.click("greetings:commands")
 

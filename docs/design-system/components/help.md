@@ -20,17 +20,19 @@ Rows:
 Rules:
 
 - /ajuda shows a short line per category and how to start for its reader, then Configurar only for whoever configures Keiko, Comandos, Suporte and Adicionar o Keiko. Pinned by `tests/behavioral/regressions/test_help.py::test_help_shows_what_keiko_does_and_where_to_start_for_its_reader`.
+- /ajuda shows its GIF right under the title, for whoever configures Keiko and for a member, in the reader's language: a file its message carries until Keiko keeps it uploaded, then drawn from that link. Pinned by `tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_the_first_page_and_help_show_their_gif`, `tests/behavioral/contracts/test_setup_dashboard.py::test_a_gif_with_words_comes_in_the_servers_language`, `tests/behavioral/contracts/test_setup_dashboard.py::test_once_kept_the_gifs_of_help_and_the_first_page_go_by_link`.
 
 Don't:
 
 - Never offer Configurar or tell a member to turn features on.
 - Never list every feature of a category or a command in code on this card: a category's line names a few of its features in plain words.
 
-In code: Whether the reader configures Keiko comes from may_configure; which categories have features from the registry (help_categories, through category_lines). /comandos is the paged list of the commands the reader can use, an embed outside this catalog (send_commands). The page sets the picture, the Comandos look and the text roles.
+In code: Whether the reader configures Keiko comes from may_configure; which categories have features from the registry (category_lines). /comandos is the paged list of the commands the reader can use, an embed outside this catalog (send_commands). The page sets the picture, the Comandos look and the text roles.
 
 Drawn by:
 
 - `app/commands/help/service.py:help_card`
 - `app/commands/help/service.py:send_help`
-- `app/commands/help/service.py:help_categories`
 - `app/core/utils.py:category_lines`
+- `app/ui/embed.py:card_head`
+- `app/ui/embed.py:card_media`

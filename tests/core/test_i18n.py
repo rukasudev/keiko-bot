@@ -272,8 +272,26 @@ def test_a_response_sets_its_tone_with_a_word_and_no_locale(copy_files: Files) -
             "      tone: loud\n",
             "tone",
         ),
+        (
+            "ui:\n  cards:\n    shown:\n      title: {en-us: x, pt-br: x}\n"
+            "      description: {en-us: x, pt-br: x}\n      media: intros/none.gif\n",
+            "is no file under app/assets",
+        ),
+        (
+            "ui:\n  cards:\n    shown:\n      title: {en-us: x, pt-br: x}\n"
+            "      description: {en-us: x, pt-br: x}\n      media_place: thumbnail\n",
+            "places the card's `media`",
+        ),
     ],
-    ids=["unknown block", "kebab key", "braced value", "unknown ref", "unknown tone"],
+    ids=[
+        "unknown block",
+        "kebab key",
+        "braced value",
+        "unknown ref",
+        "unknown tone",
+        "card picture with no file",
+        "card picture place with no picture",
+    ],
 )
 def test_a_copy_its_schema_refuses_names_the_reason(
     copy_files: Files, text: str, refusal: str

@@ -652,8 +652,8 @@ entries:
     its three fields, the /report DM opened with…'
 - id: pb-085
   test: tests/behavioral/regressions/test_language.py::test_the_greeting_is_sent_in_the_servers_language
-  guarantee: a server whose preferred locale is Brazilian Portuguese reads the greeting, its
-    buttons and its language select in pt-br, and any other server keeps English.
+  guarantee: a server whose preferred locale is Brazilian Portuguese reads the greeting and
+    its buttons in pt-br, and any other server keeps English.
   broke: 'in beta.2 every greeting came out in English. The greeting compared the server''s
     locale, lowercased to `pt-br`, with `supported_locales`, which spells it `pt-BR`, so a
     Brazilian server never matched and fell back to `en-us`. Shared behaviour: the language
@@ -1119,13 +1119,14 @@ entries:
     and on every button of it (PR9, D9-04).
 - id: pb-163
   test: tests/behavioral/regressions/test_setup.py::test_the_greeting_lets_a_server_pick_one_language
-  guarantee: the greeting's language select takes exactly one language.
+  guarantee: the language select an old greeting carries takes exactly one language (today's
+    greeting carries none since the GIFs round).
   broke: the greeting's language select let a member tick both languages at once (its `max_values`
     was 2), while the greeting redraws in the first one only, so the second tick did nothing.
 - id: pb-164
   test: tests/behavioral/regressions/test_setup.py::test_a_language_pick_leaves_every_other_greeting_answering
-  guarantee: a pick draws the new card on its own message, and the Help of another greeting
-    still opens the command list after it.
+  guarantee: a pick on an old greeting draws today's card on its own message, and the Comandos
+    of another greeting still opens the command list after it.
   broke: '(by reading discord.py''s ViewStore, PR9): after a restart one registered greeting
     view answers every greeting ever posted, and a language pick cleared that view''s items
     to draw the new language on it, so the select and the buttons of every other greeting
