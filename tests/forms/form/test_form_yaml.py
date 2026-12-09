@@ -361,8 +361,8 @@ TYPOS = [
         "${answer.link:host|",
         "${answer.link:hots|",
         "'hots' is no format (channel, role, user, bullet, code_block, numbered, "
-        "code, boolean, customized, month_day, time_span, host, option); did you "
-        "mean :host?",
+        "code, boolean, customized, month_day, time_span, words, host, option); "
+        "did you mean :host?",
     ),
     (
         "stream_elements_commands",

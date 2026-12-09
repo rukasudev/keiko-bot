@@ -30,6 +30,7 @@ from typing import Dict, Iterator, List, Set, Tuple
 import pytest
 
 from app.constants import Commands
+from app.core import analytics
 from app.core.commands import commands
 
 pytestmark = pytest.mark.unit
@@ -390,6 +391,8 @@ FEATURE_WORDS = (
 COMMAND_MODULE = re.compile(r"app\.commands\.\w+")
 CAMEL_HUMP = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 SEPARATOR = re.compile(r"[\s\-]+")
+KEY_PARTS = re.compile(r"[.:/]")
+EVENT_NAMES = frozenset(analytics.events_catalog())
 NOT_A_FEATURE = re.compile(r"greeting_sent")
 RULE = (
     "rule 22: take the feature key as a parameter, or move this to the command's module"
@@ -431,6 +434,12 @@ def _docstrings(tree: ast.AST) -> Set[int]:
     return found
 
 
+def _key_in(text: str) -> str:
+    if text in EVENT_NAMES:
+        return ""
+    return next((part for part in KEY_PARTS.split(text) if part in COMMAND_KEYS), "")
+
+
 def _feature_word(text: str) -> str:
     plain = SEPARATOR.sub("_", CAMEL_HUMP.sub("_", text)).lower()
     plain = NOT_A_FEATURE.sub("", plain)
@@ -462,7 +471,7 @@ def _token(node: ast.AST, docstrings: Set[int]) -> str:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         if id(node) in docstrings:
             return ""
-        return node.value if node.value in COMMAND_KEYS else _feature_word(node.value)
+        return _key_in(node.value) or _feature_word(node.value)
     if isinstance(node, ast.Attribute):
         return node.attr if node.attr in KEY_CONSTANTS else _feature_word(node.attr)
     if isinstance(node, ast.Name):
@@ -529,7 +538,8 @@ def test_every_naming_exception_still_matches():
 
 
 def test_the_scan_reads_names_literals_constants_and_imports(tmp_path, monkeypatch):
-    """Camel case, a hyphen, a key constant, a lazy import; never prose or a name."""
+    """Camel case, a hyphen, a key constant, a key inside a dotted string, a lazy
+    import; never prose, a name or an analytics event's name."""
     monkeypatch.setitem(globals(), "KEY_CONSTANTS", frozenset({"GREET_KEY"}))
     for package in ("core", "commands/help", "forms/features"):
         (tmp_path / "app" / package).mkdir(parents=True)
@@ -545,6 +555,7 @@ def test_the_scan_reads_names_literals_constants_and_imports(tmp_path, monkeypat
         "        from app.commands.setup.service import open_setup\n"
         "        key = Commands.GREET_KEY\n"
         '        return ["block-links", "translate", key, feature_keys]\n'
+        '        rule = {"key": "reaction_roles.facts.menu", "event": "config.changed"}\n'
     )
     found = scan("app/core/sample.py", str(tmp_path))
 
@@ -555,4 +566,5 @@ def test_the_scan_reads_names_literals_constants_and_imports(tmp_path, monkeypat
         (8, "GREET_KEY"),
         (9, "block_links"),
         (9, "translate"),
+        (10, "reaction_roles"),
     ]

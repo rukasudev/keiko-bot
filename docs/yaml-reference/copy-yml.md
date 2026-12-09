@@ -46,7 +46,7 @@ What a command draws itself, one block per primitive that draws it.
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
 | `cards` | map of Card | optional | The Components V2 cards the command draws, keyed by the screen. |
-| `texts` | map of text in both locales or StateText or ActionText or map of text in both locales or ActionText | optional | Texts no primitive draws, read by the command's own code. |
+| `texts` | map of text in both locales or StateText or ActionText or Plural or map of text in both locales or ActionText | optional | Texts no primitive draws, read by the command's own code. |
 | `records` | map of Records | optional | The command's browsable lists, each named `<key>.ui.records.<name>`. |
 | `responses` | map of Response | optional | The embeds the command answers with, each named `<key>.ui.responses.<name>`. |
 | `errors` | map of ErrorBlock | optional | The command's errors, each named `<key>.ui.errors.<name>` by the code, a form or a validator. |
@@ -137,6 +137,15 @@ A line that tells the reader to do something by hand, and the buttons its messag
 | `text` | text in both locales | required | The line, which keeps naming the way to do it by hand; `$name` marks a value the code fills ($count, $days). |
 | `actions` | list of one of `report_problem`, `support`, `permissions` | required | The buttons the line's message carries, in the order of the design catalog's `message_actions` row. Examples: `["report_problem"]`. Rules: minItems 1. |
 
+## Plural
+
+One text per plural form of a count the code fills: `one` for a count of one, `other` for every other count.
+
+| Key | Type | Required or default | What it does |
+|---|---|---|---|
+| `one` | text in both locales | required | The text for a count of exactly one. |
+| `other` | text in both locales | required | The text for every other count. |
+
 ## Records
 
 One browsable list, drawn by `RecordsBrowser(copy=...)` or a command's own `PaginationView`.
@@ -226,15 +235,6 @@ One more app command of the folder, besides the one `slash` names.
 | `name` | text in both locales | required | The command's name Discord shows: lowercase, no spaces, or the label of a context menu. Examples: `{"en-us": "add", "pt-br": "adicionar"}`. |
 | `description` | text in both locales or null | `null` | The command's caption, in the third person; a context menu has none. |
 
-## Plural
-
-One text per plural form of a count the code fills: `one` for a count of one, `other` for every other count.
-
-| Key | Type | Required or default | What it does |
-|---|---|---|---|
-| `one` | text in both locales | required | The text for a count of exactly one. |
-| `other` | text in both locales | required | The text for every other count. |
-
 ## PanelInfo
 
 The closing paragraph of a feature's manager panel.
@@ -284,6 +284,7 @@ One row of a card: a block of text with its control beside or under it.
 | `title` | text in both locales or null | `null` | The row's heading, drawn above its body (a setting's name). |
 | `description` | text in both locales | required | The row's body; `$name` marks a value the code fills ($value, $prefix). |
 | `placeholder` | text in both locales or null | `null` | The placeholder of the select drawn under the row. |
+| `when` | Leaf or All or AnyOf or Not or null | `null` | Draws the row only while the rule on the facts the code passes holds; absent, the row always shows. Examples: `{"is": "active", "key": "global.facts.feature_state"}`. |
 | `overrides` | list of CardRowOverride | `[]` | The body drawn while a rule on the facts the code passes holds, the first item whose rule holds winning. |
 
 ## StateTextOverride
@@ -357,6 +358,8 @@ What a response draws while a rule holds, in place of its own title, description
 | `description` | text in both locales or null | `null` | The description drawn while the rule holds; absent keeps the block's. |
 | `info` | text in both locales or null | `null` | The closing note of the card drawn while the rule holds; absent keeps the block's. |
 | `caption` | text in both locales or null | `null` | The text under the card's picture drawn while the rule holds; absent keeps the block's. |
+| `answers` | ResponseAnswers or null | `null` | The question's two buttons while the rule holds; absent keeps the block's. |
+| `typed` | TypedConfirmation or null | `null` | The words typed before the question's yes goes ahead while the rule holds; absent keeps the block's. |
 
 ## ResponseField
 

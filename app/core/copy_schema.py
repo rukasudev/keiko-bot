@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, RootModel
 from app.core.commands import Command, Open, commands
 from app.core.facts import FactSpec
 from app.core.feature_health import Stats
-from app.core.i18n import ActionText, CopyBlock, CopyText, StateText
+from app.core.i18n import ActionText, CopyBlock, CopyText, Plural, StateText
 from app.core.lives import LiveNoticeCopy
 from app.core.utils import SetupRow
 from app.forms.features.feature import Panel
@@ -26,9 +26,12 @@ badge, or a table keyed by a closed vocabulary in code (one level, no deeper); a
 that tells the reader to do something by hand names the buttons its message carries
 (`ActionText`, read by `said`)."""
 
-CommandTexts = Open[CopyText | StateText | ActionText | Open[CopyText | ActionText]]
-"""A command's texts no primitive draws: the shared `Texts`, or a text that changes
-with the state its command's facts choose (`StateText`, read by `state_text`)."""
+CommandTexts = Open[
+    CopyText | StateText | ActionText | Plural | Open[CopyText | ActionText]
+]
+"""A command's texts no primitive draws: the shared `Texts`, a text that changes
+with the state its command's facts choose (`StateText`, read by `state_text`), or a
+count's words, one or many (`Plural`, read by `plural_text`)."""
 
 
 class CommandPlaces(CopyBlock):

@@ -648,6 +648,13 @@ LARGEST_CARDS = {
         "allowed_chats": ["1", "2"],
         "allowed_roles": ["3"],
     },
+    ("block_words", "rule"): {
+        "words": "\n".join(f"{'w' * 54}{index:04d}" for index in range(1000)),
+        "match": "anywhere",
+        "answer": "x" * 150,
+        "allowed_chats": [str(channel) for channel in range(1, 26)],
+        "allowed_roles": [str(role) for role in range(26, 46)],
+    },
     ("default_roles", "default_roles_config"): {
         "default_roles_bot": ["1", "2"],
         "default_roles": ["3"],

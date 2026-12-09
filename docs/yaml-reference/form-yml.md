@@ -107,7 +107,7 @@ A card of one item whose button opens a modal with one text input.
 | `normalize` | Extension or null | `null` | The registered normalizer the typed value goes through before it is checked, looked up and kept. |
 | `validation` | Extension or null | `null` | Runs a registered validator on submit, with any lookup it needs. |
 | `transform` | Extension or null | `null` | Stores the typed value through a registered transform, such as a normalized link. |
-| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span` or null | `null` | How summaries format the answer, such as a link shown as code. |
+| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span`, `words` or null | `null` | How summaries format the answer, such as a link shown as code. |
 | `image` | text | `""` | The lookup answer that holds the picture of the step's value, such as the avatar of the account the lookup found: the step, the review and the panel draw it beside the value and its `about` lines, the button on a row under them; while the picture is unknown nothing changes. |
 | `about` | About or null | `null` | The link a pictured value reads beside its picture, over a line that asks to check the picture; only with `image`. |
 | `button` | ButtonSpec or null | `null` | The button beside the step's value on its card, which opens the input; Edit when left out. |
@@ -131,7 +131,7 @@ Buttons to pick one option from.
 | `overrides` | list of TextOverride | `[]` | A title and a description that replace the step's own while a rule holds, for a step worded after the mode in force; the first item whose rule holds wins, so an item that writes a description, and every item before it, names only earlier answers, and a later one may name the step's own. |
 | `options` | list of Option | required | One button per option. Rules: minItems 1. |
 | `required` | yes or no | `false` | Refuses Next while nothing is chosen. |
-| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span` or null | `null` | How summaries format the answer; the chosen option's label when left out. |
+| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span`, `words` or null | `null` | How summaries format the answer; the chosen option's label when left out. |
 
 ## CardStep
 
@@ -350,7 +350,7 @@ A persisted key of a card and how summaries show it.
 | `key` | text | required | A key the card's Done saves; a state key no field names stays in the draft. |
 | `label` | text in both locales or null | `null` | The key's name on summaries, the panel and the intro; the label of the section, select or input that owns the key when left out. |
 | `emoji` | text or null | `null` | The emoji of the key's line when no section owns the key, for a value a transform writes. |
-| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span` or null | `null` | How summaries format the value; the format of the section or select that owns the key when left out. |
+| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span`, `words` or null | `null` | How summaries format the value; the format of the section or select that owns the key when left out. |
 | `hidden` | yes or no | `false` | Keeps the key off the review, the panel and the intro, for bookkeeping keys such as a mode or an image url. |
 | `button` | ButtonSpec or null | `null` | The Edit beside the key's row, for a row whose Edit only adds; Edit when left out. |
 | `group` | text or null | `null` | The `groups` entry whose heading lists the key's row with an Edit of its own, for a key that belongs with another step's rows. |
@@ -428,7 +428,7 @@ A preview token filled with an answer.
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
 | `answer` | text | required | The answer whose value replaces the token. |
-| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span` or null | `null` | How the value is formatted before it replaces it. |
+| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span`, `words` or null | `null` | How the value is formatted before it replaces it. |
 
 ## PreviewContext
 
@@ -561,7 +561,7 @@ One text typed into a modal.
 | `when` | Leaf or All or AnyOf or Not or null | `null` | Shows the section only while the rule over the card's state holds; a hidden section is never required and reads no line on the review or the panel. |
 | `appears_in` | one of `everywhere`, `setup`, `panel` | `"everywhere"` | Where the card draws the section: always, only while nothing is saved (`setup`, for what a first setup offers once), or only once something is (`panel`). |
 | `button` | ButtonSpec or null | `null` | The button that opens the section, Edit when left out. |
-| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span` or null | `null` | How the typed value reads on the card and on summaries, as it was typed when left out. |
+| `format` | one of `channel`, `role`, `user`, `bullet`, `code_block`, `numbered`, `code`, `boolean`, `customized`, `month_day`, `time_span`, `words` or null | `null` | How the typed value reads on the card and on summaries, as it was typed when left out. |
 | `modal` | InputsModal | required | The modal the value is typed in. |
 | `lookup_answers` | map of text | optional | Keeps values the modal's lookup found as answers a later line or picture reads, never listed and never saved. |
 

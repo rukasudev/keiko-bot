@@ -94,6 +94,7 @@ ValueFormat = Literal[
     "customized",
     "month_day",
     "time_span",
+    "words",
 ]
 OPTION_FORMAT = "option"
 TOKEN_FORMATS: tuple[str, ...] = (

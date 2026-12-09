@@ -23,8 +23,8 @@ screens:
         - type: text
           content: |-
             ### ⟨vocabulary.texts.exceptions⟩
-            #️⃣ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-            🏷️ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** <@&201>
+            #️⃣ **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+            🏷️ **⟨vocabulary.texts.allowed_roles⟩:** <@&201>
             🔗 **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:**
             - `youtube.com`
             - `twitch.tv`
@@ -244,8 +244,8 @@ screens:
         content: |-
           🛡️ **⟨vocabulary.texts.exceptions⟩**
           ⟨block_links.form.steps.link_settings.sections.exceptions.description⟩
-          > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-          > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** <@&201>
+          > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+          > **⟨vocabulary.texts.allowed_roles⟩:** <@&201>
           > **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:** ⟨block_links.form.steps.link_settings.sections.allowed_links.options.youtube.com.label⟩, ⟨block_links.form.steps.link_settings.sections.allowed_links.options.twitch.tv.label⟩
       - type: actionrow
         children:
@@ -578,8 +578,8 @@ screens:
         content: |-
           🛡️ **⟨vocabulary.texts.exceptions⟩**
           ⟨block_links.form.steps.link_settings.sections.exceptions.description⟩
-          > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** ⟨texts.empty_value⟩
-          > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+          > **⟨vocabulary.texts.allowed_channels⟩:** ⟨texts.empty_value⟩
+          > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
           > **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:** ⟨texts.empty_value⟩
           > **⟨block_links.form.steps.link_settings.sections.own_links.label⟩:** ⟨texts.empty_value⟩
       - type: actionrow
@@ -601,8 +601,8 @@ screens:
     - set components.0.children.3.content: |-
         🛡️ **⟨vocabulary.texts.exceptions⟩**
         ⟨block_links.form.steps.link_settings.sections.channel_exceptions.description⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
     - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«3»⟩'
   optionals+done@setup_exceptions_screen#2:
     from: optionals
@@ -610,16 +610,16 @@ screens:
     - set components.0.children.3.content: |-
         🛡️ **⟨vocabulary.texts.exceptions⟩**
         ⟨block_links.form.steps.link_settings.sections.channel_exceptions.description⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
   optionals+back:
     from: optionals
     changes:
     - set components.0.children.3.content: |-
         🛡️ **⟨vocabulary.texts.exceptions⟩**
         ⟨block_links.form.steps.link_settings.sections.exceptions.description⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** ⟨texts.empty_value⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
         > **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:** ⟨block_links.form.steps.link_settings.sections.allowed_links.options.youtube.com.label⟩
         > **⟨block_links.form.steps.link_settings.sections.own_links.label⟩:** `spam.com`
   optionals+done@setup_custom_links:
@@ -628,16 +628,16 @@ screens:
     - set components.0.children.3.content: |-
         🛡️ **⟨vocabulary.texts.exceptions⟩**
         ⟨block_links.form.steps.link_settings.sections.channel_exceptions.description⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** ⟨texts.empty_value⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
   optionals+back@setup_exceptions_screen:
     from: optionals
     changes:
     - set components.0.children.3.content: |-
         🛡️ **⟨vocabulary.texts.exceptions⟩**
         ⟨block_links.form.steps.link_settings.sections.exceptions.description⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
         > **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:** ⟨block_links.form.steps.link_settings.sections.allowed_links.options.youtube.com.label⟩
         > **⟨block_links.form.steps.link_settings.sections.own_links.label⟩:** ⟨texts.empty_value⟩
     - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«3»⟩'
@@ -647,8 +647,8 @@ screens:
     - set components.0.children.3.content: |-
         🛡️ **⟨vocabulary.texts.exceptions⟩**
         ⟨block_links.form.steps.link_settings.sections.exceptions.description⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
         > **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:** ⟨block_links.form.steps.link_settings.sections.allowed_links.options.youtube.com.label⟩
         > **⟨block_links.form.steps.link_settings.sections.own_links.label⟩:** ⟨texts.empty_value⟩
   optionals+back@setup_happy:
@@ -657,8 +657,8 @@ screens:
     - set components.0.children.3.content: |-
         🛡️ **⟨vocabulary.texts.exceptions⟩**
         ⟨block_links.form.steps.link_settings.sections.exceptions.description⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
         > **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:** ⟨texts.empty_value⟩
         > **⟨block_links.form.steps.link_settings.sections.own_links.label⟩:** ⟨texts.empty_value⟩
     - set components.0.children.5.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«3»⟩'
@@ -668,8 +668,8 @@ screens:
     - set components.0.children.3.content: |-
         🛡️ **⟨vocabulary.texts.exceptions⟩**
         ⟨block_links.form.steps.link_settings.sections.exceptions.description⟩
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
         > **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:** ⟨texts.empty_value⟩
         > **⟨block_links.form.steps.link_settings.sections.own_links.label⟩:** ⟨texts.empty_value⟩
   exceptions:
@@ -692,8 +692,8 @@ screens:
       - type: text
         content: |-
           🔓 **⟨block_links.form.steps.link_settings.sections.exempt.label⟩**
-          > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** ⟨texts.empty_value⟩
-          > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+          > **⟨vocabulary.texts.allowed_channels⟩:** ⟨texts.empty_value⟩
+          > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
       - type: actionrow
         children:
         - {type: channel_select, placeholder: ⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.placeholder⟩, min: 0, max: 25, disabled: false}
@@ -749,16 +749,16 @@ screens:
         ⟨block_links.form.steps.link_settings.sections.exceptions.description⟩
     - set components.0.children.3.content: |-
         🔓 **⟨block_links.form.steps.link_settings.sections.exempt.label⟩**
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
     - set components.0.children.10.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«3»⟩'
   exceptions+allowed_chats=general@setup_exceptions_screen:
     from: exceptions
     changes:
     - set components.0.children.3.content: |-
         🔓 **⟨block_links.form.steps.link_settings.sections.exempt.label⟩**
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
   exceptions+allowed_links=youtube.com:
     from: exceptions
     changes:
@@ -786,8 +786,8 @@ screens:
         ⟨block_links.form.steps.link_settings.sections.exceptions.description⟩
     - set components.0.children.3.content: |-
         🔓 **⟨block_links.form.steps.link_settings.sections.exempt.label⟩**
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
     - set components.0.children.6.content: |-
         🔗 **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩**
         > ⟨block_links.form.steps.link_settings.sections.allowed_links.options.youtube.com.label⟩
@@ -798,8 +798,8 @@ screens:
     changes:
     - set components.0.children.3.content: |-
         🔓 **⟨block_links.form.steps.link_settings.sections.exempt.label⟩**
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
     - set components.0.children.6.content: |-
         🔗 **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩**
         > ⟨block_links.form.steps.link_settings.sections.allowed_links.options.youtube.com.label⟩
@@ -993,8 +993,8 @@ screens:
         children:
         - type: text
           content: |-
-            #️⃣ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** ⟨texts.empty_value⟩
-            🏷️ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+            #️⃣ **⟨vocabulary.texts.allowed_channels⟩:** ⟨texts.empty_value⟩
+            🏷️ **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
       - type: section
         children:
@@ -1107,8 +1107,8 @@ screens:
         children:
         - type: text
           content: |-
-            #️⃣ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-            🏷️ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+            #️⃣ **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+            🏷️ **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
         - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
       - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«4»; step_number=«4»⟩'}
     - type: actionrow
@@ -1147,8 +1147,8 @@ screens:
     from: review
     changes:
     - set components.0.children.4.children.0.content: |-
-        #️⃣ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        🏷️ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        🏷️ **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
     - set components.0.children.5.children.0.content: 🔗 **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:** ⟨texts.empty_value⟩
     - set components.0.children.6.children.0.content: 📌 **⟨block_links.form.steps.link_settings.sections.own_links.label⟩:** ⟨texts.empty_value⟩
     - drop components.0.children.7.children: null
@@ -1159,8 +1159,8 @@ screens:
     from: review
     changes:
     - set components.0.children.4.children.0.content: |-
-        #️⃣ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-        🏷️ **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        🏷️ **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
     - set components.0.children.5.children.0.content: 🔗 **⟨block_links.form.steps.link_settings.sections.allowed_links.label⟩:** ⟨texts.empty_value⟩
     - set components.0.children.6.children.0.content: 📌 **⟨block_links.form.steps.link_settings.sections.own_links.label⟩:** ⟨texts.empty_value⟩
     - drop components.0.children.7: null
@@ -1196,8 +1196,8 @@ screens:
       - type: text
         content: |-
           🔓 **⟨block_links.form.steps.link_settings.sections.exempt.label⟩**
-          > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.label⟩:** <#100>
-          > **⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_roles.label⟩:** ⟨texts.empty_value⟩
+          > **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+          > **⟨vocabulary.texts.allowed_roles⟩:** ⟨texts.empty_value⟩
       - type: actionrow
         children:
         - {type: channel_select, placeholder: ⟨block_links.form.steps.link_settings.sections.exempt.selects.allowed_chats.placeholder⟩, min: 0, max: 25, disabled: false}

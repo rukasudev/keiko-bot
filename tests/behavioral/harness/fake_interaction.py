@@ -227,6 +227,20 @@ class FakeInteraction:
         self.followup = FakeFollowup(self)
         self._original_response: Optional[FakeMessage] = None
 
+    @property
+    def permissions(self) -> discord.Permissions:
+        """What the member who acted may do in the interaction's channel, as Discord
+        resolves it: the member's own permissions when the test gave some, every one
+        otherwise, as the admin the harness plays."""
+        return getattr(self.user, "guild_permissions", None) or discord.Permissions.all()
+
+    @property
+    def app_permissions(self) -> discord.Permissions:
+        """What Keiko may do in the interaction's channel, as Discord resolves it."""
+        if self.channel is None:
+            return self.guild.me.guild_permissions
+        return self.channel.permissions_for(self.guild.me)
+
     def _transcript(self) -> str:
         return format_transcript(self.store.events)
 

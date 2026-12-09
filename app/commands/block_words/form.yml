@@ -1,0 +1,169 @@
+steps:
+  - type: intro
+    key: form
+    title:
+      en-us: 🔇 Word Blocking
+      pt-br: 🔇 Bloqueio de Palavras
+    description:
+      en-us: I ask Discord's AutoMod to block the words you don't want here, before anyone sees the message!
+      pt-br: Eu peço ao AutoMod do Discord para bloquear as palavras que você não quer aqui, antes de alguém ver a mensagem!
+    panel:
+      description:
+        en-us: Discord's AutoMod blocks the words below for me. Admins and anyone who can **Manage Server** get through, so test it with a member's account!
+        pt-br: O AutoMod do Discord bloqueia por mim as palavras abaixo. Admins e quem pode **Gerenciar servidor** passam direto, então teste com uma conta de membro!
+    media: intros/block_words.gif
+
+  - type: card
+    key: rule
+    required:
+      all: [words]
+    fields:
+      - key: words
+      - key: match
+      - key: answer
+      - key: allowed_chats
+      - key: allowed_roles
+    sections:
+      - type: modal_input
+        key: words
+        emoji: 🔤
+        label:
+          en-us: Blocked words
+          pt-br: Palavras bloqueadas
+        description:
+          en-us: Admins and anyone who can **Manage Server** get through AutoMod, so test it with a member's account!
+          pt-br: Admins e quem pode **Gerenciar servidor** passam direto pelo AutoMod, então teste com uma conta de membro!
+        keys:
+          value: words
+        button:
+          label:
+            en-us: Edit words
+            pt-br: Editar palavras
+        format: words
+        modal:
+          title:
+            en-us: Blocked words
+            pt-br: Palavras bloqueadas
+          validation:
+            name: word_list
+            # open: the validator's params -> an answer key or a value
+            params:
+              error: block_words.ui.errors.words
+          inputs:
+            - label:
+                en-us: The words I block
+                pt-br: As palavras que eu bloqueio
+              placeholder:
+                en-us: free nitro
+                pt-br: nitro grátis
+              description:
+                en-us: One word or phrase per line.
+                pt-br: Uma palavra ou expressão por linha.
+              max_length: 4000
+              multiline: true
+              normalize:
+                name: word_list
+      - type: value_select
+        key: match
+        emoji: 🎯
+        label:
+          en-us: How I match the words
+          pt-br: Como eu comparo as palavras
+        keys:
+          value: match
+        placeholder:
+          en-us: Choose how I match
+          pt-br: Escolher como eu comparo
+        options:
+          - label:
+              en-us: Only the exact word
+              pt-br: Só a palavra exata
+            value: exact
+            description:
+              en-us: With spoiler, I block spoiler on its own and let spoilers through.
+              pt-br: Com spoiler, bloqueio spoiler sozinho e deixo passar spoilers.
+          - label:
+              en-us: Words that start with it
+              pt-br: Palavras que começam com ela
+            value: prefix
+            description:
+              en-us: With spoiler, I also block spoilers and spoilery.
+              pt-br: Com spoiler, bloqueio também spoilers e spoilerzinho.
+          - label:
+              en-us: Any word that contains it
+              pt-br: Qualquer palavra que a contenha
+            value: anywhere
+            description:
+              en-us: With spoiler, I also block antispoiler and superspoiler.
+              pt-br: Com spoiler, bloqueio também antispoiler e superspoiler.
+      - type: modal_input
+        key: answer
+        emoji: 💬
+        label:
+          en-us: My response when blocking
+          pt-br: Minha resposta ao bloquear
+        keys:
+          value: answer
+        button:
+          label:
+            en-us: Customize response
+            pt-br: Personalizar resposta
+        modal:
+          title:
+            en-us: My response when blocking words
+            pt-br: Minha resposta ao bloquear palavras
+          inputs:
+            - label:
+                en-us: What the member reads when I block
+                pt-br: O que o membro lê quando eu bloqueio
+              placeholder:
+                en-us: That word isn't allowed here!
+                pt-br: Essa palavra não é permitida aqui!
+              description:
+                en-us: Empty, Discord shows its own message.
+                pt-br: Em branco, o Discord mostra a mensagem dele.
+              max_length: 150
+              required: false
+      - type: selects
+        key: allowed_chats
+        emoji: "#️⃣"
+        label: ${ref.allowed_channels}
+        screen:
+          description:
+            en-us: AutoMod **never** blocks these words in these channels.
+            pt-br: O AutoMod **nunca** bloqueia essas palavras nesses canais.
+        selects:
+          - type: channels
+            key: allowed_chats
+            emoji: "#️⃣"
+            label: ${ref.allowed_channels}
+            placeholder:
+              en-us: Channels where these words are allowed
+              pt-br: Canais onde essas palavras são permitidas
+            max: 25
+      - type: selects
+        key: allowed_roles
+        emoji: 🏷️
+        label: ${ref.allowed_roles}
+        screen:
+          description:
+            en-us: AutoMod **never** blocks these words for anyone with these roles.
+            pt-br: O AutoMod **nunca** bloqueia essas palavras para quem tem esses cargos.
+        selects:
+          - type: roles
+            key: allowed_roles
+            emoji: 🏷️
+            label: ${ref.allowed_roles}
+            placeholder:
+              en-us: Roles that may say these words
+              pt-br: Cargos que podem dizer essas palavras
+            max: 20
+    # open: state keys of the card -> a value or a text
+    defaults:
+      match: exact
+      answer:
+        en-us: Oops! That word isn't allowed here. 🐶
+        pt-br: Opa! Essa palavra não é permitida aqui. 🐶
+
+  - type: review
+    key: confirm

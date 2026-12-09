@@ -479,7 +479,13 @@ class TestLocaleCopyAgreesWithThePlatform:
         from app.core.utils import ml
         from app.forms.form.copy import text
 
-        assert ml(key, locale) == text(key, locale)
+        def answer(read):
+            try:
+                return read(key, locale)
+            except KeyError:
+                return KeyError
+
+        assert answer(ml) == answer(text)
 
 
 class TestWhoConfiguresKeiko:

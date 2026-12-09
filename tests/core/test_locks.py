@@ -1,5 +1,6 @@
 """Keyed locks: the work on one key runs one at a time, the work on different keys
-side by side, and a key nobody needs any more holds no lock."""
+side by side, a key reads as held while someone needs it, and a key nobody needs any
+more holds no lock."""
 
 import asyncio
 
@@ -39,3 +40,13 @@ async def test_a_failed_holder_lets_the_next_one_in() -> None:
         held = len(locks)
 
     assert (held, len(locks)) == (1, 0)
+
+
+async def test_a_key_reads_as_held_only_while_someone_holds_it() -> None:
+    locks = KeyedLocks()
+
+    async with locks.hold("canal"):
+        during = (locks.held("canal"), locks.held("outro"))
+
+    assert during == (True, False)
+    assert locks.held("canal") is False

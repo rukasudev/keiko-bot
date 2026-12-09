@@ -22,10 +22,11 @@ from app.core.servers import guess_server_settings
 from app.core.utils import ml
 from app.integrations.stream_elements import StreamElementsClient
 from tests.behavioral.harness.copy_keys import copy_text
-from tests.behavioral.flows import kick, twitch, youtube_live
+from tests.behavioral.flows import clear_messages, kick, twitch, youtube_live
 from tests.behavioral.flows import report as reports
 from tests.behavioral.flows import welcome
 from tests.behavioral.harness.locators import walk_items
+from tests.behavioral.harness.stories import strings
 from tests.generators.moderations import recorded_server
 from tests.helpers.components import card_texts
 from tests.mocks.discord import (
@@ -736,3 +737,27 @@ async def test_a_live_preview_shows_its_status_in_the_servers_language(scenario_
     assert "🟢 Ao vivo" in sent
     assert "🟢 Online" not in sent
     await scenario.finish()
+
+
+async def test_a_screen_never_draws_a_copy_key_that_resolves_to_nothing(
+    scenario_factory, deps
+):
+    """Broke as: /limpar's card read the kinds of message through keys it builds
+    (`clear_messages.ui.texts.kinds.<kind>`), and an edit of its copy dropped that
+    table; `ml` answers a key that resolves to nothing with the key itself, so the
+    card showed `clear_messages.ui.texts.kinds.any` as the value of Quais and as the
+    labels of its select, and every test that compared with `ml` of the same key
+    agreed with it. Shared behaviour: `ml` over python-i18n, which falls back to the
+    key; the suite runs with `i18n.strict()`, so a key that resolves to nothing raises
+    where it is read. Consumer that exposed it: /limpar on the local bot. Guaranteed:
+    the /limpar card draws the words of every filter, never a key, and no test can
+    draw a key that resolves to nothing.
+    """
+    scenario = scenario_factory(locale="pt-br")
+
+    await clear_messages.asks_to_clear(scenario, deps.bot)
+
+    shown = "\n".join(strings(scenario.drawn[-1].components))
+    assert "clear_messages." not in shown
+    with pytest.raises(KeyError):
+        ml("clear_messages.ui.texts.kinds.gone", "pt-br")

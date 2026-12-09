@@ -1,6 +1,7 @@
 """The stories of what Keiko posts in a server's channels and answers outside the
-forms: the live notices, the role menus, the level up, the profile and the ranking."""
-from tests.behavioral.flows import kick, levels, reaction_roles, youtube
+forms: the live notices, the role menus, the level up, the profile, the ranking and
+the filters of /limpar."""
+from tests.behavioral.flows import clear_messages, kick, levels, reaction_roles, youtube
 from tests.behavioral.flows.roles import server_where_keiko_gives_every_role
 from tests.behavioral.flows.common import open_manager
 from tests.behavioral.stories import golden, walk
@@ -53,6 +54,10 @@ golden("ranking", "all_time", levels.FORM, "member_ranking", "ranking+command")
 golden("ranking", "period", levels.FORM, "member_ranking_week",
        "ranking+command@member_ranking_week#2")
 golden("question", "dangerous", levels.FORM, "manager_reset", "reset_confirm")
+golden("filters", "defaults", clear_messages.FORM, "clear_and_history", "filters")
+golden("filters", "nothing_found", clear_messages.FORM, "nothing_found",
+       "filters+clear_messages:done")
+golden("filters", "by_period", clear_messages.FORM, "this_week", "filters+week")
 
 
 @walk("level_up", "at_once", levels.FORM)

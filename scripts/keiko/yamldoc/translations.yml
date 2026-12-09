@@ -2144,6 +2144,12 @@ copy.yml/ResponseOverride.info:
 copy.yml/ResponseOverride.caption:
   en-us: "The text under the card's picture drawn while the rule holds; absent keeps the block's."
   pt-br: "O texto embaixo da imagem do card desenhado enquanto a regra vale; ausente mantém o do bloco."
+copy.yml/ResponseOverride.answers:
+  en-us: "The question's two buttons while the rule holds; absent keeps the block's."
+  pt-br: "Os dois botões da pergunta enquanto a regra vale; se ausente, mantém os do bloco."
+copy.yml/ResponseOverride.typed:
+  en-us: "The words typed before the question's yes goes ahead while the rule holds; absent keeps the block's."
+  pt-br: "As palavras digitadas antes de o sim da pergunta seguir, enquanto a regra vale; se ausente, mantém as do bloco."
 copy.yml/ResponseField:
   en-us: 'One stacked field of a response embed: its title, and its value when the copy writes
     it.'
@@ -2242,6 +2248,9 @@ copy.yml/CardRow.description:
 copy.yml/CardRow.placeholder:
   en-us: The placeholder of the select drawn under the row.
   pt-br: O placeholder do select desenhado abaixo da linha.
+copy.yml/CardRow.when:
+  en-us: Draws the row only while the rule on the facts the code passes holds; absent, the row always shows.
+  pt-br: Desenha a linha só enquanto a regra sobre os fatos que o código passa vale; ausente, a linha aparece sempre.
 copy.yml/PanelInfoOverride:
   en-us: What the panel's closing paragraph draws while a rule holds, in place of its own title
     or paragraph.
@@ -3942,6 +3951,12 @@ languages/commands.yml/Response.typed:
 languages/commands.yml/ResponseOverride.caption:
   en-us: "The text under the card's picture drawn while the rule holds; absent keeps the block's."
   pt-br: "O texto embaixo da imagem do card desenhado enquanto a regra vale; ausente mantém o do bloco."
+languages/commands.yml/ResponseOverride.answers:
+  en-us: "The question's two buttons while the rule holds; absent keeps the block's."
+  pt-br: "Os dois botões da pergunta enquanto a regra vale; se ausente, mantém os do bloco."
+languages/commands.yml/ResponseOverride.typed:
+  en-us: "The words typed before the question's yes goes ahead while the rule holds; absent keeps the block's."
+  pt-br: "As palavras digitadas antes de o sim da pergunta seguir, enquanto a regra vale; se ausente, mantém as do bloco."
 languages/commands.yml/TypedConfirmation:
   en-us: "The words an admin types in a modal before a question that cannot be undone goes ahead."
   pt-br: "As palavras que um admin digita num modal antes que uma pergunta que não pode ser desfeita siga em frente."

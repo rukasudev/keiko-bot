@@ -1,0 +1,80 @@
+command:
+  slash:
+    subgroup:
+      en-us: block
+      pt-br: bloquear
+    name:
+      en-us: words
+      pt-br: palavras
+    description:
+      en-us: Keiko asks Discord's AutoMod to block the words you don't want in your server
+      pt-br: Keiko pede ao AutoMod do Discord para bloquear as palavras que você não quer no servidor
+
+  setup:
+    label:
+      en-us: Word Blocking
+      pt-br: Bloqueio de Palavras
+    description:
+      en-us: I block the words you don't want in your server
+      pt-br: Bloqueio as palavras que você não quer no servidor
+
+  stats:
+    title:
+      en-us: 📊 Word Blocking Statistics
+      pt-br: 📊 Estatísticas de Bloqueio de Palavras
+    delivered:
+      one:
+        en-us: ✅ I blocked 1 message in the last $days days!
+        pt-br: ✅ Bloqueei 1 mensagem nos últimos $days dias!
+      other:
+        en-us: ✅ I blocked $count messages in the last $days days!
+        pt-br: ✅ Bloqueei $count mensagens nos últimos $days dias!
+    empty:
+      en-us: Discord's AutoMod blocks these messages for me, so I don't count the blocks here! 🐶
+      pt-br: O AutoMod do Discord bloqueia essas mensagens por mim, então eu não conto os bloqueios por aqui! 🐶
+    # open: figure names -> the figure's label
+    figures:
+      words:
+        en-us: Blocked words
+        pt-br: Palavras bloqueadas
+
+ui:
+  # open: text names -> a text, or a table of texts
+  texts:
+    rule_name:
+      en-us: "Keiko: Word Blocking"
+      pt-br: "Keiko: Bloqueio de Palavras"
+    reason:
+      en-us: Saved by $user in Keiko's Word Blocking
+      pt-br: Salvo por $user no Bloqueio de Palavras do Keiko
+
+  # open: error names -> an ErrorBlock
+  errors:
+    words_refused:
+      title:
+        en-us: Words not accepted
+        pt-br: Palavras não aceitas
+      message:
+        en-us: Oops! I can block from 1 to **$words_max** words, each with up to **$word_length_max** characters. Write one word or phrase per line, then try again!
+        pt-br: Ops! Consigo bloquear de 1 a **$words_max** palavras, cada uma com até **$word_length_max** caracteres. Escreva uma palavra ou expressão por linha, e tente de novo!
+    words_wildcard:
+      title:
+        en-us: No asterisk needed
+        pt-br: Não precisa de asterisco
+      message:
+        en-us: Oops! Write each word whole, without the \*. Then pick in **How I match the words** whether I block only the exact word, the words that start with it or any word that contains it!
+        pt-br: Ops! Escreva cada palavra inteira, sem o \*. Depois escolha em **Como eu comparo as palavras** se eu bloqueio só a palavra exata, as que começam com ela ou qualquer uma que a contenha!
+    no_manage_server:
+      title:
+        en-us: Manage Server missing
+        pt-br: Falta a permissão Gerenciar servidor
+      message:
+        en-us: "I'm sorry, but Discord's AutoMod only takes rules from whoever can **Manage Server**. Give me that permission in **Server Settings** › **Roles**, on my role, and try again!"
+        pt-br: "Sinto muito, mas o AutoMod do Discord só aceita regras de quem pode **Gerenciar servidor**. Me dê essa permissão em **Configurações do servidor** › **Cargos**, no meu cargo, e tente de novo!"
+    rule_limit:
+      title:
+        en-us: AutoMod is full
+        pt-br: O AutoMod está cheio
+      message:
+        en-us: "I'm sorry, but this server already has as many rules of blocked words in Discord's AutoMod as Discord allows. Delete one in **AutoMod**, in **Server Settings**, and try again!"
+        pt-br: "Sinto muito, mas este servidor já tem todas as regras de palavras bloqueadas que o Discord permite no AutoMod. Apague uma no **AutoMod**, nas **Configurações do servidor**, e tente de novo!"

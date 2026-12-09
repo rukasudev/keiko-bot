@@ -1,0 +1,700 @@
+screens:
+  filters:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨clear_messages.ui.cards.filters.title⟩'}
+        - {type: text, content: '⟨clear_messages.ui.cards.filters.description: channel=«<#100>»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: '⟨clear_messages.ui.cards.filters.rows.by.description: value=«⟨clear_messages.ui.texts.by.amount⟩»⟩'}
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨clear_messages.ui.cards.filters.rows.by.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨clear_messages.ui.texts.by.amount⟩, value: amount, default: true}
+          - {label: ⟨clear_messages.ui.texts.by.period⟩, value: period, default: false}
+      - {type: text, content: '⟨clear_messages.ui.cards.filters.rows.window.description: value=«As últimas 100 mensagens»⟩'}
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨clear_messages.ui.cards.filters.rows.window.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: '⟨clear_messages.ui.texts.windows.last: window=«10»⟩', value: '10', default: false}
+          - {label: '⟨clear_messages.ui.texts.windows.last: window=«50»⟩', value: '50', default: false}
+          - {label: '⟨clear_messages.ui.texts.windows.last: window=«100»⟩', value: '100', default: true}
+          - {label: '⟨clear_messages.ui.texts.windows.last: window=«500»⟩', value: '500', default: false}
+          - {label: '⟨clear_messages.ui.texts.windows.last: window=«1.000»⟩', value: '1000', default: false}
+      - {type: text, content: '⟨clear_messages.ui.cards.filters.rows.member.description: value=«⟨clear_messages.ui.texts.everyone⟩»⟩'}
+      - type: actionrow
+        children:
+        - {type: user_select, placeholder: ⟨clear_messages.ui.cards.filters.rows.member.placeholder⟩, min: 0, max: 1, disabled: false}
+      - {type: text, content: '⟨clear_messages.ui.cards.filters.rows.kind.description: value=«⟨clear_messages.ui.texts.kinds.any⟩»⟩'}
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨clear_messages.ui.cards.filters.rows.kind.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨clear_messages.ui.texts.kinds.any⟩, value: any, default: true}
+          - {label: ⟨clear_messages.ui.texts.kinds.bots⟩, value: bots, default: false}
+          - {label: ⟨clear_messages.ui.texts.kinds.links⟩, value: links, default: false}
+          - {label: ⟨clear_messages.ui.texts.kinds.attachments⟩, value: attachments, default: false}
+      - type: section
+        children:
+        - {type: text, content: '⟨clear_messages.ui.cards.filters.rows.text.description: value=«⟨texts.empty_value⟩»⟩'}
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.history.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.cancel.label⟩, style: secondary, disabled: false}
+    components_v2: true
+    rendered:
+      pt-br:
+      - '## 🧹 Limpar mensagens'
+      - Escolha quais mensagens de <#100> eu apago. Antes de apagar, eu conto quantas são e te mostro!
+      - |-
+        🧭 **Como eu escolho as mensagens**
+        > Quantidade
+      - Escolha como
+      - Quantidade
+      - Período
+      - |-
+        🔢 **Mensagens que eu leio**
+        > As últimas 100 mensagens
+      - Escolha quantas
+      - As últimas 10 mensagens
+      - As últimas 50 mensagens
+      - As últimas 100 mensagens
+      - As últimas 500 mensagens
+      - As últimas 1.000 mensagens
+      - |-
+        👤 **De quem**
+        > Todo mundo
+      - Escolha um membro
+      - |-
+        🏷️ **Quais**
+        > Todas
+      - Escolha quais
+      - Todas
+      - Só as de bots
+      - Só as com links
+      - Só as com imagens ou anexos
+      - |-
+        🔤 **Com o texto** (opcional)
+        > Em branco
+      - Editar
+      - -# • Use o comando `/reportar` para me contar um bug
+      - Avançar
+      - Histórico
+      - Cancelar
+  filters+period:
+    from: filters
+    changes:
+    - set components.0.children.1.content: '⟨clear_messages.ui.cards.filters.rows.by.description: value=«⟨clear_messages.ui.texts.by.period⟩»⟩'
+    - set components.0.children.2.children.0.options.0.default: false
+    - set components.0.children.2.children.0.options.1.default: true
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.period.description: value=«⟨clear_messages.ui.texts.periods.day⟩»⟩'
+    - set components.0.children.4.children.0.placeholder: ⟨clear_messages.ui.cards.filters.rows.period.placeholder⟩
+    - set components.0.children.4.children.0.options.0.label: ⟨clear_messages.ui.texts.periods.hour⟩
+    - set components.0.children.4.children.0.options.0.value: hour
+    - set components.0.children.4.children.0.options.1.label: ⟨clear_messages.ui.texts.periods.day⟩
+    - set components.0.children.4.children.0.options.1.value: day
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.4.children.0.options.2.label: ⟨clear_messages.ui.texts.periods.week⟩
+    - set components.0.children.4.children.0.options.2.value: week
+    - set components.0.children.4.children.0.options.2.default: false
+    - set components.0.children.4.children.0.options.3.label: ⟨clear_messages.ui.texts.periods.month⟩
+    - set components.0.children.4.children.0.options.3.value: month
+    - set components.0.children.4.children.0.options.4.label: ⟨clear_messages.ui.texts.periods.always⟩
+    - set components.0.children.4.children.0.options.4.value: always
+    rendered:
+      en-us:
+      - '## 🧹 Clear messages'
+      - Pick which messages of <#100> I delete. Before deleting, I count them and show you!
+      - |-
+        🧭 **How I pick the messages**
+        > Period
+      - Choose how
+      - Amount
+      - Period
+      - |-
+        📅 **Period**
+        > Last 24 hours
+      - Choose the period
+      - Last hour
+      - Last 24 hours
+      - This week
+      - This month
+      - Always
+      - |-
+        👤 **From whom**
+        > Everyone
+      - Choose a member
+      - |-
+        🏷️ **Which ones**
+        > All of them
+      - Choose which ones
+      - All of them
+      - Only the ones from bots
+      - Only the ones with links
+      - Only the ones with images or attachments
+      - |-
+        🔤 **With the text** (optional)
+        > Empty
+      - Edit
+      - -# • Use the `/report` command to tell me a bug
+      - Next
+      - History
+      - Cancel
+  filters+command:
+    from: filters
+    changes:
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.window.description: value=«The last 100 messages»⟩'
+    - set components.0.children.4.children.0.options.4.label: '⟨clear_messages.ui.texts.windows.last: window=«1,000»⟩'
+  filters+always:
+    from: filters
+    changes:
+    - set components.0.children.1.content: '⟨clear_messages.ui.cards.filters.rows.by.description: value=«⟨clear_messages.ui.texts.by.period⟩»⟩'
+    - set components.0.children.2.children.0.options.0.default: false
+    - set components.0.children.2.children.0.options.1.default: true
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.period.description: value=«⟨clear_messages.ui.texts.periods.always⟩»⟩'
+    - set components.0.children.4.children.0.placeholder: ⟨clear_messages.ui.cards.filters.rows.period.placeholder⟩
+    - set components.0.children.4.children.0.options.0.label: ⟨clear_messages.ui.texts.periods.hour⟩
+    - set components.0.children.4.children.0.options.0.value: hour
+    - set components.0.children.4.children.0.options.1.label: ⟨clear_messages.ui.texts.periods.day⟩
+    - set components.0.children.4.children.0.options.1.value: day
+    - set components.0.children.4.children.0.options.2.label: ⟨clear_messages.ui.texts.periods.week⟩
+    - set components.0.children.4.children.0.options.2.value: week
+    - set components.0.children.4.children.0.options.2.default: false
+    - set components.0.children.4.children.0.options.3.label: ⟨clear_messages.ui.texts.periods.month⟩
+    - set components.0.children.4.children.0.options.3.value: month
+    - set components.0.children.4.children.0.options.4.label: ⟨clear_messages.ui.texts.periods.always⟩
+    - set components.0.children.4.children.0.options.4.value: always
+    - set components.0.children.4.children.0.options.4.default: true
+  filters+Ana:
+    from: filters
+    changes:
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.window.description: value=«As últimas 50 mensagens»⟩'
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.4.children.0.options.2.default: false
+    - set components.0.children.5.content: '⟨clear_messages.ui.cards.filters.rows.member.description: value=«<@771>»⟩'
+    - drop components.0.children.8.children.0.options.1: null
+  filters+bots:
+    from: filters
+    changes:
+    - set components.0.children.1.content: '⟨clear_messages.ui.cards.filters.rows.by.description: value=«⟨clear_messages.ui.texts.by.period⟩»⟩'
+    - set components.0.children.2.children.0.options.0.default: false
+    - set components.0.children.2.children.0.options.1.default: true
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.period.description: value=«⟨clear_messages.ui.texts.periods.always⟩»⟩'
+    - set components.0.children.4.children.0.placeholder: ⟨clear_messages.ui.cards.filters.rows.period.placeholder⟩
+    - set components.0.children.4.children.0.options.0.label: ⟨clear_messages.ui.texts.periods.hour⟩
+    - set components.0.children.4.children.0.options.0.value: hour
+    - set components.0.children.4.children.0.options.1.label: ⟨clear_messages.ui.texts.periods.day⟩
+    - set components.0.children.4.children.0.options.1.value: day
+    - set components.0.children.4.children.0.options.2.label: ⟨clear_messages.ui.texts.periods.week⟩
+    - set components.0.children.4.children.0.options.2.value: week
+    - set components.0.children.4.children.0.options.2.default: false
+    - set components.0.children.4.children.0.options.3.label: ⟨clear_messages.ui.texts.periods.month⟩
+    - set components.0.children.4.children.0.options.3.value: month
+    - set components.0.children.4.children.0.options.4.label: ⟨clear_messages.ui.texts.periods.always⟩
+    - set components.0.children.4.children.0.options.4.value: always
+    - set components.0.children.4.children.0.options.4.default: true
+    - set components.0.children.7.content: '⟨clear_messages.ui.cards.filters.rows.kind.description: value=«⟨clear_messages.ui.texts.kinds.bots⟩»⟩'
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+  filters+attachments:
+    from: filters
+    changes:
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.window.description: value=«As últimas 50 mensagens»⟩'
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.4.children.0.options.2.default: false
+    - set components.0.children.5.content: '⟨clear_messages.ui.cards.filters.rows.member.description: value=«<@771>»⟩'
+    - set components.0.children.7.content: '⟨clear_messages.ui.cards.filters.rows.kind.description: value=«⟨clear_messages.ui.texts.kinds.attachments⟩»⟩'
+    - set components.0.children.8.children.0.options.0.default: false
+    - drop components.0.children.8.children.0.options.1: null
+    - set components.0.children.8.children.0.options.2.default: true
+  filters+week:
+    from: filters
+    changes:
+    - set components.0.children.1.content: '⟨clear_messages.ui.cards.filters.rows.by.description: value=«⟨clear_messages.ui.texts.by.period⟩»⟩'
+    - set components.0.children.2.children.0.options.0.default: false
+    - set components.0.children.2.children.0.options.1.default: true
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.period.description: value=«⟨clear_messages.ui.texts.periods.week⟩»⟩'
+    - set components.0.children.4.children.0.placeholder: ⟨clear_messages.ui.cards.filters.rows.period.placeholder⟩
+    - set components.0.children.4.children.0.options.0.label: ⟨clear_messages.ui.texts.periods.hour⟩
+    - set components.0.children.4.children.0.options.0.value: hour
+    - set components.0.children.4.children.0.options.1.label: ⟨clear_messages.ui.texts.periods.day⟩
+    - set components.0.children.4.children.0.options.1.value: day
+    - set components.0.children.4.children.0.options.2.label: ⟨clear_messages.ui.texts.periods.week⟩
+    - set components.0.children.4.children.0.options.2.value: week
+    - set components.0.children.4.children.0.options.3.label: ⟨clear_messages.ui.texts.periods.month⟩
+    - set components.0.children.4.children.0.options.3.value: month
+    - set components.0.children.4.children.0.options.4.label: ⟨clear_messages.ui.texts.periods.always⟩
+    - set components.0.children.4.children.0.options.4.value: always
+  filters+50:
+    from: filters
+    changes:
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.window.description: value=«As últimas 50 mensagens»⟩'
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.4.children.0.options.2.default: false
+  filters+bots@filters_back_and_cancel:
+    from: filters
+    changes:
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.window.description: value=«As últimas 50 mensagens»⟩'
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.4.children.0.options.2.default: false
+    - set components.0.children.7.content: '⟨clear_messages.ui.cards.filters.rows.kind.description: value=«⟨clear_messages.ui.texts.kinds.bots⟩»⟩'
+    - set components.0.children.8.children.0.options.0.default: false
+    - set components.0.children.8.children.0.options.1.default: true
+  filters+modal_submit:
+    from: filters
+    changes:
+    - set components.0.children.3.content: '⟨clear_messages.ui.cards.filters.rows.window.description: value=«As últimas 50 mensagens»⟩'
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.4.children.0.options.2.default: false
+    - set components.0.children.5.content: '⟨clear_messages.ui.cards.filters.rows.member.description: value=«<@771>»⟩'
+    - set components.0.children.7.content: '⟨clear_messages.ui.cards.filters.rows.kind.description: value=«⟨clear_messages.ui.texts.kinds.attachments⟩»⟩'
+    - set components.0.children.8.children.0.options.0.default: false
+    - drop components.0.children.8.children.0.options.1: null
+    - set components.0.children.8.children.0.options.2.default: true
+    - set components.0.children.9.children.0.content: '⟨clear_messages.ui.cards.filters.rows.text.description: value=«promo»⟩'
+  filters+Bia:
+    from: filters
+    changes:
+    - set components.0.children.5.content: '⟨clear_messages.ui.cards.filters.rows.member.description: value=«<@772>»⟩'
+    - drop components.0.children.8.children.0.options.1: null
+  filters+modal_submit@nothing_found:
+    from: filters
+    changes:
+    - set components.0.children.5.content: '⟨clear_messages.ui.cards.filters.rows.member.description: value=«<@772>»⟩'
+    - drop components.0.children.8.children.0.options.1: null
+    - set components.0.children.9.children.0.content: '⟨clear_messages.ui.cards.filters.rows.text.description: value=«promo»⟩'
+  filters+clear_messages:done:
+    from: filters
+    changes:
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.cards.filters.overrides.0.description: channel=«<#100>»; scope=«as últimas 100 mensagens»⟩'
+    - set components.0.children.5.content: '⟨clear_messages.ui.cards.filters.rows.member.description: value=«<@772>»⟩'
+    - drop components.0.children.8.children.0.options.1: null
+    - set components.0.children.9.children.0.content: '⟨clear_messages.ui.cards.filters.rows.text.description: value=«promo»⟩'
+  always_needs_a_filter:
+    ephemeral: true
+    content: ⟨clear_messages.ui.errors.always_needs_a_filter.message⟩
+    components: []
+    components_v2: false
+  counting:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨clear_messages.ui.responses.counting.title⟩'}
+        - {type: text, content: '⟨clear_messages.ui.responses.counting.description: channel=«<#100>»; scope=«as últimas 100 mensagens»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  counting+clear_messages:done:
+    from: counting
+    changes:
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.counting.description: channel=«<#100>»; scope=«⟨clear_messages.ui.texts.scopes.everything⟩»⟩'
+  counting+clear_messages:done@filters_back_and_cancel:
+    from: counting
+    changes:
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.counting.description: channel=«<#100>»; scope=«as últimas 50 mensagens»⟩'
+  counting+clear_messages:done@this_week:
+    from: counting
+    changes:
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.counting.description: channel=«<#100>»; scope=«⟨clear_messages.ui.texts.scopes.week⟩»⟩'
+  counting+clear_messages:done@clear_and_history:
+    from: counting
+    changes:
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.counting.description: channel=«<#100>»; scope=«the last 100 messages»⟩'
+  confirm:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨clear_messages.ui.responses.confirm.title: messages=«4 mensagens»⟩'}
+        - {type: text, content: '⟨clear_messages.ui.responses.confirm.description: channel=«<#100>»; count=«4»; filters=«de <@771>»; scope=«as últimas 50 mensagens»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: '⟨clear_messages.ui.texts.stays.pinned: count=«1»⟩'}
+      - {type: text, content: ⟨clear_messages.ui.responses.confirm.info⟩}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨clear_messages.ui.responses.confirm.answers.now⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.cancel.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  confirm+clear_messages:done:
+    from: confirm
+    changes:
+    - set components.0.children.0.children.0.content: '## ⟨clear_messages.ui.responses.confirm.title: messages=«11 messages»⟩'
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.confirm.overrides.2.description: channel=«<#100>»; count=«11»; scope=«the last 100 messages»⟩'
+  confirm+clear_messages:done@clear_and_history:
+    from: confirm
+    changes:
+    - set components.0.children.0.children.0.content: '## ⟨clear_messages.ui.responses.confirm.title: messages=«11 mensagens»⟩'
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.confirm.overrides.2.description: channel=«<#100>»; count=«11»; scope=«as últimas 100 mensagens»⟩'
+  confirm+clear_messages:done@everything_typed:
+    from: confirm
+    changes:
+    - set components.0.children.0.children.0.content: '## ⟨clear_messages.ui.responses.confirm.title: messages=«3 messages»⟩'
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.confirm.description: channel=«<#100>»; count=«3»; filters=«⟨clear_messages.ui.texts.filters.bots⟩»; scope=«⟨clear_messages.ui.texts.scopes.everything⟩»⟩'
+    - drop components.0.children.1: null
+    - set components.1.children.0.label: ⟨clear_messages.ui.responses.confirm.overrides.0.answers.now⟩
+  confirm+clear_messages:done@everything_typed#2:
+    from: confirm
+    changes:
+    - set components.0.children.0.children.0.content: '## ⟨clear_messages.ui.responses.confirm.title: messages=«3 mensagens»⟩'
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.confirm.description: channel=«<#100>»; count=«3»; filters=«⟨clear_messages.ui.texts.filters.bots⟩»; scope=«⟨clear_messages.ui.texts.scopes.everything⟩»⟩'
+    - drop components.0.children.1: null
+    - set components.1.children.0.label: ⟨clear_messages.ui.responses.confirm.overrides.0.answers.now⟩
+  confirm+clear_messages:done@this_week:
+    from: confirm
+    changes:
+    - set components.0.children.0.children.0.content: '## ⟨clear_messages.ui.responses.confirm.title: messages=«3 messages»⟩'
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.confirm.overrides.2.description: channel=«<#100>»; count=«3»; scope=«⟨clear_messages.ui.texts.scopes.week⟩»⟩'
+    - drop components.0.children.1: null
+  confirm+clear_messages:done@this_week#2:
+    from: confirm
+    changes:
+    - set components.0.children.0.children.0.content: '## ⟨clear_messages.ui.responses.confirm.title: messages=«3 mensagens»⟩'
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.confirm.overrides.2.description: channel=«<#100>»; count=«3»; scope=«⟨clear_messages.ui.texts.scopes.week⟩»⟩'
+    - drop components.0.children.1: null
+  clearing:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨clear_messages.ui.responses.clearing.title: deleted=«0»; total=«3»⟩'}
+        - {type: text, content: '⟨clear_messages.ui.responses.clearing.description: channel=«<#100>»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  clearing+card_confirm:
+    from: clearing
+    changes:
+    - set components.0.children.0.children.0.content: '### ⟨clear_messages.ui.responses.clearing.title: deleted=«0»; total=«11»⟩'
+  cleared:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨clear_messages.ui.responses.cleared.title⟩'}
+        - {type: text, content: '⟨clear_messages.ui.responses.cleared.description: channel=«<#100>»; deleted=«3»; scope=«⟨clear_messages.ui.texts.scopes.everything⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: text
+        content: |-
+          ⟨clear_messages.ui.texts.breakdown.authors⟩
+          ⟨clear_messages.ui.texts.breakdown.author: count=«3»; member=«<@773>»⟩
+
+          ⟨clear_messages.ui.texts.breakdown.kinds⟩
+          ⟨clear_messages.ui.texts.breakdown.links: count=«3»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+    rendered:
+      en-us:
+      - '### 🧹 All clean!'
+      - Among all the messages of <#100>, I deleted **3**. The channel is spotless! 🐶
+      - |-
+        **Who had the most messages**
+        - <@773>: **3**
+
+        **Among the deleted ones**
+        - With links: **3**
+      - -# • Use the `/report` command to tell me a bug
+      pt-br:
+      - '### 🧹 Faxina feita!'
+      - Entre todas as mensagens de <#100>, apaguei **3**. O canal está limpinho! 🐶
+      - |-
+        **Quem mais tinha mensagens**
+        - <@773>: **3**
+
+        **Entre as apagadas**
+        - Com links: **3**
+      - -# • Use o comando `/reportar` para me contar um bug
+  cleared+card_confirm:
+    from: cleared
+    changes:
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.cleared.description: channel=«<#100>»; deleted=«3»; scope=«⟨clear_messages.ui.texts.scopes.week⟩»⟩'
+    - set components.0.children.1.content: |-
+        ⟨clear_messages.ui.texts.breakdown.authors⟩
+        ⟨clear_messages.ui.texts.breakdown.author: count=«3»; member=«<@772>»⟩
+  cleared+card_confirm@clear_and_history:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨clear_messages.ui.responses.cleared.title⟩'}
+        - {type: text, content: '⟨clear_messages.ui.responses.cleared.description: channel=«<#100>»; deleted=«11»; scope=«the last 100 messages»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: text
+        content: |-
+          ⟨clear_messages.ui.texts.breakdown.authors⟩
+          ⟨clear_messages.ui.texts.breakdown.author: count=«4»; member=«<@772>»⟩
+          ⟨clear_messages.ui.texts.breakdown.author: count=«4»; member=«<@771>»⟩
+          ⟨clear_messages.ui.texts.breakdown.author: count=«3»; member=«<@773>»⟩
+
+          ⟨clear_messages.ui.texts.breakdown.kinds⟩
+          ⟨clear_messages.ui.texts.breakdown.bots: count=«3»⟩
+          ⟨clear_messages.ui.texts.breakdown.links: count=«3»⟩
+          ⟨clear_messages.ui.texts.breakdown.attachments: count=«2»⟩
+
+          ⟨clear_messages.ui.texts.breakdown.stayed⟩
+          ⟨clear_messages.ui.texts.breakdown.pinned: count=«1»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  cleared+card_confirm@clear_and_history#2:
+    from: cleared+card_confirm@clear_and_history
+    changes:
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.responses.cleared.description: channel=«<#100>»; deleted=«11»; scope=«as últimas 100 mensagens»⟩'
+  history:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨clear_messages.ui.records.history.title⟩'}
+        - {type: text, content: '⟨clear_messages.ui.records.history.description: month_cleanups=«⟨clear_messages.ui.texts.cleanups.one⟩»; month_messages=«11 messages»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - type: text
+        content: |-
+          **1. 11 messages in <#100>**
+          ⟨clear_messages.ui.records.history.lines.scope: scope=«The last 100 messages»⟩
+          ⟨clear_messages.ui.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  history+history:
+    from: history
+    changes:
+    - set components.0.children.0.children.1.content: '⟨clear_messages.ui.records.history.description: month_cleanups=«⟨clear_messages.ui.texts.cleanups.one⟩»; month_messages=«11 mensagens»⟩'
+    - set components.0.children.1.content: |-
+        **1. 11 mensagens em <#100>**
+        ⟨clear_messages.ui.records.history.lines.scope: scope=«As últimas 100 mensagens»⟩
+        ⟨clear_messages.ui.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+  history+history@nothing_found:
+    from: history
+    changes:
+    - set components.0.children.0.children.1.content: ⟨clear_messages.ui.records.history.overrides.0.description⟩
+    - set components.0.children.1.content: ⟨clear_messages.ui.records.history.empty⟩
+  now.typed:
+    modal:
+      title: ⟨clear_messages.ui.responses.confirm.overrides.0.answers.now⟩
+      fields:
+      - {label: ⟨clear_messages.ui.responses.confirm.overrides.0.typed.label⟩, required: true, style: short, max_length: 40, default: ''}
+  text_modal:
+    modal:
+      title: ⟨clear_messages.ui.texts.text_modal.title⟩
+      fields:
+      - {label: ⟨clear_messages.ui.texts.text_modal.label⟩, required: false, style: short, max_length: 100, default: ''}
+  text_modal+clear_messages:text:
+    from: text_modal
+    changes:
+    - set modal.fields.0.default: promo
+  keiko_lacks:
+    ephemeral: true
+    embed:
+      title: 🚨 ⟨clear_messages.ui.errors.keiko_lacks.title⟩
+      description: |-
+        ⟨clear_messages.ui.errors.keiko_lacks.message: permissions=«⟨texts.permission_names.read_message_history⟩»⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 16711680
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  member_lacks:
+    ephemeral: true
+    embed:
+      title: 🚨 ⟨clear_messages.ui.errors.member_lacks.title⟩
+      description: |-
+        ⟨clear_messages.ui.errors.member_lacks.message⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 16711680
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+flows:
+  always_refused.pt-br:
+  - command /clear:
+    - send M1 filters
+  - select Escolha como ["period"]:
+    - edit M1 filters+period
+  - select Escolha o período ["always"]:
+    - edit M1 filters+always
+  - click clear_messages:done:
+    - send M2 always_needs_a_filter (delete_after 5)
+  clear_and_history.en-us:
+  - command /clear:
+    - send M1 filters+command
+  - click clear_messages:done:
+    - edit M1 counting+clear_messages:done@clear_and_history
+    - edit M1 confirm+clear_messages:done
+  - click card_confirm:
+    - edit M1 clearing+card_confirm
+    - edit M1 cleared+card_confirm@clear_and_history
+  - command /clear:
+    - send M2 filters+command
+  - click history:
+    - send M3 history
+  clear_and_history.pt-br:
+  - command /clear:
+    - send M1 filters
+  - click clear_messages:done:
+    - edit M1 counting
+    - edit M1 confirm+clear_messages:done@clear_and_history
+  - click card_confirm:
+    - edit M1 clearing+card_confirm
+    - edit M1 cleared+card_confirm@clear_and_history#2
+  - command /clear:
+    - send M2 filters
+  - click history:
+    - send M3 history+history
+  everything_typed.en-us:
+  - command /clear:
+    - send M1 filters+command
+  - select Choose how ["period"]:
+    - edit M1 filters+period
+  - select Choose the period ["always"]:
+    - edit M1 filters+always
+  - select Choose which ones ["bots"]:
+    - edit M1 filters+bots
+  - click clear_messages:done:
+    - edit M1 counting+clear_messages:done
+    - edit M1 confirm+clear_messages:done@everything_typed
+  - click card_confirm:
+    - modal now.typed
+  - 'modal_submit {"Type delete everything to confirm": "quase"}'
+  - click card_confirm:
+    - modal now.typed
+  - 'modal_submit {"Type delete everything to confirm": "delete everything"}':
+    - edit M1 clearing
+    - edit M1 cleared
+  everything_typed.pt-br:
+  - command /clear:
+    - send M1 filters
+  - select Escolha como ["period"]:
+    - edit M1 filters+period
+  - select Escolha o período ["always"]:
+    - edit M1 filters+always
+  - select Escolha quais ["bots"]:
+    - edit M1 filters+bots
+  - click clear_messages:done:
+    - edit M1 counting+clear_messages:done
+    - edit M1 confirm+clear_messages:done@everything_typed#2
+  - click card_confirm:
+    - modal now.typed
+  - 'modal_submit {"Digite apagar tudo para confirmar": "quase"}'
+  - click card_confirm:
+    - modal now.typed
+  - 'modal_submit {"Digite apagar tudo para confirmar": "apagar tudo"}':
+    - edit M1 clearing
+    - edit M1 cleared
+  filters_back_and_cancel.pt-br:
+  - command /clear:
+    - send M1 filters
+  - select Escolha quantas ["50"]:
+    - edit M1 filters+50
+  - select Escolha quais ["bots"]:
+    - edit M1 filters+bots@filters_back_and_cancel
+  - select Escolha um membro ["Ana"]:
+    - edit M1 filters+Ana
+  - select Escolha quais ["attachments"]:
+    - edit M1 filters+attachments
+  - click clear_messages:text:
+    - modal text_modal
+  - 'modal_submit {"O texto que as mensagens têm": "promo"}':
+    - edit M1 filters+modal_submit
+  - click clear_messages:text:
+    - modal text_modal+clear_messages:text
+  - 'modal_submit {"O texto que as mensagens têm": ""}':
+    - edit M1 filters+attachments
+  - select Escolha quais ["any"]:
+    - edit M1 filters+Ana
+  - click clear_messages:done:
+    - edit M1 counting+clear_messages:done@filters_back_and_cancel
+    - edit M1 confirm
+  - click back:
+    - edit M1 filters+Ana
+  - click clear_messages:done:
+    - edit M1 counting+clear_messages:done@filters_back_and_cancel
+    - edit M1 confirm
+  - click card_cancel:
+    - delete M1
+  nothing_found.pt-br:
+  - command /clear:
+    - send M1 filters
+  - select Escolha um membro ["Bia"]:
+    - edit M1 filters+Bia
+  - click clear_messages:text:
+    - modal text_modal
+  - 'modal_submit {"O texto que as mensagens têm": "promo"}':
+    - edit M1 filters+modal_submit@nothing_found
+  - click clear_messages:done:
+    - edit M1 counting
+    - edit M1 filters+clear_messages:done
+  - click history:
+    - send M2 history+history@nothing_found
+  refused_keiko.pt-br:
+  - command /clear:
+    - send M1 keiko_lacks
+  refused_member.pt-br:
+  - command /clear:
+    - send M1 member_lacks
+  this_week.en-us:
+  - command /clear:
+    - send M1 filters+command
+  - select Choose how ["period"]:
+    - edit M1 filters+period
+  - select Choose the period ["week"]:
+    - edit M1 filters+week
+  - click clear_messages:done:
+    - edit M1 counting+clear_messages:done@this_week
+    - edit M1 confirm+clear_messages:done@this_week
+  - click card_confirm:
+    - edit M1 clearing
+    - edit M1 cleared+card_confirm
+  this_week.pt-br:
+  - command /clear:
+    - send M1 filters
+  - select Escolha como ["period"]:
+    - edit M1 filters+period
+  - select Escolha o período ["week"]:
+    - edit M1 filters+week
+  - click clear_messages:done:
+    - edit M1 counting+clear_messages:done@this_week
+    - edit M1 confirm+clear_messages:done@this_week#2
+  - click card_confirm:
+    - edit M1 clearing
+    - edit M1 cleared+card_confirm

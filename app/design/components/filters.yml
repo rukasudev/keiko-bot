@@ -1,0 +1,148 @@
+name: filters
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Filters card
+  category: input
+  description: >-
+    What an operation will act on, picked before it asks: a card beside Keiko's picture
+    whose intro says what the operation does, then one item per filter, its label and
+    its value quoted, with its control under it (a select) or beside it (Editar for a
+    typed text), a divider between them, closed by the report line. Under the card,
+    Avançar counts what the filters pick and asks on the question, Histórico lists what
+    the operation did before and Cancelar takes the card away.
+  when_to_use: >-
+    `/limpar`: how many of the latest messages Keiko reads, whose, which kind and which
+    text, before the red question that tells how many go.
+  do:
+  - >-
+    Write the card as a `Card` block of the command's copy.yml (`ui.cards.<name>`), each
+    filter a row whose `description` is its label and its quoted value (`$value`) and
+    whose `placeholder` names its select.
+  - Show every filter with its value, its default included ("Todo mundo", "Todas").
+  - >-
+    Write a row that only one answer of another row asks for with `when` on the card's
+    facts, as /limpar's how many (by amount) and period (by period) do, never as a
+    branch in the code.
+  - >-
+    Mark a filter that can stay empty "(opcional)" after its label, as a short setup
+    card does.
+  - >-
+    When Avançar finds nothing, draw the card again with what was picked and say so in
+    its intro, so the admin changes a filter on the same screen.
+  dont:
+  - Never delete or change anything from this card; the question after it asks first.
+  - Never ask what the card could show as a filter's value.
+  notes: >-
+    Which filters there are, their options and what Avançar counts come from the
+    command's service (FiltersCard in app/commands/clear_messages/service.py); the copy
+    from its `ui.cards` block. The page sets the picture, the look of each button and
+    the text roles.
+  open_questions: []
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: default
+  actions:
+  - group: inside
+    items:
+    - name: edit
+      description: Beside a filter typed in a modal (Com o texto), opening it.
+  - group: below
+    items:
+    - name: done
+      description: Avançar, which counts what the filters pick and asks.
+    - name: history
+      description: The operation's history, on a card of its own.
+    - name: cancel
+      style: secondary
+      description: Grey, last; it takes the card away and nothing changes.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    content: [clear_messages.ui.cards.filters]
+    description: >-
+      The operation with its one emoji ("## 🧹 Limpar mensagens"), Keiko's picture beside
+      it.
+  - name: intro
+    type: text
+    style: body
+    content: [clear_messages.ui.cards.filters]
+    description: >-
+      What the operation does and that it counts first, or, after an Avançar that found
+      nothing, that nothing matched and how to go on.
+  - name: filters
+    type: body
+    content: [clear_messages.ui.cards.filters.rows]
+    description: >-
+      One item per filter, its emoji and label in bold, its value quoted under it, its
+      select under that or its Editar beside it, a divider between two items.
+  - name: footer
+    type: text
+    style: secondary
+    content: [vocabulary.fallbacks.footer]
+    description: A divider and the standard report line.
+  - name: buttons
+    type: buttons
+    description: Avançar blue, Histórico and Cancelar grey, Cancelar last.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: defaults
+    description: >-
+      `/limpar` alone: by amount, the last 100 messages, everyone's, of every kind, with
+      no text.
+  - name: by_period
+    description: >-
+      Período picked in the first row: the row of how many gives its place to the row of
+      the period, each row shown by its `when` on the facts.
+  - name: nothing_found
+    description: >-
+      Avançar found no message the filters pick: the card again, as it was, its intro
+      saying nothing matched among the messages read.
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      Every filter shows its value, its default included, and a pick draws the card
+      again with it; nothing is deleted from the card.
+    by:
+    - tests/behavioral/scenarios/test_clear_messages_flow.py::test_the_card_shows_every_filter_with_its_value_and_a_pick_draws_it_again
+  - rule: >-
+      A row shows only while its `when` holds: by amount, how many Keiko reads; by
+      period, which period.
+    by:
+    - tests/behavioral/scenarios/test_clear_messages_flow.py::test_by_period_the_card_trades_how_many_for_which_period
+  - rule: >-
+      Avançar counts what the filters pick among the messages read and asks on the red
+      question; when it finds nothing, the card stays with its filters and says so.
+    by:
+    - tests/behavioral/scenarios/test_clear_messages_flow.py::test_next_finds_nothing_and_keeps_the_card_with_its_filters
+
+  # Source: the code that draws it.
+  source:
+    entry: The `/limpar` slash command, and Voltar on its question.
+    files:
+    - app/commands/clear_messages/service.py:FiltersCard
+    - app/commands/clear_messages/service.py:TextModal
+    - app/ui/embed.py:card_header
+    - app/ui/embed.py:card_row
+    content:
+    - clear_messages.ui.cards.filters
+    - clear_messages.ui.cards.filters.rows
+    - vocabulary.fallbacks.footer
+    - clear_messages.ui.texts.windows
+    - clear_messages.ui.texts.kinds
+    - clear_messages.ui.texts.kind_hints
+    - clear_messages.ui.texts.text_modal
+    - buttons.done
+    - buttons.history
+    - buttons.cancel
+    - buttons.edit

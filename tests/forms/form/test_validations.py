@@ -4,9 +4,10 @@ import math
 
 import pytest
 
-from app.constants import DBConfigs
+from app.constants import DBConfigs, DiscordLimits, ViewConstants
 from app.core.utils import ml
-from app.forms.form.responses.transforms import transform
+from app.forms.form.responses.styles import format_value
+from app.forms.form.responses.transforms import normalizer, transform
 from app.forms.form.responses.validations import (
     Upload,
     ValidationContext,
@@ -127,3 +128,51 @@ def test_the_refusal_names_the_limits_the_banner_reads(locale):
     assert f"{side} x {side}" in message and side * side == DBConfigs.IMAGE_MAX_PIXELS
     for name in DBConfigs.IMAGE_FORMATS:
         assert ("JPG" if name == "JPEG" else name) in message
+
+
+WORDS = ValidationContext(params={"error": "x.ui.errors.words"})
+
+
+def _words(typed):
+    return normalizer("word_list").apply(typed)
+
+
+@pytest.mark.parametrize(
+    "typed",
+    [
+        ",, \n ,",
+        "a" * (DiscordLimits.AUTOMOD_WORD_LENGTH + 1),
+        ",".join(f"w{index}" for index in range(DiscordLimits.AUTOMOD_KEYWORDS + 1)),
+    ],
+    ids=["no-word", "a-word-too-long", "too-many-words"],
+)
+def test_a_list_of_words_automod_would_refuse_is_refused(typed):
+    check = validator("word_list")
+
+    assert check.check(_words(typed), WORDS) == "x.ui.errors.words_refused"
+
+
+def test_a_typed_wildcard_is_refused_for_the_match_to_say_it():
+    check = validator("word_list")
+
+    assert check.check(_words("spoiler, nitro*"), WORDS) == "x.ui.errors.words_wildcard"
+
+
+def test_a_list_within_automods_limits_passes():
+    longest = "a" * DiscordLimits.AUTOMOD_WORD_LENGTH
+    most = ",".join(f"w{index}" for index in range(DiscordLimits.AUTOMOD_KEYWORDS))
+    check = validator("word_list")
+
+    assert check.check(_words(f"spoiler, {longest}"), WORDS) is None
+    assert check.check(_words(most), WORDS) is None
+
+
+def test_a_long_list_of_words_reads_its_first_words_and_how_many_more():
+    words = "\n".join(f"w{index}" for index in range(ViewConstants.WORDS_SHOWN + 3))
+
+    read = format_value(words, "words", "pt-br")
+
+    assert read.startswith("`w0`, `w1`")
+    assert f"`w{ViewConstants.WORDS_SHOWN - 1}` " in read
+    assert read.endswith(ml("texts.and_more", "pt-br").replace("$count", "3"))
+    assert format_value("", "words", "pt-br") == ml("texts.empty_value", "pt-br")

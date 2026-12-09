@@ -92,3 +92,11 @@ def test_a_word_that_only_starts_like_a_mention_tells_nothing(typed):
     """A handle, a word or an address that holds @here or @everyone is no mention:
     it stays as typed, so nothing is told."""
     assert told(["without_group_mentions"], [typed]) == ()
+
+
+def test_words_typed_apart_by_commas_or_lines_are_kept_one_per_line_once_each():
+    typed = " Spoiler ,  divulgação\n\nNITRO grátis,  compre   seguidores , spoiler,"
+
+    assert normalizer("word_list").apply(typed) == (
+        "spoiler\ndivulgação\nnitro grátis\ncompre seguidores"
+    )

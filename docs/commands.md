@@ -563,7 +563,10 @@ that writes no footer, as every form step does.
   with its overrides chosen and its `$name`s filled, then `card_header`, `card_row` and
   `card_footer`; `card_footer_text(card, locale)` applies the same footer rule as a
   response. A card's `rows`, like a block's `lines`, are templates the command fills
-  one by one.
+  one by one; a row that writes `when` shows only while that rule holds on the facts
+  the command passes, and `card_rows_shown("<key>.ui.cards.<name>", facts)` gives the
+  rows to draw, in the copy's order, so which rows a card holds is decided in the YAML
+  (/limpar's how many by amount, its period by period).
 - `ui.texts` holds the texts no primitive draws, read by the command's own code: a
   plain chat line, a badge, or one level of table keyed by a closed vocabulary in code.
   A text there that changes with the state is a `StateText` (`app/core/i18n.py`): its
@@ -582,7 +585,12 @@ replaces. The first item whose rule holds wins and replaces only the fields it w
 when none holds, the block draws its defaults. A `Response` (and each of its
 `fields`), a `Card` (and each of its `rows`), a `Records` list, a `PanelInfo` and a
 `StateText` of `ui.texts` take `overrides`, and a form's
-steps and groups take the same list for their title and description. Templates
+steps and groups take the same list for their title and description. A question's
+override may also replace its two buttons (`answers`) and the words typed before its
+yes (`typed`), so one question asks both ways (/limpar's "Apagar tudo" for every
+message); `question_card` reads the block its facts resolve. A count's words, one or
+many, are a `Plural` of `ui.texts` (`one`, `other`), read by `plural_text(key, count,
+locale)`, never two keys the code picks by the count. Templates
 repeated or shown together (a History line, the link check's exemption and link lines)
 stay `lines`, filled one by one by the code; a block with no `lines` of its own keeps
 its template in `ui.texts` (the greeting's category line, `setup.ui.texts.greeting_category`).

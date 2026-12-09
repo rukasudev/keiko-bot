@@ -2030,3 +2030,11 @@ entries:
     both with 50035 "Component custom id cannot be duplicated": three headings that each open
     the whole card (`edit: card`) drew three Edit buttons of one action, `edit:levels_config`,
     and the adapter gave all three the sa…'
+- id: pb-291
+  test: tests/behavioral/regressions/test_language.py::test_a_screen_never_draws_a_copy_key_that_resolves_to_nothing
+  guarantee: the /limpar card draws the words of every filter, never a key, and no test can
+    draw a key that resolves to nothing.
+  broke: an edit of /limpar's copy dropped its table of message kinds, so Quais showed
+    `clear_messages.ui.texts.kinds.any` as its value and its select's labels; `ml` answers a
+    missing key with the key itself, so the tests compared the key with itself and the golden
+    book was recorded holding it.

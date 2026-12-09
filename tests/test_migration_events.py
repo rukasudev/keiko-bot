@@ -247,8 +247,8 @@ RETIRED = {"setup.discard_recovered": "interactions"}
 
 def test_the_files_mappings_agree_with_the_catalog_and_the_constants():
     """A migration file holds literals only, so this is what keeps them true; a blocked
-    link comes from its own rows, a change of Keiko's settings was never kept and a
-    level reached came after the file."""
+    link comes from its own rows, a change of Keiko's settings was never kept, and a
+    level reached and a cleanup of /limpar came after the file."""
     catalog = analytics.events_catalog()
     lifecycle = set(LIFECYCLE_ANALYTICS_EVENTS.values())
 
@@ -263,7 +263,7 @@ def test_the_files_mappings_agree_with_the_catalog_and_the_constants():
     documented = {name for name, declaration in catalog.items()
                   if declaration.collection != "none"
                   and name not in ("link.blocked", "keiko.settings_changed",
-                                   "level.reached")}
+                                   "level.reached", "messages.cleared")}
     assert documented <= set(MIGRATION.COLLECTIONS), "an event the file cannot map"
     assert MIGRATION.RETENTION_DAYS * 86400 == Commands.EVENTS_INTERACTIONS_TTL_SECONDS
     baseline = importlib.import_module("app.migrations.schema.0001_baseline")

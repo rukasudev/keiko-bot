@@ -327,6 +327,13 @@ class Commands:
     DEFAULT_ROLES_LADDER_SERVERS_AT_ONCE: Final[int] = 4
     REACTION_ROLES_MENUS_MAX: Final[int] = 3
     REACTION_ROLES_ROLES_MAX: Final[int] = 10
+    CLEAR_MESSAGES_WINDOWS: Final[Tuple[int, ...]] = (10, 50, 100, 500, 1000)
+    CLEAR_MESSAGES_WINDOW: Final[int] = 100  # how many messages the card reads at first
+    CLEAR_MESSAGES_READ_MAX: Final[int] = 10000  # the ids one cleanup keeps, ~1 MB
+    CLEAR_MESSAGES_SECONDS: Final[int] = 780  # deleting stops under a click's 15 minutes
+    CLEAR_MESSAGES_PATIENCE: Final[int] = 60  # one-by-one deletes before "takes a while"
+    CLEAR_MESSAGES_TOP_AUTHORS: Final[int] = 3
+    CLEAR_MESSAGES_TEXT_LENGTH: Final[int] = 100
 
     # community
     LEVELS_MESSAGE_XP: Final[Tuple[int, int]] = (15, 25)
@@ -456,6 +463,7 @@ class ViewConstants:
     SYNC_COOLDOWN_SECONDS: Final[int] = 60
     ACTION_NOTICE_SECONDS: Final[int] = 5
     ACTION_REFUSAL_SECONDS: Final[int] = 30  # a refusal with a button, time to press it
+    PROGRESS_EDIT_SECONDS: Final[float] = 2.0  # a progress card is drawn again at most this often
     COMPOSITION_PREVIEW_LIMIT: Final[int] = 10
     COMMANDS_PREVIEW_LIMIT: Final[int] = 5
     DEFER_AFTER_SECONDS: Final[float] = 1.5
@@ -465,6 +473,7 @@ class ViewConstants:
     QUESTION_GROUPS_SHOWN: Final[int] = 3
     TYPED_CONFIRM_MAX_LENGTH: Final[int] = 40
     QUESTION_GROUP_ITEMS_SHOWN: Final[int] = 5
+    WORDS_SHOWN: Final[int] = 20  # the words a list draws before "and N more"
     COMMANDS_PAGE_SIZE: Final[int] = 5
     SETUP_PAGE_SIZE: Final[int] = 4
     HELP_PAGE_SIZE: Final[int] = 2
@@ -510,6 +519,16 @@ class DiscordLimits:
     ATTACHMENT_URL_REFRESH_SECONDS: Final[int] = 82800  # an hour before the link dies
     FILES_PER_MESSAGE: Final[int] = 10
     UPLOAD_BYTES: Final[int] = 8 * 1024 * 1024  # under the 10 MiB a message may carry
+    TEXT_INPUT: Final[int] = 4000
+    AUTOMOD_KEYWORDS: Final[int] = 1000
+    AUTOMOD_KEYWORD_LENGTH: Final[int] = 60
+    AUTOMOD_WORD_LENGTH: Final[int] = 58  # a keyword, less the * a match adds each side
+    AUTOMOD_KEYWORD_RULES: Final[int] = 6  # keyword rules a server may hold
+    AUTOMOD_EXEMPT_ROLES: Final[int] = 20
+    AUTOMOD_EXEMPT_CHANNELS: Final[int] = 50
+    AUTOMOD_BLOCK_MESSAGE: Final[int] = 150
+    BULK_DELETE_MESSAGES: Final[int] = 100
+    BULK_DELETE_DAYS: Final[int] = 14  # older messages cannot be bulk deleted
 
 
 class TraceTitles:

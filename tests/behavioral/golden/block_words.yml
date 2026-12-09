@@ -1,0 +1,772 @@
+screens:
+  form.panel:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨block_words.form.steps.form.title⟩'}
+        - {type: text, content: ⟨block_words.form.steps.form.panel.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            🔤 **⟨block_words.command.stats.figures.words⟩:** `nitro grátis`, `compre seguidores`, `spoiler`
+            🎯 **⟨block_words.form.steps.rule.sections.match.label⟩:** ⟨block_words.form.steps.rule.sections.match.options.exact.label⟩
+            💬 **⟨block_links.form.steps.link_settings.sections.answer.label⟩**
+            > Opa! Essa palavra não é permitida aqui. 🐶
+            #️⃣ **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+            🏷️ **⟨vocabulary.texts.allowed_roles⟩:** <@&201>
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.pause.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.disable.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.history.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.stats.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨buttons.help.label⟩, style: secondary, disabled: false}
+    components_v2: true
+    rendered:
+      pt-br:
+      - '## 🔇 Bloqueio de Palavras'
+      - O AutoMod do Discord bloqueia por mim as palavras abaixo. Admins e quem pode **Gerenciar servidor** passam direto, então teste com uma conta de membro!
+      - |-
+        🔤 **Palavras bloqueadas:** `nitro grátis`, `compre seguidores`, `spoiler`
+        🎯 **Como eu comparo as palavras:** Só a palavra exata
+        💬 **Minha resposta ao bloquear**
+        > Opa! Essa palavra não é permitida aqui. 🐶
+        #️⃣ **Canais permitidos:** <#100>
+        🏷️ **Cargos permitidos:** <@&201>
+      - Editar
+      - -# • Use o comando `/reportar` para me contar um bug
+      - Pausar
+      - Desativar
+      - Histórico
+      - Estatísticas
+      - Ajuda
+  form.panel+pause:
+    from: form.panel
+    changes:
+    - set components.0.children.0.children.0.content: '## ⟨block_words.form.steps.form.title⟩ (⟨texts.paused_suffix⟩)'
+    - set components.1.children.0.label: ⟨buttons.unpause.label⟩
+  form.panel+start_command:
+    from: form.panel
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩:** `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩:** ⟨block_words.form.steps.rule.sections.match.options.exact.label⟩
+        💬 **⟨block_links.form.steps.link_settings.sections.answer.label⟩**
+        > Opa! Essa palavra não é permitida aqui. 🐶
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        🏷️ **⟨vocabulary.texts.allowed_roles⟩:** <@&201>
+  form.panel+done:
+    from: form.panel
+    changes:
+    - set components.0.children.0.children.1.content: |-
+        ⟨block_words.form.steps.form.panel.description⟩
+
+        ⟨texts.panel_saved: setting=«Palavras bloqueadas e Como eu comparo as palavras»⟩
+    - set components.0.children.1.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩:** `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`, `divulgação`
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩:** ⟨block_words.form.steps.rule.sections.match.options.anywhere.label⟩
+        💬 **⟨block_links.form.steps.link_settings.sections.answer.label⟩**
+        > Opa! Essa palavra não é permitida aqui. 🐶
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩:** <#100>
+        🏷️ **⟨vocabulary.texts.allowed_roles⟩:** <@&201>
+  delete:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.responses.delete.title⟩'}
+        - {type: text, content: '⟨commands.responses.delete.description: feature=«⟨block_words.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.delete_all.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.pause.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  disabled:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨block_words.command.slash.subgroup⟩ ⟨block_words.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨block_words.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  form.editing:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨block_words.form.steps.form.title⟩'}
+        - {type: text, content: '⟨texts.setup_frame.editing: feature=«⟨block_words.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            🔤 **⟨block_words.command.stats.figures.words⟩**
+            ⟨block_words.form.steps.rule.sections.words.description⟩
+            > `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`
+        - {type: button, label: ⟨block_words.form.steps.rule.sections.words.button.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          🎯 **⟨block_words.form.steps.rule.sections.match.label⟩**
+          > ⟨block_words.form.steps.rule.sections.match.options.exact.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨block_words.form.steps.rule.sections.match.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨block_words.form.steps.rule.sections.match.options.exact.label⟩, value: exact, default: true}
+          - {label: ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩, value: prefix, default: false}
+          - {label: ⟨block_words.form.steps.rule.sections.match.options.anywhere.label⟩, value: anywhere, default: false}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            💬 **⟨block_links.form.steps.link_settings.sections.answer.label⟩**
+            > Opa! Essa palavra não é permitida aqui. 🐶
+        - {type: button, label: ⟨block_links.form.steps.link_settings.sections.answer.button.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          #️⃣ **⟨vocabulary.texts.allowed_channels⟩** ⟨texts.setup_frame.optional_mark⟩
+          > <#100>
+      - type: actionrow
+        children:
+        - {type: channel_select, placeholder: ⟨block_words.form.steps.rule.sections.allowed_chats.selects.allowed_chats.placeholder⟩, min: 0, max: 25, disabled: false}
+      - type: text
+        content: |-
+          🏷️ **⟨vocabulary.texts.allowed_roles⟩** ⟨texts.setup_frame.optional_mark⟩
+          > <@&201>
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨block_words.form.steps.rule.sections.allowed_roles.selects.allowed_roles.placeholder⟩, min: 0, max: 20, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  form.editing+modal_submit:
+    from: form.editing
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`, `divulgação`
+  form.editing+match=anywhere:
+    from: form.editing
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`, `divulgação`
+    - set components.0.children.2.content: |-
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩**
+        > ⟨block_words.form.steps.rule.sections.match.options.anywhere.label⟩
+    - set components.0.children.3.children.0.options.0.default: false
+    - set components.0.children.3.children.0.options.2.default: true
+  words:
+    modal:
+      title: 🔤 ⟨block_words.command.stats.figures.words⟩
+      fields:
+      - {label: ⟨block_words.form.steps.rule.sections.words.modal.inputs.0.label⟩, required: true, style: paragraph, max_length: 4000, default: ''}
+  words+customize:words:
+    from: words
+    changes:
+    - set modal.fields.0.default: |-
+        ⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩
+        compre seguidores
+        spoiler
+  words+customize:words@setup_words_refused_and_recover:
+    from: words
+    changes:
+    - set modal.fields.0.default: spoiler, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  words+customize:words@setup_words_refused_and_recover#2:
+    from: words
+    changes:
+    - set modal.fields.0.default: spoiler*
+  changes.history:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨commands.records.changes.title⟩'}
+        - {type: text, content: '⟨commands.records.history.description: feature=«⟨block_words.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - type: text
+        content: |-
+          **1. ⟨commands.records.history.lines.edited⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767263400:f>»; user=«<@555>»⟩
+      - type: text
+        content: |-
+          **2. ⟨commands.records.history.lines.enabled⟩**
+          ⟨commands.records.history.lines.by: date=«<t:1767259800:f>»; user=«<@555>»⟩
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  paused:
+    ephemeral: true
+    embed:
+      title: ⟨commands.responses.paused.title⟩
+      description: |-
+        ⟨commands.responses.paused.description: date=«<t:1767268800:f>»; feature=«⟨block_words.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 5216249
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  unpaused:
+    ephemeral: true
+    embed:
+      title: ⟨commands.responses.unpaused.title⟩
+      description: |-
+        ⟨commands.responses.unpaused.description: date=«<t:1767268800:f>»; feature=«⟨block_words.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 5216249
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  no_manage_server:
+    ephemeral: true
+    embed:
+      title: 🚨 ⟨block_words.ui.errors.no_manage_server.title⟩
+      description: |-
+        ⟨block_words.ui.errors.no_manage_server.message⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 16711680
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  rule_limit:
+    ephemeral: true
+    embed:
+      title: 🚨 ⟨block_words.ui.errors.rule_limit.title⟩
+      description: |-
+        ⟨block_words.ui.errors.rule_limit.message⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 16711680
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  form:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🔇 ⟨texts.setup_frame.title: feature=«⟨block_words.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨block_words.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-1-of-3.png
+      - type: media
+        media:
+        - block_words.pt-br.gif
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«1»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.configure.label⟩, style: primary, disabled: false}
+    components_v2: true
+  form+start_command:
+    from: form
+    changes:
+    - set components.0.children.2.media.0: block_words.en-us.gif
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«1»⟩'
+  words.card:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## 🔇 ⟨texts.setup_frame.title: feature=«⟨block_words.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: text, content: ⟨block_words.form.steps.form.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-2-of-3.png
+      - type: section
+        children:
+        - type: text
+          content: |-
+            🔤 **⟨block_words.command.stats.figures.words⟩** ⟨texts.setup_frame.required_mark⟩
+            ⟨block_words.form.steps.rule.sections.words.description⟩
+            > ⟨texts.empty_value⟩
+        - {type: button, label: ⟨block_words.form.steps.rule.sections.words.button.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          🎯 **⟨block_words.form.steps.rule.sections.match.label⟩**
+          > ⟨block_words.form.steps.rule.sections.match.options.exact.label⟩
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨block_words.form.steps.rule.sections.match.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨block_words.form.steps.rule.sections.match.options.exact.label⟩, value: exact, default: true}
+          - {label: ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩, value: prefix, default: false}
+          - {label: ⟨block_words.form.steps.rule.sections.match.options.anywhere.label⟩, value: anywhere, default: false}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            💬 **⟨block_links.form.steps.link_settings.sections.answer.label⟩**
+            > ⟨block_words.form.steps.rule.defaults.answer⟩
+        - {type: button, label: ⟨block_links.form.steps.link_settings.sections.answer.button.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          #️⃣ **⟨vocabulary.texts.allowed_channels⟩** ⟨texts.setup_frame.optional_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: channel_select, placeholder: ⟨block_words.form.steps.rule.sections.allowed_chats.selects.allowed_chats.placeholder⟩, min: 0, max: 25, disabled: false}
+      - type: text
+        content: |-
+          🏷️ **⟨vocabulary.texts.allowed_roles⟩** ⟨texts.setup_frame.optional_mark⟩
+          > ⟨texts.empty_value⟩
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨block_words.form.steps.rule.sections.allowed_roles.selects.allowed_roles.placeholder⟩, min: 0, max: 20, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«2»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.done.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  words.card+modal_submit:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `spoiler`
+  words.card+continue:
+    from: words.card
+    changes:
+    - set components.0.children.10.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  words.card+modal_submit@setup_happy:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `nitro grátis`, `compre seguidores`, `spoiler`
+    - set components.0.children.10.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  words.card+match=prefix:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `nitro grátis`, `compre seguidores`, `spoiler`
+    - set components.0.children.3.content: |-
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩**
+        > ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩
+    - set components.0.children.4.children.0.options.0.default: false
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.10.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  words.card+allowed_chats=general:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `nitro grátis`, `compre seguidores`, `spoiler`
+    - set components.0.children.3.content: |-
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩**
+        > ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩
+    - set components.0.children.4.children.0.options.0.default: false
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.6.content: |-
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩** ⟨texts.setup_frame.optional_mark⟩
+        > <#100>
+    - set components.0.children.10.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  words.card+allowed_roles=Moderator:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `nitro grátis`, `compre seguidores`, `spoiler`
+    - set components.0.children.3.content: |-
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩**
+        > ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩
+    - set components.0.children.4.children.0.options.0.default: false
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.6.content: |-
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩** ⟨texts.setup_frame.optional_mark⟩
+        > <#100>
+    - set components.0.children.8.content: |-
+        🏷️ **⟨vocabulary.texts.allowed_roles⟩** ⟨texts.setup_frame.optional_mark⟩
+        > <@&201>
+    - set components.0.children.10.content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«2»⟩'
+  words.card+modal_submit@setup_happy#2:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`
+  words.card+match=prefix@setup_happy:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`
+    - set components.0.children.3.content: |-
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩**
+        > ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩
+    - set components.0.children.4.children.0.options.0.default: false
+    - set components.0.children.4.children.0.options.1.default: true
+  words.card+allowed_chats=general@setup_happy:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`
+    - set components.0.children.3.content: |-
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩**
+        > ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩
+    - set components.0.children.4.children.0.options.0.default: false
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.6.content: |-
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩** ⟨texts.setup_frame.optional_mark⟩
+        > <#100>
+  words.card+allowed_roles=Moderator@setup_happy:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`
+    - set components.0.children.3.content: |-
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩**
+        > ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩
+    - set components.0.children.4.children.0.options.0.default: false
+    - set components.0.children.4.children.0.options.1.default: true
+    - set components.0.children.6.content: |-
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩** ⟨texts.setup_frame.optional_mark⟩
+        > <#100>
+    - set components.0.children.8.content: |-
+        🏷️ **⟨vocabulary.texts.allowed_roles⟩** ⟨texts.setup_frame.optional_mark⟩
+        > <@&201>
+  words.card+modal_submit@setup_words_refused_and_recover:
+    from: words.card
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩**
+        ⟨block_words.form.steps.rule.sections.words.description⟩
+        > `spoiler`, `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`
+  review:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨texts.setup_frame.review_title⟩'}
+        - {type: text, content: '⟨vocabulary.fallbacks.review_description: feature=«⟨block_words.form.steps.form.title (no emoji)⟩»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: media
+        media:
+        - step-3-of-3.png
+      - type: section
+        children:
+        - type: text
+          content: |-
+            🔤 **⟨block_words.command.stats.figures.words⟩:** `nitro grátis`, `compre seguidores`, `spoiler`
+            🎯 **⟨block_words.form.steps.rule.sections.match.label⟩:** ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩
+            💬 **⟨block_links.form.steps.link_settings.sections.answer.label⟩**
+            > ⟨block_words.form.steps.rule.defaults.answer⟩
+            #️⃣ **⟨vocabulary.texts.allowed_channels⟩** ⟨texts.setup_frame.optional_mark⟩: <#100>
+            🏷️ **⟨vocabulary.texts.allowed_roles⟩** ⟨texts.setup_frame.optional_mark⟩: <@&201>
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '-# ⟨texts.setup_frame.step: closing=«Use the `/report` command to tell me a bug»; step_count=«3»; step_number=«3»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+    rendered:
+      en-us:
+      - '## ✅ All set?'
+      - Here's a summary of your choices so far. All set for me to turn on the **Word Blocking** feature with the settings below? 🐶
+      - |-
+        🔤 **Blocked words:** `nitro grátis`, `compre seguidores`, `spoiler`
+        🎯 **How I match the words:** Words that start with it
+        💬 **My response when blocking**
+        > Oops! That word isn't allowed here. 🐶
+        #️⃣ **Allowed channels** (optional): <#100>
+        🏷️ **Allowed roles** (optional): <@&201>
+      - Edit
+      - -# • Step 3 of 3 | Use the `/report` command to tell me a bug
+      - Confirm
+      - Back
+  review+done:
+    from: review
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩:** `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`, `compre seguidores`, `spoiler`
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩:** ⟨block_words.form.steps.rule.sections.match.options.prefix.label⟩
+        💬 **⟨block_links.form.steps.link_settings.sections.answer.label⟩**
+        > ⟨block_words.form.steps.rule.defaults.answer⟩
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩** ⟨texts.setup_frame.optional_mark⟩: <#100>
+        🏷️ **⟨vocabulary.texts.allowed_roles⟩** ⟨texts.setup_frame.optional_mark⟩: <@&201>
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'
+    rendered:
+      pt-br:
+      - '## ✅ Tudo certo?'
+      - Esse é o resumo das suas escolhas até aqui. Tudo certo para eu ativar a funcionalidade **Bloqueio de Palavras** com as configurações abaixo? 🐶
+      - |-
+        🔤 **Palavras bloqueadas:** `nitro grátis`, `compre seguidores`, `spoiler`
+        🎯 **Como eu comparo as palavras:** Palavras que começam com ela
+        💬 **Minha resposta ao bloquear**
+        > Opa! Essa palavra não é permitida aqui. 🐶
+        #️⃣ **Canais permitidos** (opcional): <#100>
+        🏷️ **Cargos permitidos** (opcional): <@&201>
+      - Editar
+      - -# • Passo 3 de 3 | Use o comando `/reportar` para me contar um bug
+      - Confirmar
+      - Voltar
+  review+done@setup_words_refused_and_recover:
+    from: review
+    changes:
+    - set components.0.children.2.children.0.content: |-
+        🔤 **⟨block_words.command.stats.figures.words⟩:** `spoiler`, `⟨block_words.form.steps.rule.sections.words.modal.inputs.0.placeholder⟩`
+        🎯 **⟨block_words.form.steps.rule.sections.match.label⟩:** ⟨block_words.form.steps.rule.sections.match.options.exact.label⟩
+        💬 **⟨block_links.form.steps.link_settings.sections.answer.label⟩**
+        > ⟨block_words.form.steps.rule.defaults.answer⟩
+        #️⃣ **⟨vocabulary.texts.allowed_channels⟩** ⟨texts.setup_frame.optional_mark⟩: ⟨texts.empty_value⟩
+        🏷️ **⟨vocabulary.texts.allowed_roles⟩** ⟨texts.setup_frame.optional_mark⟩: ⟨texts.empty_value⟩
+    - set components.0.children.3.content: '-# ⟨texts.setup_frame.step: closing=«Use o comando `/reportar` para me contar um bug»; step_count=«3»; step_number=«3»⟩'
+  enabled:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.moderations⟩ ⟨block_words.command.slash.subgroup⟩ ⟨block_words.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨block_words.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.open_panel.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  required_fields:
+    ephemeral: true
+    content: '⟨errors.required_fields.message: fields=«**⟨block_words.command.stats.figures.words⟩**»⟩'
+    components: []
+    components_v2: false
+  words_refused:
+    ephemeral: true
+    embed:
+      title: 🚨 ⟨block_words.ui.errors.words_refused.title⟩
+      description: |-
+        ⟨block_words.ui.errors.words_refused.message: word_length_max=«58»; words_max=«1000»⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 16711680
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+  words_wildcard:
+    ephemeral: true
+    embed:
+      title: 🚨 ⟨block_words.ui.errors.words_wildcard.title⟩
+      description: |-
+        ⟨block_words.ui.errors.words_wildcard.message⟩
+
+        -# ⟨vocabulary.fallbacks.footer⟩
+      fields: []
+      footer: null
+      color: 16711680
+      thumbnail: null
+      image: null
+    components: []
+    components_v2: false
+flows:
+  manager_disable.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form.panel
+  - click disable:
+    - edit M1 delete
+  - click delete_all:
+    - edit M1 disabled
+  manager_edit_words.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form.panel+start_command
+  - click section:rule:
+    - send M2 form.editing
+    - delete M1
+  - click customize:words:
+    - modal words+customize:words
+  - 'modal_submit {"As palavras que eu bloqueio": "nitro grátis, compre seguidores, spoiler, divulgação"}':
+    - edit M2 form.editing+modal_submit
+  - select match ["anywhere"]:
+    - edit M2 form.editing+match=anywhere
+  - click done:
+    - edit M2 form.panel+done
+  manager_history.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form.panel
+  - click history:
+    - send M2 changes.history
+  manager_pause.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form.panel
+  - click pause:
+    - edit M1 form.panel+pause
+    - send M2 paused (delete_after 5)
+  manager_unpause.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form.panel+pause
+  - click unpause:
+    - edit M1 form.panel
+    - send M2 unpaused (delete_after 5)
+  refused_panel_without_manage_server.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 no_manage_server
+  refused_setup_with_a_full_automod.en-us:
+  - start_command block_words "en-us":
+    - send M1 rule_limit
+  refused_setup_with_a_full_automod.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 rule_limit
+  refused_setup_without_manage_server.en-us:
+  - start_command block_words "en-us":
+    - send M1 no_manage_server
+  refused_setup_without_manage_server.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 no_manage_server
+  setup_abandoned.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 words.card
+  - click customize:words:
+    - modal words
+  - 'modal_submit {"As palavras que eu bloqueio": "spoiler"}':
+    - edit M1 words.card+modal_submit
+  - dismiss
+  - expire
+  setup_back_to_intro.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 words.card
+  - click customize:words:
+    - modal words
+  - 'modal_submit {"As palavras que eu bloqueio": "spoiler"}':
+    - edit M1 words.card+modal_submit
+  - click back:
+    - edit M1 form
+  - click configure:
+    - edit M1 words.card
+  setup_happy.en-us:
+  - start_command block_words "en-us":
+    - send M1 form+start_command
+  - click continue:
+    - edit M1 words.card+continue
+  - click customize:words:
+    - modal words
+  - 'modal_submit {"The words I block": "Nitro grátis, compre seguidores\nSPOILER, nitro grátis"}':
+    - edit M1 words.card+modal_submit@setup_happy
+  - select match ["prefix"]:
+    - edit M1 words.card+match=prefix
+  - select allowed_chats ["general"]:
+    - edit M1 words.card+allowed_chats=general
+  - select allowed_roles ["Moderator"]:
+    - edit M1 words.card+allowed_roles=Moderator
+  - click done:
+    - edit M1 review
+  - click continue:
+    - edit M1 enabled
+  setup_happy.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 words.card
+  - click customize:words:
+    - modal words
+  - 'modal_submit {"As palavras que eu bloqueio": "Nitro grátis, compre seguidores\nSPOILER, nitro grátis"}':
+    - edit M1 words.card+modal_submit@setup_happy#2
+  - select match ["prefix"]:
+    - edit M1 words.card+match=prefix@setup_happy
+  - select allowed_chats ["general"]:
+    - edit M1 words.card+allowed_chats=general@setup_happy
+  - select allowed_roles ["Moderator"]:
+    - edit M1 words.card+allowed_roles=Moderator@setup_happy
+  - click done:
+    - edit M1 review+done
+  - click continue:
+    - edit M1 enabled
+  setup_needs_words.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 words.card
+  - click done:
+    - edit M1 words.card
+    - send M2 required_fields (delete_after 10)
+  setup_words_refused_and_recover.pt-br:
+  - start_command block_words "pt-br":
+    - send M1 form
+  - click continue:
+    - edit M1 words.card
+  - click customize:words:
+    - modal words
+  - 'modal_submit {"As palavras que eu bloqueio": "spoiler, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}':
+    - edit M1 words.card
+    - send M2 words_refused (delete_after 10)
+  - click customize:words:
+    - modal words+customize:words@setup_words_refused_and_recover
+  - 'modal_submit {"As palavras que eu bloqueio": "spoiler*"}':
+    - edit M1 words.card
+    - send M3 words_wildcard (delete_after 10)
+  - click customize:words:
+    - modal words+customize:words@setup_words_refused_and_recover#2
+  - 'modal_submit {"As palavras que eu bloqueio": "spoiler, nitro grátis"}':
+    - edit M1 words.card+modal_submit@setup_words_refused_and_recover
+  - click done:
+    - edit M1 review+done@setup_words_refused_and_recover

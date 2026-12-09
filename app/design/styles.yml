@@ -59,6 +59,19 @@ docs:
       `block_links/form.yml` `answer`; `twitch/form.yml` `streamer`; `roles/form.yml`
       `time`
     when_to_use: a name, a short reply, a number
+  - name: A list of words typed at once
+    component: field
+    on_step: >-
+      quoted under the label, each word in backticks on one line, the first 20 then "e
+      mais N"; its button opens one paragraph input, one word or phrase per line
+    on_review: >-
+      one line beside the label, the same words and tail (🔤 **Palavras bloqueadas:** and
+      the words)
+    why: >-
+      an admin pastes dozens of words at once; one line with its tail keeps the card
+      under Discord's limit, where a bullet per word would bury the rest
+    proven_by: '`block_words/form.yml` `words` (`format: words`)'
+    when_to_use: many short values typed together, none with settings of its own
   - name: A text of several parts
     component: field
     on_step: one quoted line per part, `> **Título:** <the title>`
