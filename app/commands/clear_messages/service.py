@@ -957,6 +957,7 @@ async def _clear(
                 total=number_label(total, locale),
                 nothing=not cleared.deleted,
                 stopped=cleared.stopped,
+                filtered=filters.filtered,
                 scope=scope_text(filters, locale, scan.capped),
             ),
             notes=[told] if told else [],
