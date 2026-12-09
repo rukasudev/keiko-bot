@@ -1,9 +1,10 @@
-"""The /setup command: the dashboard of every feature."""
+"""The /setup command: the dashboard of every feature, or one feature at once."""
 
 import discord
+from discord import app_commands
 
 from app.bot import DiscordBot
-from app.commands.setup.service import open_setup_dashboard
+from app.commands.setup.service import feature_choices, open_setup_dashboard
 from app.core import analytics
 from app.decorators import keiko_command
 from app.translator import locale_str
@@ -24,11 +25,27 @@ class Setup(
         description=locale_str(
             "setup", type="description", namespace="setup.command.slash"
         ),
+        extras={"audience": "admins"},
     )
-    @discord.app_commands.default_permissions(manage_guild=True)
-    async def setup(self, interaction: discord.Interaction) -> None:
-        """Open the setup dashboard."""
-        await open_setup_dashboard(interaction, analytics.resolve_source(interaction))
+    @app_commands.rename(
+        feature=locale_str(
+            "feature", type="params.feature.name", namespace="setup.command.slash"
+        )
+    )
+    @app_commands.describe(
+        feature=locale_str(
+            "feature-desc",
+            type="params.feature.description",
+            namespace="setup.command.slash",
+        )
+    )
+    @app_commands.autocomplete(feature=feature_choices)
+    async def setup(
+        self, interaction: discord.Interaction, feature: str | None = None
+    ) -> None:
+        """Open the setup dashboard, or the feature picked, its setup or its panel."""
+        source = analytics.resolve_source(interaction)
+        await open_setup_dashboard(interaction, source, feature or "")
 
 
 async def setup(bot: DiscordBot) -> None:

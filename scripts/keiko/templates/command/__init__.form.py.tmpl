@@ -1,0 +1,10 @@
+"""The ${cls} feature, set up through /configurar, declared once."""
+
+from app.core.commands import Command
+
+COMMAND = Command(
+    key="${key}",
+    on_setup=True,
+    emoji="✨",
+    category="community",
+)

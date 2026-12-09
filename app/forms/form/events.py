@@ -31,8 +31,10 @@ class Answered(Event):
 @dataclass(frozen=True)
 class Drafted(Event):
     """Part of the current step changed without confirming it, less the picked roles
-    Keiko cannot give, which `refused` names with why (`above`, `managed` or
-    `everyone`); `warned` names the kept roles that can moderate the server."""
+    Keiko cannot give, which `refused` names with why (`above`, `managed`,
+    `everyone`, or, for a member who is no admin, `keiko_manager` for a Gerente do
+    Keiko's role and `powerful` for one that can moderate the server); `warned` names
+    the kept roles that can moderate the server."""
 
     step_key: str = ""
     changes: Mapping[str, Any] = field(default_factory=dict)

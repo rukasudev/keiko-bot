@@ -507,6 +507,21 @@ ui:
             en-us: Among $scope of $channel, I deleted **$deleted** of **$total**. This channel is big and it took a while, so I stopped here for now. Use `${context.commands.clear_messages}` again to keep going! 🐶
             pt-br: Entre $scope de $channel, apaguei **$deleted** das **$total**. Esse canal é grande e levou um tempinho, então parei por aqui. Use `${context.commands.clear_messages}` de novo para continuar! 🐶
         - when:
+            all:
+              - key: clear_messages.facts.filtered
+                is: true
+              - key: clear_messages.facts.deleted
+                is: 1
+          description:
+            en-us: Among $scope of $channel, I deleted **1**. Done, it's gone from here! 🐶
+            pt-br: Entre $scope de $channel, apaguei **1**. Pronto, sumiu daqui! 🐶
+        - when:
+            key: clear_messages.facts.filtered
+            is: true
+          description:
+            en-us: Among $scope of $channel, I deleted **$deleted**. Done, they're gone from here! 🐶
+            pt-br: Entre $scope de $channel, apaguei **$deleted**. Pronto, sumiram daqui! 🐶
+        - when:
             key: clear_messages.facts.deleted
             is: 1
           description:
@@ -520,8 +535,8 @@ ui:
         en-us: Manage Messages missing
         pt-br: Falta a permissão Gerenciar mensagens
       message:
-        en-us: I'm sorry, but only whoever can **Manage Messages** in this channel can ask me to delete its messages. Ask an admin for that permission and try again!
-        pt-br: Sinto muito, mas só quem pode **Gerenciar mensagens** neste canal pode me pedir para apagar as mensagens dele. Peça essa permissão a um admin e tente de novo!
+        en-us: I'm sorry, but only whoever can **Manage Messages** in this channel, or a **Keiko Manager**, can ask me to delete its messages. Ask an admin for that permission and try again!
+        pt-br: Sinto muito, mas só quem pode **Gerenciar mensagens** neste canal, ou um **Gerente do Keiko**, pode me pedir para apagar as mensagens dele. Peça essa permissão a um admin e tente de novo!
     keiko_lacks:
       title:
         en-us: Permission missing

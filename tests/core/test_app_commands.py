@@ -1,13 +1,12 @@
 """The app commands a reader of any server is offered, read from the tree the bot syncs:
 each slash command to its leaf and each message menu, in the reader's language, marked
-for everyone or for whoever configures Keiko."""
+for everyone, for whoever moderates or for whoever configures Keiko."""
 
 import discord
 import pytest
 from discord import app_commands
 
 from app.core.app_commands import listed_commands
-from app.core.commands import PARENT_GROUPS
 from app.core.utils import ml
 from tests.helpers.slash_tree import DISCORD_LOCALES, synced_tree
 
@@ -54,32 +53,29 @@ async def test_a_message_menu_is_listed_by_its_label(locale):
 
     assert menu.menu is True
     assert menu.english == ml("translate.command.slash.name", "en-us")
-    assert menu.configures is False
+    assert menu.audience == "everyone"
 
 
-async def test_whoever_configures_keiko_gets_the_groups_setup_and_the_link_check():
+async def test_each_command_is_for_whoever_its_extras_or_its_group_say():
+    """/configurar and the link check menu are for whoever configures Keiko, as they
+    declare; /moderação's commands are for whoever may manage messages, as the
+    group's default permission says; every other command is for everyone."""
     listed = (await synced_tree()).listed["en-us"]
-    groups = tuple(
-        f"/{ml(f'texts.groups.{group}', 'en-us')} " for group in PARENT_GROUPS
+    moderation = f"/{ml('texts.groups.moderations', 'en-us')} "
+    configures = (
+        f"/{ml('setup.command.slash.name', 'en-us')}",
+        ml("block_links.command.slash.commands.check.name", "en-us"),
     )
 
     for command in listed:
-        expected = command.english.startswith(groups) or command.english in (
-            f"/{ml('setup.command.slash.name', 'en-us')}",
-            ml("block_links.command.slash.commands.check.name", "en-us"),
+        expected = (
+            "admins"
+            if command.english in configures
+            else "moderators"
+            if command.english.startswith(moderation)
+            else "everyone"
         )
-        assert command.configures is expected, command.english
-
-
-@pytest.mark.parametrize("locale", LOCALES)
-async def test_a_command_under_a_parent_group_names_that_group(locale):
-    tree = await synced_tree()
-    root_of = {typed[locale]: name.split()[0] for name, typed in tree.paths().items()}
-
-    for command in tree.listed[locale]:
-        root = None if command.menu else root_of[command.name]
-        expected = root if root in PARENT_GROUPS else None
-        assert command.group == expected, command.name
+        assert command.audience == expected, command.english
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -92,9 +88,37 @@ async def test_a_command_whose_cog_is_leaves_sits_straight_under_its_group(local
         listed, f"/{ml('levels.command.slash.commands.profile.name', locale)}"
     )
 
-    assert clear.group == "moderations" and clear.configures is True
-    assert clear.key == "clear_messages"
-    assert profile.group is None and profile.configures is False
+    assert clear.audience == "moderators"
+    assert profile.audience == "everyone"
+
+
+@pytest.mark.parametrize(
+    ("permissions", "audience"),
+    [
+        (discord.Permissions.none(), "admins"),
+        (discord.Permissions(manage_guild=True), "admins"),
+        (discord.Permissions(manage_messages=True), "moderators"),
+        (None, "everyone"),
+    ],
+)
+async def test_a_command_is_for_whoever_its_default_permission_lets_run_it(
+    permissions, audience
+):
+    """A command whose default permission is empty runs only for admins, as Discord
+    reads it, like one that asks for Manage Server; one that asks for a moderator's
+    permission is for whoever moderates, and one with none set is for everyone."""
+    tree = app_commands.CommandTree(discord.Client(intents=discord.Intents.none()))
+
+    async def callback(interaction: discord.Interaction) -> None:
+        """Answer nothing."""
+
+    command = app_commands.Command(name="ping", description="d", callback=callback)
+    command.default_permissions = permissions
+    tree.add_command(command)
+
+    [listed] = await listed_commands(tree, "en-us")
+
+    assert listed.audience == audience
 
 
 async def test_a_command_bound_to_one_server_is_never_listed():

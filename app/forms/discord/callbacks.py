@@ -1,8 +1,8 @@
 """Where cogs and buttons enter the platform, and where every click comes back.
 
-`open_feature` is what the slash command of every feature calls: it asks the
-feature what is saved, opens a setup or a manage session, and draws the first
-screen. `handle` is the single callback of every component the renderer
+`open_feature` is what /configurar and every button that opens a feature call: it
+asks the feature what is saved, opens a setup or a manage session, and draws the
+first screen. `handle` is the single callback of every component the renderer
 built: decode, lock, prefetch, decide, run.
 """
 
@@ -28,7 +28,12 @@ from app.core import analytics, app_emojis, design, i18n, images, members, metri
 from app.core.commands import GLOBAL
 from app.core.emoji import ServerEmoji
 from app.core.facts import facts, owner_of
-from app.core.servers import has_premium, interaction_language, server_settings
+from app.core.servers import (
+    has_premium,
+    interaction_language,
+    may_configure,
+    server_settings,
+)
 from app.core.threads import to_thread
 from app.core.trace import trace_scope
 from app.core.utils import (
@@ -104,7 +109,7 @@ from app.ui.embed import (
     response_embed,
     response_error_embed,
 )
-from app.ui.message_actions import said
+from app.ui.message_actions import refuse_member, said
 
 
 @dataclass
@@ -506,16 +511,14 @@ class Runtime:
         self, interaction: discord.Interaction, key: str, source: str = "expired_button"
     ) -> None:
         """Open `key` from the button of its expired message or of its activation,
-        for an admin, counted under `source`."""
+        for whoever may configure Keiko, counted under `source`."""
         if key not in feature_keys():
             locale = await interaction_language(interaction)
             notice = text("texts.notices.closed", locale)
             await interaction.response.send_message(content=notice, ephemeral=True)
             return
-        if not is_guild_admin(interaction.user):
-            locale = await interaction_language(interaction)
-            embed = response_embed("commands.responses.admin_only", locale)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        if not await may_configure(interaction):
+            await refuse_member(interaction, key)
             return
 
         await run_feature_command(interaction, key, source)
@@ -1254,16 +1257,13 @@ class Runtime:
         from app.ui.records import RecordsBrowser
 
         locale = session.origin.locale
-        name = get_command_display_name(interaction.client, session.key, locale)
         browser = RecordsBrowser(
             fetch=lambda _interaction, _user: find_changes(
                 session.origin.guild_id, session.key
             ),
             to_fields=parse_history_data,
             copy="commands.records.history",
-            facts=facts(
-                GLOBAL, command_name=name, feature=change_label(session.key, locale)
-            ),
+            facts=facts(GLOBAL, feature=change_label(session.key, locale)),
             locale=locale,
         )
         await browser.send_card(interaction)

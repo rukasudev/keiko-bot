@@ -1,33 +1,35 @@
 """The app commands Keiko offers in every server, as a reader sees them: each slash
-command to its leaf and each message menu, marked for everyone or for whoever configures
-Keiko."""
+command to its leaf and each message menu, with who it is for and whether it is about
+Keiko itself."""
 
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any, Literal
 
 import discord
 from discord import app_commands
 
-from app.core.commands import PARENT_GROUPS, Command, ParentGroup, commands
-from app.core.utils import get_command_display_name, parse_valid_locale
+from app.core.commands import Command, commands, configure_command
+from app.core.utils import command_text, parse_valid_locale
 
 ENGLISH = discord.Locale.american_english
+
+Audience = Literal["everyone", "moderators", "admins"]
 
 
 @dataclass(frozen=True)
 class Listed:
     """One app command a reader can run: its name in the reader's language and in
     English, its caption, the key of the command a subgroup's leaf opens (the one whose
-    cog declares the leaf, in a subgroup it may share), the parent group it sits under,
-    whether it is for whoever configures Keiko, and whether it is about Keiko itself."""
+    cog declares the leaf, in a subgroup it may share), whether it is a message menu,
+    who it is for (everyone, whoever moderates, or whoever configures Keiko), and
+    whether it is about Keiko itself."""
 
     name: str
     english: str
     description: str
     key: str | None
     menu: bool
-    configures: bool
-    group: ParentGroup | None = None
+    audience: Audience = "everyone"
     about: bool = False
 
 
@@ -60,10 +62,10 @@ def english_path(command: Any) -> str:
     return ""
 
 
-def feature_path(client: Any, key: str) -> str:
-    """The English name of the slash command that opens the feature `key`, as the
+def configure_path() -> str:
+    """The English name of the slash command every feature is set up through, as the
     report's command select values it."""
-    return f"/{get_command_display_name(client, key, 'en-us')}"
+    return f"/{command_text(configure_command(), 'command.slash.name', 'en-us')}"
 
 
 def _leaves(root: Any) -> list[app_commands.Command[Any, ..., Any]]:
@@ -80,7 +82,6 @@ def _slash(
     command: app_commands.Command[Any, ..., Any], reader: discord.Locale
 ) -> Listed:
     path = command.qualified_name
-    group = _group(command)
     return Listed(
         name=f"/{_extra(command, reader, 'locale_qualified_name', path)}",
         english=f"/{_extra(command, ENGLISH, 'locale_qualified_name', path)}",
@@ -89,8 +90,7 @@ def _slash(
         ),
         key=_declared_by(command),
         menu=False,
-        configures=group is not None or _gated(command),
-        group=group,
+        audience=_audience(command, command.parent, command.root_parent),
         about=_about_keiko(command),
     )
 
@@ -120,18 +120,23 @@ def _extra(
     return str(translated) if translated else default
 
 
-def _group(command: app_commands.Command[Any, ..., Any]) -> ParentGroup | None:
-    root = command.root_parent or command.parent
-    if root is None or root.name not in PARENT_GROUPS:
-        return None
-    return cast(ParentGroup, root.name)
-
-
-def _gated(command: app_commands.Command[Any, ..., Any]) -> bool:
-    return any(
-        node is not None and node.default_permissions is not None
-        for node in (command, command.parent, command.root_parent)
-    )
+def _audience(*nodes: Any) -> Audience:
+    for node in nodes:
+        declared = (getattr(node, "extras", None) or {}).get("audience")
+        if declared in ("moderators", "admins"):
+            return declared  # type: ignore[no-any-return]
+    for node in nodes:
+        permissions = getattr(node, "default_permissions", None)
+        if permissions is None:
+            continue
+        if (
+            permissions.value == 0
+            or permissions.administrator
+            or permissions.manage_guild
+        ):
+            return "admins"
+        return "moderators"
+    return "everyone"
 
 
 async def _menu(
@@ -148,5 +153,5 @@ async def _menu(
         description="",
         key=None,
         menu=True,
-        configures=menu.default_permissions is not None,
+        audience=_audience(menu),
     )

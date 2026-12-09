@@ -140,7 +140,7 @@ class StateText(CopyBlock):
     )
 
 
-MessageAction = Literal["report_problem", "support", "permissions"]
+MessageAction = Literal["report_problem", "support", "invite", "permissions"]
 """A button a message carries that does what its text tells the reader to do by hand,
 by its name in app/languages/buttons.yml."""
 

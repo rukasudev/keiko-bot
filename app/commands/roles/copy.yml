@@ -38,17 +38,6 @@ facts:
     description: How long a member has been in the server, as the reader's words.
 
 command:
-  slash:
-    subgroup:
-      en-us: roles
-      pt-br: cargos
-    name:
-      en-us: auto
-      pt-br: automáticos
-    description:
-      en-us: Keiko warmly welcomes new members with roles when they join, and gives more as time goes by
-      pt-br: Keiko recebe novos membros com cargos ao entrarem no servidor e dá mais conforme o tempo passa
-
   setup:
     label:
       en-us: Auto Roles
@@ -253,15 +242,15 @@ ui:
         en-us: Auto Roles disabled
         pt-br: Cargos Automáticos desativados
       message:
-        en-us: I'm sorry, but I can't sync the roles while auto roles are turned off in this server. Turn them on with `${context.commands.default_roles}` and try again 🐶
-        pt-br: Desculpe, mas não consigo sincronizar os cargos enquanto os cargos automáticos estão desativados neste servidor. Ative pelo `${context.commands.default_roles}` e tente de novo 🐶
+        en-us: I'm sorry, but I can't sync the roles while auto roles are turned off in this server. Turn them on in `${context.commands.setup}` and try again 🐶
+        pt-br: Desculpe, mas não consigo sincronizar os cargos enquanto os cargos automáticos estão desativados neste servidor. Ative pelo `${context.commands.setup}` e tente de novo 🐶
     ladder_deactivated:
       title:
         en-us: Auto Roles disabled
         pt-br: Cargos Automáticos desativados
       message:
-        en-us: I'm sorry, but I can't give the roles by time while auto roles are turned off in this server. Turn them on with `${context.commands.default_roles}` and try again 🐶
-        pt-br: Desculpe, mas não consigo dar os cargos por tempo enquanto os cargos automáticos estão desativados neste servidor. Ative pelo `${context.commands.default_roles}` e tente de novo 🐶
+        en-us: I'm sorry, but I can't give the roles by time while auto roles are turned off in this server. Turn them on in `${context.commands.setup}` and try again 🐶
+        pt-br: Desculpe, mas não consigo dar os cargos por tempo enquanto os cargos automáticos estão desativados neste servidor. Ative pelo `${context.commands.setup}` e tente de novo 🐶
 
   # open: the panel asides -> the button that runs each
   buttons:

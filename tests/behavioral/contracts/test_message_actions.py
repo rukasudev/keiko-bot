@@ -25,11 +25,11 @@ from app.core.i18n import MessageAction
 from app.core.utils import ml
 from app.ui.message_actions import MessageActionButton, action_items, routed_button
 from tests.behavioral.flows.report import Tree, reporting, slash
-from tests.helpers.components import button_labels
+from tests.helpers.components import button_labels, card_texts
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("message_actions")]
 
-DRAWN_BY_THEIR_MESSAGE = {"support": "a link"}
+DRAWN_BY_THEIR_MESSAGE = {"support": "a link", "invite": "a link"}
 
 
 def test_every_button_a_message_may_name_has_its_answer():
@@ -117,7 +117,8 @@ async def test_a_button_for_admins_is_refused_on_click_to_anyone_else(
     await scenario.click_custom_id("ka:permissions:")
 
     told = scenario.outputs[-1]
-    assert told["embed"]["title"] == ml("commands.responses.admin_only.title", "pt-br")
+    title = ml("commands.responses.admin_only.title", "pt-br")
+    assert card_texts(scenario.live_messages[-1].view)[0] == f"## {title}"
     assert told["ephemeral"] is True
 
 

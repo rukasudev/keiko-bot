@@ -1,15 +1,15 @@
 """Kick notifications: a channel told when a Kick streamer goes live, declared once."""
 
-from app.commands.kick.cog import Kick, KickResyncLoop
+from app.commands.kick.cog import KickResyncLoop
 from app.commands.kick.service import FEATURE, notify_live
 from app.constants import FeaturePermissions
 from app.core.commands import Command
 
 COMMAND = Command(
     key="notifications_kick",
-    cogs=(Kick, KickResyncLoop),
+    cogs=(KickResyncLoop,),
     feature=FEATURE,
-    group="notifications",
+    category="notifications",
     on_setup=True,
     emoji="🟩",
     channel_permissions=FeaturePermissions.SENDS_TO_A_CHANNEL,

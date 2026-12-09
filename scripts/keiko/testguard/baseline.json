@@ -1,131 +1,131 @@
 {
  "tool": "testguard 1",
- "commit": "706d4576",
- "app_tree": "89067b56485a",
+ "commit": "3f2dc4f6",
+ "app_tree": "64fbb17107a8",
  "dirty": false,
  "app_dirty": false,
- "recorded": "2026-11-20",
+ "recorded": "2026-12-08",
  "suite": {
   "exit": 0,
-  "tests": 3721,
+  "tests": 10032,
   "outcomes": {
-   "passed": 3675,
-   "skipped": 46
+   "passed": 9923,
+   "skipped": 109
   },
   "failing": [],
   "flaky": [],
-  "wall_seconds": 129.8,
-  "test_seconds": 123.6,
+  "wall_seconds": 346.3,
+  "test_seconds": 334.5,
   "slowest_files": [
    {
-    "file": "tests/behavioral/contracts/test_copy_primitives.py",
-    "seconds": 31.7,
-    "tests": 37
+    "file": "tests/scripts/test_design_edit.py",
+    "seconds": 85.8,
+    "tests": 47
+   },
+   {
+    "file": "tests/scripts/test_design_page.py",
+    "seconds": 77.9,
+    "tests": 79
+   },
+   {
+    "file": "tests/behavioral/stories/test_stories.py",
+    "seconds": 21.2,
+    "tests": 261
    },
    {
     "file": "tests/behavioral/regressions/test_event_loop_is_never_blocked.py",
-    "seconds": 16.2,
-    "tests": 45
+    "seconds": 17.7,
+    "tests": 46
    },
    {
-    "file": "tests/core/test_i18n.py",
-    "seconds": 13.0,
-    "tests": 72
+    "file": "tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py",
+    "seconds": 16.5,
+    "tests": 2772
    },
    {
     "file": "tests/test_release_workflow.py",
-    "seconds": 8.5,
+    "seconds": 8.4,
     "tests": 20
    },
    {
-    "file": "tests/behavioral/contracts/test_a_text_names_only_registered_commands.py",
-    "seconds": 6.0,
-    "tests": 4
-   },
-   {
-    "file": "tests/behavioral/contracts/test_slash_command_copy.py",
-    "seconds": 5.0,
-    "tests": 4
-   },
-   {
-    "file": "tests/behavioral/contracts/test_records_view.py",
-    "seconds": 5.0,
-    "tests": 8
+    "file": "tests/test_docs_index.py",
+    "seconds": 8.1,
+    "tests": 17
    },
    {
     "file": "tests/scripts/test_soak_stays_out.py",
-    "seconds": 3.9,
+    "seconds": 6.9,
     "tests": 3
    },
    {
-    "file": "tests/behavioral/regressions/test_a_renewal_ends_whole_however_slow_reminders_api_is.py",
-    "seconds": 1.8,
-    "tests": 2
-   },
-   {
-    "file": "tests/behavioral/contracts/test_graceful_stop.py",
-    "seconds": 1.5,
-    "tests": 35
-   },
-   {
-    "file": "tests/behavioral/contracts/test_a_typed_answer_fills_only_its_own_variables.py",
-    "seconds": 1.3,
+    "file": "tests/core/test_markdown.py",
+    "seconds": 5.2,
     "tests": 30
    },
    {
-    "file": "tests/forms/form/test_form_yaml.py",
-    "seconds": 1.3,
-    "tests": 140
-   },
-   {
-    "file": "tests/behavioral/contracts/test_heartbeat.py",
-    "seconds": 1.2,
-    "tests": 13
-   },
-   {
-    "file": "tests/test_yaml_reference.py",
-    "seconds": 1.2,
-    "tests": 62
-   },
-   {
-    "file": "tests/test_admin_templates.py",
-    "seconds": 1.2,
-    "tests": 6
-   },
-   {
-    "file": "tests/behavioral/regressions/test_block_links_regressions.py",
-    "seconds": 1.1,
-    "tests": 15
-   },
-   {
-    "file": "tests/behavioral/regressions/test_reminder_webhook_trusts_only_the_reminders_api.py",
-    "seconds": 1.1,
-    "tests": 41
-   },
-   {
-    "file": "tests/behavioral/contracts/test_debug_logs.py",
-    "seconds": 1.0,
-    "tests": 109
+    "file": "tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py",
+    "seconds": 5.1,
+    "tests": 461
    },
    {
     "file": "tests/behavioral/contracts/test_components_v2_limits.py",
-    "seconds": 1.0,
-    "tests": 53
+    "seconds": 4.3,
+    "tests": 295
    },
    {
-    "file": "tests/test_commands.py",
-    "seconds": 0.8,
-    "tests": 13
+    "file": "tests/core/test_design.py",
+    "seconds": 4.0,
+    "tests": 180
+   },
+   {
+    "file": "tests/test_admin_templates.py",
+    "seconds": 3.6,
+    "tests": 9
+   },
+   {
+    "file": "tests/test_levels_profile.py",
+    "seconds": 3.2,
+    "tests": 52
+   },
+   {
+    "file": "tests/behavioral/contracts/test_a_typed_answer_fills_only_its_own_variables.py",
+    "seconds": 3.0,
+    "tests": 52
+   },
+   {
+    "file": "tests/behavioral/regressions/test_youtube.py",
+    "seconds": 2.9,
+    "tests": 110
+   },
+   {
+    "file": "tests/core/test_i18n.py",
+    "seconds": 2.9,
+    "tests": 84
+   },
+   {
+    "file": "tests/behavioral/golden/test_golden_transcripts.py",
+    "seconds": 2.8,
+    "tests": 202
+   },
+   {
+    "file": "tests/test_yaml_reference.py",
+    "seconds": 2.7,
+    "tests": 108
+   },
+   {
+    "file": "tests/behavioral/scenarios/test_levels_flow.py",
+    "seconds": 2.4,
+    "tests": 103
    }
   ]
  },
  "ledger": {
-  "entries": 161,
+  "entries": 291,
   "missing": [],
   "history_dropped": [],
   "unledgered": [],
   "outcomes": {
-   "passed": 161
+   "passed": 291
   },
   "failed": []
  },
@@ -134,59 +134,51 @@
    "title": "The shared \"Editar\" button reads \"Alterar\"",
    "applies": true,
    "exit": 1,
-   "failing_tests": 62,
-   "failing_files": 2,
-   "goldens": 61,
-   "other_tests": 1,
+   "failing_tests": 90,
+   "failing_files": 4,
+   "goldens": 86,
+   "other_tests": 4,
    "caught_by": [],
    "flaky": []
   },
   "activation_word": {
    "title": "One word of the activation message: \"Ativei\" reads \"Liguei\"",
-   "applies": true,
-   "exit": 1,
-   "failing_tests": 11,
-   "failing_files": 2,
-   "goldens": 10,
-   "other_tests": 1,
-   "caught_by": [],
-   "flaky": []
+   "applies": false
   },
   "title_case": {
-   "title": "The block links title reads \"Bloquear links\"",
+   "title": "The link blocking title reads \"Bloqueio de links\"",
    "applies": true,
    "exit": 1,
-   "failing_tests": 18,
-   "failing_files": 3,
-   "goldens": 16,
-   "other_tests": 2,
+   "failing_tests": 25,
+   "failing_files": 5,
+   "goldens": 11,
+   "other_tests": 14,
    "caught_by": [],
    "flaky": []
   },
   "red_to_grey": {
    "title": "Every red button of the forms is drawn grey",
-   "applies": true,
-   "exit": 1,
-   "failing_tests": 70,
-   "failing_files": 1,
-   "goldens": 70,
-   "other_tests": 0,
-   "caught_by": [],
-   "flaky": []
+   "applies": false
   },
   "validator": {
    "title": "The link validator accepts anything",
    "applies": true,
    "exit": 1,
-   "failing_tests": 4,
-   "failing_files": 4,
+   "failing_tests": 10,
+   "failing_files": 5,
    "goldens": 1,
-   "other_tests": 3,
+   "other_tests": 9,
    "caught_by": [
+    "tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py::test_every_screen_a_story_draws_names_a_catalog_component[text.checked.en-us]",
+    "tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py::test_every_screen_a_story_draws_names_a_catalog_component[text.checked.pt-br]",
     "tests/behavioral/golden/test_golden_transcripts.py::test_golden_transcript[block_links/setup_validation_error_and_recover.pt-br]",
-    "tests/behavioral/regressions/test_block_links_regressions.py::test_failed_validation_in_first_composition_step_does_not_skip_it",
-    "tests/behavioral/scenarios/test_block_links_flow.py::test_invalid_link_shows_error_and_recovers",
-    "tests/forms/form/test_form.py::test_a_dependent_key_is_cleared_when_its_own_value_stops_being_valid"
+    "tests/behavioral/stories/test_stories.py::test_a_story_draws_its_variant[text.checked.en-us]",
+    "tests/behavioral/stories/test_stories.py::test_a_story_draws_its_variant[text.checked.pt-br]",
+    "tests/behavioral/stories/test_stories.py::test_two_runs_of_the_stories_write_the_same_payloads",
+    "tests/forms/form/test_form.py::test_a_dependent_key_is_cleared_when_its_own_value_stops_being_valid",
+    "tests/scripts/test_design_page.py::test_every_variant_is_listed_under_its_component_as_its_story_or_why_none_shows",
+    "tests/scripts/test_design_page.py::test_every_variant_story_outlines_its_part_or_says_why_it_shows_more",
+    "tests/scripts/test_design_page.py::test_the_design_page_and_its_text_are_current"
    ],
    "flaky": []
   }
@@ -202,11 +194,11 @@
     "missing": "27,125"
    },
    "app/bot.py": {
-    "statements": 161,
-    "covered": 160,
+    "statements": 171,
+    "covered": 170,
     "branches": 22,
     "covered_branches": 21,
-    "missing": "72"
+    "missing": "76"
    },
    "app/commands/__init__.py": {
     "statements": 3,
@@ -223,11 +215,11 @@
     "missing": ""
    },
    "app/commands/admin/analytics.py": {
-    "statements": 154,
-    "covered": 144,
-    "branches": 52,
-    "covered_branches": 41,
-    "missing": "178,185,208,215,355-359,372"
+    "statements": 136,
+    "covered": 126,
+    "branches": 48,
+    "covered_branches": 39,
+    "missing": "119,126,149,156,296-300,313"
    },
    "app/commands/admin/cog.py": {
     "statements": 97,
@@ -265,11 +257,11 @@
     "missing": ""
    },
    "app/commands/admin/groups/debug.py": {
-    "statements": 22,
-    "covered": 12,
+    "statements": 44,
+    "covered": 32,
     "branches": 2,
     "covered_branches": 0,
-    "missing": "26-27,29-34,39-40"
+    "missing": "28-29,31-36,41-42,118-119"
    },
    "app/commands/admin/groups/subscriptions.py": {
     "statements": 19,
@@ -293,11 +285,11 @@
     "missing": "25,31-32"
    },
    "app/commands/admin/log_inspection.py": {
-    "statements": 180,
-    "covered": 94,
-    "branches": 52,
+    "statements": 172,
+    "covered": 89,
+    "branches": 50,
     "covered_branches": 15,
-    "missing": "51,57-58,62-63,65,72,77-78,84-87,89-94,96-98,100-103,105-106,108,119-120,202-203,228,240-241,244,249-250,255,257,260,262-263,265-266,268,271,273-274,276-280,282-284,286-287,291-292,294,299,303-304,313,325,337-338,340-344,346-349,351-352,355,357-358,360-361"
+    "missing": "51,57-58,62-63,65,72,77-78,84-87,89-94,96-98,100-103,105-106,108,202-203,228,240-241,244,249-250,255,257,260,262-263,265-266,268,271,273-274,276-280,282-284,286-287,291-292,294,299,303-304,313,325-326,328-332,334-337,339-340,343,345-346,348-349"
    },
    "app/commands/admin/service.py": {
     "statements": 184,
@@ -314,8 +306,8 @@
     "missing": "121"
    },
    "app/commands/birthdays/__init__.py": {
-    "statements": 7,
-    "covered": 7,
+    "statements": 6,
+    "covered": 6,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
@@ -328,25 +320,18 @@
     "missing": "70,74,121,205-206"
    },
    "app/commands/birthdays/cog.py": {
-    "statements": 92,
-    "covered": 88,
-    "branches": 10,
-    "covered_branches": 9,
-    "missing": "169-170,175-176"
-   },
-   "app/commands/birthdays/moderations.py": {
-    "statements": 14,
-    "covered": 13,
-    "branches": 0,
-    "covered_branches": 0,
-    "missing": "33"
+    "statements": 99,
+    "covered": 95,
+    "branches": 12,
+    "covered_branches": 11,
+    "missing": "187-188,193-194"
    },
    "app/commands/birthdays/service.py": {
-    "statements": 485,
-    "covered": 472,
-    "branches": 88,
-    "covered_branches": 76,
-    "missing": "124,392,550,626,642,725,752-753,789,894,1039,1070,1244"
+    "statements": 491,
+    "covered": 488,
+    "branches": 82,
+    "covered_branches": 77,
+    "missing": "714,791,909"
    },
    "app/commands/block_links/__init__.py": {
     "statements": 4,
@@ -356,18 +341,53 @@
     "missing": ""
    },
    "app/commands/block_links/cog.py": {
-    "statements": 27,
-    "covered": 25,
+    "statements": 18,
+    "covered": 17,
     "branches": 0,
     "covered_branches": 0,
-    "missing": "30,46"
+    "missing": "26"
    },
    "app/commands/block_links/service.py": {
-    "statements": 347,
-    "covered": 335,
+    "statements": 345,
+    "covered": 334,
     "branches": 102,
     "covered_branches": 86,
-    "missing": "160,512,523,527-528,548,552,560,616,697,754,776"
+    "missing": "160,512,523,527-528,548,552,560,616,697,754"
+   },
+   "app/commands/block_words/__init__.py": {
+    "statements": 3,
+    "covered": 3,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/commands/block_words/service.py": {
+    "statements": 108,
+    "covered": 105,
+    "branches": 14,
+    "covered_branches": 13,
+    "missing": "86-87,128"
+   },
+   "app/commands/clear_messages/__init__.py": {
+    "statements": 3,
+    "covered": 3,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/commands/clear_messages/cog.py": {
+    "statements": 13,
+    "covered": 13,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/commands/clear_messages/service.py": {
+    "statements": 422,
+    "covered": 408,
+    "branches": 68,
+    "covered_branches": 64,
+    "missing": "306-307,335,337,764-765,800-803,911-913,928"
    },
    "app/commands/config/__init__.py": {
     "statements": 3,
@@ -398,11 +418,11 @@
     "missing": ""
    },
    "app/commands/help/cog.py": {
-    "statements": 15,
-    "covered": 14,
+    "statements": 18,
+    "covered": 16,
     "branches": 0,
     "covered_branches": 0,
-    "missing": "27"
+    "missing": "27,41"
    },
    "app/commands/help/ping.py": {
     "statements": 16,
@@ -412,53 +432,123 @@
     "missing": ""
    },
    "app/commands/help/service.py": {
-    "statements": 147,
-    "covered": 103,
-    "branches": 36,
+    "statements": 132,
+    "covered": 130,
+    "branches": 20,
     "covered_branches": 17,
-    "missing": "55-60,66-67,83-88,101-106,109-110,128-132,134,160-163,165,170-171,173,179-181,183-185,189,313"
+    "missing": "125,292"
    },
-   "app/commands/report/__init__.py": {
-    "statements": 3,
-    "covered": 3,
+   "app/commands/kick/__init__.py": {
+    "statements": 5,
+    "covered": 5,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
    },
-   "app/commands/report/cog.py": {
-    "statements": 74,
-    "covered": 63,
-    "branches": 6,
-    "covered_branches": 4,
-    "missing": "28-30,156,177,193-195,197,206-207"
-   },
-   "app/commands/report/service.py": {
-    "statements": 8,
-    "covered": 8,
+   "app/commands/kick/cog.py": {
+    "statements": 22,
+    "covered": 22,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
    },
-   "app/commands/roles/__init__.py": {
+   "app/commands/kick/service.py": {
+    "statements": 190,
+    "covered": 163,
+    "branches": 32,
+    "covered_branches": 23,
+    "missing": "45,78,82-83,85,126-127,133,151-153,159,230-231,235,255,298-299,309,337-339,349,391,409-410,415"
+   },
+   "app/commands/levels/__init__.py": {
+    "statements": 5,
+    "covered": 5,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/commands/levels/cog.py": {
+    "statements": 23,
+    "covered": 23,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/commands/levels/members.py": {
+    "statements": 510,
+    "covered": 482,
+    "branches": 70,
+    "covered_branches": 61,
+    "missing": "385-386,401-403,461,522,528-531,533-535,892,901,904,912-914,987,1043-1044,1080-1081,1091-1093"
+   },
+   "app/commands/levels/profile.py": {
+    "statements": 603,
+    "covered": 598,
+    "branches": 88,
+    "covered_branches": 84,
+    "missing": "256,922,1147-1149"
+   },
+   "app/commands/levels/service.py": {
+    "statements": 703,
+    "covered": 637,
+    "branches": 166,
+    "covered_branches": 135,
+    "missing": "476-477,485,515,526-527,548,719,752,761-762,806,809-810,814,881,890-891,948,1001,1006,1024,1040,1072,1118-1120,1179-1184,1202,1232,1235,1262-1264,1266-1271,1273-1277,1324-1330,1332,1338,1346,1400-1404,1409"
+   },
+   "app/commands/levels/voice.py": {
+    "statements": 132,
+    "covered": 129,
+    "branches": 28,
+    "covered_branches": 25,
+    "missing": "168-170"
+   },
+   "app/commands/reaction_roles/__init__.py": {
     "statements": 4,
     "covered": 4,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
    },
-   "app/commands/roles/cog.py": {
-    "statements": 14,
-    "covered": 13,
+   "app/commands/reaction_roles/service.py": {
+    "statements": 406,
+    "covered": 368,
+    "branches": 98,
+    "covered_branches": 81,
+    "missing": "177,202,208-209,308-310,333,343-345,356,375,394,400-405,407,410-411,449-450,494-495,542,546,559-561,593,687,691,768,787,794"
+   },
+   "app/commands/report/__init__.py": {
+    "statements": 4,
+    "covered": 4,
     "branches": 0,
     "covered_branches": 0,
-    "missing": "31"
+    "missing": ""
+   },
+   "app/commands/report/cog.py": {
+    "statements": 15,
+    "covered": 15,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/commands/report/service.py": {
+    "statements": 435,
+    "covered": 416,
+    "branches": 78,
+    "covered_branches": 72,
+    "missing": "418-419,425,684,687,702-703,860-861,866,885-886,908,911-912,922,925,1024-1025"
+   },
+   "app/commands/roles/__init__.py": {
+    "statements": 3,
+    "covered": 3,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
    },
    "app/commands/roles/service.py": {
-    "statements": 184,
-    "covered": 168,
-    "branches": 52,
-    "covered_branches": 45,
-    "missing": "79-80,87,94,123-124,130,150,168,214-216,236,247,253,289"
+    "statements": 387,
+    "covered": 357,
+    "branches": 82,
+    "covered_branches": 69,
+    "missing": "132-133,140,147,176-177,183,281-283,303,348,372-374,437-442,460,475,512,648,677,686,728-729,794"
    },
    "app/commands/setup/__init__.py": {
     "statements": 4,
@@ -468,39 +558,32 @@
     "missing": ""
    },
    "app/commands/setup/cog.py": {
-    "statements": 17,
-    "covered": 16,
+    "statements": 21,
+    "covered": 19,
     "branches": 0,
     "covered_branches": 0,
-    "missing": "31"
+    "missing": "47-48"
    },
    "app/commands/setup/service.py": {
-    "statements": 350,
-    "covered": 333,
-    "branches": 48,
-    "covered_branches": 43,
-    "missing": "200,217,349,570-573,604-606,715,771-772,774,776-777,779"
+    "statements": 418,
+    "covered": 407,
+    "branches": 54,
+    "covered_branches": 50,
+    "missing": "217,234,376,414,716-719,860,900,957"
    },
    "app/commands/stream_elements/__init__.py": {
-    "statements": 4,
-    "covered": 4,
+    "statements": 3,
+    "covered": 3,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
    },
-   "app/commands/stream_elements/cog.py": {
-    "statements": 14,
-    "covered": 13,
-    "branches": 0,
-    "covered_branches": 0,
-    "missing": "37"
-   },
    "app/commands/stream_elements/service.py": {
-    "statements": 260,
-    "covered": 251,
-    "branches": 52,
-    "covered_branches": 45,
-    "missing": "50,56,70,194,261,299,468,477-478"
+    "statements": 269,
+    "covered": 263,
+    "branches": 60,
+    "covered_branches": 53,
+    "missing": "52,66,180,204,312,483"
    },
    "app/commands/support/__init__.py": {
     "statements": 3,
@@ -538,78 +621,78 @@
     "missing": ""
    },
    "app/commands/twitch/__init__.py": {
-    "statements": 5,
-    "covered": 5,
+    "statements": 4,
+    "covered": 4,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
-   },
-   "app/commands/twitch/cog.py": {
-    "statements": 14,
-    "covered": 13,
-    "branches": 0,
-    "covered_branches": 0,
-    "missing": "33"
    },
    "app/commands/twitch/service.py": {
-    "statements": 260,
-    "covered": 226,
-    "branches": 40,
-    "covered_branches": 27,
-    "missing": "63,162-163,260-261,267,374,380-381,409-411,413,417-419,421-422,424,471,476,480,485,503,509,520,525,557-558,562,587-588,624-625"
+    "statements": 144,
+    "covered": 118,
+    "branches": 28,
+    "covered_branches": 17,
+    "missing": "138-139,145,172-174,176,180-182,184-185,187,238,243,247,252,270,276,287,292,315-316,320,341-342"
    },
    "app/commands/welcome/__init__.py": {
-    "statements": 5,
-    "covered": 5,
+    "statements": 4,
+    "covered": 4,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
    },
-   "app/commands/welcome/cog.py": {
-    "statements": 14,
-    "covered": 13,
-    "branches": 0,
-    "covered_branches": 0,
-    "missing": "33"
-   },
    "app/commands/welcome/service.py": {
-    "statements": 256,
-    "covered": 241,
-    "branches": 40,
-    "covered_branches": 33,
-    "missing": "49,141-145,151,266,284,289,297,359-360,522,532"
+    "statements": 269,
+    "covered": 255,
+    "branches": 42,
+    "covered_branches": 35,
+    "missing": "159-163,169,285,304,308,316,383-384,545,559"
    },
    "app/commands/youtube/__init__.py": {
-    "statements": 5,
-    "covered": 5,
+    "statements": 7,
+    "covered": 7,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
    },
    "app/commands/youtube/cog.py": {
-    "statements": 32,
-    "covered": 31,
+    "statements": 21,
+    "covered": 21,
     "branches": 0,
     "covered_branches": 0,
-    "missing": "41"
+    "missing": ""
    },
    "app/commands/youtube/service.py": {
-    "statements": 358,
-    "covered": 341,
-    "branches": 64,
-    "covered_branches": 58,
-    "missing": "91,323-324,328,410,577-579,648-649,653-654,686,692,715,850-851"
-   },
-   "app/config.py": {
-    "statements": 114,
-    "covered": 111,
+    "statements": 149,
+    "covered": 146,
     "branches": 4,
     "covered_branches": 4,
-    "missing": "180,186,189"
+    "missing": "288-289,293"
+   },
+   "app/commands/youtube_live/__init__.py": {
+    "statements": 4,
+    "covered": 4,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/commands/youtube_live/service.py": {
+    "statements": 239,
+    "covered": 204,
+    "branches": 30,
+    "covered_branches": 27,
+    "missing": "143-144,151,159-160,167,179,194-196,199,226-227,240,274-275,282,291-293,300,310-312,319,335-337,363-364,371,493-494,498,502"
+   },
+   "app/config.py": {
+    "statements": 118,
+    "covered": 115,
+    "branches": 4,
+    "covered_branches": 4,
+    "missing": "184,190,193"
    },
    "app/constants.py": {
-    "statements": 300,
-    "covered": 300,
+    "statements": 419,
+    "covered": 419,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
@@ -622,18 +705,18 @@
     "missing": ""
    },
    "app/core/analytics.py": {
-    "statements": 315,
-    "covered": 287,
-    "branches": 94,
-    "covered_branches": 75,
-    "missing": "56,393-394,464-467,469,572-573,625,629-633,637-645,650,657,705"
+    "statements": 303,
+    "covered": 284,
+    "branches": 84,
+    "covered_branches": 73,
+    "missing": "56,393-394,464-467,469,572-573,623,627-631,636,643,691"
    },
    "app/core/analytics_reports.py": {
-    "statements": 314,
-    "covered": 298,
+    "statements": 308,
+    "covered": 293,
     "branches": 150,
     "covered_branches": 135,
-    "missing": "50,72,105,244,323,367,401,403,444,457,461,500,525-527,664"
+    "missing": "50,105,244,313,357,391,393,434,447,449,451,490,515-517"
    },
    "app/core/analytics_writer.py": {
     "statements": 162,
@@ -642,19 +725,33 @@
     "covered_branches": 45,
     "missing": "243,261,290-292,294"
    },
+   "app/core/app_commands.py": {
+    "statements": 66,
+    "covered": 66,
+    "branches": 14,
+    "covered_branches": 14,
+    "missing": ""
+   },
+   "app/core/app_emojis.py": {
+    "statements": 19,
+    "covered": 19,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
    "app/core/cache.py": {
-    "statements": 230,
-    "covered": 228,
-    "branches": 50,
-    "covered_branches": 48,
-    "missing": "168,292"
+    "statements": 267,
+    "covered": 257,
+    "branches": 60,
+    "covered_branches": 55,
+    "missing": "115,158,163-165,176,184-185,236,360"
    },
    "app/core/calendar.py": {
-    "statements": 59,
-    "covered": 56,
-    "branches": 12,
-    "covered_branches": 11,
-    "missing": "73,117-118"
+    "statements": 113,
+    "covered": 109,
+    "branches": 26,
+    "covered_branches": 24,
+    "missing": "75,119-120,184"
    },
    "app/core/cogs.py": {
     "statements": 17,
@@ -664,31 +761,38 @@
     "missing": ""
    },
    "app/core/commands.py": {
-    "statements": 228,
-    "covered": 221,
-    "branches": 40,
-    "covered_branches": 36,
-    "missing": "249,270,445-448,455"
+    "statements": 301,
+    "covered": 296,
+    "branches": 44,
+    "covered_branches": 39,
+    "missing": "347,589,597,606,800"
    },
    "app/core/conditions.py": {
     "statements": 144,
-    "covered": 130,
+    "covered": 134,
     "branches": 66,
-    "covered_branches": 51,
-    "missing": "224-228,248,276,281-283,289,296-298"
+    "covered_branches": 56,
+    "missing": "228,248,276,281-283,289,296-298"
    },
-   "app/core/copy_schema.py": {
+   "app/core/cooldowns.py": {
     "statements": 59,
     "covered": 59,
-    "branches": 6,
-    "covered_branches": 6,
+    "branches": 12,
+    "covered_branches": 12,
+    "missing": ""
+   },
+   "app/core/copy_schema.py": {
+    "statements": 72,
+    "covered": 72,
+    "branches": 8,
+    "covered_branches": 8,
     "missing": ""
    },
    "app/core/dates.py": {
-    "statements": 50,
-    "covered": 50,
-    "branches": 4,
-    "covered_branches": 4,
+    "statements": 79,
+    "covered": 79,
+    "branches": 14,
+    "covered_branches": 14,
     "missing": ""
    },
    "app/core/debug_logs.py": {
@@ -698,68 +802,82 @@
     "covered_branches": 26,
     "missing": "58,192,227-228,269"
    },
+   "app/core/design.py": {
+    "statements": 342,
+    "covered": 339,
+    "branches": 36,
+    "covered_branches": 35,
+    "missing": "1000-1002"
+   },
    "app/core/dispatch.py": {
-    "statements": 43,
-    "covered": 43,
-    "branches": 22,
-    "covered_branches": 22,
+    "statements": 65,
+    "covered": 65,
+    "branches": 32,
+    "covered_branches": 32,
     "missing": ""
    },
+   "app/core/emoji.py": {
+    "statements": 83,
+    "covered": 81,
+    "branches": 20,
+    "covered_branches": 19,
+    "missing": "140-141"
+   },
    "app/core/errors.py": {
-    "statements": 53,
-    "covered": 51,
+    "statements": 57,
+    "covered": 55,
     "branches": 8,
     "covered_branches": 6,
-    "missing": "103,117"
+    "missing": "114,130"
    },
    "app/core/events.py": {
-    "statements": 125,
-    "covered": 119,
-    "branches": 18,
-    "covered_branches": 15,
-    "missing": "71-73,76,124,170"
+    "statements": 161,
+    "covered": 155,
+    "branches": 26,
+    "covered_branches": 23,
+    "missing": "80-82,85,229,261"
    },
    "app/core/facts.py": {
-    "statements": 188,
-    "covered": 183,
-    "branches": 68,
-    "covered_branches": 64,
+    "statements": 191,
+    "covered": 186,
+    "branches": 72,
+    "covered_branches": 68,
     "missing": "163,218,300-301,304"
    },
    "app/core/feature_health.py": {
-    "statements": 107,
-    "covered": 105,
+    "statements": 111,
+    "covered": 109,
     "branches": 46,
     "covered_branches": 44,
-    "missing": "61,181"
+    "missing": "63,185"
    },
    "app/core/groups.py": {
-    "statements": 39,
-    "covered": 39,
-    "branches": 10,
-    "covered_branches": 10,
+    "statements": 59,
+    "covered": 59,
+    "branches": 20,
+    "covered_branches": 20,
     "missing": ""
    },
    "app/core/i18n.py": {
-    "statements": 299,
-    "covered": 291,
+    "statements": 319,
+    "covered": 311,
     "branches": 130,
     "covered_branches": 126,
-    "missing": "134,158-159,259,374-375,446,513"
+    "missing": "194,218-219,332,454-455,527,594"
    },
    "app/core/images.py": {
-    "statements": 90,
-    "covered": 82,
-    "branches": 22,
-    "covered_branches": 18,
-    "missing": "93,119-122,137-138,142"
+    "statements": 321,
+    "covered": 292,
+    "branches": 92,
+    "covered_branches": 75,
+    "missing": "99,196-198,202,204-208,213,243-246,248-250,252-253,289-291,331,374-375,379,499,521"
    },
    "app/core/jobs.py": {
-    "statements": 124,
-    "covered": 119,
-    "branches": 26,
-    "covered_branches": 26,
-    "missing": "56-57,116-117,122"
+    "statements": 166,
+    "covered": 158,
+    "branches": 34,
+    "covered_branches": 34,
+    "missing": "41-42,46,110-111,170-171,176"
    },
    "app/core/journey.py": {
     "statements": 211,
@@ -767,6 +885,27 @@
     "branches": 58,
     "covered_branches": 53,
     "missing": "326,392,476,485,492-494"
+   },
+   "app/core/ladder.py": {
+    "statements": 189,
+    "covered": 186,
+    "branches": 34,
+    "covered_branches": 31,
+    "missing": "98,397-398"
+   },
+   "app/core/lives.py": {
+    "statements": 175,
+    "covered": 173,
+    "branches": 6,
+    "covered_branches": 6,
+    "missing": "157-158"
+   },
+   "app/core/locks.py": {
+    "statements": 22,
+    "covered": 22,
+    "branches": 2,
+    "covered_branches": 2,
+    "missing": ""
    },
    "app/core/logs_archive.py": {
     "statements": 295,
@@ -778,6 +917,13 @@
    "app/core/manager.py": {
     "statements": 29,
     "covered": 29,
+    "branches": 10,
+    "covered_branches": 10,
+    "missing": ""
+   },
+   "app/core/markdown.py": {
+    "statements": 69,
+    "covered": 69,
     "branches": 10,
     "covered_branches": 10,
     "missing": ""
@@ -797,10 +943,10 @@
     "missing": ""
    },
    "app/core/metrics.py": {
-    "statements": 47,
-    "covered": 47,
-    "branches": 4,
-    "covered_branches": 4,
+    "statements": 102,
+    "covered": 102,
+    "branches": 16,
+    "covered_branches": 16,
     "missing": ""
    },
    "app/core/monitoring.py": {
@@ -810,11 +956,32 @@
     "covered_branches": 8,
     "missing": ""
    },
+   "app/core/posted.py": {
+    "statements": 21,
+    "covered": 19,
+    "branches": 4,
+    "covered_branches": 4,
+    "missing": "37-38"
+   },
+   "app/core/replies.py": {
+    "statements": 49,
+    "covered": 44,
+    "branches": 6,
+    "covered_branches": 6,
+    "missing": "54-55,86-88"
+   },
    "app/core/servers.py": {
-    "statements": 97,
-    "covered": 97,
-    "branches": 20,
-    "covered_branches": 20,
+    "statements": 152,
+    "covered": 148,
+    "branches": 40,
+    "covered_branches": 38,
+    "missing": "157-158,193,207"
+   },
+   "app/core/tallies.py": {
+    "statements": 146,
+    "covered": 146,
+    "branches": 28,
+    "covered_branches": 28,
     "missing": ""
    },
    "app/core/threads.py": {
@@ -825,32 +992,32 @@
     "missing": ""
    },
    "app/core/tokens.py": {
-    "statements": 138,
-    "covered": 138,
+    "statements": 144,
+    "covered": 144,
     "branches": 50,
     "covered_branches": 50,
     "missing": ""
    },
    "app/core/trace.py": {
-    "statements": 257,
-    "covered": 254,
-    "branches": 50,
-    "covered_branches": 47,
+    "statements": 264,
+    "covered": 261,
+    "branches": 52,
+    "covered_branches": 50,
     "missing": "173,382-383"
    },
    "app/core/utils.py": {
-    "statements": 277,
-    "covered": 231,
-    "branches": 114,
-    "covered_branches": 81,
-    "missing": "33,43,55,61-62,75,97,184,186-187,189,192,194-195,198,200,251-252,277-278,288-292,301,371,396,427,429-432,434-435,437-438,440,442-443,445-446,471-472,474-475"
+    "statements": 341,
+    "covered": 294,
+    "branches": 134,
+    "covered_branches": 98,
+    "missing": "39,49,61,67-68,81,105,145,163,221,223-224,226,229,231-232,235,237,293,388-389,399-403,410,498,523,554,556-559,561-562,564-565,567,569-570,572-573,598-599,601-602"
    },
    "app/data/__init__.py": {
-    "statements": 117,
-    "covered": 114,
+    "statements": 119,
+    "covered": 116,
     "branches": 16,
     "covered_branches": 14,
-    "missing": "143-144,173"
+    "missing": "146-147,176"
    },
    "app/data/analytics/__init__.py": {
     "statements": 0,
@@ -881,8 +1048,8 @@
     "missing": "51"
    },
    "app/data/collection.py": {
-    "statements": 34,
-    "covered": 34,
+    "statements": 35,
+    "covered": 35,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
@@ -936,6 +1103,13 @@
     "covered_branches": 18,
     "missing": ""
    },
+   "app/data/guild/levels.py": {
+    "statements": 193,
+    "covered": 191,
+    "branches": 48,
+    "covered_branches": 46,
+    "missing": "99,120"
+   },
    "app/data/guild/members.py": {
     "statements": 59,
     "covered": 58,
@@ -944,8 +1118,8 @@
     "missing": "71"
    },
    "app/data/guild/messages.py": {
-    "statements": 8,
-    "covered": 8,
+    "statements": 12,
+    "covered": 12,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
@@ -972,10 +1146,10 @@
     "missing": ""
    },
    "app/data/keiko/schedules.py": {
-    "statements": 44,
-    "covered": 44,
-    "branches": 6,
-    "covered_branches": 5,
+    "statements": 49,
+    "covered": 49,
+    "branches": 8,
+    "covered_branches": 7,
     "missing": ""
    },
    "app/data/keiko/settings.py": {
@@ -986,8 +1160,8 @@
     "missing": ""
    },
    "app/data/keiko/subscriptions.py": {
-    "statements": 10,
-    "covered": 10,
+    "statements": 12,
+    "covered": 12,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
@@ -1035,22 +1209,22 @@
     "missing": ""
    },
    "app/decorators.py": {
-    "statements": 36,
-    "covered": 35,
+    "statements": 40,
+    "covered": 39,
     "branches": 4,
     "covered_branches": 3,
-    "missing": "97"
+    "missing": "100"
    },
    "app/exceptions.py": {
-    "statements": 37,
-    "covered": 33,
+    "statements": 31,
+    "covered": 31,
     "branches": 0,
     "covered_branches": 0,
-    "missing": "74-77"
+    "missing": ""
    },
    "app/forms/__init__.py": {
-    "statements": 4,
-    "covered": 4,
+    "statements": 6,
+    "covered": 6,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
@@ -1063,39 +1237,39 @@
     "missing": ""
    },
    "app/forms/discord/callbacks.py": {
-    "statements": 592,
-    "covered": 563,
-    "branches": 158,
-    "covered_branches": 138,
-    "missing": "156,254-256,295-296,304,316,399,402,428-430,676,681-683,686,690,832-833,835-836,884,887,911,1053,1092,1112"
+    "statements": 801,
+    "covered": 763,
+    "branches": 204,
+    "covered_branches": 181,
+    "missing": "199,437-438,448,462,550,553,584-586,743-745,915,920-922,925,929,1058-1060,1065-1066,1141-1142,1195-1196,1200,1429-1430,1432,1492,1512,1520-1523"
    },
    "app/forms/discord/interactions.py": {
-    "statements": 99,
-    "covered": 97,
-    "branches": 44,
-    "covered_branches": 42,
-    "missing": "156,162"
+    "statements": 112,
+    "covered": 110,
+    "branches": 46,
+    "covered_branches": 44,
+    "missing": "181,187"
    },
    "app/forms/discord/observability.py": {
     "statements": 110,
-    "covered": 109,
+    "covered": 110,
     "branches": 38,
-    "covered_branches": 36,
-    "missing": "71"
+    "covered_branches": 38,
+    "missing": ""
    },
    "app/forms/discord/transitions.py": {
-    "statements": 359,
-    "covered": 343,
-    "branches": 98,
-    "covered_branches": 86,
-    "missing": "126,130,229,257-258,303,367,463-464,506-507,514,528-529,591-592"
+    "statements": 446,
+    "covered": 420,
+    "branches": 106,
+    "covered_branches": 87,
+    "missing": "140,144,277,298,361,364-365,390,426,442,521,591,613-614,621,631,634,656-658,665-666,682-683,718,763"
    },
    "app/forms/discord/views.py": {
-    "statements": 348,
-    "covered": 345,
-    "branches": 142,
-    "covered_branches": 133,
-    "missing": "343,425,696"
+    "statements": 538,
+    "covered": 515,
+    "branches": 212,
+    "covered_branches": 184,
+    "missing": "344,348,413,415,422-426,431-436,456,508,513-514,586,697,715-716"
    },
    "app/forms/features/__init__.py": {
     "statements": 20,
@@ -1105,18 +1279,18 @@
     "missing": "20-21"
    },
    "app/forms/features/feature.py": {
-    "statements": 365,
-    "covered": 359,
-    "branches": 48,
-    "covered_branches": 44,
-    "missing": "360,366,579,631,657,692"
+    "statements": 412,
+    "covered": 407,
+    "branches": 52,
+    "covered_branches": 49,
+    "missing": "458,464,681,744,808"
    },
    "app/forms/features/subscriptions.py": {
-    "statements": 95,
-    "covered": 91,
-    "branches": 28,
-    "covered_branches": 25,
-    "missing": "54,62,152,160"
+    "statements": 124,
+    "covered": 120,
+    "branches": 30,
+    "covered_branches": 27,
+    "missing": "80,98,187,196"
    },
    "app/forms/form/__init__.py": {
     "statements": 0,
@@ -1133,53 +1307,53 @@
     "missing": ""
    },
    "app/forms/form/actions/action.py": {
-    "statements": 110,
-    "covered": 108,
-    "branches": 22,
-    "covered_branches": 20,
-    "missing": "150,162"
+    "statements": 181,
+    "covered": 175,
+    "branches": 46,
+    "covered_branches": 39,
+    "missing": "183,202,225,263,294,325"
    },
    "app/forms/form/actions/composition.py": {
-    "statements": 13,
-    "covered": 10,
+    "statements": 10,
+    "covered": 9,
     "branches": 0,
     "covered_branches": 0,
-    "missing": "15,27-28"
+    "missing": "15"
    },
    "app/forms/form/actions/configuration_card.py": {
-    "statements": 656,
-    "covered": 600,
-    "branches": 192,
-    "covered_branches": 168,
-    "missing": "124,154,163,316,365,375,427,533,625-626,631,638-639,672,736,766,806,853,929,994,1003-1006,1061-1062,1161-1162,1170,1212-1215,1229,1244,1278-1281,1289,1330-1331,1341-1342,1352-1353,1355-1357,1366-1368,1377,1381,1511,1606"
+    "statements": 1176,
+    "covered": 1125,
+    "branches": 352,
+    "covered_branches": 311,
+    "missing": "155,172,207,216,503,543,595,605,637,669,689-690,877,880-883,901-904,906,915,1008,1015,1115-1116,1121,1258,1289,1379,1426,1568,1820-1823,1831,2015,2047,2249,2297,2321,2325,2339,2452,2548,2604-2606,2687"
    },
    "app/forms/form/actions/intro.py": {
-    "statements": 44,
-    "covered": 44,
-    "branches": 20,
-    "covered_branches": 20,
+    "statements": 13,
+    "covered": 13,
+    "branches": 0,
+    "covered_branches": 0,
     "missing": ""
    },
    "app/forms/form/actions/modal.py": {
-    "statements": 75,
-    "covered": 75,
-    "branches": 14,
-    "covered_branches": 14,
+    "statements": 99,
+    "covered": 99,
+    "branches": 22,
+    "covered_branches": 22,
     "missing": ""
    },
    "app/forms/form/actions/options.py": {
-    "statements": 42,
-    "covered": 37,
+    "statements": 39,
+    "covered": 36,
     "branches": 12,
-    "covered_branches": 7,
-    "missing": "71,84-86,89"
+    "covered_branches": 9,
+    "missing": "71,86,89"
    },
    "app/forms/form/actions/resume.py": {
-    "statements": 64,
-    "covered": 62,
-    "branches": 20,
-    "covered_branches": 18,
-    "missing": "73,143"
+    "statements": 105,
+    "covered": 83,
+    "branches": 34,
+    "covered_branches": 19,
+    "missing": "181,193-196,198-207,209-215"
    },
    "app/forms/form/actions/selects.py": {
     "statements": 15,
@@ -1189,67 +1363,81 @@
     "missing": ""
    },
    "app/forms/form/components.py": {
-    "statements": 164,
-    "covered": 164,
+    "statements": 198,
+    "covered": 198,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
    },
    "app/forms/form/copy.py": {
     "statements": 30,
-    "covered": 28,
+    "covered": 30,
     "branches": 6,
     "covered_branches": 6,
-    "missing": "53-54"
+    "missing": ""
    },
    "app/forms/form/effects.py": {
-    "statements": 65,
-    "covered": 65,
+    "statements": 61,
+    "covered": 61,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
    },
    "app/forms/form/events.py": {
-    "statements": 83,
-    "covered": 83,
+    "statements": 85,
+    "covered": 85,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
    },
    "app/forms/form/form.py": {
-    "statements": 838,
-    "covered": 751,
-    "branches": 258,
-    "covered_branches": 212,
-    "missing": "230,320,464,494,509,525,608,633,827,833-834,902,912-913,915-916,941,943,957-958,970-971,979-980,985-986,988-989,998-999,1004,1012-1013,1021-1031,1036-1038,1120-1121,1133-1134,1137,1174-1175,1177-1178,1216-1217,1225-1226,1240-1241,1252,1264-1265,1282,1285-1286,1288,1305-1306,1323-1332,1409-1411,1485,1489,1493"
+    "statements": 1019,
+    "covered": 936,
+    "branches": 322,
+    "covered_branches": 272,
+    "missing": "275,340,407,530,560,567,668,704,905,911-912,982,992-993,995-996,1021,1023,1037-1038,1050-1051,1059-1060,1065-1066,1068-1069,1078-1079,1084,1092-1093,1101-1111,1186-1187,1203,1213,1250-1251,1320-1321,1387-1388,1476,1485,1492,1519,1531-1532,1546-1547,1571,1574-1575,1577,1594-1595,1612,1625-1626,1633-1634,1672-1673,1722-1723,1747-1749,1819,1823,1827"
    },
    "app/forms/form/form_state.py": {
-    "statements": 195,
-    "covered": 194,
-    "branches": 8,
-    "covered_branches": 7,
-    "missing": "347"
+    "statements": 208,
+    "covered": 206,
+    "branches": 10,
+    "covered_branches": 8,
+    "missing": "373,380"
    },
    "app/forms/form/form_yaml.py": {
-    "statements": 1010,
-    "covered": 983,
-    "branches": 330,
-    "covered_branches": 310,
-    "missing": "64,67,243,245,477,747,755,987,1651,1697,1831,1835-1838,1966,1979,2018,2028,2069,2071,2157-2158,2276,2292,2609,2645"
+    "statements": 1448,
+    "covered": 1415,
+    "branches": 474,
+    "covered_branches": 448,
+    "missing": "69,72,280,282,470,561,898,935,958,1065,1476,1529,1631,1688,2357,2411,2429,2501,2712,2772,2900,2913,2952,2962,3011,3013,3116-3117,3296,3313,3424,3494,3666"
+   },
+   "app/forms/form/looks.py": {
+    "statements": 38,
+    "covered": 37,
+    "branches": 10,
+    "covered_branches": 9,
+    "missing": "39"
    },
    "app/forms/form/lookups.py": {
-    "statements": 51,
-    "covered": 49,
-    "branches": 12,
-    "covered_branches": 10,
-    "missing": "43,51"
+    "statements": 89,
+    "covered": 87,
+    "branches": 26,
+    "covered_branches": 24,
+    "missing": "46,54"
    },
    "app/forms/form/manager.py": {
-    "statements": 450,
-    "covered": 427,
-    "branches": 100,
-    "covered_branches": 88,
-    "missing": "228,248-249,324,482,558,633,635,689-692,753-757,789-790,806-807,827-828"
+    "statements": 602,
+    "covered": 563,
+    "branches": 158,
+    "covered_branches": 138,
+    "missing": "284,304-305,376,386-388,390-392,398,417,438-439,689,696-699,792,936-942,1012-1014,1027,1046-1047,1061-1062,1078-1079,1099-1100"
+   },
+   "app/forms/form/profiles.py": {
+    "statements": 96,
+    "covered": 95,
+    "branches": 30,
+    "covered_branches": 29,
+    "missing": "156"
    },
    "app/forms/form/responses/__init__.py": {
     "statements": 0,
@@ -1259,11 +1447,11 @@
     "missing": ""
    },
    "app/forms/form/responses/links.py": {
-    "statements": 31,
-    "covered": 30,
+    "statements": 34,
+    "covered": 33,
     "branches": 10,
     "covered_branches": 9,
-    "missing": "43"
+    "missing": "49"
    },
    "app/forms/form/responses/responses.py": {
     "statements": 53,
@@ -1273,36 +1461,36 @@
     "missing": ""
    },
    "app/forms/form/responses/styles.py": {
-    "statements": 60,
-    "covered": 58,
-    "branches": 30,
-    "covered_branches": 28,
-    "missing": "65,103"
+    "statements": 98,
+    "covered": 94,
+    "branches": 50,
+    "covered_branches": 46,
+    "missing": "103,138,151,176"
    },
    "app/forms/form/responses/summary.py": {
-    "statements": 645,
-    "covered": 628,
-    "branches": 268,
-    "covered_branches": 255,
-    "missing": "98,168,215,255-257,456,512,968-969,1016,1020-1021,1125,1140,1170,1175"
+    "statements": 920,
+    "covered": 886,
+    "branches": 394,
+    "covered_branches": 366,
+    "missing": "185,232,496,550,574,597,623,633-634,723,748,836,841-843,892,909-911,1446-1448,1474-1476,1510-1512,1517-1518,1638,1642,1668,1673"
    },
    "app/forms/form/responses/transforms.py": {
-    "statements": 56,
-    "covered": 55,
+    "statements": 62,
+    "covered": 61,
     "branches": 8,
     "covered_branches": 8,
-    "missing": "44"
+    "missing": "51"
    },
    "app/forms/form/responses/validations.py": {
-    "statements": 74,
-    "covered": 71,
-    "branches": 16,
-    "covered_branches": 15,
-    "missing": "93-94,105"
+    "statements": 112,
+    "covered": 111,
+    "branches": 24,
+    "covered_branches": 23,
+    "missing": "141"
    },
    "app/integrations/__init__.py": {
-    "statements": 28,
-    "covered": 27,
+    "statements": 31,
+    "covered": 30,
     "branches": 2,
     "covered_branches": 1,
     "missing": "29"
@@ -1315,15 +1503,36 @@
     "missing": "97-98,100-105,107-109,111,129-130,132-133,135,137"
    },
    "app/integrations/http.py": {
-    "statements": 117,
-    "covered": 102,
-    "branches": 16,
-    "covered_branches": 13,
-    "missing": "106-107,109-110,112-113,169,172-173,176-177,180-181,183-184"
+    "statements": 124,
+    "covered": 111,
+    "branches": 18,
+    "covered_branches": 15,
+    "missing": "108-109,111-112,114-115,176,189-190,193-194,196-197"
+   },
+   "app/integrations/kick/__init__.py": {
+    "statements": 2,
+    "covered": 2,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/integrations/kick/client.py": {
+    "statements": 193,
+    "covered": 179,
+    "branches": 44,
+    "covered_branches": 40,
+    "missing": "109-110,197,223-224,226,248-249,254,298,338-339,352-353"
+   },
+   "app/integrations/kick/webhook.py": {
+    "statements": 60,
+    "covered": 55,
+    "branches": 14,
+    "covered_branches": 14,
+    "missing": "86-87,92,100-101"
    },
    "app/integrations/notion.py": {
-    "statements": 18,
-    "covered": 18,
+    "statements": 31,
+    "covered": 31,
     "branches": 0,
     "covered_branches": 0,
     "missing": ""
@@ -1357,11 +1566,11 @@
     "missing": "35"
    },
    "app/integrations/stream_elements.py": {
-    "statements": 19,
-    "covered": 13,
+    "statements": 13,
+    "covered": 7,
     "branches": 0,
     "covered_branches": 0,
-    "missing": "11-12,15,33-34,37"
+    "missing": "11-12,15,18-19,22"
    },
    "app/integrations/twitch/__init__.py": {
     "statements": 0,
@@ -1370,12 +1579,19 @@
     "covered_branches": 0,
     "missing": ""
    },
+   "app/integrations/twitch/accounts.py": {
+    "statements": 7,
+    "covered": 7,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
    "app/integrations/twitch/client.py": {
-    "statements": 111,
-    "covered": 75,
-    "branches": 6,
-    "covered_branches": 2,
-    "missing": "29,34,37,67-68,72-76,91-92,96-98,103-104,108-111,113-114,152-153,158,170-171,185-186,190-191,195-196,200-201"
+    "statements": 114,
+    "covered": 78,
+    "branches": 8,
+    "covered_branches": 4,
+    "missing": "30,35,38,68-69,73-77,97-98,102-104,109-110,114-117,119-120,158-159,164,176-177,191-192,196-197,201-202,206-207"
    },
    "app/integrations/twitch/webhook.py": {
     "statements": 30,
@@ -1392,25 +1608,32 @@
     "missing": ""
    },
    "app/integrations/youtube/client.py": {
-    "statements": 126,
-    "covered": 123,
-    "branches": 20,
-    "covered_branches": 19,
-    "missing": "54,84-85"
+    "statements": 149,
+    "covered": 145,
+    "branches": 30,
+    "covered_branches": 28,
+    "missing": "56,87,109-110"
+   },
+   "app/integrations/youtube/hub.py": {
+    "statements": 226,
+    "covered": 215,
+    "branches": 56,
+    "covered_branches": 50,
+    "missing": "81,286-288,357-358,362-363,395,401,424"
    },
    "app/integrations/youtube/webhook.py": {
-    "statements": 54,
-    "covered": 51,
-    "branches": 18,
-    "covered_branches": 16,
-    "missing": "81-82,88"
+    "statements": 82,
+    "covered": 79,
+    "branches": 24,
+    "covered_branches": 22,
+    "missing": "113-114,120"
    },
    "app/logger.py": {
-    "statements": 440,
-    "covered": 395,
+    "statements": 439,
+    "covered": 394,
     "branches": 176,
     "covered_branches": 137,
-    "missing": "38,42,132,151,202-203,262-263,407-408,432-433,437,494,532,550-551,557-558,569,572,604,623,636-641,643,647,649,653-654,656,705,709,714-715,717-719,722,725,733"
+    "missing": "37,41,131,150,201-202,261-262,404-405,429-430,434,491,529,547-548,554-555,566,569,601,620,633-638,640,644,646,650-651,653,702,706,711-712,714-716,719,722,730"
    },
    "app/migrations/__init__.py": {
     "statements": 0,
@@ -1480,6 +1703,62 @@
     "covered": 112,
     "branches": 44,
     "covered_branches": 44,
+    "missing": ""
+   },
+   "app/migrations/data/0009_role_ladder.py": {
+    "statements": 7,
+    "covered": 7,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/migrations/data/0010_notice_messages_mode.py": {
+    "statements": 97,
+    "covered": 96,
+    "branches": 32,
+    "covered_branches": 30,
+    "missing": "146"
+   },
+   "app/migrations/data/0011_welcome_messages_mode.py": {
+    "statements": 88,
+    "covered": 87,
+    "branches": 26,
+    "covered_branches": 25,
+    "missing": "161"
+   },
+   "app/migrations/data/0012_reaction_roles_reply.py": {
+    "statements": 98,
+    "covered": 95,
+    "branches": 36,
+    "covered_branches": 33,
+    "missing": "51,153,178"
+   },
+   "app/migrations/data/0013_birthdays_self_registration.py": {
+    "statements": 7,
+    "covered": 7,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/migrations/data/0014_role_ladder_accumulate.py": {
+    "statements": 8,
+    "covered": 8,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/migrations/data/0015_block_links_websites_as_code.py": {
+    "statements": 7,
+    "covered": 7,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/migrations/data/0016_server_settings_managers_and_invite.py": {
+    "statements": 9,
+    "covered": 9,
+    "branches": 0,
+    "covered_branches": 0,
     "missing": ""
    },
    "app/migrations/data/__init__.py": {
@@ -1552,6 +1831,27 @@
     "covered_branches": 0,
     "missing": ""
    },
+   "app/migrations/schema/0007_youtube_lives.py": {
+    "statements": 2,
+    "covered": 2,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/migrations/schema/0008_kick_lives.py": {
+    "statements": 2,
+    "covered": 2,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
+   "app/migrations/schema/0009_levels.py": {
+    "statements": 2,
+    "covered": 2,
+    "branches": 0,
+    "covered_branches": 0,
+    "missing": ""
+   },
    "app/migrations/schema/__init__.py": {
     "statements": 0,
     "covered": 0,
@@ -1560,11 +1860,11 @@
     "missing": ""
    },
    "app/translator.py": {
-    "statements": 68,
-    "covered": 68,
-    "branches": 18,
-    "covered_branches": 17,
-    "missing": ""
+    "statements": 66,
+    "covered": 64,
+    "branches": 16,
+    "covered_branches": 15,
+    "missing": "115,118"
    },
    "app/types/__init__.py": {
     "statements": 0,
@@ -1574,8 +1874,8 @@
     "missing": ""
    },
    "app/types/cogs.py": {
-    "statements": 25,
-    "covered": 25,
+    "statements": 29,
+    "covered": 29,
     "branches": 2,
     "covered_branches": 2,
     "missing": ""
@@ -1595,45 +1895,59 @@
     "missing": ""
    },
    "app/ui/buttons.py": {
-    "statements": 28,
-    "covered": 27,
-    "branches": 0,
-    "covered_branches": 0,
-    "missing": "41"
-   },
-   "app/ui/confirm_action.py": {
-    "statements": 29,
-    "covered": 28,
-    "branches": 4,
-    "covered_branches": 3,
-    "missing": "48"
-   },
-   "app/ui/embed.py": {
-    "statements": 180,
-    "covered": 178,
-    "branches": 50,
-    "covered_branches": 47,
-    "missing": "512,549"
-   },
-   "app/ui/message_preview.py": {
-    "statements": 31,
-    "covered": 31,
+    "statements": 51,
+    "covered": 50,
     "branches": 2,
     "covered_branches": 2,
+    "missing": "81"
+   },
+   "app/ui/confirm_action.py": {
+    "statements": 137,
+    "covered": 125,
+    "branches": 26,
+    "covered_branches": 17,
+    "missing": "37-40,47-48,75,176-177,202,229-230"
+   },
+   "app/ui/embed.py": {
+    "statements": 352,
+    "covered": 348,
+    "branches": 82,
+    "covered_branches": 78,
+    "missing": "272,278,1060,1097"
+   },
+   "app/ui/message_actions.py": {
+    "statements": 87,
+    "covered": 85,
+    "branches": 20,
+    "covered_branches": 19,
+    "missing": "190-191"
+   },
+   "app/ui/message_preview.py": {
+    "statements": 49,
+    "covered": 49,
+    "branches": 12,
+    "covered_branches": 11,
     "missing": ""
    },
    "app/ui/pagination.py": {
-    "statements": 109,
-    "covered": 90,
-    "branches": 14,
-    "covered_branches": 12,
-    "missing": "22,94-98,105-106,150,158-160,167-169,185-187,196"
+    "statements": 176,
+    "covered": 161,
+    "branches": 24,
+    "covered_branches": 22,
+    "missing": "25,122-123,167,175-177,184-186,202-204,213,336"
+   },
+   "app/ui/painting.py": {
+    "statements": 426,
+    "covered": 396,
+    "branches": 76,
+    "covered_branches": 72,
+    "missing": "248-250,267-276,280-281,288,292,355,672-681,688-689"
    },
    "app/ui/records.py": {
-    "statements": 122,
-    "covered": 122,
-    "branches": 10,
-    "covered_branches": 10,
+    "statements": 170,
+    "covered": 170,
+    "branches": 18,
+    "covered_branches": 18,
     "missing": ""
    },
    "app/ui/report_browser.py": {
@@ -1644,46 +1958,53 @@
     "missing": "81"
    },
    "app/ui/select.py": {
-    "statements": 39,
-    "covered": 38,
-    "branches": 16,
-    "covered_branches": 15,
-    "missing": "59"
+    "statements": 41,
+    "covered": 40,
+    "branches": 14,
+    "covered_branches": 13,
+    "missing": "75"
+   },
+   "app/ui/step_strip.py": {
+    "statements": 57,
+    "covered": 57,
+    "branches": 10,
+    "covered_branches": 10,
+    "missing": ""
    }
   },
   "lines": {
-   "covered": 18583,
-   "total": 20081,
-   "percent": 92.54
+   "covered": 28643,
+   "total": 30493,
+   "percent": 93.93
   },
   "branches": {
-   "covered": 4284,
-   "total": 5038,
-   "percent": 85.03
+   "covered": 6322,
+   "total": 7276,
+   "percent": 86.89
   }
  },
  "mutants": {
   "seed": 67,
   "areas": {
    "commands": {
-    "killed": 41,
+    "killed": 28,
     "timeout": 0,
-    "survived": 17,
-    "uncovered": 8,
+    "survived": 15,
+    "uncovered": 7,
     "error": 0
    },
    "core": {
     "killed": 46,
     "timeout": 0,
-    "survived": 15,
+    "survived": 14,
     "uncovered": 5,
     "error": 0
    },
    "forms": {
-    "killed": 73,
+    "killed": 58,
     "timeout": 0,
-    "survived": 7,
-    "uncovered": 4,
+    "survived": 6,
+    "uncovered": 2,
     "error": 0
    },
    "migrations": {
@@ -1715,7 +2036,6 @@
    "app/commands/admin/subscriptions.py::sync_reminders::1::drop-call#0": "survived",
    "app/commands/admin/subscriptions.py::sync_reminders::3.body2::drop-call#0": "survived",
    "app/commands/birthdays/service.py::_default_message_from_changes::1::return-none#0": "survived",
-   "app/commands/birthdays/service.py::accepts_birthdays::1::return-none#0": "killed",
    "app/commands/birthdays/service.py::birthday_manager_cog_data::5::constant#11": "killed",
    "app/commands/birthdays/service.py::format_month_count::1::negate#0": "killed",
    "app/commands/birthdays/service.py::get_self_edit_count::2.handlers0.body0::return-none#0": "killed",
@@ -1730,7 +2050,6 @@
    "app/commands/block_links/service.py::send_link_check_message::3::bool#0": "survived",
    "app/commands/block_links/service.py::send_link_check_message::6::drop-call#0": "killed",
    "app/commands/help/service.py::answer_prefix_command::2.body0::bool#0": "killed",
-   "app/commands/help/service.py::any_prefix_feature_on::2::bool#0": "killed",
    "app/commands/report/service.py::ticket_embed::1::return-none#0": "killed",
    "app/commands/roles/service.py::get_not_available_roles::1::compare#0": "killed",
    "app/commands/roles/service.py::get_not_available_roles::2::negate#0": "killed",
@@ -1738,29 +2057,15 @@
    "app/commands/roles/service.py::set_on_default_roles_sync::2::compare#0": "killed",
    "app/commands/setup/service.py::CommandsButton.callback::1::drop-call#0": "killed",
    "app/commands/setup/service.py::_feature_button::0::negate#0": "killed",
-   "app/commands/setup/service.py::_feature_button::1::compare#0": "killed",
-   "app/commands/setup/service.py::category_page::4::constant#0": "killed",
    "app/commands/setup/service.py::greeting_views::1::return-none#0": "killed",
-   "app/commands/setup/service.py::open_setup_dashboard::1.body1::bool#0": "survived",
-   "app/commands/setup/service.py::open_setup_dashboard::4::bool#0": "killed",
    "app/commands/stream_elements/service.py::StreamElementsFeature._info::0::compare#0": "killed",
    "app/commands/stream_elements/service.py::StreamElementsFeature._loaded::5::return-none#0": "killed",
    "app/commands/stream_elements/service.py::check_message::7.body4::negate#0": "killed",
    "app/commands/translate/service.py::translate_embed::1::bool#0": "survived",
-   "app/commands/twitch/service.py::_twitch_user::0.body1::return-none#0": "killed",
-   "app/commands/twitch/service.py::_twitch_user::0.handlers0.body0::return-none#0": "uncovered",
-   "app/commands/twitch/service.py::claim_the_live::1.handlers0.body1::return-none#0": "killed",
-   "app/commands/twitch/service.py::send_streamer_notifications::4::compare#0": "survived",
    "app/commands/twitch/service.py::unsubscribe_streamer::4::negate#0": "killed",
    "app/commands/twitch/service.py::wait_for_stream_info::4.body4::negate#0": "uncovered",
    "app/commands/twitch/service.py::wait_for_stream_info::4::constant#0": "uncovered",
-   "app/commands/welcome/service.py::WelcomeMessagesFeature.previews::2::compare#0": "killed",
    "app/commands/youtube/service.py::create_video_notification_embed::4::constant#0": "killed",
-   "app/commands/youtube/service.py::find_channel::2::negate#0": "killed",
-   "app/commands/youtube/service.py::prepare_video_announcement::5::return-none#0": "killed",
-   "app/commands/youtube/service.py::renew_youtube_subscription::8::compare#0": "killed",
-   "app/commands/youtube/service.py::renew_youtube_subscription::9.orelse0::compare#0": "killed",
-   "app/commands/youtube/service.py::send_to_hub::7::compare#0": "killed",
    "app/core/analytics.py::_declared_props::3.body0.orelse0::constant#0": "killed",
    "app/core/analytics.py::_record::9.body0::drop-call#0": "killed",
    "app/core/analytics.py::records_raw_choice::1.body0::bool#0": "killed",
@@ -1815,7 +2120,6 @@
    "app/core/metrics.py::watch_held_entries.read::0.body0::return-none#0": "killed",
    "app/core/monitoring.py::Heartbeat.beat::2::negate#0": "killed",
    "app/core/servers.py::_complete::0::compare#0": "killed",
-   "app/core/servers.py::_valid_setting::4::return-none#0": "survived",
    "app/core/threads.py::BlockingIO.shutdown::0::bool#0": "killed",
    "app/core/threads.py::BlockingIO.shutdown::1.body0::bool#1": "survived",
    "app/core/threads.py::BlockingIO.submit::2::drop-call#0": "survived",
@@ -1828,10 +2132,8 @@
    "app/core/utils.py::get_command_display_name::3.body3.body0::return-none#0": "uncovered",
    "app/core/utils.py::step_titles::4::drop-call#0": "survived",
    "app/forms/discord/callbacks.py::Runtime._aside::12.body0::drop-call#0": "killed",
-   "app/forms/discord/callbacks.py::Runtime._ask_before::9::drop-call#0": "uncovered",
+   "app/forms/discord/callbacks.py::Runtime._ask_before::9::drop-call#0": "killed",
    "app/forms/discord/callbacks.py::Runtime._close::0::drop-call#0": "survived",
-   "app/forms/discord/callbacks.py::Runtime._context::11::bool#0": "killed",
-   "app/forms/discord/callbacks.py::Runtime._continue::3.body1::drop-call#0": "killed",
    "app/forms/discord/callbacks.py::Runtime._decide::1.body1::return-none#0": "killed",
    "app/forms/discord/callbacks.py::Runtime._due::1::negate#0": "killed",
    "app/forms/discord/callbacks.py::Runtime._open::15::negate#0": "killed",
@@ -1840,34 +2142,24 @@
    "app/forms/discord/callbacks.py::Runtime.expire_stale::3.body4::negate#0": "killed",
    "app/forms/discord/callbacks.py::Runtime.reopen::1.body2::bool#0": "killed",
    "app/forms/discord/callbacks.py::_cooling::1::compare#0": "killed",
-   "app/forms/discord/callbacks.py::pictures_for::2.body1::compare#0": "killed",
    "app/forms/discord/interactions.py::_on_one_item::1::compare#0": "killed",
-   "app/forms/discord/interactions.py::decode::5::constant#1": "killed",
    "app/forms/discord/observability.py::emit::2.body2.body0::constant#1": "killed",
    "app/forms/discord/observability.py::emit::2.body4::compare#1": "survived",
    "app/forms/discord/transitions.py::Answering._defer_if_late::1.handlers0.body1::constant#0": "uncovered",
    "app/forms/discord/transitions.py::Answering.first::1.body0.body0::bool#0": "killed",
    "app/forms/discord/transitions.py::Executor._execute::0.orelse0.body0::drop-call#0": "killed",
    "app/forms/discord/transitions.py::Executor._replace::3::bool#0": "killed",
-   "app/forms/discord/transitions.py::Executor.finalize::1.body1::negate#0": "killed",
    "app/forms/discord/transitions.py::Executor.finalize::2.body0::drop-call#0": "killed",
-   "app/forms/discord/transitions.py::Executor.run::5.body2.handlers0.body0::bool#0": "survived",
    "app/forms/discord/transitions.py::message_surface::2::negate#0": "killed",
-   "app/forms/discord/views.py::FormModal.on_submit::2::drop-call#0": "killed",
-   "app/forms/discord/views.py::_panel::0::drop-call#0": "killed",
    "app/forms/discord/views.py::finalized_layout.strip::2.body0.body0::drop-call#0": "killed",
    "app/forms/features/feature.py::_item_at::2::compare#0": "killed",
-   "app/forms/form/actions/action.py::step_screen::1::return-none#0": "killed",
    "app/forms/form/actions/action.py::title_of::2::return-none#0": "killed",
    "app/forms/form/actions/configuration_card.py::_fields_modal::5.body0.orelse0::compare#0": "killed",
    "app/forms/form/actions/configuration_card.py::_group_preview::1::return-none#0": "killed",
    "app/forms/form/actions/configuration_card.py::_image_preview::0::constant#0": "survived",
-   "app/forms/form/actions/configuration_card.py::_option_pressed::1.body0::return-none#0": "killed",
    "app/forms/form/actions/configuration_card.py::_selects_change::0::negate#0": "killed",
-   "app/forms/form/actions/configuration_card.py::_title_content_reset::0::constant#0": "uncovered",
-   "app/forms/form/actions/configuration_card.py::_value_change::4::return-none#0": "killed",
-   "app/forms/form/actions/configuration_card.py::render::12::constant#0": "killed",
-   "app/forms/form/actions/selects.py::select_picker::1::compare#0": "survived",
+   "app/forms/form/actions/configuration_card.py::_title_content_reset::0::constant#0": "survived",
+   "app/forms/form/actions/selects.py::select_picker::1::compare#0": "killed",
    "app/forms/form/components.py::PanelPart.button::1::return-none#0": "killed",
    "app/forms/form/form.py::Form.review_key::1.body0.body0::return-none#0": "survived",
    "app/forms/form/form.py::_open_section::1::negate#0": "killed",
@@ -1885,17 +2177,13 @@
    "app/forms/form/form_yaml.py::_check_uploads::1.body0::bool#0": "killed",
    "app/forms/form/form_yaml.py::_fill_fallbacks::0.body1::bool#0": "killed",
    "app/forms/form/form_yaml.py::_walk::1.body0::drop-call#0": "killed",
-   "app/forms/form/form_yaml.py::card_components::4.body2::negate#0": "killed",
    "app/forms/form/form_yaml.py::compile_form::2::constant#0": "killed",
    "app/forms/form/form_yaml.py::compile_form::9::drop-call#0": "killed",
    "app/forms/form/form_yaml.py::picks_a_member::1::return-none#0": "killed",
    "app/forms/form/form_yaml.py::written_out::6::drop-call#0": "killed",
    "app/forms/form/lookups.py::lookup_for::7.body1::constant#0": "killed",
-   "app/forms/form/manager.py::_footer::2.body0::constant#0": "killed",
    "app/forms/form/manager.py::_on_commit_succeeded::3::drop-call#0": "killed",
    "app/forms/form/manager.py::_on_lifecycle::3::negate#0": "killed",
-   "app/forms/form/manager.py::_pages::12::return-none#0": "killed",
-   "app/forms/form/manager.py::panel_screen::12::negate#0": "killed",
    "app/forms/form/responses/links.py::parse_link::5::constant#0": "killed",
    "app/forms/form/responses/responses.py::list_values::1::return-none#0": "killed",
    "app/forms/form/responses/responses.py::styled_values::2::compare#0": "killed",
@@ -1903,13 +2191,11 @@
    "app/forms/form/responses/summary.py::_all_shown::2.body0::bool#0": "killed",
    "app/forms/form/responses/summary.py::_bucket::8::negate#0": "killed",
    "app/forms/form/responses/summary.py::_card_field_view::3.body0::return-none#0": "uncovered",
-   "app/forms/form/responses/summary.py::_declared_order::2::return-none#0": "killed",
    "app/forms/form/responses/summary.py::_labels_for::0::negate#0": "killed",
    "app/forms/form/responses/summary.py::_one_edit::0.body0::bool#0": "killed",
    "app/forms/form/responses/summary.py::_own_group::3::compare#1": "killed",
    "app/forms/form/responses/summary.py::_reaches::0.body0::bool#0": "killed",
    "app/forms/form/responses/summary.py::item_heading::1::return-none#0": "killed",
-   "app/forms/form/responses/summary.py::row_value::10::bool#0": "killed",
    "app/forms/form/responses/validations.py::_link_or_domain::3::constant#1": "killed",
    "app/migrations/data/0001_bot_defaults.py::up::1.body0::bool#0": "uncovered",
    "app/migrations/data/0001_bot_defaults.py::up::1.body1::drop-call#0": "uncovered",
@@ -1950,5 +2236,5 @@
   },
   "gone": []
  },
- "minutes": 8.7
+ "minutes": 32.4
 }

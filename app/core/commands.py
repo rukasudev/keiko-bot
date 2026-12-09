@@ -255,6 +255,7 @@ class Command:
     assigns_roles: bool = False
     about_keiko: bool = False
     lazy: bool = False
+    configures: bool = False
 
     def __post_init__(self) -> None:
         if not self.category:
@@ -597,6 +598,15 @@ def opener(key: str) -> Opener:
     return opens
 
 
+def configure_command() -> Command:
+    """The one command every feature is set up through, the one a text or a report
+    names for a feature."""
+    found = next((command for command in commands() if command.configures), None)
+    if found is None:
+        raise LookupError("no command declares `configures=True`")
+    return found
+
+
 def setup_features() -> tuple[Command, ...]:
     """The commands /setup and the greeting offer, in the declared order."""
     return tuple(command for command in commands() if command.on_setup)
@@ -785,6 +795,9 @@ def _placed(listed: Iterable[Command]) -> None:
                 f"{command.key!r} is offered on /setup in no category: give it a "
                 "`group` or a `category`"
             )
+    hubs = [command.key for command in listed if command.configures]
+    if len(hubs) > 1:
+        raise ValueError(f"only one command configures the features, not {hubs}")
 
 
 @cache

@@ -11,7 +11,7 @@ screens:
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: section
         children:
-        - {type: text, content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«3»⟩'}
+        - {type: text, content: '🔔 **⟨texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«3»⟩'}
         - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
       - type: text
         content: |-
@@ -67,7 +67,7 @@ screens:
   form.streamers_panel+done:
     from: form.streamers_panel
     changes:
-    - set components.0.children.1.children.0.content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«3»⟩'
+    - set components.0.children.1.children.0.content: '🔔 **⟨texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«3»⟩'
     - add components.0.children.4:
         type: text
         content: |-
@@ -102,7 +102,7 @@ screens:
   form.streamers_panel+start_command:
     from: form.streamers_panel
     changes:
-    - set components.0.children.1.children.0.content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«3»⟩'
+    - set components.0.children.1.children.0.content: '🔔 **⟨texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«2»; max=«3»⟩'
     - add components.0.children.4:
         type: text
         content: |-
@@ -394,7 +394,7 @@ screens:
     - type: container
       children:
       - {type: text, content: '### ⟨commands.responses.disabled.title⟩'}
-      - {type: text, content: '⟨commands.responses.disabled.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_kick.command.slash.subgroup⟩ ⟨notifications_kick.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨notifications_kick.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: '⟨commands.responses.disabled.description: date=«<t:1767268800:f>»; feature=«⟨notifications_kick.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     components_v2: true
   changes.history:
@@ -790,7 +790,7 @@ screens:
         - step-3-of-3.png
       - type: section
         children:
-        - {type: text, content: '🔔 **⟨setup.ui.texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«3»⟩'}
+        - {type: text, content: '🔔 **⟨texts.categories.notifications⟩:** ⟨vocabulary.texts.counter: count=«1»; max=«3»⟩'}
         - {type: button, label: ⟨buttons.add.label⟩, style: secondary, disabled: false}
       - type: text
         content: |-
@@ -859,7 +859,7 @@ screens:
     - type: container
       children:
       - {type: text, content: '### ⟨commands.responses.enabled.title⟩'}
-      - {type: text, content: '⟨commands.responses.enabled.description: command_name=«⟨texts.groups.notifications⟩ ⟨notifications_kick.command.slash.subgroup⟩ ⟨notifications_kick.command.slash.name⟩»; date=«<t:1767268800:f>»; feature=«⟨notifications_kick.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
+      - {type: text, content: '⟨commands.responses.enabled.description: date=«<t:1767268800:f>»; feature=«⟨notifications_kick.form.steps.form.title (no emoji)⟩»; user=«<@555>»⟩'}
       - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
     - type: actionrow
       children:

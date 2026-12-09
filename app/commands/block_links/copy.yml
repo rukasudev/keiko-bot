@@ -15,15 +15,6 @@ facts:
 
 command:
   slash:
-    subgroup:
-      en-us: block
-      pt-br: bloquear
-    name:
-      en-us: links
-      pt-br: links
-    description:
-      en-us: Keiko blocks links your way, every link or only the links you choose
-      pt-br: Keiko bloqueia links do seu jeito, todos os links ou só os links que você escolher
     # open: the folder's other app commands -> their name and caption
     commands:
       check:
@@ -157,14 +148,14 @@ ui:
                 key: global.facts.feature_state
                 is: not_configured
               value:
-                en-us: ❌ I'm not set up here yet, so I block no links at all. Use `${context.commands.block_links}` to get started!
-                pt-br: ❌ Ainda não fui configurado aqui, então não bloqueio link nenhum. Use `${context.commands.block_links}` para começar!
+                en-us: ❌ I'm not set up here yet, so I block no links at all. Use `${context.commands.setup}` to get started!
+                pt-br: ❌ Ainda não fui configurado aqui, então não bloqueio link nenhum. Use o `${context.commands.setup}` para começar!
             - when:
                 key: global.facts.feature_state
                 is: paused
               value:
-                en-us: ⏸️ I'm paused here, so I let every link through. Bring me back with `${context.commands.block_links}`!
-                pt-br: ⏸️ Estou pausado por aqui, então deixo todos os links passarem. Me reative com `${context.commands.block_links}`!
+                en-us: ⏸️ I'm paused here, so I let every link through. Bring me back in `${context.commands.setup}`!
+                pt-br: ⏸️ Estou pausado por aqui, então deixo todos os links passarem. Me reative pelo `${context.commands.setup}`!
         exemptions:
           title:
             en-us: 2️⃣ Is the author or the channel allowed?

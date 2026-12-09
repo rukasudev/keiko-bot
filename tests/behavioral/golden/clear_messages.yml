@@ -402,7 +402,7 @@ screens:
       - type: section
         children:
         - {type: text, content: '### ⟨clear_messages.ui.responses.cleared.title⟩'}
-        - {type: text, content: '⟨clear_messages.ui.responses.cleared.description: channel=«<#100>»; deleted=«3»; scope=«⟨clear_messages.ui.texts.scopes.everything⟩»⟩'}
+        - {type: text, content: '⟨clear_messages.ui.responses.cleared.overrides.3.description: channel=«<#100>»; deleted=«3»; scope=«⟨clear_messages.ui.texts.scopes.everything⟩»⟩'}
         - {type: thumbnail, media: KEIKO_DEFAULT.png}
       - type: text
         content: |-
@@ -416,7 +416,7 @@ screens:
     rendered:
       en-us:
       - '### 🧹 All clean!'
-      - Among all the messages of <#100>, I deleted **3**. The channel is spotless! 🐶
+      - Among all the messages of <#100>, I deleted **3**. Done, they're gone from here! 🐶
       - |-
         **Who had the most messages**
         - <@773>: **3**
@@ -426,7 +426,7 @@ screens:
       - -# • Use the `/report` command to tell me a bug
       pt-br:
       - '### 🧹 Faxina feita!'
-      - Entre todas as mensagens de <#100>, apaguei **3**. O canal está limpinho! 🐶
+      - Entre todas as mensagens de <#100>, apaguei **3**. Pronto, sumiram daqui! 🐶
       - |-
         **Quem mais tinha mensagens**
         - <@773>: **3**

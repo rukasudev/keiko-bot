@@ -476,7 +476,10 @@ def test_a_shared_file_reads_only_global_facts(copy_files: Files) -> None:
 def test_a_command_name_in_copy_is_its_slash_command_in_each_language(
     copy_files: Files,
 ) -> None:
-    command, group = "${context.commands.block_links}", "${context.groups.moderations}"
+    command, group = (
+        "${context.commands.clear_messages}",
+        "${context.groups.moderations}",
+    )
     hint = (
         "ui:\n  texts:\n    hint:\n"
         f"      en-us: 'Run `{command}` or `{group}`'\n"
@@ -486,11 +489,11 @@ def test_a_command_name_in_copy_is_its_slash_command_in_each_language(
 
     assert (
         i18n.collect("en-us")["one.ui.texts.hint"]
-        == "Run `/moderation block links` or `/moderation`"
+        == "Run `/moderation clear` or `/moderation`"
     )
     assert (
         i18n.collect("pt-br")["one.ui.texts.hint"]
-        == "Rode `/moderação bloquear links` ou `/moderação`"
+        == "Rode `/moderação limpar` ou `/moderação`"
     )
 
 

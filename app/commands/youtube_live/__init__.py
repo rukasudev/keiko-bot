@@ -1,6 +1,5 @@
 """YouTube lives: a channel told when a YouTube channel goes live, declared once."""
 
-from app.commands.youtube_live.cog import YoutubeLive
 from app.commands.youtube_live.service import (
     FEATURE,
     announce_started_live,
@@ -13,9 +12,8 @@ from app.core.commands import Command
 
 COMMAND = Command(
     key="notifications_youtube_live",
-    cogs=(YoutubeLive,),
     feature=FEATURE,
-    group="notifications",
+    category="notifications",
     on_setup=True,
     emoji="🎥",
     channel_permissions=FeaturePermissions.SENDS_TO_A_CHANNEL,

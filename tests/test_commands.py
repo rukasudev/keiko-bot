@@ -41,8 +41,6 @@ SETUP_ROW_KEYS = (
     "command.stats.title",
     "command.stats.delivered.one",
     "command.stats.delivered.other",
-    "command.slash.subgroup",
-    "command.slash.name",
 )
 LISTENER_HOOKS = frozenset(
     {"member_joined", "message_sent", "prefixed_message", "message_edited"}
@@ -492,34 +490,27 @@ def test_no_command_folder_holds_a_feature_module_of_its_own():
     assert stray == [], f"move the FeatureModule of {stray} into its service.py"
 
 
-async def test_every_feature_command_is_registered_where_its_spec_says():
-    """Each feature's subgroup sits under the parent group its command declares,
-    named by its own copy, a command whose cog is `Leaves` sits there by its own
-    name, and nothing else sits under a parent group."""
-    from app.core.commands import PARENT_GROUPS, commands, setup_features
-    from app.core.utils import ml
-    from app.types.cogs import Leaves
+async def test_no_parent_group_holds_a_feature_and_configurar_takes_one():
+    """A feature is set up through /configurar alone: no parent group holds a subgroup
+    for one, and /configurar takes the feature to open as an optional option that
+    Discord autocompletes."""
+    from app.core.commands import PARENT_GROUPS, configure_command
+    from app.core.utils import command_text
     from tests.helpers.slash_tree import synced_tree
 
-    paths = (await synced_tree()).paths()
-    for locale in LOCALES:
-        registered = {
-            typed[locale]
-            for name, typed in paths.items()
-            if len(name.split()) == 2 and name.split()[0] in PARENT_GROUPS
-        }
-        declared = {
-            f"/{ml(f'texts.groups.{spec.group}', locale)} "
-            f"{ml(f'{spec.key}.command.slash.subgroup', locale)}"
-            for spec in setup_features()
-        }
-        declared |= {
-            f"/{ml(f'texts.groups.{command.group}', locale)} "
-            f"{ml(f'{command.key}.command.slash.name', locale)}"
-            for command in commands()
-            if any(issubclass(cog, Leaves) for cog in command.cogs)
-        }
-        assert registered == declared
+    tree = await synced_tree()
+    nested = [
+        name
+        for name in tree.paths()
+        if len(name.split()) == 3 and name.split()[0] in PARENT_GROUPS
+    ]
+    assert nested == []
+
+    named = command_text(configure_command(), "command.slash.name", "en-us")
+    [hub] = [payload for payload in tree.payloads if payload["name"] == named]
+    [option] = hub["options"]
+    assert option["autocomplete"] is True
+    assert option["required"] is False
 
 
 def test_commands_that_share_a_subgroup_name_it_alike_in_every_locale():
@@ -534,11 +525,15 @@ def test_commands_that_share_a_subgroup_name_it_alike_in_every_locale():
     Consumer that exposed it: reaction roles. Guaranteed: within a group, one
     localized subgroup name maps to one subgroup, in every locale.
     """
-    from app.core.commands import setup_features
+    from app.core import i18n
+    from app.core.commands import commands
     from app.core.utils import ml
 
+    written = i18n.keys("en-us")
     sharing: dict[tuple[str, str, str], set[tuple[str, ...]]] = {}
-    for spec in setup_features():
+    for spec in commands():
+        if f"{spec.key}.command.slash.subgroup" not in written:
+            continue
         names = tuple(
             ml(f"{spec.key}.command.slash.subgroup", locale) for locale in LOCALES
         )
@@ -572,17 +567,13 @@ def test_setup_lists_the_features_in_the_order_it_always_did():
 
 
 @pytest.mark.parametrize("locale", LOCALES)
-def test_every_feature_has_its_command_and_setup_copy(locale):
+def test_every_feature_has_its_setup_copy_and_no_slash_name(locale):
     from app.core import i18n
     from app.core.commands import setup_features
 
     copy = i18n.keys(locale)
     for spec in setup_features():
-        assert copy[f"texts.groups.{spec.group}"]
-        for path in (
-            "command.slash.name",
-            "command.slash.subgroup",
-            "command.setup.label",
-            "command.setup.description",
-        ):
+        assert copy[f"texts.categories.{spec.category}"]
+        for path in ("command.setup.label", "command.setup.description"):
             assert copy[f"{spec.key}.{path}"]
+        assert f"{spec.key}.command.slash.name" not in copy

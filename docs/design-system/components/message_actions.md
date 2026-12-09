@@ -16,7 +16,7 @@ Variants:
 
 Rows:
 
-- `actions`: `report_problem` (Reportar o problema, secondary 📝), `support` (Suporte, secondary 💬), `permissions` (Permissões, secondary 🩺)
+- `actions`: `report_problem` (Reportar o problema, secondary 📝), `support` (Suporte, secondary 💬), `invite` (Adicionar o Keiko, secondary 🐶), `permissions` (Permissões, secondary 🩺)
 
 Options: the key `actions` of `Response`, in `docs/yaml-reference/copy-yml.md`, "Response".
 

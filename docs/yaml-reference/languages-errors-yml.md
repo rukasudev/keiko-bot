@@ -17,7 +17,7 @@ One error, named by its block: a red embed through `response_error_embed`, or th
 | `title` | text in both locales | required | The error's title, without an emoji: the embed adds 🚨. Examples: `{"en-us": "Invalid Date", "pt-br": "Data Inválida"}`. |
 | `message` | text in both locales | required | What went wrong and how to recover; `$name` marks a value the code fills. |
 | `refusal` | one of `embed`, `field` | `"embed"` | How a form tells the error when it refuses what the admin did: `embed`, the red embed under 🚨; `field`, the message alone on a plain line under the screen, with no title, no red and no report line. Examples: `"field"`. |
-| `actions` | list of one of `report_problem`, `support`, `permissions` | `[]` | The buttons the error carries that do what its message tells the reader to do by hand (`/reportar`, `/suporte`, Editar on the item a refusal names), in the order of the design catalog's `message_actions` row; none when left out. Examples: `["report_problem", "support"]`. |
+| `actions` | list of one of `report_problem`, `support`, `invite`, `permissions` | `[]` | The buttons the error carries that do what its message tells the reader to do by hand (`/reportar`, `/suporte`, Editar on the item a refusal names), in the order of the design catalog's `message_actions` row; none when left out. Examples: `["report_problem", "support"]`. |
 | `overrides` | list of ErrorOverride | `[]` | The title or message drawn while a rule on the facts the code passes holds, the first item whose rule holds winning (an item already on the list, once its Editar sits under the line). |
 
 ## Text

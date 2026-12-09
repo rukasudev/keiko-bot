@@ -1,15 +1,4 @@
 command:
-  slash:
-    subgroup:
-      en-us: welcome
-      pt-br: mensagens
-    name:
-      en-us: messages
-      pt-br: boas-vindas
-    description:
-      en-us: Keiko warmly welcomes new members with a personalized message
-      pt-br: Keiko dá boas-vindas aos novos membros com mensagens personalizadas
-
   setup:
     label:
       en-us: Welcome Messages

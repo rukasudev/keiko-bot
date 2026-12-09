@@ -178,6 +178,40 @@ notices:
     en-us: Hey... this form expired! If you'd like to continue, just call the command again or press the button below ⏳
     pt-br: Ei... esse formulário expirou! Se quiser continuar, é só chamar o comando de novo ou apertar no botão abaixo ⏳
 
+# open: a parent group -> its name as a category of features
+categories:
+  moderations:
+    en-us: Moderation
+    pt-br: Moderação
+  notifications:
+    en-us: Notifications
+    pt-br: Notificações
+  community:
+    en-us: Community
+    pt-br: Comunidade
+  integrations:
+    en-us: Integrations
+    pt-br: Integrações
+
+# open: a parent group -> what its features do, in one line
+category_briefs:
+  moderations:
+    en-us: I welcome new members, give them roles and keep an eye on links in the server
+    pt-br: Recebo novos membros, dou cargos a eles e cuido dos links do servidor
+  notifications:
+    en-us: I let the server know when your creators go live or post, and on birthdays
+    pt-br: Aviso quando seus criadores entram ao vivo ou postam, e nos aniversários
+  community:
+    en-us: I bring the members closer and celebrate everyone who takes part in the chat and the calls
+    pt-br: Aproximo os membros e celebro quem participa do chat e das calls
+  integrations:
+    en-us: I connect the server to other platforms, like StreamElements
+    pt-br: Conecto o servidor a outras plataformas, como o StreamElements
+
+category_features:
+  en-us: $emoji **$name:** $features.
+  pt-br: $emoji **$name:** $features.
+
 # open: a parent slash group -> its name
 groups:
   moderations:

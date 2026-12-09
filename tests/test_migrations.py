@@ -557,6 +557,7 @@ def test_the_shipped_files_form_a_clean_plan_from_an_empty_ledger():
         "data/0013_birthdays_self_registration",
         "data/0014_role_ladder_accumulate",
         "data/0015_block_links_websites_as_code",
+        "data/0016_server_settings_managers_and_invite",
     ]
 
 

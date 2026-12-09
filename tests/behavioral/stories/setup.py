@@ -1,12 +1,13 @@
 """The stories of a setup's screens: the frame, the intro, the card and its fields,
 groups, lists and messages, the optionals page, the single choice and the text
 steps, the review, the questions after it and the activation; and /setup's own card,
-its pages, the server settings and the greeting."""
+its pages, the server settings and the greeting; a member's refusal and /ajuda."""
 from datetime import timedelta
 from unittest.mock import patch
 
 import discord
 
+from app.commands.help.service import send_help
 from app.commands.roles import service as roles_service
 from app.commands.setup.service import GreetingsView, open_setup_dashboard
 from app.core.commands import setup_features
@@ -80,7 +81,7 @@ async def _setup_card(walk):
 
 
 async def _open_category(walk, scenario, category):
-    name = ml(f"setup.ui.texts.categories.{category}", walk.locale)
+    name = ml(f"texts.categories.{category}", walk.locale)
     await scenario.click(button_beside(scenario.current_message, f"**{name}**"))
 
 
@@ -435,3 +436,32 @@ async def activation_job_failed(walk):
         await scenario.confirm()
         await scenario.finish()
     walk.shoot(scenario, message=shown)
+
+
+def _someone(walk, permissions):
+    guild = create_guild()
+    guild.me.guild_permissions = discord.Permissions.all()
+    member = create_member(guild, id=556, name="Someone")
+    member.guild_permissions = permissions
+    return walk.scenario(guild=guild, user=member)
+
+
+@walk("refusal", "member", "setup")
+async def refusal_member(walk):
+    scenario = _someone(walk, discord.Permissions.none())
+    await scenario.run(open_setup_dashboard, "slash", "block_links", name="/configurar")
+    walk.shoot(scenario)
+
+
+@walk("help", "admin", "help")
+async def help_admin(walk):
+    scenario = _someone(walk, discord.Permissions(administrator=True))
+    await scenario.run(send_help, name="/ajuda")
+    walk.shoot(scenario)
+
+
+@walk("help", "member", "help")
+async def help_member(walk):
+    scenario = _someone(walk, discord.Permissions.none())
+    await scenario.run(send_help, name="/ajuda")
+    walk.shoot(scenario)

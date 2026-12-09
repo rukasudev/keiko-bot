@@ -23,7 +23,7 @@ from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import analytics, cache, members, trace
-from app.core.app_commands import feature_path
+from app.core.app_commands import configure_path
 from app.core.calendar import (
     stored_span_label,
 )
@@ -526,7 +526,7 @@ class DefaultRolesFeature(GenericCogFeature):
         )
         redraw = await answer_with(interaction, giving)
         context = _commit_context(interaction, guild, config)
-        about = feature_path(interaction.client, self.key)
+        about = configure_path()
         climbing = self.climb_from_scratch(redraw, time, context, about)
         self.in_background(climbing, context)
 

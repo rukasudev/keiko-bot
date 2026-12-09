@@ -128,6 +128,16 @@ support:
     en-us: Support
     pt-br: Suporte
 
+invite:
+  label:
+    en-us: Add Keiko
+    pt-br: Adicionar o Keiko
+
+commands:
+  label:
+    en-us: Commands
+    pt-br: Comandos
+
 report_problem:
   label:
     en-us: Report the problem

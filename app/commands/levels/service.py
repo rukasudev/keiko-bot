@@ -24,7 +24,7 @@ from app.constants import Emojis
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import analytics, cache, members, metrics, trace
-from app.core.app_commands import feature_path
+from app.core.app_commands import configure_path
 from app.core.cogs import is_feature_on
 from app.core.commands import GuildLeft, MemberLeft, MessageSent, VoiceChanged
 from app.core.cooldowns import Cooldowns
@@ -1273,7 +1273,7 @@ class LevelsFeature(GenericCogFeature):
         giving = response_card("levels.ui.responses.ladder_giving", locale, image=True)
         redraw = await answer_with(interaction, giving)
         context = _commit_context(interaction, guild, config)
-        about = feature_path(interaction.client, self.key)
+        about = configure_path()
         self.in_background(
             self.climb_from_scratch(redraw, level, context, about), context
         )

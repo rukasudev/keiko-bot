@@ -16,7 +16,8 @@ from app.core.analytics_writer import metric_key
 from app.core.i18n import CopyBlock, CopyError, CopyText, Plural
 from app.data import data
 from app.core.commands import Command, Open, setup_feature
-from app.core.utils import command_text, fill, is_guild_admin, ml, parse_locale
+from app.core.servers import may_configure
+from app.core.utils import command_text, fill, ml, parse_locale
 
 
 class Stats(CopyBlock):
@@ -193,9 +194,7 @@ async def send_feature_stats(
         description,
         footer=standard_footer(locale),
     )
-    items = action_items(
-        health.actions, locale, admin=is_guild_admin(interaction.user)
-    )
+    items = action_items(health.actions, locale, admin=await may_configure(interaction))
     await interaction.followup.send(embed=embed, ephemeral=True, **carrying(items))
 
 

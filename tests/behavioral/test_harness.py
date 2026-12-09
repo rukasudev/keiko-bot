@@ -1691,6 +1691,8 @@ def test_an_interaction_resolves_the_members_and_keikos_permissions_in_its_chann
 
     scenario.user.guild_permissions = discord.Permissions(send_messages=True)
     assert scenario.interaction().permissions.manage_messages is False
+    scenario.user.guild_permissions = discord.Permissions.none()
+    assert scenario.interaction().permissions.manage_messages is False
 
 
 async def test_the_servers_automod_refuses_what_discord_refuses(scenario_factory):

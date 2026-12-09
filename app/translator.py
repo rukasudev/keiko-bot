@@ -61,12 +61,14 @@ class Slash(CopyBlock):
     subgroup: CopyText | None = Field(
         None,
         description="The subgroup under the parent group, written when the command "
-        "declares a `group`; /setup quotes it on the row.",
+        "declares a `group` and its leaves sit in a subgroup of their own.",
         examples=[{"en-us": "birthdays", "pt-br": "aniversarios"}],
         json_schema_extra={"role": "copy"},
     )
-    name: CopyText = Field(
-        description="The slash command's name, or the label of a context menu.",
+    name: CopyText | None = Field(
+        None,
+        description="The slash command's name, or the label of a context menu; absent "
+        "when every app command of the folder is one of `commands`.",
         json_schema_extra={"role": "copy"},
     )
     description: CopyText | None = Field(

@@ -1,4 +1,5 @@
-"""/setup and the greeting that leads a new server to it, declared once."""
+"""/setup, where every feature is set up, and the greeting that leads a new server to
+it, declared once."""
 
 from app.commands.setup.cog import Setup
 from app.commands.setup.service import (
@@ -15,4 +16,5 @@ COMMAND = Command(
     hooks=Hooks(guild_joined=greet_server, persistent_views=greeting_views),
     opens=open_setup_dashboard,
     actions={"permissions": MessageActionHandler(open_permissions, for_admins=True)},
+    configures=True,
 )

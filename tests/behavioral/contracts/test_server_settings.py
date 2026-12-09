@@ -1,4 +1,5 @@
-"""Every server Keiko is in has its settings: language, time zone and prefix.
+"""Every server Keiko is in has its settings: language, time zone and prefix, its
+Gerentes do Keiko and whether its messages show Keiko's invite.
 
 Shared behaviour: the `options` of `guild.settings` (`app/data/guild/settings.py`),
 written by `join_guild` (`on_guild_join`, and `Events.on_ready` for a server joined
@@ -40,7 +41,10 @@ SAVED = {
     "language": "en-us",
     "timezone": "Europe/Berlin",
     "prefix": "!!",
+    "managers": ["4242"],
+    "invite": False,
 }
+UNCHOSEN = {"managers": [], "invite": True}
 
 
 def guild_double(guild_id=777, owner_id=313, locale="pt-BR"):
@@ -91,6 +95,7 @@ async def test_a_new_server_gets_the_guess_once(deps, events, locale, language, 
         "language": language,
         "timezone": timezone,
         "prefix": "ke!",
+        **UNCHOSEN,
     }
     documents = list(deps.mongo_client.guild.settings.find({"_id": "777"}))
     assert len(documents) == 1
@@ -137,6 +142,7 @@ async def test_a_server_joined_while_the_bot_was_offline_is_recorded_on_ready(
         "language": "pt-br",
         "timezone": "America/Sao_Paulo",
         "prefix": "ke!",
+        **UNCHOSEN,
     }
     assert state_of(deps, 3)["owner_id"] == "313"
     asked = [query for query in queries if "_id" in query[0]]
@@ -189,6 +195,33 @@ async def test_the_readers_return_what_the_server_saved(deps):
     assert await moderations_service.server_language("777") == "en-us"
     assert await moderations_service.server_timezone("777") == "Europe/Berlin"
     assert await moderations_service.server_prefix("777") == "!!"
+    assert await moderations_service.server_managers("777") == ["4242"]
+    assert await moderations_service.shows_invite("777") is False
+
+
+async def test_a_server_saved_before_the_gerentes_and_the_invite_reads_their_defaults(
+    deps,
+):
+    """A server whose document predates the two settings reads no Gerentes do Keiko
+    and the invite shown, the values the migration writes, and a server Keiko never
+    recorded reads the same."""
+    deps.mongo_client.guild.settings.insert_one(
+        {"_id": "777", "options": {"language": "pt-br", "timezone": "UTC", "prefix": "k!"}}
+    )
+
+    assert await moderations_service.server_managers("777") == []
+    assert await moderations_service.shows_invite("777") is True
+    assert await moderations_service.server_managers("778") == []
+    assert await moderations_service.shows_invite("778") is True
+
+
+async def test_the_servers_own_everyone_is_never_read_as_a_gerente(deps):
+    """A document that holds the server's own id, its `@everyone`, among the
+    Gerentes do Keiko reads the other roles only, so no member becomes a Gerente
+    by being in the server."""
+    recorded_server(deps.mongo_client, "777", **{**SAVED, "managers": ["777", "4242"]})
+
+    assert await moderations_service.server_managers("777") == ["4242"]
 
 
 def test_the_prefixes_a_server_may_pick_are_one_closed_list_in_order():
@@ -209,6 +242,10 @@ def test_the_prefixes_a_server_may_pick_are_one_closed_list_in_order():
             ("prefix", prefix)
             for prefix in ("k!", "ke!", "ke?", "ke$", "kb!", "kb?", "kb$", "k?", "k$")
         ),
+        ("managers", []),
+        ("managers", ["1", "22"]),
+        ("invite", True),
+        ("invite", False),
     ],
 )
 async def test_a_value_its_key_holds_is_saved(deps, key, value):
@@ -240,6 +277,14 @@ async def test_a_value_its_key_holds_is_saved(deps, key, value):
         ("prefix", " k!"),
         ("prefix", 5),
         ("colour", "blue"),
+        ("managers", "1"),
+        ("managers", ["@everyone"]),
+        ("managers", ["777"]),
+        ("managers", ["1", "777"]),
+        ("managers", [1]),
+        ("managers", [str(role) for role in range(26)]),
+        ("invite", "yes"),
+        ("invite", 1),
     ],
 )
 async def test_a_value_its_key_cannot_hold_is_refused_and_nothing_is_saved(deps, key, value):

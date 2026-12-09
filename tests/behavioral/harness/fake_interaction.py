@@ -232,7 +232,8 @@ class FakeInteraction:
         """What the member who acted may do in the interaction's channel, as Discord
         resolves it: the member's own permissions when the test gave some, every one
         otherwise, as the admin the harness plays."""
-        return getattr(self.user, "guild_permissions", None) or discord.Permissions.all()
+        given = getattr(self.user, "guild_permissions", None)
+        return discord.Permissions.all() if given is None else given
 
     @property
     def app_permissions(self) -> discord.Permissions:

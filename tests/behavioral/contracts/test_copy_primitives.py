@@ -53,10 +53,10 @@ def _subtext(embed: discord.Embed) -> str:
 def test_a_shared_response_draws_its_copy_and_no_line_where_its_footer_is_null(
     locale,
 ):
-    embed = response_embed("commands.responses.admin_only", locale)
+    embed = response_embed("commands.responses.cooldown", locale)
 
-    assert embed.title == ml("commands.responses.admin_only.title", locale)
-    assert embed.description == ml("commands.responses.admin_only.description", locale)
+    assert embed.title == ml("commands.responses.cooldown.title", locale)
+    assert embed.description == ml("commands.responses.cooldown.description", locale)
     assert embed.footer.text is None and not _subtext(embed)
     assert embed.thumbnail.url is None
 
@@ -65,7 +65,7 @@ def test_a_response_draws_the_colour_of_its_tone():
     """A block draws Keiko's blue unless it declares `tone: warning`, the yellow of
     a message that tells the admin Keiko changed what they did."""
     warning = response_embed("commands.responses.mention_removed", "pt-br")
-    default = response_embed("commands.responses.admin_only", "pt-br")
+    default = response_embed("commands.responses.cooldown", "pt-br")
 
     assert warning.colour.value == int(colour("warning"), 16) == 0xFEE75C
     assert default.colour.value == int(colour("brand"), 16)
@@ -163,9 +163,9 @@ def test_a_card_shows_the_picture_its_message_sends_under_its_header():
     picture = discord.File(io.BytesIO(b"png"), filename="profile.png")
 
     card = response_card(
-        "commands.responses.admin_only", "pt-br", attachment=picture
+        "commands.responses.cooldown", "pt-br", attachment=picture
     ).container
-    plain = response_card("commands.responses.admin_only", "pt-br").container
+    plain = response_card("commands.responses.cooldown", "pt-br").container
 
     def drawn(items):
         return [

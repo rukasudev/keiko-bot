@@ -14,8 +14,9 @@ lives in each command's `copy.yml` (`slash.*` and the blocks its cogs name) and 
 `app/languages/commands.yml` (`groups.*`, the months).
 
 Discord (and discord.py) validate a context menu's callback the same way, only at
-tree build time, so the tree also carries every context menu as its cog registers it,
-and what configures Keiko shows only to whoever has Manage Server.
+tree build time, so the tree also carries every context menu as its cog registers it;
+what configures Keiko shows to every member (a Gerente do Keiko holds no permission of
+its own), and /moderação only to whoever may manage messages.
 """
 import discord
 import pytest
@@ -78,13 +79,14 @@ async def test_the_tree_carries_every_command_in_both_locales(payloads):
 
 async def test_a_members_birthday_is_added_only_from_the_panel(payloads):
     """PR8 removed `/moderations birthdays add`: the panel's Add and `/birthday` are
-    the two ways a birthday is saved, so the group holds the panel's command alone."""
-    moderations = next(payload for payload in payloads if payload["name"] == "moderations")
-    birthdays = next(
-        group for group in moderations["options"] if group["name"] == "birthdays"
-    )
+    the two ways a birthday is saved, and no group holds a birthdays subgroup."""
+    groups = [payload for payload in payloads if payload.get("options")]
 
-    assert [command["name"] for command in birthdays["options"]] == ["reminders"]
+    assert not any(
+        option["name"] == "birthdays"
+        for group in groups
+        for option in group["options"]
+    )
 
 
 async def test_every_name_and_description_fits_discord_limits(payloads):
@@ -126,19 +128,27 @@ async def test_building_the_tree_leaves_no_background_task_failing():
 
 
 @pytest.mark.parametrize(
-    "name, kind",
+    "name, kind, permissions",
     [
-        pytest.param("setup", discord.AppCommandType.chat_input, id="configurar"),
-        pytest.param("block-links-check", discord.AppCommandType.message, id="link-check"),
+        pytest.param("setup", discord.AppCommandType.chat_input, None, id="configurar"),
+        pytest.param(
+            "block-links-check", discord.AppCommandType.message, None, id="link-check"
+        ),
+        pytest.param(
+            "moderations",
+            discord.AppCommandType.chat_input,
+            discord.Permissions(manage_messages=True).value,
+            id="moderation",
+        ),
     ],
 )
-async def test_what_configures_keiko_shows_only_to_whoever_has_manage_server(
-    payloads, name, kind
+async def test_what_configures_keiko_shows_to_every_member_and_moderation_to_moderators(
+    payloads, name, kind, permissions
 ):
-    """/configurar and the link check menu (a diagnostic that exposes exempt roles,
-    channels and rules) show to whoever has Manage Server, the permission every gate
-    reads since PR9 (D9-04), and stay hidden from members."""
+    """/configurar and the link check menu show to every member, so a Gerente do Keiko
+    (a role, no permission) finds them, and Keiko refuses everyone else with the
+    invite; /moderação shows to whoever may manage messages (D306)."""
     command = next(payload for payload in payloads if payload["name"] == name)
 
     assert command["type"] == kind.value
-    assert command["default_member_permissions"] == discord.Permissions(manage_guild=True).value
+    assert command["default_member_permissions"] == permissions

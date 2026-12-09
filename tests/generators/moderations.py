@@ -162,6 +162,8 @@ SERVER_SETTINGS = {
     "language": "pt-br",
     "timezone": "America/Sao_Paulo",
     "prefix": "ks!",
+    "managers": [],
+    "invite": True,
 }
 
 

@@ -79,7 +79,7 @@ key. How the change then reaches the database is in `docs/migrations.md`.
 | `keiko` | `integrations` | integration | `options`: on or off, the settings it needs |
 | `keiko` | `subscriptions` | external account Keiko follows (`twitch:{login}`, `youtube:{handle}`, `kick:{slug}`) | `state`: the last live, the hub confirmation, Kick's broadcaster id and subscription id |
 | `keiko` | `schedules` | thing set for a time | a reminder on the reminders API, or a job due on Keiko's own loop at its `due_at` (a YouTube hub renewal, a live's next check, the roles by time daily pass) |
-| `guild` | `settings` | server | `options`: language, time zone, prefix; `state`: owner, Keiko present, joined, left |
+| `guild` | `settings` | server | `options`: language, time zone, prefix, the Gerentes do Keiko's roles (`managers`), whether Keiko's messages show his invite (`invite`); `state`: owner, Keiko present, joined, left |
 | `guild` | `cogs` | server and cog | `enabled`, `options` (what the form saved), `state` (what Keiko learned, `schema_version` included) |
 | `guild` | `members` | server and member | `options`: the birthday; `state`: what Keiko keeps about the member |
 | `guild` | `messages` | message Keiko posted and will edit | the cog, the subject, the channel, the message id |
@@ -115,7 +115,9 @@ what Keiko keeps.
 guild.settings
 {
   _id: "921659827523051530",
-  options: {language: "pt-br", timezone: "America/Sao_Paulo", prefix: "ke!"},
+  options: {language: "pt-br", timezone: "America/Sao_Paulo", prefix: "ke!",
+            managers: ["1180..."],   the roles of the Gerentes do Keiko, none by default
+            invite: true},           whether Keiko's messages may show his invite
   state: {owner_id, present: true, joined_at, left_at},
   updated_at
 }

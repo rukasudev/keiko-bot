@@ -354,16 +354,33 @@ events:
   help.opened:
     version: 1
     collection: interactions
-    description: The /help command was opened.
-    recorded_in: app/commands/help/service.py — send_help, from /help and the Commands buttons of /setup and the greeting
+    description: The /help card, what Keiko does, was opened.
+    recorded_in: app/commands/help/service.py — send_help, from /help
     actor: user
     props: [source]
+
+  help.list_opened:
+    version: 1
+    collection: interactions
+    description: The /commands list was opened.
+    recorded_in: app/commands/help/service.py — send_commands, from /commands and the Commands buttons of /setup, the greeting and /help
+    actor: user
+    props: [source]
+
+  invite.clicked:
+    version: 1
+    collection: activity
+    description: Someone followed Keiko's invite link, from the place it was shown in.
+    recorded_in: app/integrations/http.py — invite
+    actor: user
+    props: [place]
+    scope: keiko
 
   dashboard.opened:
     version: 1
     collection: interactions
     description: The /setup dashboard was opened.
-    recorded_in: app/commands/setup/service.py — open_setup_dashboard, from /setup, the greeting's Setup button and the /help Setup button
+    recorded_in: app/commands/setup/service.py — open_setup_dashboard, from /setup, the greeting's Setup button and the Configurar of /ajuda and /comandos
     actor: user
     props: [source]
 

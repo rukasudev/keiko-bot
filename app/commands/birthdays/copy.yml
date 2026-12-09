@@ -13,15 +13,6 @@ facts:
 
 command:
   slash:
-    subgroup:
-      en-us: birthdays
-      pt-br: aniversários
-    name:
-      en-us: reminders
-      pt-br: lembretes
-    description:
-      en-us: Keiko warmly celebrates your members' birthdays with personalized messages
-      pt-br: Keiko comemora o aniversário dos seus membros com mensagens personalizadas
     # open: parameter names in Python -> the parameter Discord shows
     params:
       day:
@@ -154,8 +145,8 @@ ui:
         en-us: Birthday Reminders not set up
         pt-br: Lembretes de Aniversário não configurados
       message:
-        en-us: Sorry, this server hasn't set up birthday reminders yet! Ask an admin to run `${context.commands.reminders_birthday}` first 🎂
-        pt-br: Desculpe, esse servidor ainda não configurou os lembretes de aniversário! Peça pra um admin rodar o comando `${context.commands.reminders_birthday}` antes 🎂
+        en-us: Sorry, this server hasn't set up birthday reminders yet! Ask an admin to set them up in `${context.commands.setup}` first 🎂
+        pt-br: Desculpe, esse servidor ainda não configurou os lembretes de aniversário! Peça pra um admin configurar pelo `${context.commands.setup}` antes 🎂
     self_edit_limit:
       title:
         en-us: Birthday edit blocked

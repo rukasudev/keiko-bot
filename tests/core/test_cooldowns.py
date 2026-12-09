@@ -3,7 +3,8 @@
 Guaranteed: a key acts once per window and again once it ends; keys are apart from
 each other; at the ceiling the key that acted longest ago is forgotten, so it may act
 early; a key whose window ended is not held; a dropped or forgotten key may act at
-once, the others still wait; every cooldown of the process is counted.
+once, the others still wait; every cooldown of the process is counted; a quota
+takes its count of acts a window and no more until the next window.
 """
 
 from types import SimpleNamespace
@@ -11,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core import cooldowns
-from app.core.cooldowns import Cooldowns
+from app.core.cooldowns import Cooldowns, Quota
 
 pytestmark = pytest.mark.unit
 
@@ -94,3 +95,15 @@ def test_every_cooldown_of_the_process_is_counted(clock):
     other.take("c")
 
     assert cooldowns.held() >= 3
+
+
+def test_a_quota_takes_its_count_a_window_and_more_in_the_next(clock):
+    quota = Quota(2, 60)
+
+    taken = [quota.take() for _ in range(3)]
+    clock.seconds += 60
+    later = quota.take()
+    cooldowns.reset()
+    fresh = [quota.take(), quota.take(), quota.take()]
+
+    assert (taken, later, fresh) == ([True, True, False], True, [True, True, False])

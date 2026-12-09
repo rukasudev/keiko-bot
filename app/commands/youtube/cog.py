@@ -1,45 +1,11 @@
-"""The /notifications youtube video command and the YouTube renewals at start."""
+"""The YouTube renewals at start."""
 
-import discord
 from discord.ext import tasks
 
 from app.bot import DiscordBot
 from app.core.trace import run_traced
-from app.decorators import keiko_admin_only, keiko_command
-from app.forms import open_feature
 from app.integrations.youtube import hub
-from app.translator import locale_str
-from app.types.cogs import Cog, Group
-
-
-class Youtube(  # noqa: D101 - discord.py sends a Group's docstring as its description
-    Group,
-    name=locale_str(
-        "youtube",
-        type="subgroup",
-        namespace="notifications_youtube_video.command.slash",
-    ),
-):
-    def __init__(self, bot: DiscordBot) -> None:
-        self.bot = bot
-        super().__init__()
-
-    @keiko_command(
-        name=locale_str(
-            "video", type="name", namespace="notifications_youtube_video.command.slash"
-        ),
-        description=locale_str(
-            "desc",
-            type="description",
-            namespace="notifications_youtube_video.command.slash",
-        ),
-    )
-    @keiko_admin_only
-    async def notifications_youtube_video(
-        self, interaction: discord.Interaction
-    ) -> None:
-        """Open the setup form, or the manager of the YouTube announcements."""
-        await open_feature(interaction, "notifications_youtube_video")
+from app.types.cogs import Cog
 
 
 class YoutubeRenewals(Cog):

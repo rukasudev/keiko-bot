@@ -5,20 +5,25 @@ import hmac
 from importlib import import_module
 from io import BytesIO
 from re import finditer, fullmatch
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
+from urllib.parse import urlencode
 
 import discord
 from i18n import t
 from pydantic import Field
 
 from app.constants import CogsConstants as cogconstants
+from app.constants import Commands as commands_constants
+from app.constants import FeaturePermissions, supported_locales
 from app.constants import LogTypes as logconstants
-from app.constants import supported_locales
 from app.core.commands import (
+    PARENT_GROUPS,
     Command,
     command_for,
     commands,
+    configure_command,
     setup_feature,
+    setup_features,
 )
 from app.core.facts import filled
 from app.core.i18n import CopyBlock, CopyText, Plural, block
@@ -122,6 +127,15 @@ def givable_role_ids(guild: discord.Guild) -> Set[str]:
         and guild.me.top_role.position > role.position
         and not role.managed
     }
+
+
+def moderates_the_server(role: discord.Role) -> bool:
+    """Whether `role` lets whoever holds it moderate or manage the server: any power
+    `FeaturePermissions.MODERATES_THE_SERVER` names."""
+    powers = discord.Permissions(
+        **dict.fromkeys(FeaturePermissions.MODERATES_THE_SERVER, True)
+    )
+    return bool(role.permissions.value & powers.value)
 
 
 def why_not_givable(role: discord.Role) -> str:
@@ -249,10 +263,26 @@ def destination(guild_id: Any, channel_id: Any) -> Tuple[Any, Any]:
     return guild, channel
 
 
-def is_guild_admin(user: Any) -> bool:
-    """Whether the member may configure Keiko: Administrator or Manage Server."""
+def is_guild_admin(user: Any, managers: Iterable[str] = ()) -> bool:
+    """Whether the member may configure Keiko: Administrator, Manage Server, or one of
+    the roles `managers` names, the server's Gerentes do Keiko."""
     permissions = getattr(user, "guild_permissions", None)
-    return bool(permissions and (permissions.administrator or permissions.manage_guild))
+    if permissions and (permissions.administrator or permissions.manage_guild):
+        return True
+
+    return holds_a_role(user, managers)
+
+
+def holds_a_role(user: Any, roles: Iterable[str]) -> bool:
+    """Whether the member holds one of the roles whose ids `roles` lists."""
+    wanted = {str(role) for role in roles}
+    held = {str(role.id) for role in getattr(user, "roles", None) or ()}
+    return bool(wanted & held)
+
+
+def invite_url(source: str) -> str:
+    """The link that adds Keiko to a server, counting the place it was shown in."""
+    return f"{commands_constants.INVITE_URL}?{urlencode({'source': source})}"
 
 
 async def find_user(client: Any, user_id: int) -> Optional[discord.User]:
@@ -336,6 +366,23 @@ def command_text(command: Command, path: str, locale: str | discord.Locale) -> s
     return ml(f"{command.key}.{path}", locale)
 
 
+def category_lines(locale: str, line: str, features: Callable[[str], str]) -> str:
+    """One line per category /setup offers features in, in the declared order: the
+    text `line` names, filled with the category's emoji, its name and what
+    `features` says of its features."""
+    offered = {feature.category for feature in setup_features()}
+    return "\n".join(
+        fill(
+            ml(line, locale),
+            emoji=emoji,
+            name=ml(f"texts.categories.{category}", locale),
+            features=features(category),
+        )
+        for category, emoji in PARENT_GROUPS.items()
+        if category in offered
+    )
+
+
 def get_command_by_key(bot, key: str) -> discord.app_commands.Command:
     for command in bot.app_commands:
         if hasattr(command, "_attr") and command._attr == key:
@@ -355,14 +402,10 @@ def get_command_display_name(bot: Any, key: str, locale: str | discord.Locale) -
         if command_name:
             return command_name
 
-    feature_command = setup_feature(key)
-    if feature_command:
-        group = ml(f"texts.groups.{feature_command.group}", locale=valid_locale_value)
-        subgroup = command_text(
-            feature_command, "command.slash.subgroup", valid_locale_value
+    if setup_feature(key) is not None:
+        return command_text(
+            configure_command(), "command.slash.name", valid_locale_value
         )
-        name = command_text(feature_command, "command.slash.name", valid_locale_value)
-        return " ".join(part for part in (group, subgroup, name) if part)
 
     return str(key).replace("_", " ")
 

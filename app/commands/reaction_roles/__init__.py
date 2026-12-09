@@ -1,6 +1,5 @@
 """Reaction roles: menus of roles Keiko posts in a channel, declared once."""
 
-from app.commands.reaction_roles.cog import ReactionRoles
 from app.commands.reaction_roles.service import (
     FEATURE,
     reaction_changed,
@@ -11,9 +10,8 @@ from app.core.commands import Command, Hooks
 
 COMMAND = Command(
     key="reaction_roles",
-    cogs=(ReactionRoles,),
     feature=FEATURE,
-    group="moderations",
+    category="moderations",
     on_setup=True,
     emoji="🏷️",
     channel_permissions=FeaturePermissions.SENDS_TO_A_CHANNEL,

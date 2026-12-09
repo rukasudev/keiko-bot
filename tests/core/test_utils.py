@@ -489,8 +489,9 @@ class TestLocaleCopyAgreesWithThePlatform:
 
 
 class TestWhoConfiguresKeiko:
-    """Whoever may set Keiko up in a server: an Administrator, or a member with Manage
-    Server (a moderator the owner trusts with the server's settings)."""
+    """Whoever may set Keiko up in a server: an Administrator, a member with Manage
+    Server (a moderator the owner trusts with the server's settings), or a member who
+    holds one of the roles the server named its Gerentes do Keiko."""
 
     @pytest.mark.parametrize(
         ("permissions", "configures"),
@@ -516,6 +517,44 @@ class TestWhoConfiguresKeiko:
         member = MagicMock(guild_permissions=permissions)
 
         assert is_guild_admin(member) is configures
+
+    @pytest.mark.parametrize(
+        ("permissions", "roles", "configures"),
+        [
+            pytest.param(discord.Permissions.none(), [7], True, id="gerente"),
+            pytest.param(
+                discord.Permissions(manage_messages=True),
+                [8],
+                False,
+                id="moderator-without-the-role",
+            ),
+            pytest.param(discord.Permissions.none(), [], False, id="member"),
+        ],
+    )
+    def test_a_gerente_do_keiko_configures_keiko_and_no_other_role_does(
+        self, permissions, roles, configures
+    ):
+        from types import SimpleNamespace
+
+        from app.core.utils import is_guild_admin
+
+        member = SimpleNamespace(
+            guild_permissions=permissions,
+            roles=[SimpleNamespace(id=role) for role in roles],
+        )
+
+        assert is_guild_admin(member, ["7"]) is configures
+
+    def test_the_invite_link_counts_the_place_it_was_shown_in(self):
+        from urllib.parse import parse_qs, urlparse
+
+        from app.constants import Commands
+        from app.core.utils import invite_url
+
+        link = urlparse(invite_url("refusal-block_links"))
+
+        assert link._replace(query="").geturl() == Commands.INVITE_URL
+        assert parse_qs(link.query) == {"source": ["refusal-block_links"]}
 
     def test_a_user_outside_a_server_configures_nothing(self):
         from types import SimpleNamespace

@@ -373,6 +373,42 @@ async def test_the_result_never_tells_what_the_filters_already_say(
     assert [name for name, count in left_out.items() if line(name, count) in told] == []
 
 
+@pytest.mark.parametrize(
+    "picked, written, closing",
+    [
+        pytest.param(None, 4, "description", id="no filter, the channel is spotless"),
+        pytest.param("member", 3, "overrides.3.description", id="a member, they are gone"),
+        pytest.param("text", 1, "overrides.2.description", id="a text, the one is gone"),
+    ],
+)
+async def test_the_result_says_the_channel_is_clean_only_when_nothing_was_filtered(
+    scenario_factory, deps, picked, written, closing
+):
+    scenario = scenario_factory(locale=LOCALE)
+    ana, bia = chatters(scenario)
+    channel(scenario).chat(ana, 3)
+    channel(scenario).chat(bia, 1, content="promo")
+
+    await asks_to_clear(scenario, deps.bot)
+    if picked == "member":
+        await picks(scenario, "member", ana.name)
+    elif picked == "text":
+        await types_text(scenario, "promo")
+    await counts(scenario)
+    await deletes(scenario)
+
+    told = _texts(scenario)
+    deleted = str(written)
+    said = copy_text(
+        f"{RESPONSES}.cleared.{closing}",
+        LOCALE,
+        scope=copy_text(f"{TEXTS}.scopes.last", LOCALE, window="100"),
+        channel=channel(scenario).mention,
+        deleted=deleted,
+    )
+    assert said in told
+
+
 async def test_every_message_of_a_filter_goes_once_the_words_are_typed(
     scenario_factory, deps
 ):

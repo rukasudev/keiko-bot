@@ -601,7 +601,7 @@ async def test_the_profile_and_the_ranking_are_listed_for_every_member(locale):
 
     for command in ("profile", "ranking"):
         name = ml(f"levels.command.slash.commands.{command}.name", locale)
-        assert listed[f"/{name}"].configures is False
+        assert listed[f"/{name}"].audience == "everyone"
 
 
 def _in_call(user_id: str, moment: datetime = NOW) -> InCall:

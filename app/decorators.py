@@ -10,9 +10,11 @@ from discord.app_commands import Command
 from discord.ext import commands
 
 from app.core import analytics
+from app.core.commands import commands as registered_commands
+from app.core.servers import may_configure
 from app.core.trace import trace_scope
 from app.core.utils import is_guild_admin
-from app.ui.embed import response_embed
+from app.ui.message_actions import refuse_member
 
 P = ParamSpec("P")
 BindingT = TypeVar("BindingT", bound=app_commands.Group | commands.Cog)
@@ -81,7 +83,9 @@ def keiko_command(
 def keiko_admin_only(
     func: Callback[BindingT, P],
 ) -> Callback[BindingT, P]:
-    """The command, answered only for whoever holds Administrator or Manage Server."""
+    """The command, answered only for whoever may configure Keiko (Administrator,
+    Manage Server or a Gerente do Keiko); anyone else is told so, with the invite,
+    naming the feature whose command it is."""
 
     async def wrapper(
         self: BindingT,
@@ -90,11 +94,18 @@ def keiko_admin_only(
         *args: P.args,
         **kwargs: P.kwargs,
     ) -> None:
-        if not is_guild_admin(interaction.user):
-            embed = response_embed("commands.responses.admin_only", interaction.locale)
-            await interaction.response.send_message(embed=embed, ephemeral=True)
+        if not await may_configure(interaction):
+            await refuse_member(interaction, _feature_of(self))
             return
         await func(self, interaction, *args, **kwargs)
 
     functools.update_wrapper(wrapper, func)
     return wrapper
+
+
+def _feature_of(binding: Any) -> str:
+    owner = next(
+        (command for command in registered_commands() if type(binding) in command.cogs),
+        None,
+    )
+    return owner.key if owner is not None and owner.on_setup else ""

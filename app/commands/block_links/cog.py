@@ -1,44 +1,23 @@
-"""The /moderations block links command and the link check context menu."""
+"""The link check context menu of block links."""
 
 import discord
 from discord import app_commands
 
 from app.bot import DiscordBot
 from app.commands.block_links import service as block_links_service
-from app.decorators import keiko_admin_only, keiko_command
-from app.forms import open_feature
+from app.decorators import keiko_admin_only
 from app.translator import locale_str
-from app.types.cogs import Cog, Group
-
-
-class Block(  # noqa: D101 - discord.py sends a Group's docstring as its description
-    Group,
-    name=locale_str("block", type="subgroup", namespace="block_links.command.slash"),
-):
-    def __init__(self, bot: DiscordBot) -> None:
-        self.bot = bot
-        super().__init__()
-
-    @keiko_command(
-        name=locale_str("links", type="name", namespace="block_links.command.slash"),
-        description=locale_str(
-            "desc", type="description", namespace="block_links.command.slash"
-        ),
-    )
-    @keiko_admin_only
-    async def block_links(self, interaction: discord.Interaction) -> None:
-        """Open the setup form, or the manager of the blocked links."""
-        await open_feature(interaction, "block_links")
+from app.types.cogs import Cog
 
 
 class LinkCheck(Cog):
-    """The message context menu that tells an admin what block links does with it."""
+    """The message context menu that tells whoever configures Keiko what block links
+    does with a message."""
 
     def __init__(self, bot: DiscordBot) -> None:
         self.bot = bot
         super().__init__()
 
-    @app_commands.default_permissions(manage_guild=True)
     @keiko_admin_only
     async def validate_block_link(
         self, interaction: discord.Interaction, message: discord.Message
@@ -59,6 +38,7 @@ async def setup(bot: DiscordBot) -> None:
             ),
             callback=check.validate_block_link,
             type=discord.AppCommandType.message,
+            extras={"audience": "admins"},
         )
     )
     await bot.add_cog(check)

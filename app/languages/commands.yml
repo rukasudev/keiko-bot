@@ -23,12 +23,24 @@ live_notice:
 responses:
   admin_only:
     title:
-      en-us: ⚠️ Admin only
-      pt-br: ⚠️ Só para admins
+      en-us: 🔒 Admins only
+      pt-br: 🔒 Só para admins
     description:
-      en-us: "Sorry, commands like `${context.groups.moderations}` and `${context.groups.notifications}` need the **Manage Server** permission! 🔧\n\nAsk someone on the server's team who has it to set them up. They can also use `${context.commands.setup}` to manage everything in one place ✨"
-      pt-br: "Desculpe, comandos como `${context.groups.moderations}` e `${context.groups.notifications}` precisam da permissão **Gerenciar servidor**! 🔧\n\nPeça para alguém da equipe do servidor que tenha essa permissão configurar. Essa pessoa também pode usar `${context.commands.setup}` para gerenciar tudo em um só lugar ✨"
+      en-us: Only the server's admins set me up here. If you think you should be able to, ask an admin to add you to the **Keiko Managers**!
+      pt-br: Quem me configura aqui são os admins do servidor. Se você acha que deveria conseguir, peça a um admin para liberar você nos **Gerentes do Keiko**!
+    card: true
+    caption:
+      en-us: "-# Want **$feature** on your own server too? Just add me there!"
+      pt-br: "-# Quer **$feature** no seu servidor também? É só me adicionar por lá!"
     footer: null
+    overrides:
+      - when:
+          key: global.facts.feature
+          present: false
+        caption:
+          en-us: "-# Want my help on your own server too? Just add me there!"
+          pt-br: "-# Quer minha ajuda no seu servidor também? É só me adicionar por lá!"
+    actions: [invite]
   cooldown:
     title:
       en-us: ⏳ One Second!
@@ -50,15 +62,15 @@ responses:
       en-us: 🎉 Feature enabled successfully!
       pt-br: 🎉 Funcionalidade ativada com sucesso!
     description:
-      en-us: "I turned on the **$feature** feature on $date, as $user asked! 🚀\n\nTo make changes or disable it, just use `/$command_name` or `${context.commands.setup}` 🔄"
-      pt-br: "Ativei a funcionalidade **$feature** em $date, a pedido de $user! 🚀\n\nPara fazer alterações ou desativar, use `/$command_name` ou `${context.commands.setup}` 🔄"
+      en-us: "I turned on the **$feature** feature on $date, as $user asked! 🚀\n\nTo make changes or disable it, just use `${context.commands.setup}` 🔄"
+      pt-br: "Ativei a funcionalidade **$feature** em $date, a pedido de $user! 🚀\n\nPara fazer alterações ou desativar, use o `${context.commands.setup}` 🔄"
     overrides:
       - when:
           key: global.facts.jobs_done
           present: true
         description:
-          en-us: "I turned on the **$feature** feature on $date, as $user asked! $jobs_done 🚀\n\nTo make changes or disable it, just use `/$command_name` or `${context.commands.setup}` 🔄"
-          pt-br: "Ativei a funcionalidade **$feature** em $date, a pedido de $user! $jobs_done 🚀\n\nPara fazer alterações ou desativar, use `/$command_name` ou `${context.commands.setup}` 🔄"
+          en-us: "I turned on the **$feature** feature on $date, as $user asked! $jobs_done 🚀\n\nTo make changes or disable it, just use `${context.commands.setup}` 🔄"
+          pt-br: "Ativei a funcionalidade **$feature** em $date, a pedido de $user! $jobs_done 🚀\n\nPara fazer alterações ou desativar, use o `${context.commands.setup}` 🔄"
   paused:
     title:
       en-us: ⏸️ Command paused successfully!
@@ -96,6 +108,12 @@ responses:
         description:
           en-us: "$warning\n\nTo let me give a role that is above mine, drag the **Keiko** role above it in **Server Settings > Roles** and pick the role again! 🐶"
           pt-br: "$warning\n\nPara eu conseguir dar um cargo que está acima do meu, arraste o cargo **Keiko** para cima dele em **Configurações do Servidor > Cargos** e escolha o cargo de novo! 🐶"
+      - when:
+          key: global.facts.admin_only
+          is: true
+        title:
+          en-us: ⚠️ Roles only an admin can pick
+          pt-br: ⚠️ Cargos que só um admin pode escolher
     # open: why Keiko refused a role -> its line
     lines:
       above:
@@ -107,6 +125,12 @@ responses:
       everyone:
         en-us: "Everyone already has the `@everyone` role, so I don't need to give it"
         pt-br: "Todo mundo já tem o cargo `@everyone`, então nem preciso dar esse cargo"
+      keiko_manager:
+        en-us: "The <@&$role> role is a **Keiko Manager** role, so only an admin can pick it"
+        pt-br: "O cargo <@&$role> é de **Gerente do Keiko**, então só um admin pode escolher esse cargo"
+      powerful:
+        en-us: "The <@&$role> role lets a member moderate or manage the server, so only an admin can pick it"
+        pt-br: "O cargo <@&$role> deixa a pessoa moderar ou gerenciar o servidor, então só um admin pode escolher esse cargo"
   powerful_roles:
     title:
       en-us: ⚠️ Heads up!
@@ -143,8 +167,8 @@ responses:
       en-us: 🚫 Feature disabled successfully!
       pt-br: 🚫 Funcionalidade desativada com sucesso!
     description:
-      en-us: "Feature **$feature** disabled and deleted on $date by $user\n\nIf you need to turn it on again, just run `/$command_name` or `${context.commands.setup}`!"
-      pt-br: "Funcionalidade **$feature** desativada e apagada em $date por $user\n\nSe precisar ativar de novo, é só rodar `/$command_name` ou `${context.commands.setup}`!"
+      en-us: "Feature **$feature** disabled and deleted on $date by $user\n\nIf you need to turn it on again, just run `${context.commands.setup}`!"
+      pt-br: "Funcionalidade **$feature** desativada e apagada em $date por $user\n\nSe precisar ativar de novo, é só rodar o `${context.commands.setup}`!"
   edit_member:
     title:
       en-us: 👤 Select a member to edit

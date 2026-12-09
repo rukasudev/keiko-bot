@@ -189,7 +189,8 @@ entries:
   broke: the StreamElements integration was a command nobody found.
 - id: pb-027
   test: tests/behavioral/contracts/test_setup_dashboard.py::test_help_mentions_setup_and_its_button_opens_the_dashboard_for_admins
-  guarantee: help mentions setup and its button opens the dashboard for admins
+  guarantee: /comandos tells whoever configures Keiko to use /configurar, and its Configurar
+    opens /configurar's first page, privately.
   broke: /help never told an admin that /setup holds every feature.
 - id: pb-028
   test: tests/behavioral/contracts/test_setup_dashboard.py::test_the_history_lists_the_server_settings_changed_on_the_settings_screen
@@ -388,7 +389,8 @@ entries:
 - id: pb-053
   test: tests/behavioral/regressions/test_an_error_names_its_command_as_discord_registers_it.py
   guarantee: the error names exactly the path the synced tree registers for the default roles
-    command, in the reader's language; every other text is held by `tests/behavioral/contracts/test_a_text_names_only_registered_commands.py`.
+    command, in the reader's language, which since admin access (D306) is /configurar, the
+    one command auto roles are turned on through; every other text is held by `tests/behavioral/contracts/test_a_text_names_only_registered_commands.py`.
   broke: 'pressing Sync on the default roles panel once the feature was off answered "To activate
     and configure this feature, just run the `/default roles` command" (pt-br "`/cargos padrão`"),
     a command Discord does not have: the command is the subcommand `/moderations default roles`
@@ -1130,19 +1132,24 @@ entries:
     were discarded ("This interaction failed") u…'
 - id: pb-165
   test: tests/behavioral/regressions/test_help.py::test_the_help_lists_what_a_member_can_run
-  guarantee: a member's /help, answered only to them, lists every slash command anyone can
-    run under the general commands, then every message app anyone can run under how to reach
-    them, and nothing that configures Keiko.
+  guarantee: a member's /comandos, answered only to them, lists every slash command anyone
+    can run under the general commands on the first page, the ones about Keiko itself
+    (/help, /commands, /ping, /report, /support) under Keiko's Tricks on the next, then
+    every message app anyone can run under how to reach them on a page of their own, and
+    nothing that moderates or configures Keiko.
   broke: /help walked the bot's own list of slash commands and kept only those under /moderations,
     /notifications or /help, so a member never saw /birthday, /ping, /report, /support or
     the Translate Message menu (a menu was never in that list), got the groups' commands that
     only configure Keiko, and the lis…
 - id: pb-166
   test: tests/behavioral/regressions/test_help.py::test_the_help_adds_what_configures_keiko_for_whoever_manages_the_server
-  guarantee: whoever holds Manage Server gets, after the general commands, every message app,
-    the link check among them, then the slash commands that configure Keiko outside a group
-    under setup, then one field per parent group in /setup's order, titled by its emoji and
-    its name, each listing every command under it, privately.
+  guarantee: whoever configures Keiko (Administrator, Manage Server or a Gerente do Keiko)
+    gets the slash commands that do (/configurar) under Setup first and the message apps
+    that configure Keiko, the link check among them, two fields a page, privately; whoever
+    may manage messages or is a Gerente do Keiko gets the moderator's commands (/moderação
+    limpar) under Moderation, after the general commands and Keiko's tricks and before the
+    message apps, which come last (Lucas, admin access round on the local bot); a moderator
+    who does not configure Keiko never sees /configurar.
   broke: /help listed no /setup, no /integrations command and no message menu to anyone, and
     gave a moderator the same list as a member.
 - id: pb-167
@@ -1218,9 +1225,10 @@ entries:
     outside the id's pattern or too long for it raised after the ticket was already posted,
     so the author got an error for a report the team had received.
 - id: pb-177
-  test: tests/behavioral/regressions/test_help.py::test_every_feature_opens_from_the_help_for_whoever_configures_keiko
-  guarantee: whoever configures Keiko finds every feature /setup offers behind exactly one
-    command of /ajuda, whose Executar opens it; no other command offers Executar.
+  test: tests/behavioral/contracts/test_admin_access.py::test_every_feature_opens_from_configurars_option_for_whoever_configures_keiko
+  guarantee: /configurar's option offers every feature /setup offers once, by its emoji and
+    its name in the server's language, and picking it opens that feature's setup for whoever
+    configures Keiko, a Gerente do Keiko included.
   broke: 'picking /moderações aniversários lembretes in /ajuda showed no Executar button:
     the help took a command''s feature from the name of the Python method behind it (`reminders`),
     while the birthdays feature is `reminders_birthday`.'

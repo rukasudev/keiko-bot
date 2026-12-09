@@ -19,9 +19,9 @@ facts:
     type: enum
     values: [none, enabled, disabled]
     description: Whether a category page is drawn right after one of its features was turned on or off from it, and which.
-  features:
-    type: text
-    description: The features of a category, joined in one phrase.
+  picks_managers:
+    type: boolean
+    description: Whether the reader of the server settings may change the Gerentes do Keiko, as an admin may.
   problems:
     type: text
     description: What Keiko is missing for one feature, a line each, or the line that all is good.
@@ -42,8 +42,17 @@ command:
       en-us: setup
       pt-br: configurar
     description:
-      en-us: Keiko shows you all features available and helps you set them up
-      pt-br: Keiko mostra todas as funcionalidades disponíveis e te ajuda a configurá-las
+      en-us: Keiko sets up welcomes, roles, link and word blocks, stream and video alerts, birthdays and XP
+      pt-br: Keiko configura boas-vindas, cargos, bloqueios, lives, vídeos, aniversários e XP do servidor
+    # open: parameter names in Python -> the parameter Discord shows
+    params:
+      feature:
+        name:
+          en-us: feature
+          pt-br: funcionalidade
+        description:
+          en-us: The feature you want to set up or manage right now
+          pt-br: A funcionalidade que você quer configurar ou gerenciar agora
 
 ui:
   # open: screen names -> a Card
@@ -69,8 +78,8 @@ ui:
             en-us: ⚙️ **Server Settings**
             pt-br: ⚙️ **Configurações do Servidor**
           description:
-            en-us: "-# Language, time zone and prefix"
-            pt-br: "-# Idioma, fuso horário e prefixo"
+            en-us: "-# Language, time zone, prefix, Keiko Managers and invite"
+            pt-br: "-# Idioma, fuso horário, prefixo, Gerentes do Keiko e convite"
         category:
           description:
             en-us: "$emoji **$name**\n-# $active of $total on · $brief"
@@ -163,6 +172,27 @@ ui:
           placeholder:
             en-us: Change prefix
             pt-br: Trocar prefixo
+        managers:
+          description:
+            en-us: "🛡️ **Keiko Managers**\nThe roles that can set me up too, besides the admins\n> $value"
+            pt-br: "🛡️ **Gerentes do Keiko**\nOs cargos que também podem me configurar, além dos admins\n> $value"
+          placeholder:
+            en-us: Pick roles
+            pt-br: Escolher cargos
+          overrides:
+            - when:
+                key: setup.facts.picks_managers
+                is: false
+              description:
+                en-us: "🛡️ **Keiko Managers**\nThe roles that can set me up too, besides the admins\n> $value\n-# Only someone who can **Manage Server** changes this list"
+                pt-br: "🛡️ **Gerentes do Keiko**\nOs cargos que também podem me configurar, além dos admins\n> $value\n-# Só quem pode **Gerenciar servidor** troca esta lista"
+        invite:
+          description:
+            en-us: "💌 **Keiko's invite**\nI show my invite in the messages I post here\n> $value"
+            pt-br: "💌 **Convite do Keiko**\nMostro o meu convite nas mensagens que eu posto aqui\n> $value"
+          placeholder:
+            en-us: Change
+            pt-br: Trocar
     permissions:
       place:
         en-us: "`${context.commands.setup}` › Permissions"
@@ -208,44 +238,17 @@ ui:
           description:
             en-us: "You can use the **Setup** button below to get started 🚀 or run `${context.commands.setup}` at any time to see and manage all my features!\n\nAll of this is easy to manage with Discord buttons, so you can edit, pause or turn off whatever you want ✏️"
             pt-br: "Use o botão **Configurar** abaixo para começar 🚀 ou rode `${context.commands.setup}` quando quiser para ver e gerenciar todas as minhas funcionalidades!\n\nE é tudo pelos botões do Discord: dá para editar, pausar ou desativar o que quiser de um jeito fácil! ✏️"
+        who:
+          description:
+            en-us: Admins and **Keiko Managers** set me up with `${context.commands.setup}`, and moderators use `${context.groups.moderations}`.
+            pt-br: Admins e **Gerentes do Keiko** me configuram pelo `${context.commands.setup}`, e moderadores usam o `${context.groups.moderations}`.
         help:
           description:
-            en-us: "To see every command I have, just tap **Help**. And if you ever get stuck, just call me with `${context.commands.support}` ❤️"
-            pt-br: "Para ver todos os meus comandos, toque em **Ajuda**. E se precisar de *aujuda*, é só chamar com `${context.commands.support}` ❤️"
+            en-us: "To see every command I have, just tap **Commands**. And if you ever get stuck, just call me with `${context.commands.support}` ❤️"
+            pt-br: "Para ver todos os meus comandos, toque em **Comandos**. E se precisar de *aujuda*, é só chamar com `${context.commands.support}` ❤️"
 
   # open: text names -> a text, or a table of texts
   texts:
-    greeting_category:
-      en-us: $emoji **$name:** $features.
-      pt-br: $emoji **$name:** $features.
-    # open: parent groups -> the group's name
-    categories:
-      moderations:
-        en-us: Moderation
-        pt-br: Moderação
-      notifications:
-        en-us: Notifications
-        pt-br: Notificações
-      community:
-        en-us: Community
-        pt-br: Comunidade
-      integrations:
-        en-us: Integrations
-        pt-br: Integrações
-    # open: parent groups -> what the group does, in one line
-    briefs:
-      moderations:
-        en-us: I welcome new members, give them roles and keep an eye on links in the server
-        pt-br: Recebo novos membros, dou cargos a eles e cuido dos links do servidor
-      notifications:
-        en-us: I let the server know when your creators go live or post, and on birthdays
-        pt-br: Aviso quando seus criadores entram ao vivo ou postam, e nos aniversários
-      community:
-        en-us: I bring the members closer and celebrate everyone who takes part in the chat and the calls
-        pt-br: Aproximo os membros e celebro quem participa do chat e das calls
-      integrations:
-        en-us: I connect the server to other platforms, like StreamElements
-        pt-br: Conecto o servidor a outras plataformas, como o StreamElements
     # open: time zone slugs of Commands.SERVER_TIMEZONES -> the zone's label
     timezones:
       brazil:
@@ -312,6 +315,28 @@ ui:
       message:
         en-us: I'm sorry, but I couldn't save that time zone. Please pick it again in the menu!
         pt-br: Desculpe, mas não consegui salvar esse fuso horário. Escolha de novo no menu!
+    refused_managers:
+      title:
+        en-us: Keiko Managers not saved
+        pt-br: Gerentes do Keiko não salvos
+      message:
+        en-us: I'm sorry, but I couldn't save those roles. Please pick them again in the menu!
+        pt-br: Desculpe, mas não consegui salvar esses cargos. Escolha de novo no menu!
+    refused_invite:
+      title:
+        en-us: Invite choice not saved
+        pt-br: Escolha do convite não salva
+      message:
+        en-us: I'm sorry, but I couldn't save that choice. Please pick it again in the menu!
+        pt-br: Desculpe, mas não consegui salvar essa escolha. Escolha de novo no menu!
+    everyone_manager:
+      title:
+        en-us: Everyone can't be a Keiko Manager
+        pt-br: Todo mundo não pode ser Gerente do Keiko
+      message:
+        en-us: I'm sorry, but `@everyone` would let every member set me up! Pick roles only your team has in **Keiko Managers**. 🐶
+        pt-br: Desculpe, mas com o `@everyone` todo membro poderia me configurar! Escolha cargos que só a sua equipe tem em **Gerentes do Keiko**. 🐶
+      refusal: field
 
   # open: button names -> a ButtonCopy
   buttons:

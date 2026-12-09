@@ -9,6 +9,7 @@ first screen of that setup offers Voltar back to the page it came from.
 """
 
 from dataclasses import replace
+from types import SimpleNamespace
 from itertools import cycle, islice
 
 import discord
@@ -17,12 +18,14 @@ import pytest
 from app.commands.setup.service import (
     PARENT_GROUPS,
     category_page,
+    change_setting,
     command_facts,
     open_setup_dashboard,
     settings_screen,
 )
 from app.constants import Commands
 from app.core import cache
+from app.core.servers import shows_invite
 from app.core.commands import setup_features
 from app.core.utils import command_text, fill, ml
 from app.data import data
@@ -109,11 +112,11 @@ def _button(message, label):
 
 
 def _category(name, locale=LOCALE):
-    return f"**{ml(f'{BASE}.ui.texts.categories.{name}', locale)}**"
+    return f"**{ml(f'texts.categories.{name}', locale)}**"
 
 
 def _category_title(name, locale=LOCALE):
-    return ml(f"{BASE}.ui.texts.categories.{name}", locale)
+    return ml(f"texts.categories.{name}", locale)
 
 
 def _page_note(page, pages, locale=LOCALE):
@@ -186,7 +189,7 @@ async def test_the_first_page_opens_a_category_turns_its_pages_and_comes_back(
     "label,title,description",
     [
         (
-            "buttons.help.label",
+            "buttons.commands.label",
             "help.ui.records.commands.title",
             "help.ui.records.commands.description",
         ),
@@ -196,7 +199,7 @@ async def test_the_first_page_opens_a_category_turns_its_pages_and_comes_back(
             "setup.ui.records.history.empty",
         ),
     ],
-    ids=["help", "history"],
+    ids=["commands", "history"],
 )
 async def test_each_card_button_answers_privately_with_its_screen(
     scenario_factory, deps, label, title, description
@@ -313,7 +316,7 @@ async def test_a_member_is_told_in_the_server_language_that_configurar_needs_an_
 
     await _configurar(scenario)
 
-    assert scenario.outputs[-1]["embed"]["title"] == _admin_only("pt-br")
+    assert _texts(scenario.live_messages[-1])[0] == f"## {_admin_only('pt-br')}"
 
 
 async def _open_settings(scenario):
@@ -333,15 +336,20 @@ def _selects(message):
     return [
         item
         for item in locators.walk_items(message.view)
-        if isinstance(item, discord.ui.Select)
+        if isinstance(item, (discord.ui.Select, discord.ui.RoleSelect))
     ]
 
 
 def _placeholders(locale):
     return [
         ml(f"{SETTINGS}.rows.{row}.placeholder", locale)
-        for row in ("language", "timezone", "prefix")
+        for row in ("language", "timezone", "prefix", "managers", "invite")
     ]
+
+
+def _select(message, row, locale=LOCALE):
+    placeholder = ml(f"{SETTINGS}.rows.{row}.placeholder", locale)
+    return next(select for select in _selects(message) if select.placeholder == placeholder)
 
 
 async def test_the_settings_screen_quotes_each_value_under_its_name(
@@ -395,16 +403,18 @@ async def test_the_prefix_line_names_the_servers_own_prefix(
 
 async def test_the_settings_screen_has_no_mention_row(scenario_factory, deps):
     """Lucas (PR15 round 2, e15): who a message mentions is chosen per
-    notification, so the server settings no longer hold a mention."""
+    notification, so the server settings no longer hold a mention; the one role
+    select is the Gerentes do Keiko's."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = await _open_settings(scenario)
 
     assert not any("@everyone" in text for text in _texts(message))
-    assert not [
+    roles = [
         select
         for select in _selects(message)
         if isinstance(select, discord.ui.RoleSelect)
     ]
+    assert roles == [_select(message, "managers")]
     assert [select.placeholder for select in _selects(message)] == _placeholders(LOCALE)
 
 
@@ -414,7 +424,7 @@ async def test_the_prefix_is_picked_from_the_closed_list_in_order(
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = await _open_settings(scenario)
 
-    prefix = _selects(message)[-1]
+    prefix = _select(message, "prefix")
     assert [option.value for option in prefix.options] == list(Commands.SERVER_PREFIXES)
     assert [option.label for option in prefix.options] == list(Commands.SERVER_PREFIXES)
     assert _labels(message) == [BACK], "no modal to type a prefix"
@@ -487,7 +497,7 @@ async def test_only_an_admin_changes_a_setting(scenario_factory, deps):
     await scenario.select_option("en-us", target=_placeholders(LOCALE)[0])
 
     assert _saved(deps)[Commands.SERVER_LANGUAGE_KEY] == "pt-br"
-    assert scenario.outputs[-1]["embed"]["title"] == _admin_only()
+    assert _texts(scenario.live_messages[-1])[0] == f"## {_admin_only()}"
     assert scenario.current_message is message
 
 
@@ -854,3 +864,88 @@ async def test_desativar_on_the_panel_gerenciar_drew_turns_it_back_into_the_page
         page
     ], "the panel was drawn over the page, never on a message of its own"
     await scenario.finish()
+
+
+async def test_an_admin_names_the_gerentes_do_keiko_on_their_role_select(
+    scenario_factory, deps
+):
+    """The server settings hold 🛡️ Gerentes do Keiko, "Em branco" until an admin picks
+    roles on its select; the roles picked are saved and quoted as mentions."""
+    scenario = await _configurar(_admin_scenario(scenario_factory))
+    message = await _open_settings(scenario)
+    empty = ml("texts.empty_value", LOCALE)
+    assert any(text.endswith(f"> {empty}") for text in _texts(message))
+
+    await scenario.select_option(
+        ["Moderator", "Member"], target=_placeholders(LOCALE)[3]
+    )
+
+    assert _saved(deps)[Commands.SERVER_MANAGERS_KEY] == ["201", "202"]
+    assert any(text.endswith("> <@&201> e <@&202>") for text in _texts(message))
+
+
+async def test_everyone_is_refused_as_a_gerente_where_it_is_picked(
+    scenario_factory, deps
+):
+    """Picking @everyone among the Gerentes do Keiko would let every member configure
+    Keiko: nothing is saved, the settings are drawn again with what was saved, and
+    one line under them says why."""
+    scenario = await _configurar(_admin_scenario(scenario_factory))
+    message = await _open_settings(scenario)
+    everyone = SimpleNamespace(id=scenario.guild.id, name="@everyone")
+
+    await scenario.select_option(
+        ["Moderator", everyone], target=_placeholders(LOCALE)[3]
+    )
+
+    assert _saved(deps)[Commands.SERVER_MANAGERS_KEY] == []
+    assert scenario.current_message is message
+    told = scenario.outputs[-1]
+    assert told["ephemeral"] is True
+    assert told["content"] == copy_text("setup.ui.errors.everyone_manager.message", LOCALE)
+
+
+async def test_a_gerente_reads_the_gerentes_but_only_an_admin_changes_them(
+    scenario_factory, deps
+):
+    """A Gerente do Keiko opens the settings and changes the rest, but reads the
+    Gerentes with no select and the line that only Manage Server changes them; a
+    pick that reaches Keiko anyway is refused."""
+    guild = create_guild()
+    gerente = create_member(guild, id=557, name="Gerente", roles=["Moderator"])
+    gerente.guild_permissions = discord.Permissions.none()
+    scenario = scenario_factory(locale=LOCALE, guild=guild, user=gerente)
+    recorded_server(deps.mongo_client, guild.id, language=LOCALE, managers=["201"])
+    await _configurar(scenario)
+    message = await _open_settings(scenario)
+
+    told = copy_text(
+        f"{SETTINGS}.rows.managers.overrides.0.description", LOCALE, value="<@&201>"
+    )
+    assert told in _texts(message)
+    assert not any(isinstance(item, discord.ui.RoleSelect) for item in _selects(message))
+
+    await scenario.select_option("no", target=_placeholders(LOCALE)[4])
+
+    assert _saved(deps)[Commands.SERVER_INVITE_KEY] is False
+    await scenario.run(change_setting, Commands.SERVER_MANAGERS_KEY, [])
+    assert _saved(deps)[Commands.SERVER_MANAGERS_KEY] == ["201"]
+
+
+async def test_the_invite_choice_is_saved_and_read_by_its_one_helper(
+    scenario_factory, deps
+):
+    """💌 Convite do Keiko reads Sim until an admin picks Não; `shows_invite` reads what
+    was saved."""
+    scenario = await _configurar(_admin_scenario(scenario_factory))
+    message = await _open_settings(scenario)
+    yes = ml("texts.boolean.yes", LOCALE)
+    assert any(text.endswith(f"> {yes}") for text in _texts(message))
+    assert await shows_invite(GUILD_ID) is True
+
+    await scenario.select_option("no", target=_placeholders(LOCALE)[4])
+
+    assert _saved(deps)[Commands.SERVER_INVITE_KEY] is False
+    assert await shows_invite(GUILD_ID) is False
+    no = ml("texts.boolean.no", LOCALE)
+    assert any(text.endswith(f"> {no}") for text in _texts(message))

@@ -16,13 +16,14 @@ from typing import Any, cast
 import discord
 
 import app.core.markdown as markdown
-from app.constants import DiscordLimits, FeaturePermissions
+from app.constants import DiscordLimits
 from app.constants import ViewConstants as view_constants
 from app.core import app_emojis, members
 from app.core.design import colour, component_accent, component_picture, look
 from app.core.emoji import leading_emoji, without_leading_emoji
 from app.core.images import Asset
-from app.core.utils import givable_role_ids, why_not_givable
+from app.core.servers import withheld_roles
+from app.core.utils import givable_role_ids, moderates_the_server, why_not_givable
 from app.forms.discord.interactions import (
     LATE_TEMPLATE,
     OPEN_PANEL,
@@ -256,25 +257,31 @@ class RolePicker(ValuesSelect, discord.ui.RoleSelect[Any]):
         self.warns_powerful = spec.warns_powerful
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        """Report the picked roles, split into those Keiko can give and the rest, the
-        ones that can moderate the server named apart when the select warns of them."""
+        """Report the picked roles, split into those Keiko can give for this member
+        and the rest, each with why, the ones that can moderate the server named apart
+        when the select warns of them."""
         guild = interaction.guild
         if not self.available_only or guild is None or guild.me is None:
             await super().callback(interaction)
             return
         givable = givable_role_ids(guild)
-        kept = [role for role in self.values if str(role.id) in givable]
+        withheld = await withheld_roles(interaction, self.values)
+        refused = {
+            str(role.id): why_not_givable(role)
+            for role in self.values
+            if str(role.id) not in givable
+        }
+        refused.update(
+            (role, why) for role, why in withheld.items() if role not in refused
+        )
+        kept = [role for role in self.values if str(role.id) not in refused]
         reported = Picked(
             tuple(str(role.id) for role in kept),
-            tuple(
-                (str(role.id), why_not_givable(role))
-                for role in self.values
-                if str(role.id) not in givable
-            ),
+            tuple(refused.items()),
             tuple(
                 str(role.id)
                 for role in kept
-                if self.warns_powerful and _moderates_the_server(role)
+                if self.warns_powerful and moderates_the_server(role)
             ),
         )
         await self.dispatcher.handle(interaction, self.custom_id or "", reported)
@@ -330,13 +337,6 @@ class OptionsPicker(ValuesSelect, discord.ui.Select[Any]):
 
 
 PICKERS = {"channel": ChannelPicker, "role": RolePicker, "user": UserPicker}
-
-
-def _moderates_the_server(role: discord.Role) -> bool:
-    powers = discord.Permissions(
-        **dict.fromkeys(FeaturePermissions.MODERATES_THE_SERVER, True)
-    )
-    return bool(role.permissions.value & powers.value)
 
 
 def _fit(text: str | None) -> str | None:

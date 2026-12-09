@@ -7,10 +7,13 @@ docs:
   description: >-
     Keiko says no without an error. A typed value refused gets an ephemeral message
     under the card, never inside it, and the modal reopens with what was typed; a
-    member's command Keiko will not run is an error card.
+    member's command Keiko will not run is an error card; a member who tries to
+    configure Keiko gets a card that says who may and how to become one, the invite to
+    add Keiko to their own server under it, and the Adicionar o Keiko link.
   when_to_use: >-
     A value a validator refused; Avançar with a required field empty; an item the list
-    already holds.
+    already holds; a member who is neither an admin nor a Gerente do Keiko trying
+    /configurar, a feature, a panel's button or a setting.
   dont:
   - Never tell a refusal inside the card.
   notes: >-
@@ -45,6 +48,20 @@ interface:
     description: >-
       One plain sentence under the card that removes itself, naming the fields, or the
       field to pick another item in.
+  - name: member
+    type: text
+    style: body
+    content: [commands.responses.admin_only]
+    description: >-
+      A member's refusal: "🔒 Só para admins", who configures Keiko there and that an
+      admin can add them to the Gerentes do Keiko, then, right under it in subtext, the
+      invite naming the feature the member tried ("Quer **Bloqueio de Links** no seu
+      servidor também?"), or Keiko's help when none was named.
+  - name: buttons
+    type: buttons
+    description: >-
+      Under a member's refusal, the Adicionar o Keiko link (message_actions), counting
+      the place it was shown in, `refusal-<feature>` or `refusal`.
 
   # Variants: the forms it takes, and what makes each appear.
   variants:
@@ -55,6 +72,10 @@ interface:
       pointing at the item, its error block writing `refusal: field`.
   - name: typed_again
     description: A refused modal opens again holding what was typed.
+  - name: member
+    description: >-
+      A member who may not configure Keiko: an ephemeral card of the refusal, the invite
+      under it and the Adicionar o Keiko link below the card, in the server's language.
 
   # Tests: the rules it must keep, and the tests that guarantee them.
   tests:
@@ -63,6 +84,12 @@ interface:
     by:
     - tests/behavioral/regressions/test_card.py::test_done_with_fields_missing_is_told_apart_from_the_card
     - tests/forms/form/test_form.py::test_a_refused_value_shows_the_error_and_keeps_the_screen
+  - rule: >-
+      A member who may not configure Keiko is refused privately, whatever they tried
+      (/configurar, a feature, a panel's button, a setting), with the invite naming the
+      feature and the link counting it.
+    by:
+    - tests/behavioral/contracts/test_admin_access.py::test_a_member_is_refused_with_the_invite_wherever_they_try_to_configure
   - rule: The modal reopens with what was typed.
     by:
     - tests/behavioral/regressions/test_card.py::test_a_refused_modal_step_is_told_apart_and_reopens_prefilled
@@ -91,6 +118,7 @@ interface:
     entry: The engine's ShowError after Form.refuse.
     files:
     - app/ui/embed.py:response_card
+    - app/ui/message_actions.py:refuse_member
     - app/ui/embed.py:is_field_refusal
     - app/forms/form/form.py:Form.refuse
     - app/forms/form/manager.py:Manager.refuse_change
@@ -102,3 +130,5 @@ interface:
     - errors.item_already_listed
     - errors.item_already_registered
     - errors.streamer_already_registered
+    - commands.responses.admin_only
+    - buttons.invite

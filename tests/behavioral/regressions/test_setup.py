@@ -50,8 +50,8 @@ async def test_a_language_pick_leaves_every_other_greeting_answering(
     (`Hooks.persistent_views`, added by `Events.on_ready`). Consumer that exposed it:
     the greeting's language select.
 
-    Guaranteed: a pick draws the new card on its own message, and the Help of another
-    greeting still opens the command list after it.
+    Guaranteed: a pick draws the new card on its own message, and the Comandos of
+    another greeting still opens the command list after it.
     """
     registered = GreetingsView()
     scenario = scenario_factory(locale="pt-br")

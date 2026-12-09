@@ -94,15 +94,6 @@ facts:
 
 command:
   slash:
-    subgroup:
-      en-us: xp
-      pt-br: xp
-    name:
-      en-us: levels
-      pt-br: níveis
-    description:
-      en-us: Keiko gives XP to members who chat or join calls and lovingly announces who levels up
-      pt-br: Keiko dá XP para quem conversa ou entra em call e anuncia com carinho quem sobe de nível
     # open: parameter names in Python -> the parameter Discord shows
     params:
       member:
@@ -607,15 +598,15 @@ ui:
         en-us: XP and Levels disabled
         pt-br: XP e Níveis desativado
       message:
-        en-us: I'm sorry, but I can't give the roles by level while XP and Levels is turned off in this server. Turn it on with `${context.commands.levels}` and try again 🐶
-        pt-br: Desculpe, mas não consigo dar os cargos por nível enquanto o XP e Níveis está desativado neste servidor. Ative pelo `${context.commands.levels}` e tente de novo 🐶
+        en-us: I'm sorry, but I can't give the roles by level while XP and Levels is turned off in this server. Turn it on in `${context.commands.setup}` and try again 🐶
+        pt-br: Desculpe, mas não consigo dar os cargos por nível enquanto o XP e Níveis está desativado neste servidor. Ative pelo `${context.commands.setup}` e tente de novo 🐶
     disabled:
       title:
         en-us: XP and Levels disabled
         pt-br: XP e Níveis desativado
       message:
-        en-us: I'm sorry, but XP and Levels is turned off in this server, so I'm not counting XP here. Ask someone on the server's team to turn it on with `${context.commands.levels}` and try again! 🐶
-        pt-br: Sinto muito, mas o XP e Níveis está desativado neste servidor, então não estou contando XP por aqui. Peça para alguém da equipe do servidor ativar pelo `${context.commands.levels}` e tente de novo! 🐶
+        en-us: I'm sorry, but XP and Levels is turned off in this server, so I'm not counting XP here. Ask someone on the server's team to turn it on in `${context.commands.setup}` and try again! 🐶
+        pt-br: Sinto muito, mas o XP e Níveis está desativado neste servidor, então não estou contando XP por aqui. Peça para alguém da equipe do servidor ativar pelo `${context.commands.setup}` e tente de novo! 🐶
     bot_profile:
       title:
         en-us: Bots have no profile

@@ -15,7 +15,7 @@ A command's `copy.yml`: the facts its texts read, then the fixed places the shar
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
 | `facts` | map of FactSpec | optional | The facts only this command's code passes, each read as `<key>.facts.<name>` by a rule and as `$<name>` by a text; a fact a second command needs moves to app/core/global.yml. |
-| `command` | CommandPlaces | optional | The fixed places Keiko's shared screens fill, each read under `<key>.command.`; `slash` is required for a command with cogs, `setup` and `stats` for one /setup offers. |
+| `command` | CommandPlaces | optional | The fixed places Keiko's shared screens fill, each read under `<key>.command.`; `slash` is required for a command with cogs, unless its cogs only run loops, `setup` and `stats` for one /setup offers. |
 | `ui` | CommandUi | optional | What the command draws itself, each block read under `<key>.ui.` by the one primitive that draws it. |
 
 ## FactSpec
@@ -59,8 +59,8 @@ The names and captions of a command's app commands, read by the `Translator` thr
 
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
-| `subgroup` | text in both locales or null | `null` | The subgroup under the parent group, written when the command declares a `group`; /setup quotes it on the row. Examples: `{"en-us": "birthdays", "pt-br": "aniversarios"}`. |
-| `name` | text in both locales | required | The slash command's name, or the label of a context menu. |
+| `subgroup` | text in both locales or null | `null` | The subgroup under the parent group, written when the command declares a `group` and its leaves sit in a subgroup of their own. Examples: `{"en-us": "birthdays", "pt-br": "aniversarios"}`. |
+| `name` | text in both locales or null | `null` | The slash command's name, or the label of a context menu; absent when every app command of the folder is one of `commands`. |
 | `description` | text in both locales or null | `null` | The slash command's caption, in the third person; a context menu has none. |
 | `params` | map of SlashParam | optional | The parameters, keyed by the parameter name in Python; read under `<key>.command.slash` with the type `params.<name>.name`. |
 | `commands` | map of SlashCommand | optional | The folder's other app commands, keyed by what each does; read with the namespace `<key>.command.slash.commands.<name>`. |
@@ -135,7 +135,7 @@ A line that tells the reader to do something by hand, and the buttons its messag
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
 | `text` | text in both locales | required | The line, which keeps naming the way to do it by hand; `$name` marks a value the code fills ($count, $days). |
-| `actions` | list of one of `report_problem`, `support`, `permissions` | required | The buttons the line's message carries, in the order of the design catalog's `message_actions` row. Examples: `["report_problem"]`. Rules: minItems 1. |
+| `actions` | list of one of `report_problem`, `support`, `invite`, `permissions` | required | The buttons the line's message carries, in the order of the design catalog's `message_actions` row. Examples: `["report_problem"]`. Rules: minItems 1. |
 
 ## Plural
 
@@ -178,7 +178,7 @@ One embed Keiko answers with, drawn by `response_embed`: an answer, a `ConfirmAc
 | `footer` | text in both locales or null | `null` | The closing subtext line: absent draws the standard /report line, null draws none, a text draws that text, `$name` marking a fact the code passes, and none when it fills to nothing. |
 | `empty` | text in both locales or null | `null` | The body drawn instead of `description` while there is nothing to list (the /setup permissions report). |
 | `overrides` | list of ResponseOverride | `[]` | The title or description drawn while a rule on the facts holds, the first item whose rule holds winning (the link check, once it would block the message). |
-| `actions` | list of one of `report_problem`, `support`, `permissions` | `[]` | The buttons the message carries that do what its text tells the reader to do by hand (its footer's `/suporte`), in the order of the design catalog's `message_actions` row; none when left out. Examples: `["support"]`. |
+| `actions` | list of one of `report_problem`, `support`, `invite`, `permissions` | `[]` | The buttons the message carries that do what its text tells the reader to do by hand (its footer's `/suporte`), in the order of the design catalog's `message_actions` row; none when left out. Examples: `["support"]`. |
 | `lines` | map of text in both locales | optional | Line templates the code repeats into the body, keyed by what each says (one line per category). |
 | `fields` | map of ResponseField | optional | The stacked fields below the body, drawn in the order written, keyed by the value the code gives each. |
 
@@ -191,7 +191,7 @@ One error, named by its block: a red embed through `response_error_embed`, or th
 | `title` | text in both locales | required | The error's title, without an emoji: the embed adds 🚨. Examples: `{"en-us": "Invalid Date", "pt-br": "Data Inválida"}`. |
 | `message` | text in both locales | required | What went wrong and how to recover; `$name` marks a value the code fills. |
 | `refusal` | one of `embed`, `field` | `"embed"` | How a form tells the error when it refuses what the admin did: `embed`, the red embed under 🚨; `field`, the message alone on a plain line under the screen, with no title, no red and no report line. Examples: `"field"`. |
-| `actions` | list of one of `report_problem`, `support`, `permissions` | `[]` | The buttons the error carries that do what its message tells the reader to do by hand (`/reportar`, `/suporte`, Editar on the item a refusal names), in the order of the design catalog's `message_actions` row; none when left out. Examples: `["report_problem", "support"]`. |
+| `actions` | list of one of `report_problem`, `support`, `invite`, `permissions` | `[]` | The buttons the error carries that do what its message tells the reader to do by hand (`/reportar`, `/suporte`, Editar on the item a refusal names), in the order of the design catalog's `message_actions` row; none when left out. Examples: `["report_problem", "support"]`. |
 | `overrides` | list of ErrorOverride | `[]` | The title or message drawn while a rule on the facts the code passes holds, the first item whose rule holds winning (an item already on the list, once its Editar sits under the line). |
 
 ## CommandButton

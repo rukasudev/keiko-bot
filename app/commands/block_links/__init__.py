@@ -1,14 +1,14 @@
 """Block links: the links a server refuses, declared once."""
 
-from app.commands.block_links.cog import Block, LinkCheck
+from app.commands.block_links.cog import LinkCheck
 from app.commands.block_links.service import FEATURE, check_edited, check_sent
 from app.core.commands import Command, Hooks
 
 COMMAND = Command(
     key="block_links",
-    cogs=(Block, LinkCheck),
+    cogs=(LinkCheck,),
     feature=FEATURE,
-    group="moderations",
+    category="moderations",
     on_setup=True,
     emoji="🚫",
     server_permissions=("manage_messages",),
