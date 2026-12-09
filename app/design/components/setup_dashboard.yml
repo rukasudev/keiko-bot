@@ -215,6 +215,7 @@ interface:
       page with it again.
     by:
     - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_the_first_page_and_help_show_their_gif
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_a_gif_with_words_comes_in_the_servers_language
     - tests/behavioral/contracts/test_setup_dashboard.py::test_only_the_first_page_draws_its_gif_and_voltar_draws_it_again
   - rule: >-
       The first page's GIF is a file its message carries until Keiko keeps it uploaded,

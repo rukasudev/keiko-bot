@@ -1257,12 +1257,31 @@ def test_a_card_whose_message_may_carry_no_file_keeps_its_own_picture():
     assert (header_of(view).accessory.media.url, card.files) == (own, ())
 
 
-async def test_once_kept_the_gifs_of_help_and_the_first_page_go_by_link(
-    configured, scenario_factory, monkeypatch
+@pytest.mark.parametrize("screen", ["greeting", "first_page", "help_admin"])
+async def test_a_gif_with_words_comes_in_the_servers_language(
+    scenario_factory, deps, screen
 ):
-    """Once the pictures are kept uploaded (at startup), /ajuda and the first page of
-    /configurar draw their GIF from its link and upload no file; the greeting, which
-    stays in its channel longer than a link lives, still carries its own."""
+    """The GIFs of the greeting, /ajuda and the first page of /configurar have words
+    in them, so, like a feature's intro, a server that speaks English gets the
+    English file and one that speaks Portuguese the Portuguese one."""
+    shared = Path(i18n.block(GIF_SCREENS[screen], Card).media)
+    carried = {}
+    for locale in LOCALES:
+        _view, carried[locale] = await opened(screen, scenario_factory, locale)
+
+    assert carried == {
+        locale: [f"{shared.stem}.{locale}{shared.suffix}"] for locale in LOCALES
+    }
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+async def test_once_kept_the_gifs_of_help_and_the_first_page_go_by_link(
+    configured, scenario_factory, monkeypatch, locale
+):
+    """Once the pictures are kept uploaded (at startup), one link for each language's
+    file, /ajuda and the first page of /configurar draw their GIF from the link of
+    the reader's language and upload no file; the greeting, which stays in its
+    channel longer than a link lives, still carries its own."""
     from app.core import images
     from app.forms.discord.callbacks import keep_setup_pictures
 
@@ -1273,8 +1292,8 @@ async def test_once_kept_the_gifs_of_help_and_the_first_page_go_by_link(
     await keep_setup_pictures()
 
     for screen in ("first_page", "help_admin", "greeting"):
-        view, carried = await opened(screen, scenario_factory, "pt-br")
-        named = gif_of(GIF_SCREENS[screen], "pt-br")
+        view, carried = await opened(screen, scenario_factory, locale)
+        named = gif_of(GIF_SCREENS[screen], locale)
         if screen == "greeting":
             assert (shown_gif(view), carried) == (
                 ("text", f"attachment://{named}"),
