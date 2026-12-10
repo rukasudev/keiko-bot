@@ -429,7 +429,12 @@ def test_from_empty_keiko_gets_its_settings_and_no_server_document(client, versi
     assert client.keiko.settings.find_one({}) == {
         "_id": "keiko",
         "options": {
-            "presence": {"status": "online", "activity": 0, "description": "/help"},
+            "presence": {
+                "status": "online",
+                "activity": 0,
+                "description": "/help",
+                "rotates": True,
+            },
             "prefix": "ke!",
             "owner_id": None,
             "operator": {},
@@ -511,7 +516,6 @@ def test_a_production_shaped_database_moves_to_the_new_collections(client, versi
         "timezone": "Europe/Lisbon",
         "prefix": "ke!",
         "managers": [],
-        "invite": True,
     }
     assert present["state"] == {
         "owner_id": "9", "present": True, "joined_at": JOINED, "left_at": None
@@ -538,7 +542,9 @@ def test_a_production_shaped_database_moves_to_the_new_collections(client, versi
     }
 
     keiko = client.keiko.settings.find_one({"_id": "keiko"})["options"]
-    assert keiko["presence"] == {"status": "idle", "activity": 2, "description": "/help"}
+    assert keiko["presence"] == {
+        "status": "idle", "activity": 2, "description": "/help", "rotates": True
+    }
     assert keiko["operator"] == {"admin_guild_id": 123, "admin_logs_channel_id": 456}
     assert client.keiko.integrations.find_one({"_id": "notion"})["options"] == {
         "enabled": True, "database_id": "db"

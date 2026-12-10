@@ -1,13 +1,14 @@
 """The stories of a setup's screens: the frame, the intro, the card and its fields,
 groups, lists and messages, the optionals page, the single choice and the text
 steps, the review, the questions after it and the activation; and /setup's own card,
-its pages, the server settings and the greeting; a member's refusal and /ajuda."""
+its pages, the server settings and the greeting; a member's refusal, /ajuda and
+/convidar."""
 from datetime import timedelta
 from unittest.mock import patch
 
 import discord
 
-from app.commands.help.service import send_help
+from app.commands.help.service import send_help, send_invite
 from app.commands.roles import service as roles_service
 from app.commands.setup.service import GreetingsView, open_setup_dashboard
 from app.core.commands import setup_features
@@ -466,4 +467,11 @@ async def help_admin(walk):
 async def help_member(walk):
     scenario = _someone(walk, discord.Permissions.none())
     await scenario.run(send_help, name="/ajuda")
+    walk.shoot(scenario)
+
+
+@walk("invite", "posted", "help")
+async def invite_posted(walk):
+    scenario = _someone(walk, discord.Permissions.none())
+    await scenario.run(send_invite, name="/convidar")
     walk.shoot(scenario)

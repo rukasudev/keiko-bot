@@ -5,7 +5,7 @@ facts:
     description: Whether a role a warning names sits above Keiko's highest role, which the admin fixes by dragging Keiko's role above it.
   admin_only:
     type: boolean
-    description: Whether every role a warning names is one only an admin may pick, a Gerente do Keiko's or one that can moderate the server, picked by a member who is no admin.
+    description: Whether every role a warning names is one only an admin may pick, a Tutor do Keiko's or one that can moderate the server, picked by a member who is no admin.
   channel:
     type: text
     description: A channel a line names, as its mention.
@@ -157,6 +157,9 @@ facts:
   step_number:
     type: number
     description: Which of the steps a setup walks in order a screen is on, for the counter of its footer.
+  people:
+    type: text
+    description: How many people Keiko keeps company in every server, summed and written for the reader ("98 mil", "98k").
   thousands:
     type: text
     description: A count in thousands, for a floor written in Portuguese ("5 mil+").

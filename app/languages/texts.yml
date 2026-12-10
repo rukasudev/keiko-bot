@@ -7,6 +7,10 @@ count_at_least:
   en-us: $count+
   pt-br: $thousands mil+
 
+count_in_thousands:
+  en-us: ${thousands}k
+  pt-br: $thousands mil
+
 date_label:
   en-us: $month_name $day
   pt-br: $day de $month_lower

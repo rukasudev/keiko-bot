@@ -265,7 +265,7 @@ def destination(guild_id: Any, channel_id: Any) -> Tuple[Any, Any]:
 
 def is_guild_admin(user: Any, managers: Iterable[str] = ()) -> bool:
     """Whether the member may configure Keiko: Administrator, Manage Server, or one of
-    the roles `managers` names, the server's Gerentes do Keiko."""
+    the roles `managers` names, the server's Tutores do Keiko."""
     permissions = getattr(user, "guild_permissions", None)
     if permissions and (permissions.administrator or permissions.manage_guild):
         return True
@@ -473,6 +473,16 @@ def at_least(count: int, locale: str) -> str:
         count=f"{count:,}",
         thousands=f"{count // 1000:,}".replace(",", "."),
     )
+
+
+def rounded_count(count: int, locale: str) -> str:
+    """A count as a person says it, the thousands rounded down from a thousand on:
+    "840", "98 mil", "98k"."""
+    if count < 1000:
+        return number_label(count, locale)
+
+    thousands = number_label(count // 1000, locale)
+    return fill(ml("texts.count_in_thousands", locale), thousands=thousands)
 
 
 def fill_placeholders(

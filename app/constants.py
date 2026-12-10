@@ -19,6 +19,7 @@ class DBConfigs:
     KEIKO_ACTIVITY: Final[str] = "activity"
     KEIKO_STATUS: Final[str] = "status"
     KEIKO_DESCRIPTION: Final[str] = "description"
+    KEIKO_ROTATES: Final[str] = "rotates"
     KEIKO_OWNER_ID: Final[str] = "owner_id"
     KEIKO_PREFIX: Final[str] = "prefix"
     KEIKO_PRESENCE: Final[str] = "presence"
@@ -71,6 +72,8 @@ class DBConfigs:
     CACHE_PICTURE_KEY: Final[str] = "cache:picture:{digest}"
     SETTINGS_MEMO_KEY: Final[str] = "settings:{guild_id}"
     COG_MEMO_KEY: Final[str] = "cog:{guild_id}:{cog}"
+    LANGUAGES_MEMO_KEY: Final[str] = "languages"
+    PRESENCE_MEMO_KEY: Final[str] = "presence"
     SETTINGS_MEMO_SIZE: Final[int] = 1024
     COG_CACHE_RETRY_SECONDS: Final[int] = 30
     COG_CACHE_WARN_SECONDS: Final[int] = 60 * 5
@@ -403,7 +406,6 @@ class Commands:
     SERVER_TIMEZONE_KEY: Final[str] = "timezone"
     SERVER_PREFIX_KEY: Final[str] = "prefix"
     SERVER_MANAGERS_KEY: Final[str] = "managers"
-    SERVER_INVITE_KEY: Final[str] = "invite"
     SERVER_SETTING_KEYS: Final[Tuple[str, ...]] = (
         SERVER_LANGUAGE_KEY,
         SERVER_TIMEZONE_KEY,
@@ -411,7 +413,6 @@ class Commands:
     )
     SERVER_SETTING_DEFAULTS: Final[Dict[str, Any]] = {
         SERVER_MANAGERS_KEY: (),
-        SERVER_INVITE_KEY: True,
     }
     SERVER_PREFIXES: Final[Tuple[str, ...]] = (
         "k!", "ke!", "ke?", "ke$", "kb!", "kb?", "kb$", "k?", "k$",
@@ -439,6 +440,11 @@ class Commands:
     INVITE_PLACE_PATTERN: Final[str] = r"[a-z0-9_-]{1,64}"
     INVITE_CLICKS_WINDOW_SECONDS: Final[int] = 60
     INVITE_CLICKS_RECORDED_PER_WINDOW: Final[int] = 120
+    INVITE_NOTICE_CHANCE: Final[float] = 0.1
+
+    # status
+    STATUS_ROTATION_SECONDS: Final[Tuple[int, int]] = (5 * 60, 10 * 60)
+    STATUS_LANGUAGES_SECONDS: Final[int] = 6 * 60 * 60
 
     # report
     REPORT_TEXT_MAX: Final[int] = 1000

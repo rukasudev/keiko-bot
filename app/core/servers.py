@@ -96,7 +96,7 @@ def default_prefix() -> str:
 
 def guess_server_settings(guild: Any) -> Dict[str, Any]:
     """The settings Keiko guesses for a server it records for the first time, with
-    no Gerentes do Keiko and the invite shown."""
+    no Tutores do Keiko."""
     locale = str(guild.preferred_locale)
     timezones = commands_constants.SERVER_GUESSED_TIMEZONES
     return {
@@ -111,9 +111,8 @@ def guess_server_settings(guild: Any) -> Dict[str, Any]:
 
 async def server_settings(guild_id: str) -> Dict[str, Any]:
     """The saved settings of a server, kept in this process between saves: its
-    language, time zone and prefix, its Gerentes do Keiko and whether its messages
-    show the invite, these two at their defaults while unsaved; ServerSettingsMissing
-    when it has none or lacks one of the first three."""
+    language, time zone and prefix, and its Tutores do Keiko, none while unsaved;
+    ServerSettingsMissing when it has none or lacks one of the first three."""
     options = await remembered(
         _settings_memo(guild_id),
         lambda: _saved_options(guild_id),
@@ -164,7 +163,7 @@ async def server_prefix(guild_id: str) -> str:
 
 
 async def server_managers(guild_id: str) -> List[str]:
-    """The ids of the roles a server named its Gerentes do Keiko, none while it has no
+    """The ids of the roles a server named its Tutores do Keiko, none while it has no
     settings, and never the server's own `@everyone`."""
     try:
         settings = await server_settings(guild_id)
@@ -175,20 +174,9 @@ async def server_managers(guild_id: str) -> List[str]:
     return [str(role) for role in roles if str(role) != str(guild_id)]
 
 
-async def shows_invite(guild_id: str) -> bool:
-    """Whether a server lets Keiko show his invite in the messages he posts there, as
-    it does until an admin turns it off."""
-    try:
-        settings = await server_settings(guild_id)
-    except ServerSettingsMissing:
-        return True
-
-    return bool(settings[commands_constants.SERVER_INVITE_KEY])
-
-
 async def may_configure(interaction: Any) -> bool:
     """Whether the member behind `interaction` may configure Keiko in its server:
-    Administrator, Manage Server, or one of the server's Gerentes do Keiko."""
+    Administrator, Manage Server, or one of the server's Tutores do Keiko."""
     if interaction.guild_id is None:
         return False
 
@@ -202,7 +190,7 @@ async def may_configure(interaction: Any) -> bool:
 async def may_moderate(interaction: Any) -> bool:
     """Whether the member behind `interaction` may run Keiko's moderator actions in
     its channel: Manage Messages or Administrator there, or one of the server's
-    Gerentes do Keiko."""
+    Tutores do Keiko."""
     if interaction.guild_id is None:
         return False
 
@@ -216,7 +204,7 @@ async def may_moderate(interaction: Any) -> bool:
 
 async def withheld_roles(interaction: Any, roles: Iterable[Any]) -> dict[str, str]:
     """The roles of `roles` the member behind `interaction` may not have Keiko give,
-    each id with why: a Gerente do Keiko's (`keiko_manager`) or one that lets its
+    each id with why: a Tutor do Keiko's (`keiko_manager`) or one that lets its
     holder moderate or manage the server (`powerful`); none for an admin."""
     if interaction.guild_id is None or is_guild_admin(interaction.user):
         return {}
@@ -239,7 +227,7 @@ def has_premium(_guild_id: str) -> bool:
 
 async def save_server_setting(guild_id: str, key: str, value: Any) -> None:
     """Save one setting of a server: InvalidServerSetting when its key cannot hold `value`
-    (the server's own `@everyone` among the Gerentes do Keiko included),
+    (the server's own `@everyone` among the Tutores do Keiko included),
     ServerSettingsMissing when the server has no settings to change."""
     if not _valid_setting(key, value) or _everyone_manages(guild_id, key, value):
         raise InvalidServerSetting(key)
@@ -293,8 +281,6 @@ def _valid_setting(key: str, value: Any) -> bool:
             and len(value) <= DiscordLimits.SELECT_VALUES
             and all(isinstance(role, str) and role.isdigit() for role in value)
         )
-    if key == commands_constants.SERVER_INVITE_KEY:
-        return isinstance(value, bool)
     if not isinstance(value, str):
         return False
     if key == commands_constants.SERVER_LANGUAGE_KEY:

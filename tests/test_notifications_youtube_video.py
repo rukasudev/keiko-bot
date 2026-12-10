@@ -193,18 +193,10 @@ async def test_a_channel_saved_by_the_old_pause_still_gets_its_video_notice(deps
     assert len(second.text_channels[0]._sent_messages) == 1
 
 
-@pytest.mark.behavioral
-async def test_a_video_notice_names_its_channel_beside_youtubes_logo_over_a_watch_button(
-    deps,
-):
-    """The video notice is YouTube's red, names the channel above the video's title
-    beside YouTube's own logo, sent along as a file, and ends with a link button that
-    opens the video."""
-    from pathlib import Path
-
+async def posted_video_notice(deps):
+    """The notice of a new video of pewdiepie, posted in the one server that follows
+    the channel with the message "{youtuber} posted {video_link}"."""
     from app.commands.youtube.service import VideoAnnouncement, announce_video
-    from app.constants import Style
-    from app.core.utils import ml
     from tests.generators.moderations import recorded_server
     from tests.mocks import create_guild
 
@@ -227,6 +219,23 @@ async def test_a_video_notice_names_its_channel_beside_youtubes_logo_over_a_watc
     )
 
     [notice] = guild.text_channels[0].get_all_messages()
+    return notice
+
+
+@pytest.mark.behavioral
+async def test_a_video_notice_names_its_channel_beside_youtubes_logo_over_a_watch_button(
+    deps,
+):
+    """The video notice is YouTube's red, names the channel above the video's title
+    beside YouTube's own logo, sent along as a file, and ends with a link button that
+    opens the video."""
+    from pathlib import Path
+
+    from app.constants import Style
+    from app.core.utils import ml
+
+    notice = await posted_video_notice(deps)
+
     embed = notice.embeds[0]
     [logo] = notice.attachments
     assert notice.content.startswith("PewDiePie posted"), "the channel as YouTube shows it"
@@ -240,6 +249,29 @@ async def test_a_video_notice_names_its_channel_beside_youtubes_logo_over_a_watc
     [button] = notice.view.children
     watch = ml("notifications_youtube_video.ui.buttons.watch.label", "en-us")
     assert (button.label, button.url) == (watch, LINK)
+
+
+@pytest.mark.behavioral
+@pytest.mark.parametrize(("drawn", "invited"), [(0.05, True), (0.5, False)])
+async def test_now_and_then_a_video_notice_carries_keikos_invite_beside_its_watch_button(
+    deps, monkeypatch, drawn, invited
+):
+    """About one video notice in ten carries Adicionar o Keiko after the watch button,
+    counting YouTube as its place; the others carry the watch button alone."""
+    import random
+
+    from app.constants import Commands
+    from app.core.utils import invite_url
+
+    monkeypatch.setattr(Commands, "INVITE_NOTICE_CHANCE", 0.1)
+    monkeypatch.setattr(random, "random", lambda: drawn)
+
+    notice = await posted_video_notice(deps)
+
+    invite = (ml("buttons.invite.label", "en-us"), invite_url("notice-youtube"))
+    shown = [(button.label, button.url) for button in notice.view.children]
+    assert shown[0][1] == LINK
+    assert shown[1:] == ([invite] if invited else [])
 
 
 CHANNEL = {"title": "PewDiePie", "customUrl": "@pewdiepie"}

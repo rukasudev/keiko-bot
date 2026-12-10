@@ -821,11 +821,13 @@ class PlatformLink:
     """Where an announcement's content airs on a streaming platform: the platform,
     which names the logo beside the account the embed names (`<platform>.png` under
     `Style.PLATFORM_LOGOS_ROOT`) and the application emoji of the link button (the
-    bot's own emoji uploaded under that name), the link and the button's label."""
+    bot's own emoji uploaded under that name), the link, the button's label and the
+    link buttons drawn after it (`beside`)."""
 
     platform: str
     url: str
     label: str
+    beside: tuple[discord.ui.Item[discord.ui.View], ...] = ()
 
     def button(self) -> discord.ui.Button[discord.ui.View]:
         """The link button under the announcement, with the platform's application
@@ -838,9 +840,10 @@ class PlatformLink:
         )
 
     def view(self) -> discord.ui.View:
-        """The row under the announcement: its link button alone."""
+        """The row under the announcement: its link button, then the ones beside it."""
         view: discord.ui.View = discord.ui.View(timeout=None)
-        view.add_item(self.button())
+        for item in (self.button(), *self.beside):
+            view.add_item(item)
         return view
 
     def logo(self, embed: discord.Embed) -> discord.File:
@@ -855,7 +858,7 @@ class PlatformLink:
         embed: discord.Embed,
         mentions: discord.AllowedMentions,
     ) -> discord.Message:
-        """Post `content` over `embed` in `channel` with the link button under them
+        """Post `content` over `embed` in `channel` with the link buttons under them
         and, where the channel takes files, the logo beside the account."""
         view = self.view()
         attaches = takes_files(channel)

@@ -33,6 +33,7 @@ LIVES = lives.LiveNotices(
     claim_seconds=constants.TWITCH_NOTIFIED_STREAM_TTL_SECONDS,
     live_link=TWITCH_PAGE_URL,
     link_variable="stream_link",
+    invite_place="notice-twitch",
 )
 
 

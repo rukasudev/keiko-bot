@@ -175,6 +175,7 @@ def test_no_section_markers():
 KEEPS_A_BLANK_AFTER_RETURN = (
     "app/core/design.py",
     "app/core/markdown.py",
+    "app/core/presence.py",
     "app/forms/form/looks.py",
     "app/ui/buttons.py",
     "scripts/keiko/designdoc",

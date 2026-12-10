@@ -21,7 +21,7 @@ facts:
     description: Whether a category page is drawn right after one of its features was turned on or off from it, and which.
   picks_managers:
     type: boolean
-    description: Whether the reader of the server settings may change the Gerentes do Keiko, as an admin may.
+    description: Whether the reader of the server settings may change the Tutores do Keiko, as an admin may.
   problems:
     type: text
     description: What Keiko is missing for one feature, a line each, or the line that all is good.
@@ -80,8 +80,8 @@ ui:
             en-us: ⚙️ **Server Settings**
             pt-br: ⚙️ **Configurações do Servidor**
           description:
-            en-us: "-# Language, time zone, prefix, Keiko Managers and invite"
-            pt-br: "-# Idioma, fuso horário, prefixo, Gerentes do Keiko e convite"
+            en-us: "-# Language, time zone, prefix and Keiko's Keepers"
+            pt-br: "-# Idioma, fuso horário, prefixo e Tutores do Keiko"
         category:
           description:
             en-us: "$emoji **$name**\n-# $active of $total on · $brief"
@@ -176,8 +176,8 @@ ui:
             pt-br: Trocar prefixo
         managers:
           description:
-            en-us: "🛡️ **Keiko Managers**\nThe roles that can set me up too, besides the admins\n> $value"
-            pt-br: "🛡️ **Gerentes do Keiko**\nOs cargos que também podem me configurar, além dos admins\n> $value"
+            en-us: "🛡️ **Keiko's Keepers**\nThe roles that can set me up too, besides the admins\n> $value"
+            pt-br: "🛡️ **Tutores do Keiko**\nOs cargos que também podem me configurar, além dos admins\n> $value"
           placeholder:
             en-us: Pick roles
             pt-br: Escolher cargos
@@ -186,15 +186,8 @@ ui:
                 key: setup.facts.picks_managers
                 is: false
               description:
-                en-us: "🛡️ **Keiko Managers**\nThe roles that can set me up too, besides the admins\n> $value\n-# Only someone who can **Manage Server** changes this list"
-                pt-br: "🛡️ **Gerentes do Keiko**\nOs cargos que também podem me configurar, além dos admins\n> $value\n-# Só quem pode **Gerenciar servidor** troca esta lista"
-        invite:
-          description:
-            en-us: "💌 **Keiko's invite**\nI show my invite in the messages I post here\n> $value"
-            pt-br: "💌 **Convite do Keiko**\nMostro o meu convite nas mensagens que eu posto aqui\n> $value"
-          placeholder:
-            en-us: Change
-            pt-br: Trocar
+                en-us: "🛡️ **Keiko's Keepers**\nThe roles that can set me up too, besides the admins\n> $value\n-# Only someone who can **Manage Server** changes this list"
+                pt-br: "🛡️ **Tutores do Keiko**\nOs cargos que também podem me configurar, além dos admins\n> $value\n-# Só quem pode **Gerenciar servidor** troca esta lista"
     permissions:
       place:
         en-us: "`${context.commands.setup}` › Permissions"
@@ -313,25 +306,18 @@ ui:
         pt-br: Desculpe, mas não consegui salvar esse fuso horário. Escolha de novo no menu!
     refused_managers:
       title:
-        en-us: Keiko Managers not saved
-        pt-br: Gerentes do Keiko não salvos
+        en-us: Keiko's Keepers not saved
+        pt-br: Tutores do Keiko não salvos
       message:
         en-us: I'm sorry, but I couldn't save those roles. Please pick them again in the menu!
         pt-br: Desculpe, mas não consegui salvar esses cargos. Escolha de novo no menu!
-    refused_invite:
-      title:
-        en-us: Invite choice not saved
-        pt-br: Escolha do convite não salva
-      message:
-        en-us: I'm sorry, but I couldn't save that choice. Please pick it again in the menu!
-        pt-br: Desculpe, mas não consegui salvar essa escolha. Escolha de novo no menu!
     everyone_manager:
       title:
-        en-us: Everyone can't be a Keiko Manager
-        pt-br: Todo mundo não pode ser Gerente do Keiko
+        en-us: Everyone can't be one of Keiko's Keepers
+        pt-br: Todo mundo não pode ser Tutor do Keiko
       message:
-        en-us: I'm sorry, but `@everyone` would let every member set me up! Pick roles only your team has in **Keiko Managers**. 🐶
-        pt-br: Desculpe, mas com o `@everyone` todo membro poderia me configurar! Escolha cargos que só a sua equipe tem em **Gerentes do Keiko**. 🐶
+        en-us: I'm sorry, but `@everyone` would let every member set me up! Pick roles only your team has in **Keiko's Keepers**. 🐶
+        pt-br: Desculpe, mas com o `@everyone` todo membro poderia me configurar! Escolha cargos que só a sua equipe tem em **Tutores do Keiko**. 🐶
       refusal: field
 
   # open: button names -> a ButtonCopy

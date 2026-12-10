@@ -26,8 +26,8 @@ responses:
       en-us: 🔒 Admins only
       pt-br: 🔒 Só para admins
     description:
-      en-us: Only the server's admins set me up here. If you think you should be able to, ask an admin to add you to the **Keiko Managers**!
-      pt-br: Quem me configura aqui são os admins do servidor. Se você acha que deveria conseguir, peça a um admin para liberar você nos **Gerentes do Keiko**!
+      en-us: Only the server's admins set me up here. If you think you should be able to, ask an admin to add you to **Keiko's Keepers**!
+      pt-br: Quem me configura aqui são os admins do servidor. Se você acha que deveria conseguir, peça a um admin para colocar você entre os **Tutores do Keiko**!
     media: intros/refusal_timido.gif
     card: true
     caption:
@@ -127,8 +127,8 @@ responses:
         en-us: "Everyone already has the `@everyone` role, so I don't need to give it"
         pt-br: "Todo mundo já tem o cargo `@everyone`, então nem preciso dar esse cargo"
       keiko_manager:
-        en-us: "The <@&$role> role is a **Keiko Manager** role, so only an admin can pick it"
-        pt-br: "O cargo <@&$role> é de **Gerente do Keiko**, então só um admin pode escolher esse cargo"
+        en-us: "The <@&$role> role is one of **Keiko's Keepers**, so only an admin can pick it"
+        pt-br: "O cargo <@&$role> está entre os **Tutores do Keiko**, então só um admin pode escolher esse cargo"
       powerful:
         en-us: "The <@&$role> role lets a member moderate or manage the server, so only an admin can pick it"
         pt-br: "O cargo <@&$role> deixa a pessoa moderar ou gerenciar o servidor, então só um admin pode escolher esse cargo"

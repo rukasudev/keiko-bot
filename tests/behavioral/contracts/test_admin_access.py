@@ -1,10 +1,10 @@
 """Who configures Keiko, everywhere it can be configured: an admin (Administrator or
-Manage Server) or a Gerente do Keiko (a role the server named in its settings) gets
+Manage Server) or a Tutor do Keiko (a role the server named in its settings) gets
 in; a moderator and a member get the refusal card, which says who may and how to
 become one, then invites them to add Keiko to their own server, the link counting
 where it was shown. A feature has no slash command of its own: /configurar opens
 each one, and every button that opens a panel keeps opening it. /moderação's actions
-answer whoever may manage messages and a Gerente do Keiko."""
+answer whoever may manage messages and a Tutor do Keiko."""
 
 from pathlib import Path
 
@@ -43,7 +43,7 @@ REFUSAL = "commands.responses.admin_only"
 
 def person(scenario_factory, kind):
     """A scenario whose member is `kind`: an administrator, a member with Manage
-    Server, a Gerente do Keiko (a role the server named, no permission of its own),
+    Server, a Tutor do Keiko (a role the server named, no permission of its own),
     a moderator (Manage Messages) or a member."""
     server = create_guild()
     server.me.guild_permissions = discord.Permissions.all()
@@ -112,7 +112,7 @@ async def configurar(scenario, feature=""):
 async def test_whoever_configures_keiko_opens_configurar_and_anyone_else_is_refused(
     scenario_factory, deps, kind, configures
 ):
-    """An admin and a Gerente do Keiko open /configurar's first page; a moderator
+    """An admin and a Tutor do Keiko open /configurar's first page; a moderator
     and a member get the refusal, privately."""
     scenario = person(scenario_factory, kind)
 
@@ -130,7 +130,7 @@ async def test_a_member_is_refused_with_the_invite_wherever_they_try_to_configur
 ):
     """A member is refused on /configurar, on /configurar with a feature, on an old
     greeting's feature button and on a server setting: each time the refusal names
-    who configures Keiko and the Gerentes do Keiko under its GIF (Lucas, GIFs round,
+    who configures Keiko and the Tutores do Keiko under its GIF (Lucas, GIFs round,
     2026-12), its file carried by the message, then invites them to add Keiko,
     naming the feature they tried when there was one, the link counting
     `refusal-<feature>`."""
@@ -147,7 +147,7 @@ async def test_a_member_is_refused_with_the_invite_wherever_they_try_to_configur
     await scenario.click("greetings:setup:default_roles")
     tried.append(("default_roles", refusal(scenario)))
 
-    await scenario.run(change_setting, Commands.SERVER_INVITE_KEY, False)
+    await scenario.run(change_setting, Commands.SERVER_PREFIX_KEY, "k!")
     tried.append(("", refusal(scenario)))
 
     pictured = Path(i18n.block(REFUSAL, Response).media_path(LOCALE)).name
@@ -183,7 +183,7 @@ async def test_every_feature_opens_from_configurars_option_for_whoever_configure
 
     Guaranteed: /configurar's option offers every feature /setup offers once, by its
     emoji and its name in the server's language, and picking it opens that feature's
-    setup for whoever configures Keiko, a Gerente do Keiko included.
+    setup for whoever configures Keiko, a Tutor do Keiko included.
     """
     scenario = person(scenario_factory, "gerente")
 
@@ -218,7 +218,7 @@ async def test_every_panel_button_opens_its_feature_without_a_slash_command(
     scenario_factory, deps, key
 ):
     """The Abrir de novo a message keeps (an expired form, an activation) opens its
-    feature for a Gerente do Keiko, after a restart too, with no slash command of the
+    feature for a Tutor do Keiko, after a restart too, with no slash command of the
     feature behind it."""
     scenario = person(scenario_factory, "gerente")
     view = discord.ui.View(timeout=None)
@@ -302,10 +302,10 @@ def powerful_role(server):
 async def test_only_an_admin_has_keiko_give_a_gerente_do_keikos_role(
     scenario_factory, deps, picker, why, kind, kept
 ):
-    """A Gerente do Keiko who is no admin cannot hand out, through a role Keiko gives
-    (auto roles, reaction roles, XP's reward roles, time roles), the Gerentes' role
+    """A Tutor do Keiko who is no admin cannot hand out, through a role Keiko gives
+    (auto roles, reaction roles, XP's reward roles, time roles), the Tutores' role
     or a role that lets its holder moderate or manage the server, which would make
-    him an admin who changes the Gerentes: the card refuses it where it is picked,
+    him an admin who changes the Tutores: the card refuses it where it is picked,
     with the line that says why only an admin can pick it, and keeps the rest; an
     admin picks it as any other role."""
     scenario = person(scenario_factory, kind)
@@ -341,7 +341,7 @@ async def test_moderation_answers_a_moderator_and_a_gerente_and_refuses_a_member
     scenario_factory, deps, kind, moderates
 ):
     """/moderação limpar opens its card for whoever may manage messages in the
-    channel and for a Gerente do Keiko, and tells a member they lack the
+    channel and for a Tutor do Keiko, and tells a member they lack the
     permission."""
     scenario = person(scenario_factory, kind)
 

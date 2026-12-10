@@ -120,7 +120,7 @@ the helpers it calls, and the whole of `app/commands` is linted by ruff and type
 | `on_setup`, `emoji` | Its row on /setup and the greeting; a command without `on_setup` is not offered there. |
 | `category` | Where /setup places it, a key of `PARENT_GROUPS`; the `group` unless declared. A command on /setup needs one. |
 | `channel_permissions`, `server_permissions`, `assigns_roles` | What Keiko needs for it, checked by the feature health line. |
-| `about_keiko` | `True` for a command about Keiko itself (help, report, ping, support), listed by /comandos in its own category, "Truques do Keiko", after the server's commands. |
+| `about_keiko` | `True` for a command about Keiko itself (help, report, ping, support, /convidar), listed by /comandos in its own category, "Truques do Keiko", after the server's commands. |
 | `configures` | `True` for the one command every feature is set up through (/configurar): a text, a trace and a report name it for a feature (`configure_command()`, `configure_path()`); the registry refuses two. |
 | `lazy` | `True` for a command whose cogs load once Keiko is ready instead of at startup (admin, config). |
 
@@ -136,12 +136,12 @@ locale (`tests/test_commands.py`), and a leaf name is taken once.
 Who a command is for is what /comandos sorts it by (`Listed.audience` in
 `app/core/app_commands.py`): what it declares in its `extras` (`{"audience":
 "admins"}` on /configurar and on the link check menu, which every member sees so a
-Gerente do Keiko sees them too), else Discord's default permissions of it or of its
+Tutor do Keiko sees them too), else Discord's default permissions of it or of its
 group (Manage Messages, moderators; Manage Server or Administrator, admins), else
 everyone. Whoever may configure Keiko is one rule, `is_guild_admin(user, managers)`
-(Administrator, Manage Server, or a role of the server's Gerentes do Keiko), read by
+(Administrator, Manage Server, or a role of the server's Tutores do Keiko), read by
 `may_configure(interaction)` in `app/core/servers.py` at every gate; a moderator's
-action reads `may_moderate(interaction)` (Manage Messages in the channel, or a Gerente).
+action reads `may_moderate(interaction)` (Manage Messages in the channel, or a Tutor).
 Whoever is refused gets `refuse_member(interaction, feature)`
 (`app/ui/message_actions.py`), with the invite.
 
@@ -561,6 +561,12 @@ that writes no footer, as every form step does.
   where the channel lets Keiko attach files, the platform's logo
   (`app/assets/platforms/<platform>.png`) beside the account, sent along as a file;
   `MessagePreviewView(..., link=)` draws the same button and logo on the preview.
+  A `PlatformLink` draws its `beside` buttons after the watch button: about one
+  posted notice in ten (`Commands.INVITE_NOTICE_CHANCE`) carries Keiko's invite there,
+  `notice_invite(locale, place)` (`app/ui/buttons.py`), its link counting the place
+  the notice declares (`LiveNotices.invite_place`: `notice-twitch`, `notice-kick`,
+  `notice-youtube-live`; `notice-youtube` for a video); the preview never draws it, and a live's status
+  edits draw the watch button alone.
 - Statistics: `figure_lines(key, [Figure(name, emoji, value), ...], locale)` draws each
   figure as `emoji **label:** value` with the label from `command.stats.figures.<name>`
   of the `Stats` block, or `command.stats.empty` alone while there is no figure; a

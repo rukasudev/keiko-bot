@@ -12,7 +12,7 @@ docs:
     add Keiko to their own server under it, and the Adicionar o Keiko link.
   when_to_use: >-
     A value a validator refused; Avançar with a required field empty; an item the list
-    already holds; a member who is neither an admin nor a Gerente do Keiko trying
+    already holds; a member who is neither an admin nor a Tutor do Keiko trying
     /configurar, a feature, a panel's button or a setting.
   dont:
   - Never tell a refusal inside the card.
@@ -54,7 +54,7 @@ interface:
     content: [commands.responses.admin_only]
     description: >-
       A member's refusal: "🔒 Só para admins", who configures Keiko there and that an
-      admin can add them to the Gerentes do Keiko, then, right under it in subtext, the
+      admin can add them to the Tutores do Keiko, then, right under it in subtext, the
       invite naming the feature the member tried ("Quer **Bloqueio de Links** no seu
       servidor também?"), or Keiko's help when none was named.
   - name: media

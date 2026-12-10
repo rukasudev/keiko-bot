@@ -3,6 +3,7 @@ status and the admin's message, each server in its own language."""
 
 import asyncio
 import logging
+import random
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -11,6 +12,7 @@ import pytest
 from dateutil import parser
 from redis.exceptions import ConnectionError as RedisConnectionError
 
+from app.constants import Commands
 from app.core.design import platform_colour
 from app.commands.twitch import service as notifications_twitch
 from app.commands.twitch.service import (
@@ -21,7 +23,7 @@ from app.commands.twitch.service import (
 )
 from app.core import lives
 from app.core.lives import is_more_than_one_hour
-from app.core.utils import ml
+from app.core.utils import invite_url, ml
 from app.data import data
 from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server, seed_cog
@@ -631,6 +633,29 @@ async def test_a_live_that_ends_takes_its_watch_button_off_the_notice(deps, serv
     assert notices(servers.second) == [notice]
     assert footers(servers.second) == [footer("online")]
     assert [button.url for button in notice.view.children] == [LIVES.link("gaules")]
+
+
+@pytest.mark.behavioral
+@pytest.mark.parametrize(("drawn", "invited"), [(0.05, True), (0.1, False), (0.5, False)])
+async def test_now_and_then_a_live_notice_carries_keikos_invite_beside_its_watch_button(
+    deps, servers, monkeypatch, drawn, invited
+):
+    """About one live notice in ten (`Commands.INVITE_NOTICE_CHANCE`, a number drawn
+    under it) carries a second link, Adicionar o Keiko, after the watch button,
+    counting the notice's platform as its place; the others carry the watch button
+    alone. The streaming commands share this post, so Kick and YouTube lives do the
+    same under their own platform."""
+    monkeypatch.setattr(Commands, "INVITE_NOTICE_CHANCE", 0.1)
+    monkeypatch.setattr(random, "random", lambda: drawn)
+    follow(deps, servers.second.id, servers.second.text_channels[0].id)
+
+    await handle_send_streamer_notification("gaules")
+
+    [notice] = notices(servers.second)
+    invite = (ml("buttons.invite.label", "en-us"), invite_url("notice-twitch"))
+    shown = [(button.label, button.url) for button in notice.view.children]
+    assert shown[0][1] == LIVES.link("gaules")
+    assert shown[1:] == ([invite] if invited else [])
 
 
 @pytest.mark.unit

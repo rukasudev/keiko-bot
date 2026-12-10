@@ -1,5 +1,6 @@
 """Keiko's generic buttons, and the copy block a button reads."""
 
+import random
 from typing import Any, Callable
 
 import discord
@@ -118,6 +119,16 @@ class InviteButton(discord.ui.Button):
             style=discord.ButtonStyle.link,
             url=invite_url(source),
         )
+
+
+def notice_invite(locale: str | discord.Locale, place: str) -> tuple[InviteButton, ...]:
+    """The invite a streaming notice carries beside its watch button once in
+    `Commands.INVITE_NOTICE_CHANCE` notices, drawn by `random.random`, its link
+    counting `place`."""
+    if random.random() >= Commands.INVITE_NOTICE_CHANCE:
+        return ()
+
+    return (InviteButton(locale, place),)
 
 
 class GenericButton(discord.ui.Button):

@@ -32,7 +32,7 @@ class Answered(Event):
 class Drafted(Event):
     """Part of the current step changed without confirming it, less the picked roles
     Keiko cannot give, which `refused` names with why (`above`, `managed`,
-    `everyone`, or, for a member who is no admin, `keiko_manager` for a Gerente do
+    `everyone`, or, for a member who is no admin, `keiko_manager` for a Tutor do
     Keiko's role and `powerful` for one that can moderate the server); `warned` names
     the kept roles that can moderate the server."""
 

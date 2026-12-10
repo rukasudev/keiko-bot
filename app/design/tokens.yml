@@ -264,6 +264,7 @@ interface:
   limits:
     description: 150
     step_line: 100
+    status: 128
 
   # Tests: the rules it must keep, and the tests that guarantee them.
   tests:

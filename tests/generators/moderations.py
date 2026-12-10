@@ -163,7 +163,6 @@ SERVER_SETTINGS = {
     "timezone": "America/Sao_Paulo",
     "prefix": "ks!",
     "managers": [],
-    "invite": True,
 }
 
 

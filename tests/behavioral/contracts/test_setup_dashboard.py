@@ -34,7 +34,7 @@ from pathlib import Path
 import discord
 import pytest
 
-from app.commands.help.service import send_commands, send_help
+from app.commands.help.service import send_commands, send_help, send_invite
 from app.commands.setup import service as setup
 from app.commands.setup.service import (
     GreetingsView,
@@ -588,7 +588,7 @@ async def test_whoever_may_configure_keiko_sets_a_feature_up_from_configurar(
     review.
 
     Guaranteed: whoever holds Administrator or Manage Server, or a role the server
-    named among its Gerentes do Keiko, opens /configurar, a category of it and a
+    named among its Tutores do Keiko, opens /configurar, a category of it and a
     feature's setup from that category.
     """
     scenario = admin(scenario_factory)
@@ -1165,6 +1165,8 @@ async def opened(screen, scenario_factory, locale):
     speaks(locale)
     if screen == "first_page":
         await configurar(scenario)
+    elif screen == "invite":
+        await scenario.run(send_invite, name="/convidar")
     else:
         scenario.user.guild_permissions = discord.Permissions(
             administrator=screen == "help_admin"
@@ -1179,12 +1181,14 @@ GIF_SCREENS = {
     "first_page": "setup.ui.cards.dashboard",
     "help_admin": "help.ui.cards.help",
     "help_member": "help.ui.cards.help",
+    "invite": "help.ui.cards.invite",
 }
 GIF_PLACES = {
     "greeting": "text",
     "first_page": "thumbnail",
     "help_admin": "title",
     "help_member": "title",
+    "invite": "title",
 }
 
 
@@ -1194,11 +1198,11 @@ async def test_the_greeting_the_first_page_and_help_show_their_gif(
     scenario_factory, deps, screen, locale
 ):
     """Lucas (GIFs round, 2026-12): the greeting Keiko posts on joining a server,
-    the first page of /configurar and /ajuda, both for whoever configures Keiko and
-    for a member, show the GIF their copy declares, in the reader's language, and
-    the message carries its file, where the copy places it: on /ajuda right under
-    the title, on the greeting under what Keiko can do, and on the first page small
-    beside the title, in place of Keiko's picture."""
+    the first page of /configurar, /ajuda, both for whoever configures Keiko and
+    for a member, and /convidar show the GIF their copy declares, in the reader's
+    language, and the message carries its file, where the copy places it: on /ajuda
+    and /convidar right under the title, on the greeting under what Keiko can do,
+    and on the first page small beside the title, in place of Keiko's picture."""
     view, carried = await opened(screen, scenario_factory, locale)
     named = gif_of(GIF_SCREENS[screen], locale)
 
@@ -1408,7 +1412,7 @@ def test_a_refused_setting_has_a_message_for_each_server_setting_only(locale):
         key[len(prefix) :].split(".")[0] for key in i18n.keys(locale) if key.startswith(prefix)
     }
 
-    assert sorted(refused) == ["invite", "language", "managers", "prefix", "timezone"]
+    assert sorted(refused) == ["language", "managers", "prefix", "timezone"]
 
 
 @pytest.mark.shared_contract("setup_features")

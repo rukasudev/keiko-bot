@@ -1,0 +1,80 @@
+name: invite
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: /convidar
+  category: display
+  description: >-
+    A card posted in the channel, beside Keiko's picture, that asks whether the reader
+    wants to take Keiko to their server: a few things Keiko does in one short block, the
+    badge GIF under it, and the Adicionar o Keiko link under the card.
+  when_to_use: /convidar.
+  dont:
+  - >-
+    Never list every feature or command on this card; two or three things, in plain
+    words.
+  - Never add a second button; the invite link is the card's one action.
+  notes: >-
+    Anyone may run it, in any channel, so it is posted for the whole channel to see and
+    carries its GIF as a file, since it stays there longer than a kept link lives. The
+    link counts the place it was shown in, `invite`. The page sets the picture and the
+    text roles.
+  open_questions: []
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: default
+  actions: []
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    content: [help.ui.cards.invite]
+    description: >-
+      "## 🏡 Quer me levar para o seu servidor?", Keiko's picture beside it.
+  - name: description
+    type: text
+    style: body
+    content: [help.ui.cards.invite]
+    description: A few things Keiko does, in one short block.
+  - name: media
+    type: image
+    content: [help.ui.cards.invite]
+    description: >-
+      The badge GIF the card's `media` names, full width right under the title and the
+      description, the file of the server's language.
+  - name: buttons
+    type: buttons
+    description: One row under the card, the Adicionar o Keiko link alone.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants:
+  - name: posted
+    description: >-
+      Posted in the channel /convidar ran in, in the server's language, its GIF a file
+      the message carries (none where Keiko may not attach files).
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: >-
+      /convidar posts, for the whole channel, a few things Keiko does with the badge GIF
+      in the server's language, and the Adicionar o Keiko link counting `invite`.
+    by:
+    - tests/behavioral/regressions/test_help.py::test_invite_shows_what_keiko_does_with_its_gif_and_the_link
+    - tests/behavioral/contracts/test_setup_dashboard.py::test_the_greeting_the_first_page_and_help_show_their_gif
+
+  # Source: the code that draws it.
+  source:
+    entry: /convidar (send_invite).
+    files:
+    - app/commands/help/service.py:invite_card
+    - app/commands/help/service.py:send_invite
+    - app/ui/embed.py:card_head
+    - app/ui/embed.py:card_media
+    content: [help.ui.cards.invite, buttons.invite]

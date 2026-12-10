@@ -102,12 +102,13 @@ How one button of app/languages/buttons.yml looks wherever no row says otherwise
 
 ## Limits
 
-The most characters a text of a setup screen may hold.
+The most characters a text of a setup screen, or a line of Keiko's status, may hold.
 
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
 | `description` | number | required | The most characters of a setup's description under its title, which the tests hold every setup to. Examples: `150`. |
 | `step_line` | number | required | The most characters of the line under a step's subtitle, which the tests hold every step to. Examples: `100`. |
+| `status` | number | required | The most characters of a line of Keiko's status on Discord, Discord's limit for a custom status, which the tests hold every line of app/core/presence.yml to in both languages. Examples: `128`. |
 
 ## Rule
 

@@ -493,6 +493,21 @@ YAML_TYPES: tuple[YamlType, ...] = (
         ),
     ),
     YamlType(
+        name="presence.yml",
+        files="app/core/presence.yml",
+        schema="app.core.presence:Presence",
+        purpose=(
+            "The lines Keiko's status on Discord rotates through: each one's words in "
+            "both languages, how often it shows, the months it shows in and whether it "
+            "asks the reader to do something."
+        ),
+        readers=(
+            "app/core/presence.py: presence reads it, next_line picks the line shown "
+            "next and show_next shows it",
+            "app/core/jobs.py: StatusRotation shows the next line every few minutes",
+        ),
+    ),
+    YamlType(
         name="design/tokens.yml",
         files="app/design/tokens.yml",
         schema="app.core.design:Tokens",

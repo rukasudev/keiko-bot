@@ -1,4 +1,4 @@
-"""/config: Keiko's presence, changed by an operator."""
+"""/config: Keiko's presence, changed by an operator, and the rotation of his status."""
 
 import discord
 from discord import app_commands
@@ -9,6 +9,7 @@ from app.bot import DiscordBot
 from app.commands.config.service import (
     update_activity,
     update_description,
+    update_rotation,
     update_status,
 )
 from app.decorators import keiko_command
@@ -66,8 +67,8 @@ class Config(GroupCog, name="config"):  # noqa: D101 - discord.py sends a Group'
             await update_activity(self.bot, activity)
             await interaction.response.send_message(
                 (
-                    "Keiko's energy is buzzing with excitement! Activity updated "
-                    f"to `{activity.name}` successfully!"
+                    f"Activity updated to `{activity.name}`. The status stays pinned "
+                    "until `/config update rotation` resumes the rotation."
                 )
             )
 
@@ -84,10 +85,26 @@ class Config(GroupCog, name="config"):  # noqa: D101 - discord.py sends a Group'
             await update_description(self.bot, description)
             await interaction.response.send_message(
                 (
-                    "Keiko's world shines brighter with a new activity "
-                    f"description! Description updated to `{description}` successfully!"
+                    f"Description updated to `{description}`. The status stays "
+                    "pinned until `/config update rotation` resumes the rotation."
                 )
             )
+
+        @keiko_command(
+            name="rotation",
+            description="Keiko's status rotates again, or stops on the saved one",
+        )
+        async def set_rotation(
+            self, interaction: discord.Interaction, rotate: bool
+        ) -> None:
+            """Resume or pause the rotation of Keiko's status."""
+            await update_rotation(self.bot, rotate)
+            told = (
+                "Keiko's status rotates again from its next turn."
+                if rotate
+                else "Keiko's status stops rotating and shows the saved one."
+            )
+            await interaction.response.send_message(told)
 
 
 async def setup(bot: DiscordBot) -> None:

@@ -84,7 +84,7 @@ def keiko_admin_only(
     func: Callback[BindingT, P],
 ) -> Callback[BindingT, P]:
     """The command, answered only for whoever may configure Keiko (Administrator,
-    Manage Server or a Gerente do Keiko); anyone else is told so, with the invite,
+    Manage Server or a Tutor do Keiko); anyone else is told so, with the invite,
     naming the feature whose command it is."""
 
     async def wrapper(

@@ -3,7 +3,7 @@
 document."""
 
 from datetime import datetime, timezone
-from typing import Any, List, Mapping, Optional, Sequence, Set
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 
 from app.data.collection import Document, Repository
 
@@ -81,6 +81,20 @@ class Settings(Repository):
                 "state.present": False,
             }
         )
+
+    async def count_present_by_option(self, key: str) -> Dict[str, int]:
+        """How many servers Keiko is in hold each value of their option `key`."""
+        rows = await self._collection.aggregate(
+            [
+                {"$match": {"state.present": True}},
+                {"$group": {"_id": f"$options.{key}", "count": {"$sum": 1}}},
+            ]
+        )
+        return {
+            str(row["_id"]): int(row["count"])
+            for row in await rows.to_list()
+            if row["_id"] is not None
+        }
 
     async def aggregate_settings(
         self, pipeline: Sequence[Mapping[str, Any]]

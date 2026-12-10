@@ -308,7 +308,8 @@ class ButtonLook(Node):
 
 
 class Limits(Node):
-    """The most characters a text of a setup screen may hold."""
+    """The most characters a text of a setup screen, or a line of Keiko's status, may
+    hold."""
 
     description: int = Field(
         description="The most characters of a setup's description under its title, "
@@ -320,6 +321,13 @@ class Limits(Node):
         description="The most characters of the line under a step's subtitle, which "
         "the tests hold every step to.",
         examples=[100],
+        json_schema_extra={"role": "docs"},
+    )
+    status: int = Field(
+        description="The most characters of a line of Keiko's status on Discord, "
+        "Discord's limit for a custom status, which the tests hold every line of "
+        "app/core/presence.yml to in both languages.",
+        examples=[128],
         json_schema_extra={"role": "docs"},
     )
 

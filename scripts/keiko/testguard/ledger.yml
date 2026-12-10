@@ -1134,23 +1134,23 @@ entries:
 - id: pb-165
   test: tests/behavioral/regressions/test_help.py::test_the_help_lists_what_a_member_can_run
   guarantee: a member's /comandos, answered only to them, lists every slash command anyone
-    can run under the general commands on the first page, the ones about Keiko itself
-    (/help, /commands, /ping, /report, /support) under Keiko's Tricks on the next, then
-    every message app anyone can run under how to reach them on a page of their own, and
-    nothing that moderates or configures Keiko.
+    can run under the general commands on the first page, the ones about Keiko itself (/help,
+    /commands, /invite, /ping, /report, /support) under Keiko's Tricks on the next, then every
+    message app anyone can run under how to reach them on a page of their own, and nothing
+    that moderates or configures Keiko.
   broke: /help walked the bot's own list of slash commands and kept only those under /moderations,
     /notifications or /help, so a member never saw /birthday, /ping, /report, /support or
     the Translate Message menu (a menu was never in that list), got the groups' commands that
     only configure Keiko, and the lis…
 - id: pb-166
   test: tests/behavioral/regressions/test_help.py::test_the_help_adds_what_configures_keiko_for_whoever_manages_the_server
-  guarantee: whoever configures Keiko (Administrator, Manage Server or a Gerente do Keiko)
-    gets the slash commands that do (/configurar) under Setup first and the message apps
-    that configure Keiko, the link check among them, two fields a page, privately; whoever
-    may manage messages or is a Gerente do Keiko gets the moderator's commands (/moderação
-    limpar) under Moderation, after the general commands and Keiko's tricks and before the
-    message apps, which come last (Lucas, admin access round on the local bot); a moderator
-    who does not configure Keiko never sees /configurar.
+  guarantee: whoever configures Keiko (Administrator, Manage Server or a Tutor do Keiko) gets
+    the slash commands that do (/configurar) under Setup first and the message apps that configure
+    Keiko, the link check among them, two fields a page, privately; whoever may manage messages
+    or is a Tutor do Keiko gets the moderator's commands (/moderação limpar) under Moderation,
+    after the general commands and Keiko's tricks and before the message apps, which come
+    last (Lucas, admin access round on the local bot); a moderator who does not configure
+    Keiko never sees /configurar.
   broke: /help listed no /setup, no /integrations command and no message menu to anyone, and
     gave a moderator the same list as a member.
 - id: pb-167
@@ -1229,7 +1229,7 @@ entries:
   test: tests/behavioral/contracts/test_admin_access.py::test_every_feature_opens_from_configurars_option_for_whoever_configures_keiko
   guarantee: /configurar's option offers every feature /setup offers once, by its emoji and
     its name in the server's language, and picking it opens that feature's setup for whoever
-    configures Keiko, a Gerente do Keiko included.
+    configures Keiko, a Tutor do Keiko included.
   broke: 'picking /moderações aniversários lembretes in /ajuda showed no Executar button:
     the help took a command''s feature from the name of the Python method behind it (`reminders`),
     while the birthdays feature is `reminders_birthday`.'
@@ -1909,8 +1909,8 @@ entries:
     its caller passed kept no record of it on the screen its message keeps.
 - id: pb-272
   test: tests/scripts/test_design_page.py::test_the_site_links_only_repository_files_and_the_svg_it_draws
-  guarantee: the site writes no painted picture; every picture it links is a file of the
-    repository or an SVG it draws, so a Mac and CI write the same site.
+  guarantee: the site writes no painted picture; every picture it links is a file of the repository
+    or an SVG it draws, so a Mac and CI write the same site.
   broke: the page named each picture it drew (the step strips) by a digest of its PNG bytes,
     and the Pillow wheels pack the same pixels differently (zlib-ng on macOS, zlib on Linux),
     so the page `make docs` wrote on a Mac was stale in CI.
@@ -2043,7 +2043,14 @@ entries:
   test: tests/behavioral/regressions/test_language.py::test_a_screen_never_draws_a_copy_key_that_resolves_to_nothing
   guarantee: the /limpar card draws the words of every filter, never a key, and no test can
     draw a key that resolves to nothing.
-  broke: an edit of /limpar's copy dropped its table of message kinds, so Quais showed
-    `clear_messages.ui.texts.kinds.any` as its value and its select's labels; `ml` answers a
-    missing key with the key itself, so the tests compared the key with itself and the golden
-    book was recorded holding it.
+  broke: an edit of /limpar's copy dropped its table of message kinds, so Quais showed `clear_messages.ui.texts.kinds.any`
+    as its value and its select's labels; `ml` answers a missing key with the key itself,
+    so the tests compared the key with itself and the golden book was recorded holding it.
+- id: pb-292
+  test: tests/behavioral/regressions/test_runtime.py::test_a_pin_made_while_the_status_rotates_shows_what_a_restart_shows
+  guarantee: a pin made while the status rotates shows the saved presence with the pinned
+    part changed, the same thing pausing the rotation shows and the same thing a restart shows.
+  broke: while Keiko's status rotated, `/config update activity watching` showed "Watching"
+    over the rotated line but saved "Watching /help", and `/config update description` showed
+    a custom status but saved "Playing ...", so a restart or `/config update rotation` false
+    showed something else than the pin.

@@ -34,6 +34,13 @@ command:
         description:
           en-us: Keiko shows his response time right now
           pt-br: Keiko mostra o tempo de resposta dele agora
+      invite:
+        name:
+          en-us: invite
+          pt-br: convidar
+        description:
+          en-us: Keiko shows how to take him to your server
+          pt-br: Keiko mostra como levar ele para o seu servidor
 
 ui:
   # open: screen names -> a Card
@@ -66,6 +73,15 @@ ui:
           when:
             key: help.facts.configures
             is: false
+    invite:
+      title:
+        en-us: 🏡 Want to take me to your server?
+        pt-br: 🏡 Quer me levar para o seu servidor?
+      description:
+        en-us: I welcome everyone who arrives, let you know when your favorite streamers go live, and help with moderation. Tap **Add Keiko** below to bring me along! 🐾
+        pt-br: Eu dou boas-vindas a quem chega, aviso quando seus streamers favoritos entram ao vivo e ajudo na moderação. É só tocar em **Adicionar o Keiko** aqui embaixo! 🐾
+      media: intros/invite_cracha.gif
+      footer: null
 
   # open: text names -> a text, or a table of texts
   texts:

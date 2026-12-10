@@ -1,16 +1,17 @@
-"""/help, what Keiko does, and /commands, the commands a member can use."""
+"""/help, what Keiko does, /commands, the commands a member can use, and /invite, how
+to take Keiko to another server."""
 
 import discord
 
 from app.bot import DiscordBot
-from app.commands.help.service import send_commands, send_help
+from app.commands.help.service import send_commands, send_help, send_invite
 from app.decorators import keiko_command
 from app.translator import locale_str
 from app.types.cogs import Cog
 
 
 class Help(Cog, name=locale_str("help", type="name", namespace="help.command.slash")):
-    """The /help and /commands slash commands."""
+    """The /help, /commands and /invite slash commands."""
 
     def __init__(self, bot: DiscordBot) -> None:
         self.bot = bot
@@ -39,6 +40,20 @@ class Help(Cog, name=locale_str("help", type="name", namespace="help.command.sla
     async def command_list(self, interaction: discord.Interaction[DiscordBot]) -> None:
         """List the commands this member can use here."""
         await send_commands(interaction)
+
+    @keiko_command(
+        name=locale_str(
+            "invite", type="name", namespace="help.command.slash.commands.invite"
+        ),
+        description=locale_str(
+            "invite",
+            type="description",
+            namespace="help.command.slash.commands.invite",
+        ),
+    )
+    async def invite(self, interaction: discord.Interaction[DiscordBot]) -> None:
+        """Show, in the channel, how to take Keiko to another server."""
+        await send_invite(interaction)
 
 
 async def setup(bot: DiscordBot) -> None:
