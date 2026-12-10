@@ -1134,10 +1134,10 @@ entries:
 - id: pb-165
   test: tests/behavioral/regressions/test_help.py::test_the_help_lists_what_a_member_can_run
   guarantee: a member's /comandos, answered only to them, lists every slash command anyone
-    can run under the general commands on the first page, the ones about Keiko itself
-    (/help, /commands, /ping, /report, /support) under Keiko's Tricks on the next, then
-    every message app anyone can run under how to reach them on a page of their own, and
-    nothing that moderates or configures Keiko.
+    can run under the general commands on the first page, the ones about Keiko itself (/help,
+    /commands, /invite, /ping, /report, /support) under Keiko's Tricks on the next, then every
+    message app anyone can run under how to reach them on a page of their own, and nothing
+    that moderates or configures Keiko.
   broke: /help walked the bot's own list of slash commands and kept only those under /moderations,
     /notifications or /help, so a member never saw /birthday, /ping, /report, /support or
     the Translate Message menu (a menu was never in that list), got the groups' commands that

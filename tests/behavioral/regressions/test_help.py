@@ -1,11 +1,12 @@
 """/comandos (`/commands`): the paged list of the commands a member can use in the
 server, answered only to whoever asked, the commands everyone can run first and, for
-whoever may run them, the moderator's and the setup's; and /ajuda (`/help`), what
-Keiko does and where to start."""
+whoever may run them, the moderator's and the setup's; /ajuda (`/help`), what Keiko
+does and where to start; and /convidar (`/invite`), how to take Keiko to another
+server."""
 import discord
 import pytest
 
-from app.commands.help.service import send_commands, send_help
+from app.commands.help.service import send_commands, send_help, send_invite
 from app.core.facts import facts
 from app.core.utils import category_lines, ml
 from app.ui.embed import card_copy
@@ -104,7 +105,7 @@ async def test_the_help_lists_what_a_member_can_run(scenario_factory, locale):
 
     Guaranteed: a member's /comandos, answered only to them, lists every slash command
     anyone can run under the general commands on the first page, the ones about Keiko
-    itself (/help, /commands, /ping, /report, /support) under Keiko's Tricks on the
+    itself (/help, /commands, /invite, /ping, /report, /support) under Keiko's Tricks on the
     next, then every message app anyone can run under how to reach them on a page of
     their own, and nothing that moderates or configures Keiko.
     """
@@ -121,6 +122,7 @@ async def test_the_help_lists_what_a_member_can_run(scenario_factory, locale):
     assert {command.english for command in listed if command.about} == {
         "/help",
         "/commands",
+        "/invite",
         "/ping",
         "/report",
         "/support",
@@ -264,3 +266,30 @@ async def test_help_shows_what_keiko_does_and_where_to_start_for_its_reader(
         told = facts("setup", all_configured=False)
         hub = card_copy("setup.ui.cards.dashboard", locale, told).title
         assert card_texts(scenario.live_messages[-1].view)[0] == f"## {hub}"
+
+
+@pytest.mark.parametrize("locale", ["pt-br", "en-us"])
+async def test_invite_shows_what_keiko_does_with_its_gif_and_the_link(
+    scenario_factory, locale
+):
+    """/convidar, for anyone, posts for the whole channel a card asking whether they
+    want to take Keiko to their server, with a few things he does, and one button
+    under it, Adicionar o Keiko, whose link counts `invite` as its place."""
+    scenario = reader(scenario_factory, discord.Permissions.none(), locale)
+
+    await scenario.run(send_invite, name="/convidar")
+
+    copy = card_copy("help.ui.cards.invite", locale)
+    assert card_texts(scenario.current_message.view)[:2] == [
+        f"## {copy.title}",
+        copy.description,
+    ]
+    assert button_labels(scenario.current_message) == [ml("buttons.invite.label", locale)]
+    [invite] = [
+        item
+        for item in scenario.current_message.registered_items
+        if isinstance(item, discord.ui.Button) and item.url
+    ]
+    assert invite.url.endswith("?source=invite")
+    assert not scenario.outputs[-1]["ephemeral"]
+

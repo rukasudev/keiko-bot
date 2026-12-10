@@ -1,6 +1,6 @@
-"""/help, what Keiko does, and /commands, the commands a member can use, for the slash
-commands and the buttons that open them, Keiko's own prefix commands, and the reaction
-to a message that mentions Keiko."""
+"""/help, what Keiko does, /commands, the commands a member can use, and /invite, how
+to take Keiko to another server, for the slash commands and the buttons that open them,
+Keiko's own prefix commands, and the reaction to a message that mentions Keiko."""
 
 import contextlib
 import random
@@ -245,6 +245,25 @@ async def send_help(
     await interaction.response.send_message(
         view=view, ephemeral=True, **sent_files(view.files)
     )
+
+
+def invite_card(locale: str, *, pictured: bool = True) -> NamedCard:
+    """How to take Keiko to another server, a few things he does and the badge GIF
+    under them, the file carried by the message since it stays in its channel."""
+    copy = card_copy("help.ui.cards.invite", locale)
+    frame = component_frame("invite")
+    picture = design.component_picture("invite")
+    return card_head(frame, copy, picture, lasting=True, pictured=pictured)
+
+
+async def send_invite(interaction: discord.Interaction[DiscordBot]) -> None:
+    """Answer, in the channel, how to take Keiko to another server, with the invite
+    link counting this place, its GIF where Keiko may attach files."""
+    locale = await interaction_language(interaction)
+    pictured = interaction.app_permissions.attach_files
+    link = discord.ui.ActionRow(InviteButton(locale, "invite"))
+    view = CardMessage(invite_card(locale, pictured=pictured), link)
+    await interaction.response.send_message(view=view, **sent_files(view.files))
 
 
 def ping_message(

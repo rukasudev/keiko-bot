@@ -120,7 +120,7 @@ the helpers it calls, and the whole of `app/commands` is linted by ruff and type
 | `on_setup`, `emoji` | Its row on /setup and the greeting; a command without `on_setup` is not offered there. |
 | `category` | Where /setup places it, a key of `PARENT_GROUPS`; the `group` unless declared. A command on /setup needs one. |
 | `channel_permissions`, `server_permissions`, `assigns_roles` | What Keiko needs for it, checked by the feature health line. |
-| `about_keiko` | `True` for a command about Keiko itself (help, report, ping, support), listed by /comandos in its own category, "Truques do Keiko", after the server's commands. |
+| `about_keiko` | `True` for a command about Keiko itself (help, report, ping, support, /convidar), listed by /comandos in its own category, "Truques do Keiko", after the server's commands. |
 | `configures` | `True` for the one command every feature is set up through (/configurar): a text, a trace and a report name it for a feature (`configure_command()`, `configure_path()`); the registry refuses two. |
 | `lazy` | `True` for a command whose cogs load once Keiko is ready instead of at startup (admin, config). |
 
