@@ -113,7 +113,6 @@ from app.forms.form.responses.summary import (
     item_name,
     kept_items,
     led_by_its_list,
-    list_adder,
     list_adding,
     listed,
     panel_groups,
@@ -551,7 +550,7 @@ def panel_screen(
     groups = pictured_groups(groups, definition, document, looked)
     grouped, beside = _beside(definition, rows, groups)
     grouped = _titled_settings(grouped, panel, locale)
-    pages = _pages(definition, document, panel.pages, page, locale)
+    pages = _pages(definition, panel.pages, page, locale)
     footer = _footer(definition, document, rows, locale, empty, beside, bool(pages))
     reached = [
         _reached_by(definition, button)
@@ -663,7 +662,6 @@ def _beside(
 
 def _pages(
     definition: FormDefinition,
-    document: Mapping[str, Any],
     pages: Sequence[PanelPage],
     page: int,
     locale: str,
@@ -675,6 +673,7 @@ def _pages(
     heading = markdown.block_heading(shown.title)
     head = (heading, shown.description) if shown.description else (heading,)
     composition = definition.composition
+    keys = (composition.key,) if composition is not None else ()
     actions: tuple[Button, ...] = ()
 
     if len(pages) > 1:
@@ -685,18 +684,8 @@ def _pages(
             "next_page": Pressed(after, disabled=index == last),
         }
         actions = button_row("list", "pages", pressed, locale)
-    if composition is None:
-        return (PanelGroup(None, heading, (*head, *shown.lines), actions=actions),)
-
-    if composition.search is not None:
-        body = (*head, *shown.lines)
-        keys = (composition.key,)
-        return (PanelGroup(None, heading, body, actions=actions, keys=keys),)
-
-    count = len(items_of(document, composition.key))
-    add = list_adder(composition, count, f"add:{composition.key}", locale)
-    part = PanelPart(composition.key, head, add, shown.lines, actions)
-    return (PanelGroup(None, heading, (), (part,), keys=(composition.key,)),)
+    body = (*head, *shown.lines)
+    return (PanelGroup(None, heading, body, actions=actions, keys=keys),)
 
 
 def _footer(

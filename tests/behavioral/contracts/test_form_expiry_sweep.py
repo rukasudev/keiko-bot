@@ -7,7 +7,8 @@ session, open or closed, stayed in memory for the life of the process.
 
 Guaranteed here: the events cog runs the sweep on a loop that survives a failing
 pass; a pass takes the buttons off an abandoned form and closes its story as
-abandoned without posting engine lines; and sessions that ended are forgotten.
+abandoned without posting engine lines; and sessions that ended are forgotten,
+a screen that never opened included.
 """
 import logging
 
@@ -18,6 +19,7 @@ from app.constants import ViewConstants
 from app.forms.discord.views import ReopenButton
 from app.core import journey
 from app.core import trace as trace_service
+from tests.behavioral.flows import welcome
 from tests.behavioral.harness import locators
 from tests.behavioral.harness.driver import FormScenario
 from tests.mocks.discord import create_guild, create_member
@@ -112,3 +114,31 @@ async def test_a_sweep_forgets_the_sessions_that_ended(scenario):
 
     assert scenario.sessions == []
     assert scenario.held_sessions == [], "the adapter forgets its half too"
+
+
+async def test_a_screen_that_never_opened_is_forgotten_with_its_panel(
+    scenario, deps, monkeypatch
+):
+    """Broke as (test guard, 2026-12-08): the whole suite passed with the line that
+    files a screen opened from a panel among the bot's sessions taken out; a screen
+    whose opening Discord refused then stayed in the bot's memory for good, since
+    the sweep forgets only the sessions it holds.
+
+    Shared behaviour: `Runtime._continue` in `app/forms/discord/callbacks.py`, which
+    files a child session before its first screen is decided.
+    Exposed by: the designs of the welcome messages, opened from their panel while
+    the previews are still drawing.
+
+    Guaranteed: once their time is over, the panel and the screen it failed to open
+    are both forgotten, and the bot keeps nothing for either."""
+    drawn = welcome.slow_previews(monkeypatch)
+    welcome.seed(deps)
+    await scenario.start_command(welcome.FORM)
+    scenario.discord_refuses("response.edit_message", times=1)
+
+    await scenario.click("section:welcome_config/design")
+    drawn.set()
+    await scenario.sweep()
+
+    assert [event["kind"] for event in scenario.outputs].count("refused") == 1
+    assert scenario.held_sessions == [], "the screen that never opened stayed held"

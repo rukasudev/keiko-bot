@@ -2054,3 +2054,11 @@ entries:
     over the rotated line but saved "Watching /help", and `/config update description` showed
     a custom status but saved "Playing ...", so a restart or `/config update rotation` false
     showed something else than the pin.
+- id: pb-293
+  test: tests/behavioral/contracts/test_form_expiry_sweep.py::test_a_screen_that_never_opened_is_forgotten_with_its_panel
+  guarantee: once their time is over, the panel and the screen it failed to open are both
+    forgotten, and the bot keeps nothing for either.
+  broke: '(test guard, 2026-12-08): the whole suite passed with the line that files a screen
+    opened from a panel among the bot''s sessions taken out; a screen whose opening Discord
+    refused then stayed in the bot''s memory for good, since the sweep forgets only the sessions
+    it holds.'

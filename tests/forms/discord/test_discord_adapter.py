@@ -28,6 +28,7 @@ from app.forms.form.components import (
     SelectInput,
     TextInputs,
 )
+from tests.behavioral.flows import welcome as welcome_flow
 from tests.behavioral.flows.block_links import seed as seed_block_links
 from tests.behavioral.flows.common import seed_document
 from tests.behavioral.flows.welcome import ENABLED as WELCOME_ENABLED
@@ -832,28 +833,10 @@ async def test_a_parent_waiting_on_a_live_child_is_not_expired(v2):
 # ------------------------------------------------------- background previews
 
 
-def _slow_previews(monkeypatch):
-    drawn = asyncio.Event()
-
-    async def previews(
-        member, designs, title="WELCOME", background=None, *, locale="pt-br"
-    ):
-        await drawn.wait()
-        return {
-            design: f"https://cdn.discordapp.com/attachments/1/2/{design}.png"
-            for design in designs
-        }
-
-    from app.commands.welcome import service as welcome
-
-    monkeypatch.setattr(welcome, "generate_design_previews", previews)
-    return drawn
-
-
 async def test_a_click_that_opens_the_gallery_is_answered_before_the_previews_wait(
     v2, deps, monkeypatch
 ):
-    drawn = _slow_previews(monkeypatch)
+    drawn = welcome_flow.slow_previews(monkeypatch)
     monkeypatch.setattr(ViewConstants, "PREVIEW_WAIT_SECONDS", 0.05)
     seed_document(deps, "welcome_messages", WELCOME_ENABLED)
     scenario = await asyncio.wait_for(v2().start_command("welcome_messages"), timeout=2)
@@ -916,7 +899,7 @@ async def test_a_card_never_waits_longer_than_the_preview_budget(v2, monkeypatch
     """The card carries the banner of the chosen design, so it waits for the
     drawing, but only within a budget: previews that never arrive cost no
     screen, and the screens that show no design never wait at all."""
-    _slow_previews(monkeypatch)
+    welcome_flow.slow_previews(monkeypatch)
     monkeypatch.setattr(ViewConstants, "PREVIEW_WAIT_SECONDS", 0.05)
     scenario = await v2().start_command("welcome_messages")
 
@@ -1733,7 +1716,7 @@ async def test_the_design_picker_opened_from_the_welcome_panel_shows_previews(
 ):
     """Broke as: previews were drawn only for a setup, so the gallery an edit
     opened from the panel had no pictures."""
-    _slow_previews(monkeypatch).set()
+    welcome_flow.slow_previews(monkeypatch).set()
     seed_document(deps, "welcome_messages", WELCOME_ENABLED)
     scenario = await v2().start_command("welcome_messages")
 
