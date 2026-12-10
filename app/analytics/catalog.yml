@@ -370,7 +370,7 @@ events:
   invite.clicked:
     version: 1
     collection: activity
-    description: Someone followed Keiko's invite link, from the place it was shown in.
+    description: Someone followed Keiko's invite link, from the place it was shown in (help, refusal-<feature>, invite, notice-<platform>).
     recorded_in: app/integrations/http.py — invite
     actor: user
     props: [place]

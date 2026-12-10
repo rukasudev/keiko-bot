@@ -214,6 +214,17 @@ def _no_avatar_downloads():
 
 
 @pytest.fixture(autouse=True)
+def notices_without_invite(monkeypatch):
+    """AUTOUSE: a streaming notice carries Keiko's invite once in ten, at random; the
+    tests get none, and a test about the invite sets `Commands.INVITE_NOTICE_CHANCE`
+    itself."""
+    from app.constants import Commands
+
+    monkeypatch.setattr(Commands, "INVITE_NOTICE_CHANCE", 0.0)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def observability_isolation():
     """AUTOUSE: nenhum evento nem log vaza de um teste para o proximo."""
     from app.core import analytics, debug_logs, trace

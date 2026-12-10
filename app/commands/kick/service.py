@@ -37,6 +37,7 @@ LIVES = lives.LiveNotices(
     claim_seconds=constants.KICK_NOTIFIED_LIVE_TTL_SECONDS,
     live_link="https://kick.com/{name}",
     link_variable="stream_link",
+    invite_place="notice-kick",
 )
 
 

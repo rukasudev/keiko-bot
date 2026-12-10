@@ -36,6 +36,7 @@ LIVES = lives.LiveNotices(
     claim_seconds=constants.YOUTUBE_NOTIFIED_LIVE_TTL_SECONDS,
     live_link="https://www.youtube.com/@{name}/live",
     link_variable="stream_link",
+    invite_place="notice-youtube-live",
 )
 
 

@@ -37,6 +37,7 @@ from app.core.utils import (
 )
 from app.data import data
 from app.forms import item_values, items_of, without_scheme
+from app.ui.buttons import notice_invite
 from app.ui.embed import PlatformLink
 from app.ui.message_preview import MessagePreviewView
 
@@ -92,7 +93,8 @@ class LiveNotices:
     names the followed account (and the variable its messages name it with), the
     platform its last live is kept under and its notices are drawn for, the flow its
     logs carry, how long a live stays claimed, where an account's lives are watched
-    (`{name}` the account) and the variable its messages name that link with."""
+    (`{name}` the account), the variable its messages name that link with, and the
+    place the invite some of its notices carry counts (`invite_place`)."""
 
     key: str
     item_key: str
@@ -101,16 +103,22 @@ class LiveNotices:
     claim_seconds: int
     live_link: str
     link_variable: str
+    invite_place: str
 
     def link(self, name: str) -> str:
         """Where the lives of the account `name` are watched."""
         return self.live_link.format(name=name)
 
-    def watch(self, link: str, locale: str) -> PlatformLink:
+    def watch(
+        self,
+        link: str,
+        locale: str,
+        beside: tuple[discord.ui.Item[discord.ui.View], ...] = (),
+    ) -> PlatformLink:
         """The link button of a notice, opening `link`, with the command's
-        `ui.buttons.watch` label in `locale`."""
+        `ui.buttons.watch` label in `locale`, and the link buttons `beside` it."""
         label = ml(f"{self.key}.ui.buttons.watch.label", locale)
-        return PlatformLink(self.platform, link, label)
+        return PlatformLink(self.platform, link, label, beside)
 
 
 @dataclass(frozen=True)
@@ -240,8 +248,8 @@ async def announce_live(
     notification: Mapping[str, Any],
 ) -> None:
     """Post a live in the channel one server chose for it, in that server's language,
-    with its link button, pinging only who the notice mentions, and keep the message
-    to edit later."""
+    with its link button and, now and then, Keiko's invite beside it, pinging only who
+    the notice mentions, and keep the message to edit later."""
     notice = item_values(notification)
     mention = mention_of(notice.get("mention"), notice.get("mention_roles"))
     guild, channel = destination(guild_data.get("guild_id"), notice.get("channel"))
@@ -249,7 +257,8 @@ async def announce_live(
     written = one_message(notices, notice, live.called, live.link, locale)
 
     try:
-        message = await notices.watch(live.link, locale).post(
+        invite = notice_invite(locale, notices.invite_place)
+        message = await notices.watch(live.link, locale, invite).post(
             channel,
             mention.before(written),
             live.embed(locale),

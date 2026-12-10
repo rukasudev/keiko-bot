@@ -561,6 +561,12 @@ that writes no footer, as every form step does.
   where the channel lets Keiko attach files, the platform's logo
   (`app/assets/platforms/<platform>.png`) beside the account, sent along as a file;
   `MessagePreviewView(..., link=)` draws the same button and logo on the preview.
+  A `PlatformLink` draws its `beside` buttons after the watch button: about one
+  posted notice in ten (`Commands.INVITE_NOTICE_CHANCE`) carries Keiko's invite there,
+  `notice_invite(locale, place)` (`app/ui/buttons.py`), its link counting the place
+  the notice declares (`LiveNotices.invite_place`: `notice-twitch`, `notice-kick`,
+  `notice-youtube-live`; `notice-youtube` for a video); the preview never draws it, and a live's status
+  edits draw the watch button alone.
 - Statistics: `figure_lines(key, [Figure(name, emoji, value), ...], locale)` draws each
   figure as `emoji **label:** value` with the label from `command.stats.figures.<name>`
   of the `Stats` block, or `command.stats.empty` alone while there is no figure; a

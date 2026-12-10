@@ -30,6 +30,7 @@ from app.forms import item_values, items_of
 from app.forms.features.subscriptions import SubscriptionFeature
 from app.integrations.youtube import hub
 from app.integrations.youtube.client import VideoNotice
+from app.ui.buttons import notice_invite
 from app.ui.embed import PlatformLink, announcement_embed
 from app.ui.message_preview import MessagePreviewView
 
@@ -187,7 +188,8 @@ async def deliver_video(
     notification: Mapping[str, Any],
 ) -> None:
     """Post the announcement in the channel one server chose for it, with its link
-    button, pinging only who the notice mentions."""
+    button and, now and then, Keiko's invite beside it, pinging only who the notice
+    mentions."""
     notice = item_values(notification)
     mention = mention_of(notice.get("mention"), notice.get("mention_roles"))
     guild, channel = destination(guild_data.get("guild_id"), notice.get("channel"))
@@ -203,9 +205,9 @@ async def deliver_video(
     )
 
     try:
-        await watch_on_youtube(video_url(announcement.video_id), locale).post(
-            channel, mention.before(message), embed, mention.allowed
-        )
+        invite = notice_invite(locale, "notice-youtube")
+        watch = watch_on_youtube(video_url(announcement.video_id), locale, invite)
+        await watch.post(channel, mention.before(message), embed, mention.allowed)
     except discord.Forbidden as error:
         analytics.record_permission_failure(
             guild.id, "notifications_youtube_video", error
@@ -252,10 +254,15 @@ def video_url(video_id: str) -> str:
     return f"https://www.youtube.com/watch?v={video_id}"
 
 
-def watch_on_youtube(link: str, locale: str) -> PlatformLink:
-    """The link button of a video announcement, opening `link`."""
+def watch_on_youtube(
+    link: str,
+    locale: str,
+    beside: tuple[discord.ui.Item[discord.ui.View], ...] = (),
+) -> PlatformLink:
+    """The link button of a video announcement, opening `link`, and the link buttons
+    `beside` it."""
     label = ml("notifications_youtube_video.ui.buttons.watch.label", locale)
-    return PlatformLink("youtube", link, label)
+    return PlatformLink("youtube", link, label, beside)
 
 
 async def send_notification_preview(
