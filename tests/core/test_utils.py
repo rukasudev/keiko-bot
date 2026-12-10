@@ -491,7 +491,7 @@ class TestLocaleCopyAgreesWithThePlatform:
 class TestWhoConfiguresKeiko:
     """Whoever may set Keiko up in a server: an Administrator, a member with Manage
     Server (a moderator the owner trusts with the server's settings), or a member who
-    holds one of the roles the server named its Gerentes do Keiko."""
+    holds one of the roles the server named its Tutores do Keiko."""
 
     @pytest.mark.parametrize(
         ("permissions", "configures"),

@@ -25,7 +25,6 @@ from app.commands.setup.service import (
 )
 from app.constants import Commands
 from app.core import cache
-from app.core.servers import shows_invite
 from app.core.commands import setup_features
 from app.core.utils import command_text, fill, ml
 from app.data import data
@@ -343,7 +342,7 @@ def _selects(message):
 def _placeholders(locale):
     return [
         ml(f"{SETTINGS}.rows.{row}.placeholder", locale)
-        for row in ("language", "timezone", "prefix", "managers", "invite")
+        for row in ("language", "timezone", "prefix", "managers")
     ]
 
 
@@ -404,7 +403,7 @@ async def test_the_prefix_line_names_the_servers_own_prefix(
 async def test_the_settings_screen_has_no_mention_row(scenario_factory, deps):
     """Lucas (PR15 round 2, e15): who a message mentions is chosen per
     notification, so the server settings no longer hold a mention; the one role
-    select is the Gerentes do Keiko's."""
+    select is the Tutores do Keiko's."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = await _open_settings(scenario)
 
@@ -869,7 +868,7 @@ async def test_desativar_on_the_panel_gerenciar_drew_turns_it_back_into_the_page
 async def test_an_admin_names_the_gerentes_do_keiko_on_their_role_select(
     scenario_factory, deps
 ):
-    """The server settings hold 🛡️ Gerentes do Keiko, "Em branco" until an admin picks
+    """The server settings hold 🛡️ Tutores do Keiko, "Em branco" until an admin picks
     roles on its select; the roles picked are saved and quoted as mentions."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
     message = await _open_settings(scenario)
@@ -887,7 +886,7 @@ async def test_an_admin_names_the_gerentes_do_keiko_on_their_role_select(
 async def test_everyone_is_refused_as_a_gerente_where_it_is_picked(
     scenario_factory, deps
 ):
-    """Picking @everyone among the Gerentes do Keiko would let every member configure
+    """Picking @everyone among the Tutores do Keiko would let every member configure
     Keiko: nothing is saved, the settings are drawn again with what was saved, and
     one line under them says why."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
@@ -908,8 +907,8 @@ async def test_everyone_is_refused_as_a_gerente_where_it_is_picked(
 async def test_a_gerente_reads_the_gerentes_but_only_an_admin_changes_them(
     scenario_factory, deps
 ):
-    """A Gerente do Keiko opens the settings and changes the rest, but reads the
-    Gerentes with no select and the line that only Manage Server changes them; a
+    """A Tutor do Keiko opens the settings and changes the rest, but reads the
+    Tutores with no select and the line that only Manage Server changes them; a
     pick that reaches Keiko anyway is refused."""
     guild = create_guild()
     gerente = create_member(guild, id=557, name="Gerente", roles=["Moderator"])
@@ -925,27 +924,8 @@ async def test_a_gerente_reads_the_gerentes_but_only_an_admin_changes_them(
     assert told in _texts(message)
     assert not any(isinstance(item, discord.ui.RoleSelect) for item in _selects(message))
 
-    await scenario.select_option("no", target=_placeholders(LOCALE)[4])
+    await scenario.select_option("k!", target=_placeholders(LOCALE)[2])
 
-    assert _saved(deps)[Commands.SERVER_INVITE_KEY] is False
+    assert _saved(deps)[Commands.SERVER_PREFIX_KEY] == "k!"
     await scenario.run(change_setting, Commands.SERVER_MANAGERS_KEY, [])
     assert _saved(deps)[Commands.SERVER_MANAGERS_KEY] == ["201"]
-
-
-async def test_the_invite_choice_is_saved_and_read_by_its_one_helper(
-    scenario_factory, deps
-):
-    """💌 Convite do Keiko reads Sim until an admin picks Não; `shows_invite` reads what
-    was saved."""
-    scenario = await _configurar(_admin_scenario(scenario_factory))
-    message = await _open_settings(scenario)
-    yes = ml("texts.boolean.yes", LOCALE)
-    assert any(text.endswith(f"> {yes}") for text in _texts(message))
-    assert await shows_invite(GUILD_ID) is True
-
-    await scenario.select_option("no", target=_placeholders(LOCALE)[4])
-
-    assert _saved(deps)[Commands.SERVER_INVITE_KEY] is False
-    assert await shows_invite(GUILD_ID) is False
-    no = ml("texts.boolean.no", LOCALE)
-    assert any(text.endswith(f"> {no}") for text in _texts(message))

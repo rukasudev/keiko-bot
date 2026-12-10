@@ -76,7 +76,7 @@ interface:
   variants:
   - name: admin
     description: >-
-      For an admin or a Gerente do Keiko: the last block says to tap Configurar, which
+      For an admin or a Tutor do Keiko: the last block says to tap Configurar, which
       comes first under the card.
   - name: member
     description: >-

@@ -28,7 +28,7 @@ GERENTE_ROLE = "Moderator"
 
 def reader(scenario_factory, permissions, locale="pt-br", gerente=False):
     """A scenario whose member holds `permissions` in a server Keiko may do anything
-    in, and the role the server named among its Gerentes do Keiko when `gerente`."""
+    in, and the role the server named among its Tutores do Keiko when `gerente`."""
     server = create_guild()
     server.me.guild_permissions = discord.Permissions.all()
     roles = [GERENTE_ROLE] if gerente else []
@@ -161,10 +161,10 @@ async def test_the_help_adds_what_configures_keiko_for_whoever_manages_the_serve
     (`app/core/servers.py`), read by `send_commands`. Consumer that exposed it: /ajuda
     typed by a moderator with Manage Server, on the PR9 front-door review.
 
-    Guaranteed: whoever configures Keiko (Administrator, Manage Server or a Gerente do
+    Guaranteed: whoever configures Keiko (Administrator, Manage Server or a Tutor do
     Keiko) gets the slash commands that do (/configurar) under Setup first and the
     message apps that configure Keiko, the link check among them, two fields a page,
-    privately; whoever may manage messages or is a Gerente do Keiko gets the
+    privately; whoever may manage messages or is a Tutor do Keiko gets the
     moderator's commands (/moderação limpar) under Moderation, after the general
     commands and Keiko's tricks and before the message apps, which come last (Lucas,
     admin access round on the local bot); a moderator who does not configure Keiko

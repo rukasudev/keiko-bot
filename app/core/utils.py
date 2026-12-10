@@ -265,7 +265,7 @@ def destination(guild_id: Any, channel_id: Any) -> Tuple[Any, Any]:
 
 def is_guild_admin(user: Any, managers: Iterable[str] = ()) -> bool:
     """Whether the member may configure Keiko: Administrator, Manage Server, or one of
-    the roles `managers` names, the server's Gerentes do Keiko."""
+    the roles `managers` names, the server's Tutores do Keiko."""
     permissions = getattr(user, "guild_permissions", None)
     if permissions and (permissions.administrator or permissions.manage_guild):
         return True

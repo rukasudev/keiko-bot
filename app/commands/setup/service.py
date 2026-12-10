@@ -581,15 +581,12 @@ async def open_settings(interaction: discord.Interaction) -> None:
 
 
 def _setting_select(
-    key: str,
-    placeholder: str,
-    options: Dict[str, str],
-    read: Callable[[str], Any] = str,
+    key: str, placeholder: str, options: Dict[str, str]
 ) -> Select[discord.ui.View]:
     select: Select[discord.ui.View]
 
     async def chosen(interaction: discord.Interaction) -> None:
-        await change_setting(interaction, key, read(select.values[0]))
+        await change_setting(interaction, key, select.values[0])
 
     select = Select(placeholder, options, custom_callback=chosen, unique=1)
     return select
@@ -618,7 +615,7 @@ def _managers_select(
 
 
 async def refuse_everyone(interaction: discord.Interaction) -> None:
-    """Keep the Gerentes do Keiko as they were when @everyone is picked among them:
+    """Keep the Tutores do Keiko as they were when @everyone is picked among them:
     the settings drawn again, and one line under them saying why."""
     locale = await interaction_language(interaction)
     view = await settings_screen(_guild_id(interaction))
@@ -637,7 +634,7 @@ async def settings_screen(
     guild_id: str, picks_managers: bool = True
 ) -> discord.ui.LayoutView:
     """The server settings in the server's language, one row per value with what
-    changes it, the Gerentes do Keiko with their select only for an admin
+    changes it, the Tutores do Keiko with their select only for an admin
     (`picks_managers`), then Voltar."""
     base = "setup.ui.cards.settings"
     settings = await server_settings(guild_id)
@@ -685,20 +682,6 @@ async def settings_screen(
         picker = _managers_select(placeholder, managers)
         card.container.add_item(discord.ui.ActionRow(picker))
 
-    answer = "yes" if settings[Commands.SERVER_INVITE_KEY] else "no"
-    row = f"{base}.rows.invite"
-    body = fill(
-        ml(f"{row}.description", locale), value=ml(f"texts.boolean.{answer}", locale)
-    )
-    card_row(card.container, body)
-    answers = {value: ml(f"texts.boolean.{value}", locale) for value in ("yes", "no")}
-    invite = _setting_select(
-        Commands.SERVER_INVITE_KEY,
-        ml(f"{row}.placeholder", locale),
-        answers,
-        read=lambda value: value == "yes",
-    )
-    card.container.add_item(discord.ui.ActionRow(invite))
     _footer(card.container, copy.footer)
     return SetupView(card, _navigation("back", show_first_page, locale))
 
@@ -706,7 +689,7 @@ async def settings_screen(
 async def change_setting(
     interaction: discord.Interaction, key: str, value: Any
 ) -> None:
-    """Save one server setting whoever may configure Keiko picked, the Gerentes do
+    """Save one server setting whoever may configure Keiko picked, the Tutores do
     Keiko only an admin, then draw the settings screen again."""
     locale = await interaction_language(interaction)
     admin = is_guild_admin(interaction.user)

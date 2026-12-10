@@ -1144,13 +1144,13 @@ entries:
     only configure Keiko, and the lis…
 - id: pb-166
   test: tests/behavioral/regressions/test_help.py::test_the_help_adds_what_configures_keiko_for_whoever_manages_the_server
-  guarantee: whoever configures Keiko (Administrator, Manage Server or a Gerente do Keiko)
-    gets the slash commands that do (/configurar) under Setup first and the message apps
-    that configure Keiko, the link check among them, two fields a page, privately; whoever
-    may manage messages or is a Gerente do Keiko gets the moderator's commands (/moderação
-    limpar) under Moderation, after the general commands and Keiko's tricks and before the
-    message apps, which come last (Lucas, admin access round on the local bot); a moderator
-    who does not configure Keiko never sees /configurar.
+  guarantee: whoever configures Keiko (Administrator, Manage Server or a Tutor do Keiko) gets
+    the slash commands that do (/configurar) under Setup first and the message apps that configure
+    Keiko, the link check among them, two fields a page, privately; whoever may manage messages
+    or is a Tutor do Keiko gets the moderator's commands (/moderação limpar) under Moderation,
+    after the general commands and Keiko's tricks and before the message apps, which come
+    last (Lucas, admin access round on the local bot); a moderator who does not configure
+    Keiko never sees /configurar.
   broke: /help listed no /setup, no /integrations command and no message menu to anyone, and
     gave a moderator the same list as a member.
 - id: pb-167
@@ -1229,7 +1229,7 @@ entries:
   test: tests/behavioral/contracts/test_admin_access.py::test_every_feature_opens_from_configurars_option_for_whoever_configures_keiko
   guarantee: /configurar's option offers every feature /setup offers once, by its emoji and
     its name in the server's language, and picking it opens that feature's setup for whoever
-    configures Keiko, a Gerente do Keiko included.
+    configures Keiko, a Tutor do Keiko included.
   broke: 'picking /moderações aniversários lembretes in /ajuda showed no Executar button:
     the help took a command''s feature from the name of the Python method behind it (`reminders`),
     while the birthdays feature is `reminders_birthday`.'

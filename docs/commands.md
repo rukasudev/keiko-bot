@@ -136,12 +136,12 @@ locale (`tests/test_commands.py`), and a leaf name is taken once.
 Who a command is for is what /comandos sorts it by (`Listed.audience` in
 `app/core/app_commands.py`): what it declares in its `extras` (`{"audience":
 "admins"}` on /configurar and on the link check menu, which every member sees so a
-Gerente do Keiko sees them too), else Discord's default permissions of it or of its
+Tutor do Keiko sees them too), else Discord's default permissions of it or of its
 group (Manage Messages, moderators; Manage Server or Administrator, admins), else
 everyone. Whoever may configure Keiko is one rule, `is_guild_admin(user, managers)`
-(Administrator, Manage Server, or a role of the server's Gerentes do Keiko), read by
+(Administrator, Manage Server, or a role of the server's Tutores do Keiko), read by
 `may_configure(interaction)` in `app/core/servers.py` at every gate; a moderator's
-action reads `may_moderate(interaction)` (Manage Messages in the channel, or a Gerente).
+action reads `may_moderate(interaction)` (Manage Messages in the channel, or a Tutor).
 Whoever is refused gets `refuse_member(interaction, feature)`
 (`app/ui/message_actions.py`), with the invite.
 

@@ -511,7 +511,6 @@ def test_a_production_shaped_database_moves_to_the_new_collections(client, versi
         "timezone": "Europe/Lisbon",
         "prefix": "ke!",
         "managers": [],
-        "invite": True,
     }
     assert present["state"] == {
         "owner_id": "9", "present": True, "joined_at": JOINED, "left_at": None

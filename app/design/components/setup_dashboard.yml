@@ -155,10 +155,9 @@ interface:
   - name: settings
     description: >-
       The server settings: one row per value, the value quoted under what it is for, its
-      select under it: the language, the time zone, the prefix, the Gerentes do Keiko
+      select under it: the language, the time zone, the prefix, the Tutores do Keiko
       (roles that configure Keiko besides the admins, picked on a role select only an
-      admin sees, @everyone refused where it is picked) and whether Keiko shows his
-      invite in his messages (Sim or Não), then a grey Voltar.
+      admin sees, @everyone refused where it is picked), then a grey Voltar.
   - name: permissions
     description: >-
       Keiko's permissions: a `-#` line above the title says where the page lives

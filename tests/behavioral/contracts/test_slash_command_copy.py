@@ -15,7 +15,7 @@ lives in each command's `copy.yml` (`slash.*` and the blocks its cogs name) and 
 
 Discord (and discord.py) validate a context menu's callback the same way, only at
 tree build time, so the tree also carries every context menu as its cog registers it;
-what configures Keiko shows to every member (a Gerente do Keiko holds no permission of
+what configures Keiko shows to every member (a Tutor do Keiko holds no permission of
 its own), and /moderação only to whoever may manage messages.
 """
 import discord
@@ -145,7 +145,7 @@ async def test_building_the_tree_leaves_no_background_task_failing():
 async def test_what_configures_keiko_shows_to_every_member_and_moderation_to_moderators(
     payloads, name, kind, permissions
 ):
-    """/configurar and the link check menu show to every member, so a Gerente do Keiko
+    """/configurar and the link check menu show to every member, so a Tutor do Keiko
     (a role, no permission) finds them, and Keiko refuses everyone else with the
     invite; /moderação shows to whoever may manage messages (D306)."""
     command = next(payload for payload in payloads if payload["name"] == name)

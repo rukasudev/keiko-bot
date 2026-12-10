@@ -1,9 +1,12 @@
-"""data/0016 writes the Gerentes do Keiko and the invite choice on every server.
+"""data/0016 writes the Tutores do Keiko and the invite choice on every server.
 
 Guaranteed, so the database says what Keiko applies: every server saved before the two
-settings existed has no Gerentes do Keiko and shows the invite, as the bot read them
+settings existed has no Tutores do Keiko and shows the invite, as the bot read them
 until then; a server that already chose keeps its choice; a second run changes
 nothing.
+
+data/0017 takes the invite choice off every server again, so the mongo half, which
+runs every file in order, reads the managers only.
 
 The offline run goes through `up` over the project's Mongo fake, with `begin` replaced
 by a block that keeps the counts the way the runner's dry run prints them. The mongo
@@ -118,4 +121,4 @@ def test_production_servers_get_both_settings(server):
 
     assert counts == {"servers_with_managers": 1, "servers_with_invite": 1}
     assert options(server, BEFORE)["managers"] == []
-    assert options(server, CHOSEN)["invite"] is False
+    assert options(server, CHOSEN)["managers"] == ["55"]

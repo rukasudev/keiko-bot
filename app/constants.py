@@ -403,7 +403,6 @@ class Commands:
     SERVER_TIMEZONE_KEY: Final[str] = "timezone"
     SERVER_PREFIX_KEY: Final[str] = "prefix"
     SERVER_MANAGERS_KEY: Final[str] = "managers"
-    SERVER_INVITE_KEY: Final[str] = "invite"
     SERVER_SETTING_KEYS: Final[Tuple[str, ...]] = (
         SERVER_LANGUAGE_KEY,
         SERVER_TIMEZONE_KEY,
@@ -411,7 +410,6 @@ class Commands:
     )
     SERVER_SETTING_DEFAULTS: Final[Dict[str, Any]] = {
         SERVER_MANAGERS_KEY: (),
-        SERVER_INVITE_KEY: True,
     }
     SERVER_PREFIXES: Final[Tuple[str, ...]] = (
         "k!", "ke!", "ke?", "ke$", "kb!", "kb?", "kb$", "k?", "k$",
