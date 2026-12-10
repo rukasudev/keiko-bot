@@ -1,4 +1,5 @@
 import asyncio
+import random
 from datetime import datetime, time, timezone
 from typing import Dict, List
 
@@ -15,6 +16,7 @@ from app.core import (
     debug_logs,
     dispatch,
     logs_archive,
+    presence,
     trace,
 )
 from app.core.threads import to_thread
@@ -315,6 +317,44 @@ class DueSchedules(commands.Cog):
         await self.bot.wait_until_ready()
 
 
+class StatusRotation(commands.Cog):
+    """Every few minutes, `STATUS_ROTATION_SECONDS` apart at random, shows the next line
+    of Keiko's status while no operator pinned one."""
+
+    def __init__(self, bot: DiscordBot) -> None:
+        self.bot = bot
+        self.shown: str | None = None
+
+    async def cog_load(self) -> None:
+        """Start the loop."""
+        self.rotate.start()
+
+    async def cog_unload(self) -> None:
+        """Stop the loop."""
+        self.rotate.cancel()
+
+    @tasks.loop(seconds=constants.STATUS_ROTATION_SECONDS[0])
+    async def rotate(self) -> None:
+        """Show the next status line, then wait a while drawn anew."""
+        try:
+            self.shown = await presence.show_next(self.bot, self.shown)
+        except Exception as error:
+            logger.warn(
+                f"Status rotation failed: {type(error).__name__}: {error}",
+                log_type=logconstants.COMMAND_WARN_TYPE,
+            )
+
+        self.rotate.change_interval(
+            seconds=random.uniform(*constants.STATUS_ROTATION_SECONDS)
+        )
+
+    @rotate.before_loop
+    async def before_rotate(self) -> None:
+        """Wait for the bot to be ready."""
+        await self.bot.wait_until_ready()
+
+
 async def setup(bot: DiscordBot) -> None:
     await bot.add_cog(Analytics(bot))
     await bot.add_cog(DueSchedules(bot))
+    await bot.add_cog(StatusRotation(bot))

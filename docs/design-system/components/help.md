@@ -10,7 +10,7 @@ A private card about Keiko itself, beside Keiko's nerd picture, in short blocks 
 
 Variants:
 
-- `admin`: For an admin or a Gerente do Keiko: the last block says to tap Configurar, which comes first under the card.
+- `admin`: For an admin or a Tutor do Keiko: the last block says to tap Configurar, which comes first under the card.
 - `member`: For anyone else: the last block says where the commands and the support are, and no Configurar.
 
 Rows:

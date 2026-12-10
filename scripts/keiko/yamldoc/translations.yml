@@ -2743,6 +2743,48 @@ languages/locales.yml/Text.en-us:
 languages/locales.yml/Text.pt-br:
   en-us: What Keiko writes to a Portuguese-speaking server or member.
   pt-br: O que o Keiko escreve para um servidor ou membro que fala português.
+presence.yml:
+  en-us: 'The lines Keiko''s status on Discord rotates through: each one''s words in both languages,
+    how often it shows, the months it shows in and whether it asks the reader to do something.'
+  pt-br: 'As linhas pelas quais o status do Keiko no Discord gira: as palavras de cada uma nos
+    dois idiomas, com que frequência aparece, os meses em que aparece e se pede ao leitor para
+    fazer algo.'
+presence.yml/Presence:
+  en-us: '`app/core/presence.yml`: every line Keiko''s status rotates through.'
+  pt-br: '`app/core/presence.yml`: todas as linhas pelas quais o status do Keiko gira.'
+presence.yml/Presence.lines:
+  en-us: The status lines, keyed by what each says.
+  pt-br: As linhas do status, cada uma pela chave do que ela diz.
+presence.yml/StatusLine:
+  en-us: 'One line Keiko''s status may show: its words, how often, and when.'
+  pt-br: 'Uma linha que o status do Keiko pode mostrar: as palavras, com que frequência e quando.'
+presence.yml/StatusLine.text:
+  en-us: The words of the status, in each language; `$people` writes how many people Keiko keeps
+    company, a command is its `${context.commands...}`.
+  pt-br: As palavras do status, em cada idioma; `$people` escreve quantas pessoas o Keiko faz
+    companhia, e um comando é o seu `${context.commands...}`.
+presence.yml/StatusLine.weight:
+  en-us: 'How often the line shows against the others: a line of weight 2 shows twice as often
+    as one of weight 1.'
+  pt-br: 'Com que frequência a linha aparece frente às outras: uma linha de peso 2 aparece duas
+    vezes mais que uma de peso 1.'
+presence.yml/StatusLine.call_to_action:
+  en-us: Whether the line asks the reader to do something; two such lines never show one after
+    the other.
+  pt-br: Se a linha pede ao leitor para fazer algo; duas linhas assim nunca aparecem uma depois
+    da outra.
+presence.yml/StatusLine.months:
+  en-us: The months the line shows in, 1 to 12; every month when empty.
+  pt-br: Os meses em que a linha aparece, de 1 a 12; todo mês quando vazio.
+presence.yml/Text:
+  en-us: One text in both locales Keiko speaks, the node every form and copy file writes.
+  pt-br: Um texto nos dois idiomas que o Keiko fala, o nó que todo arquivo de form e de copy escreve.
+presence.yml/Text.en-us:
+  en-us: What Keiko writes to an English-speaking server or member.
+  pt-br: O que o Keiko escreve para um servidor ou membro que fala inglês.
+presence.yml/Text.pt-br:
+  en-us: What Keiko writes to a Portuguese-speaking server or member.
+  pt-br: O que o Keiko escreve para um servidor ou membro que fala português.
 global.yml:
   en-us: 'The facts no single command owns and the context Keiko already holds: each fact
     a rule reads as `global.facts.<name>` and a text as `$<name>`, with its type and what
@@ -2951,8 +2993,9 @@ design/tokens.yml/ButtonLook.emoji:
   pt-br: 'O emoji antes do texto do botão: vazio para nenhum, `:nome:` para um dos emojis de
     aplicação do Keiko.'
 design/tokens.yml/Limits:
-  en-us: The most characters a text of a setup screen may hold.
-  pt-br: O máximo de caracteres que um texto de uma tela de setup pode ter.
+  en-us: The most characters a text of a setup screen, or a line of Keiko's status, may hold.
+  pt-br: O máximo de caracteres que um texto de uma tela de setup, ou uma linha do status do Keiko,
+    pode ter.
 design/tokens.yml/Limits.description:
   en-us: The most characters of a setup's description under its title, which the tests hold
     every setup to.
@@ -2963,6 +3006,12 @@ design/tokens.yml/Limits.step_line:
     step to.
   pt-br: O máximo de caracteres da linha abaixo do subtítulo de uma etapa, que os testes cobram
     de toda etapa.
+design/tokens.yml/Limits.status:
+  en-us: The most characters of a line of Keiko's status on Discord, Discord's limit for a custom
+    status, which the tests hold every line of app/core/presence.yml to in both languages.
+  pt-br: O máximo de caracteres de uma linha do status do Keiko no Discord, o limite do Discord
+    para um status personalizado, que os testes cobram de toda linha do app/core/presence.yml
+    nos dois idiomas.
 design/tokens.yml/Rule:
   en-us: One rule of the design and the tests that guarantee it.
   pt-br: Uma regra do design e os testes que a garantem.

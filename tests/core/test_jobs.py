@@ -1,5 +1,6 @@
 """Keiko's own loops: what is due by now reaches the command that owns its kind, each
-kind on its own, the longest overdue first, and nothing is handed early."""
+kind on its own, the longest overdue first, and nothing is handed early; and the
+status rotation keeps turning, a failed turn logged, every few minutes."""
 
 import asyncio
 import logging
@@ -11,8 +12,9 @@ from unittest.mock import MagicMock
 import pytest
 
 from app.constants import Commands
+from app.core import presence
 from app.core.commands import Command
-from app.core.jobs import DueSchedules, hand_due_schedules
+from app.core.jobs import DueSchedules, StatusRotation, hand_due_schedules
 from app.data import data
 from app.data.keiko.schedules import schedule_id
 
@@ -154,3 +156,34 @@ async def test_a_slow_kind_never_holds_back_another_nor_runs_twice(declare):
     await loop.cog_unload()
     await settled()
     assert ladder_runs == ["started", "stopped"]
+
+
+async def test_a_failed_status_turn_is_logged_and_the_next_turn_shows_a_line(
+    monkeypatch, caplog
+):
+    """A turn of the status rotation that fails is logged as a warning and the next
+    turn still shows a line; each turn waits again somewhere inside
+    `Commands.STATUS_ROTATION_SECONDS`."""
+    turns = iter([RuntimeError("Discord said no"), "wagging"])
+    shortest, longest = Commands.STATUS_ROTATION_SECONDS
+
+    async def show_next(_bot, _last):
+        turn = next(turns)
+        if isinstance(turn, Exception):
+            raise turn
+        return turn
+
+    monkeypatch.setattr(presence, "show_next", show_next)
+    rotation = StatusRotation(MagicMock())
+
+    with caplog.at_level(logging.WARNING):
+        await rotation.rotate()
+    waited = rotation.rotate.seconds
+    await rotation.rotate()
+
+    assert any(
+        "Status rotation failed" in record.getMessage() for record in caplog.records
+    )
+    assert rotation.shown == "wagging"
+    assert shortest <= waited <= longest
+    assert shortest <= rotation.rotate.seconds <= longest

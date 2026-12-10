@@ -296,7 +296,7 @@ events:
     version: 1
     collection: changes
     description: An operator changed Keiko's own settings, its presence or its operator ids.
-    recorded_in: app/commands/config/service.py — update_activity, update_description, update_status; app/commands/admin/service.py — update_admin_configs
+    recorded_in: app/commands/config/service.py — update_activity, update_description, update_status, update_rotation; app/commands/admin/service.py — update_admin_configs
     actor: user
     props: [group, changed_keys]
     scope: keiko

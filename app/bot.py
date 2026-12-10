@@ -72,9 +72,18 @@ class KeikoTree(app_commands.CommandTree):
             await interaction_language(interaction)
         except Exception as error:
             if interaction.command is None:
-                raise app_commands.AppCommandError(f"{type(error).__name__}: {error}") from error
+                raise app_commands.AppCommandError(
+                    f"{type(error).__name__}: {error}"
+                ) from error
             raise app_commands.CommandInvokeError(interaction.command, error) from error
         return True
+
+
+def boot_activity(kind: int, name: str) -> discord.BaseActivity:
+    """The status Keiko logs in with, the saved one, as an operator's pin shows it."""
+    from app.core.presence import activity_of
+
+    return activity_of(kind, name)
 
 
 def reader_locale(interaction: discord.Interaction) -> discord.Locale:
@@ -89,7 +98,9 @@ def default_mentions() -> discord.AllowedMentions:
     (a notice, the birthday) passes its own. A user mention and the author of a
     message Keiko replies to still ping.
     """
-    return discord.AllowedMentions(everyone=False, roles=False, users=True, replied_user=True)
+    return discord.AllowedMentions(
+        everyone=False, roles=False, users=True, replied_user=True
+    )
 
 
 def discord_latency() -> aiohttp.TraceConfig:
@@ -102,7 +113,9 @@ def discord_latency() -> aiohttp.TraceConfig:
         metrics.count_discord_request(params)
 
     async def ended(_session: Any, request: SimpleNamespace, _params: Any) -> None:
-        metrics.record_dependency_latency("discord", time.perf_counter() - request.started)
+        metrics.record_dependency_latency(
+            "discord", time.perf_counter() - request.started
+        )
 
     trace.on_request_start.append(started)
     trace.on_request_end.append(ended)
@@ -125,7 +138,9 @@ class DiscordBot(Bot):
         self.youtube = YoutubeClient(self)
         self.kick = KickClient(self)
         self.reminder = ReminderWebhook(self)
-        self.app_commands: list[app_commands.Command[Any, ..., Any] | app_commands.Group] = []
+        self.app_commands: list[
+            app_commands.Command[Any, ..., Any] | app_commands.Group
+        ] = []
         self.ready_time: Optional[datetime] = None
         intents = gateway_intents()
         member_cache = discord.MemberCacheFlags.from_intents(intents)
@@ -142,9 +157,7 @@ class DiscordBot(Bot):
             member_cache_flags=member_cache,
             max_messages=None,
             status=self.config.STATUS,
-            activity=discord.Activity(
-                type=self.config.ACTIVITY, name=self.config.DESCRIPTION
-            ),
+            activity=boot_activity(self.config.ACTIVITY, self.config.DESCRIPTION),
             allowed_mentions=default_mentions(),
             http_trace=discord_latency(),
         )

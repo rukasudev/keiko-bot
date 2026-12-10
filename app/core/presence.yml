@@ -1,0 +1,52 @@
+# open: what each line says -> a status line
+lines:
+  help:
+    text:
+      en-us: Use ${context.commands.help}
+      pt-br: Use ${context.commands.help}
+    weight: 2
+    call_to_action: true
+  invite_site:
+    text:
+      en-us: "Take me to your server: keikobot.com/invite"
+      pt-br: "Me leve pro seu servidor: keikobot.com/invite"
+    weight: 2
+    call_to_action: true
+  invite_command:
+    text:
+      en-us: Use ${context.commands.help.invite} and I'll come running
+      pt-br: Use ${context.commands.help.invite} e eu vou correndo
+    weight: 2
+    call_to_action: true
+  company:
+    text:
+      en-us: Keeping $people people company
+      pt-br: Fazendo companhia para $people pessoas
+    weight: 3
+  wagging:
+    text:
+      en-us: Wagging my tail
+      pt-br: Abanando o rabo
+    weight: 2
+  chasing:
+    text:
+      en-us: Chasing my own tail
+      pt-br: Correndo atrás do próprio rabo
+    weight: 2
+  napping:
+    text:
+      en-us: Napping between commands
+      pt-br: Cochilando entre um comando e outro
+    weight: 2
+  christmas:
+    text:
+      en-us: Wearing my Christmas hat
+      pt-br: De gorrinho de Natal
+    weight: 3
+    months: [12]
+  release_v1:
+    text:
+      en-us: v1 is here! keikobot.com/release/v1
+      pt-br: A v1 chegou! keikobot.com/release/v1
+    weight: 4
+    call_to_action: true

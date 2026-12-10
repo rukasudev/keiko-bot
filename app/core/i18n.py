@@ -238,7 +238,7 @@ def check(path: Path, prefix: str) -> BaseModel:
     loaded = read(path)
     _snake_keys(loaded, name, "")
     shared = path.parent == APP / "languages"
-    _tokens_checked(loaded, GLOBAL if shared else prefix, name)
+    checked_tokens(loaded, GLOBAL if shared else prefix, name)
     try:
         copy = validated(finished_texts(loaded), prefix, shared)
     except ValidationError as error:
@@ -481,7 +481,9 @@ def _facts_checked(copy: BaseModel, owner: str, name: str) -> None:
                 raise CopyError(f"{name}: {path}.when: {leaf.key}: {problem}")
 
 
-def _tokens_checked(document: Mapping[str, Any], owner: str, name: str) -> None:
+def checked_tokens(document: Mapping[str, Any], owner: str, name: str) -> None:
+    """Refuse a token of a loaded copy tree that `owner` cannot read: a fact neither
+    it nor `global` declares, a context no file reads at load, an answer."""
     own = {} if owner == GLOBAL else dict(document.get("facts") or {})
     names = [*own, *global_catalog().facts]
     where = "app/core/global.yml" if owner == GLOBAL else f"{owner} or global"

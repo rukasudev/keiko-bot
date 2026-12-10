@@ -97,6 +97,8 @@ BY_DESIGN: Dict[Shape, str] = {
     ("migrations.changelog", ()): "the boot reads the whole ledger of applied files",
     ("guild.logs", ()): "iter_documents streams a whole collection to the backup",
     ("guild.settings", ()): "the /admin overview counts every server Keiko recorded",
+    ("guild.settings", ("state.present",)): "the status counts the languages of every "
+    "server Keiko is in, once in a few hours",
 }
 
 BASELINE = importlib.import_module("app.migrations.schema.0001_baseline")
@@ -360,6 +362,7 @@ async def drive_guild_settings(now: datetime) -> None:
     await settings.count_servers_by_owner(OWNER)
     await settings.find_servers_by_owner(OWNER)
     await settings.count_absent([GUILD, OTHER_GUILD])
+    await settings.count_present_by_option("language")
     await settings.record_leave(GUILD)
     await admin_service.servers_overview(now)
 

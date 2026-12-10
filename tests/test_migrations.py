@@ -559,6 +559,7 @@ def test_the_shipped_files_form_a_clean_plan_from_an_empty_ledger():
         "data/0015_block_links_websites_as_code",
         "data/0016_server_settings_managers_and_invite",
         "data/0017_server_settings_without_invite",
+        "data/0018_presence_rotates",
     ]
 
 

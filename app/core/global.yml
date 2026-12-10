@@ -157,6 +157,9 @@ facts:
   step_number:
     type: number
     description: Which of the steps a setup walks in order a screen is on, for the counter of its footer.
+  people:
+    type: text
+    description: How many people Keiko keeps company in every server, summed and written for the reader ("98 mil", "98k").
   thousands:
     type: text
     description: A count in thousands, for a floor written in Portuguese ("5 mil+").

@@ -261,8 +261,10 @@ the first `Commands.LEVELS_RANKING_MAX` members of the period picked, all time b
 default (`find_ranking`), and the reader's `rank_of` in it, from what is written.
 
 `keiko.settings` is one document, `_id: "keiko"`:
-`options {presence: {status, activity, description}, prefix, owner_id, operator: {admin_guild_id, admin_*_channel_id...}}`,
-the operator ids stored as numbers. `keiko.integrations` is one document per
+`options {presence: {status, activity, description, rotates}, prefix, owner_id, operator: {admin_guild_id, admin_*_channel_id...}}`,
+the operator ids stored as numbers; `rotates` is whether Keiko's status rotates
+through the lines of `app/core/presence.yml` (false while an operator pinned one with
+`/config update`). `keiko.integrations` is one document per
 integration, `_id` its name, `options` its switch and settings; the backup leaves it
 out.
 

@@ -17,9 +17,11 @@ from discord.ext import commands, tasks
 from app.commands.config.service import (
     update_activity,
     update_description,
+    update_rotation,
     update_status,
 )
 from app.constants import Dependencies
+from app.core import presence
 from app.core.utils import extension_names, extension_paths, fill, ml
 from app.integrations.stream_elements import StreamElementsClient
 from tests.generators.moderations import recorded_server
@@ -227,6 +229,15 @@ def test_no_constructor_starts_a_loop_or_creates_a_task():
     )
 
 
+def saved_presence(**fields):
+    """Keiko's saved presence, as the migrations leave it, with `fields` changed."""
+    fake_store().keiko.settings.update_one(
+        {"_id": "keiko"},
+        {"$set": {f"options.presence.{name}": value for name, value in fields.items()}},
+        upsert=True,
+    )
+
+
 @pytest.fixture
 def keiko():
     client = discord.Client(
@@ -235,6 +246,7 @@ def keiko():
         activity=discord.Activity(type=discord.ActivityType.watching, name="/help"),
     )
     client.ws = SimpleNamespace(change_presence=AsyncMock())
+    saved_presence(status="dnd", activity=3, description="/help", rotates=True)
     return client
 
 
@@ -280,6 +292,72 @@ async def test_a_reconnect_identifies_with_the_presence_set_last(keiko):
     assert (keiko.activity.type, keiko.activity.name) == (
         discord.ActivityType.playing, "/help"
     )
+
+
+async def test_a_pinned_status_pauses_the_rotation_until_an_operator_resumes_it(keiko):
+    """An operator who pins a description on Keiko's status pauses its rotation, and
+    the pause is saved, so a restart keeps the pinned status; resuming lets the next
+    turn show a status line, and pausing again shows the saved status at once."""
+    await update_description(keiko, "Em manutenção")
+    await presence.show_next(keiko, None)
+
+    assert await presence.rotates() is False
+    assert _sent(keiko)[2] == "Em manutenção"
+
+    await update_rotation(keiko, True)
+    await presence.show_next(keiko, None)
+
+    _status, kind, words = _sent(keiko)
+    assert kind is discord.ActivityType.custom
+    assert words in [
+        presence.status_text(line, locale, 0)
+        for line in presence.presence().lines.values()
+        for locale in ("pt-br", "en-us")
+    ]
+
+    await update_rotation(keiko, False)
+
+    assert _sent(keiko)[1:] == (discord.ActivityType.watching, "Em manutenção")
+
+
+async def _restarted(keiko_settings):
+    """What a restart shows: the saved activity's kind and description."""
+    saved = (await keiko_settings.find_keiko_settings())["presence"]
+    return discord.ActivityType(saved["activity"]), saved["description"]
+
+
+async def test_a_pin_made_while_the_status_rotates_shows_what_a_restart_shows(keiko):
+    """Broke as: while Keiko's status rotated, `/config update activity watching`
+    showed "Watching" over the rotated line but saved "Watching /help", and
+    `/config update description` showed a custom status but saved "Playing ...", so a
+    restart or `/config update rotation` false showed something else than the pin.
+
+    Shared behaviour: the pins of `app/commands/config/service.py`, built from what
+    Keiko showed (`bot.activity`) instead of the saved presence. Exposed by: the
+    closing review of the invites branch.
+
+    Guaranteed: a pin made while the status rotates shows the saved presence with the
+    pinned part changed, the same thing pausing the rotation shows and the same thing
+    a restart shows.
+    """
+    from app.data import data
+
+    await presence.show_next(keiko, None)
+
+    await update_activity(keiko, Choice(name="listening", value=2))
+    pinned = _sent(keiko)[1:]
+    await update_rotation(keiko, False)
+
+    assert pinned == _sent(keiko)[1:] == await _restarted(data().keiko_settings)
+
+    await update_rotation(keiko, True)
+    await presence.show_next(keiko, None)
+    await update_description(keiko, "Em manutenção")
+    pinned = _sent(keiko)[1:]
+    await update_rotation(keiko, False)
+
+    assert pinned == _sent(keiko)[1:] == await _restarted(data().keiko_settings)
+    assert pinned == (discord.ActivityType.listening, "Em manutenção")
 
 
 def server(language, prefix):
