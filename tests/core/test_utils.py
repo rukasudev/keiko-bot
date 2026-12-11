@@ -26,241 +26,133 @@ from app.core.utils import (
 
 
 class TestGetMessageLinks:
-    """Testes para extracao de links de mensagens."""
-
     def test_detects_https_link(self):
-        """
-        Verifica que links HTTPS sao detectados corretamente.
-
-        Input: Mensagem contendo um link HTTPS
-        Output: Lista contendo o link detectado
-        """
-        # Arrange
+        """An HTTPS link in a message is found."""
         content = "Check https://example.com"
 
-        # Act
         links = get_message_links(content)
 
-        # Assert
         assert len(links) == 1
         assert "example.com" in links[0]
 
     def test_detects_http_link(self):
-        """
-        Verifica que links HTTP (sem SSL) sao detectados.
-
-        Input: Mensagem contendo um link HTTP
-        Output: Lista contendo o link detectado
-        """
-        # Arrange
+        """An HTTP link without TLS is found."""
         content = "Old site http://old.com"
 
-        # Act
         links = get_message_links(content)
 
-        # Assert
         assert len(links) == 1
         assert "old.com" in links[0]
 
     def test_detects_link_with_path_and_query(self):
-        """
-        Verifica que links com path e query string sao detectados integralmente.
-
-        Input: Mensagem com link contendo path e parametros
-        Output: Link completo com path e query
-        """
-        # Arrange
+        """A link is found whole, with its path and query string."""
         content = "https://site.com/path/to/page?query=1&other=2"
 
-        # Act
         links = get_message_links(content)
 
-        # Assert
         assert len(links) == 1
         assert "site.com" in links[0]
         assert "path" in links[0]
 
     def test_detects_multiple_links(self):
-        """
-        Verifica que multiplos links na mesma mensagem sao todos detectados.
-
-        Input: Mensagem com dois links diferentes
-        Output: Lista com ambos os links
-        """
-        # Arrange
+        """Every link in one message is found."""
         content = "Links: https://a.com and https://b.com"
 
-        # Act
         links = get_message_links(content)
 
-        # Assert
         assert len(links) == 2
 
     def test_returns_empty_when_no_links(self):
-        """
-        Verifica que mensagem sem links retorna lista vazia.
-
-        Input: Mensagem de texto sem nenhum link
-        Output: Lista vazia
-        """
-        # Arrange
+        """A message without a link yields no link."""
         content = "No links here, just text."
 
-        # Act
         links = get_message_links(content)
 
-        # Assert
         assert len(links) == 0
 
     def test_handles_links_in_sentence(self):
-        """
-        Verifica que links em meio a frases sao detectados.
-
-        Input: Mensagem com link no meio do texto
-        Output: Link extraido corretamente
-        """
-        # Arrange
+        """A link in the middle of a sentence is found."""
         content = "Veja esse video https://youtube.com/watch?v=123 que legal"
 
-        # Act
         links = get_message_links(content)
 
-        # Assert
         assert len(links) == 1
         assert "youtube.com" in links[0]
 
     def test_converts_to_lowercase(self):
-        """
-        Verifica que links sao convertidos para lowercase.
-
-        Input: Link com letras maiusculas
-        Output: Link em lowercase
-        """
-        # Arrange
+        """A link written in capitals comes back in lowercase."""
         content = "Check HTTPS://EXAMPLE.COM/PATH"
 
-        # Act
         links = get_message_links(content)
 
-        # Assert
         assert len(links) == 1
         assert links[0] == links[0].lower()
 
 
 class TestCheckTwoListsIntersection:
-    """Testes para verificacao de intersecao de listas."""
-
     def test_returns_true_when_intersection_exists(self):
-        """
-        Verifica que retorna True quando listas tem elementos em comum.
-
-        Input: Duas listas com elemento "b" em comum
-        Output: True
-        """
-        # Arrange
+        """Two lists that share an item intersect."""
         list_a = ["a", "b", "c"]
         list_b = ["b", "d", "e"]
 
-        # Act
         result = check_two_lists_intersection(list_a, list_b)
 
-        # Assert
         assert result is True
 
     def test_returns_false_when_no_intersection(self):
-        """
-        Verifica que retorna False quando listas nao tem elementos em comum.
-
-        Input: Duas listas sem elementos em comum
-        Output: False
-        """
-        # Arrange
+        """Two lists with no item in common do not intersect."""
         list_a = ["a", "b", "c"]
         list_b = ["d", "e", "f"]
 
-        # Act
         result = check_two_lists_intersection(list_a, list_b)
 
-        # Assert
         assert result is False
 
     def test_handles_empty_lists(self):
-        """
-        Verifica que retorna False quando uma das listas esta vazia.
-
-        Input: Uma lista vazia e uma com elementos
-        Output: False
-        """
-        # Arrange
+        """An empty list intersects no other list."""
         list_a = []
         list_b = ["a", "b"]
 
-        # Act
         result = check_two_lists_intersection(list_a, list_b)
 
-        # Assert
         assert result is False
 
     def test_handles_both_empty_lists(self):
-        """
-        Verifica que retorna False quando ambas as listas estao vazias.
-
-        Input: Duas listas vazias
-        Output: False
-        """
-        # Arrange
+        """Two empty lists do not intersect."""
         list_a = []
         list_b = []
 
-        # Act
         result = check_two_lists_intersection(list_a, list_b)
 
-        # Assert
         assert result is False
 
 
 class TestSplitJoinedMessages:
-    """Testes para divisao de mensagens salvas como texto separado por ;."""
+    """Messages saved as one text joined by semicolons."""
 
     def test_splits_by_semicolon(self):
-        """
-        Verifica que mensagens sao divididas por ponto e virgula.
-
-        Input: String com tres mensagens separadas por ;
-        Output: Lista com tres mensagens
-        """
-        # Arrange
+        """A text joined by semicolons reads as one message per part."""
         messages = "Msg1;Msg2;Msg3"
 
-        # Act
         result = split_messages(messages)
 
-        # Assert
         assert len(result) == 3
         assert result[0] == "Msg1"
         assert result[1] == "Msg2"
         assert result[2] == "Msg3"
 
     def test_handles_single_message(self):
-        """
-        Verifica que mensagem unica retorna lista com um elemento.
-
-        Input: String com apenas uma mensagem
-        Output: Lista com um elemento
-        """
-        # Arrange
+        """A text without a semicolon reads as one message."""
         messages = "Single message"
 
-        # Act
         result = split_messages(messages)
 
-        # Assert
         assert len(result) == 1
         assert result[0] == "Single message"
 
 
 class TestSplitMessages:
-    """Testes para as mensagens de um valor salvo, lista ou separado por ;."""
+    """The messages of a saved value, a list or a text joined by semicolons."""
 
     @pytest.mark.parametrize(
         "stored",
@@ -292,86 +184,46 @@ class TestKeptMessages:
 
 
 class TestFormatDatetimeOutput:
-    """Testes para formatacao de duracao."""
+    """How a duration is written."""
 
     def test_formats_seconds_only(self):
-        """
-        Verifica formatacao de apenas segundos.
-
-        Input: Duracao de 45 segundos
-        Output: "45s"
-        """
-        # Arrange
+        """A duration under a minute is written in seconds, as `45s`."""
         delta = timedelta(seconds=45)
 
-        # Act
         result = format_datetime_output(delta)
 
-        # Assert
         assert result == "45s"
 
     def test_formats_minutes_and_seconds(self):
-        """
-        Verifica formatacao de minutos e segundos.
-
-        Input: Duracao de 5 minutos e 30 segundos
-        Output: "5m 30s"
-        """
-        # Arrange
+        """A duration under an hour is written as `5m 30s`."""
         delta = timedelta(minutes=5, seconds=30)
 
-        # Act
         result = format_datetime_output(delta)
 
-        # Assert
         assert result == "5m 30s"
 
     def test_formats_hours_minutes_seconds(self):
-        """
-        Verifica formatacao de horas, minutos e segundos.
-
-        Input: Duracao de 2 horas, 30 minutos e 15 segundos
-        Output: "2h 30m 15s"
-        """
-        # Arrange
+        """A duration under a day is written as `2h 30m 15s`."""
         delta = timedelta(hours=2, minutes=30, seconds=15)
 
-        # Act
         result = format_datetime_output(delta)
 
-        # Assert
         assert result == "2h 30m 15s"
 
     def test_formats_days_hours_minutes(self):
-        """
-        Verifica formatacao de dias, horas e minutos.
-
-        Input: Duracao de 1 dia, 5 horas e 30 minutos
-        Output: "1d 5h 30m"
-        """
-        # Arrange
+        """A duration of a day or more is written as `1d 5h 30m`."""
         delta = timedelta(days=1, hours=5, minutes=30)
 
-        # Act
         result = format_datetime_output(delta)
 
-        # Assert
         assert result == "1d 5h 30m"
 
     def test_formats_zero_duration(self):
-        """
-        Verifica formatacao de duracao zero.
-
-        Input: Duracao de 0 segundos
-        Output: "0s"
-        """
-        # Arrange
+        """A zero duration is written as `0s`."""
         delta = timedelta(seconds=0)
 
-        # Act
         result = format_datetime_output(delta)
 
-        # Assert
         assert result == "0s"
 
 

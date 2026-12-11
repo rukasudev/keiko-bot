@@ -72,8 +72,8 @@ def on_air(youtube, video_id=LIVE, started=NOW - timedelta(minutes=1)):
     on_youtube(youtube, "live", video_id, actualStartTime=started)
 
 
-def scheduled(youtube, at, video_id=LIVE):
-    on_youtube(youtube, "upcoming", video_id, scheduledStartTime=at)
+def scheduled(youtube, starts_at, video_id=LIVE):
+    on_youtube(youtube, "upcoming", video_id, scheduledStartTime=starts_at)
 
 
 def finished(youtube, started, ended, video_id=LIVE):

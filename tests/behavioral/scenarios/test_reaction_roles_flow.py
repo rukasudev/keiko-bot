@@ -123,7 +123,7 @@ async def test_the_panel_adds_menus_each_posted_at_once_up_to_three(
 
     assert len(flows.posted(scenario, "cargos")) == 2
     assert len(flows.posted(scenario, "cores")) == 1
-    assert scenario.component("add", on=flows.admin_screen(scenario)).disabled
+    assert scenario.component("add", on_message=flows.admin_screen(scenario)).disabled
     await scenario.finish()
 
 

@@ -200,12 +200,12 @@ def test_an_entry_whose_test_is_gone_fails_the_check(tmp_path):
     book = tmp_path / "ledger.yml"
     ledger.sync(tmp_path, book)
 
-    assert ledger.check(tmp_path, ledger.load(book)).ok
+    assert ledger.check(tmp_path, ledger.load(book)).passed
 
     (tmp_path / "tests/test_module.py").unlink()
     found = ledger.check(tmp_path, ledger.load(book))
 
-    assert not found.ok
+    assert not found.passed
     assert [entry["test"] for entry in found.missing] == ["tests/test_module.py"]
 
 
@@ -231,7 +231,7 @@ def test_a_moved_test_is_pinned_once_its_entry_names_the_new_home(tmp_path):
             entry["test"] = "tests/test_pinned.py::test_the_digest_window"
     ledger.write(entries, book)
 
-    assert ledger.check(tmp_path, ledger.load(book)).ok
+    assert ledger.check(tmp_path, ledger.load(book)).passed
 
 
 def test_sync_adds_new_bugs_and_keeps_every_entry(tmp_path):

@@ -5,7 +5,7 @@ other host refuses, the way i.sstatic.net answers 403 to every client. Bodies
 are streams that count what was read from them, so a test can tell a download
 refused before reading from one refused after reading everything.
 
-Uso:
+Usage:
     web = FakeWeb()
     monkeypatch.setattr(requests, "get", web.get)
     web.serve(url, png((2048, 2048)))

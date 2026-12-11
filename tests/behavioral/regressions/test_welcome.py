@@ -128,7 +128,10 @@ def _paints_an_empty_box(banner, font):
     first_x, first_y = outline[0]
     white = _white_pixels(banner)
     return any(
-        all((x + dx - first_x, y + dy - first_y) in white for dx, dy in outline)
+        all(
+            (x + offset_x - first_x, y + offset_y - first_y) in white
+            for offset_x, offset_y in outline
+        )
         for x, y in white
     )
 

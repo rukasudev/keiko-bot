@@ -21,9 +21,7 @@ FIXED_MESSAGE_TIME = datetime.datetime(
     2026, 1, 1, 12, 0, 0, tzinfo=datetime.timezone.utc
 )
 
-# Mirrors discord.utils.MISSING: on edits, "not passed" keeps the field and an
-# explicit None REMOVES it (view=None strips the components, embed=None the
-# embeds) — exactly what the real API does.
+# Like discord.utils.MISSING: on an edit, None removes a field and MISSING keeps it.
 MISSING = object()
 
 
@@ -211,18 +209,14 @@ class FakeMessage:
         self.sent_with: str | None = None
         # The admin closed it (Discord's "Dismiss message"): the bot was told nothing.
         self.dismissed = False
-        # Fixed, deterministic timestamp: real Discord messages always carry
-        # created_at, and engine code strftime()s it. Never wall-clock.
+        # Real Discord messages always carry created_at; never the wall clock.
         self.created_at = FIXED_MESSAGE_TIME
         self.edited_at = None
         self.channel = SimpleNamespace(id=999, send=self._channel_send)
         self.flags = SimpleNamespace(
             components_v2=isinstance(view, discord.ui.LayoutView), ephemeral=ephemeral
         )
-        # What the user can actually click: the items as they were when the
-        # message was sent, exactly like discord.py's ViewStore, which maps
-        # message -> item at send/edit time and reads `item.view` live at
-        # dispatch. Mutating a view later does NOT change the message.
+        # The items as sent, like discord.py's ViewStore: a view changed later never counts.
         self.registered_items = _walk_view_items(view)
         # Its reactions, in the order first added: who added each emoji, and the bot's own.
         self._reactions: dict[str, dict[str, Any]] = {}
@@ -401,8 +395,7 @@ class FakeMessage:
         if not is_missing(view):
             self.view = view
             self.flags.components_v2 = isinstance(view, discord.ui.LayoutView)
-            # An edit that carries a view re-registers it — and view=None
-            # strips the components — like the ViewStore and the real API.
+            # An edit that carries a view registers it again, as discord.py does.
             self.registered_items = _walk_view_items(view)
 
 
@@ -529,11 +522,11 @@ class MessageStore:
         links, which open a page, do not steal focus from the actionable view). "Shows" is judged by what was
         registered at send/edit time, not by the view's current children: a
         view mutated after sending still displays its old buttons on Discord."""
-        live = [m for m in self.messages.values() if not m.deleted]
+        live = [message for message in self.messages.values() if not message.deleted]
         with_view = [
-            m
-            for m in live
-            if any(_answered_by_the_bot(item) for item in m.registered_items)
+            message
+            for message in live
+            if any(_answered_by_the_bot(item) for item in message.registered_items)
         ]
         if with_view:
             return with_view[-1]

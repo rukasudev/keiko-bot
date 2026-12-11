@@ -130,7 +130,8 @@ def _machine(document):
             continue
         if isinstance(value, dict) and value.get("style") == "composition":
             flat[key] = [
-                {k: unwrap(v) for k, v in item.items()} for item in value["values"]
+                {name: unwrap(wrapped) for name, wrapped in item.items()}
+                for item in value["values"]
             ]
             continue
         raw = unwrap(value)
@@ -364,7 +365,7 @@ async def test_adding_an_item_appends_it_and_subscribes_outside_dev(deps):
     saved = items_of(stored, "notifications")
     assert [item_values(entry)["streamer"] for entry in saved] == ["gaules", "cellbit"]
     assert saved[1]["streamer"]["title"], "the item is saved with its field labels"
-    assert {c.get("user_id") for c in deps.twitch.subscribe_calls} == {"222"}
+    assert {call.get("user_id") for call in deps.twitch.subscribe_calls} == {"222"}
     assert item_values(items_of(result.document, "notifications")[1]) == item_values(
         saved[1]
     )
@@ -873,7 +874,7 @@ def test_the_welcome_card_saves_the_document_the_welcome_service_reads():
     the channel as {style, values}, the design key, the title and footer, the
     messages as the list the service splits, and the mode that says they are the
     server's own (step 52 round 3: each typed in a modal of its own)."""
-    from app.forms.form import events as ev
+    from app.forms.form import events as form_events
     from app.forms.form.actions.action import Context
     from app.forms.form.form import decide
     from app.forms.form.form_state import Origin, Setup, new_session
@@ -885,17 +886,19 @@ def test_the_welcome_card_saves_the_document_the_welcome_service_reads():
         Setup(),
         Origin(GUILD_ID, "555", "pt-br"),
         ttl_seconds=60,
-    ).at("welcome_config")
+    ).moved_to("welcome_config")
 
     def run(current, event):
         return decide(definition, current, event, Context()).session
 
     session = run(
         session,
-        ev.Drafted("e1", None, "welcome_config", {"welcome_messages_channel": ["101"]}),
+        form_events.Drafted(
+            "e1", None, "welcome_config", {"welcome_messages_channel": ["101"]}
+        ),
     )
     custom = {"welcome_messages_mode": ["custom"]}
-    session = run(session, ev.Drafted("e2", None, "welcome_config", custom))
+    session = run(session, form_events.Drafted("e2", None, "welcome_config", custom))
     messages = section(definition.step("welcome_config"), "messages")
     typed = [
         ("title", "Oi {user}!"),
@@ -904,13 +907,15 @@ def test_the_welcome_card_saves_the_document_the_welcome_service_reads():
         ("footer", "Divirta-se"),
     ]
     for number, (entry, text) in enumerate(typed):
-        written = ev.Answered(
+        written = form_events.Answered(
             f"t{number}", None, f"{messages}${entry}", {"inputs": [text]}
         )
         session = run(session, written)
     index = int(messages.split(":")[1])
-    session = run(session, ev.SectionReset("r1", None, "welcome_config", index, "2"))
-    session = run(session, ev.Answered("e3", None, "welcome_config"))
+    session = run(
+        session, form_events.SectionReset("r1", None, "welcome_config", index, "2")
+    )
+    session = run(session, form_events.Answered("e3", None, "welcome_config"))
 
     document = to_document(definition.steps, session.answers, "pt-br")
     assert document["welcome_messages_channel"] == {"style": "channel", "values": "101"}

@@ -107,9 +107,9 @@ async def handle_send_streamer_notification(streamer_name: str) -> None:
             live_claim(streamer_name, stream_started_at),
             partial(following_guilds, streamer_name),
         )
-    except Exception as e:
+    except Exception as error:
         logger.error(
-            f"Failed to handle twitch notification: {type(e).__name__}: {e}",
+            f"Failed to handle twitch notification: {type(error).__name__}: {error}",
             log_type=logconstants.COMMAND_ERROR_TYPE,
             context=context,
             exc_info=True,
@@ -137,9 +137,10 @@ async def handle_send_streamer_offline_notification(streamer_name: str) -> None:
     try:
         guilds_data = await following_guilds(streamer_name)
         await lives.end_live(LIVES, streamer_name, guilds_data)
-    except Exception as e:
+    except Exception as error:
         logger.error(
-            f"Failed to handle twitch offline notification: {type(e).__name__}: {e}",
+            "Failed to handle twitch offline notification: "
+            f"{type(error).__name__}: {error}",
             log_type=logconstants.COMMAND_ERROR_TYPE,
             context=context,
             exc_info=True,

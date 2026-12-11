@@ -17,7 +17,7 @@ from app.core.conditions import Scope
 from app.core.design import component_picture
 from app.core.emoji import leading_emoji, without_leading_emoji
 from app.core.facts import filled
-from app.forms.form import events as ev
+from app.forms.form import events
 from app.forms.form.actions.action import (
     Context,
     caption,
@@ -171,7 +171,7 @@ class PanelExtras:
 
 
 @dataclass(frozen=True)
-class OptionToggled(ev.Event):
+class OptionToggled(events.Event):
     """One option of a multiple choice was turned on or off, on the screen."""
 
     target: str = ""
@@ -180,26 +180,26 @@ class OptionToggled(ev.Event):
 
 
 @dataclass(frozen=True)
-class PageTurned(ev.Event):
+class PageTurned(events.Event):
     """◀ or ▶ was pressed under the pages of the panel."""
 
     index: int = 0
 
 
 @dataclass(frozen=True)
-class SearchRequested(ev.Event):
+class SearchRequested(events.Event):
     """The admin asked to find one item of the list by its member."""
 
 
 @dataclass(frozen=True)
-class Lifecycle(ev.Event):
+class Lifecycle(events.Event):
     """Pause, resume or delete the settings was pressed on the panel."""
 
     action: str = ""
 
 
 @dataclass(frozen=True)
-class LifecycleConfirmed(ev.Event):
+class LifecycleConfirmed(events.Event):
     """The delete confirmation's red button was pressed."""
 
     action: str = ""
@@ -212,7 +212,7 @@ class Manager(Engine):
         self,
         definition: FormDefinition,
         session: FormSession,
-        event: ev.Event,
+        event: events.Event,
         context: Context,
         panel: PanelExtras,
     ) -> None:
@@ -300,9 +300,9 @@ class Manager(Engine):
 
     def open_found(self, index: int) -> None:
         """Show the item the search found, with its own Edit and Remove."""
-        self.session = self.session.at(f"found:{index}")
+        self.session = self.session.moved_to(f"found:{index}")
         if not self.found_screen(index):
-            self.session = self.session.at(None)
+            self.session = self.session.moved_to(None)
             self.effects.append(Render(self.panel_screen()))
 
     def in_group_screen(self) -> bool:
@@ -426,7 +426,7 @@ class Manager(Engine):
         self.commit_and_return("edit", {"answers": answers})
 
     def item_finished(
-        self, event: ev.ChildFinished, item: Mapping[str, Answer]
+        self, event: events.ChildFinished, item: Mapping[str, Answer]
     ) -> None:
         """Save the item, refusing an addition the saved list already holds."""
         composition = self.definition.composition
@@ -455,7 +455,7 @@ class Manager(Engine):
         screen = group_screen(
             self.definition, self.document, self.locale, key, self.panel
         )
-        self.session = self.session.at(f"group:{key}")
+        self.session = self.session.moved_to(f"group:{key}")
         self.effects.append(Render(screen))
 
 
@@ -995,14 +995,14 @@ def found_screen(
 
 
 def _on_started(manager: Manager) -> None:
-    manager.session = manager.session.at(None)
+    manager.session = manager.session.moved_to(None)
     manager.effects.append(Render(manager.panel_screen()))
     manager.emit("feature.manager_opened", enabled=manager.panel.enabled)
 
 
 def _on_drafted(manager: Manager) -> None:
     event = manager.event
-    assert isinstance(event, ev.Drafted)
+    assert isinstance(event, events.Drafted)
     options = {key: options_for(manager.definition.steps, key) for key in event.changes}
     if manager.in_group_screen() and options and all(options.values()):
         _save_picked(manager, options, event.changes)
@@ -1033,7 +1033,7 @@ def _on_picker_closed(manager: Manager) -> None:
     cursor = manager.session.cursor or ""
     on_own_screen = cursor.startswith(("group:", "found:"))
     if on_own_screen and manager.session.status is not Status.AWAITING:
-        manager.session = manager.session.at(None)
+        manager.session = manager.session.moved_to(None)
         manager.effects.append(Render(manager.panel_screen()))
         return
 
@@ -1053,7 +1053,7 @@ def _on_back(manager: Manager) -> None:
 
 def _on_item_removal_requested(manager: Manager) -> None:
     event = manager.event
-    assert isinstance(event, ev.ItemRemovalRequested)
+    assert isinstance(event, events.ItemRemovalRequested)
     composition = manager.definition.composition
     index = manager.item_index(event.target)
 
@@ -1069,7 +1069,7 @@ def _on_item_removal_requested(manager: Manager) -> None:
 def _on_page_turned(manager: Manager) -> None:
     event = manager.event
     assert isinstance(event, PageTurned)
-    manager.session = manager.session.at(f"page:{max(event.index, 0)}")
+    manager.session = manager.session.moved_to(f"page:{max(event.index, 0)}")
     manager.effects.append(Render(manager.panel_screen()))
 
 
@@ -1122,13 +1122,13 @@ def _on_lifecycle_confirmed(manager: Manager) -> None:
 
 def _on_commit_succeeded(manager: Manager) -> None:
     event = manager.event
-    assert isinstance(event, ev.CommitSucceeded)
+    assert isinstance(event, events.CommitSucceeded)
     if manager.session.awaiting in ("quiet", "panel"):
         edited = manager.session.editing if event.kind in ("edit", "edit_item") else ""
         manager.session = manager.session.with_status(Status.ACTIVE)
         manager.session = manager.session.with_change_saved()
         if (manager.session.cursor or "").startswith("found:"):
-            manager.session = manager.session.at(None)
+            manager.session = manager.session.moved_to(None)
         manager.rerender(edited)
         if event.kind in ("pause", "unpause"):
             manager.effects.append(Announce(FINAL_KIND[event.kind]))
@@ -1139,7 +1139,7 @@ def _on_commit_succeeded(manager: Manager) -> None:
 
 def _on_commit_failed(manager: Manager) -> None:
     event = manager.event
-    assert isinstance(event, ev.CommitFailed)
+    assert isinstance(event, events.CommitFailed)
     refused = event.error in ("stale", "duplicate")
 
     if refused and not manager.document:
@@ -1157,38 +1157,38 @@ def _on_commit_failed(manager: Manager) -> None:
         on_commit_failed(manager)
 
 
-HANDLERS: dict[type[ev.Event], Callable[[Manager], None]] = {
-    ev.Started: _on_started,
-    ev.Answered: on_member_confirmed,
-    ev.Drafted: _on_drafted,
-    ev.PickerClosed: _on_picker_closed,
-    ev.Back: _on_back,
-    ev.EditRequested: on_edit_requested,
-    ev.AddRequested: on_add_requested,
-    ev.RemoveRequested: on_remove_requested,
-    ev.ItemRemovalRequested: _on_item_removal_requested,
+HANDLERS: dict[type[events.Event], Callable[[Manager], None]] = {
+    events.Started: _on_started,
+    events.Answered: on_member_confirmed,
+    events.Drafted: _on_drafted,
+    events.PickerClosed: _on_picker_closed,
+    events.Back: _on_back,
+    events.EditRequested: on_edit_requested,
+    events.AddRequested: on_add_requested,
+    events.RemoveRequested: on_remove_requested,
+    events.ItemRemovalRequested: _on_item_removal_requested,
     OptionToggled: _on_option_toggled,
-    ev.TargetChosen: on_target_chosen,
-    ev.TargetsChosen: on_targets_chosen,
-    ev.RemovalConfirmed: on_removal_confirmed,
-    ev.MemberChosen: on_member_chosen,
-    ev.ChildFinished: on_child_finished,
-    ev.ScreenRequested: on_screen_requested,
+    events.TargetChosen: on_target_chosen,
+    events.TargetsChosen: on_targets_chosen,
+    events.RemovalConfirmed: on_removal_confirmed,
+    events.MemberChosen: on_member_chosen,
+    events.ChildFinished: on_child_finished,
+    events.ScreenRequested: on_screen_requested,
     PageTurned: _on_page_turned,
     SearchRequested: _on_search_requested,
     Lifecycle: _on_lifecycle,
     LifecycleConfirmed: _on_lifecycle_confirmed,
-    ev.Aside: on_aside,
-    ev.CommitSucceeded: _on_commit_succeeded,
-    ev.CommitFailed: _on_commit_failed,
-    ev.Expired: on_expired,
+    events.Aside: on_aside,
+    events.CommitSucceeded: _on_commit_succeeded,
+    events.CommitFailed: _on_commit_failed,
+    events.Expired: on_expired,
 }
 
 
 def decide(
     definition: FormDefinition,
     session: FormSession,
-    event: ev.Event,
+    event: events.Event,
     context: Context | None = None,
     panel: PanelExtras | None = None,
 ) -> Decision:
@@ -1203,7 +1203,7 @@ def pictured_members(
     definition: FormDefinition,
     session: FormSession,
     context: Context,
-    event: ev.Event | None = None,
+    event: events.Event | None = None,
 ) -> tuple[str, ...]:
     """The members the session's next screen may picture: its cards', the item its
     search found, and a member just chosen."""
@@ -1220,6 +1220,6 @@ def pictured_members(
         if int(index) < len(items):
             unique = composition.items.unique_key() or ""
             pictured.append(str(unwrap(items[int(index)].get(unique))))
-    if isinstance(event, ev.MemberChosen) and event.user_id:
+    if isinstance(event, events.MemberChosen) and event.user_id:
         pictured.append(event.user_id)
     return tuple(dict.fromkeys(member for member in pictured if member.isdigit()))

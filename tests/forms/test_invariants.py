@@ -8,11 +8,10 @@ from dataclasses import FrozenInstanceError
 from datetime import datetime, timezone
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
+from hypothesis import given, strategies
 
 from app.core.conditions import Scope
-from app.forms.form import events as ev
+from app.forms.form import events
 from app.forms.form.actions import registry as kinds
 from app.forms.form.actions.action import Context
 from app.forms.form.form import decide
@@ -43,12 +42,12 @@ def fresh(form="block_links"):
 
 def happy_path_events():
     return [
-        ev.Started("s"),
-        ev.Answered("a", None, "form"),
-        ev.Answered("b", None, "link_settings"),
-        ev.Answered("c", None, "link_settings"),
-        ev.Answered("e", None, "confirm"),
-        ev.CommitSucceeded("f", None, "setup"),
+        events.Started("s"),
+        events.Answered("a", None, "form"),
+        events.Answered("b", None, "link_settings"),
+        events.Answered("c", None, "link_settings"),
+        events.Answered("e", None, "confirm"),
+        events.CommitSucceeded("f", None, "setup"),
     ]
 
 
@@ -69,7 +68,7 @@ def test_i2_only_decide_changes_a_session_the_store_only_replaces_it():
     store.create(session)
     with pytest.raises(StaleWrite):
         store.put(session)
-    decision = decide(definition, session, ev.Started("s"))
+    decision = decide(definition, session, events.Started("s"))
     store.put(decision.session)
     assert store.get(session.id) is decision.session
 
@@ -78,7 +77,11 @@ def test_i3_a_closed_session_rejects_every_state_changing_event():
     definition, session = fresh()
     closed = replay(definition, session, happy_path_events())[-1].session
     assert closed.status is Status.COMPLETED
-    changing = (ev.Answered("x", None, "confirm"), ev.Back("y"), ev.AddRequested("z"))
+    changing = (
+        events.Answered("x", None, "confirm"),
+        events.Back("y"),
+        events.AddRequested("z"),
+    )
     for event in changing:
         decision = decide(definition, closed, event)
         assert decision.rejected == "closed" and decision.session is closed
@@ -86,22 +89,22 @@ def test_i3_a_closed_session_rejects_every_state_changing_event():
 
 def test_i4_the_same_event_id_is_applied_once():
     definition, session = fresh()
-    first = decide(definition, session, ev.Started("same"))
-    second = decide(definition, first.session, ev.Started("same"))
+    first = decide(definition, session, events.Started("same"))
+    second = decide(definition, first.session, events.Started("same"))
     assert second.rejected == "duplicate" and second.session is first.session
 
 
 def test_i5_an_older_expected_revision_is_rejected():
     definition, session = fresh()
-    started = decide(definition, session, ev.Started("s"))
+    started = decide(definition, session, events.Started("s"))
     older = started.session.screen_revision - 1
-    decision = decide(definition, started.session, ev.Answered("a", older, "form"))
+    decision = decide(definition, started.session, events.Answered("a", older, "form"))
     assert decision.rejected == "stale"
 
 
 def test_i6_render_is_a_pure_function_of_definition_and_session():
     definition, session = fresh()
-    started = decide(definition, session, ev.Started("s")).session
+    started = decide(definition, session, events.Started("s")).session
     step = definition.steps[0]
     context = Context(
         definition=definition, steps=definition.steps, locale="pt-br", scope=Scope({})
@@ -110,7 +113,8 @@ def test_i6_render_is_a_pure_function_of_definition_and_session():
         step, started, context
     )
     twice = [
-        decide(definition, started, ev.Answered("a", None, "form")) for _ in range(2)
+        decide(definition, started, events.Answered("a", None, "form"))
+        for _ in range(2)
     ]
     assert twice[0].effects == twice[1].effects
 
@@ -120,7 +124,7 @@ def test_i7_a_decision_hands_features_answers_never_the_session():
 
     definition, session = fresh()
     committing = replay(definition, session, happy_path_events()[:-1])[-1]
-    commit = next(e for e in committing.effects if isinstance(e, Commit))
+    commit = next(effect for effect in committing.effects if isinstance(effect, Commit))
     assert set(commit.payload) == {"answers"}
     with pytest.raises(TypeError):
         commit.payload["answers"]["mode"] = None  # type: ignore[index]
@@ -139,14 +143,16 @@ def test_i9_every_session_names_its_definition_version():
     assert REGISTRY.get(*session.definition) is definition
 
 
-@given(st.lists(st.sampled_from(["a", "b", "c"]), min_size=1, max_size=12))
+@given(
+    strategies.lists(strategies.sampled_from(["a", "b", "c"]), min_size=1, max_size=12)
+)
 def test_i4_property_a_replayed_event_id_never_moves_the_session(ids):
     definition, session = fresh()
-    current = decide(definition, session, ev.Started("s")).session
+    current = decide(definition, session, events.Started("s")).session
     seen: dict[str, int] = {}
     for event_id in ids:
         decision = decide(
-            definition, current, ev.Answered(event_id, None, current.cursor or "")
+            definition, current, events.Answered(event_id, None, current.cursor or "")
         )
         if event_id in seen:
             assert decision.rejected == "duplicate"

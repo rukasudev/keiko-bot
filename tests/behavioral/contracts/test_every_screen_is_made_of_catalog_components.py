@@ -30,7 +30,7 @@ listed in `DRIFT` with the owner's question, a list that only shrinks.
 """
 
 from collections import defaultdict
-from typing import Any, Union, get_args, get_origin
+from typing import Any, get_args, get_origin
 
 import pytest
 from pydantic import BaseModel
@@ -321,9 +321,7 @@ def _nested(annotation: Any) -> tuple[type[BaseModel], ...]:
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):
         return (annotation,)
 
-    if get_origin(annotation) is not None or isinstance(
-        annotation, type(Union[int, str])
-    ):
+    if get_origin(annotation) is not None or isinstance(annotation, type(int | str)):
         return _members(annotation)
     return ()
 

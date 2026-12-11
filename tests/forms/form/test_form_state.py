@@ -3,8 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
+from hypothesis import given, strategies
 
 from app.forms.form.form_state import (
     Answer,
@@ -73,7 +72,9 @@ def test_answer_parts_are_read_only():
 
 
 @given(
-    st.lists(st.sampled_from(["answer", "status", "cursor", "remember"]), max_size=30)
+    strategies.lists(
+        strategies.sampled_from(["answer", "status", "cursor", "remember"]), max_size=30
+    )
 )
 def test_every_state_change_bumps_the_revision_by_exactly_one(steps):
     session = fresh()
@@ -84,7 +85,7 @@ def test_every_state_change_bumps_the_revision_by_exactly_one(steps):
         elif step == "status":
             session = session.with_status(Status.AWAITING)
         elif step == "cursor":
-            session = session.at("k")
+            session = session.moved_to("k")
         else:
             session = session.remember("e")
             assert session.revision == before, "remembering an event is bookkeeping"
@@ -96,9 +97,9 @@ def test_the_store_refuses_a_revision_that_did_not_move():
     store = InMemorySessionStore()
     session = fresh()
     store.create(session)
-    store.put(session.at("x"))
+    store.put(session.moved_to("x"))
     with pytest.raises(StaleWrite):
-        store.put(session.at("y"))
+        store.put(session.moved_to("y"))
     assert store.get(session.id).cursor == "x"
 
 
@@ -108,7 +109,7 @@ def test_the_store_expires_open_sessions_past_their_deadline():
     store.create(open_session)
     store.create(done)
     expired = store.expire(now=NOW + timedelta(seconds=61))
-    assert [s.id for s in expired] == [open_session.id]
+    assert [session.id for session in expired] == [open_session.id]
     assert store.get(open_session.id).status is Status.EXPIRED
     assert store.get(done.id).status is Status.COMPLETED
     assert len(store.forget_closed()) == 2 and len(store) == 0

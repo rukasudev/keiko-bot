@@ -21,7 +21,10 @@ class Configs(Group, name="configs"):  # noqa: D101 - discord.py sends a Group's
         description="Keiko cheerfully allows you to update and customize its settings",
     )
     @app_commands.choices(
-        config=[Choice(name=i, value=i) for i in constants.ADMIN_CONFIGS_LIST]
+        config=[
+            Choice(name=config_key, value=config_key)
+            for config_key in constants.ADMIN_CONFIGS_LIST
+        ]
     )
     async def update_config(
         self,

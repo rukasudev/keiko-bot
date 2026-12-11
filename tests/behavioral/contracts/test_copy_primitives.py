@@ -176,17 +176,19 @@ def test_a_card_shows_the_picture_its_message_sends_under_its_header():
             if not isinstance(item, discord.ui.MediaGallery)
         ]
 
-    [at] = [
+    [position] = [
         index
         for index, item in enumerate(card.children)
         if isinstance(item, discord.ui.MediaGallery)
     ]
-    gallery = card.children[at]
+    gallery = card.children[position]
     assert [item.media.url for item in gallery.items] == ["attachment://profile.png"]
     assert drawn(card.children) == drawn(plain.children), "the rest is drawn as before"
-    assert drawn(card.children[:at]) == drawn(plain.children)[:at], "under the header"
+    assert drawn(card.children[:position]) == drawn(plain.children)[:position], (
+        "under the header"
+    )
     assert not any(
-        isinstance(item, discord.ui.Separator) for item in card.children[:at]
+        isinstance(item, discord.ui.Separator) for item in card.children[:position]
     )
 
 

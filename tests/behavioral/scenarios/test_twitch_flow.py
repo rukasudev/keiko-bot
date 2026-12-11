@@ -134,7 +134,9 @@ async def test_full_setup_subscribes_streamer(scenario_factory, deps, outside_de
     document = scenario.expect_persisted(
         "guild", twitch.FORM, {"guild_id": GUILD_ID}, {"enabled": True}
     )
-    streamers = [i["streamer"]["value"] for i in document["notifications"]["values"]]
+    streamers = [
+        item["streamer"]["value"] for item in document["notifications"]["values"]
+    ]
     assert streamers == ["gaules"]
     await scenario.finish()
 
@@ -153,7 +155,9 @@ async def test_a_streamer_typed_with_an_at_sign_is_found_and_saved_without_it(
     document = scenario.expect_persisted(
         "guild", twitch.FORM, {"guild_id": GUILD_ID}, {"enabled": True}
     )
-    streamers = [i["streamer"]["value"] for i in document["notifications"]["values"]]
+    streamers = [
+        item["streamer"]["value"] for item in document["notifications"]["values"]
+    ]
     assert streamers == ["gaules"]
     await scenario.finish()
 

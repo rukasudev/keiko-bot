@@ -31,15 +31,15 @@ from app.core.i18n import CopyBlock, CopyText, Plural, block
 from app.core.tokens import admin_names, fact_names, plain, templated
 from app.exceptions import DestinationNotFound
 
-T = TypeVar("T")
+Value = TypeVar("Value")
 
 
-def format_relative_time(dt: datetime.datetime) -> str:
+def format_relative_time(moment: datetime.datetime) -> str:
     now = datetime.datetime.now(tz=datetime.timezone.utc)
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
 
-    delta = now - dt
+    delta = now - moment
     total_seconds = int(delta.total_seconds())
 
     if total_seconds < 60:
@@ -242,7 +242,7 @@ async def get_translated_qualified_name(
 
 def parse_locale(locale: str | discord.Locale) -> str:
     locale_str = str(locale).lower()
-    lowered_supported = [s.lower() for s in supported_locales]
+    lowered_supported = [locale_name.lower() for locale_name in supported_locales]
     if locale_str in lowered_supported:
         return locale_str
 
@@ -508,14 +508,14 @@ def format_traceback_message(traceback: str) -> str:
     if traceback == "NoneType: None\n":
         return None
 
-    tb = traceback
-    if len(tb.split("\n")) > 15:
-        tb = "\n".join(tb.split("\n")[-15:])
-        tb_formatted = tb
+    kept = traceback
+    if len(kept.split("\n")) > 15:
+        kept = "\n".join(kept.split("\n")[-15:])
+        tb_formatted = kept
         if len(tb_formatted) > 3000:
             tb_formatted = "...\n" + tb_formatted[-3000:]
         return tb_formatted
-    return tb
+    return kept
 
 
 def command_extensions(command: Command) -> list[str]:

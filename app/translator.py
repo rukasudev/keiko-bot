@@ -128,32 +128,32 @@ class Translator(app_commands.Translator):
         """The copy of a command string: `namespace` is the block its `type` is read under."""
         command = str(string)
 
-        tp = string.extras.get("type")
-        ns = string.extras.get("namespace")
+        kind = string.extras.get("type")
+        namespace = string.extras.get("namespace")
 
         if locale.value not in supported_locales:
-            if tp == "description":
+            if kind == "description":
                 return context.data.extras.get(Locale.american_english.value).get(
                     "locale_qualified_desc", ""
                 )
             return command
 
-        if tp == "groups":
+        if kind == "groups":
             return ml(f"texts.groups.{command}", locale=locale)
 
-        if tp == "context-menu":
-            return ml(f"{ns}.name", locale=locale)
+        if kind == "context-menu":
+            return ml(f"{namespace}.name", locale=locale)
 
-        translated = ml(f"{ns}.{tp}", locale=locale) if tp else command
+        translated = ml(f"{namespace}.{kind}", locale=locale) if kind else command
 
-        if tp == "name" and context:
+        if kind == "name" and context:
             translated = await self.process_name_translation(
-                tp, context, locale, command, ns
+                kind, context, locale, command, namespace
             )
 
         return translated
 
-    async def process_name_translation(self, tp, context, locale, command, ns):
+    async def process_name_translation(self, kind, context, locale, command, namespace):
         locale_qualified_name = await self.get_translated_qualified_name(
             context.data, locale
         )
@@ -171,7 +171,7 @@ class Translator(app_commands.Translator):
             locale_qualified_desc
         )
 
-        return ml(f"{ns}.{tp}", locale=locale)
+        return ml(f"{namespace}.{kind}", locale=locale)
 
 
 class locale_str(app_commands.locale_str):

@@ -214,7 +214,7 @@ class TestNormalizeLegacyConfig:
 
 
 class TestNormalizeLinkTransform:
-    """Transform normalize_link: valor salvo sem esquema/www/barra/fragment."""
+    """A link is saved without its scheme, www, trailing slash or fragment."""
 
     def _serialize(self, value):
         from app.forms.form.responses.transforms import TRANSFORMS

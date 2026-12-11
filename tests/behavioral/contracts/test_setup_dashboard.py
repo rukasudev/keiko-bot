@@ -321,13 +321,15 @@ async def test_the_first_page_lists_the_server_settings_then_each_category(
     its name, how many of its features are on and what it does, beside a grey
     Abrir, with no list of commands."""
     view = await dashboard(locale)
-    on = {"moderations": 1}
+    turned_on = {"moderations": 1}
 
     assert text_of(rows(view)[0]).split("\n")[0] == ml(
         "setup.ui.cards.dashboard.rows.settings.title", locale
     )
     assert [text_of(row) for row in rows(view)[1:]] == [
-        category_row(category, in_category(category), locale, on.get(category, 0))
+        category_row(
+            category, in_category(category), locale, turned_on.get(category, 0)
+        )
         for category in PARENT_GROUPS
         if in_category(category)
     ]
@@ -1182,7 +1184,9 @@ async def greeted(locale, **denied):
     files it carries."""
     speaks(locale)
     server = create_guild()
-    server.text_channels[0].denied.update(name for name, on in denied.items() if on)
+    server.text_channels[0].denied.update(
+        name for name, refused in denied.items() if refused
+    )
     await GreetingsView().send(server)
     [message] = server.text_channels[0].get_all_messages()
     return message.view, [attached.filename for attached in message.attachments]

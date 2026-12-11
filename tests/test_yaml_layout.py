@@ -124,7 +124,9 @@ def test_a_file_laid_out_by_the_standard_passes():
 def test_a_broken_layout_says_where_and_how_to_fix_it(broken, says):
     problems = read_file(read_schema(Flow), broken, "flow.yml").problems
 
-    assert any(says in str(problem) for problem in problems), [str(p) for p in problems]
+    assert any(says in str(problem) for problem in problems), [
+        str(found) for found in problems
+    ]
 
 
 @pytest.mark.parametrize(
@@ -208,4 +210,6 @@ def test_a_copy_writes_its_facts_then_its_fixed_places_then_what_it_draws():
 def test_a_copy_out_of_its_order_says_the_order(broken, says):
     problems = read_file(read_schema(CommandCopy), broken, "copy.yml").problems
 
-    assert any(says in str(problem) for problem in problems), [str(p) for p in problems]
+    assert any(says in str(problem) for problem in problems), [
+        str(found) for found in problems
+    ]

@@ -40,8 +40,8 @@ async def test_the_select_names_each_command_for_its_reader_and_values_it_in_eng
 
 def test_the_select_holds_at_most_the_options_discord_takes():
     listed = [
-        Listed(f"/c{n}", f"/c{n}", "", None, menu=False)
-        for n in range(DiscordLimits.SELECT_OPTIONS + 5)
+        Listed(f"/c{number}", f"/c{number}", "", None, menu=False)
+        for number in range(DiscordLimits.SELECT_OPTIONS + 5)
     ]
 
     options = command_options(locale="pt-br", listed=listed)

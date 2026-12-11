@@ -33,7 +33,8 @@ def normalize_embed(embed: discord.Embed | None) -> dict[str, Any] | None:
         "title": embed.title,
         "description": embed.description,
         "fields": [
-            {"name": f.name, "value": f.value, "inline": f.inline} for f in embed.fields
+            {"name": field.name, "value": field.value, "inline": field.inline}
+            for field in embed.fields
         ],
         "footer": embed.footer.text if embed.footer else None,
         "color": embed.colour.value if embed.colour else None,
@@ -97,13 +98,13 @@ def _normalize_select(item: Any) -> dict[str, Any]:
     }
     if isinstance(item, discord.ui.Select):
         normalized["options"] = [
-            {"label": o.label, "value": o.value, "default": o.default}
-            for o in item.options
+            {"label": option.label, "value": option.value, "default": option.default}
+            for option in item.options
         ]
     return normalized
 
 
-def normalize_item(item: Any) -> dict[str, Any] | None:
+def normalize_item(item: Any) -> dict[str, Any] | None:  # noqa: C901
     if isinstance(item, discord.ui.DynamicItem):
         return normalize_item(item.item)  # drawn as the component it wraps
 
@@ -148,7 +149,9 @@ def normalize_item(item: Any) -> dict[str, Any] | None:
 
     children = getattr(item, "children", None)
     if children is not None:
-        normalized_children = [n for n in (normalize_item(c) for c in children) if n]
+        normalized_children = [
+            drawn for drawn in (normalize_item(child) for child in children) if drawn
+        ]
         accessory = getattr(item, "accessory", None)
         if accessory is not None:
             accessory_normalized = normalize_item(accessory)
@@ -161,7 +164,9 @@ def normalize_item(item: Any) -> dict[str, Any] | None:
 def normalize_components(view: Any) -> list[dict[str, Any]]:
     if view is None:
         return []
-    return [n for n in (normalize_item(item) for item in view.children) if n]
+    return [
+        drawn for drawn in (normalize_item(item) for item in view.children) if drawn
+    ]
 
 
 def normalize_modal(modal: discord.ui.Modal) -> dict[str, Any]:

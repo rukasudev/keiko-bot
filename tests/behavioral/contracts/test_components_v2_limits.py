@@ -54,8 +54,14 @@ async def test_the_exceptions_screen_is_within_discord_limits(scenario_factory, 
         "custom_links": {
             "style": "composition",
             "values": [
-                {"link": {"value": f"site{i}.com", "title": "Link", "style": "code"}}
-                for i in range(25)
+                {
+                    "link": {
+                        "value": f"site{index}.com",
+                        "title": "Link",
+                        "style": "code",
+                    }
+                }
+                for index in range(25)
             ],
         },
     }
@@ -264,7 +270,10 @@ async def test_the_birthday_manager_panel_is_within_discord_limits(
     from tests.behavioral.flows.birthdays import open_manager
 
     scenario = await open_manager(
-        scenario_factory, deps, "pt-br", members=tuple(str(555 + i) for i in range(8))
+        scenario_factory,
+        deps,
+        "pt-br",
+        members=tuple(str(555 + index) for index in range(8)),
     )
     assert_within_limits(scenario.current_message.view, "birthday panel")
     await scenario.finish()
@@ -274,7 +283,7 @@ async def test_the_birthday_manager_panel_is_within_discord_limits(
 def test_every_setup_review_is_within_discord_limits(form):
     from app.forms.discord.views import layout_of
     from app.forms.features import feature_for
-    from app.forms.form import events as ev
+    from app.forms.form import events
     from app.forms.form.form import decide
     from app.forms.form.form_state import Origin, Setup, new_session
     from app.forms.form.form_yaml import DefinitionRegistry
@@ -289,9 +298,9 @@ def test_every_setup_review_is_within_discord_limits(form):
         Origin("123456789", "555", "pt-br"),
         ttl_seconds=60,
         answers=feature_for(form).from_document(document),
-    ).at(definition.steps[-1].key)
+    ).moved_to(definition.steps[-1].key)
 
-    decision = decide(definition, session, ev.ScreenRequested("e1", None))
+    decision = decide(definition, session, events.ScreenRequested("e1", None))
 
     view = layout_of(
         decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None
@@ -322,7 +331,7 @@ async def test_a_twitch_notification_card_is_within_discord_limits(scenario_fact
 
 
 @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
-def test_every_modal_input_label_fits_discord(locale):
+def test_every_modal_input_label_fits_discord(locale):  # noqa: C901
     """A label over the limit is truncated by the renderer, silently."""
     from app.constants import DiscordLimits
     from app.forms.form.form_yaml import (
@@ -393,7 +402,7 @@ async def test_a_panel_with_a_full_list_drawn_in_the_card_is_within_discord_limi
 
 def test_a_review_with_a_full_list_is_within_discord_limits():
     from app.forms.discord.views import layout_of
-    from app.forms.form import events as ev
+    from app.forms.form import events
     from app.forms.form.form import decide
     from app.forms.form.form_state import Answer, Origin, Setup, new_session
     from app.forms.form.form_yaml import DefinitionRegistry
@@ -412,9 +421,9 @@ def test_a_review_with_a_full_list_is_within_discord_limits():
             "mode": Answer("block_all"),
             "custom_links": Answer(links),
         },
-    ).at(definition.steps[-1].key)
+    ).moved_to(definition.steps[-1].key)
 
-    decision = decide(definition, session, ev.ScreenRequested("e1", None))
+    decision = decide(definition, session, events.ScreenRequested("e1", None))
     view = layout_of(
         decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None
     )
@@ -427,7 +436,7 @@ FULL_LADDER = (1, 3, 7, 14, 30)
 def test_an_auto_roles_review_with_a_full_ladder_is_within_discord_limits():
     """Five rungs, the most a ladder takes, beside the join roles of both kinds."""
     from app.forms.discord.views import layout_of
-    from app.forms.form import events as ev
+    from app.forms.form import events
     from app.forms.form.form import decide
     from app.forms.form.form_state import Answer, Origin, Setup, new_session
     from app.forms.form.form_yaml import DefinitionRegistry
@@ -448,9 +457,9 @@ def test_an_auto_roles_review_with_a_full_ladder_is_within_discord_limits():
             ),
             "role_ladder": Answer(rungs),
         },
-    ).at(definition.steps[-1].key)
+    ).moved_to(definition.steps[-1].key)
 
-    decision = decide(definition, session, ev.ScreenRequested("e1", None))
+    decision = decide(definition, session, events.ScreenRequested("e1", None))
     view = layout_of(
         decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None
     )
@@ -514,7 +523,7 @@ def test_the_auto_roles_card_ladder_screen_with_a_full_ladder_fits_its_estimate(
         Origin("123456789", "555", "pt-br"),
         ttl_seconds=60,
         answers={"role_ladder": Answer(rungs)},
-    ).at(card.key)
+    ).moved_to(card.key)
     context = Context(definition=definition, steps=definition.steps, locale="pt-br")
 
     shown = replace(session, opened_group=group.key)
@@ -828,7 +837,7 @@ def test_every_card_with_its_controls_at_its_largest_fits_discord(
             "role_ladder": Answer(rungs),
             "level_roles": Answer(level_rungs),
         },
-    ).at(card_key)
+    ).moved_to(card_key)
     designs = {
         design.value: f"https://cdn.example/{design.value}.png"
         for design in definition.designs()
@@ -902,7 +911,7 @@ def test_the_block_links_card_and_its_exceptions_screen_fit_in_each_mode(
         Origin("123456789", "555", locale),
         ttl_seconds=60,
         answers={"link_settings": Answer(None, state), "custom_links": Answer(links)},
-    ).at("link_settings")
+    ).moved_to("link_settings")
     context = Context(definition=definition, steps=definition.steps, locale=locale)
     screens = {
         "card": (session, card_components(card, False)),

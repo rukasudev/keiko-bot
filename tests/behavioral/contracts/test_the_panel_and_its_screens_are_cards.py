@@ -153,7 +153,7 @@ async def test_every_panels_disable_question_offers_the_pause_while_it_is_on(
     assert question is panel and question.flags.components_v2 and not question.embeds
     assert _accent(question) == discord.Colour(int(colour("danger"), 16))
     title = ml("commands.responses.delete.title", LOCALE)
-    shown, on, *_footer = card_texts(question.view)
+    shown, state, *_footer = card_texts(question.view)
     assert shown == f"## {title}"
     delete_all, back = (
         ml(f"buttons.{key}.label", LOCALE) for key in ("delete_all", "back")
@@ -164,7 +164,7 @@ async def test_every_panels_disable_question_offers_the_pause_while_it_is_on(
         (discord.ButtonStyle.primary, "⏸️"),
         (discord.ButtonStyle.secondary, None),
     ]
-    assert f"**{change_label(form, LOCALE)}**" in on, "the feature by its name"
+    assert f"**{change_label(form, LOCALE)}**" in state, "the feature by its name"
 
     await scenario.click("pause")
     assert ml("buttons.unpause.label", LOCALE) in _row(panel)
@@ -173,7 +173,7 @@ async def test_every_panels_disable_question_offers_the_pause_while_it_is_on(
     await paused.click("disable")
     _shown, off, *_footer = card_texts(paused.current_message.view)
     assert _row(paused.current_message) == [delete_all, back]
-    assert on.startswith(off) and on != off, "only the line about pausing leaves"
+    assert state.startswith(off) and state != off, "only the line about pausing leaves"
     await scenario.finish()
 
 
@@ -224,7 +224,7 @@ async def test_the_history_is_a_card_turned_a_page_at_a_time(scenario_factory, d
     assert _arrows(history) == [(previous, blue), (following, blue)]
     assert [item.disabled for item in _turns(history)] == [True, False]
 
-    await scenario.click(following, on=history)
+    await scenario.click(following, on_message=history)
     turned = card_texts(scenario.current_message.view)
     assert turned[-1] == "-# " + copy_text(
         "texts.page_footer", LOCALE, page_number=2, page_count=2, closing=closing

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.constants import DiscordLimits
-from app.forms.form import events as ev
+from app.forms.form import events
 from app.forms.form.manager import (
     Lifecycle,
     LifecycleConfirmed,
@@ -96,7 +96,7 @@ def to_event(
     payload: Any = None,
     cursor: str | None = None,
     section: str | None = None,
-) -> ev.Event:
+) -> events.Event:
     """The event a click, a select or a modal submit means for its session.
 
     Answers name their step: `confirm`, `done` and `modal` carry it in the id,
@@ -115,18 +115,18 @@ def to_event(
         return SIMPLE[action](event_id, revision)
 
     if action in ("confirm", "modal"):
-        return ev.Answered(event_id, revision, arg or "", payload)
+        return events.Answered(event_id, revision, arg or "", payload)
 
     if action == "done":
-        return ev.Answered(event_id, revision, arg or "", None)
+        return events.Answered(event_id, revision, arg or "", None)
 
     if action in ("pick", "design"):
-        return ev.Answered(event_id, revision, section or cursor or "", arg)
+        return events.Answered(event_id, revision, section or cursor or "", arg)
 
     if action in ("draft", "set"):
         picked = payload if isinstance(payload, Picked) else Picked((), ())
         reported = list(payload.kept) if isinstance(payload, Picked) else payload
-        return ev.Drafted(
+        return events.Drafted(
             event_id,
             revision,
             cursor or "",
@@ -136,14 +136,14 @@ def to_event(
         )
 
     if action in SECTIONS:
-        index, entry = ev.section_of(arg or "0")
+        index, entry = events.section_of(arg or "0")
         return SECTIONS[action](event_id, revision, cursor or "", index, entry)
 
     if action in CHOSEN:
         return CHOSEN[action](event_id, revision, _first(payload))
 
     if action == "targets":
-        return ev.TargetsChosen(event_id, revision, _every(payload))
+        return events.TargetsChosen(event_id, revision, _every(payload))
     return _named(action, arg, event_id, revision)
 
 
@@ -157,10 +157,10 @@ def _drafted(action: str, arg: str | None, payload: Any) -> dict[str, Any]:
 
 def _on_one_item(
     action: str, arg: str | None, event_id: str, revision: int | None
-) -> ev.Event | None:
+) -> events.Event | None:
     """What a button beside one item of a screen means, None for anything else."""
     if action == "remove_this":
-        return ev.ItemRemovalRequested(event_id, revision, arg or "")
+        return events.ItemRemovalRequested(event_id, revision, arg or "")
 
     if action in ("turn_on", "turn_off"):
         key, _, chosen = (arg or "").rpartition("=")
@@ -174,9 +174,9 @@ def _on_one_item(
 
 def _named(
     action: str, arg: str | None, event_id: str, revision: int | None
-) -> ev.Event:
+) -> events.Event:
     if action == "edit":
-        return ev.EditRequested(event_id, revision, arg)
+        return events.EditRequested(event_id, revision, arg)
 
     if action == "lifecycle":
         return Lifecycle(event_id, revision, arg or "")
@@ -185,7 +185,7 @@ def _named(
         return LifecycleConfirmed(event_id, revision, arg or "")
 
     name, _, target = (arg or action).partition(":")
-    return ev.Aside(event_id, revision, name, target)
+    return events.Aside(event_id, revision, name, target)
 
 
 def _first(payload: Any) -> str:
@@ -201,13 +201,13 @@ def _every(payload: Any) -> tuple[str, ...]:
     return (str(payload),) if payload else ()
 
 
-SIMPLE: dict[str, type[ev.Event]] = {
-    "back": ev.Back,
-    "add": ev.AddRequested,
-    "remove": ev.RemoveRequested,
-    "picker_back": ev.PickerClosed,
-    "remove_items": ev.RemovalConfirmed,
+SIMPLE: dict[str, type[events.Event]] = {
+    "back": events.Back,
+    "add": events.AddRequested,
+    "remove": events.RemoveRequested,
+    "picker_back": events.PickerClosed,
+    "remove_items": events.RemovalConfirmed,
     "search": SearchRequested,
 }
-SECTIONS = {"section": ev.SectionOpened, "reset": ev.SectionReset}
-CHOSEN = {"target": ev.TargetChosen, "member": ev.MemberChosen}
+SECTIONS = {"section": events.SectionOpened, "reset": events.SectionReset}
+CHOSEN = {"target": events.TargetChosen, "member": events.MemberChosen}

@@ -89,7 +89,7 @@ async def test_reportar_o_problema_opens_the_report_with_the_command_chosen(
     told = await failed_command(member_report, slash("ping"))
 
     await member_report.scenario.click(
-        ml("buttons.report_problem.label", "pt-br"), on=told
+        ml("buttons.report_problem.label", "pt-br"), on_message=told
     )
 
     assert chosen_command(member_report) == ["/ping"]
@@ -100,7 +100,7 @@ async def test_reportar_o_problema_answers_after_a_restart(member_report):
     member_report.scenario.restart()
 
     await member_report.scenario.click_after_restart(
-        ml("buttons.report_problem.label", "pt-br"), on=told
+        ml("buttons.report_problem.label", "pt-br"), on_message=told
     )
 
     assert chosen_command(member_report) == ["/ping"]

@@ -427,14 +427,14 @@ def events(monkeypatch):
 def seed_left_guild(deps):
     """Block links, welcome and StreamElements on, and Twitch already paused."""
     recorded_server(deps.mongo_client, LEFT_GUILD_ID)
-    on = {"guild_id": LEFT_GUILD_ID, "enabled": True}
+    turned_on = {"guild_id": LEFT_GUILD_ID, "enabled": True}
     for key in (
         "block_links",
         "welcome_messages",
         "stream_elements_commands",
     ):
-        seed_cog(deps.mongo_client, key, dict(on))
-    seed_cog(deps.mongo_client, "notifications_twitch", {**on, "enabled": False})
+        seed_cog(deps.mongo_client, key, dict(turned_on))
+    seed_cog(deps.mongo_client, "notifications_twitch", {**turned_on, "enabled": False})
     return SimpleNamespace(
         id=int(LEFT_GUILD_ID),
         member_count=12,

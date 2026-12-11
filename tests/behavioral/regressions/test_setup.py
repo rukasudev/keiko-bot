@@ -59,11 +59,11 @@ async def test_a_language_pick_leaves_every_other_greeting_answering(
     registered = GreetingsView()
     scenario = scenario_factory(locale="pt-br")
     other = scenario.post(registered, **sent_files(registered.files))
-    help_on_other = scenario.component("greetings:commands", on=other)
+    help_on_other = scenario.component("greetings:commands", on_message=other)
     scenario.post(LegacyGreetingButtons())
 
     await scenario.select_option("pt-BR")
-    await scenario.click(help_on_other, on=other)
+    await scenario.click(help_on_other, on_message=other)
 
     answer = scenario.expect_message(ephemeral=True)
     assert answer["embed"]["title"] == ml("help.ui.records.commands.title", "pt-br")

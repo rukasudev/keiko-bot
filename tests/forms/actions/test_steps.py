@@ -5,7 +5,7 @@ review closes with Preview where declared, a green Confirm and Back."""
 import pytest
 
 from app.core.utils import ml
-from app.forms.form import events as ev
+from app.forms.form import events as form_events
 from app.forms.form.actions.action import Context
 from app.forms.form.components import Card, Choice
 from app.forms.form.effects import OpenModal, ResumeParent, ShowError
@@ -74,8 +74,8 @@ def _on(definition, *events):
     session = new_session(
         (definition.key, definition.version), Setup(), ORIGIN, ttl_seconds=60, now=NOW
     )
-    opened = decide(definition, session, evt(ev.Started))
-    walked = [evt(ev.Answered, step_key="form"), *events]
+    opened = decide(definition, session, evt(form_events.Started))
+    walked = [evt(form_events.Answered, step_key="form"), *events]
     return replay(definition, opened.session, walked)[-1]
 
 
@@ -90,7 +90,9 @@ def test_a_single_choice_is_a_card_of_its_options_then_next_and_back():
     assert (drawn.title, drawn.description) == ("Reach 🎯", "how far")
     [choice] = drawn.components
     assert isinstance(choice, Choice) and choice.slot == "reach"
-    assert [(o.label, o.style, o.selected) for o in choice.options] == [
+    assert [
+        (option.label, option.style, option.selected) for option in choice.options
+    ] == [
         ("Site", "secondary", False),
         ("Link", "success", False),
     ]
@@ -101,13 +103,16 @@ def test_a_press_on_an_option_marks_it_blue_and_moves_nowhere():
     definition = _choice_and_name()
 
     picked = _on(
-        definition, evt(ev.Drafted, step_key="reach", changes={"reach": "exact"})
+        definition,
+        evt(form_events.Drafted, step_key="reach", changes={"reach": "exact"}),
     )
 
     assert picked.session.cursor == "reach", "no auto-advance"
     assert kinds(picked) == ["Render"]
     [choice] = screen(picked).components
-    assert [(o.value, o.style, o.selected) for o in choice.options] == [
+    assert [
+        (option.value, option.style, option.selected) for option in choice.options
+    ] == [
         ("domain", "secondary", False),
         ("exact", "primary", True),
     ]
@@ -116,12 +121,12 @@ def test_a_press_on_an_option_marks_it_blue_and_moves_nowhere():
 def test_next_refuses_a_single_choice_with_nothing_picked():
     definition = _choice_and_name()
 
-    refused = _on(definition, evt(ev.Answered, step_key="reach"))
+    refused = _on(definition, evt(form_events.Answered, step_key="reach"))
 
     assert refused.session.cursor == "reach"
-    assert [e.key for e in refused.effects if isinstance(e, ShowError)] == [
-        "command_required_interaction"
-    ]
+    assert [
+        effect.key for effect in refused.effects if isinstance(effect, ShowError)
+    ] == ["command_required_interaction"]
 
 
 def test_next_answers_the_option_picked_typed_as_declared_and_shows_the_next_step():
@@ -129,8 +134,8 @@ def test_next_answers_the_option_picked_typed_as_declared_and_shows_the_next_ste
 
     answered = _on(
         definition,
-        evt(ev.Drafted, step_key="reach", changes={"reach": "domain"}),
-        evt(ev.Answered, step_key="reach"),
+        evt(form_events.Drafted, step_key="reach", changes={"reach": "domain"}),
+        evt(form_events.Answered, step_key="reach"),
     )
 
     assert answered.session.cursor == "name"
@@ -144,7 +149,7 @@ def test_next_answers_the_option_picked_typed_as_declared_and_shows_the_next_ste
 def test_back_on_the_first_step_after_the_intro_shows_the_intro():
     definition = _choice_and_name()
 
-    back = _on(definition, evt(ev.Back))
+    back = _on(definition, evt(form_events.Back))
 
     assert back.session.cursor == "form"
     assert _drawn(screen(back).buttons) == [("confirm", "primary")]
@@ -166,8 +171,8 @@ def test_a_text_step_is_a_card_of_one_item_marked_while_empty():
 
     at_name = _on(
         definition,
-        evt(ev.Drafted, step_key="reach", changes={"reach": "domain"}),
-        evt(ev.Answered, step_key="reach"),
+        evt(form_events.Drafted, step_key="reach", changes={"reach": "domain"}),
+        evt(form_events.Answered, step_key="reach"),
     )
 
     assert kinds(at_name) == ["Render"], "the card, not a modal"
@@ -176,7 +181,7 @@ def test_a_text_step_is_a_card_of_one_item_marked_while_empty():
     assert item.heading == f"🏷️ **Your name**{mark}"
     assert item.description == "who"
     assert item.preview == (f"> {ml('texts.empty_value', 'pt-br')}",)
-    assert [(b.label, b.action) for b in item.buttons] == [
+    assert [(button.label, button.action) for button in item.buttons] == [
         ("Type the name", "section:0")
     ]
     assert _drawn(screen(at_name).buttons) == [NEXT, BACK]
@@ -187,8 +192,8 @@ def test_a_text_step_that_declares_a_subtitle_draws_its_title_and_line_over_it()
 
     at_name = _on(
         definition,
-        evt(ev.Drafted, step_key="reach", changes={"reach": "domain"}),
-        evt(ev.Answered, step_key="reach"),
+        evt(form_events.Drafted, step_key="reach", changes={"reach": "domain"}),
+        evt(form_events.Answered, step_key="reach"),
     )
 
     card, item = _item(at_name)
@@ -200,28 +205,30 @@ def test_the_items_button_opens_the_modal_and_a_submit_keeps_the_card():
     definition = _choice_and_name()
     at_name = _on(
         definition,
-        evt(ev.Drafted, step_key="reach", changes={"reach": "domain"}),
-        evt(ev.Answered, step_key="reach"),
+        evt(form_events.Drafted, step_key="reach", changes={"reach": "domain"}),
+        evt(form_events.Answered, step_key="reach"),
     )
 
     opened = decide(
         definition,
         at_name.session,
-        evt(ev.SectionOpened, step_key="name", index=0),
+        evt(form_events.SectionOpened, step_key="name", index=0),
     )
     [modal] = opened.effects
     assert isinstance(modal, OpenModal) and modal.screen.flavour == "modal"
     typed = decide(
         definition,
         at_name.session,
-        evt(ev.Answered, step_key="name", payload={"inputs": ["Ana"]}),
+        evt(form_events.Answered, step_key="name", payload={"inputs": ["Ana"]}),
     )
 
     assert typed.session.cursor == "name" and typed.session.raw("name") == "Ana"
     _card, item = _item(typed)
     assert item.heading == "🏷️ **Your name**", "no mark once it holds a value"
     assert item.preview == ("> Ana",)
-    advanced = decide(definition, typed.session, evt(ev.Answered, step_key="name"))
+    advanced = decide(
+        definition, typed.session, evt(form_events.Answered, step_key="name")
+    )
     assert advanced.session.cursor == "confirm"
 
 
@@ -229,11 +236,13 @@ def test_next_refuses_an_empty_text_step_naming_its_field():
     definition = _choice_and_name()
     at_name = _on(
         definition,
-        evt(ev.Drafted, step_key="reach", changes={"reach": "domain"}),
-        evt(ev.Answered, step_key="reach"),
+        evt(form_events.Drafted, step_key="reach", changes={"reach": "domain"}),
+        evt(form_events.Answered, step_key="reach"),
     )
 
-    refused = decide(definition, at_name.session, evt(ev.Answered, step_key="name"))
+    refused = decide(
+        definition, at_name.session, evt(form_events.Answered, step_key="name")
+    )
 
     assert refused.session.cursor == "name"
     [error] = [effect for effect in refused.effects if isinstance(effect, ShowError)]
@@ -249,11 +258,11 @@ def test_the_text_step_first_in_a_child_goes_back_to_its_parent():
     child = new_session(
         (definition.key, 1), AddItem(), ORIGIN, ttl_seconds=60, now=NOW, parent_id="p"
     )
-    started = decide(definition, child, evt(ev.Started))
+    started = decide(definition, child, evt(form_events.Started))
     assert started.session.cursor == "link" and kinds(started) == ["Render"]
     assert _drawn(screen(started).buttons) == [NEXT, BACK]
 
-    back = decide(definition, started.session, evt(ev.Back))
+    back = decide(definition, started.session, evt(form_events.Back))
 
     [handed] = back.effects
     assert isinstance(handed, ResumeParent) and handed.cancelled
@@ -274,8 +283,10 @@ def test_the_review_closes_with_preview_where_declared_confirm_and_back():
             ttl_seconds=60,
             now=NOW,
             answers=answers,
-        ).at("confirm")
-        return screen(decide(definition, session, evt(ev.ScreenRequested), Context()))
+        ).moved_to("confirm")
+        return screen(
+            decide(definition, session, evt(form_events.ScreenRequested), Context())
+        )
 
     with_preview = reviewed(birthdays, {})
     without = reviewed(roles, {"default_roles": Answer(["201"])})

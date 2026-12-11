@@ -131,11 +131,13 @@ async def test_each_step_reports_how_long_it_was_on_screen(
         assert event["props"]["step_key"]
         assert event["props"]["step_action"]
 
-    measured = [e for e in completed if "ms_on_step" in e["props"]]
+    measured = [
+        completion for completion in completed if "ms_on_step" in completion["props"]
+    ]
     assert measured, "at least the steps after the first must be measured"
-    assert all(e["props"]["ms_on_step"] >= 0 for e in measured)
+    assert all(completion["props"]["ms_on_step"] >= 0 for completion in measured)
 
-    steps_seen = {e["props"]["step_key"] for e in completed}
+    steps_seen = {completion["props"]["step_key"] for completion in completed}
     assert "link_settings" in steps_seen
     await scenario.finish()
 

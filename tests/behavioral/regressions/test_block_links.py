@@ -71,7 +71,7 @@ def test_options_label_mapping_keeps_boolean_gates_untouched():
 
     Guaranteed behavior: a boolean-styled gate answer stays raw, the list it
     gates is skipped, and the review never lists the gate."""
-    from app.forms.form import events as ev
+    from app.forms.form import events
     from app.forms.form.form import decide
     from app.forms.form.form_state import Origin, Setup, new_session
     from app.forms.form.responses.responses import to_document
@@ -84,10 +84,10 @@ def test_options_label_mapping_keeps_boolean_gates_untouched():
         Origin(GUILD_ID, "555", "pt-br"),
         ttl_seconds=60,
     )
-    opened = decide(definition, session, ev.Started("e1"))
-    gate = decide(definition, opened.session, ev.Answered("e2", None, "form"))
+    opened = decide(definition, session, events.Started("e1"))
+    gate = decide(definition, opened.session, events.Answered("e2", None, "form"))
     later = decide(
-        definition, gate.session, ev.Answered("e3", None, "add_now", "False")
+        definition, gate.session, events.Answered("e3", None, "add_now", "False")
     )
 
     answer = later.session.raw("add_now")

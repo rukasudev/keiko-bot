@@ -64,7 +64,7 @@ class BudgetExceeded(Exception):
 
 
 class TransactionMisuse(Exception):
-    """A data file entered `begin(db)` twice, or returned without entering it."""
+    """A data file entered `begin(run)` twice, or returned without entering it."""
 
 
 @dataclass
@@ -187,7 +187,7 @@ class TransactionBlock:
     def __enter__(self) -> Transaction:
         if self.run.entered:
             raise TransactionMisuse(
-                f"{self.run.entry['_id']} entered begin(db) twice:"
+                f"{self.run.entry['_id']} entered begin(run) twice:"
                 " a data file is one transaction"
             )
         self.run.entered += 1
@@ -247,9 +247,9 @@ class TransactionBlock:
             )
 
 
-def begin(db: DataRun) -> TransactionBlock:
-    """The one transaction of a data file, as `with begin(db) as tx:`."""
-    return TransactionBlock(db)
+def begin(run: DataRun) -> TransactionBlock:
+    """The one transaction of a data file, as `with begin(run) as transaction:`."""
+    return TransactionBlock(run)
 
 
 def insert_missing(collection: Any, documents: Sequence[Mapping[str, Any]]) -> int:

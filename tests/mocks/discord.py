@@ -1,12 +1,4 @@
-"""
-Mocks para objetos Discord.
-
-Uso:
-    from tests.mocks.discord import MockGuild, MockMember, MockChannel
-
-Estes mocks simulam o comportamento dos objetos Discord reais
-e fornecem helpers para assertions em testes.
-"""
+"""Fakes of the Discord objects Keiko reads, with helpers for test assertions."""
 
 import asyncio
 import functools
@@ -139,7 +131,7 @@ def refuse_modals_over_limits(modal) -> None:
 
 @dataclass
 class MockEmoji:
-    """Mock de discord.Emoji: one of the server's own emojis, which Keiko can use
+    """A discord.Emoji: one of the server's own emojis, which Keiko can use
     unless a role holds it or Discord turned it off (`usable`)."""
 
     id: int
@@ -156,7 +148,7 @@ class MockEmoji:
 
 @dataclass
 class MockRole:
-    """Mock de discord.Role."""
+    """A discord.Role."""
 
     id: int
     name: str
@@ -178,11 +170,8 @@ class MockRole:
 
 @dataclass
 class MockChannel:
-    """Mock de discord.TextChannel.
-
-    `denied` lista as permissoes que o bot nao tem neste canal: `permissions_for`
-    as nega e `send` recusa com 403, como o Discord, o que elas nao permitem.
-    """
+    """A discord.TextChannel where the bot lacks the `denied` permissions, which
+    `permissions_for` denies and `send` refuses with 403, as Discord does."""
 
     id: int
     name: str
@@ -196,7 +185,7 @@ class MockChannel:
         self._fetch_message = AsyncMock(side_effect=self._handle_fetch_message)
 
     def permissions_for(self, member) -> discord.Permissions:
-        """Todas as permissoes, menos as de `denied`."""
+        """Every permission except those in `denied`."""
         permissions = discord.Permissions.all()
         permissions.update(**{name: False for name in self.denied})
         return permissions
@@ -204,7 +193,6 @@ class MockChannel:
     async def _handle_send(
         self, content=None, *, embed=None, view=None, delete_after=None, **kwargs
     ):
-        """Captura chamadas de send."""
         refused = "send_messages" in self.denied or (
             "attach_files" in self.denied
             and (kwargs.get("file") or kwargs.get("files"))
@@ -235,7 +223,7 @@ class MockChannel:
     async def send(
         self, content=None, *, embed=None, view=None, delete_after=None, **kwargs
     ):
-        """Envia mensagem no canal."""
+        """Send a message to the channel."""
         return await self._send(
             content=content, embed=embed, view=view, delete_after=delete_after, **kwargs
         )
@@ -288,7 +276,9 @@ class MockChannel:
                     "message": "You can only bulk delete messages that are under 14 days old.",
                 },
             )
-        self._sent_messages[:] = [m for m in self._sent_messages if m.id not in gone]
+        self._sent_messages[:] = [
+            sent for sent in self._sent_messages if sent.id not in gone
+        ]
         self.bulk_deleted.append((sorted(gone), reason))
 
     def chat(
@@ -300,12 +290,12 @@ class MockChannel:
         pinned: bool = False,
         content: str = "oi",
         attachments: Sequence[str] = (),
-        at: datetime | None = None,
+        when: datetime | None = None,
     ) -> list["MockMessage"]:
         """`count` messages `author` sent in the channel `days_ago` days ago, or at the
         moment `at` when given, the newest last, pinned when asked, each saying
         `content` and carrying a file of each name in `attachments`."""
-        sent_at = at or discord.utils.utcnow() - timedelta(days=days_ago)
+        sent_at = when or discord.utils.utcnow() - timedelta(days=days_ago)
         posted = []
         for _ in range(count):
             message = MockMessage(
@@ -332,35 +322,34 @@ class MockChannel:
     def mention(self) -> str:
         return f"<#{self.id}>"
 
-    # Assertion helpers
     def assert_message_sent(self, **expected):
-        """Verifica que send foi chamado com os argumentos esperados."""
+        """Assert that a message was sent, with these arguments when given."""
         assert len(self._sent_messages) > 0, "Nenhuma mensagem foi enviada"
         if expected:
             self._send.assert_called_with(**expected)
 
     def assert_no_message_sent(self):
-        """Verifica que send NAO foi chamado."""
+        """Assert that no message was sent."""
         assert len(self._sent_messages) == 0, (
             f"Mensagens foram enviadas: {len(self._sent_messages)}"
         )
 
     def get_last_embed(self) -> discord.Embed | None:
-        """Retorna o ultimo embed enviado."""
+        """The last embed sent."""
         if self._sent_messages and self._sent_messages[-1].embeds:
             return self._sent_messages[-1].embeds[0]
         return None
 
     def get_last_message(self) -> Optional["MockMessage"]:
-        """Retorna a ultima mensagem enviada."""
+        """The last message sent."""
         return self._sent_messages[-1] if self._sent_messages else None
 
     def get_all_messages(self) -> list["MockMessage"]:
-        """Retorna todas as mensagens enviadas."""
+        """Every message sent."""
         return self._sent_messages.copy()
 
     def reset(self):
-        """Limpa mensagens enviadas."""
+        """Forget the messages sent."""
         self._sent_messages.clear()
         self._send.reset_mock()
 
@@ -416,7 +405,7 @@ class MockVoiceState:
 
 @dataclass
 class MockMember:
-    """Mock de discord.Member."""
+    """A discord.Member."""
 
     id: int
     name: str
@@ -452,7 +441,7 @@ class MockMember:
     def top_role(self) -> MockRole:
         if not self.roles:
             return MockRole(id=0, name="@everyone", position=0)
-        return max(self.roles, key=lambda r: r.position)
+        return max(self.roles, key=lambda role: role.position)
 
     @property
     def colour(self) -> discord.Colour:
@@ -560,7 +549,7 @@ class MockAutoModRule:
 
 @dataclass
 class MockGuild:
-    """Mock de discord.Guild."""
+    """A discord.Guild."""
 
     id: int
     name: str
@@ -589,12 +578,10 @@ class MockGuild:
         # Every change Keiko made to the server's AutoMod, oldest first.
         self.automod_log: list[Any] = []
 
-        # Conecta canais ao guild
         for channel in [*self.text_channels, *self.voice_channels]:
             channel.guild = self
             self._channel_map[channel.id] = channel
 
-        # Conecta roles ao guild
         for role in self.roles:
             role.guild = self
 
@@ -613,10 +600,10 @@ class MockGuild:
         return self._channel_map.get(channel_id)
 
     def get_role(self, role_id: int) -> MockRole | None:
-        return next((r for r in self.roles if r.id == role_id), None)
+        return next((role for role in self.roles if role.id == role_id), None)
 
     def get_member(self, member_id: int) -> MockMember | None:
-        return next((m for m in self.members if m.id == member_id), None)
+        return next((member for member in self.members if member.id == member_id), None)
 
     def get_emoji(self, emoji_id: int) -> MockEmoji | None:
         """One of the server's own emojis by its id, as discord.py's cache finds it."""
@@ -709,7 +696,7 @@ class MockGuild:
         return list(self.automod_rules.values())
 
     def add_channel(self, channel: MockChannel):
-        """Adiciona um canal ao guild."""
+        """Add a text channel to the server."""
         channel.guild = self
         self.text_channels.append(channel)
         self._channel_map[channel.id] = channel
@@ -726,7 +713,7 @@ class MockGuild:
 
 @dataclass
 class MockMessage:
-    """Mock de discord.Message."""
+    """A discord.Message."""
 
     id: int
     content: str
@@ -784,16 +771,16 @@ class MockMessage:
         return await self._reply(content=content, **kwargs)
 
     def assert_deleted(self):
-        """Verifica que mensagem foi deletada."""
+        """Assert that the message was deleted."""
         self._delete.assert_called_once()
 
     def assert_not_deleted(self):
-        """Verifica que mensagem NAO foi deletada."""
+        """Assert that the message was not deleted."""
         self._delete.assert_not_called()
 
 
 class MockInteraction:
-    """Mock de discord.Interaction."""
+    """A discord.Interaction."""
 
     def __init__(
         self,
@@ -813,7 +800,6 @@ class MockInteraction:
         self.message = None
         self.extras: dict = {}
 
-        # Response tracking
         self._responses: list[dict] = []
         self._current_modal = None
 
@@ -911,7 +897,6 @@ class MockInteraction:
             else discord.Permissions.none()
         )
 
-    # Helpers para testes
     def get_last_response(self) -> dict | None:
         return self._responses[-1] if self._responses else None
 
@@ -922,16 +907,16 @@ class MockInteraction:
         return None
 
     def assert_response_sent(self, response_type: str = None, ephemeral: bool = None):
-        """Verifica que uma resposta foi enviada."""
+        """Assert that a response was sent, of this type and visibility when given."""
         assert len(self._responses) > 0, "Nenhuma resposta foi enviada"
         if response_type:
-            assert any(r.get("type") == response_type for r in self._responses), (
-                f"Resposta do tipo '{response_type}' nao encontrada"
-            )
+            assert any(
+                response.get("type") == response_type for response in self._responses
+            ), f"Resposta do tipo '{response_type}' nao encontrada"
         if ephemeral is not None:
-            assert any(r.get("ephemeral") == ephemeral for r in self._responses), (
-                f"Resposta ephemeral={ephemeral} nao encontrada"
-            )
+            assert any(
+                response.get("ephemeral") == ephemeral for response in self._responses
+            ), f"Resposta ephemeral={ephemeral} nao encontrada"
 
 
 def create_guild(
@@ -940,16 +925,11 @@ def create_guild(
     channels: list[str] = None,
     roles: list[str] = None,
 ) -> MockGuild:
-    """
-    Cria um MockGuild com configuracao rapida.
-
-    Uso:
-        guild = create_guild(channels=["general", "welcome"], roles=["Admin", "Member"])
-    """
+    """A MockGuild with these channels and roles, or default ones, and Keiko in it."""
     channel_list = []
     if channels:
-        for i, channel_name in enumerate(channels):
-            channel_list.append(MockChannel(id=100 + i, name=channel_name))
+        for index, channel_name in enumerate(channels):
+            channel_list.append(MockChannel(id=100 + index, name=channel_name))
     else:
         channel_list = [
             MockChannel(id=100, name="general"),
@@ -959,9 +939,9 @@ def create_guild(
 
     role_list = []
     if roles:
-        for i, role_name in enumerate(roles):
+        for index, role_name in enumerate(roles):
             role_list.append(
-                MockRole(id=200 + i, name=role_name, position=len(roles) - i)
+                MockRole(id=200 + index, name=role_name, position=len(roles) - index)
             )
     else:
         role_list = [
@@ -972,7 +952,6 @@ def create_guild(
 
     guild = MockGuild(id=id, name=name, text_channels=channel_list, roles=role_list)
 
-    # Bot member
     guild.me = MockMember(
         id=999,
         name="Keiko",
@@ -994,17 +973,14 @@ def create_member(
     joined_at: datetime | None = None,
     round_trip: bool = False,
 ) -> MockMember:
-    """
-    Cria um MockMember vinculado ao guild; `round_trip` makes its role changes wait
-    for Discord's answer, as an `ApiMember`.
-
-    Uso:
-        member = create_member(guild, roles=["Member"])
-    """
+    """A MockMember of `guild`; `round_trip` makes its role changes wait for
+    Discord's answer, as an `ApiMember`."""
     role_list = []
     if roles:
         for role_name in roles:
-            role = next((r for r in guild.roles if r.name == role_name), None)
+            role = next(
+                (found for found in guild.roles if found.name == role_name), None
+            )
             if role:
                 role_list.append(role)
 
@@ -1027,12 +1003,7 @@ def create_member(
 def create_message(
     channel: MockChannel, author: MockMember, content: str = "Test message"
 ) -> MockMessage:
-    """
-    Cria uma MockMessage.
-
-    Uso:
-        msg = create_message(channel, author, "https://spam.com")
-    """
+    """A MockMessage sent by `author` in `channel`."""
     return MockMessage(id=500, content=content, author=author, channel=channel)
 
 

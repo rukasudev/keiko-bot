@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import cache
 from itertools import product
 from pathlib import Path
-from typing import Annotated, Any, Literal, Protocol, TypeVar, Union, get_args
+from typing import Annotated, Any, Literal, Protocol, TypeVar, get_args
 
 from pydantic import (
     BaseModel,
@@ -571,7 +571,7 @@ class PreviewContext(Node):
     )
 
 
-PreviewToken = Union[PreviewAnswer, PreviewContext]
+PreviewToken = PreviewAnswer | PreviewContext
 
 
 class SectionKeys(Node):

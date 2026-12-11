@@ -314,7 +314,9 @@ def test_the_notification_previews_wait_for_who_they_announce(form, needs):
     assert error_message(error, {}, "pt-br") != english, "pt-br holds its own copy"
 
 
-@pytest.mark.parametrize("fixture,message", REJECTED, ids=[n for n, _ in REJECTED])
+@pytest.mark.parametrize(
+    "fixture,message", REJECTED, ids=[name for name, _ in REJECTED]
+)
 def test_invalid_definitions_are_refused_with_the_reason(fixture, message):
     raw = yaml.safe_load((INVALID / fixture).read_text(encoding="utf-8"))
     with pytest.raises(CompileError) as failure:
@@ -502,7 +504,9 @@ def test_the_card_estimate_counts_the_controls_each_section_draws_on_it():
     birthday = compile_form(
         "reminders_birthday", DiskSource().load("reminders_birthday")
     ).step("birthday_config")
-    mention = next(s for s in birthday.sections if s.key == "mention")
+    mention = next(
+        candidate for candidate in birthday.sections if candidate.key == "mention"
+    )
     assert mention.controls_drawn() == 2, "a select of who it pings and its row"
 
 
@@ -673,7 +677,7 @@ def test_no_text_is_written_out_three_times_across_the_forms():
     written = Counter(
         text for form in FORMS for text in _texts(DiskSource().load(form))
     )
-    assert [en for (en, _), count in written.items() if count >= 3] == []
+    assert [english for (english, _), count in written.items() if count >= 3] == []
 
 
 def _input_lines(value, inside=False):

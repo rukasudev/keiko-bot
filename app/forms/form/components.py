@@ -8,7 +8,7 @@ declared in the order they render, with Cancel last by construction.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal, Union
+from typing import TYPE_CHECKING, Literal
 
 from app.core.design import ButtonStyle
 
@@ -259,17 +259,17 @@ class Panel:
     remove_label: str = ""
 
 
-Component = Union[
-    Choice,
-    Picker,
-    OptionSelect,
-    TextInputs,
-    SelectInput,
-    FileInput,
-    Gallery,
-    Card,
-    Panel,
-]
+Component = (
+    Choice
+    | Picker
+    | OptionSelect
+    | TextInputs
+    | SelectInput
+    | FileInput
+    | Gallery
+    | Card
+    | Panel
+)
 
 
 @dataclass(frozen=True)

@@ -16,10 +16,10 @@ from app.core.trace import trace_scope
 from app.core.utils import is_guild_admin
 from app.ui.message_actions import refuse_member
 
-P = ParamSpec("P")
+Params = ParamSpec("Params")
 BindingT = TypeVar("BindingT", bound=app_commands.Group | commands.Cog)
 Callback = Callable[
-    Concatenate[BindingT, discord.Interaction[Any], P], Coroutine[Any, Any, None]
+    Concatenate[BindingT, discord.Interaction[Any], Params], Coroutine[Any, Any, None]
 ]
 
 
@@ -30,18 +30,18 @@ def keiko_command(
     nsfw: bool = False,
     auto_locale_strings: bool = True,
     extras: dict[Any, Any] | None = None,
-) -> Callable[[Callback[BindingT, P]], Command[BindingT, P, None]]:
+) -> Callable[[Callback[BindingT, Params]], Command[BindingT, Params, None]]:
     """A slash command traced and counted as one attempt, named `name`."""
 
     def decorator(
-        func: Callback[BindingT, P],
-    ) -> Command[BindingT, P, None]:
+        func: Callback[BindingT, Params],
+    ) -> Command[BindingT, Params, None]:
         async def wrapper(
             self: BindingT,
             interaction: discord.Interaction[Any],
             /,
-            *args: P.args,
-            **kwargs: P.kwargs,
+            *args: Params.args,
+            **kwargs: Params.kwargs,
         ) -> None:
             command_name = (
                 interaction.command.qualified_name
@@ -81,8 +81,8 @@ def keiko_command(
 
 
 def keiko_admin_only(
-    func: Callback[BindingT, P],
-) -> Callback[BindingT, P]:
+    func: Callback[BindingT, Params],
+) -> Callback[BindingT, Params]:
     """The command, answered only for whoever may configure Keiko (Administrator,
     Manage Server or a Tutor do Keiko); anyone else is told so, with the invite,
     naming the feature whose command it is."""
@@ -91,8 +91,8 @@ def keiko_admin_only(
         self: BindingT,
         interaction: discord.Interaction[Any],
         /,
-        *args: P.args,
-        **kwargs: P.kwargs,
+        *args: Params.args,
+        **kwargs: Params.kwargs,
     ) -> None:
         if not await may_configure(interaction):
             await refuse_member(interaction, _feature_of(self))

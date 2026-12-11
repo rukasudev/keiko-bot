@@ -30,12 +30,12 @@ def _component_line(component: dict[str, Any]) -> str:
 
     children = component.get("children")
     if children is not None:
-        inner = " ".join(_component_line(c) for c in children)
+        inner = " ".join(_component_line(child) for child in children)
         return f"[{kind} {inner}]"
     return f"[{kind}]"
 
 
-def format_event(event: dict[str, Any]) -> str:
+def format_event(event: dict[str, Any]) -> str:  # noqa: C901
     seq = f"[{event['seq']:02d}]"
     actor = event["actor"].upper().ljust(4)
     kind = event["kind"]
@@ -69,12 +69,13 @@ def format_event(event: dict[str, Any]) -> str:
         detail_lines.append(f'content "{_short(event["content"])}"')
     modal = event.get("modal")
     if modal:
-        labels = [f.get("label") for f in modal.get("fields", [])]
+        labels = [field.get("label") for field in modal.get("fields", [])]
         detail_lines.append(f'modal "{_short(modal.get("title"))}" fields={labels}')
     components = event.get("components")
     if components:
         detail_lines.append(
-            "components: " + " ".join(_component_line(c) for c in components)
+            "components: "
+            + " ".join(_component_line(component) for component in components)
         )
 
     for detail in detail_lines:

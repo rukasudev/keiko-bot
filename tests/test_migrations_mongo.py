@@ -188,11 +188,11 @@ def test_a_second_run_applies_nothing_and_changes_no_count(client, versions):
 def test_every_pending_schema_file_runs_before_the_first_data_file(client, versions):
     seen = []
 
-    def fill(db):
-        seen.append(sorted(db.client.guild.ordered.index_information()))
-        with begin(db) as tx:
-            tx.guild.ordered.insert_one({"code": "a"})
-            tx.count("inserted")
+    def fill(database):
+        seen.append(sorted(database.client.guild.ordered.index_information()))
+        with begin(database) as transaction:
+            transaction.guild.ordered.insert_one({"code": "a"})
+            transaction.count("inserted")
 
     schema_number, data_number = (
         next_number(versions, "schema"),
@@ -227,9 +227,9 @@ def test_every_pending_schema_file_runs_before_the_first_data_file(client, versi
 def test_a_failing_data_file_leaves_no_ledger_entry_and_none_of_its_writes(
     client, versions
 ):
-    def broken(db):
-        with begin(db) as tx:
-            tx.guild.moderations.insert_one({"guild_id": "half-written"})
+    def broken(database):
+        with begin(database) as transaction:
+            transaction.guild.moderations.insert_one({"guild_id": "half-written"})
             raise RuntimeError("the step broke")
 
     number = next_number(versions, "data")
@@ -240,9 +240,9 @@ def test_a_failing_data_file_leaves_no_ledger_entry_and_none_of_its_writes(
     assert ledger_ids(client) == shipped_ids(versions)
     assert client.guild.moderations.count_documents({"guild_id": "half-written"}) == 0
 
-    def fixed(db):
-        with begin(db) as tx:
-            tx.guild.moderations.insert_one({"guild_id": "whole"})
+    def fixed(database):
+        with begin(database) as transaction:
+            transaction.guild.moderations.insert_one({"guild_id": "whole"})
 
     passed, out = run(client, [*versions, data_file(number, "broken", fixed)])
 
@@ -253,7 +253,9 @@ def test_a_failing_data_file_leaves_no_ledger_entry_and_none_of_its_writes(
 
 def test_a_data_file_that_never_enters_begin_is_not_recorded(client, versions):
     number = next_number(versions, "data")
-    passed, out = run(client, [*versions, data_file(number, "lazy", lambda db: None)])
+    passed, out = run(
+        client, [*versions, data_file(number, "lazy", lambda database: None)]
+    )
 
     assert not passed
     assert f"data/{number:04d}_lazy not applied: TransactionMisuse" in out

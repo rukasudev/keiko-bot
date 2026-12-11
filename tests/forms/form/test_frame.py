@@ -10,7 +10,7 @@ from app.core.conditions import Scope
 from app.core.design import picture
 from app.core.utils import ml
 from app.forms.discord.views import Dispatcher, Ids, attached_files, layout_of
-from app.forms.form import events as ev
+from app.forms.form import events as form_events
 from app.forms.form.actions.action import (
     Context,
     card_buttons,
@@ -60,13 +60,13 @@ def _opened(form, locale):
     session = new_session(
         (definition.key, definition.version), Setup(), origin, ttl_seconds=60, now=NOW
     )
-    return definition, decide(definition, session, evt(ev.Started))
+    return definition, decide(definition, session, evt(form_events.Started))
 
 
 def _welcome_card(locale="pt-br", *events):
     """The welcome setup on its card, after `events`."""
     definition, opened = _opened("welcome_messages", locale)
-    walked = (evt(ev.Answered, step_key="form"), *events)
+    walked = (evt(form_events.Answered, step_key="form"), *events)
     return definition, replay(definition, opened.session, walked)[-1]
 
 
@@ -143,7 +143,9 @@ def test_a_card_that_declares_a_subtitle_draws_it_and_its_line_under_the_frame()
     """Bloqueio de Links' general settings, one group among the exceptions on the
     page after them, keep the subtitle the owner approved (round 2)."""
     definition, opened = _opened("block_links", "pt-br")
-    on_card = decide(definition, opened.session, evt(ev.Answered, step_key="form"))
+    on_card = decide(
+        definition, opened.session, evt(form_events.Answered, step_key="form")
+    )
     card = definition.step("link_settings")
     view = layout_of(screen(on_card), Ids(on_card.session.id, 1), Dispatcher(None))
     _head, _strip, _divider, subtitle, *_rest = view.children[0].children
@@ -162,7 +164,7 @@ def test_the_review_heads_the_frame_with_its_own_title_and_the_feature_it_turns_
     the line naming the feature, beside the command's picture, and no subtitle."""
     definition, opened = _opened("welcome_messages", locale)
     at_review = decide(
-        definition, opened.session.at("confirm"), evt(ev.ScreenRequested)
+        definition, opened.session.moved_to("confirm"), evt(form_events.ScreenRequested)
     )
     drawn = screen(at_review)
     view = layout_of(drawn, Ids(at_review.session.id, 1), Dispatcher(None))
@@ -205,12 +207,12 @@ def test_an_intro_with_media_draws_it_under_its_description_and_sends_its_file()
     session = new_session(
         (definition.key, definition.version), Setup(), ORIGIN, ttl_seconds=60, now=NOW
     )
-    opened = decide(definition, session, evt(ev.Started))
+    opened = decide(definition, session, evt(form_events.Started))
     intro = screen(opened)
     view = layout_of(intro, Ids(opened.session.id, 1), Dispatcher(None))
     head, strip, picture, divider, *_rest = view.children[0].children
     after = screen(
-        decide(definition, opened.session, evt(ev.Answered, step_key="form"))
+        decide(definition, opened.session, evt(form_events.Answered, step_key="form"))
     )
 
     assert intro.media.endswith("app/assets/welcome/custom_blur_preview.jpg")
@@ -281,7 +283,7 @@ def test_an_intro_media_is_drawn_in_the_setup_locale(
     session = new_session(
         (definition.key, definition.version), Setup(), origin, ttl_seconds=60, now=NOW
     )
-    opened = decide(definition, session, evt(ev.Started))
+    opened = decide(definition, session, evt(form_events.Started))
     view = layout_of(screen(opened), Ids(opened.session.id, 1), Dispatcher(None))
     _head, _strip, picture, *_rest = view.children[0].children
 
@@ -312,7 +314,7 @@ def test_the_asterisk_marks_a_required_field_only_while_it_is_empty():
     _definition, filled = _welcome_card(
         "pt-br",
         evt(
-            ev.Drafted,
+            form_events.Drafted,
             step_key="welcome_config",
             changes={"welcome_messages_channel": "100"},
         ),
@@ -349,9 +351,9 @@ def test_every_screen_of_a_setup_counts_one_more_step_of_the_same_total():
         definition,
         opened.session,
         [
-            evt(ev.Answered, step_key="form"),
-            evt(ev.Answered, step_key="link_settings"),
-            evt(ev.Answered, step_key="link_settings"),
+            evt(form_events.Answered, step_key="form"),
+            evt(form_events.Answered, step_key="link_settings"),
+            evt(form_events.Answered, step_key="link_settings"),
         ],
     )
 
@@ -403,7 +405,9 @@ def test_a_child_of_the_setup_reads_the_step_its_parent_is_on():
         answers={"notifications": Answer(())},
     )
 
-    child = decide(definition, session, evt(ev.Started), Context(opened_on=(2, 3)))
+    child = decide(
+        definition, session, evt(form_events.Started), Context(opened_on=(2, 3))
+    )
 
     assert screen(child).frame.counter == (2, 3)
 

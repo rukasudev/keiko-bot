@@ -29,7 +29,7 @@ import importlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from app.core.design import catalog
 from tests.behavioral.golden.paths import GoldenPath, all_paths

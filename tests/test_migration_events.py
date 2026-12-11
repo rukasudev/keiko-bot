@@ -245,8 +245,7 @@ def test_a_failure_analytics_already_holds_is_recognised_by_command_and_time():
     assert not MIGRATION.is_recorded(failure, [other, later])
 
 
-# Events the catalog no longer declares, whose rows the migration still moved where
-# the catalog then named: `setup.discard_recovered` left with Cancelar (step 52).
+# Events the catalog no longer declares, which the migration still moved.
 RETIRED = {"setup.discard_recovered": "interactions"}
 
 

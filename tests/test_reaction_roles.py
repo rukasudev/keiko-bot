@@ -573,8 +573,8 @@ async def test_removing_a_menu_deletes_its_message_and_keeps_the_others(factory,
     await flows.add_menu(scenario)
     assert len(flows.posted(scenario, "cores")) == 1
 
-    await scenario.click("remove_this:menus$1", on=flows.admin_screen(scenario))
-    await scenario.click("remove_items", on=flows.admin_screen(scenario))
+    await scenario.click("remove_this:menus$1", on_message=flows.admin_screen(scenario))
+    await scenario.click("remove_items", on_message=flows.admin_screen(scenario))
 
     assert flows.posted(scenario, "cores") == []
     assert len(flows.posted(scenario, "cargos")) == 1
@@ -585,8 +585,8 @@ async def test_turning_the_feature_off_deletes_every_posted_menu(factory, deps):
     await panel_after_the_setup(scenario)
     await flows.add_menu(scenario)
 
-    await scenario.click("disable", on=flows.admin_screen(scenario))
-    await scenario.click("delete_all", on=flows.admin_screen(scenario))
+    await scenario.click("disable", on_message=flows.admin_screen(scenario))
+    await scenario.click("delete_all", on_message=flows.admin_screen(scenario))
 
     assert flows.posted(scenario, "cargos") == flows.posted(scenario, "cores") == []
     assert (

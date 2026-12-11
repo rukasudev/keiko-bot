@@ -17,7 +17,7 @@ from app.constants import DiscordLimits
 from app.core.commands import GLOBAL
 from app.core.conditions import Scope, evaluate, explain, leaves
 from app.core.facts import facts, filled
-from app.forms.form import events as ev
+from app.forms.form import events
 from app.forms.form.actions import (
     Refusal,
     configuration_card,
@@ -197,7 +197,7 @@ class Engine(ABC):
         self,
         definition: FormDefinition,
         session: FormSession,
-        event: ev.Event,
+        event: events.Event,
         context: Context,
     ) -> None:
         self.definition = definition
@@ -306,7 +306,7 @@ class Engine(ABC):
 
     @abstractmethod
     def item_finished(
-        self, event: ev.ChildFinished, item: Mapping[str, Answer]
+        self, event: events.ChildFinished, item: Mapping[str, Answer]
     ) -> None:
         """An item came back from its child session."""
 
@@ -322,7 +322,7 @@ class Form(Engine):
         self,
         definition: FormDefinition,
         session: FormSession,
-        event: ev.Event,
+        event: events.Event,
         context: Context,
     ) -> None:
         super().__init__(definition, session, event, context)
@@ -476,7 +476,7 @@ class Form(Engine):
         screen = registry()[step.type].render(
             step, self.session, self.screen_context(key)
         )
-        self.session = self.session.at(key)
+        self.session = self.session.moved_to(key)
         self.effects.append(Render(screen))
         self.emit(
             "setup.step_viewed",
@@ -685,7 +685,7 @@ class Form(Engine):
         self.show(self.review_key() or self.session.cursor or "")
 
     def item_finished(
-        self, event: ev.ChildFinished, item: Mapping[str, Answer]
+        self, event: events.ChildFinished, item: Mapping[str, Answer]
     ) -> None:
         """The item joins the list; the form moves on, or shows its card or review."""
         self.set_items(self.merge_item(item, event.index))
@@ -710,7 +710,7 @@ class Form(Engine):
         for card, holder in card_screens_of(self.steps, key):
             if evaluate(holder.when, scope):
                 optional = configuration_card.optionals_of(card, self.step_context())
-                session = self.session.at(card.key).paging(holder.key in optional)
+                session = self.session.moved_to(card.key).paging(holder.key in optional)
                 self.session = session.opening(holder.key)
                 self.rerender()
                 return
@@ -873,7 +873,7 @@ def on_screen_requested(engine: Engine) -> None:
 def on_edit_requested(engine: Engine) -> None:
     """Edit: open a heading, a part, an item or a step, or ask which one."""
     event = engine.event
-    assert isinstance(event, ev.EditRequested)
+    assert isinstance(event, events.EditRequested)
     target = event.target or ""
     composition = engine.definition.composition
     items_target = composition is not None and target == composition.key
@@ -1024,7 +1024,7 @@ def _removable(engine: Engine) -> int:
 def on_target_chosen(engine: Engine) -> None:
     """A picker answered: act on the item or the step it names."""
     event = engine.event
-    assert isinstance(event, ev.TargetChosen)
+    assert isinstance(event, events.TargetChosen)
     awaiting = engine.session.awaiting or ""
     composition = engine.definition.composition
     value = event.value
@@ -1051,7 +1051,7 @@ def on_target_chosen(engine: Engine) -> None:
 def on_targets_chosen(engine: Engine) -> None:
     """The remove picker answered: name the chosen items and ask before they go."""
     event = engine.event
-    assert isinstance(event, ev.TargetsChosen)
+    assert isinstance(event, events.TargetsChosen)
     offered = {
         option.value
         for option in remove_options(engine.definition, engine.listed(), engine.locale)
@@ -1103,7 +1103,7 @@ def on_member_confirmed(engine: Engine) -> None:
 def on_member_chosen(engine: Engine) -> None:
     """A member picker answered: edit, remove or show that member's item."""
     event = engine.event
-    assert isinstance(event, ev.MemberChosen)
+    assert isinstance(event, events.MemberChosen)
     if (engine.session.awaiting or "").endswith("remove"):
         _choose_members(engine, [event.user_id])
         return
@@ -1149,7 +1149,7 @@ def _choose_members(engine: Engine, user_ids: Sequence[str]) -> None:
 def on_child_finished(engine: Engine) -> None:
     """A child form ended: fold what it answered back into this session."""
     event = engine.event
-    assert isinstance(event, ev.ChildFinished)
+    assert isinstance(event, events.ChildFinished)
     engine.session = engine.session.with_status(Status.ACTIVE)
 
     if event.cancelled:
@@ -1172,7 +1172,7 @@ def on_child_finished(engine: Engine) -> None:
 def on_aside(engine: Engine) -> None:
     """A read-only button: help, history, preview or a feature's own."""
     event = engine.event
-    assert isinstance(event, ev.Aside)
+    assert isinstance(event, events.Aside)
     engine.effects.append(RunAside(event.name, event.target))
 
 
@@ -1185,7 +1185,7 @@ def on_saved(engine: Engine, kind: str) -> None:
 def on_commit_failed(engine: Engine) -> None:
     """The feature raised: the session fails and the admin reads why."""
     event = engine.event
-    assert isinstance(event, ev.CommitFailed)
+    assert isinstance(event, events.CommitFailed)
     engine.session = engine.session.with_status(Status.FAILED)
     kind = "duplicate" if event.error == "duplicate" else "error"
     engine.effects.append(Finalize(kind))
@@ -1224,7 +1224,7 @@ def _open_part(form: Form, mode: Edit) -> None:
         form.advance(-1)
         return
 
-    form.session = form.session.at(step.key)
+    form.session = form.session.moved_to(step.key)
     if isinstance(step, CardStep):
         index = next(
             (
@@ -1246,7 +1246,7 @@ def _open_part(form: Form, mode: Edit) -> None:
 
 def _on_answered(form: Form) -> None:
     event = form.event
-    assert isinstance(event, ev.Answered)
+    assert isinstance(event, events.Answered)
     if event.step_key.startswith("section:"):
         _on_section_changed(form)
         return
@@ -1301,7 +1301,7 @@ def _opens_optionals(form: Form, step: Step | None) -> bool:
 
 
 def _show_optionals(form: Form, step: Step) -> None:
-    form.session = form.session.at(step.key).paging(True)
+    form.session = form.session.moved_to(step.key).paging(True)
     form.rerender()
     form.emit(
         "setup.step_viewed",
@@ -1313,7 +1313,7 @@ def _show_optionals(form: Form, step: Step) -> None:
 
 def _on_aside(form: Form) -> None:
     event = form.event
-    assert isinstance(event, ev.Aside)
+    assert isinstance(event, events.Aside)
     step = form.step(form.session.cursor)
     if event.name == "preview" and not event.target and isinstance(step, CardStep):
         refusal = configuration_card.preview_refusal(
@@ -1327,7 +1327,7 @@ def _on_aside(form: Form) -> None:
 
 def _on_drafted(form: Form) -> None:
     event = form.event
-    assert isinstance(event, ev.Drafted)
+    assert isinstance(event, events.Drafted)
     step = form.step(form.session.cursor)
     if step is None or step.key != event.step_key:
         form.redraw()
@@ -1396,7 +1396,7 @@ def _draw_again(form: Form, step: CardStep) -> None:
     form.rerender()
 
 
-def _draft_card(form: Form, step: CardStep, event: ev.Drafted) -> None:
+def _draft_card(form: Form, step: CardStep, event: events.Drafted) -> None:
     context = form.step_context()
     changes = configuration_card.apply_drafts(
         step, event.changes, form.session, context
@@ -1550,7 +1550,7 @@ def _close_the_picker(form: Form) -> None:
         form.session = form.session.with_status(Status.ACTIVE)
 
 
-def _warn_of_powerful_roles(form: Form, step: CardStep, event: ev.Drafted) -> None:
+def _warn_of_powerful_roles(form: Form, step: CardStep, event: events.Drafted) -> None:
     warning = next(
         (
             select.powerful_roles_warning
@@ -1581,7 +1581,7 @@ def _picking_several(form: Form, step: CardStep) -> int | None:
 
 def _on_section_opened(form: Form) -> None:
     event = form.event
-    assert isinstance(event, ev.SectionOpened)
+    assert isinstance(event, events.SectionOpened)
     step = form.step(form.session.cursor)
     if isinstance(step, TextStep) and step.key == event.step_key:
         screen = modal.modal_screen(step, form.session, form.step_context())
@@ -1650,13 +1650,13 @@ def _open_section(form: Form, step: CardStep, index: int) -> None:
 def _on_section_changed(form: Form) -> None:
     """A picker or modal of a card section reported a value."""
     event = form.event
-    assert isinstance(event, ev.Answered)
+    assert isinstance(event, events.Answered)
     step = form.step(form.session.cursor)
     if not isinstance(step, CardStep):
         form.redraw()
         return
 
-    index, entry = ev.section_of(str(event.step_key))
+    index, entry = events.section_of(str(event.step_key))
     payload = event.payload
     if entry is not None:
         typed = payload.get("inputs") if isinstance(payload, Mapping) else payload
@@ -1684,7 +1684,7 @@ def _on_section_changed(form: Form) -> None:
 
 def _on_section_reset(form: Form) -> None:
     event = form.event
-    assert isinstance(event, ev.SectionReset)
+    assert isinstance(event, events.SectionReset)
     step = form.step(form.session.cursor)
     if not isinstance(step, CardStep):
         form.redraw()
@@ -1782,7 +1782,7 @@ def _back_to_opener(form: Form) -> None:
 
 def _on_item_removal_requested(form: Form) -> None:
     event = form.event
-    assert isinstance(event, ev.ItemRemovalRequested)
+    assert isinstance(event, events.ItemRemovalRequested)
     _, _, number = event.target.partition("$")
     answered = len(form.composition_items())
 
@@ -1795,7 +1795,7 @@ def _on_item_removal_requested(form: Form) -> None:
 
 def _on_child_finished(form: Form) -> None:
     event = form.event
-    assert isinstance(event, ev.ChildFinished)
+    assert isinstance(event, events.ChildFinished)
     if event.cancelled and isinstance(form.step(form.session.cursor), ListStep):
         form.session = form.session.with_status(Status.ACTIVE)
         _on_back(form)
@@ -1824,7 +1824,7 @@ def _on_review_confirmed(form: Form) -> None:
 
 def _on_commit_succeeded(form: Form) -> None:
     event = form.event
-    assert isinstance(event, ev.CommitSucceeded)
+    assert isinstance(event, events.CommitSucceeded)
     on_saved(form, event.kind)
     if event.kind == "setup":
         form.emit(
@@ -1842,44 +1842,45 @@ def _item_count(form: Form) -> dict[str, int]:
     return {"item_count": len(answer.raw)}
 
 
-HANDLERS: dict[type[ev.Event], Callable[[Form], None]] = {
-    ev.Started: _on_started,
-    ev.Answered: _on_answered,
-    ev.Drafted: _on_drafted,
-    ev.SectionOpened: _on_section_opened,
-    ev.SectionReset: _on_section_reset,
-    ev.PickerClosed: _on_picker_closed,
-    ev.Back: _on_back,
-    ev.ReviewConfirmed: _on_review_confirmed,
-    ev.EditRequested: on_edit_requested,
-    ev.AddRequested: on_add_requested,
-    ev.RemoveRequested: on_remove_requested,
-    ev.ItemRemovalRequested: _on_item_removal_requested,
-    ev.TargetChosen: on_target_chosen,
-    ev.TargetsChosen: on_targets_chosen,
-    ev.RemovalConfirmed: on_removal_confirmed,
-    ev.MemberChosen: on_member_chosen,
-    ev.ChildFinished: _on_child_finished,
-    ev.ScreenRequested: on_screen_requested,
-    ev.Aside: _on_aside,
-    ev.CommitSucceeded: _on_commit_succeeded,
-    ev.CommitFailed: on_commit_failed,
-    ev.Expired: on_expired,
+HANDLERS: dict[type[events.Event], Callable[[Form], None]] = {
+    events.Started: _on_started,
+    events.Answered: _on_answered,
+    events.Drafted: _on_drafted,
+    events.SectionOpened: _on_section_opened,
+    events.SectionReset: _on_section_reset,
+    events.PickerClosed: _on_picker_closed,
+    events.Back: _on_back,
+    events.ReviewConfirmed: _on_review_confirmed,
+    events.EditRequested: on_edit_requested,
+    events.AddRequested: on_add_requested,
+    events.RemoveRequested: on_remove_requested,
+    events.ItemRemovalRequested: _on_item_removal_requested,
+    events.TargetChosen: on_target_chosen,
+    events.TargetsChosen: on_targets_chosen,
+    events.RemovalConfirmed: on_removal_confirmed,
+    events.MemberChosen: on_member_chosen,
+    events.ChildFinished: _on_child_finished,
+    events.ScreenRequested: on_screen_requested,
+    events.Aside: _on_aside,
+    events.CommitSucceeded: _on_commit_succeeded,
+    events.CommitFailed: on_commit_failed,
+    events.Expired: on_expired,
 }
 
-INTERNAL: tuple[type[ev.Event], ...] = (
-    ev.ChildFinished,
-    ev.CommitSucceeded,
-    ev.CommitFailed,
-    ev.Expired,
+INTERNAL: tuple[type[events.Event], ...] = (
+    events.ChildFinished,
+    events.CommitSucceeded,
+    events.CommitFailed,
+    events.Expired,
 )
-ALWAYS_ALLOWED: tuple[type[ev.Event], ...] = (ev.Aside, ev.Expired)
+ALWAYS_ALLOWED: tuple[type[events.Event], ...] = (events.Aside, events.Expired)
 
 EngineType = TypeVar("EngineType", bound=Engine)
 
 
 def settle(
-    engine: EngineType, handlers: Mapping[type[ev.Event], Callable[[EngineType], None]]
+    engine: EngineType,
+    handlers: Mapping[type[events.Event], Callable[[EngineType], None]],
 ) -> Decision:
     """Guard, handle and close one decision: what every session shares."""
     session, event, context = engine.session, engine.event, engine.context
@@ -1888,7 +1889,9 @@ def settle(
     if rejected is not None:
         return _rejected(engine, rejected)
 
-    if session.awaiting == "child" and isinstance(event, (ev.Answered, ev.Drafted)):
+    if session.awaiting == "child" and isinstance(
+        event, (events.Answered, events.Drafted)
+    ):
         resumed = session.remember(event.event_id).touched(
             context.now, context.ttl_seconds
         )
@@ -1928,7 +1931,7 @@ def _ran_out(session: FormSession) -> bool:
     return session.status is Status.COMPLETED and session.changes_saved > 0
 
 
-def _rejection(session: FormSession, event: ev.Event) -> str | None:
+def _rejection(session: FormSession, event: events.Event) -> str | None:
     if session.has_seen(event.event_id):
         return "duplicate"
 
@@ -1961,7 +1964,7 @@ def shown_answers(
     and until the first change there is no draft at all: what the admin reads
     on the screen is the card's initial state, defaults included.
     """
-    shown = ev.ScreenRequested("shown")
+    shown = events.ScreenRequested("shown")
     form = Form(definition, session, shown, context or Context())
     answers = dict(session.answers)
     steps = form.steps or definition.steps
@@ -1979,14 +1982,14 @@ def setup_step(
 ) -> tuple[int, int] | None:
     """Which step of how many a setup's screen is on, the counter its children's
     screens read; None once the feature is saved."""
-    counted = ev.ScreenRequested("counted")
+    counted = events.ScreenRequested("counted")
     return Form(definition, session, counted, context or Context()).counter()
 
 
 def decide(
     definition: FormDefinition,
     session: FormSession,
-    event: ev.Event,
+    event: events.Event,
     context: Context | None = None,
 ) -> Decision:
     """The form session after `event`, the effects to run, the rules evaluated."""

@@ -756,10 +756,10 @@ def _run(client, dry_run=False, budget=Migrations.TRANSACTION_BUDGET_SECONDS):
 
 
 def _write(run):
-    with helpers.begin(run) as tx:
-        tx.configs.data.insert_one({"_id": "bot"})
-        tx.count("bots", True)
-        tx.count("bots", 2)
+    with helpers.begin(run) as transaction:
+        transaction.configs.data.insert_one({"_id": "bot"})
+        transaction.count("bots", True)
+        transaction.count("bots", 2)
 
 
 def test_begin_commits_the_writes_and_the_ledger_entry_in_one_transaction(mongo):
@@ -782,8 +782,8 @@ def test_begin_aborts_and_reraises_when_the_block_fails(mongo):
     client = mongo()
 
     with pytest.raises(RuntimeError, match="broke"):
-        with helpers.begin(_run(client)) as tx:
-            tx.configs.data.insert_one({"_id": "bot"})
+        with helpers.begin(_run(client)) as transaction:
+            transaction.configs.data.insert_one({"_id": "bot"})
             raise RuntimeError("broke")
 
     assert client.log == ["start", "configs.data bot with the session", "abort", "end"]
@@ -824,9 +824,11 @@ def _commit_error(label):
 def test_a_collection_reached_through_options_still_writes_in_the_transaction(mongo):
     client = mongo()
 
-    with helpers.begin(_run(client)) as tx:
-        tx.configs.get_collection("data").insert_one({"_id": "named"})
-        tx.configs.data.with_options(write_concern=None).insert_one({"_id": "tuned"})
+    with helpers.begin(_run(client)) as transaction:
+        transaction.configs.get_collection("data").insert_one({"_id": "named"})
+        transaction.configs.data.with_options(write_concern=None).insert_one(
+            {"_id": "tuned"}
+        )
 
     assert "configs.data named with the session" in client.log
     assert "configs.data tuned with the session" in client.log
@@ -854,9 +856,9 @@ def test_a_commit_that_failed_for_another_reason_is_not_sent_again(mongo):
 def test_a_data_file_that_enters_begin_twice_fails_and_writes_nothing(mongo):
     client = mongo()
 
-    def twice(db):
-        with helpers.begin(db):
-            with helpers.begin(db):
+    def twice(database):
+        with helpers.begin(database):
+            with helpers.begin(database):
                 pass
 
     with pytest.raises(helpers.TransactionMisuse, match="data/0001 entered begin"):
@@ -867,7 +869,7 @@ def test_a_data_file_that_enters_begin_twice_fails_and_writes_nothing(mongo):
 
 def test_a_data_file_that_never_enters_begin_fails(mongo):
     client = mongo()
-    lazy = data_version(1, "lazy", up=lambda db: None)
+    lazy = data_version(1, "lazy", up=lambda database: None)
 
     with pytest.raises(helpers.TransactionMisuse, match="data/0001_lazy returned"):
         runner.apply_data(client, lazy)
@@ -887,11 +889,11 @@ def test_a_dry_run_rehearses_each_data_file_and_reports_its_counts(mongo):
 
 
 def _note(run):
-    with helpers.begin(run) as tx:
-        tx.count("bots", 1)
-        tx.note("servers", 1002)
-        tx.note("servers", "1002")
-        tx.note("servers", 1001)
+    with helpers.begin(run) as transaction:
+        transaction.count("bots", 1)
+        transaction.note("servers", 1002)
+        transaction.note("servers", "1002")
+        transaction.note("servers", 1001)
 
 
 def test_a_dry_run_lists_what_a_data_file_noted_once_each(mongo):

@@ -86,8 +86,7 @@ class ReminderWebhook:
             "http_basic_auth_username": REMINDER_AUTH_USER,
             "http_basic_auth_password": self.bot.config.REMINDER_AUTH_PASSWORD,
         }
-        # Only when the caller has an hour to give: the API supplies its own
-        # default otherwise, which is what every working reminder relied on.
+        # Without it the API applies its own default hour.
         if reminder_data.get("time_tz"):
             body["time_tz"] = reminder_data["time_tz"]
         if reminder_data.get("rrule"):

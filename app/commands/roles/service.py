@@ -6,7 +6,6 @@ from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone, tzinfo
 from typing import (
     Any,
-    Union,
 )
 
 import discord
@@ -74,7 +73,7 @@ from app.ui.confirm_action import Redraw, answer_with
 from app.ui.embed import response_card, response_error_card
 from app.ui.message_actions import action_row, error_items
 
-SavedRoles = Union[list[str], str, None]
+SavedRoles = list[str] | str | None
 
 
 def command_facts(**values: Any) -> Facts:
@@ -89,7 +88,7 @@ class DefaultRoles:
     members: tuple[str, ...]
     bots: tuple[str, ...]
 
-    def of(self, member: discord.Member) -> tuple[str, ...]:
+    def for_member(self, member: discord.Member) -> tuple[str, ...]:
         """The role ids the kind of `member` gets."""
         return self.bots if member.bot else self.members
 
@@ -277,7 +276,7 @@ def get_roles_to_add(
 ) -> list[discord.Role]:
     """The roles of the kind of `member` it does not hold yet."""
     roles_to_add = []
-    for role_id in roles.of(member):
+    for role_id in roles.for_member(member):
         role = discord.utils.get(guild.roles, id=int(role_id))
         if not role:
             continue

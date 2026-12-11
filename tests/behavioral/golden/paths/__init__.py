@@ -15,7 +15,6 @@ import importlib
 import importlib.util
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from typing import Dict, FrozenSet, List, Tuple
 
 from app.core.commands import commands
 

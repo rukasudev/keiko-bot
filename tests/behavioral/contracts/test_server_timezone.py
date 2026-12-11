@@ -197,7 +197,7 @@ def test_the_birthday_card_shows_the_servers_zone(deps, birthdays):
     rows = wait(reminders_birthdays.birthday_settings_rows(GUILD, "pt-br"))
     card = reminders_birthdays.FEATURE.definition.step("birthday_config")
     zone = next(section for section in card.sections if section.key == "timezone")
-    label = next(o.label for o in zone.choices() if o.value == SAO_PAULO)
+    label = next(option.label for option in zone.choices() if option.value == SAO_PAULO)
 
     assert document["timezone"] == SAO_PAULO
     shown = next(row for row in rows if row.key == "timezone").value

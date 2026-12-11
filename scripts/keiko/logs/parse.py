@@ -26,8 +26,6 @@ TEXT_LINE = re.compile(
     r" - (?P<message>.*)$"
 )
 
-# The store owns the column list; duplicating it here would let a new field be
-# parsed and then silently dropped on insert.
 FIELDS = store.COLUMNS
 
 

@@ -128,8 +128,6 @@ def _resolve_alias(target: str, locale) -> tuple:
         custom_ids.extend(ids)
     codecs = list(_CODEC_TARGETS.get(target.lower(), ()))
     if ":" in target and target not in codecs:
-        # A target that names an action and its argument matches the component
-        # carrying it, without an alias for every one of them.
         codecs.append(target)
     return labels, custom_ids, codecs
 
@@ -182,7 +180,7 @@ def _find_section_button(
     )
 
 
-def find_button(
+def find_button(  # noqa: C901
     surface: Any, target: str, locale, section_key: SectionKey | None = None
 ) -> discord.ui.Button:
     """The button `target` names on `surface`.
@@ -201,8 +199,7 @@ def find_button(
         return _find_section_button(surface, *section, section_key)
 
     if target.startswith("section:"):
-        # The manager panel gives every section its own edit button, all with
-        # the same label — the step it opens is what tells them apart.
+        # Every section's edit has the same label: the step it opens tells them apart.
         step_key = target.split(":", 1)[1]
         for item in items:
             if getattr(item, "step_key", None) == step_key:
@@ -293,7 +290,7 @@ def find_select(surface: Any, target: str | None) -> Any:
 
         raise LocatorError(
             f"{len(selects)} selects on screen, pass target= "
-            f"(placeholders: {[wrapped(s).placeholder for s in selects]})"
+            f"(placeholders: {[wrapped(candidate).placeholder for candidate in selects]})"
         )
     for select in selects:
         shown = wrapped(select)
@@ -308,7 +305,7 @@ def find_select(surface: Any, target: str | None) -> Any:
             return select
     raise LocatorError(
         f"no select matches target {target!r} "
-        f"(placeholders: {[wrapped(s).placeholder for s in selects]})"
+        f"(placeholders: {[wrapped(candidate).placeholder for candidate in selects]})"
     )
 
 

@@ -1,8 +1,7 @@
 """The when grammar: every leaf, every combinator, every scope."""
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
+from hypothesis import given, strategies
 
 from app.core.conditions import All, AnyOf, Count, Leaf, Not, Scope, evaluate, explain
 from app.forms.form.form_yaml import (
@@ -77,15 +76,15 @@ def test_explain_says_what_was_compared_and_how_it_went():
 def _steps_with_rules(definition):
     for step in definition.steps:
         if isinstance(step, ListStep):
-            yield from ((s, definition.composition) for s in step.steps)
+            yield from ((child, definition.composition) for child in step.steps)
         yield step, None
 
 
 def _choices(steps, key):
     options = options_for(steps, key)
     if options:
-        return st.sampled_from([option.value for option in options])
-    return st.sampled_from(["x", "site.com/path", None])
+        return strategies.sampled_from([option.value for option in options])
+    return strategies.sampled_from(["x", "site.com/path", None])
 
 
 @pytest.mark.parametrize("form", DiskSource().list())
@@ -96,11 +95,15 @@ def test_every_conditional_step_is_reachable_by_some_answers(form):
         if not isinstance(step, ContentStep) or step.when is None:
             continue
         steps = composition.steps if composition else definition.steps
-        keys = [k for s in steps for k in produced_keys(s)]
-        parent_keys = [k for s in definition.steps for k in produced_keys(s)]
-        strategy = st.fixed_dictionaries({k: _choices(steps, k) for k in keys})
-        parent_strategy = st.fixed_dictionaries(
-            {k: _choices(definition.steps, k) for k in parent_keys}
+        keys = [key for listed in steps for key in produced_keys(listed)]
+        parent_keys = [
+            key for listed in definition.steps for key in produced_keys(listed)
+        ]
+        strategy = strategies.fixed_dictionaries(
+            {key: _choices(steps, key) for key in keys}
+        )
+        parent_strategy = strategies.fixed_dictionaries(
+            {key: _choices(definition.steps, key) for key in parent_keys}
         )
 
         reached = []
@@ -117,8 +120,8 @@ def test_every_conditional_step_is_reachable_by_some_answers(form):
 
 def test_card_sections_hidden_by_their_rule_are_declared_on_state_keys():
     definition = compile_form("block_links", DiskSource().load("block_links"))
-    card = next(s for s in definition.steps if isinstance(s, CardStep))
-    popular = next(s for s in card.sections if s.key == "allowed_links")
+    card = next(listed for listed in definition.steps if isinstance(listed, CardStep))
+    popular = next(listed for listed in card.sections if listed.key == "allowed_links")
     assert evaluate(popular.when, Scope({"mode": "block_all"}))
     assert not evaluate(popular.when, Scope({"mode": "allow_all"}))
 
@@ -129,8 +132,10 @@ def test_single_choice_options_drive_the_typed_comparison():
     from tests.forms.form.gate_fixtures import gated_list
 
     definition = gated_list()
-    gate = next(s for s in definition.steps if isinstance(s, SingleChoiceStep))
-    assert [o.value for o in gate.options] == [True, False]
+    gate = next(
+        listed for listed in definition.steps if isinstance(listed, SingleChoiceStep)
+    )
+    assert [option.value for option in gate.options] == [True, False]
     composition = definition.composition
     assert evaluate(composition.when, Scope({"add_now": True}))
     assert not evaluate(composition.when, Scope({"add_now": "False"}))

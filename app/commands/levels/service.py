@@ -370,20 +370,20 @@ async def earn_from_voice(changed: VoiceChanged) -> None:
     guild_id, user_id = changed.guild_id, changed.user_id
     state = changed.member.voice
     channel = state.channel if state is not None else None
-    to = str(channel.id) if channel is not None else None
+    joined = str(channel.id) if channel is not None else None
     was = _calls.where(guild_id, user_id)
     occupant = _calls.get(guild_id, user_id)
-    if occupant is not None and was != to:
+    if occupant is not None and was != joined:
         _calls.take(guild_id, user_id)
         _credit(guild_id, str(was), occupant, rules.settings, now)
         _settle(guild_id, str(was), rules, now)
-    if to is None:
+    if joined is None:
         return
 
     occupant = occupant or InCall(user_id, joined_at=now, checkpoint=now, since=now)
     _seated(occupant, changed.member, state, rules.settings)
-    if _calls.put(guild_id, to, occupant):
-        _settle(guild_id, to, rules, now)
+    if _calls.put(guild_id, joined, occupant):
+        _settle(guild_id, joined, rules, now)
 
 
 def _seated(

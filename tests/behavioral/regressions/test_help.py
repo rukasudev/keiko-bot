@@ -274,7 +274,7 @@ async def test_help_shows_what_keiko_does_and_where_to_start_for_its_reader(
 
     if configures:
         await scenario.click(
-            ml("setup.ui.buttons.dashboard.label", locale), on=help_message
+            ml("setup.ui.buttons.dashboard.label", locale), on_message=help_message
         )
 
         told = facts("setup", all_configured=False)

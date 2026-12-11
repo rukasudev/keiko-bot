@@ -130,14 +130,14 @@ async def permissions_screen(
     for spec in configured:
         views = await saved_settings(spec.key, guild_id, user_id, locale, guild)
         problems = feature_problems(spec, views, guild, locale)
-        ok = ml("setup.ui.cards.permissions.rows.ok.description", locale)
+        granted = ml("setup.ui.cards.permissions.rows.ok.description", locale)
         body = card_row_text(
             "setup.ui.cards.permissions.rows.feature",
             locale,
             command_facts(
                 emoji=spec.emoji,
                 name=change_label(spec.key, locale),
-                problems="\n".join(problems) or ok,
+                problems="\n".join(problems) or granted,
             ),
         )
         card_row(card.container, body)

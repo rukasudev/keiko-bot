@@ -383,7 +383,7 @@ def test_free_text_never_survives_sanitization():
 
 
 def test_props_are_capped_so_one_call_cannot_explode_a_document():
-    clean = analytics.sanitize_props({f"key_{i}": i for i in range(50)})
+    clean = analytics.sanitize_props({f"key_{index}": index for index in range(50)})
     assert len(clean) == 12
 
 

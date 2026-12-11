@@ -358,20 +358,23 @@ def _list_changes(
     )
     found: list[dict[str, Any]] = []
     offset = 0
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+    for tag, old_start, old_end, new_start, new_end in matcher.get_opcodes():
         if tag == "equal":
             continue
-        paired = min(i2 - i1, j2 - j1)
+        paired = min(old_end - old_start, new_end - new_start)
         for step in range(paired):
-            at = _path(path, i1 + step + offset)
-            found += changes(base[i1 + step], target[j1 + step], at)
-        at = i1 + paired + offset
-        found += [{f"drop {_path(path, at)}": None} for _ in range(i2 - i1 - paired)]
+            place = _path(path, old_start + step + offset)
+            found += changes(base[old_start + step], target[new_start + step], place)
+        place = old_start + paired + offset
         found += [
-            {f"add {_path(path, at + step)}": target[j1 + paired + step]}
-            for step in range(j2 - j1 - paired)
+            {f"drop {_path(path, place)}": None}
+            for _ in range(old_end - old_start - paired)
         ]
-        offset += (j2 - j1) - (i2 - i1)
+        found += [
+            {f"add {_path(path, place + step)}": target[new_start + paired + step]}
+            for step in range(new_end - new_start - paired)
+        ]
+        offset += (new_end - new_start) - (old_end - old_start)
     return found
 
 
@@ -407,7 +410,7 @@ def expand(book: dict[str, Any], name: str) -> dict[str, Any]:
     return {key: value for key, value in stored.items() if key not in STORED_ONLY}
 
 
-def build_book(
+def build_book(  # noqa: C901
     flows: dict[str, tuple[str, list[Record]]], rendered: Iterable[str] = ()
 ) -> dict[str, Any]:
     """The book of a command's flows: each distinct screen once, a variant as its

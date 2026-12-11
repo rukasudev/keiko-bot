@@ -58,7 +58,7 @@ class PaginationView(discord.ui.View):
 
         self.data = data
         self.separated_data = [
-            list(data)[i : i + sep] for i in range(0, len(list(data)), sep)
+            list(data)[start : start + sep] for start in range(0, len(list(data)), sep)
         ]
 
         super().__init__(timeout=view_constants.LONG_TIMEOUT_SECONDS)

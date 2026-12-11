@@ -8,7 +8,7 @@ it names (docs/releasing.md, "Operational metrics").
 """
 
 from collections.abc import Callable
-from typing import Any, Concatenate, Dict, Optional, ParamSpec, TypeVar
+from typing import Any, Concatenate, ParamSpec, TypeVar
 
 import requests
 
@@ -16,17 +16,19 @@ from app.constants import Dependencies
 from app.core import metrics
 from app.types.integration import IntegrationBase
 
-P = ParamSpec("P")
-R = TypeVar("R")
+Params = ParamSpec("Params")
+Result = TypeVar("Result")
 IntegrationT = TypeVar("IntegrationT", bound=IntegrationBase)
 
 
 def check_integration_enabled(
-    func: Callable[Concatenate[IntegrationT, P], R],
-) -> Callable[Concatenate[IntegrationT, P], R | None]:
+    func: Callable[Concatenate[IntegrationT, Params], Result],
+) -> Callable[Concatenate[IntegrationT, Params], Result | None]:
     """The call, skipped with None while the integration is off."""
 
-    def wrapper(self: IntegrationT, /, *args: P.args, **kwargs: P.kwargs) -> R | None:
+    def wrapper(
+        self: IntegrationT, /, *args: Params.args, **kwargs: Params.kwargs
+    ) -> Result | None:
         if not self.enabled:
             return None
         return func(self, *args, **kwargs)

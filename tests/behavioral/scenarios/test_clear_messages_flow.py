@@ -172,8 +172,8 @@ async def test_each_period_counts_only_the_messages_since_it_started(
     scenario = scenario_factory(locale=LOCALE)
     ana, _bia = chatters(scenario)
     inside, before = BOUNDS.get(period, (NOW, NOW - timedelta(days=900)))
-    channel(scenario).chat(ana, 1, at=before)
-    channel(scenario).chat(ana, 2, at=inside)
+    channel(scenario).chat(ana, 1, when=before)
+    channel(scenario).chat(ana, 2, when=inside)
 
     with clock_at(NOW):
         await asks_to_clear(scenario, deps.bot)

@@ -427,7 +427,9 @@ def test_both_sinks_read_the_same_identity_from_one_record(both_handlers):
     )
     logging.getLogger().error("failed in flow", extra={"context": context})
 
-    fields = {f.name: f.value for f in both_handlers.sends[0]["embed"].fields}
+    fields = {
+        field.name: field.value for field in both_handlers.sends[0]["embed"].fields
+    }
     wait(debug_logs.flush())
     document = stored()[0]
 
@@ -646,7 +648,7 @@ async def test_a_failing_write_leaves_the_writer_alive(monkeypatch, capsys, writ
     debug_logs.record(debug_logs.build_document(level="INFO", message="after recovery"))
 
     assert await wait_for(
-        lambda: any(d["message"] == "after recovery" for d in stored())
+        lambda: any(document["message"] == "after recovery" for document in stored())
     )
     assert debug_logs.writer_running()
     assert "mongo is down" in capsys.readouterr().err

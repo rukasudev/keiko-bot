@@ -113,17 +113,12 @@ class Trace:
         self.truncated = 0
         self.max_level = logging.NOTSET
         self.footnote: str | None = None
-        # What was last *done*, kept apart from `result`, which is the
-        # lifecycle. A manager adds several items before it saves; the title
-        # wants the action, the session wants to stay open.
         self.last_action: str | None = None
         self.is_journey = False
         self.superseded = False
         self.successor: "Trace" | None = None
         self.owners = 1
         self.message_id: int | None = None
-        # The lifecycle event this trace reported, if any. It decides both
-        # whether a silent trace is published and what the message is called.
         self.reported_event: str | None = None
 
     def add(
@@ -141,9 +136,7 @@ class Trace:
         self.max_level = max(self.max_level, levelno)
 
         if log_type in constants.REPORTED_EVENT_TYPES:
-            # Kept even when the line itself is truncated away: what decides
-            # whether this trace is published is that the event happened, not
-            # whether its line fit.
+            # Kept even when its line is cut: publishing reads the event, not the line.
             self.reported_event = log_type
 
         if len(self.lines) >= constants.TRACE_MAX_LINES:
@@ -289,11 +282,7 @@ class trace_scope:
         self._owns_trace = True
 
         if self.opening:
-            # Logged, never `trace.add`. The Discord handler folds this into the
-            # timeline and suppresses the separate embed, so one call reaches the
-            # channel, the file and Mongo at once. Emitting it here, and only
-            # when the trace is created, is also what keeps a command reached
-            # through a button from announcing itself twice.
+            # Logged, never `trace.add`: the Discord handler folds it into the timeline.
             _logger.info(self.opening)
 
         return self.trace
@@ -310,14 +299,14 @@ class trace_scope:
     def __enter__(self) -> Trace:
         return self._enter()
 
-    def __exit__(self, exc_type, exc, tb) -> bool:
+    def __exit__(self, exc_type, exc, exc_traceback) -> bool:
         self._exit(exc)
         return False
 
     async def __aenter__(self) -> Trace:
         return self._enter()
 
-    async def __aexit__(self, exc_type, exc, tb) -> bool:
+    async def __aexit__(self, exc_type, exc, exc_traceback) -> bool:
         self._exit(exc)
         return False
 

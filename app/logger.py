@@ -202,9 +202,6 @@ class TraceFoldingHandler(logging.Handler):
             trace_service.add_line(
                 record.getMessage(),
                 record.levelno,
-                # The record's own classification travels with the line: it is
-                # what tells a silent listener trace that it reported an event,
-                # and it is where the message gets its title from.
                 log_type=getattr(record, "log_type", None),
                 guild_id=record_identity(record)["guild_id"],
             )
@@ -499,8 +496,6 @@ class DiscordLogsHandler(logging.Handler):
         if self.is_muted(record):
             return
 
-        # The folding itself is done by TraceFoldingHandler on the bus; here we
-        # only decide whether this record already has a home in a timeline.
         if trace_service.has_open_trace() and record.levelno < logging.ERROR:
             return
 
@@ -686,8 +681,7 @@ class DiscordLogsHandler(logging.Handler):
 
         embed = discord.Embed(
             title=title,
-            # Discord rejects the whole message over the limit, so an oversized
-            # error used to cost the very log that explained it.
+            # Discord refuses the whole message over the limit.
             description=clip_head(str(description), limits.EMBED_DESCRIPTION),
             color=color,
         )
@@ -708,12 +702,12 @@ class DiscordLogsHandler(logging.Handler):
         return log_types.get(log_type, (None, None))
 
     def parse_application_error_desc(self, record: logging.LogRecord):
-        tb = traceback.format_exc()
-        tb_formatted = format_traceback_message(tb)
+        raw_traceback = traceback.format_exc()
+        tb_formatted = format_traceback_message(raw_traceback)
         exception = record.exc_info[1] if record.exc_info else record.getMessage()
         return f"Unexpected error raised an exception: ```{exception}```\n**Path** ```{record.pathname}```\n**Traceback**```{tb_formatted or record.msg}```"
 
-    def add_fields(self, embed: discord.Embed, record: logging.LogRecord):
+    def add_fields(self, embed: discord.Embed, record: logging.LogRecord):  # noqa: C901
         interaction: discord.Interaction = getattr(record, "interaction", None)
         guild_id = getattr(record, "guild_id", None)
         context = getattr(record, "context", None)

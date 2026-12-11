@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from app.forms.form import events as ev
+from app.forms.form import events
 from app.forms.form.form import steps_for
 from app.forms.form.form_state import Answer, FormSession
 from app.forms.form.form_yaml import CardStep, Extension, FormDefinition, TextStep
@@ -25,10 +25,10 @@ class Lookup:
 
 
 def lookup_for(
-    definition: FormDefinition, session: FormSession, event: ev.Event
+    definition: FormDefinition, session: FormSession, event: events.Event
 ) -> Lookup | None:
     """The lookup an answered modal needs before `decide`, None when it needs none."""
-    if not isinstance(event, ev.Answered) or not isinstance(event.payload, Mapping):
+    if not isinstance(event, events.Answered) or not isinstance(event.payload, Mapping):
         return None
 
     inputs = event.payload.get("inputs")
@@ -52,7 +52,7 @@ def lookup_for(
 def _card_lookup(
     card: CardStep, step_key: str, inputs: Sequence[object]
 ) -> Lookup | None:
-    index, _entry = ev.section_of(step_key)
+    index, _entry = events.section_of(step_key)
     if not 0 <= index < len(card.sections):
         return None
 

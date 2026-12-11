@@ -38,9 +38,9 @@ class Debug(Group, name="debug"):  # noqa: D101 - discord.py sends a Group's doc
                 f"**{target.display_name}**!",
                 ephemeral=True,
             )
-        except Exception as e:
+        except Exception as error:
             await interaction.followup.send(
-                f":x: Failed to send welcome message: `{e}`", ephemeral=True
+                f":x: Failed to send welcome message: `{error}`", ephemeral=True
             )
 
     @keiko_command(

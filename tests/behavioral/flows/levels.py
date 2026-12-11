@@ -248,10 +248,10 @@ async def clicks_edit_profile(scenario, after_restart: bool = False) -> None:
     message = scenario.current_message
     button = edit_profile_button(message)
     if after_restart:
-        await scenario.click_after_restart(button, on=message)
+        await scenario.click_after_restart(button, on_message=message)
         return
 
-    await scenario.click(button, on=message)
+    await scenario.click(button, on_message=message)
 
 
 async def edits_profile(

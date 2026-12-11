@@ -371,7 +371,9 @@ def channel_texts(channel: Any) -> list[str]:
 def each_message(count: int) -> Iterator[int]:
     """`random.choice` patched to pick each of `count` messages in turn."""
     for index in range(count):
-        with patch.object(random, "choice", lambda options, at=index: options[at]):
+        with patch.object(
+            random, "choice", lambda options, position=index: options[position]
+        ):
             yield index
 
 

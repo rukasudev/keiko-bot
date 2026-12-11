@@ -7,7 +7,7 @@ the three share live here; each module adds what only its collection does.
 
 from collections.abc import AsyncGenerator, Sequence
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from app.data.collection import Cursor, Document, Repository, Rows
 

@@ -320,7 +320,7 @@ def test_no_module_guesses_a_servers_language_from_its_discord_locale():
     assert guessing == ["core/servers.py"], "only the join's guess reads it"
 
 
-def _guild(db, preferred_locale):
+def _guild(database, preferred_locale):
     channel = SimpleNamespace(
         permissions_for=lambda _member: SimpleNamespace(
             send_messages=True, attach_files=True
@@ -335,7 +335,7 @@ def _guild(db, preferred_locale):
         me=SimpleNamespace(),
     )
     channel.guild = guild
-    recorded_server(db, guild.id, **guess_server_settings(guild))
+    recorded_server(database, guild.id, **guess_server_settings(guild))
     return guild, channel
 
 

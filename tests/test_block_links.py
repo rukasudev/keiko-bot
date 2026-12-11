@@ -133,9 +133,7 @@ class TestBlockLinksEditedMessages:
     async def test_blocks_a_link_added_by_editing_the_message(
         self, deps, guild, bot, channel, member
     ):
-        """Bug reportado: mandar uma mensagem sem link e depois edita-la
-        incluindo um link burlava o bloqueio, porque so existia listener
-        de on_message."""
+        """A message sent without a link and then edited to hold one is deleted."""
         await block(deps, guild)
         msg = channel.register_message(
             create_message(channel, member, "Agora vai https://spam-site.com")
@@ -185,7 +183,7 @@ class TestBlockLinksEditedMessages:
 
 
 class TestBlockLinksRecords:
-    """O que eu bloqueei fica registrado para a listagem e as estatisticas."""
+    """What Keiko blocked is recorded for the list and the statistics."""
 
     @pytest.fixture(autouse=True)
     async def youtube_allowed(self, deps, guild):
@@ -216,8 +214,8 @@ class TestBlockLinksRecords:
     async def test_a_failed_deletion_is_recorded_as_not_deleted(
         self, guild, channel, member, monkeypatch
     ):
-        """Faltou permissao de apagar mensagens: o registro precisa existir
-        marcado como nao apagado, senao o dono do servidor nunca descobre."""
+        """A message Keiko could not delete is recorded as not deleted, so the server
+        owner can find out."""
         msg = create_message(channel, member, "https://spam-site.com")
         monkeypatch.setattr(
             msg, "delete", AsyncMock(side_effect=RuntimeError("missing permissions"))
@@ -232,8 +230,7 @@ class TestBlockLinksRecords:
     async def test_recording_never_breaks_the_moderation(
         self, guild, channel, member, monkeypatch
     ):
-        """A escrita de auditoria e fail-soft: se o banco cair, a mensagem
-        ainda tem que ser apagada."""
+        """The message is still deleted when its record cannot be written."""
         msg = create_message(channel, member, "https://spam-site.com")
         monkeypatch.setattr(
             analytics, "record", MagicMock(side_effect=RuntimeError("mongo down"))

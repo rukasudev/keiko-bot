@@ -71,14 +71,14 @@ def member_xp(
     return document
 
 
-def seed_member_xp(db: Any, guild_id: str, user_id: str, **fields: Any) -> dict:
+def seed_member_xp(database: Any, guild_id: str, user_id: str, **fields: Any) -> dict:
     """Save a member's document in guild.levels, replacing the one before."""
     document = member_xp(guild_id, user_id, **fields)
-    db.guild.levels.delete_one({"_id": document["_id"]})
-    db.guild.levels.insert_one(document)
+    database.guild.levels.delete_one({"_id": document["_id"]})
+    database.guild.levels.insert_one(document)
     return document
 
 
-def stored_xp(db: Any, guild_id: str, user_id: str) -> dict | None:
+def stored_xp(database: Any, guild_id: str, user_id: str) -> dict | None:
     """A member's document in guild.levels, as stored."""
-    return db.guild.levels.find_one({"_id": level_id(guild_id, user_id)})
+    return database.guild.levels.find_one({"_id": level_id(guild_id, user_id)})

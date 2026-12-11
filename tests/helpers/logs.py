@@ -54,8 +54,6 @@ def discord_logs():
     )
 
     trace_service.clear_sinks()
-    # Folding lives on the bus now, not inside DiscordLogsHandler, so the wiring
-    # under test is the same pair `LoggerHooks.start` installs.
     folding = logger_module.TraceFoldingHandler()
     logger_module.logger.addHandler(folding)
     handler = logger_module.DiscordLogsHandler(bot)

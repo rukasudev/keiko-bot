@@ -412,7 +412,7 @@ async def test_an_expired_setup_opens_its_setup_again(scenario_factory, deps):
     assert reopen.feature == "default_roles"
 
     scenario.restart()
-    await scenario.click_after_restart(reopen, on=message)
+    await scenario.click_after_restart(reopen, on_message=message)
 
     assert scenario.current_message is not message, "a new message, the setup's"
     assert scenario.session is not None and scenario.session.key == "default_roles"
@@ -435,7 +435,7 @@ async def test_an_expired_panel_opens_its_panel_again(scenario_factory, deps):
     reopen = _reopen_of(panel)
 
     scenario.restart()
-    await scenario.click_after_restart(reopen, on=panel)
+    await scenario.click_after_restart(reopen, on_message=panel)
 
     assert scenario.current_message is not panel
     assert scenario.session.key == block_links.FORM
@@ -451,7 +451,7 @@ async def test_only_an_admin_opens_an_expired_form_again(scenario_factory, deps)
     reopen = _reopen_of(message)
     scenario.restart()
 
-    await scenario.click_after_restart(reopen, on=message)
+    await scenario.click_after_restart(reopen, on_message=message)
 
     title = ml("commands.responses.admin_only.title", LOCALE)
     assert card_texts(scenario.live_messages[-1].view)[0] == f"## {title}"
@@ -474,7 +474,7 @@ async def test_after_a_restart_only_the_reopen_button_opens_its_feature(
     assert scenario.sessions == [], "a late Pausar opens nothing"
     reopen = _reopen_of(panel)
     assert reopen.feature == block_links.FORM
-    await scenario.click_after_restart(reopen, on=panel)
+    await scenario.click_after_restart(reopen, on_message=panel)
     assert [session.key for session in scenario.sessions] == [block_links.FORM]
 
 
@@ -492,7 +492,7 @@ async def test_a_feature_that_no_longer_exists_answers_closed(scenario_factory, 
     message = scenario.post(view)
     scenario.restart()
 
-    await scenario.click_after_restart(reopen, on=message)
+    await scenario.click_after_restart(reopen, on_message=message)
 
     told = scenario.outputs[-1]
     assert told["content"] == ml("texts.notices.closed", locale=LOCALE)

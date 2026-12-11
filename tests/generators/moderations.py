@@ -1,21 +1,4 @@
-"""
-Generators para dados de moderacao no banco.
-
-Uso:
-    from tests.generators import moderations
-
-    # Cria welcome_messages com valores padrao
-    await moderations.welcome_messages(db, guild_id="123")
-
-    # Cria com valores customizados
-    await moderations.welcome_messages(
-        db,
-        guild_id="123",
-        channel_id="456",
-        enabled=False,
-        messages=["Custom message {user}!"]
-    )
-"""
+"""Generators that write moderation feature setups to the database."""
 
 from collections.abc import Sequence
 from datetime import datetime
@@ -25,7 +8,7 @@ from app.core.cache import forget_remembered
 
 
 async def welcome_messages(
-    db,
+    database,
     guild_id: str,
     *,
     enabled: bool = True,
@@ -36,11 +19,7 @@ async def welcome_messages(
     design: str = None,
     custom_image: str = None,
 ) -> dict:
-    """
-    Insere configuracao de welcome_messages no banco.
-
-    Retorna o documento inserido para assertions.
-    """
+    """Save a welcome_messages setup in the database and return its document."""
     if messages is None:
         messages = ["Welcome {user} to {server}!", "Hey {user}, glad to have you!"]
 
@@ -57,13 +36,13 @@ async def welcome_messages(
     if custom_image is not None:
         doc["welcome_custom_image"] = custom_image
 
-    seed_cog(db, "welcome_messages", doc)
+    seed_cog(database, "welcome_messages", doc)
 
     return doc
 
 
 async def block_links(
-    db,
+    database,
     guild_id: str,
     *,
     enabled: bool = True,
@@ -74,9 +53,7 @@ async def block_links(
     mode: str = "block_all",
     custom_links: list[dict] = None,
 ) -> dict:
-    """
-    Insere configuracao de block_links no banco.
-    """
+    """Save a block_links setup in the database and return its document."""
     # Runtime shape (card-first redesign): mode + envelopes + composition.
     doc = {
         "guild_id": guild_id,
@@ -92,7 +69,7 @@ async def block_links(
         "answer": answer,
     }
 
-    seed_cog(db, "block_links", doc)
+    seed_cog(database, "block_links", doc)
 
     return doc
 
@@ -112,7 +89,7 @@ def ladder_rung(time: int | str, role_id: str, since: datetime | None = None) ->
 
 
 async def default_roles(
-    db,
+    database,
     guild_id: str,
     *,
     enabled: bool = True,
@@ -123,7 +100,7 @@ async def default_roles(
     accumulate: bool | None = None,
 ) -> dict:
     """
-    Insere configuracao de default_roles no banco: the join roles, the rungs of the
+    Save a default_roles setup in the database: the join roles, the rungs of the
     roles by time as `(time, role id)`, the time a span such as `P5M` or a number of
     days, since when each rung counts a member, and, when given, whether a member
     stacks every time role reached.
@@ -142,7 +119,7 @@ async def default_roles(
     if accumulate is not None:
         doc["role_ladder_accumulate"] = {"style": "boolean", "values": accumulate}
 
-    seed_cog(db, "default_roles", doc)
+    seed_cog(database, "default_roles", doc)
 
     return doc
 
@@ -155,13 +132,13 @@ SERVER_SETTINGS = {
 }
 
 
-def recorded_server(db, guild_id, **settings) -> dict:
+def recorded_server(database, guild_id, **settings) -> dict:
     """A server Keiko recorded, as the join and the migration leave it: its
     guild.settings document, its settings memo forgotten as every save does; what was
     already saved stays unless named here."""
-    existing = db.guild.settings.find_one({"_id": str(guild_id)}) or {}
+    existing = database.guild.settings.find_one({"_id": str(guild_id)}) or {}
     saved = {**SERVER_SETTINGS, **(existing.get("options") or {}), **settings}
-    db.guild.settings.update_one(
+    database.guild.settings.update_one(
         {"_id": str(guild_id)},
         {"$set": {"options": saved}, "$setOnInsert": {"state": {"present": True}}},
         upsert=True,
@@ -190,9 +167,9 @@ def stored_cog(cog, document) -> dict:
     return stored
 
 
-def seed_cog(db, cog, document) -> dict:
+def seed_cog(database, cog, document) -> dict:
     """Save a server's feature document, given flat as the app reads it."""
     stored = stored_cog(cog, document)
-    db.guild.cogs.delete_one({"_id": stored["_id"]})
-    db.guild.cogs.insert_one(stored)
+    database.guild.cogs.delete_one({"_id": stored["_id"]})
+    database.guild.cogs.insert_one(stored)
     return document

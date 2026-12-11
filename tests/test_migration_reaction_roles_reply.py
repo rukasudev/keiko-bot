@@ -36,8 +36,8 @@ from tests.helpers.migrations import migrate as migrated
 from tests.mocks.database import MockMongoClient
 
 MIGRATION = importlib.import_module("app.migrations.data.0012_reaction_roles_reply")
-PT = "Parabéns, {user}! Você recebeu o cargo {role}! 🐶"
-EN = "Congrats, {user}! You got the {role} role! 🐶"
+PORTUGUESE_TEXT = "Parabéns, {user}! Você recebeu o cargo {role}! 🐶"
+ENGLISH_TEXT = "Congrats, {user}! You got the {role} role! 🐶"
 WRITTEN_PT = "Parabéns, {usuario}! Você recebeu o cargo {cargo}! 🐶"
 
 
@@ -79,7 +79,7 @@ MIGRATED = {
 BRAZIL = cog(
     "2001",
     [
-        menu("a1", reply=reply(PT)),
+        menu("a1", reply=reply(PORTUGUESE_TEXT)),
         menu("a2", reply=reply(OWN)),
         menu("a3", reply=reply("")),
         menu("a4"),
@@ -97,7 +97,7 @@ ENGLISH = cog(
             ),
         ),
         menu("b2", reply=reply(None, "Message to the user")),
-        menu("b3", reply=reply(PT)),
+        menu("b3", reply=reply(PORTUGUESE_TEXT)),
         menu("b4"),
     ],
 )
@@ -158,10 +158,10 @@ def test_each_menu_gets_the_mode_its_message_shows(offline):
         (MIGRATED["reply"], MIGRATED["reply_mode"]),
     ]
     assert replies(client, ENGLISH) == [
-        moded([EN], "default", "Message to the user"),
+        moded([ENGLISH_TEXT], "default", "Message to the user"),
         moded([], "none", "Message to the user"),
-        moded([EN], "default"),
-        moded([EN], "default", "Message to the member"),
+        moded([ENGLISH_TEXT], "default"),
+        moded([ENGLISH_TEXT], "default", "Message to the member"),
     ]
 
 
@@ -212,7 +212,7 @@ def test_a_second_run_changes_nothing(offline):
 
 def test_the_texts_and_the_title_the_file_writes_are_the_cards():
     definition = DefinitionRegistry().get("reaction_roles")
-    item = {"reply": Answer([PT]), "reply_mode": Answer("default")}
+    item = {"reply": Answer([PORTUGUESE_TEXT]), "reply_mode": Answer("default")}
     for language in MIGRATION.LANGUAGES:
         [saved] = to_document(definition.steps, {"menus": Answer((item,))}, language)[
             "menus"

@@ -144,9 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m scripts.keiko logs")
     parser.add_argument("--db", default=store.DEFAULT_PATH)
 
-    # `--db` also on every subcommand, because putting it after the verb is the
-    # first thing anyone types. SUPPRESS keeps the subparser from overwriting a
-    # value already given before the verb.
+    # SUPPRESS keeps a subcommand from overwriting a --db given before the verb.
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--db", default=argparse.SUPPRESS)
 

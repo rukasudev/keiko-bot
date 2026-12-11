@@ -6,7 +6,7 @@ from app.constants import DiscordLimits as limits
 from app.core.emoji import drawn_emoji
 from app.core.servers import interaction_language
 
-V = TypeVar("V", bound=discord.ui.View, covariant=True)
+ViewType = TypeVar("ViewType", bound=discord.ui.View, covariant=True)
 
 
 def select_option(
@@ -38,7 +38,7 @@ def _fit(text: str | None) -> str | None:
     return f"{text[: limits.SELECT_OPTION_TEXT - 1]}…"
 
 
-class Select(discord.ui.Select[V]):
+class Select(discord.ui.Select[ViewType]):
     def __init__(
         self,
         placeholder: str,

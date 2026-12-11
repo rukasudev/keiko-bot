@@ -29,8 +29,7 @@ pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("command_copy"
 DESCRIPTION_LIMIT = 100  # Discord: command/group/option descriptions are 1..100
 NAME_LIMIT = 32  # Discord: command/group/option names are 1..32, no spaces
 CHOICE_LIMIT = 100  # Discord: choice names are 1..100
-# Context-menu commands (see app/commands/translate/cog.py, block_links/cog.py):
-# Discord allows mixed case and spaces in THEIR names, and no description.
+# Discord allows mixed case, spaces and no description in a context menu.
 CONTEXT_MENUS = {
     discord.AppCommandType.user.value,
     discord.AppCommandType.message.value,

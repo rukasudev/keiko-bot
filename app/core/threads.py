@@ -29,9 +29,9 @@ class BlockingIO(ThreadPoolExecutor):
         self._tracking = threading.Lock()
 
     def submit(
-        self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any
+        self, function: Callable[..., Any], /, *args: Any, **kwargs: Any
     ) -> "Future[Any]":
-        future = super().submit(fn, *args, **kwargs)
+        future = super().submit(function, *args, **kwargs)
         with self._tracking:
             self._under_way.add(future)
         future.add_done_callback(self._settled)
@@ -68,11 +68,13 @@ def install() -> None:
     _POOL = (loop, pool)
 
 
-async def to_thread(fn: Callable[..., Answer], /, *args: Any, **kwargs: Any) -> Answer:
-    """`fn(*args, **kwargs)` on Keiko's pool, or on the loop's default executor where no
+async def to_thread(
+    function: Callable[..., Answer], /, *args: Any, **kwargs: Any
+) -> Answer:
+    """`function(*args, **kwargs)` on Keiko's pool, or on the loop's default executor where no
     pool was installed for the running loop."""
     loop = asyncio.get_running_loop()
-    call = functools.partial(contextvars.copy_context().run, fn, *args, **kwargs)
+    call = functools.partial(contextvars.copy_context().run, function, *args, **kwargs)
     return await loop.run_in_executor(_pool_of(loop), call)
 
 

@@ -119,9 +119,9 @@ def update_reminder(
             timezone=timezone_name or "UTC",
             time_tz=clock(notification_time),
         )
-    except Exception as e:
+    except Exception as error:
         logger.warn(
-            f"Failed to update reminder {reminder_id}: {type(e).__name__}: {e}",
+            f"Failed to update reminder {reminder_id}: {type(error).__name__}: {error}",
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
         return False
@@ -134,9 +134,9 @@ def delete_reminder(reminder_id: str | None) -> None:
 
     try:
         bot.reminder.delete_reminder(reminder_id)
-    except Exception as e:
+    except Exception as error:
         logger.warn(
-            f"Failed to delete reminder {reminder_id}: {type(e).__name__}: {e}",
+            f"Failed to delete reminder {reminder_id}: {type(error).__name__}: {error}",
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
 

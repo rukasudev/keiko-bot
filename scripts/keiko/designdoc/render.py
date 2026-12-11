@@ -732,12 +732,12 @@ class _Build:
         top = 0
         for _walk, places in sorted(walks.items()):
             met: list[tuple[str, int] | None] = []
-            at = 0
+            position = 0
             for component in wanted:
                 index = next(
                     (
                         index
-                        for index in range(at, len(places))
+                        for index in range(position, len(places))
                         if self.matches(
                             component, states[places[index][0]][places[index][1]]
                         )
@@ -745,7 +745,7 @@ class _Build:
                     None,
                 )
                 met.append(places[index] if index is not None else None)
-                at = index + 1 if index is not None else at
+                position = index + 1 if index is not None else position
             count = sum(1 for place in met if place is not None)
             if count > top:
                 best, top = met, count
@@ -960,8 +960,8 @@ def _schema_of(pick: Mapping[str, Any]) -> str:
     return "copy.yml" if pick["at"] == "response" else "form.yml"
 
 
-def _kinds_name(at: str) -> str:
-    owner, field_name = PICKED_AT[at]
+def _kinds_name(address: str) -> str:
+    owner, field_name = PICKED_AT[address]
     schema = _schema("form.yml")
     field = schema.models[owner].field(field_name)
     assert field is not None
@@ -996,17 +996,17 @@ def _picked_model(pick: Mapping[str, Any]) -> Model | None:
 
 
 def _picked(pick: Mapping[str, Any]) -> str:
-    at = pick["at"]
+    address = pick["at"]
     if pick["type"]:
         where = {"step": "a form's `steps`", "section": "a card's `sections`"}.get(
-            at, at
+            address, address
         )
         return f"`type: {pick['type']}` in {where}"
 
     where = {
         "group": "a root group",
         "response": "a Response block of a copy file",
-    }.get(at, at)
+    }.get(address, address)
     return f"`{pick['key']}` on {where}"
 
 
@@ -1153,11 +1153,14 @@ def located(needles: Sequence[str], payload: Plain) -> list[int] | None:
         blocks = _blocks(children)
         texts = ["\n".join(_said(children[start : end + 1])) for start, end in blocks]
         found = [
-            next((at for at, text in enumerate(texts) if needle in text), None)
+            next(
+                (position for position, text in enumerate(texts) if needle in text),
+                None,
+            )
             for needle in needles
         ]
         if None not in found:
-            numbers = [at for at in found if at is not None]
+            numbers = [position for position in found if position is not None]
             start, end = blocks[min(numbers)][0], blocks[max(numbers)][1]
             return [index, *_trimmed(children, start, end)]
     for index, item in enumerate(items):
@@ -1335,8 +1338,8 @@ def _md_styles(styles: Plain) -> list[str]:
 def _md_foundations(foundations: Plain) -> list[str]:
     out = ["### Colours", "", "| Name | Hex | Use |", "|---|---|---|"]
     out += [
-        f"| `{c['name']}` | `#{c['hex']}` | {c['use']} |"
-        for c in foundations["colours"]
+        f"| `{colour['name']}` | `#{colour['hex']}` | {colour['use']} |"
+        for colour in foundations["colours"]
     ]
     out += [
         "",
@@ -1348,8 +1351,8 @@ def _md_foundations(foundations: Plain) -> list[str]:
         "|---|---|---|",
     ]
     out += [
-        f"| `{p['name']}` | `#{p['hex']}` | {p['use']} |"
-        for p in foundations["platforms"]
+        f"| `{platform['name']}` | `#{platform['hex']}` | {platform['use']} |"
+        for platform in foundations["platforms"]
     ]
     out += [
         "",
@@ -1362,15 +1365,18 @@ def _md_foundations(foundations: Plain) -> list[str]:
         "|---|---|---|",
     ]
     out += [
-        f"| `{p['name']}` | `#{p['hex']}` | {p['use']} |" for p in foundations["paint"]
+        f"| `{paint['name']}` | `#{paint['hex']}` | {paint['use']} |"
+        for paint in foundations["paint"]
     ]
     out += ["", "### Pictures", "", "| Name | File | Use |", "|---|---|---|"]
     out += [
-        f"| `{p['name']}` | `{p['file']}` | {p['use']} |"
-        for p in foundations["pictures"]
+        f"| `{picture['name']}` | `{picture['file']}` | {picture['use']} |"
+        for picture in foundations["pictures"]
     ]
     out += ["", "### Text roles", "", "| Role | Markdown |", "|---|---|"]
-    out += [f"| `{r['role']}` | `{r['syntax']}` |" for r in foundations["text"]]
+    out += [
+        f"| `{role['role']}` | `{role['syntax']}` |" for role in foundations["text"]
+    ]
     out += [
         "",
         "### Buttons",

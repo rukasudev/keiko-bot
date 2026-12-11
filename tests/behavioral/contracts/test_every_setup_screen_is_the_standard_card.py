@@ -120,7 +120,7 @@ SET_UP = sorted({path.form for path in all_paths() if path.name.startswith("setu
 
 
 def _intro_of(definition: FormDefinition) -> IntroStep:
-    return next(s for s in definition.steps if isinstance(s, IntroStep))
+    return next(step for step in definition.steps if isinstance(step, IntroStep))
 
 
 PICTURED_INTROS = [
@@ -163,7 +163,7 @@ class Shown:
     seq: int
     step: str | None
     embed: dict[str, Any] | None
-    v2: bool
+    components_v2: bool
     components: list[dict[str, Any]]
     files: dict[str, bytes]
 
@@ -211,11 +211,15 @@ class Walk:
 
     @property
     def intro(self) -> IntroStep:
-        return next(s for s in self.definition.steps if isinstance(s, IntroStep))
+        return next(
+            step for step in self.definition.steps if isinstance(step, IntroStep)
+        )
 
     @property
     def review(self) -> ReviewStep:
-        return next(s for s in self.definition.steps if isinstance(s, ReviewStep))
+        return next(
+            step for step in self.definition.steps if isinstance(step, ReviewStep)
+        )
 
     def place(self, screen: Shown) -> str:
         """`intro`, `last` (the review) or `step`, by the step it was drawn on."""
@@ -231,13 +235,17 @@ class Walk:
     def activation(self) -> tuple[Shown, ...]:
         """What Confirmar draws first, the review held while it answers left out."""
         held = _undisabled(self.setup[-1].components) if self.setup else None
-        drawn = [s for s in self.after if _undisabled(s.components) != held]
+        drawn = [
+            screen for screen in self.after if _undisabled(screen.components) != held
+        ]
         return tuple(drawn[:1])
 
     @property
     def cards(self) -> tuple[Shown, ...]:
         """The setup screens drawn as cards (an embed is the card check's to tell)."""
-        return tuple(screen for screen in self.setup if screen.v2 and not screen.embed)
+        return tuple(
+            screen for screen in self.setup if screen.components_v2 and not screen.embed
+        )
 
     def label(self, screen: Shown) -> str:
         return f"{self.path} #{screen.seq} ({screen.step})"
@@ -255,7 +263,7 @@ def _shown(scenario) -> list[Shown]:
             seq=drawn.event["seq"],
             step=drawn.event.get("step"),
             embed=drawn.event.get("embed"),
-            v2=bool(drawn.event.get("components_v2")),
+            components_v2=bool(drawn.event.get("components_v2")),
             components=drawn.components,
             files=drawn.files,
         )
@@ -283,11 +291,11 @@ async def _walked(path: GoldenPath, locale: str, scenario_factory, deps) -> Walk
     scenario = await path.run(scenario_factory, deps, locale)
     await scenario.finish()
     definition = registry.get(path.form)
-    review = next(s for s in definition.steps if isinstance(s, ReviewStep))
+    review = next(step for step in definition.steps if isinstance(step, ReviewStep))
     confirmed = _confirmed_at(scenario, review)
     shown = _shown(scenario)
-    before = [s for s in shown if confirmed is None or s.seq < confirmed]
-    after = [s for s in shown if confirmed is not None and s.seq > confirmed]
+    before = [step for step in shown if confirmed is None or step.seq < confirmed]
+    after = [step for step in shown if confirmed is not None and step.seq > confirmed]
     return Walk(path.name, definition, locale, tuple(before), tuple(after))
 
 
@@ -368,7 +376,9 @@ def _found(steps: Sequence[Step], key: str | None) -> Step | None:
 def _undisabled(node: Any) -> Any:
     """`node` with every control's `disabled` flag dropped."""
     if isinstance(node, dict):
-        return {k: _undisabled(v) for k, v in node.items() if k != "disabled"}
+        return {
+            key: _undisabled(value) for key, value in node.items() if key != "disabled"
+        }
 
     if isinstance(node, list):
         return [_undisabled(item) for item in node]
@@ -495,8 +505,11 @@ def _drawn_below(screen: Shown) -> list[tuple[str, str]]:
 
 def _is_emoji(token: str) -> bool:
     """A character emoji (a keycap included), never a word or a `:shortcode:`."""
-    pictured = any(unicodedata.category(c) == "So" or c == KEYCAP for c in token)
-    worded = any(unicodedata.category(c).startswith("L") for c in token)
+    pictured = any(
+        unicodedata.category(character) == "So" or character == KEYCAP
+        for character in token
+    )
+    worded = any(unicodedata.category(character).startswith("L") for character in token)
     return pictured and not worded
 
 
@@ -563,7 +576,9 @@ def _value_problem(item: Item) -> str | None:
     """Why the item does not end with its value: a quote, a list, a typed message
     in its code block, or a picture under it."""
     lines = item.text.split("\n")[1:]
-    start = next((i for i, line in enumerate(lines) if line.startswith(VALUE)), None)
+    start = next(
+        (index for index, line in enumerate(lines) if line.startswith(VALUE)), None
+    )
     if start is None:
         return None if item.pictured else "no value as a quote"
 
@@ -612,7 +627,7 @@ async def test_every_screen_of_a_setup_is_a_card(path, locale, scenario_factory,
     embeds = [
         f"{walk.label(screen)} {(screen.embed or {}).get('title')!r}"
         for screen in (*walk.setup, *walk.activation)
-        if screen.embed or not screen.v2
+        if screen.embed or not screen.components_v2
     ]
     assert not embeds, f"drawn as an embed, not a card:\n{_reported(embeds)}"
 
@@ -629,7 +644,7 @@ async def test_every_screen_the_panel_opens_is_a_card(
     embeds = [
         f"{path.name} #{screen.seq} {(screen.embed or {}).get('title')!r}"
         for screen in _shown(scenario)
-        if screen.embed or not screen.v2
+        if screen.embed or not screen.components_v2
     ]
     assert not embeds, f"drawn as an embed, not a card:\n{_reported(embeds)}"
 
@@ -714,8 +729,8 @@ async def test_every_setup_screen_draws_the_frame(path, locale, scenario_factory
         heads.add(tuple(texts))
     assert not problems, _reported(problems)
     assert len(heads) == 1, f"the frame changes along the setup: {sorted(heads)}"
-    reviewed = [s for s in walk.cards if walk.place(s) == "last"]
-    assert all(_opens_the_review(s, locale) for s in reviewed), (
+    reviewed = [card for card in walk.cards if walk.place(card) == "last"]
+    assert all(_opens_the_review(card, locale) for card in reviewed), (
         f"a review not headed {review!r}"
     )
 
@@ -754,7 +769,9 @@ def _framed_edit(screen: Shown, form: str, locale: str) -> bool:
     that names the feature it edits, or by the setup's own title."""
     header = _header(screen) or {}
     texts = [part.get("content") for part in header.get("components") or ()]
-    intro = next(s for s in registry.get(form).steps if isinstance(s, IntroStep))
+    intro = next(
+        step for step in registry.get(form).steps if isinstance(step, IntroStep)
+    )
     name = ml(f"{form}.command.setup.label", locale)
     editing = copy_text("texts.setup_frame.editing", locale, feature=name)
     return bool(texts) and (
@@ -763,7 +780,7 @@ def _framed_edit(screen: Shown, form: str, locale: str) -> bool:
 
 
 @pytest.mark.parametrize("path,locale", PANELS)
-async def test_every_framed_screen_the_panel_opens_has_its_subtitle_and_the_report_line(
+async def test_every_framed_screen_the_panel_opens_has_its_subtitle_and_the_report_line(  # noqa: C901
     path, locale, scenario_factory, deps
 ):
     """Broke as: the design gallery of Mensagens de Boas-Vindas, opened from the
@@ -783,7 +800,7 @@ async def test_every_framed_screen_the_panel_opens_has_its_subtitle_and_the_repo
     scenario = await path.run(scenario_factory, deps, locale)
     await scenario.finish()
     definition = registry.get(path.form)
-    intro = next(s for s in definition.steps if isinstance(s, IntroStep))
+    intro = next(step for step in definition.steps if isinstance(step, IntroStep))
     setup = _frame_title(path.form, intro, locale)
     name = ml(f"{path.form}.command.setup.label", locale)
     editing = copy_text("texts.setup_frame.editing", locale, feature=name)
@@ -882,7 +899,7 @@ async def test_every_counted_screen_draws_the_strip_of_its_step(
     problems = [
         f"{walk.label(screen)} {problem}"
         for screen in (*walk.setup, *walk.after)
-        if screen.v2 and (problem := _strip_problem(screen, locale))
+        if screen.components_v2 and (problem := _strip_problem(screen, locale))
     ]
     assert not problems, _reported(problems)
 
@@ -899,7 +916,7 @@ async def test_no_screen_the_panel_opens_draws_a_strip(
     problems = [
         f"{path.name} #{screen.seq} ({screen.step}) {problem}"
         for screen in _shown(scenario)
-        if screen.v2 and (problem := _strip_problem(screen, locale))
+        if screen.components_v2 and (problem := _strip_problem(screen, locale))
     ]
     assert not problems, _reported(problems)
 
@@ -943,11 +960,19 @@ async def test_the_setup_counts_one_step_at_a_time_from_the_intro_to_the_review(
     counters = [(screen, counter) for screen, counter in counted if counter]
     numbers = [number for _screen, (number, _count) in counters]
     totals = {count for _screen, (_number, count) in counters}
-    on_review = {n for screen, (n, _m) in counters if walk.place(screen) == "last"}
-    jumps = [(a, b) for a, b in zip(numbers, numbers[1:]) if abs(b - a) > 1]
+    on_review = {
+        position for screen, (position, _m) in counters if walk.place(screen) == "last"
+    }
+    jumps = [
+        (current, following)
+        for current, following in zip(numbers, numbers[1:])
+        if abs(following - current) > 1
+    ]
 
     assert counters, "no screen of the setup counts its step"
-    assert len(totals) == 1, f"M changes along the setup: {[c for _s, c in counters]}"
+    assert len(totals) == 1, (
+        f"M changes along the setup: {[total for _s, total in counters]}"
+    )
     assert numbers[0] == 1, f"the setup opens on step {numbers[0]}"
     assert not jumps, f"N skips a step: {numbers}"
     if on_review:
@@ -1268,7 +1293,7 @@ async def test_one_message_reads_quoted_and_only_several_in_a_code_block(
 
 
 @pytest.mark.parametrize("path,locale", PANELS)
-async def test_the_panel_draws_its_operations_as_an_actions_category(
+async def test_the_panel_draws_its_operations_as_an_actions_category(  # noqa: C901
     path, locale, scenario_factory, deps
 ):
     """The owner's round 2 marks (step 52): no Ações button under the panel; a
@@ -1288,7 +1313,7 @@ async def test_the_panel_draws_its_operations_as_an_actions_category(
         if any(button.get("label") == removed for button in screen.below):
             problems.append(f"{label} draws an Ações button")
         card = screen.card
-        starts = [i for i, part in enumerate(card) if _texts(part) == heading]
+        starts = [index for index, part in enumerate(card) if _texts(part) == heading]
         body = [part for part in card[1:] if part["type"] in (TEXT, SECTION)]
         if starts and (not body or not _texts(body[0]).startswith("### ")):
             problems.append(f"{label} draws Ações under settings with no heading")

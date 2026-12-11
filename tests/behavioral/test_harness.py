@@ -187,7 +187,7 @@ async def test_a_message_of_link_buttons_alone_leaves_the_focus_where_it_was():
 
 async def test_a_message_of_its_message_actions_alone_leaves_the_focus_where_it_was():
     """An error's Reportar o problema sits on a message beside the screen: the admin
-    goes on acting on the screen, and clicks it with `on=`."""
+    goes on acting on the screen, and clicks it with `on_message=`."""
     from app.core.design import ButtonLook
     from app.ui.message_actions import routed_button
 
@@ -361,7 +361,9 @@ async def test_a_message_carries_its_files_through_every_edit_like_discord():
 
     assert kept == ["a.png"]
     assert refused.value.code == 50035
-    assert [(a.filename, a.data) for a in message.attachments] == [("b.png", b"second")]
+    assert [(sent.filename, sent.data) for sent in message.attachments] == [
+        ("b.png", b"second")
+    ]
     assert [drawn.files for drawn in store.drawn] == [
         {"a.png": b"first"},
         {"a.png": b"first"},
@@ -384,7 +386,9 @@ def test_a_posted_message_carries_the_files_it_is_posted_with(scenario_factory):
     with pytest.raises(discord.HTTPException) as refused:
         scenario.post(_pictured("b.gif"))
 
-    assert [(a.filename, a.data) for a in posted.attachments] == [("a.gif", b"gif")]
+    assert [(sent.filename, sent.data) for sent in posted.attachments] == [
+        ("a.gif", b"gif")
+    ]
     assert refused.value.code == 50035
 
 
@@ -456,7 +460,7 @@ class _DecoratedView(discord.ui.View):
         super().__init__()
 
     @discord.ui.button(label="Decorated")
-    async def go(self, interaction, button):
+    async def pressed(self, interaction, button):
         self._hits.append("decorated")
 
 
@@ -760,14 +764,14 @@ async def test_an_interaction_is_built_for_a_click_without_sending_it(scenario_f
     scenario = scenario_factory()
     hits = []
     message = _shown(scenario, _RecordingView(hits))
-    at = datetime(2026, 5, 1, 12, 34, tzinfo=timezone.utc)
+    moment = datetime(2026, 5, 1, 12, 34, tzinfo=timezone.utc)
 
     slash = scenario.interaction()
-    click = scenario.interaction(on=message, target="Gravar", at=at)
+    click = scenario.interaction(on_message=message, target="Gravar", when=moment)
 
     assert (slash.message, slash.data) == (None, {})
     assert click.message is message and click.data == {"custom_id": "record"}
-    assert click.created_at == at and slash.created_at != at
+    assert click.created_at == moment and slash.created_at != moment
     assert hits == [] and [event["kind"] for event in scenario.outputs] == ["send"]
 
 
@@ -778,12 +782,12 @@ async def test_a_click_reaches_the_message_it_names_dated_when_it_says(
     hits = []
     first = _shown(scenario, _RecordingView(hits))
     _shown(scenario, _RecordingView([]))
-    at = datetime(2026, 5, 1, 12, 34, tzinfo=timezone.utc)
+    moment = datetime(2026, 5, 1, 12, 34, tzinfo=timezone.utc)
 
-    await scenario.click("Gravar", on=first, at=at)
+    await scenario.click("Gravar", on_message=first, when=moment)
 
     [pressed] = hits
-    assert pressed.message is first and pressed.created_at == at
+    assert pressed.message is first and pressed.created_at == moment
     assert scenario.outputs[-1] == {
         **scenario.outputs[-1],
         "kind": "click",
@@ -801,7 +805,7 @@ async def test_a_component_found_earlier_is_pressed_after_its_message_was_redraw
     old = scenario.component("Gravar")
     message.apply_edit(view=_RecordingView([]))
 
-    await scenario.click(old, on=message)
+    await scenario.click(old, on_message=message)
 
     assert len(hits) == 1, "the stale button itself was pressed"
 
@@ -810,7 +814,7 @@ async def test_one_interaction_can_be_delivered_twice(scenario_factory):
     scenario = scenario_factory()
     hits = []
     message = _shown(scenario, _RecordingView(hits))
-    interaction = scenario.interaction(on=message, target="Gravar")
+    interaction = scenario.interaction(on_message=message, target="Gravar")
 
     await scenario.click("Gravar", interaction=interaction)
     await scenario.click("Gravar", interaction=interaction)
@@ -841,7 +845,7 @@ async def test_a_click_after_a_restart_reaches_the_dynamic_items_the_bot_registe
         for item in panel.registered_items
         if isinstance(item, discord.ui.DynamicItem)
     ]
-    await scenario.click_after_restart(reopen, on=panel)
+    await scenario.click_after_restart(reopen, on_message=panel)
     assert scenario.current_message is not panel
     assert [session.key for session in scenario.sessions] == [block_links.FORM]
 
@@ -931,7 +935,7 @@ async def test_a_dynamic_item_is_recorded_and_clicked_as_the_button_it_wraps(
             "disabled": False,
         }
     ]
-    await scenario.click_after_restart(message.registered_items[0], on=message)
+    await scenario.click_after_restart(message.registered_items[0], on_message=message)
     assert scenario.outputs[-1]["target"] == "Gamer"
 
 
@@ -1322,7 +1326,7 @@ async def test_a_modal_is_submitted_from_the_message_whose_button_opened_it(
     scenario = scenario_factory()
     modal = _WhereModal()
     asked = scenario.post(_AskingView(modal))
-    await scenario.click("Perguntar", on=asked)
+    await scenario.click("Perguntar", on_message=asked)
     newer = scenario.post(_RecordingView([]))
 
     await scenario.submit_modal({"Texto": "oi"})
@@ -1344,7 +1348,10 @@ async def test_every_interaction_holds_keikos_app_command_tree(scenario_factory)
     posted = scenario.post(_RecordingView([]))
     synced = await synced_tree()
 
-    for interaction in (scenario.interaction(), scenario.interaction(on=posted)):
+    for interaction in (
+        scenario.interaction(),
+        scenario.interaction(on_message=posted),
+    ):
         tree = interaction.client.tree
         assert await listed_commands(tree, scenario.locale) == synced.listed["pt-br"]
 

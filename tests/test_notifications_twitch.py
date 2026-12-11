@@ -131,7 +131,7 @@ async def test_a_live_is_announced_in_the_followed_channel_and_remembered(
 
     [notice] = notices(servers.first)
     assert (field("game"), "CS2") in [
-        (f.name, f.value) for f in notice.embeds[0].fields
+        (embed_field.name, embed_field.value) for embed_field in notice.embeds[0].fields
     ]
     saved = await data().guild_messages.find_message(
         servers.first.id, channel.id, "notifications_twitch", "gaules"
@@ -171,58 +171,35 @@ async def test_a_reconnect_within_the_hour_posts_no_second_notice(deps, servers)
 
 
 class TestTwitchTimeValidation:
-    """Testes da validacao de tempo entre streams."""
+    """Whether a live started more than an hour after the previous one."""
 
     def test_is_more_than_one_hour_returns_true(self):
-        """
-        Verifica que retorna True quando diferenca e maior que 1 hora.
-
-        Input: Tempo atual e tempo de 2 horas atras
-        Output: True
-        """
-        # Arrange
+        """Two hours between two lives is more than an hour."""
         now = datetime.now(timezone.utc)
         two_hours_ago = now - timedelta(hours=2)
 
-        # Act
         result = is_more_than_one_hour(now, two_hours_ago)
 
-        # Assert
         assert result is True
 
     def test_is_more_than_one_hour_returns_false(self):
-        """
-        Verifica que retorna False quando diferenca e menor que 1 hora.
-
-        Input: Tempo atual e tempo de 30 minutos atras
-        Output: False
-        """
-        # Arrange
+        """Thirty minutes between two lives is less than an hour."""
         now = datetime.now(timezone.utc)
         thirty_min_ago = now - timedelta(minutes=30)
 
-        # Act
         result = is_more_than_one_hour(now, thirty_min_ago)
 
-        # Assert
         assert result is False
 
 
 class TestTwitchMessageComposition:
-    """Testes da composicao de mensagens de notificacao."""
+    """The message a live notice posts."""
 
     def test_compose_notification_message_replaces_placeholders(self):
-        """
-        Verifica que placeholders sao substituidos corretamente.
-
-        Input: Mensagem com {streamer} e {stream_link}
-        Output: Mensagem com valores reais
-        """
-        # Arrange
+        """`{streamer}` and `{stream_link}` become the streamer's name and link."""
         notice = {"notification_messages": "{streamer} esta ao vivo! {stream_link}"}
         streamer = "gaules"
 
-        # Act
         result = lives.one_message(
             LIVES,
             notice=notice,
@@ -231,7 +208,6 @@ class TestTwitchMessageComposition:
             locale="pt-br",
         )
 
-        # Assert
         assert result == "gaules esta ao vivo! https://www.twitch.tv/gaules"
 
     def test_a_notice_that_keeps_the_default_posts_keiko_s_message(self):
@@ -253,23 +229,15 @@ class TestTwitchMessageComposition:
         assert result == "gaules is live! https://www.twitch.tv/gaules"
 
     def test_compose_notification_message_adds_link_if_missing(self):
-        """
-        Verifica que link e adicionado se nao estiver no template.
-
-        Input: Mensagem sem {stream_link}
-        Output: Mensagem com link adicionado ao final
-        """
-        # Arrange
+        """A link missing from the template is appended at its end."""
         message = "{streamer} esta ao vivo!"
         streamer = "gaules"
         stream_link = "https://www.twitch.tv/gaules"
 
-        # Act
         result = lives.notice_message(
             LIVES, message=message, name=streamer, link=stream_link
         )
 
-        # Assert
         assert "twitch.tv/gaules" in result
 
     def test_a_capitalised_stream_link_is_printed_as_typed_and_the_link_still_added(
@@ -321,49 +289,36 @@ class TestTwitchMessageComposition:
 
 
 class TestTwitchStreamEmbed:
-    """Testes da criacao de embeds de notificacao."""
+    """The embed of a live notice."""
 
     def test_create_stream_notification_embed_has_required_fields(self, twitch):
-        """
-        Verifica que o embed tem todos os campos necessarios.
-
-        Input: Informacoes de stream e usuario
-        Output: Embed com o streamer acima do titulo, game e thumbnail
-        """
-        # Arrange
+        """The notice names the streamer above the live's title and shows its
+        category."""
         twitch.add_user("gaules", user_id="123")
         twitch.set_stream_online("gaules", game="CS2", title="Live Test!")
 
         stream_info = twitch.get_stream_info("gaules")
         user_info = twitch.get_user_info("gaules")
 
-        # Act
         embed = create_stream_notification_embed("gaules", stream_info, user_info)
 
-        # Assert
         assert embed is not None
         assert embed.title == "Live Test!"
         assert embed.author.name == "Gaules"
-        assert [(f.name, f.value) for f in embed.fields] == [(field("game"), "CS2")]
+        assert [
+            (embed_field.name, embed_field.value) for embed_field in embed.fields
+        ] == [(field("game"), "CS2")]
 
     def test_embed_has_correct_color(self, twitch):
-        """
-        Verifica que o embed tem o roxo da marca da Twitch.
-
-        Input: Stream info valido
-        Output: Embed com o roxo da Twitch
-        """
-        # Arrange
+        """The notice is drawn in Twitch's purple."""
         twitch.add_user("streamer", user_id="123")
         twitch.set_stream_online("streamer")
 
         stream_info = twitch.get_stream_info("streamer")
         user_info = twitch.get_user_info("streamer")
 
-        # Act
         embed = create_stream_notification_embed("streamer", stream_info, user_info)
 
-        # Assert
         assert embed.color.value == int(platform_colour("twitch"), 16)
 
 

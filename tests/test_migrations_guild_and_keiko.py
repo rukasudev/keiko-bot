@@ -146,11 +146,15 @@ def test_a_feature_document_splits_into_its_answers_and_its_bookkeeping(cogs):
 
 
 def test_a_document_saved_before_enabled_existed_takes_its_old_flag_once(cogs):
-    on = cogs.cog_document("welcome_messages", {"guild_id": "1001"}, FLAGS)
+    turned_on = cogs.cog_document("welcome_messages", {"guild_id": "1001"}, FLAGS)
     off = cogs.cog_document("default_roles", {"guild_id": "1001"}, FLAGS)
     unknown = cogs.cog_document("block_links", {"guild_id": "1001"}, {})
 
-    assert (on["enabled"], off["enabled"], unknown["enabled"]) == (True, False, False)
+    assert (turned_on["enabled"], off["enabled"], unknown["enabled"]) == (
+        True,
+        False,
+        False,
+    )
 
 
 def test_what_keiko_found_out_on_its_own_moves_to_state(cogs):

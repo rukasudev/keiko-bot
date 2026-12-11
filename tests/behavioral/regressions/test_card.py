@@ -296,7 +296,7 @@ async def test_a_click_that_arrived_during_the_lookup_is_answered_quietly(
 
     submit = asyncio.ensure_future(scenario.submit_modal({field: "shroud"}))
     await asyncio.wait_for(started.wait(), 1)
-    click = asyncio.ensure_future(scenario.click(confirm, on=intro))
+    click = asyncio.ensure_future(scenario.click(confirm, on_message=intro))
     await asyncio.sleep(0.1)
     released.set()
     await asyncio.gather(submit, click)
@@ -1232,7 +1232,11 @@ def _shows_the_expired_message(message, feature):
         if isinstance(item, discord.ui.TextDisplay)
     )
     assert shown.endswith(EXPIRED), shown[-200:]
-    assert [i for i in message.registered_items if isinstance(i, CONTROLS)] == []
+    assert [
+        registered
+        for registered in message.registered_items
+        if isinstance(registered, CONTROLS)
+    ] == []
     reopens = [
         item
         for item in message.registered_items
@@ -1298,9 +1302,9 @@ async def test_a_select_after_its_form_expired_answers_with_the_expired_message(
     scenario = await _twitch_card(scenario_factory, deps)
     card = scenario.current_message
     await scenario.sweep()
-    assert scenario.component("channel", on=card), "the sweep could not draw it"
+    assert scenario.component("channel", on_message=card), "the sweep could not draw it"
 
-    await scenario.click_after_restart("channel", on=card)
+    await scenario.click_after_restart("channel", on_message=card)
 
     _shows_the_expired_message(card, twitch.FORM)
 
@@ -1349,13 +1353,13 @@ async def test_a_modal_submitted_after_its_form_expired_answers_the_same(
 async def test_a_click_on_a_live_form_is_left_to_its_view(scenario_factory, deps):
     scenario = await _panel(scenario_factory, deps)
     panel = scenario.current_message
-    interaction = scenario.interaction(on=panel, target="pause")
+    interaction = scenario.interaction(on_message=panel, target="pause")
     before = len(_bot_answers(scenario))
 
     await scenario.click_after_restart("pause", interaction=interaction)
 
     assert len(_bot_answers(scenario)) == before, "the late route answers nothing"
-    await scenario.click("pause", on=panel, interaction=interaction)
+    await scenario.click("pause", on_message=panel, interaction=interaction)
     assert scenario.current_message is panel
     assert f"({ml('texts.paused_suffix', locale=LOCALE)})" in str(scenario.outputs)
 
@@ -1369,12 +1373,12 @@ async def test_a_click_both_routes_reach_is_answered_once(scenario_factory, deps
     scenario = await _panel(scenario_factory, deps)
     panel = scenario.current_message
     pause = scenario.component("pause")
-    interaction = scenario.interaction(on=panel, target=pause)
+    interaction = scenario.interaction(on_message=panel, target=pause)
     scenario.restart()
 
     await asyncio.gather(
         scenario.click_after_restart(pause, interaction=interaction),
-        scenario.click(pause, on=panel, interaction=interaction),
+        scenario.click(pause, on_message=panel, interaction=interaction),
     )
 
     answers = _bot_answers(scenario)
@@ -1543,7 +1547,7 @@ MESSAGES_FORMS = (
 def _messages_screen_layout(form):
     """The messages' own screen of `form`, Personalizado picked on its card, drawn."""
     from app.forms.discord.views import Dispatcher, Ids, layout_of
-    from app.forms.form import events as ev
+    from app.forms.form import events as form_events
     from app.forms.form.form_state import AddItem
     from app.forms.form.form_yaml import CardStep, ListStep, MessagesSection
     from tests.forms.replay import decided, evt, screen, start
@@ -1564,7 +1568,7 @@ def _messages_screen_layout(form):
     ]
     while session.cursor != card.key:
         session = decided(
-            definition, session, evt(ev.Answered, step_key=session.cursor)
+            definition, session, evt(form_events.Answered, step_key=session.cursor)
         ).session
     [(index, section)] = [
         (index, item)
@@ -1573,10 +1577,12 @@ def _messages_screen_layout(form):
     ]
     custom = {section.keys.mode: ["custom"]}
     session = decided(
-        definition, session, evt(ev.Drafted, step_key=card.key, changes=custom)
+        definition, session, evt(form_events.Drafted, step_key=card.key, changes=custom)
     ).session
     opened = decided(
-        definition, session, evt(ev.SectionOpened, step_key=card.key, index=index)
+        definition,
+        session,
+        evt(form_events.SectionOpened, step_key=card.key, index=index),
     )
     return layout_of(screen(opened), Ids(session.id, 1), Dispatcher(None))
 
@@ -1614,8 +1620,10 @@ def test_every_messages_screen_parts_its_variables_from_the_first_message(form):
     [container] = _messages_screen_layout(form).children[:1]
     drawn = list(container.children)
     texts = [_drawn_text(item) for item in drawn]
-    explained = next(at for at, shown in enumerate(texts) if "`{" in shown)
-    first = next(at for at, shown in enumerate(texts) if shown.startswith("**1.**"))
+    explained = next(index for index, shown in enumerate(texts) if "`{" in shown)
+    first = next(
+        index for index, shown in enumerate(texts) if shown.startswith("**1.**")
+    )
 
     assert explained < first
     assert any(

@@ -106,9 +106,9 @@ async def check_message(guild_id: str, message: discord.Message, prefix: str) ->
                     "stream_elements_commands.ui.errors.unavailable", locale
                 )
             )
-    except Exception as e:
+    except Exception as error:
         logger.error(
-            f"Failed in stream_elements: {type(e).__name__}: {e}",
+            f"Failed in stream_elements: {type(error).__name__}: {error}",
             log_type=logconstants.COMMAND_ERROR_TYPE,
             context=context,
             exc_info=True,

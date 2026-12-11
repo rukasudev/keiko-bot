@@ -394,14 +394,14 @@ class EmojiText:
     def draw(
         self,
         image: Image.Image,
-        xy: tuple[float, float],
+        position: tuple[float, float],
         fill: str,
         stroke_fill: str,
         stroke_width: int,
     ) -> None:
-        """Paint the text on the RGBA `image` with its origin at `xy`."""
+        """Paint the text on the RGBA `image` with its origin at `position`."""
         draw = ImageDraw.Draw(image)
-        origin_left, origin_top = xy
+        origin_left, origin_top = position
         for (left, top), words in self.words:
             draw.text(
                 (origin_left + left, origin_top + top),

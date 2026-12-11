@@ -538,7 +538,7 @@ def with_status(
     *,
     status: str,
     operator: str,
-    at: datetime,
+    when: datetime,
     dm_sent: bool,
     question: str | None = None,
 ) -> discord.Embed:
@@ -546,7 +546,9 @@ def with_status(
     again, and the Question field when the team asked one."""
     emoji, label, _style = _status_look(status)
     told = "DM sent" if dm_sent else "DM closed, Notion only"
-    value = f"{emoji} {label} · by {operator} · {format_discord_timestamp(at)} · {told}"
+    value = (
+        f"{emoji} {label} · by {operator} · {format_discord_timestamp(when)} · {told}"
+    )
     embed = ticket.copy()
     embed.colour = _status_colour(status)
     _write_field(embed, "Status", value)
@@ -647,19 +649,21 @@ async def _apply_status(
         "report.ui.responses.status", button.locale, admin=False
     ):
         view.add_item(item)
-    dm = status_dm(
+    direct_message = status_dm(
         locale=button.locale,
         ticket=button.ticket,
         status=button.status,
         question=question or "",
     )
-    dm_sent = await send_dm(await find_user(bot, button.user_id), dm, view=view)
+    dm_sent = await send_dm(
+        await find_user(bot, button.user_id), direct_message, view=view
+    )
     if message is not None and message.embeds:
         embed = with_status(
             message.embeds[0],
             status=button.status,
             operator=interaction.user.mention,
-            at=interaction.created_at,
+            when=interaction.created_at,
             dm_sent=dm_sent,
             question=question,
         )

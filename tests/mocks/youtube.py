@@ -1,11 +1,4 @@
-"""
-Mock da API do YouTube.
-
-Uso:
-    from tests.mocks.youtube import MockYouTubeAPI
-
-Este mock simula as operacoes do YoutubeClient real.
-"""
+"""A fake YouTube API whose channels and videos each test sets up."""
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -15,7 +8,7 @@ from unittest.mock import MagicMock
 
 @dataclass
 class VideoInfo:
-    """Dados de um video YouTube."""
+    """A YouTube video as the API returns it."""
 
     id: str = "dQw4w9WgXcQ"
     title: str = "Test Video"
@@ -51,7 +44,7 @@ class VideoInfo:
 
 @dataclass
 class ChannelInfo:
-    """Dados de um canal YouTube."""
+    """A YouTube channel as the API returns it."""
 
     id: str = "UC12345"
     title: str = "Test Channel"
@@ -72,21 +65,13 @@ class ChannelInfo:
 
 
 class MockYouTubeAPI:
-    """
-    Mock completo da API do YouTube.
-
-    Uso:
-        youtube = MockYouTubeAPI()
-        youtube.add_channel("UC12345", "TestChannel", "@testchannel")
-        youtube.add_video("abc123", "UC12345", "New Video!")
-    """
+    """A fake YouTube client, answering as the real one for the channels a test adds."""
 
     def __init__(self):
         self._channels: dict[str, ChannelInfo] = {}
         self._videos: dict[str, VideoInfo] = {}
         self._subscriptions: list[dict] = []
 
-        # Contadores para verificacao
         self.get_channel_info_calls: list[str] = []
         self.get_video_info_calls: list[str] = []
         self.subscribe_calls: list[str] = []
@@ -99,7 +84,7 @@ class MockYouTubeAPI:
         custom_url: str = None,
         description: str = None,
     ) -> "MockYouTubeAPI":
-        """Adiciona um canal."""
+        """Add a YouTube channel."""
         self._channels[channel_id] = ChannelInfo(
             id=channel_id,
             title=title,
@@ -116,7 +101,7 @@ class MockYouTubeAPI:
         description: str = None,
         tags: list[str] = None,
     ) -> "MockYouTubeAPI":
-        """Adiciona um video."""
+        """Add a video to a channel already added."""
         channel = self._channels.get(channel_id)
         if not channel:
             raise ValueError(f"Channel {channel_id} not added. Call add_channel first.")
@@ -131,9 +116,8 @@ class MockYouTubeAPI:
         )
         return self
 
-    # Metodos que serao chamados pelo codigo de producao
     def get_channel_id_from_username(self, username: str) -> str | None:
-        """Retorna ID do canal pelo username."""
+        """The id of the channel with this handle or title, or None."""
         username_lower = username.lower().replace("@", "")
         for channel in self._channels.values():
             custom_url = channel.custom_url.lower().replace("@", "")
@@ -167,13 +151,13 @@ class MockYouTubeAPI:
         return videos[-1].to_dict()["snippet"] if videos else None
 
     def get_video_info(self, video_id: str) -> dict[str, Any] | None:
-        """Retorna informacoes do video."""
+        """The video's details."""
         self.get_video_info_calls.append(video_id)
         video = self._videos.get(video_id)
         return video.to_dict() if video else None
 
     def subscribe_to_new_video_event(self, channel_id: str) -> MagicMock:
-        """Simula subscription PubSubHubbub."""
+        """Subscribe to the channel's new videos through PubSubHubbub."""
         self.subscribe_calls.append(channel_id)
         self._subscriptions.append({"channel_id": channel_id, "type": "new_video"})
         response = MagicMock()
@@ -181,24 +165,25 @@ class MockYouTubeAPI:
         return response
 
     def unsubscribe_from_new_video_event(self, channel_id: str) -> MagicMock:
-        """Simula unsubscribe PubSubHubbub."""
+        """Unsubscribe from the channel's new videos through PubSubHubbub."""
         self.unsubscribe_calls.append(channel_id)
         self._subscriptions = [
-            s for s in self._subscriptions if s["channel_id"] != channel_id
+            subscription
+            for subscription in self._subscriptions
+            if subscription["channel_id"] != channel_id
         ]
         response = MagicMock()
         response.status_code = 202
         return response
 
-    # Assertions
     def assert_subscribed(self, channel_id: str):
-        """Verifica que uma subscription foi criada."""
+        """Assert that the channel got a subscription."""
         assert channel_id in self.subscribe_calls, (
             f"Nenhuma subscription criada para channel_id={channel_id}"
         )
 
     def reset(self):
-        """Reseta o estado do mock."""
+        """Forget the channels, videos, subscriptions and recorded calls."""
         self._channels.clear()
         self._videos.clear()
         self._subscriptions.clear()

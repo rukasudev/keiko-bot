@@ -525,7 +525,7 @@ async def _a_click_that_fails(deps, monkeypatch, guild=None, user=None):
 
     for name in ("edit_message", "defer"):
         monkeypatch.setattr(FakeResponse, name, fails_once(getattr(FakeResponse, name)))
-    await scenario.click(button, on=message)
+    await scenario.click(button, on_message=message)
     await _settle_loop()
     return scenario, message, button
 
@@ -555,7 +555,7 @@ async def test_an_error_the_person_got_past_gets_a_check(
     [error] = _render_errors(checked_log_channel)
     assert error.reactions == []
 
-    await scenario.click(button, on=message)
+    await scenario.click(button, on_message=message)
     await _settle_loop()
 
     assert error.reactions == ["✅"], "the person clicked again and the setup went on"
@@ -572,7 +572,7 @@ async def test_an_error_nobody_got_past_keeps_no_check(
 
 async def test_the_check_is_added_once(deps, checked_log_channel, monkeypatch):
     scenario, message, button = await _a_click_that_fails(deps, monkeypatch)
-    await scenario.click(button, on=message)
+    await scenario.click(button, on_message=message)
     await _settle_loop()
     await scenario.select_option("Member", target="default_roles")
     await _settle_loop()
@@ -809,7 +809,10 @@ SECRET = "my bank password is hunter2"
 
 def shown(embed):
     return "\n".join(
-        [embed.description or "", *(f"{f.name} {f.value}" for f in embed.fields)]
+        [
+            embed.description or "",
+            *(f"{field.name} {field.value}" for field in embed.fields),
+        ]
     )
 
 
@@ -1105,9 +1108,11 @@ async def test_a_report_notion_does_not_take_still_arrives(report, answer, caplo
     [posted] = [ticket.embeds[0] for ticket in report.channel.tickets]
     assert "KEIKO-" in posted.title, "the report carries a ticket number of Keiko's"
     assert report.scenario.outputs[-1]["kind"] == "followup_send"
-    [dm] = report.reporter.dms
+    [direct_message] = report.reporter.dms
     [number] = re.findall(r"#(KEIKO-\d+)", posted.title)
-    assert f"#{number}" in dm.title, "the person quotes the number the team reads"
+    assert f"#{number}" in direct_message.title, (
+        "the person quotes the number the team reads"
+    )
     errors = [record for record in caplog.records if record.levelname == "ERROR"]
     assert errors and all("Notion" in record.getMessage() for record in errors)
 
@@ -1975,8 +1980,10 @@ def test_a_route_that_asks_to_be_called_again_later_posts_nothing(
         "a delivery to try again later is not a failure"
     )
     documents = stored_documents()
-    assert [d["message"] for d in documents if d["level"] == "ERROR"] == []
-    assert any("not visible yet" in d["message"] for d in documents)
+    assert [
+        document["message"] for document in documents if document["level"] == "ERROR"
+    ] == []
+    assert any("not visible yet" in document["message"] for document in documents)
 
 
 @pytest.mark.regression

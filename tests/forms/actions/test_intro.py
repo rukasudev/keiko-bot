@@ -5,7 +5,7 @@ message back to whoever opened it."""
 import pytest
 
 from app.core.utils import ml
-from app.forms.form import events as ev
+from app.forms.form import events
 from app.forms.form.actions.action import Context
 from app.forms.form.form import decide
 from app.forms.form.form_state import Origin, Setup, new_session
@@ -24,7 +24,7 @@ def _opened(form, locale="pt-br", context=None):
     session = new_session(
         (definition.key, definition.version), Setup(), origin, ttl_seconds=60, now=NOW
     )
-    return definition, decide(definition, session, evt(ev.Started), context)
+    return definition, decide(definition, session, evt(events.Started), context)
 
 
 def _drawn(buttons):
@@ -58,7 +58,7 @@ def test_configure_shows_the_first_step():
     definition, opened = _opened("block_links")
 
     [configured] = replay(
-        definition, opened.session, [evt(ev.Answered, step_key="form")]
+        definition, opened.session, [evt(events.Answered, step_key="form")]
     )
 
     assert configured.session.cursor == "link_settings"

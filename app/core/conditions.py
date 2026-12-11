@@ -6,13 +6,13 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, TypeVar, Union
+from typing import Any, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 EMPTY: tuple[Any, ...] = (None, "", [], (), {})
 
-Scalar = Union[str, bool, int]
+Scalar = str | bool | int
 
 
 def same_value(left: Any, right: Any) -> bool:
@@ -150,7 +150,7 @@ class Not(Rule):
     )
 
 
-When = Union[Leaf, All, AnyOf, Not]
+When = Leaf | All | AnyOf | Not
 
 
 class Override(Rule):

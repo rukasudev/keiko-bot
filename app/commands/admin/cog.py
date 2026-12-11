@@ -126,7 +126,8 @@ class Admin(GroupCog, name="admin"):  # noqa: D101 - discord.py sends a Group's 
     )
     @app_commands.choices(
         month=[
-            Choice(name=datetime(1, i, 1).strftime("%B"), value=i) for i in range(1, 13)
+            Choice(name=datetime(1, month_number, 1).strftime("%B"), value=month_number)
+            for month_number in range(1, 13)
         ]
     )
     async def show_bot_logs(

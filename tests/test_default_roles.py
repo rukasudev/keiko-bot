@@ -69,190 +69,110 @@ class TestDefaultRolesOnMemberJoin:
 
 
 class TestDefaultRolesFiltering:
-    """Testes de filtragem de roles disponiveis."""
+    """Only the saved roles the server still has are kept."""
 
     def test_filter_roles_returns_only_available_roles(self):
-        """
-        Verifica que apenas roles disponiveis sao retornadas.
-
-        Input: Lista com roles validas e invalidas
-        Output: Apenas roles validas
-        """
-        # Arrange
-        roles = ["202", "999"]  # 999 nao existe
+        """A saved role the server no longer has is dropped."""
+        roles = ["202", "999"]
         available_roles = {"202"}
 
-        # Act
         result = filter_roles(roles, available_roles)
 
-        # Assert
         assert result == ["202"]
         assert "999" not in result
 
     def test_filter_roles_handles_string_input(self):
-        """
-        Verifica que funciona quando roles e string ao inves de lista.
-
-        Input: Role como string
-        Output: Lista com a role se valida
-        """
-        # Arrange
-        roles = "202"  # String, nao lista
+        """One role saved as a text, not a list, is kept when the server has it."""
+        roles = "202"
         available_roles = {"202"}
 
-        # Act
         result = filter_roles(roles, available_roles)
 
-        # Assert
         assert result == ["202"]
 
     def test_filter_roles_returns_empty_for_invalid_string(self):
-        """
-        Verifica que retorna lista vazia para string invalida.
-
-        Input: Role string que nao existe
-        Output: Lista vazia
-        """
-        # Arrange
+        """One role saved as a text that the server does not have leaves no role."""
         roles = "999"
         available_roles = {"202"}
 
-        # Act
         result = filter_roles(roles, available_roles)
 
-        # Assert
         assert result == []
 
     def test_filter_roles_handles_empty_list(self):
-        """
-        Verifica que lista vazia retorna lista vazia.
-
-        Input: Lista vazia de roles
-        Output: Lista vazia
-        """
-        # Arrange
+        """No saved role leaves no role."""
         roles = []
         available_roles = {"202"}
 
-        # Act
         result = filter_roles(roles, available_roles)
 
-        # Assert
         assert result == []
 
 
 class TestGetRolesToAdd:
-    """Testes de selecao de roles a adicionar."""
+    """The roles a joining member or bot is given."""
 
     def test_returns_roles_not_already_assigned(self, guild):
-        """
-        Verifica que retorna apenas roles que o membro ainda nao tem.
-
-        Input: Membro sem roles, role configurada
-        Output: Role retornada para adicao
-        """
-        # Arrange
+        """A member gets a saved role they do not hold yet."""
         member = create_member(guild, id=999, name="NewUser", roles=[])
         roles_mapping = DefaultRoles(members=("202",), bots=())
 
-        # Act
         result = get_roles_to_add(member, guild, roles_mapping)
 
-        # Assert
         assert len(result) == 1
         assert result[0].id == 202
 
     def test_skips_roles_already_assigned(self, guild):
-        """
-        Verifica que nao adiciona roles que o membro ja tem.
-
-        Input: Membro com Member role, Member role configurada
-        Output: Lista vazia (ja tem a role)
-        """
-        # Arrange
+        """A member is not given a saved role they already hold."""
         member = create_member(guild, id=999, name="ExistingUser", roles=["Member"])
         roles_mapping = DefaultRoles(members=("202",), bots=())
 
-        # Act
         result = get_roles_to_add(member, guild, roles_mapping)
 
-        # Assert
         assert len(result) == 0
 
     def test_uses_bot_roles_for_bots(self, guild):
-        """
-        Verifica que bots recebem roles do mapeamento de bots.
-
-        Input: Bot, roles de bot configuradas
-        Output: Apenas roles de bot
-        """
-        # Arrange
+        """A bot gets only the roles saved for bots."""
         bot_role = MockRole(id=300, name="BotRole", position=2, guild=guild)
         guild.roles.append(bot_role)
 
         bot_member = create_member(guild, id=999, name="Bot", roles=[], bot=True)
         roles_mapping = DefaultRoles(members=("202",), bots=("300",))
 
-        # Act
         result = get_roles_to_add(bot_member, guild, roles_mapping)
 
-        # Assert
         assert len(result) == 1
         assert result[0].name == "BotRole"
 
 
 class TestGetNotAvailableRoles:
-    """Testes de deteccao de roles indisponiveis."""
+    """The warning about saved roles Keiko can no longer give."""
 
     def test_returns_empty_when_all_roles_available(self):
-        """
-        Verifica que retorna string vazia quando todas as roles estao disponiveis.
-
-        Input: Todas as roles configuradas sao validas
-        Output: String vazia
-        """
-        # Arrange
+        """No warning while every saved role is still there."""
         roles = ["202"]
         available_roles = {"202"}
 
-        # Act
         result = get_not_available_roles(roles, available_roles, "en-US")
 
-        # Assert
         assert result == ""
 
     def test_returns_message_when_roles_unavailable(self):
-        """
-        Verifica que retorna mensagem quando roles nao estao disponiveis.
-
-        Input: Role configurada nao existe mais
-        Output: Mensagem de erro com mencao da role
-        """
-        # Arrange
+        """The warning mentions the saved role that is gone."""
         roles = ["999"]
         available_roles = {"202"}
 
-        # Act
         result = get_not_available_roles(roles, available_roles, "en-US")
 
-        # Assert
         assert "<@&999>" in result
 
     def test_handles_string_role_input(self):
-        """
-        Verifica que funciona quando roles e string.
-
-        Input: Role como string, nao lista
-        Output: Mensagem de erro apropriada
-        """
-        # Arrange
+        """One role saved as a text, not a list, is warned about when it is gone."""
         roles = "999"
         available_roles = {"202"}
 
-        # Act
         result = get_not_available_roles(roles, available_roles, "en-US")
 
-        # Assert
         assert "<@&999>" in result
 
 

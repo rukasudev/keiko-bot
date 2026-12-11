@@ -437,8 +437,6 @@ async def test_duplicate_add_says_item_and_the_manager_still_works(
         "the shared add flow must not talk about 'member': the item can be anything"
     )
 
-    # The panel was legitimately replaced during the flow; reopening the
-    # manager must yield a fully working panel again.
     from app.commands.block_links.service import normalize_block_links_config
 
     await scenario.start_manager(

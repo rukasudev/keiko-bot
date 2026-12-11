@@ -1,16 +1,5 @@
-"""
-Mocks de banco de dados para testes.
-
-Este modulo contem:
-- Early patching: `app.bot` e `app.redis_client` antes que modulos do app sejam importados
-- MockRedisClient, MockMongoClient: mocks completos para testes unitarios
-- FakeAsyncMongoClient: o lado async do mesmo store, que os repositorios de
-  `app.data` recebem (find devolve um cursor async, aggregate e awaited, o resto tambem)
-
-IMPORTANTE: Importar este modulo executa o early patching como side-effect.
-Isso e intencional - o conftest.py importa este modulo antes de qualquer
-modulo da app.
-"""
+"""In-memory Redis and Mongo for tests; importing it replaces `app.bot` and
+`app.redis_client` before any app module is imported."""
 
 import asyncio
 import threading
@@ -48,7 +37,7 @@ app.bot = MagicMock()
 
 
 class MockRedisClient:
-    """Mock do cliente Redis para testes unitarios."""
+    """An in-memory Redis client."""
 
     def __init__(self):
         self._data = {}
@@ -81,7 +70,7 @@ class MockRedisClient:
     def keys(self, pattern):
         import fnmatch
 
-        return [k for k in self._data.keys() if fnmatch.fnmatch(k, pattern)]
+        return [key for key in self._data.keys() if fnmatch.fnmatch(key, pattern)]
 
     def scan_iter(self, match="*", count=None):
         import fnmatch
@@ -157,7 +146,7 @@ class MockRedisPipeline:
 
 
 class MockCursor:
-    """Mock de um cursor MongoDB."""
+    """An in-memory MongoDB cursor."""
 
     def __init__(self, data):
         self._data = data
@@ -207,7 +196,7 @@ def _resolve_path(doc, dotted_key, create=False):
     return current, parts[-1]
 
 
-def _apply_update(doc, update, inserted):
+def _apply_update(doc, update, inserted):  # noqa: C901
     """The update operators the app actually uses, dotted paths included."""
     for key, value in (update.get("$set") or {}).items():
         owner, leaf = _resolve_path(doc, key, create=True)
@@ -272,7 +261,7 @@ def _apply_pipeline(doc, stages):
             owner[leaf] = value
 
 
-def _evaluated(expression, doc):
+def _evaluated(expression, doc):  # noqa: C901
     """An aggregation expression's value: a `$path`, an operator or a literal."""
     if isinstance(expression, str) and expression.startswith("$"):
         found = _field_values(doc, expression[1:])
@@ -359,16 +348,18 @@ def _matches_value(actual, expected):
         return _same_document(actual, expected)
 
     operators = {
-        "$gte": lambda a, b: a is not None and a >= b,
-        "$gt": lambda a, b: a is not None and a > b,
-        "$lte": lambda a, b: a is not None and a <= b,
-        "$lt": lambda a, b: a is not None and a < b,
-        "$ne": lambda a, b: b not in a if isinstance(a, list) else a != b,
-        "$in": lambda a, b: a in b,
-        "$exists": lambda a, b: (a is not None) == b,
-        "$elemMatch": lambda a, b: (
-            isinstance(a, list)
-            and any(isinstance(item, dict) and _matches(item, b) for item in a)
+        "$gte": lambda left, right: left is not None and left >= right,
+        "$gt": lambda left, right: left is not None and left > right,
+        "$lte": lambda left, right: left is not None and left <= right,
+        "$lt": lambda left, right: left is not None and left < right,
+        "$ne": lambda left, right: (
+            right not in left if isinstance(left, list) else left != right
+        ),
+        "$in": lambda left, right: left in right,
+        "$exists": lambda left, right: (left is not None) == right,
+        "$elemMatch": lambda left, right: (
+            isinstance(left, list)
+            and any(isinstance(item, dict) and _matches(item, right) for item in left)
         ),
     }
 
@@ -447,7 +438,7 @@ def _grouped(rows, specification):
 
 
 class MockMongoCollection:
-    """Mock de uma collection MongoDB."""
+    """An in-memory MongoDB collection."""
 
     def __init__(self):
         self._data = []
@@ -549,9 +540,9 @@ class MockMongoCollection:
         return None
 
     def delete_one(self, filter_dict):
-        for i, doc in enumerate(self._data):
+        for index, doc in enumerate(self._data):
             if _matches(doc, filter_dict):
-                self._data.pop(i)
+                self._data.pop(index)
                 return MagicMock(deleted_count=1)
         return MagicMock(deleted_count=0)
 
@@ -562,18 +553,18 @@ class MockMongoCollection:
             return MagicMock(deleted_count=count)
 
         to_delete = []
-        for i, doc in enumerate(self._data):
+        for index, doc in enumerate(self._data):
             if _matches(doc, filter_dict):
-                to_delete.append(i)
+                to_delete.append(index)
 
-        for i in reversed(to_delete):
-            self._data.pop(i)
+        for index in reversed(to_delete):
+            self._data.pop(index)
 
         return MagicMock(deleted_count=len(to_delete))
 
 
 class MockMongoDatabase:
-    """Mock de um database MongoDB."""
+    """An in-memory MongoDB database."""
 
     def __init__(self):
         self._collections = {}
@@ -591,7 +582,7 @@ class MockMongoDatabase:
 
 
 class MockMongoClient:
-    """Mock do cliente MongoDB para testes unitarios."""
+    """An in-memory MongoDB client."""
 
     def __init__(self):
         self._databases = {}

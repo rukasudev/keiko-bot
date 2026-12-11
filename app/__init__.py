@@ -1,7 +1,7 @@
 import asyncio
 import time
 from collections.abc import Mapping
-from typing import Any, Optional, Set
+from typing import Any
 
 import certifi
 import redis

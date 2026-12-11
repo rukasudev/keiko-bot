@@ -112,7 +112,7 @@ def test_an_interaction_is_timed_from_its_creation_to_its_first_answer(kind, lab
     from datetime import datetime, timedelta, timezone
 
     bucket = "keiko_interaction_first_answer_age_seconds_bucket"
-    before = {le: sample(bucket, kind=label, le=le) for le in ("2.0", "3.0")}
+    before = {bound: sample(bucket, kind=label, le=bound) for bound in ("2.0", "3.0")}
     created = datetime.now(timezone.utc) - timedelta(seconds=2.4)
 
     metrics.record_first_answer(SimpleNamespace(type=kind, created_at=created))

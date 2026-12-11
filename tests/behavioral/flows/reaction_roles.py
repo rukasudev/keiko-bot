@@ -230,7 +230,7 @@ async def set_up_menu(
 
 async def add_menu(scenario, channel_name="cores", roles=("Azul", "Verde")):
     """Add on the panel, a menu of `roles` in `channel_name` saved."""
-    await scenario.click("add", on=admin_screen(scenario))
+    await scenario.click("add", on_message=admin_screen(scenario))
     await pick_channel(scenario, channel_name)
     await pick_roles(scenario, *roles)
     await scenario.click("done")
@@ -341,7 +341,7 @@ def admin_screen(scenario):
 
 async def edit_menu(scenario, index: int = 0):
     """Edit on the panel's menu at `index`: its card on screen."""
-    await scenario.click(f"section:menus${index}", on=admin_screen(scenario))
+    await scenario.click(f"section:menus${index}", on_message=admin_screen(scenario))
 
 
 async def open_menu(scenario, menu_id: str):
@@ -401,10 +401,12 @@ async def open_picker(scenario, message, member: Any | None = None):
         for item in message.registered_items
         if isinstance(item, discord.ui.DynamicItem)
     ]
-    click = scenario.interaction(on=message, target=button)
+    click = scenario.interaction(on_message=message, target=button)
     if member is not None:
         click.user = member
-    return await scenario.click_after_restart(button, on=message, interaction=click)
+    return await scenario.click_after_restart(
+        button, on_message=message, interaction=click
+    )
 
 
 async def pick_my_roles(scenario, *names: str):

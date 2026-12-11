@@ -1,5 +1,5 @@
 from collections.abc import Sequence
-from typing import Any, Union
+from typing import Any
 
 import discord
 
@@ -9,7 +9,7 @@ from app.core.utils import ml
 from app.ui.buttons import button_style
 from app.ui.embed import PlatformLink
 
-Page = Union[str, discord.Embed]
+Page = str | discord.Embed
 
 
 class MessagePreviewView(discord.ui.View):

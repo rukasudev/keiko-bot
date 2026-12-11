@@ -191,7 +191,11 @@ class FormScenario:
                 "send", message=self.launcher.id, view=card, ephemeral=True
             )
             await RUNTIME.open_feature(
-                self.interaction(on=self.launcher), command_key, source, ending, back
+                self.interaction(on_message=self.launcher),
+                command_key,
+                source,
+                ending,
+                back,
             )
         self.store.step_provider = self._current_step_key
 
@@ -210,59 +214,59 @@ class FormScenario:
     def interaction(
         self,
         *,
-        on: FakeMessage | None = None,
+        on_message: FakeMessage | None = None,
         target: str | discord.ui.Item | None = None,
-        at: datetime.datetime | None = None,
+        when: datetime.datetime | None = None,
     ) -> FakeInteraction:
         """The interaction Discord sends for one action of the admin, not sent yet.
 
-        With nothing given it is a slash command's (no message); `on` is the
+        With nothing given it is a slash command's (no message); `on_message` is the
         message clicked and `target` what is clicked on it (a target as `click`
-        reads it, or a component from `component`); `at` is when Discord
+        reads it, or a component from `component`); `when` is when Discord
         created it. Hand it to `click(..., interaction=)` to deliver the same
         click twice, or to an entry point the scenario does not open itself."""
         custom_id = None
         if target is not None:
-            message = on or self._require_message()
+            message = on_message or self._require_message()
             custom_id = self._custom_id(self._component(message, target))
         interaction = FakeInteraction(
             self.store,
             guild=self.guild,
             user=self.user,
             locale=self.locale,
-            message=on,
+            message=on_message,
             data={"custom_id": custom_id} if custom_id else {},
             latency=self.latency,
             tree=self.tree,
         )
         if self.client is not None:
             interaction.client = self.client
-        if at is not None:
-            interaction.created_at = at
+        if when is not None:
+            interaction.created_at = when
         return interaction
 
-    def component(self, target: str, *, on: FakeMessage | None = None):
-        """The button or select `target` names on `on` (default: the current
+    def component(self, target: str, *, on_message: FakeMessage | None = None):
+        """The button or select `target` names on `on_message` (default: the current
         message), as the admin sees it now.
 
         A click on it later still presses this very component, even after the
         message was drawn again: a screen the admin has not refreshed yet."""
-        return self._component(on or self._require_message(), target)
+        return self._component(on_message or self._require_message(), target)
 
     async def click(
         self,
         target: str | discord.ui.Item,
         *,
-        on: FakeMessage | None = None,
-        at: datetime.datetime | None = None,
+        on_message: FakeMessage | None = None,
+        when: datetime.datetime | None = None,
         interaction: FakeInteraction | None = None,
     ) -> None:
-        """Press `target` on `on` (default: the current message).
+        """Press `target` on `on_message` (default: the current message).
 
         `target` is a locator target (the table in docs/form-scenario-testing.md)
-        or a component from `component`; `at` dates the click; `interaction`
+        or a component from `component`; `when` dates the click; `interaction`
         delivers one built by `interaction()` (the same click twice, two racing)."""
-        message = on or self._require_message()
+        message = on_message or self._require_message()
         button = self._component(message, target)
         custom_id = self._custom_id(button)
         named = named_custom_id(button, custom_id)
@@ -275,7 +279,7 @@ class FormScenario:
             control=self._control(message, button),
         )
         if interaction is None:
-            interaction = self.interaction(on=message, target=button, at=at)
+            interaction = self.interaction(on_message=message, target=button, when=when)
         await locators.dispatch_click(message.view, button, interaction)
 
     def restart(self) -> None:
@@ -289,14 +293,14 @@ class FormScenario:
         self,
         target: str | discord.ui.Item,
         *,
-        on: FakeMessage | None = None,
+        on_message: FakeMessage | None = None,
         interaction: FakeInteraction | None = None,
     ) -> FakeInteraction:
         """A click that lands when no view holds its message (after `restart`, or
         once the view timed out with its session), routed as discord.py routes
         it: to every dynamic item the bot registers whose template matches the
         custom id, rebuilt from the message. Returns the interaction sent."""
-        message = on or self._require_message()
+        message = on_message or self._require_message()
         item = self._component(message, target)
         custom_id = self._custom_id(item) or ""
         self.store.record(
@@ -306,7 +310,7 @@ class FormScenario:
             target=self._described(target),
         )
         if interaction is None:
-            interaction = self.interaction(on=message, target=item)
+            interaction = self.interaction(on_message=message, target=item)
         if _routes(custom_id):
             layout = message.flags.components_v2
             view_type = discord.ui.LayoutView if layout else discord.ui.View
@@ -320,17 +324,19 @@ class FormScenario:
         return interaction
 
     async def click_custom_id(
-        self, custom_id: str, *, on: FakeMessage | None = None
+        self, custom_id: str, *, on_message: FakeMessage | None = None
     ) -> FakeInteraction:
         """A click Discord delivers by its custom id alone to a bot that holds no
         view for it (a control drawn before a restart, or before a release that
         removed its feature), routed through the dynamic items as discord.py
-        routes it; `on` is the message it sits on, None when there is none to
+        routes it; `on_message` is the message it sits on, None when there is none to
         edit. Returns the interaction sent."""
         self.store.record(
-            "click_custom_id", actor="user", message=on.id if on is not None else None
+            "click_custom_id",
+            actor="user",
+            message=on_message.id if on_message is not None else None,
         )
-        interaction = self.interaction(on=on)
+        interaction = self.interaction(on_message=on_message)
         interaction.data = {"custom_id": custom_id}
         await _route(interaction, custom_id, discord.ui.Button(custom_id=custom_id))
         return interaction
@@ -346,7 +352,7 @@ class FormScenario:
             raise LocatorError("no modal is pending", self.transcript)
         self.store.pending_modal = None
         self.store.record("modal_submit_after_restart", actor="user")
-        interaction = self.interaction(on=self._opened_from(modal))
+        interaction = self.interaction(on_message=self._opened_from(modal))
         interaction.data = {"custom_id": modal.custom_id}
         interaction.type = discord.InteractionType.modal_submit
         await Events(SimpleNamespace()).on_interaction(interaction)
@@ -381,10 +387,10 @@ class FormScenario:
             actor="user",
             message=message.id,
             target=target or select.placeholder,
-            values=[self._display_value(v) for v in resolved],
+            values=[self._display_value(chosen) for chosen in resolved],
             control=self._control(message, select),
         )
-        await select.callback(self.interaction(on=message))
+        await select.callback(self.interaction(on_message=message))
 
     async def _select_routed(
         self, message: FakeMessage, dynamic, values, target
@@ -402,7 +408,7 @@ class FormScenario:
             values=picked,
             control=self._control(message, shown),
         )
-        interaction = self.interaction(on=message)
+        interaction = self.interaction(on_message=message)
         interaction.data = {"custom_id": shown.custom_id, "values": picked}
         await _route(interaction, shown.custom_id, shown)
 
@@ -481,9 +487,13 @@ class FormScenario:
         if self.store.pending_modal is modal:
             self.store.pending_modal = None
         self.store.record(
-            "modal_submit", actor="user", fields={k: v for k, v in fields.items()}
+            "modal_submit",
+            actor="user",
+            fields={
+                field_key: field_value for field_key, field_value in fields.items()
+            },
         )
-        interaction = self.interaction(on=self._opened_from(modal))
+        interaction = self.interaction(on_message=self._opened_from(modal))
         try:
             await modal.on_submit(interaction)
         except Exception as error:
@@ -551,7 +561,7 @@ class FormScenario:
         modal.file_upload._values = [attachment]
         self.store.pending_modal = None
         self.store.record("modal_submit", actor="user", fields={"file": filename})
-        await modal.on_submit(self.interaction(on=self._opened_from(modal)))
+        await modal.on_submit(self.interaction(on_message=self._opened_from(modal)))
 
     async def confirm(self) -> None:
         await self.click("continue")
@@ -947,10 +957,10 @@ class FormScenario:
             message for message in self.store.messages.values() if not message.deleted
         ]
 
-    def attachment(self, name: str, *, on: FakeMessage | None = None) -> bytes:
-        """The bytes of the file `name` the current message, or `on`, carries: the
+    def attachment(self, name: str, *, on_message: FakeMessage | None = None) -> bytes:
+        """The bytes of the file `name` the current message, or `on_message`, carries: the
         picture a member opens on it."""
-        message = on or self._require_message()
+        message = on_message or self._require_message()
         attached = {item.filename: item.data for item in message.attachments}
         if name not in attached:
             raise LocatorError(
@@ -976,7 +986,9 @@ class FormScenario:
                 break
         while session is not None and session.awaiting == "child":
             children = [
-                c for c in RUNTIME.store.children(session.id) if not c.is_closed
+                child
+                for child in RUNTIME.store.children(session.id)
+                if not child.is_closed
             ]
             if not children:
                 break
@@ -1026,7 +1038,7 @@ class FormScenario:
 
         definition = registry.get(*session.definition)
         steps = steps_for(definition, session.mode)
-        step = next((s for s in steps if s.key == session.cursor), None)
+        step = next((listed for listed in steps if listed.key == session.cursor), None)
         if not isinstance(step, CardStep):
             return {}
 
@@ -1055,7 +1067,9 @@ class FormScenario:
             return locators.find_button(message, target, self.locale, self._section_key)
         except LocatorError as missing:
             selects = [
-                i for i in locators.clickable_items(message) if isinstance(i, _SELECTS)
+                item
+                for item in locators.clickable_items(message)
+                if isinstance(item, _SELECTS)
             ]
             if not selects or locators.section_target(target) is not None:
                 raise LocatorError(str(missing), self.transcript) from None
@@ -1124,7 +1138,7 @@ class FormScenario:
 
         definition = registry.get(*session.definition)
         steps = steps_for(definition, session.mode)
-        step = next((s for s in steps if s.key == session.cursor), None)
+        step = next((listed for listed in steps if listed.key == session.cursor), None)
         if isinstance(step, CardStep):
             index = int(named)
             if index >= len(step.sections):
@@ -1196,12 +1210,17 @@ class FormScenario:
             item._value = value
         elif isinstance(item, discord.ui.Select):
             option = next(
-                (o for o in item.options if value in (o.label, o.value)), None
+                (
+                    choice
+                    for choice in item.options
+                    if value in (choice.label, choice.value)
+                ),
+                None,
             )
             if option is None:
                 raise LocatorError(
                     f"the select offers no option {value!r} "
-                    f"(options: {[o.label for o in item.options]})",
+                    f"(options: {[choice.label for choice in item.options]})",
                     self.transcript,
                 )
             item._values = [option.value]
@@ -1228,7 +1247,7 @@ class FormScenario:
                 return candidate
         raise LocatorError(
             f"no {kind} named {value!r} in the mock guild "
-            f"(available: {[getattr(c, 'name', c) for c in pool]})",
+            f"(available: {[getattr(pooled, 'name', pooled) for pooled in pool]})",
             self.transcript,
         )
 

@@ -8,7 +8,7 @@ card item whose button opens its input."""
 import pytest
 
 from app.core.utils import ml
-from app.forms.form import events as ev
+from app.forms.form import events as form_events
 from app.forms.form.actions import Refusal
 from app.forms.form.actions.action import Context
 from app.forms.form.actions.configuration_card import parse, render
@@ -203,7 +203,11 @@ def _opened(form, events=(), answers=None, context=None):
         now=NOW,
         answers=answers,
     )
-    walked = (evt(ev.Started), evt(ev.Answered, step_key="form"), *events)
+    walked = (
+        evt(form_events.Started),
+        evt(form_events.Answered, step_key="form"),
+        *events,
+    )
     return definition, replay(definition, session, walked, context)
 
 
@@ -424,7 +428,10 @@ def test_an_empty_image_reads_empty_and_a_sent_one_is_its_picture():
 def test_next_on_the_essentials_opens_the_optionals_page_then_the_review():
     _definition, decisions = _opened(
         PAGED,
-        (evt(ev.Answered, step_key="rules"), evt(ev.Answered, step_key="rules")),
+        (
+            evt(form_events.Answered, step_key="rules"),
+            evt(form_events.Answered, step_key="rules"),
+        ),
     )
     card, optionals, review = decisions[1:]
 
@@ -437,12 +444,13 @@ def test_next_on_the_essentials_opens_the_optionals_page_then_the_review():
     )
     assert [view.key for view in page.sections] == ["where", "extras"]
     assert screen(optionals).frame.counter == (3, 4)
-    assert [b.action for b in screen(card).buttons] == ["done", "back"], (
+    assert [button.action for button in screen(card).buttons] == ["done", "back"], (
         "Back on the first step after the intro shows the intro"
     )
-    assert [b.action for b in screen(optionals).buttons][:2] == ["done", "back"], (
-        "Back always returns from the page to the essentials"
-    )
+    assert [button.action for button in screen(optionals).buttons][:2] == [
+        "done",
+        "back",
+    ], "Back always returns from the page to the essentials"
     assert optionals.session.cursor == "rules" and optionals.session.on_optionals
     assert ("setup.step_viewed", "optionals") in {
         (name, props.get("step_action")) for name, props in optionals.analytics
@@ -452,14 +460,16 @@ def test_next_on_the_essentials_opens_the_optionals_page_then_the_review():
 
 
 def test_every_item_of_the_optionals_page_reads_its_value_and_configure():
-    _definition, decisions = _opened(PAGED, (evt(ev.Answered, step_key="rules"),))
+    _definition, decisions = _opened(
+        PAGED, (evt(form_events.Answered, step_key="rules"),)
+    )
     items = _items(decisions[-1])
     configure = ml("buttons.configure.label", "pt-br")
     empty = ml("texts.empty_value", "pt-br")
 
     assert items["where"].heading == "#️⃣ **Where**"
     assert items["where"].preview == (f"> {empty}",)
-    assert [(b.label, b.action) for b in items["where"].buttons] == [
+    assert [(button.label, button.action) for button in items["where"].buttons] == [
         (configure, "section:2")
     ]
     assert items["where"].controls == (), "its select waits behind Configurar"
@@ -469,7 +479,7 @@ def test_every_item_of_the_optionals_page_reads_its_value_and_configure():
         f"> **Kept roles:** {empty}",
         f"> **Links:** {empty}",
     )
-    assert [(b.label, b.action) for b in items["extras"].buttons] == [
+    assert [(button.label, button.action) for button in items["extras"].buttons] == [
         (configure, "section:3")
     ]
 
@@ -478,8 +488,8 @@ def test_configure_opens_a_screen_titled_with_its_emoji_after_its_text():
     _definition, decisions = _opened(
         PAGED,
         (
-            evt(ev.Answered, step_key="rules"),
-            evt(ev.SectionOpened, step_key="rules", index=2),
+            evt(form_events.Answered, step_key="rules"),
+            evt(form_events.SectionOpened, step_key="rules", index=2),
         ),
     )
     drawn = screen(decisions[-1])
@@ -492,9 +502,9 @@ def test_back_on_the_optionals_page_shows_the_essentials_with_the_draft_kept():
     _definition, decisions = _opened(
         PAGED,
         (
-            evt(ev.Answered, step_key="rules"),
-            evt(ev.Drafted, step_key="rules", changes={"where": "100"}),
-            evt(ev.Back),
+            evt(form_events.Answered, step_key="rules"),
+            evt(form_events.Drafted, step_key="rules", changes={"where": "100"}),
+            evt(form_events.Back),
         ),
     )
     back = decisions[-1]
@@ -509,9 +519,9 @@ def test_back_from_the_review_lands_on_the_optionals_page():
     _definition, decisions = _opened(
         PAGED,
         (
-            evt(ev.Answered, step_key="rules"),
-            evt(ev.Answered, step_key="rules"),
-            evt(ev.Back),
+            evt(form_events.Answered, step_key="rules"),
+            evt(form_events.Answered, step_key="rules"),
+            evt(form_events.Back),
         ),
     )
     back = decisions[-1]
@@ -521,8 +531,10 @@ def test_back_from_the_review_lands_on_the_optionals_page():
 
 
 def test_a_mode_that_requires_a_list_marks_it_and_next_refuses_until_it_holds_one():
-    some = evt(ev.Drafted, step_key="rules", changes={"mode": "some"})
-    _definition, decisions = _opened(PAGED, (some, evt(ev.Answered, step_key="rules")))
+    some = evt(form_events.Drafted, step_key="rules", changes={"mode": "some"})
+    _definition, decisions = _opened(
+        PAGED, (some, evt(form_events.Answered, step_key="rules"))
+    )
     drafted, refused = decisions[2:]
 
     assert _items(drafted)["blocked"].heading == f"📌 **Links**{MARK}"
@@ -534,7 +546,7 @@ def test_a_mode_that_requires_a_list_marks_it_and_next_refuses_until_it_holds_on
     link = ({"link": Answer("site.com")},)
     _definition, decisions = _opened(
         PAGED,
-        (some, evt(ev.Answered, step_key="rules")),
+        (some, evt(form_events.Answered, step_key="rules")),
         answers={"links": Answer(link)},
     )
     held, optionals = decisions[2:]
@@ -595,8 +607,13 @@ def test_a_card_with_a_preview_leads_its_buttons_with_it_on_a_setup_and_an_edit(
     setup = Context(definition=definition, locale=locale)
     saving = Context(definition=definition, locale=locale, done_saves=True)
 
-    drawn = [(b.action, b.style) for b in render(card, session, setup).buttons]
-    saved = [(b.action, b.style) for b in render(card, session, saving).buttons]
+    drawn = [
+        (button.action, button.style) for button in render(card, session, setup).buttons
+    ]
+    saved = [
+        (button.action, button.style)
+        for button in render(card, session, saving).buttons
+    ]
 
     assert card.previewed()
     assert drawn[:2] == [("aside:preview", "secondary"), ("done", "primary")]
@@ -615,7 +632,7 @@ def test_a_text_step_is_a_card_item_whose_button_opens_its_input():
     assert item.heading == f"🎮 **Their name**{MARK}"
     assert item.description == "whose", "its line reads under its label"
     assert item.preview == (f"> {empty}",)
-    assert [(b.label, b.action) for b in item.buttons] == [
+    assert [(button.label, button.action) for button in item.buttons] == [
         ("Choose the name", "section:0")
     ]
     assert drawn.buttons[0].action == "done"
@@ -627,17 +644,19 @@ def test_a_text_step_without_a_button_label_reads_edit():
     _definition, decisions = _opened(form)
     [item] = screen(decisions[-1]).components[0].sections
 
-    assert [b.label for b in item.buttons] == [ml("buttons.edit.label", "pt-br")]
+    assert [button.label for button in item.buttons] == [
+        ml("buttons.edit.label", "pt-br")
+    ]
 
 
 def test_a_typed_text_stays_on_its_card_and_next_moves_on_once_it_holds_one():
     _definition, decisions = _opened(
         TYPED,
         (
-            evt(ev.Answered, step_key="name"),
-            evt(ev.SectionOpened, step_key="name", index=0),
-            evt(ev.Answered, step_key="name", payload={"inputs": ["shroud"]}),
-            evt(ev.Answered, step_key="name"),
+            evt(form_events.Answered, step_key="name"),
+            evt(form_events.SectionOpened, step_key="name", index=0),
+            evt(form_events.Answered, step_key="name", payload={"inputs": ["shroud"]}),
+            evt(form_events.Answered, step_key="name"),
         ),
     )
     refused, opened, typed, moved = decisions[2:]

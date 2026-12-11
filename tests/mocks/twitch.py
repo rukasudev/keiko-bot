@@ -1,12 +1,4 @@
-"""
-Mock da API da Twitch.
-
-Uso:
-    from tests.mocks.twitch import MockTwitchAPI, TwitchFixtures
-
-Este mock simula todas as operacoes da TwitchClient real,
-permitindo configurar streamers e seus estados para testes.
-"""
+"""A fake Twitch API whose streamers and streams each test sets up."""
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -16,7 +8,7 @@ from unittest.mock import MagicMock
 
 @dataclass
 class StreamInfo:
-    """Dados de uma stream."""
+    """A Twitch stream as the API returns it."""
 
     id: str = "stream-12345"
     user_name: str = "test_streamer"
@@ -48,7 +40,7 @@ class StreamInfo:
 
 @dataclass
 class UserInfo:
-    """Dados de um usuario Twitch."""
+    """A Twitch user as the API returns it."""
 
     id: str = "12345"
     login: str = "test_streamer"
@@ -69,18 +61,7 @@ class UserInfo:
 
 
 class MockTwitchAPI:
-    """
-    Mock completo da API da Twitch.
-
-    Uso:
-        twitch = MockTwitchAPI()
-        twitch.add_user("gaules", user_id="123")
-        twitch.set_stream_online("gaules", game="CS2")
-
-        # Nos testes
-        with patch('app.bot.twitch', twitch):
-            await handle_notification("gaules")
-    """
+    """A fake Twitch client, answering as the real one for the users a test adds."""
 
     def __init__(self):
         self._users: dict[str, UserInfo] = {}
@@ -89,7 +70,6 @@ class MockTwitchAPI:
         self._subscriptions: list[dict] = []
         self._subscription_counter: int = 0
 
-        # Contadores para verificacao
         self.get_user_info_calls: list[str] = []
         self.get_stream_info_calls: list[str] = []
         self.subscribe_calls: list[dict] = []
@@ -103,7 +83,7 @@ class MockTwitchAPI:
         profile_image_url: str = None,
         description: str = None,
     ) -> "MockTwitchAPI":
-        """Adiciona um usuario valido."""
+        """Add a Twitch user that exists."""
         self._users[login.lower()] = UserInfo(
             id=user_id or str(abs(hash(login)) % 1000000),
             login=login.lower(),
@@ -122,7 +102,7 @@ class MockTwitchAPI:
         viewers: int = 100,
         started_at: datetime = None,
     ) -> "MockTwitchAPI":
-        """Define que um streamer esta online."""
+        """Put the streamer live."""
         user = self._users.get(login.lower())
         if not user:
             raise ValueError(f"User {login} not added. Call add_user first.")
@@ -139,7 +119,7 @@ class MockTwitchAPI:
         return self
 
     def set_last_video(self, login: str, thumbnail_url: str) -> "MockTwitchAPI":
-        """Define a gravacao mais recente do streamer."""
+        """Set the streamer's latest recording."""
         user = self._users.get(login.lower())
         if not user:
             raise ValueError(f"User {login} not added. Call add_user first.")
@@ -150,7 +130,7 @@ class MockTwitchAPI:
     def get_last_video_thumbnail(
         self, user_id: str, width: int = 1280, height: int = 720
     ) -> str | None:
-        """Retorna a thumbnail da ultima gravacao, ja dimensionada."""
+        """The latest recording's thumbnail, at the given size."""
         thumbnail = self._last_videos.get(str(user_id))
         if not thumbnail:
             return None
@@ -159,34 +139,33 @@ class MockTwitchAPI:
             "%{height}", str(height)
         )
 
-    # Metodos que serao chamados pelo codigo de producao
     def get_user_id_from_login(self, login: str) -> str | None:
-        """Retorna ID do usuario ou None se nao existe."""
+        """The user's id, or None when the user does not exist."""
         self.get_user_info_calls.append(login)
         user = self._users.get(login.lower())
         return user.id if user else None
 
     def get_user_info(self, login: str) -> dict[str, Any] | None:
-        """Retorna informacoes do usuario."""
+        """The user's details."""
         self.get_user_info_calls.append(login)
         user = self._users.get(login.lower())
         return user.to_dict() if user else None
 
     def get_user_info_by_id(self, user_id: str) -> dict[str, Any] | None:
-        """Retorna informacoes do usuario por ID."""
+        """The details of the user with this id."""
         for user in self._users.values():
             if user.id == user_id:
                 return user.to_dict()
         return None
 
     def get_stream_info(self, login: str) -> dict[str, Any] | None:
-        """Retorna informacoes da stream ou None se offline."""
+        """The live stream's details, or None when offline."""
         self.get_stream_info_calls.append(login)
         stream = self._streams.get(login.lower())
         return stream.to_dict() if stream else None
 
     def subscribe_to_stream_online_event(self, user_id: str) -> MagicMock:
-        """Simula criacao de subscription online."""
+        """Subscribe to the user going live, answering 409 when already subscribed."""
         self._subscription_counter += 1
         sub = {
             "id": f"sub-online-{user_id}-{self._subscription_counter}",
@@ -195,11 +174,11 @@ class MockTwitchAPI:
         }
         self.subscribe_calls.append(sub)
 
-        # Verifica se ja existe subscription para este user
         existing = [
-            s
-            for s in self._subscriptions
-            if s["user_id"] == user_id and s["type"] == "stream.online"
+            subscription
+            for subscription in self._subscriptions
+            if subscription["user_id"] == user_id
+            and subscription["type"] == "stream.online"
         ]
 
         response = MagicMock()
@@ -212,7 +191,7 @@ class MockTwitchAPI:
         return response
 
     def subscribe_to_stream_offline_event(self, user_id: str) -> MagicMock:
-        """Simula criacao de subscription offline."""
+        """Subscribe to the user's stream ending."""
         self._subscription_counter += 1
         sub = {
             "id": f"sub-offline-{user_id}-{self._subscription_counter}",
@@ -228,10 +207,12 @@ class MockTwitchAPI:
         return response
 
     def unsubscribe_from_stream_event(self, subscription_id: str) -> MagicMock:
-        """Simula remocao de subscription."""
+        """Remove the subscription."""
         self.unsubscribe_calls.append(subscription_id)
         self._subscriptions = [
-            s for s in self._subscriptions if s["id"] != subscription_id
+            subscription
+            for subscription in self._subscriptions
+            if subscription["id"] != subscription_id
         ]
 
         response = MagicMock()
@@ -239,31 +220,38 @@ class MockTwitchAPI:
         return response
 
     def get_subscriptions(self) -> dict[str, Any]:
-        """Retorna todas as subscriptions."""
+        """Every subscription."""
         return {"data": self._subscriptions.copy()}
 
     def get_subscription_by_user_id(self, user_id: str) -> dict[str, Any]:
-        """Retorna subscriptions para um user_id especifico."""
+        """The subscriptions of one user id."""
         subs = [
-            s
-            for s in self._subscriptions
-            if s.get("user_id") == user_id
-            or s.get("condition", {}).get("broadcaster_user_id") == user_id
+            subscription
+            for subscription in self._subscriptions
+            if subscription.get("user_id") == user_id
+            or subscription.get("condition", {}).get("broadcaster_user_id") == user_id
         ]
         return {"data": subs}
 
-    # Assertions
     def assert_subscribed(self, user_id: str, event_type: str = None):
-        """Verifica que uma subscription foi criada."""
-        matching = [s for s in self.subscribe_calls if s["user_id"] == user_id]
+        """Assert that the user got a subscription, of this type when given."""
+        matching = [
+            subscription
+            for subscription in self.subscribe_calls
+            if subscription["user_id"] == user_id
+        ]
         if event_type:
-            matching = [s for s in matching if s["type"] == event_type]
+            matching = [
+                subscription
+                for subscription in matching
+                if subscription["type"] == event_type
+            ]
         assert len(matching) > 0, (
             f"Nenhuma subscription criada para user_id={user_id}, type={event_type}"
         )
 
     def reset(self):
-        """Reseta o estado do mock."""
+        """Forget the users, streams, subscriptions and recorded calls."""
         self._users.clear()
         self._streams.clear()
         self._subscriptions.clear()

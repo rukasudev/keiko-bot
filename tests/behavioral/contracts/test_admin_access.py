@@ -234,7 +234,7 @@ async def test_every_panel_button_opens_its_feature_without_a_slash_command(
     message = scenario.post(view)
     scenario.restart()
 
-    await scenario.click_after_restart(reopen, on=message)
+    await scenario.click_after_restart(reopen, on_message=message)
 
     assert [session.key for session in scenario.sessions] == [key]
 
@@ -253,7 +253,7 @@ async def test_a_moderator_is_refused_by_a_panel_button(scenario_factory, deps):
     message = scenario.post(view)
     scenario.restart()
 
-    await scenario.click_after_restart(reopen, on=message)
+    await scenario.click_after_restart(reopen, on_message=message)
 
     assert scenario.sessions == []
     _texts, link = refusal(scenario)
@@ -317,7 +317,9 @@ async def test_only_an_admin_has_keiko_give_a_gerente_do_keikos_role(
     admin picks it as any other role."""
     scenario = person(scenario_factory, kind)
     if why == "keiko_manager":
-        [withheld] = [r for r in scenario.guild.roles if r.name == GERENTE_ROLE]
+        [withheld] = [
+            role for role in scenario.guild.roles if role.name == GERENTE_ROLE
+        ]
     else:
         withheld = powerful_role(scenario.guild)
     target, several = await role_picker(scenario, picker)

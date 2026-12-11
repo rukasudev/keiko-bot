@@ -308,7 +308,7 @@ def _time_lines(current: Section, baseline: Section | None):
         yield "   not measured"
         return
 
-    outcomes = ", ".join(f"{n} {name}" for name, n in suite["outcomes"].items())
+    outcomes = ", ".join(f"{count} {name}" for name, count in suite["outcomes"].items())
     yield (
         f"   {suite['tests']} tests ({outcomes}) in {suite['wall_seconds']} s"
         f"   baseline {_was(baseline, 'suite', 'wall_seconds')} s,"
@@ -357,7 +357,9 @@ def _change_lines(current: Section, baseline: Section | None):
 def _ledger_lines(current: Section, baseline: Section | None):
     book = current["ledger"]
     yield "3. Past bugs pinned (scripts/keiko/testguard/ledger.yml)"
-    outcomes = ", ".join(f"{n} {name}" for name, n in book.get("outcomes", {}).items())
+    outcomes = ", ".join(
+        f"{count} {name}" for name, count in book.get("outcomes", {}).items()
+    )
     yield (
         f"   {book['entries']} entries, {len(book['missing'])} without their test"
         f"{'; their tests: ' + outcomes if outcomes else ''}"
@@ -426,7 +428,7 @@ def _coverage_lines(current: Section, baseline: Section | None, found: Section):
     yield "   covered before and not now:" + ("" if lines or unmeasured else " none")
     for module, numbers in sorted(lines.items()):
         more = f" (+{len(numbers) - 20})" if len(numbers) > 20 else ""
-        yield f"     {module}: {', '.join(str(n) for n in numbers[:20])}{more}"
+        yield f"     {module}: {', '.join(str(number) for number in numbers[:20])}{more}"
     for module, count in sorted(unmeasured.items()):
         yield f"     {module}: no longer measured ({count} lines were covered)"
     yield f"   newly covered lines: {found.get('coverage_gained_lines', 0)}"

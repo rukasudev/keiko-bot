@@ -6,7 +6,7 @@ import concurrent.futures
 import threading
 from collections.abc import AsyncGenerator, Coroutine, Iterator
 from dataclasses import dataclass
-from typing import Any, List, Optional, TypeVar
+from typing import Any, TypeVar
 
 from app.constants import DBConfigs
 from app.data.analytics.counts import Counts

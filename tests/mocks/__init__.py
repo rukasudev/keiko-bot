@@ -1,9 +1,4 @@
-"""
-Mocks reutilizaveis para testes.
-
-Uso:
-    from tests.mocks import create_guild, create_member, MockTwitchAPI
-"""
+"""Fakes of Discord, the stores and the outside APIs, shared by the tests."""
 
 from tests.mocks.database import (
     MockCursor,
@@ -19,13 +14,9 @@ from tests.mocks.discord import (
     MockMember,
     MockMessage,
     MockRole,
-    MockVoiceChannel,
-    MockVoiceState,
     create_guild,
     create_member,
     create_message,
-    member_removed,
-    voice_change,
 )
 from tests.mocks.kick import MockKickAPI
 from tests.mocks.twitch import (

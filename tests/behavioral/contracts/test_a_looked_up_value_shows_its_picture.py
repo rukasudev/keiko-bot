@@ -87,7 +87,7 @@ async def _stream_elements(scenario_factory, deps):
 @pytest.mark.parametrize(
     "opened",
     [_twitch, _youtube, _youtube_live, _stream_elements],
-    ids=lambda f: f.__name__,
+    ids=lambda case: case.__name__,
 )
 async def test_a_found_value_shows_four_lines_beside_its_picture_and_its_button_under(
     scenario_factory, deps, opened

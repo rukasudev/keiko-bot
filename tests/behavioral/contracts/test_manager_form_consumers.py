@@ -29,8 +29,7 @@ pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("manager_form"
 
 GUILD_ID = "123456789"
 
-# Documents in the REAL persisted shape produced by Form._parse_responses_to_cog
-# (flat values or {style, values} envelopes; compositions as {style, values[]}).
+# Documents in the shape Form._parse_responses_to_cog persists.
 CONSUMERS = [
     pytest.param(
         "default_roles",

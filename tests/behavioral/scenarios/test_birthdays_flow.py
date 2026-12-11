@@ -282,7 +282,7 @@ async def test_persisted_documents_have_expected_shape(scenario_factory):
 
     config = scenario.get_persisted("guild", birthdays.FORM, {"guild_id": guild_id})
     volatile = {"created_at", "updated_at", "_id"}
-    assert {k for k in config if k not in volatile} >= {
+    assert {key for key in config if key not in volatile} >= {
         "guild_id",
         "channel",
         "mention",

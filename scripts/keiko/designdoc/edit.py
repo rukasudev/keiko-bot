@@ -630,7 +630,7 @@ class Editor:
                 )
             if scope == "token":
                 path = self.file("tokens")
-                at: list[Any] = ["buttons", button]
+                address: list[Any] = ["buttons", button]
                 before = dict(looks[button])
                 where = EVERY_SCREEN
             else:
@@ -639,14 +639,14 @@ class Editor:
                 row = str(request.get("row") or "")
                 index = _row_index(spec, row, button, request.get("index"))
                 path = self.file(f"component:{component}")
-                at = ["rows", row, index]
+                address = ["rows", row, index]
                 own = spec["rows"][row][index]
                 before = _effective(own, looks[button])
                 where = screens.filled(ONLY_IN, name=self.component_name(component))
             requests = [
-                {"op": "unset", "path": [*at, key]}
+                {"op": "unset", "path": [*address, key]}
                 if scope == "row" and request[key] is None
-                else {"op": "set", "path": [*at, key], "value": request[key]}
+                else {"op": "set", "path": [*address, key], "value": request[key]}
                 for key in edits
             ]
             after_text = self.catalog_text(path, requests)
@@ -723,11 +723,11 @@ class Editor:
             form = str(request.get("form") or "")
             step = str(request.get("step") or "")
             moved = request.get("from")
-            to = request.get("to")
-            if not isinstance(moved, (int, str)) or not isinstance(to, int):
+            target = request.get("to")
+            if not isinstance(moved, (int, str)) or not isinstance(target, int):
                 raise Refused("a move names the section and its new place", "from")
             path, _relative, after, listed = screens.moved_sections(
-                form, step, moved, to, self.root
+                form, step, moved, target, self.root
             )
         except Refused as error:
             return _refused(error)

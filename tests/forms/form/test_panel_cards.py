@@ -11,7 +11,7 @@ from app.core.conditions import Scope, evaluate
 from app.core.design import colour, component_accent, component_picture, picture
 from app.core.facts import with_context
 from app.core.utils import ml
-from app.forms.form import events as ev
+from app.forms.form import events
 from app.forms.form.actions.action import Context
 from app.forms.form.components import Button, Card, PanelGroup
 from app.forms.form.form import (
@@ -362,7 +362,9 @@ def test_an_item_is_headed_by_one_item_and_counted_with_no_noun(flow):
     definition = REGISTRY.get(flow.FORM)
     composition = definition.composition
     panel = panel_screen(definition, flow.ENABLED, "pt-br", PanelExtras())
-    headings = [g.heading for g in panel.components[0].groups if "#1" in g.heading]
+    headings = [
+        shown.heading for shown in panel.components[0].groups if "#1" in shown.heading
+    ]
     counts = [
         line
         for group in panel.components[0].groups
@@ -404,7 +406,9 @@ def test_a_panel_with_actions_titles_its_settings_as_their_sibling():
     assert headings[0] == settings and with_actions.groups[0].lines[0] == settings
     assert headings[-1] == actions and headings.count(settings) == 1
     assert settings not in {group.heading for group in without.groups}
-    assert settings not in {g.heading for g in screen(links).components[0].groups}
+    assert settings not in {
+        shown.heading for shown in screen(links).components[0].groups
+    }
 
 
 def test_a_panel_with_no_operation_has_no_actions():
@@ -414,7 +418,9 @@ def test_a_panel_with_no_operation_has_no_actions():
     heading = f"### {ml('texts.panel_actions.title', 'pt-br')}"
 
     assert "aside:preview" in _actions(screen(opened).buttons)
-    assert heading not in {g.heading for g in screen(opened).components[0].groups}
+    assert heading not in {
+        shown.heading for shown in screen(opened).components[0].groups
+    }
 
 
 def _ladder_row():
@@ -546,13 +552,19 @@ def test_a_group_button_declared_beside_a_heading_sits_beside_it():
     plain = _birthday_screen(_beside_summary(REGISTRY.get("reminders_birthday"), None))
     beside = _birthday_screen(REGISTRY.get("reminders_birthday"))
 
-    footer = [b.action for g in beside.components[0].groups for b in g.actions]
+    footer = [
+        button.action
+        for shown in beside.components[0].groups
+        for button in shown.actions
+    ]
     summary = beside.components[0].groups[0]
     assert "edit:group:settings" not in footer
     assert summary.button is not None
     assert summary.button.action == "edit:group:settings"
     assert "edit:group:settings" in [
-        b.action for g in plain.components[0].groups for b in g.actions
+        button.action
+        for shown in plain.components[0].groups
+        for button in shown.actions
     ]
     assert _actions(beside.buttons) == _actions(plain.buttons)
     assert "edit" not in _actions(beside.buttons)
@@ -570,15 +582,15 @@ def test_a_paged_list_with_search_adds_after_search_on_its_row():
 
     def rows(shown):
         return [
-            [b.action for b in g.actions]
-            for g in shown.components[0].groups
-            if g.actions and not g.lines
+            [button.action for button in row_group.actions]
+            for row_group in shown.components[0].groups
+            if row_group.actions and not row_group.lines
         ]
 
     page = [
-        g
-        for g in listed.components[0].groups
-        if g.lines[:1] == ("### Aniversários de Maio",)
+        row_group
+        for row_group in listed.components[0].groups
+        if row_group.lines[:1] == ("### Aniversários de Maio",)
     ]
     assert page and not page[0].parts, "no Add beside the page's heading"
     assert rows(listed) == [["search", "add:reminders_birthday"]]
@@ -651,12 +663,16 @@ def _card(form, mode, step_key, answers=None):
         parent_id="p" if isinstance(mode, AddItem) else None,
         answers=answers,
     )
-    started = decided(definition, session, evt(ev.Started))
+    started = decided(definition, session, evt(events.Started))
     if step_key != started.session.cursor:
         started = decided(
-            definition, started.session, evt(ev.Answered, step_key="form")
+            definition, started.session, evt(events.Answered, step_key="form")
         )
-    [card] = [c for c in screen(started).components if isinstance(c, Card)]
+    [card] = [
+        component
+        for component in screen(started).components
+        if isinstance(component, Card)
+    ]
     return {view.key: view for view in card.sections}
 
 

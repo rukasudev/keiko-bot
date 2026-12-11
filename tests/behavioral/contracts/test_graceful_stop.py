@@ -212,9 +212,9 @@ class ReenteredBot(FakeBot):
     runs, as a second SIGTERM arriving there would. Both run on a worker thread, so a
     handler that blocks on itself fails the test instead of hanging it."""
 
-    def __init__(self, at):
+    def __init__(self, line):
         super().__init__()
-        self.at = at
+        self.at = line
         self.lines = 0
         self.handled = False
         self.closes = 0
@@ -668,26 +668,26 @@ def test_a_second_sigterm_inside_the_first_one_never_blocks_its_handler(
     """A signal handler runs again when the next signal lands at any line it runs,
     the lines of what it calls included; one that holds a lock there, as
     `threading.Event.set` does, then waits forever on itself."""
-    at = 0
+    line = 0
     while True:
-        at += 1
+        line += 1
         for written in (stored.events, stored.logs, stored.exits):
             written.clear()
         _queue_one_of_each()
-        bot = ReenteredBot(at)
+        bot = ReenteredBot(line)
 
         try:
             bot_module.run(bot, "token")
         except ProcessEnded:
             pass
 
-        if bot.lines < at:
+        if bot.lines < line:
             break
-        assert bot.handled, f"a second SIGTERM at line {at} of the handler blocked it"
+        assert bot.handled, f"a second SIGTERM at line {line} of the handler blocked it"
         assert bot.closes >= 1
         assert stored.exits == [(0, 1, 1)]
 
-    assert at > 3, "the second SIGTERM reached past the handler's own lines"
+    assert line > 3, "the second SIGTERM reached past the handler's own lines"
 
 
 def test_a_sigterm_just_after_the_stop_handler_is_installed_still_writes(

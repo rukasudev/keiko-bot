@@ -324,7 +324,7 @@ async def test_the_overview_walks_discords_cache_only_on_the_loop(deps, stores):
 
     loop = threading.current_thread()
     assert walkers and all(walker is loop for walker in walkers), [
-        w.name for w in walkers
+        walked.name for walked in walkers
     ]
     assert interaction.get_last_response()["type"] == "followup_send"
 
@@ -382,11 +382,11 @@ def bot():
 def adoption_stores(deps, monkeypatch):
     monkeypatch.setattr(admin, "servers_overview", answering(FLAGS_AS_MONGO_SUMS_THEM))
     monkeypatch.setattr("app.core.cache.count_keys", lambda: 0)
-    db = deps.mongo_client
-    seed_cog(db, "block_links", {"guild_id": STAYED, "enabled": False})
-    seed_cog(db, "default_roles", {"guild_id": STAYED})
-    seed_cog(db, "welcome_messages", {"guild_id": STAYED, "enabled": True})
-    seed_cog(db, "welcome_messages", {"guild_id": LEFT, "enabled": True})
+    database = deps.mongo_client
+    seed_cog(database, "block_links", {"guild_id": STAYED, "enabled": False})
+    seed_cog(database, "default_roles", {"guild_id": STAYED})
+    seed_cog(database, "welcome_messages", {"guild_id": STAYED, "enabled": True})
+    seed_cog(database, "welcome_messages", {"guild_id": LEFT, "enabled": True})
 
 
 async def test_a_feature_counts_where_its_saved_settings_say_on_in_a_server_keiko_is_in(

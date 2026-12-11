@@ -151,8 +151,7 @@ class FakeResponse:
 class FakeFollowup:
     def __init__(self, interaction: "FakeInteraction"):
         self._interaction = interaction
-        # The interaction token it posts with; a copy given an earlier token edits
-        # only what that earlier interaction sent, as Discord allows.
+        # A copy given an earlier token edits only what that interaction sent.
         self.token = interaction.token
 
     def _require_done(self, api: str) -> None:

@@ -744,7 +744,7 @@ def apply_data(client: Any, version: Version, dry_run: bool = False) -> DataRun:
 
     if run.entered != 1:
         raise TransactionMisuse(
-            f"{version.label} returned without entering begin(db):"
+            f"{version.label} returned without entering begin(run):"
             " a data file writes in one transaction"
         )
     return run

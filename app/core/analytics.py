@@ -21,7 +21,6 @@ from typing import (
     Annotated,
     Any,
     Literal,
-    Union,
 )
 
 from pydantic import (
@@ -78,7 +77,7 @@ Collection = Literal["changes", "activity", "interactions", "none"]
 ActorKind = Literal["user", "bot", "job"]
 Scope = Literal["server", "keiko"]
 Timestamp = Literal["$ts"]
-PropValue = Union[StrictBool, StrictInt, StrictStr]
+PropValue = StrictBool | StrictInt | StrictStr
 Step = Annotated[StrictInt, Field(gt=0)]
 Prose = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 

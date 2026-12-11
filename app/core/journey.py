@@ -27,9 +27,6 @@ _RECOVERY_LISTENER: Callable[[str], None] | None = None
 _READS: set["asyncio.Task[str | None]"] = set()
 
 OUTCOME_ICONS = {
-    # The one vocabulary for "what happened". The log embed titles read from
-    # here rather than keeping their own copy, which is how `edited` once ended
-    # up as 📝 in one place and 🔧 in another.
     "added": "➕",
     "removed": "➖",
     "enabled": "🎉",
@@ -61,8 +58,7 @@ TERMINAL_OUTCOMES = {
     "feature.disabled": "disabled",
 }
 
-# Steps, not endings: a panel stays open after each of them. They name the last
-# action so the log embed can be titled by it, without closing the session.
+# Steps, not endings: a panel stays open after each of them.
 ACTIONS = {
     "feature.item_added": "added",
     "feature.item_removed": "removed",
@@ -186,8 +182,6 @@ def record(envelope: dict[str, Any]) -> None:
     if not line:
         return
 
-    # The sentences carry their own icon, and a rejected value is ordinary
-    # friction — only a real failure should colour the whole message red.
     failed = envelope["type"] in FAILURE_EVENTS
     level = logging.ERROR if failed else logging.INFO
     outcome = TERMINAL_OUTCOMES.get(envelope["type"])
@@ -205,10 +199,7 @@ def record(envelope: dict[str, Any]) -> None:
         finalize(envelope["session_id"], outcome)
         return
 
-    # The message is not rewritten on every step: the edit bucket is per
-    # channel, and every session shares one. It is published when the session
-    # opens, when it ends, and immediately on a failure — the refresh button
-    # covers anyone who wants the middle of the story before it is over.
+    # Discord's edit bucket is per channel: publish at the opening, the end and a failure.
     if failed:
         _publish(journey)
 

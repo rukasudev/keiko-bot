@@ -58,7 +58,7 @@ def ledger_command(sync: bool) -> int:
         print(f"  not in the ledger: {pin.test} ({pin.guarantee})")
     for identifier in found.history_dropped:
         print(f"  {identifier}: its test no longer tells the bug")
-    return 0 if found.ok else 1
+    return 0 if found.passed else 1
 
 
 def show_command(identifier: str) -> int:

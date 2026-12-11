@@ -359,13 +359,13 @@ async def test_sync_answers_on_its_own_question(scenario_factory, deps):
     panel = scenario.current_message
     sync = ml("default_roles.ui.buttons.sync.label", "pt-br")
 
-    await scenario.click(sync, on=panel)
+    await scenario.click(sync, on_message=panel)
     question = scenario.current_message
     await scenario.cancel()
 
     assert question.deleted
     assert scenario.live_messages == [panel]
-    await scenario.click(sync, on=panel)
+    await scenario.click(sync, on_message=panel)
     question = scenario.current_message
     await scenario.confirm()
     await scenario.finish()
@@ -845,9 +845,12 @@ async def test_the_question_names_the_first_members_and_the_success_only_counts(
     deps.bot.get_guild = lambda guild_id: guild
     veterans = [
         create_member(
-            guild, id=800 + n, name=f"V{n}", joined_at=NOW - timedelta(days=10)
+            guild,
+            id=800 + number,
+            name=f"V{number}",
+            joined_at=NOW - timedelta(days=10),
         )
-        for n in range(limit + 2)
+        for number in range(limit + 2)
     ]
     scenario = await _set_up_with_a_rung(scenario_factory, guild)
 
@@ -893,8 +896,10 @@ def _veterans(guild, count, days, first_id):
     """`count` members in the server for `days` days, their ids from `first_id`."""
     joined = NOW - timedelta(days=days)
     return [
-        create_member(guild, id=first_id + n, name=f"V{first_id + n}", joined_at=joined)
-        for n in range(count)
+        create_member(
+            guild, id=first_id + number, name=f"V{first_id + number}", joined_at=joined
+        )
+        for number in range(count)
     ]
 
 

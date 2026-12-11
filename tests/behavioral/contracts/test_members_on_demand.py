@@ -253,7 +253,7 @@ async def test_the_default_roles_counts_read_the_server_page_by_page(monkeypatch
     document = {"default_roles": {"values": ["202"]}}
 
     assert await default_roles.count_roles_receivers(document, guild) == (1, 0)
-    assert guild.pages_fetched == 1 and [m.id for m in guild.members] == [1]
+    assert guild.pages_fetched == 1 and [member.id for member in guild.members] == [1]
 
 
 async def test_past_the_counted_bound_no_count_is_guessed(monkeypatch):
@@ -327,7 +327,7 @@ async def test_the_sync_gives_the_roles_page_by_page_and_caches_nobody(
     ana = guild.server_members[11]
     assert member_role in ana._add_roles.await_args.args
     assert guild.pages_fetched == 1
-    assert [m.id for m in guild.members] == [1], "the sync filled no cache"
+    assert [member.id for member in guild.members] == [1], "the sync filled no cache"
     synced = copy_text(
         "default_roles.ui.responses.synced.description", "pt-br", members=1, bots=0
     )

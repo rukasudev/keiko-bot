@@ -147,22 +147,24 @@ def drawn_parts(screen: Any) -> tuple[str | None, list[str], str | None]:
     return component, kinds, FRAME if screen.frame is not None else None
 
 
-def place_of(node: Any, custom_id: str | None, at: str = "") -> str | None:
+def place_of(node: Any, custom_id: str | None, path: str = "") -> str | None:
     """The dotted path of the component whose custom id is `custom_id` in `node`."""
     if custom_id is None:
         return None
 
     if isinstance(node, dict):
         if node.get("custom_id") == custom_id:
-            return at
+            return path
 
         for key, value in node.items():
-            found = place_of(value, custom_id, f"{at}.{key}" if at else key)
+            found = place_of(value, custom_id, f"{path}.{key}" if path else key)
             if found:
                 return found
     elif isinstance(node, list):
         for index, value in enumerate(node):
-            found = place_of(value, custom_id, f"{at}.{index}" if at else str(index))
+            found = place_of(
+                value, custom_id, f"{path}.{index}" if path else str(index)
+            )
             if found:
                 return found
     return None

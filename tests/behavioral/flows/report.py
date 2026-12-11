@@ -355,7 +355,7 @@ async def click_status(report, ticket, status: str):
     """Someone in the reports channel sets `status` on the ticket, days later, when no
     view holds the ticket any more. Returns the interaction sent."""
     return await report.scenario.click_after_restart(
-        status_button(ticket, status), on=ticket
+        status_button(ticket, status), on_message=ticket
     )
 
 
@@ -375,11 +375,11 @@ async def give_status(report, ticket, status: str):
         await click_status(report, ticket, status)
 
 
-def answer_button(dm) -> discord.ui.DynamicItem:
+def answer_button(direct_message) -> discord.ui.DynamicItem:
     """The Answer button under the team's question in the author's DM."""
     return next(
         item
-        for item in dm.registered_items
+        for item in direct_message.registered_items
         if isinstance(item, discord.ui.DynamicItem)
         and item.custom_id.startswith("report:answer:")
     )
@@ -388,12 +388,14 @@ def answer_button(dm) -> discord.ui.DynamicItem:
 async def click_answer(report, *, by=None):
     """Someone clicks Answer on the author's last DM, days later, when no view holds
     it: the author, or `by`. Returns the interaction sent."""
-    dm = report.reporter.inbox[-1]
-    button = answer_button(dm)
-    click = report.scenario.interaction(on=dm, target=button)
+    direct_message = report.reporter.inbox[-1]
+    button = answer_button(direct_message)
+    click = report.scenario.interaction(on_message=direct_message, target=button)
     if by is not None:
         click.user = by
-    return await report.scenario.click_after_restart(button, on=dm, interaction=click)
+    return await report.scenario.click_after_restart(
+        button, on_message=direct_message, interaction=click
+    )
 
 
 async def answer_question(report, text: str = ANSWER):

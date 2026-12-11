@@ -158,10 +158,10 @@ async def test_every_text_reads_at_eleven_pixels_on_a_phone(monkeypatch):
     drawn = []
     text = ImageDraw.ImageDraw.text
 
-    def recorded(self, xy, shown, *args, **kwargs):
+    def recorded(self, position, shown, *args, **kwargs):
         if self.mode == "RGBA" and str(shown).strip():
             drawn.append(kwargs["font"].size)
-        return text(self, xy, shown, *args, **kwargs)
+        return text(self, position, shown, *args, **kwargs)
 
     monkeypatch.setattr(ImageDraw.ImageDraw, "text", recorded)
     await paint_profile(samples()["level_87"])
@@ -230,7 +230,7 @@ async def test_a_server_without_an_icon_shows_its_initials_instead():
     member = samples()["mid_member"]
 
     def orange(picture):
-        return pixels(picture, lambda c: c == (230, 140, 60))
+        return pixels(picture, lambda colour: colour == (230, 140, 60))
 
     with_icon = opened(await paint_profile(member))
     without = opened(await paint_profile(replace(member, server_icon=None)))
@@ -281,7 +281,7 @@ async def test_a_new_member_wears_a_quiet_tag_under_their_name():
     member = replace(samples()["new_member"], accent=0x00C853, badge="")
 
     def coloured(picture):
-        return pixels(picture, lambda c: c == accent)
+        return pixels(picture, lambda colour: colour == accent)
 
     plain = opened(await paint_profile(member))
     tagged = opened(await paint_profile(replace(member, badge="Membro novo")))
@@ -388,10 +388,10 @@ def drawn_texts(monkeypatch):
     drawn = []
     text = ImageDraw.ImageDraw.text
 
-    def recorded(self, xy, shown, *args, **kwargs):
+    def recorded(self, position, shown, *args, **kwargs):
         if self.mode == "RGBA" and str(shown).strip():
             drawn.append((str(shown), kwargs["font"]))
-        return text(self, xy, shown, *args, **kwargs)
+        return text(self, position, shown, *args, **kwargs)
 
     monkeypatch.setattr(ImageDraw.ImageDraw, "text", recorded)
     return drawn

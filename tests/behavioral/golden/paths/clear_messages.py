@@ -83,8 +83,8 @@ async def filters_back_and_cancel(scenario_factory, deps, locale):
 async def this_week(scenario_factory, deps, locale):
     scenario = scenario_factory(locale=locale)
     ana, bia = chatters(scenario)
-    channel(scenario).chat(ana, 2, at=datetime(2026, 12, 4, 12, tzinfo=timezone.utc))
-    channel(scenario).chat(bia, 3, at=datetime(2026, 12, 8, 12, tzinfo=timezone.utc))
+    channel(scenario).chat(ana, 2, when=datetime(2026, 12, 4, 12, tzinfo=timezone.utc))
+    channel(scenario).chat(bia, 3, when=datetime(2026, 12, 8, 12, tzinfo=timezone.utc))
     with clock_at(NOW):
         await asks_to_clear(scenario, deps.bot)
         await picks_period(scenario, "week")

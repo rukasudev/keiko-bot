@@ -167,8 +167,7 @@ class DiscordBot(Bot):
         bind_loop(asyncio.get_running_loop())
         debug_logs.start_writer()
 
-        # Registered as a class, not per message: a session's refresh button
-        # keeps working across restarts because its id carries the session.
+        # Registered as classes, so a session's refresh button survives a restart.
         self.add_dynamic_items(*registered_items())
 
         await cogs_manager(self, "load", startup_extensions())

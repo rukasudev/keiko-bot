@@ -58,11 +58,7 @@ def configurable_fields(feature: str) -> list[dict[str, Any]]:
                     "closed_vocabulary": analytics.records_raw_choice(
                         node.model_dump(by_alias=True)
                     ),
-                    # What an unset field means. A setting the YAML gives a default
-                    # is *in effect* everywhere, whether or not a document stores
-                    # it, so a fill rate of zero is "nobody changed it", not
-                    # "nobody uses it" — a difference that decides whether the
-                    # setting is a candidate for removal.
+                    # A fill rate of 0 means nobody changed the YAML default, not that nobody uses it.
                     "default": _default_label(defaults.get(key)),
                 }
             )
@@ -348,7 +344,7 @@ SETUP_SESSION_EVENTS = (
 )
 
 
-async def setup_sessions(
+async def setup_sessions(  # noqa: C901
     feature: str | None = None,
     guild_id: str | None = None,
     since: datetime | None = None,
@@ -519,12 +515,12 @@ async def step_durations(feature: str | None = None) -> list[dict[str, Any]]:
     """
     samples: dict[tuple, list[int]] = {}
     for event in await _report_events("setup.step_completed", feature):
-        ms = (event.get("props") or {}).get("ms_on_step")
-        if not isinstance(ms, int):
+        milliseconds = (event.get("props") or {}).get("ms_on_step")
+        if not isinstance(milliseconds, int):
             continue
         samples.setdefault(
             (event.get("cog"), event["props"].get("step_key")), []
-        ).append(ms)
+        ).append(milliseconds)
 
     rows = []
     for (feature_key, step_key), values in samples.items():

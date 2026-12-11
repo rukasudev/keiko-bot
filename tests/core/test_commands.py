@@ -259,7 +259,8 @@ async def test_a_subgroup_is_attached_under_its_parent_group(declare, parent):
     await groups.setup(bot)
 
     added = {
-        cog.group_key: cog for cog in (c.args[0] for c in bot.add_cog.await_args_list)
+        cog.group_key: cog
+        for cog in (call.args[0] for call in bot.add_cog.await_args_list)
     }
     assert list(added) == [parent], "a parent group holding nothing is left out"
     assert [command.name for command in added[parent].app_command.commands] == ["stray"]
@@ -269,7 +270,8 @@ async def _parents(bot: MagicMock) -> dict[str, Any]:
     bot.add_cog = AsyncMock()
     await groups.setup(bot)
     return {
-        cog.group_key: cog for cog in (c.args[0] for c in bot.add_cog.await_args_list)
+        cog.group_key: cog
+        for cog in (call.args[0] for call in bot.add_cog.await_args_list)
     }
 
 

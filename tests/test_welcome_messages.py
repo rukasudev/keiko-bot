@@ -140,20 +140,12 @@ class TestWelcomeMessagesDesign:
 
 
 class TestGenerateDesignPreviews:
-    """Testes para geracao de previews de design."""
-
     async def test_generates_preview_for_each_design(
         self, mock_banner, guild, bot, monkeypatch
     ):
-        """
-        Verifica que previews sao gerados para cada design.
-
-        Input: Lista de 3 designs
-        Output: Dict com preview URL para cada design
-        """
+        """Each design gets a preview link."""
         from app.commands.welcome.service import generate_design_previews
 
-        # Arrange
         monkeypatch.setattr(welcome_messages, "create_banner", REAL_CREATE_BANNER)
         monkeypatch.setattr(images, "upload_asset", REAL_UPLOAD_ASSET)
         member = create_member(guild, id=999, name="TestUser")
@@ -163,10 +155,8 @@ class TestGenerateDesignPreviews:
             return_value=SimpleNamespace(attachments=[SimpleNamespace(url=uploaded)])
         )
 
-        # Act
         previews = await generate_design_previews(member, designs, "Welcome")
 
-        # Assert
         assert "server_blur" in previews
         assert "custom_blur" in previews
         assert "custom_only" in previews
@@ -205,22 +195,14 @@ class TestGenerateDesignPreviews:
         assert all(os.path.isfile(path) for path in pictures)
 
     async def test_handles_unknown_design_key(self, mock_banner, guild):
-        """
-        Verifica que design desconhecido e ignorado sem erro.
-
-        Input: Design com key desconhecido
-        Output: Preview nao incluido, sem excecao
-        """
+        """An unknown design gets no preview and raises nothing."""
         from app.commands.welcome.service import generate_design_previews
 
-        # Arrange
         member = create_member(guild, id=999, name="TestUser")
         designs = ["unknown_design"]
 
-        # Act
         previews = await generate_design_previews(member, designs, "Welcome")
 
-        # Assert
         assert "unknown_design" not in previews
 
     async def test_a_design_whose_banner_fails_is_left_out_with_a_warning(
@@ -335,4 +317,4 @@ class TestParseWelcomeMessages:
         results = {parse_welcome_messages(messages, member) for _ in range(50)}
 
         assert len(results) > 1
-        assert results <= {f"Msg{n} <@!123>" for n in (1, 2, 3)}
+        assert results <= {f"Msg{number} <@!123>" for number in (1, 2, 3)}

@@ -199,18 +199,21 @@ def _child(node: Any, parts: Sequence[str], index: int) -> tuple[Step, int] | No
         return None
 
     for name, end in joined:
-        at = next((i for i, item in enumerate(node) if _named(item) == name), None)
-        if at is not None:
-            return at, end
+        found = next(
+            (position for position, item in enumerate(node) if _named(item) == name),
+            None,
+        )
+        if found is not None:
+            return found, end
     part = parts[index]
     if part.isdigit() and int(part) < len(node):
         return int(part), index + 1
 
     if index + 1 == len(parts):
-        for at, item in enumerate(node):
+        for found, item in enumerate(node):
             name = _named(item)
             if name.startswith(part) and not KEY_CHARACTER.match(name[len(part) :]):
-                return at, index + 1
+                return found, index + 1
     return None
 
 
@@ -884,11 +887,11 @@ def step_of(
     return None
 
 
-def _steps(listed: Sequence[Any], at: list[Step]) -> Iterator[tuple[list[Step], Any]]:
+def _steps(listed: Sequence[Any], path: list[Step]) -> Iterator[tuple[list[Step], Any]]:
     for index, step in enumerate(listed):
         if isinstance(step, dict):
-            yield [*at, index], step
-            yield from _steps(step.get("steps") or [], [*at, index, "steps"])
+            yield [*path, index], step
+            yield from _steps(step.get("steps") or [], [*path, index, "steps"])
 
 
 def sections(
@@ -908,17 +911,17 @@ def sections(
     out = []
     for section in step.get("sections") or ():
         words = label_of(section, vocabulary)
-        at = None
+        address = None
         if words.get(locale):
             heading = f"{section.get('emoji') or ''} {words[locale]}".strip()
-            at = next((path for path, text in drawn if score(heading, text)), None)
+            address = next((path for path, text in drawn if score(heading, text)), None)
         out.append(
             {
                 "key": section.get("key") or "",
                 "type": section.get("type") or "",
                 "emoji": section.get("emoji") or "",
                 "label": words,
-                "at": at,
+                "at": address,
             }
         )
     return out
@@ -936,7 +939,7 @@ def label_of(
 
 
 def moved_sections(
-    form: str, step: str, moved: int | str, to: int, root: Path = REPOSITORY
+    form: str, step: str, moved: int | str, target: int, root: Path = REPOSITORY
 ) -> tuple[Path, str, str, list[Any]]:
     """The form file of `form` with the section `moved` (its key or its place) of the
     step `step` moved to place `to`, checked by the form compiler: its path, its
@@ -952,16 +955,16 @@ def moved_sections(
     start = keys.index(moved) if isinstance(moved, str) and moved in keys else moved
     if not isinstance(start, int) or not 0 <= start < len(listed):
         raise Refused(f"{relative}: the step {step} has no section {moved}", "from")
-    if not isinstance(to, int) or not 0 <= to < len(listed):
-        raise Refused(f"{relative}: the step {step} has no place {to}", "to")
+    if not isinstance(target, int) or not 0 <= target < len(listed):
+        raise Refused(f"{relative}: the step {step} has no place {target}", "to")
     before = path.read_text(encoding="utf-8")
     try:
-        after = reordered(before, [*steps, "sections"], start, to)
+        after = reordered(before, [*steps, "sections"], start, target)
     except LayoutError as error:
         raise Refused(f"{relative}: {error}", "sections") from None
     try:
         compile_form(form, strict_yaml(after, relative))
     except CompileError as error:
         raise Refused(f"{relative}: {error}", error.field or "sections") from None
-    listed.insert(to, listed.pop(start))
+    listed.insert(target, listed.pop(start))
     return path, relative, after, listed

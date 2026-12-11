@@ -106,11 +106,18 @@ def test_the_plan_groups_by_guild_and_date_not_by_person(orphans):
 
     dates = sorted(entry["date"] for entry in entries if entry["guild_id"] == "g1")
     assert dates == ["03-23", "10-28"], "one reminder serves a whole date"
-    assert next(e for e in entries if e["date"] == "10-28")["people"] == 2
+    assert (
+        next(candidate for candidate in entries if candidate["date"] == "10-28")[
+            "people"
+        ]
+        == 2
+    )
 
 
 def test_the_plan_carries_the_schedule_that_will_be_used(orphans):
-    entry = next(e for e in wait(repair.plan()) if e["date"] == "10-28")
+    entry = next(
+        candidate for candidate in wait(repair.plan()) if candidate["date"] == "10-28"
+    )
 
     assert entry["timezone"] == "Asia/Tokyo", "the server's zone, which the repair uses"
     assert entry["notification_time"] == "14:00"
@@ -130,7 +137,11 @@ def test_the_repair_without_redis_reads_the_servers_zone_from_mongo(
 
 
 def test_a_guild_with_no_configuration_is_marked_not_repairable(orphans):
-    entry = next(e for e in wait(repair.plan()) if e["guild_id"] == "nocfg")
+    entry = next(
+        candidate
+        for candidate in wait(repair.plan())
+        if candidate["guild_id"] == "nocfg"
+    )
 
     assert entry["configured"] is False
 

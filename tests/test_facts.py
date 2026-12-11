@@ -102,7 +102,9 @@ def _built_by(call: ast.Call, owner: str) -> str | None:
 
 def _passed(call: ast.Call, owner: str) -> set[str] | None:
     """The addresses a primitive call passes, None when the code builds them."""
-    found = next((kw.value for kw in call.keywords if kw.arg == "facts"), None)
+    found = next(
+        (keyword.value for keyword in call.keywords if keyword.arg == "facts"), None
+    )
     position = FACTS_AT.get(_name(call))
     if found is None and position is not None and len(call.args) > position:
         found = call.args[position]
@@ -115,7 +117,7 @@ def _passed(call: ast.Call, owner: str) -> set[str] | None:
 
     if isinstance(found, ast.Call) and _name(found) in BUILDERS:
         built = _built_by(found, owner)
-        if built is None or None in [kw.arg for kw in found.keywords]:
+        if built is None or None in [keyword.arg for keyword in found.keywords]:
             return None
         return {address(built, name) for name in _keywords(found)}
     return None
@@ -125,7 +127,10 @@ def _key(call: ast.Call, owner: str) -> str | None:
     name = _name(call)
     if name == "RecordsBrowser":
         return _literal(
-            next((kw.value for kw in call.keywords if kw.arg == "copy"), None)
+            next(
+                (keyword.value for keyword in call.keywords if keyword.arg == "copy"),
+                None,
+            )
         )
 
     if name == "panel_info_copy":

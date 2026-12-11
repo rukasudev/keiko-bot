@@ -42,7 +42,7 @@ FEATURE = "welcome_messages"
 LOCALE = "pt-br"
 
 
-def greeted_guild(db, *channels):
+def greeted_guild(database, *channels):
     guild = SimpleNamespace(
         id=GREETED_GUILD,
         system_channel=None,
@@ -51,7 +51,7 @@ def greeted_guild(db, *channels):
     )
     for channel in channels:
         channel.guild = guild
-    recorded_server(db, guild.id)
+    recorded_server(database, guild.id)
     return guild
 
 

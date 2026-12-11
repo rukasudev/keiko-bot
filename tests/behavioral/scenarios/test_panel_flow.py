@@ -199,7 +199,7 @@ async def test_the_pause_message_is_dated_by_the_click(scenario_factory, deps):
     panel.edited_at = datetime(2026, 1, 1, 9, 0, tzinfo=timezone.utc)
     clicked_at = datetime(2026, 1, 1, 12, 34, tzinfo=timezone.utc)
 
-    await scenario.click("pause", at=clicked_at)
+    await scenario.click("pause", when=clicked_at)
 
     told = scenario.outputs[-1]["embed"]["description"]
     assert discord_time(clicked_at) in told
@@ -268,7 +268,9 @@ async def test_add_item_runs_real_subform_and_appends(scenario_factory, deps):
     document = scenario.get_persisted(
         "guild", "notifications_twitch", {"guild_id": GUILD_ID}
     )
-    persisted = [i["streamer"]["value"] for i in document["notifications"]["values"]]
+    persisted = [
+        item["streamer"]["value"] for item in document["notifications"]["values"]
+    ]
     assert persisted == ["gaules", "cellbit"]
     await scenario.finish()
 
@@ -295,7 +297,9 @@ async def test_remove_item_unsubscribes_and_updates_document(
     document = scenario.get_persisted(
         "guild", "notifications_twitch", {"guild_id": GUILD_ID}
     )
-    persisted = [i["streamer"]["value"] for i in document["notifications"]["values"]]
+    persisted = [
+        item["streamer"]["value"] for item in document["notifications"]["values"]
+    ]
     assert persisted == ["cellbit"]
     assert deps.twitch.unsubscribe_calls, "removing the last guild must unsubscribe"
     assert "feature.item_removed" in _names(analytics_events)
@@ -461,7 +465,9 @@ async def test_editing_one_default_roles_select_commits_it_from_its_own_edit(
 
     def ids(entry):
         values = entry["values"]
-        return {str(v) for v in (values if isinstance(values, list) else [values])}
+        return {
+            str(value) for value in (values if isinstance(values, list) else [values])
+        }
 
     assert ids(document["default_roles_bot"]) == {"201"}, (
         "the other dropdown is left alone"

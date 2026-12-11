@@ -111,7 +111,7 @@ def test_the_repair_uses_the_schedule_the_guild_configured(guild_config, monkeyp
     monkeypatch.setattr(
         birthdays_service.reminders_service,
         "create_reminder",
-        lambda *a, **kw: seen.update(kw) or "1",
+        lambda *args, **kwargs: seen.update(kwargs) or "1",
     )
 
     wait(birthdays_service.reconcile_missing_reminders())
@@ -129,7 +129,7 @@ def test_everyone_sharing_a_date_gets_the_same_reminder(guild_config, monkeypatc
     monkeypatch.setattr(
         birthdays_service.reminders_service,
         "create_reminder",
-        lambda *a, **kw: created.append(1) or "5150",
+        lambda *args, **kwargs: created.append(1) or "5150",
     )
 
     wait(birthdays_service.reconcile_missing_reminders())
@@ -143,7 +143,9 @@ def test_a_still_failing_reminder_leaves_the_birthday_alone(guild_config, monkey
     """The next pass tries again; nothing is lost and nothing is faked."""
     orphan(guild_config, "7", "10-28")
     monkeypatch.setattr(
-        birthdays_service.reminders_service, "create_reminder", lambda *a, **kw: None
+        birthdays_service.reminders_service,
+        "create_reminder",
+        lambda *args, **kwargs: None,
     )
 
     repaired = wait(birthdays_service.reconcile_missing_reminders())
@@ -175,7 +177,9 @@ def test_a_guild_that_deleted_its_config_is_released(monkeypatch):
     message with nowhere to go."""
     orphan("gone", "7", "10-28")
     monkeypatch.setattr(
-        birthdays_service.reminders_service, "create_reminder", lambda *a, **kw: "1"
+        birthdays_service.reminders_service,
+        "create_reminder",
+        lambda *args, **kwargs: "1",
     )
 
     assert wait(birthdays_service.reconcile_missing_reminders()) == 0

@@ -301,8 +301,6 @@ class Commands:
     REDIS_ATTEMPTS_WINDOW: Final[str] = "window:attempts:{guild_id}:{feature}"
     REDIS_REPORT_WINDOW: Final[str] = "window:report:{user_id}"
 
-    # debug logs — the hot window of "why did it break?", queried directly in
-    # Mongo. Anything older lives in the daily file on the Discord logs channel.
     DEBUG_LOGS_TTL_SECONDS: Final[int] = 60 * 60 * 24 * 30
 
     DEBUG_LOGS_QUEUE_MAXSIZE: Final[int] = 5000
@@ -329,9 +327,6 @@ class Commands:
         300.0,
     )
 
-    # Reminders that failed to be created are retried on a slow loop: the
-    # reason one fails is rarely fixed within a minute, and the birthday it
-    # belongs to is usually months away.
     BIRTHDAY_RECONCILE_MINUTES: Final[int] = 30
     BIRTHDAY_RECONCILE_BATCH: Final[int] = 50
 

@@ -481,7 +481,9 @@ def test_unused_settings_lists_the_candidates_for_removal(deps):
 
 def test_transient_gate_steps_are_not_counted_as_settings():
     """`add_custom` in block_links is a hidden yes/no gate, not configuration."""
-    keys = [f["key"] for f in analytics_reports.configurable_fields("block_links")]
+    keys = [
+        field["key"] for field in analytics_reports.configurable_fields("block_links")
+    ]
 
     assert "add_custom" not in keys
     assert "mode" in keys

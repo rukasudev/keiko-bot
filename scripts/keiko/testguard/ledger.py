@@ -50,7 +50,7 @@ class Check:
     unledgered: list[Pin] = field(default_factory=list)
 
     @property
-    def ok(self) -> bool:
+    def passed(self) -> bool:
         """Whether every entry still has its test."""
         return not self.missing
 
