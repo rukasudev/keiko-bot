@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
+
 from scripts.keiko.yamldoc.schema import Schema
 
 TRANSLATIONS = Path(__file__).with_name("translations.yml")
@@ -66,6 +67,7 @@ def texts(name: str, purpose: str, schema: Schema | None) -> dict[str, str]:
     found = {name: plain(purpose)}
     if schema is None:
         return found
+
     for model_name in schema.reached:
         model = schema.models[model_name]
         if model.description:

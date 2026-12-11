@@ -1,8 +1,9 @@
 """keiko.schedules: what Keiko set for a time, on the reminders API or due on its own
 loop, one document per thing scheduled."""
 
+from collections.abc import Sequence
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 from app.data.collection import Document, Repository
 from app.data.util import parse_update_timestamp
@@ -13,7 +14,7 @@ def schedule_id(kind: str, *subject: Any) -> str:
     return ":".join([kind, *(str(part) for part in subject)])
 
 
-def schedule_subject(schedule: Dict[str, Any]) -> Tuple[str, ...]:
+def schedule_subject(schedule: dict[str, Any]) -> tuple[str, ...]:
     """What a schedule is about, read from its `_id` after the kind."""
     return tuple(str(schedule["_id"]).split(":")[1:])
 
@@ -21,31 +22,31 @@ def schedule_subject(schedule: Dict[str, Any]) -> Tuple[str, ...]:
 class Schedules(Repository):
     """Everything Keiko scheduled for a time."""
 
-    async def find_schedule(self, schedule_id: str) -> Optional[Document]:
+    async def find_schedule(self, schedule_id: str) -> Document | None:
         """The schedule saved under `schedule_id`."""
         return await self._collection.find_one({"_id": schedule_id})
 
-    async def find_schedule_by_reminder(self, reminder_id: Any) -> Optional[Document]:
+    async def find_schedule_by_reminder(self, reminder_id: Any) -> Document | None:
         """The schedule a reminder of the reminders API belongs to, its id read as
         text."""
         return await self._collection.find_one({"reminder_id": str(reminder_id)})
 
-    async def find_schedules_by_kind(self, kind: str) -> List[Document]:
+    async def find_schedules_by_kind(self, kind: str) -> list[Document]:
         """Every schedule of `kind`."""
         return await self._collection.find({"kind": kind}).to_list()
 
     async def find_schedules_by_reminder(
-        self, reminder_id: Any, kind: Optional[str] = None
-    ) -> List[Document]:
+        self, reminder_id: Any, kind: str | None = None
+    ) -> list[Document]:
         """Every schedule one reminder serves, only those of `kind` when given."""
-        query: Dict[str, Any] = {"reminder_id": str(reminder_id)}
+        query: dict[str, Any] = {"reminder_id": str(reminder_id)}
         if kind is not None:
             query["kind"] = kind
         return await self._collection.find(query).to_list()
 
     async def find_due_schedules(
         self, kinds: Sequence[str], now: datetime, limit: int
-    ) -> List[Document]:
+    ) -> list[Document]:
         """Schedules of `kinds` due at `now` or before, the longest overdue first."""
         cursor = self._collection.find(
             {"kind": {"$in": list(kinds)}, "due_at": {"$lte": now}}
@@ -54,7 +55,7 @@ class Schedules(Repository):
 
     async def find_schedules_missing_reminder(
         self, kind: str, limit: int
-    ) -> List[Document]:
+    ) -> list[Document]:
         """Schedules of `kind` whose reminder could not be created yet, the soonest due
         first."""
         cursor = self._collection.find({"reminder_id": None, "kind": kind})
@@ -65,13 +66,13 @@ class Schedules(Repository):
         schedule_id: str,
         kind: str,
         reminder_id: Any,
-        due_at: Optional[datetime] = None,
-        expires_at: Optional[datetime] = None,
-        attempt: Optional[int] = None,
+        due_at: datetime | None = None,
+        expires_at: datetime | None = None,
+        attempt: int | None = None,
     ) -> Document:
         """Save a schedule; a `due_at`, `expires_at` or `attempt` left out keeps the
         stored one."""
-        fields: Dict[str, Any] = {
+        fields: dict[str, Any] = {
             "kind": kind,
             "reminder_id": None if reminder_id is None else str(reminder_id),
         }

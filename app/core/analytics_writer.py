@@ -10,9 +10,11 @@ each command's calls, failures and latency, and the tallies an event declares in
 and the closed traces the trace sink queued in `traces.runs`.
 Reference: docs/analytics.md §4 and docs/data-model.md, "Analytics storage"
 """
+
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Any
 
 from app.constants import Commands as constants
 from app.core.analytics import EventDeclaration, Lifetime, Tally, bucket_size
@@ -27,7 +29,7 @@ VALUE_RULE = Lifetime(
     max={"features.{feature}.last_value_at": TIMESTAMP, "last_value_at": TIMESTAMP},
 )
 
-COMMAND_TALLIES: Dict[str, str] = {
+COMMAND_TALLIES: dict[str, str] = {
     "command.invoked": "invoked",
     "command.failed": "failed",
 }
@@ -46,9 +48,9 @@ class Fact:
 
     type: str
     ts: datetime
-    guild_id: Optional[str]
-    cog: Optional[str]
-    user_id: Optional[str]
+    guild_id: str | None
+    cog: str | None
+    user_id: str | None
     props: Mapping[str, Any]
 
 
@@ -56,15 +58,15 @@ class Fact:
 class Numbers:
     """Everything one batch adds, by destination, before a single write."""
 
-    documents: Dict[str, List[Dict[str, Any]]]
-    counts: Dict[str, Dict[str, int]]
-    keiko: Dict[str, Dict[str, int]]
-    keiko_labels: Dict[str, Dict[str, Any]]
-    lifetimes: Dict[str, Dict[str, Dict[str, Any]]]
-    admins: Dict[Tuple[str, str], None]
+    documents: dict[str, list[dict[str, Any]]]
+    counts: dict[str, dict[str, int]]
+    keiko: dict[str, dict[str, int]]
+    keiko_labels: dict[str, dict[str, Any]]
+    lifetimes: dict[str, dict[str, dict[str, Any]]]
+    admins: dict[tuple[str, str], None]
 
 
-async def persist(batch: List[Dict[str, Any]]) -> None:
+async def persist(batch: list[dict[str, Any]]) -> None:
     """A failure in any destination costs the batch, never the caller."""
     from app.core.analytics import events_catalog
 
@@ -73,28 +75,36 @@ async def persist(batch: List[Dict[str, Any]]) -> None:
     store = data()
 
     await _safely(store.events_activity.insert_many, numbers.documents["activity"])
-    await _safely(store.events_interactions.insert_many, numbers.documents["interactions"])
+    await _safely(
+        store.events_interactions.insert_many, numbers.documents["interactions"]
+    )
     await _safely(store.analytics_counts.increment, numbers.counts, moment)
     await _safely(
         store.analytics_keiko.increment, numbers.keiko, moment, numbers.keiko_labels
     )
-    await _safely(store.analytics_lifetime.update, [
-        lifetime.lifetime_operation(guild_id, **parts)
-        for guild_id, parts in numbers.lifetimes.items()
-    ])
-    await _safely(store.analytics_lifetime.update, [
-        lifetime.admin_operation(
-            guild_id, user_id, constants.ANALYTICS_LIFETIME_ADMINS_MAX
-        )
-        for guild_id, user_id in numbers.admins
-    ])
+    await _safely(
+        store.analytics_lifetime.update,
+        [
+            lifetime.lifetime_operation(guild_id, **parts)
+            for guild_id, parts in numbers.lifetimes.items()
+        ],
+    )
+    await _safely(
+        store.analytics_lifetime.update,
+        [
+            lifetime.admin_operation(
+                guild_id, user_id, constants.ANALYTICS_LIFETIME_ADMINS_MAX
+            )
+            for guild_id, user_id in numbers.admins
+        ],
+    )
 
 
 async def persist_runs(closed: Iterable[Mapping[str, Any]]) -> None:
     """The traces the trace sink queued: each command's latency, and the runs kept."""
     closed = list(closed)
-    latencies: Dict[str, Dict[str, int]] = {}
-    labels: Dict[str, Dict[str, Any]] = {}
+    latencies: dict[str, dict[str, int]] = {}
+    labels: dict[str, dict[str, Any]] = {}
 
     for entry in closed:
         if not entry.get("command"):
@@ -110,12 +120,13 @@ async def persist_runs(closed: Iterable[Mapping[str, Any]]) -> None:
     store = data()
     await _safely(store.analytics_keiko.increment, latencies, now(), labels)
     await _safely(
-        store.traces_runs.insert_runs, [entry["run"] for entry in closed if entry.get("run")]
+        store.traces_runs.insert_runs,
+        [entry["run"] for entry in closed if entry.get("run")],
     )
 
 
 async def record_guild_sizes(
-    member_counts: Dict[str, Optional[int]], moment: datetime
+    member_counts: dict[str, int | None], moment: datetime
 ) -> int:
     """The current size bucket of every guild that has a lifetime; never creates one."""
     operations = [
@@ -132,7 +143,7 @@ async def record_guild_sizes(
 
 
 def derive(
-    batch: List[Dict[str, Any]], declarations: Mapping[str, EventDeclaration]
+    batch: list[dict[str, Any]], declarations: Mapping[str, EventDeclaration]
 ) -> Numbers:
     """What one batch adds to each destination, folded so each document is one write."""
     numbers = Numbers({"activity": [], "interactions": []}, {}, {}, {}, {}, {})
@@ -150,13 +161,13 @@ def derive(
     return numbers
 
 
-def metric_key(event: str, feature: Optional[str]) -> str:
+def metric_key(event: str, feature: str | None) -> str:
     """Mongo update paths treat dots as nesting, so the event name loses them."""
     safe = field_name(event)
     return f"{safe}|{feature}" if feature else safe
 
 
-def command_metric_key(event: str, feature: Optional[str], command: str) -> str:
+def command_metric_key(event: str, feature: str | None, command: str) -> str:
     """The count of one command's event: `type|cog|command`, the cog empty when none."""
     return f"{field_name(event)}|{feature or ''}|{field_name(command)}"
 
@@ -172,6 +183,7 @@ def latency_bucket(duration_ms: int) -> str:
     for edge in constants.COMMAND_LATENCY_EDGES_MS:
         if duration_ms < edge:
             return f"{lower}-{edge}"
+
         lower = edge
     return f"{lower}+"
 
@@ -202,7 +214,7 @@ def _count(numbers: Numbers, fact: Fact) -> None:
         _add(fields, f"days.{day}.{command_metric_key(fact.type, fact.cog, command)}")
 
 
-def _count_keiko(numbers: Numbers, fact: Fact, declared: Optional[Tally]) -> None:
+def _count_keiko(numbers: Numbers, fact: Fact, declared: Tally | None) -> None:
     day = fact.ts.strftime("%d")
     daily = _month_counter("day", fact.ts, numbers.keiko_labels)
     _add(
@@ -231,22 +243,23 @@ def _count_keiko(numbers: Numbers, fact: Fact, declared: Optional[Tally]) -> Non
             numbers.keiko_labels[counter_id] = {prop: value}
 
 
-def _month_counter(name: str, ts: datetime, labels: Dict[str, Dict[str, Any]]) -> str:
+def _month_counter(name: str, ts: datetime, labels: dict[str, dict[str, Any]]) -> str:
     month = ts.strftime("%Y-%m")
     counter_id = f"{name}:{month}"
     labels.setdefault(counter_id, {"month": month})
     return counter_id
 
 
-def _lifetime_rules(declaration: Optional[EventDeclaration]) -> Optional[Lifetime]:
+def _lifetime_rules(declaration: EventDeclaration | None) -> Lifetime | None:
     if declaration is None:
         return None
+
     if declaration.counts_as_value:
         return VALUE_RULE
     return declaration.lifetime
 
 
-def _advance_lifetime(numbers: Numbers, fact: Fact, rules: Optional[Lifetime]) -> None:
+def _advance_lifetime(numbers: Numbers, fact: Fact, rules: Lifetime | None) -> None:
     if rules is None or not fact.guild_id:
         return
 
@@ -278,13 +291,14 @@ def _advance_lifetime(numbers: Numbers, fact: Fact, rules: Optional[Lifetime]) -
     parts["set_fields"]["updated_at"] = fact.ts
 
 
-def _add(fields: Dict[str, int], path: str) -> None:
+def _add(fields: dict[str, int], path: str) -> None:
     fields[path] = fields.get(path, 0) + 1
 
 
 async def _safely(operation, payload, *arguments) -> None:
     if not payload:
         return
+
     try:
         await operation(payload, *arguments)
     except Exception as error:

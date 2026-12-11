@@ -2,6 +2,7 @@
 alive, the items added and edited from it, and how it ends (saved, paused, deleted,
 expired) without leaving a live button or an open story behind.
 """
+
 from types import SimpleNamespace
 
 import discord
@@ -12,7 +13,14 @@ from app.core import analytics, journey
 from app.core.utils import ml
 from app.data import data
 from app.forms.features import feature_for
-from tests.behavioral.flows import birthdays, block_links, kick, module_of, twitch, youtube_live
+from tests.behavioral.flows import (
+    birthdays,
+    block_links,
+    kick,
+    module_of,
+    twitch,
+    youtube_live,
+)
 from tests.behavioral.flows.birthdays import (
     complete_member_card,
 )
@@ -76,6 +84,30 @@ async def test_a_multi_line_value_is_never_wrapped_in_bold(scenario_factory, dep
     await scenario.finish()
 
 
+async def _review_with_one_link(scenario_factory, link):
+    scenario = await scenario_factory(locale=LINKS_LOCALE).start_command(
+        block_links.FORM
+    )
+    await scenario.confirm()
+    await scenario.click("done")
+    await scenario.click("customize:exceptions")
+    await scenario.click("customize:own_links")
+    await block_links.add_link(scenario, link, LINKS_LOCALE)
+    scenario.expect_step("link_settings")
+    await scenario.click("back")
+    await scenario.click("done")
+    scenario.expect_step("confirm")
+    return scenario
+
+
+def _screen_text(scenario):
+    return "\n".join(
+        item.content
+        for item in walk_items(scenario.current_message.view)
+        if isinstance(item, discord.ui.TextDisplay)
+    )
+
+
 async def test_an_item_added_from_the_review_is_listed_on_the_review(
     scenario_factory,
 ):
@@ -105,7 +137,9 @@ async def test_the_first_item_added_from_the_review_is_listed_on_the_review(
     scenario_factory,
 ):
     """The list was left for later, so the review has no list block yet."""
-    scenario = await scenario_factory(locale=LINKS_LOCALE).start_command(block_links.FORM)
+    scenario = await scenario_factory(locale=LINKS_LOCALE).start_command(
+        block_links.FORM
+    )
     await scenario.confirm()
     await scenario.click("done")
     await scenario.click("done")
@@ -123,28 +157,6 @@ LINKS_LOCALE = "en-us"
 
 
 LINK_FIELD = block_links.LINK_FIELD[LINKS_LOCALE]
-
-
-async def _review_with_one_link(scenario_factory, link):
-    scenario = await scenario_factory(locale=LINKS_LOCALE).start_command(block_links.FORM)
-    await scenario.confirm()
-    await scenario.click("done")
-    await scenario.click("customize:exceptions")
-    await scenario.click("customize:own_links")
-    await block_links.add_link(scenario, link, LINKS_LOCALE)
-    scenario.expect_step("link_settings")
-    await scenario.click("back")
-    await scenario.click("done")
-    scenario.expect_step("confirm")
-    return scenario
-
-
-def _screen_text(scenario):
-    return "\n".join(
-        item.content
-        for item in walk_items(scenario.current_message.view)
-        if isinstance(item, discord.ui.TextDisplay)
-    )
 
 
 def _saved_links(scenario):
@@ -180,7 +192,9 @@ async def test_a_link_added_again_in_a_setup_takes_the_place_of_the_one_listed(
 
     await scenario.click("add")
     await block_links.type_link(scenario, "meusite.com.br", LINKS_LOCALE)
-    assert told_listed_again(scenario, "block_links.form.steps.custom_links.steps.link.title", LINKS_LOCALE)
+    assert told_listed_again(
+        scenario, "block_links.form.steps.custom_links.steps.link.title", LINKS_LOCALE
+    )
     await scenario.click("back")
 
     scenario.expect_step("confirm")
@@ -305,7 +319,9 @@ async def test_a_custom_design_puts_the_image_on_the_panel_with_its_own_edit(
     assert _image_line() in _screen_text(scenario)
     await scenario.click("section:welcome_config/image")
     await scenario.submit_file_upload(filename="novo.png", content=b"\x89PNG")
-    document = await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, "welcome_messages")
+    document = await data().guild_cogs.find_cog_by_guild_id(
+        GUILD_ID, "welcome_messages"
+    )
     assert document["welcome_custom_image"] == UPLOADED
 
 
@@ -319,7 +335,8 @@ async def test_the_server_design_leaves_no_image_line_behind(scenario_factory, d
 
 
 BLOCK_LINKS_COG = {
-    "guild_id": GUILD_ID, "enabled": True,
+    "guild_id": GUILD_ID,
+    "enabled": True,
     "mode": "block_all",
     "answer": "Nada de links por aqui!",
     "allowed_links": {"style": "bullet", "values": ["youtube.com"]},
@@ -327,8 +344,10 @@ BLOCK_LINKS_COG = {
     "custom_links": {
         "style": "composition",
         "values": [
-            {"link": {"value": "twitch.tv/jway"},
-             "match_type": {"value": "domain", "_raw_value": "domain"}},
+            {
+                "link": {"value": "twitch.tv/jway"},
+                "match_type": {"value": "domain", "_raw_value": "domain"},
+            },
         ],
     },
 }
@@ -395,7 +414,7 @@ async def test_rapid_consecutive_clicks_all_reach_a_live_view(scenario_factory, 
 
     await scenario.click(ADD)
     await scenario.click("customize:link")
-    await scenario.click("customize:link")          # no dismissal in between
+    await scenario.click("customize:link")  # no dismissal in between
 
     scenario.expect_modal()
 
@@ -410,7 +429,9 @@ async def test_duplicate_add_says_item_and_the_manager_still_works(
     await scenario.click(ADD)
     await block_links.type_link(scenario, "twitch.tv/jway", "pt-br")
 
-    assert told_listed_again(scenario, "block_links.form.steps.custom_links.steps.link.title", "pt-br"), "refused where it is typed"
+    assert told_listed_again(
+        scenario, "block_links.form.steps.custom_links.steps.link.title", "pt-br"
+    ), "refused where it is typed"
     told = ml("errors.item_already_listed.message", locale="pt-br")
     assert "membro" not in told, (
         "the shared add flow must not talk about 'member': the item can be anything"
@@ -442,10 +463,11 @@ async def test_help_describes_the_buttons_without_killing_the_panel(
     event = scenario.expect_message(kind="send", ephemeral=True)
     fields = (event.get("embed") or {}).get("fields") or []
     labels = [field.get("name", "") for field in fields]
-    assert any(ADD in label for label in labels),\
+    assert any(ADD in label for label in labels), (
         f"the help embed lists the panel's buttons, got {labels}"
+    )
 
-    await scenario.click(ADD)          # the panel is still fully alive
+    await scenario.click(ADD)  # the panel is still fully alive
     scenario.expect_step("link")
 
 
@@ -458,8 +480,7 @@ def _refusals_since(scenario, start):
         for event in scenario.outputs[start:]
         if event.get("actor") == "bot"
         and (
-            (event.get("embed") or {}).get("color") == 0xFF0000
-            or event.get("content")
+            (event.get("embed") or {}).get("color") == 0xFF0000 or event.get("content")
         )
     ]
 
@@ -513,7 +534,12 @@ async def test_each_duplicate_birthday_is_told_once_and_the_next_member_is_not(
             f"attempt {attempt + 1} on a member already listed sent "
             f"{len(errors)} errors\n{scenario.transcript}"
         )
-        assert told_listed_again(scenario, "reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.member.label", LOCALE, member=True)
+        assert told_listed_again(
+            scenario,
+            "reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config.sections.member.label",
+            LOCALE,
+            member=True,
+        )
         assert "embed" not in errors[0] and errors[0].get("delete_after")
         assert not card.deleted, "the add card stays"
 
@@ -531,7 +557,9 @@ async def test_each_duplicate_birthday_is_told_once_and_the_next_member_is_not(
 async def test_each_duplicate_streamer_is_told_once_and_the_next_streamer_is_not(
     scenario_factory, deps
 ):
-    scenario = await open_manager(scenario_factory, deps, LOCALE, twitch.FORM, twitch.seed)
+    scenario = await open_manager(
+        scenario_factory, deps, LOCALE, twitch.FORM, twitch.seed
+    )
     await scenario.click("add")
     await twitch.pick_channel(scenario)
 
@@ -554,10 +582,10 @@ async def test_each_duplicate_streamer_is_told_once_and_the_next_streamer_is_not
     await scenario.click("done")
 
     assert _refusals_since(scenario, start) == [], scenario.transcript
-    saved = await data().guild_cogs.find_cog_by_guild_id(str(scenario.guild.id), twitch.FORM)
-    streamers = [
-        item["streamer"]["value"] for item in saved["notifications"]["values"]
-    ]
+    saved = await data().guild_cogs.find_cog_by_guild_id(
+        str(scenario.guild.id), twitch.FORM
+    )
+    streamers = [item["streamer"]["value"] for item in saved["notifications"]["values"]]
     assert streamers == ["gaules", "cellbit", "shroud"]
 
 
@@ -575,7 +603,10 @@ async def _block_links(scenario_factory, deps):
 
 async def _twitch(scenario_factory, deps):
     return await open_manager(
-        scenario_factory, deps, LOCALE, twitch.FORM,
+        scenario_factory,
+        deps,
+        LOCALE,
+        twitch.FORM,
         twitch.seed,
     )
 
@@ -586,11 +617,12 @@ async def _birthdays(scenario_factory, deps):
 
 EDITS = {
     "a section edit": (block_links.FORM, _block_links, (), "section:link_settings"),
-    "an item edit": (
-        twitch.FORM, _twitch, (), "section:notifications$0"
-    ),
+    "an item edit": (twitch.FORM, _twitch, (), "section:notifications$0"),
     "a group's card": (
-        birthdays.FORM, _birthdays, ("edit:group:settings",), "section:birthday_config"
+        birthdays.FORM,
+        _birthdays,
+        ("edit:group:settings",),
+        "section:birthday_config",
     ),
 }
 
@@ -850,8 +882,13 @@ async def test_a_delete_from_the_panel_ends_its_story_at_once(
     assert journey.get(session) is None, "the journey leaked in memory"
 
 
-CONTROLS = (discord.ui.Button, discord.ui.Select, discord.ui.ChannelSelect,
-            discord.ui.RoleSelect, discord.ui.UserSelect)
+CONTROLS = (
+    discord.ui.Button,
+    discord.ui.Select,
+    discord.ui.ChannelSelect,
+    discord.ui.RoleSelect,
+    discord.ui.UserSelect,
+)
 
 
 def _clickable(message):
@@ -860,14 +897,16 @@ def _clickable(message):
 
 def _registered_text(message):
     return "\n".join(
-        item.content for item in message.registered_items
+        item.content
+        for item in message.registered_items
         if isinstance(item, discord.ui.TextDisplay)
     )
 
 
 def _thumbnails(message):
     return [
-        item for item in message.registered_items
+        item
+        for item in message.registered_items
         if isinstance(item, discord.ui.Thumbnail)
     ]
 
@@ -922,7 +961,8 @@ async def test_an_expired_panel_keeps_its_text_and_no_button(scenario_factory, d
 
 
 async def test_a_screen_closed_by_another_panels_delete_keeps_no_button(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     seed_document(deps, block_links.FORM, block_links.ENABLED)
     scenario, other = await two_panels(scenario_factory, block_links.FORM, LOCALE)
@@ -940,8 +980,12 @@ async def test_a_screen_closed_by_another_panels_delete_keeps_no_button(
     assert ml("texts.notices.closed", locale=LOCALE) in _registered_text(screen)
 
 
-@pytest.mark.parametrize("flow", [twitch, youtube_live, kick], ids=lambda flow: flow.FORM)
-async def test_a_panel_lists_an_items_entries_in_the_forms_order(scenario_factory, deps, flow):
+@pytest.mark.parametrize(
+    "flow", [twitch, youtube_live, kick], ids=lambda flow: flow.FORM
+)
+async def test_a_panel_lists_an_items_entries_in_the_forms_order(
+    scenario_factory, deps, flow
+):
     """A saved item reads in the order its card declares, whatever order it was stored in.
 
     Broke as: the panel and the last-item warning listed an item's entries in the order

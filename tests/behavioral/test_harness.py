@@ -5,11 +5,13 @@ cover the interaction state machine, click dispatch across the repo's four
 callback patterns, normalization determinism, transcript diagnostics, and
 scenario isolation.
 """
+
 import asyncio
 import copy
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import discord
 import pytest
@@ -23,7 +25,7 @@ from app.forms.form.form_yaml import DiskSource
 from tests.behavioral.flows import block_links, module_of, twitch
 from tests.behavioral.flows.common import seed_document
 from tests.behavioral.golden.paths import BOOKS, all_paths, flow_ids
-
+from tests.behavioral.harness import copy_keys, golden, locators
 from tests.behavioral.harness.driver import FormScenario
 from tests.behavioral.harness.errors import (
     HarnessProtocolError,
@@ -34,11 +36,9 @@ from tests.behavioral.harness.fake_interaction import FakeInteraction
 from tests.behavioral.harness.message_store import MessageStore
 from tests.behavioral.harness.normalizer import normalize_components
 from tests.behavioral.harness.stories import node_at, stories_of
-from tests.behavioral.harness import copy_keys, golden, locators
 from tests.helpers.components import card_texts
 from tests.helpers.slash_tree import synced_tree
 from tests.mocks.discord import create_guild, create_member
-from types import SimpleNamespace
 
 pytestmark = pytest.mark.behavioral
 
@@ -48,11 +48,14 @@ GOLDEN = Path(__file__).resolve().parent / "golden"
 def _interaction(store=None, message=None):
     guild = create_guild()
     user = create_member(guild, id=1, name="U")
-    return FakeInteraction(store or MessageStore(), guild=guild, user=user,
-                           locale=discord.Locale.brazil_portuguese, message=message)
+    return FakeInteraction(
+        store or MessageStore(),
+        guild=guild,
+        user=user,
+        locale=discord.Locale.brazil_portuguese,
+        message=message,
+    )
 
-
-# ---------------------------------------------------------------- state machine
 
 async def test_finish_waits_for_the_work_a_feature_started_in_the_background(deps):
     """What a save or a yes hands to the background reaches the screen before the
@@ -174,7 +177,9 @@ async def test_a_message_of_link_buttons_alone_leaves_the_focus_where_it_was():
     links = discord.ui.View()
     links.add_item(discord.ui.Button(label="Abrir", url="https://kick.com/xqcow"))
 
-    panel = await interaction.followup.send(content="painel", view=actionable, wait=True)
+    panel = await interaction.followup.send(
+        content="painel", view=actionable, wait=True
+    )
     await interaction.followup.send(content="aviso", view=links)
 
     assert interaction.store.current is panel
@@ -193,7 +198,9 @@ async def test_a_message_of_its_message_actions_alone_leaves_the_focus_where_it_
     beside = discord.ui.View()
     beside.add_item(routed_button("report_problem", "/ping", "Reportar", ButtonLook()))
 
-    panel = await interaction.followup.send(content="painel", view=actionable, wait=True)
+    panel = await interaction.followup.send(
+        content="painel", view=actionable, wait=True
+    )
     await interaction.followup.send(content="recusa", view=beside)
 
     assert interaction.store.current is panel
@@ -223,7 +230,9 @@ async def test_a_card_with_nothing_to_click_leaves_the_focus_where_it_was():
     card = discord.ui.LayoutView()
     card.add_item(discord.ui.Container(discord.ui.TextDisplay("## ⚠️ Aviso")))
 
-    panel = await interaction.followup.send(content="painel", view=actionable, wait=True)
+    panel = await interaction.followup.send(
+        content="painel", view=actionable, wait=True
+    )
     await interaction.followup.send(view=card)
 
     assert interaction.store.current is panel
@@ -279,9 +288,11 @@ async def test_a_modal_with_a_label_over_45_characters_never_opens():
     refuses it too."""
     interaction = _interaction()
     modal = discord.ui.Modal(title="Emoji de cada cargo")
-    modal.add_item(discord.ui.Label(
-        text="1️⃣ Emoji do cargo @" + "x" * 40, component=discord.ui.TextInput()
-    ))
+    modal.add_item(
+        discord.ui.Label(
+            text="1️⃣ Emoji do cargo @" + "x" * 40, component=discord.ui.TextInput()
+        )
+    )
 
     with pytest.raises(discord.HTTPException) as refused:
         await interaction.response.send_modal(modal)
@@ -299,7 +310,9 @@ async def test_a_components_v2_message_refuses_embeds_and_content_like_discord()
     message = await interaction.followup.send(view=layout, ephemeral=True, wait=True)
 
     with pytest.raises(discord.HTTPException) as failure:
-        await interaction.followup.edit_message(message.id, embed=discord.Embed(title="x"))
+        await interaction.followup.edit_message(
+            message.id, embed=discord.Embed(title="x")
+        )
     assert failure.value.code == 50035
     assert message.view is layout and not message.embeds
 
@@ -331,7 +344,9 @@ async def test_a_message_carries_its_files_through_every_edit_like_discord():
     interaction = _interaction()
     await interaction.response.defer()
     message = await interaction.followup.send(
-        view=_pictured("a.png"), files=[_file("a.png", b"first")], ephemeral=True,
+        view=_pictured("a.png"),
+        files=[_file("a.png", b"first")],
+        ephemeral=True,
         wait=True,
     )
     store = interaction.store
@@ -408,8 +423,6 @@ async def test_locale_is_writable_like_the_engine_does():
     assert interaction.locale is discord.Locale.american_english
 
 
-# ------------------------------------------------------------- click dispatch
-
 class _ShadowedView(discord.ui.View):
     """Pattern 1: attribute-shadowed callback (ConfirmButton style)."""
 
@@ -453,21 +466,26 @@ class _RouterLayoutView(discord.ui.LayoutView):
     def __init__(self, hits):
         super().__init__()
         self._hits = hits
-        self.add_item(discord.ui.ActionRow(
-            discord.ui.Button(label="Routed", custom_id="route_me")
-        ))
+        self.add_item(
+            discord.ui.ActionRow(
+                discord.ui.Button(label="Routed", custom_id="route_me")
+            )
+        )
 
     async def interaction_check(self, interaction):
         self._hits.append(interaction.data.get("custom_id"))
         return False
 
 
-@pytest.mark.parametrize("build,target,expected", [
-    (lambda hits: _ShadowedView(hits), "Shadowed", "shadowed"),
-    (lambda hits: _wrap_button(_SubclassButton(hits)), "Subclassed", "subclass"),
-    (lambda hits: _DecoratedView(hits), "Decorated", "decorated"),
-    (lambda hits: _RouterLayoutView(hits), "route_me", "route_me"),
-])
+@pytest.mark.parametrize(
+    "build,target,expected",
+    [
+        (lambda hits: _ShadowedView(hits), "Shadowed", "shadowed"),
+        (lambda hits: _wrap_button(_SubclassButton(hits)), "Subclassed", "subclass"),
+        (lambda hits: _DecoratedView(hits), "Decorated", "decorated"),
+        (lambda hits: _RouterLayoutView(hits), "route_me", "route_me"),
+    ],
+)
 async def test_click_dispatch_covers_all_four_patterns(build, target, expected):
     hits = []
     view = build(hits)
@@ -492,10 +510,16 @@ def test_an_option_target_finds_the_choose_button_beside_its_block():
     view = discord.ui.LayoutView()
     chosen = discord.ui.Button(label="Escolher", custom_id="pick_site")
     other = discord.ui.Button(label="Escolher", custom_id="pick_link")
-    view.add_item(discord.ui.Container(
-        discord.ui.Section("🌐 **Todo o site**\nA regra vale para o site.", accessory=chosen),
-        discord.ui.Section("🔗 **Só o link**\nA regra vale só para o link.", accessory=other),
-    ))
+    view.add_item(
+        discord.ui.Container(
+            discord.ui.Section(
+                "🌐 **Todo o site**\nA regra vale para o site.", accessory=chosen
+            ),
+            discord.ui.Section(
+                "🔗 **Só o link**\nA regra vale só para o link.", accessory=other
+            ),
+        )
+    )
 
     found = locators.find_button(
         view, "option:🌐 Todo o site", discord.Locale.brazil_portuguese
@@ -526,8 +550,6 @@ async def test_unknown_target_lists_available_components():
     assert "Shadowed" in str(exc_info.value)
 
 
-# --------------------------------------------------- determinism & transcript
-
 async def _mini_run(scenario_factory) -> FormScenario:
     scenario = scenario_factory(locale="pt-br")
     await scenario.start("default_roles")
@@ -539,7 +561,8 @@ async def _mini_run(scenario_factory) -> FormScenario:
 
 
 async def test_two_identical_runs_produce_identical_normalized_output(
-        scenario_factory, deps):
+    scenario_factory, deps
+):
     first = await _mini_run(scenario_factory)
     deps.mongo_client.guild.cogs._data.clear()
     deps.redis_client.flushdb()
@@ -600,7 +623,9 @@ async def test_drawn_keeps_the_screen_of_a_card_and_the_embeds_of_a_notice(
     assert isinstance(panel.screen, Screen) and panel.screen.is_layout
     assert panel.embeds == []
     assert notice.screen is None
-    assert [embed["title"] for embed in notice.embeds] == [notice.event["embed"]["title"]]
+    assert [embed["title"] for embed in notice.embeds] == [
+        notice.event["embed"]["title"]
+    ]
     assert notice.embeds[0]["color"] == notice.event["embed"]["color"]
 
 
@@ -659,14 +684,12 @@ async def test_leave_walks_away_from_a_setup_and_saves_nothing(scenario_factory)
 
 async def test_modal_field_mismatch_lists_available_fields(scenario_factory):
     scenario = await scenario_factory().start("stream_elements_commands")
-    await scenario.confirm()             # -> the streamer's card
+    await scenario.confirm()  # -> the streamer's card
     await scenario.click("customize:streamer")
     scenario.expect_modal()
     with pytest.raises(LocatorError):
         await scenario.submit_modal({"campo-que-nao-existe": "x"})
 
-
-# ------------------------------------------------------------------- isolation
 
 async def test_scenarios_do_not_share_state(scenario_factory):
     first = await scenario_factory().start("default_roles")
@@ -677,8 +700,6 @@ async def test_scenarios_do_not_share_state(scenario_factory):
     assert first.outputs[0]["target"] == "default_roles"
     assert second.outputs[0]["target"] == "block_links"
 
-
-# -------------------------------------------------------------- public actions
 
 class _RecordingView(discord.ui.View):
     """One button, `Gravar`, that keeps every interaction it is pressed with."""
@@ -730,7 +751,9 @@ def test_a_section_target_is_resolved_only_through_the_scenario():
     assert locators.section_target("reset:answer") == ("reset", "answer")
     assert locators.section_target("edit:group:settings") is None
     with pytest.raises(LocatorError, match="through the scenario"):
-        locators.find_button(view, "customize:own_links", discord.Locale.brazil_portuguese)
+        locators.find_button(
+            view, "customize:own_links", discord.Locale.brazil_portuguese
+        )
 
 
 async def test_an_interaction_is_built_for_a_click_without_sending_it(scenario_factory):
@@ -748,7 +771,9 @@ async def test_an_interaction_is_built_for_a_click_without_sending_it(scenario_f
     assert hits == [] and [event["kind"] for event in scenario.outputs] == ["send"]
 
 
-async def test_a_click_reaches_the_message_it_names_dated_when_it_says(scenario_factory):
+async def test_a_click_reaches_the_message_it_names_dated_when_it_says(
+    scenario_factory,
+):
     scenario = scenario_factory()
     hits = []
     first = _shown(scenario, _RecordingView(hits))
@@ -760,7 +785,10 @@ async def test_a_click_reaches_the_message_it_names_dated_when_it_says(scenario_
     [pressed] = hits
     assert pressed.message is first and pressed.created_at == at
     assert scenario.outputs[-1] == {
-        **scenario.outputs[-1], "kind": "click", "actor": "user", "message": "M1",
+        **scenario.outputs[-1],
+        "kind": "click",
+        "actor": "user",
+        "message": "M1",
     }
 
 
@@ -809,7 +837,9 @@ async def test_a_click_after_a_restart_reaches_the_dynamic_items_the_bot_registe
     assert answered.response.is_done()
     assert _texts(panel).endswith(ml("texts.notices.expired", locale="pt-br"))
     [reopen] = [
-        item for item in panel.registered_items if isinstance(item, discord.ui.DynamicItem)
+        item
+        for item in panel.registered_items
+        if isinstance(item, discord.ui.DynamicItem)
     ]
     await scenario.click_after_restart(reopen, on=panel)
     assert scenario.current_message is not panel
@@ -875,21 +905,32 @@ async def test_a_dynamic_item_is_recorded_and_clicked_as_the_button_it_wraps(
     """A button Keiko routes by its custom id alone shows its label and colour, in
     the transcript and in a book, and a click on it is named by its label."""
 
-    class Wrapped(discord.ui.DynamicItem[discord.ui.Button], template=r"wrapped:(?P<n>\d)"):
+    class Wrapped(
+        discord.ui.DynamicItem[discord.ui.Button], template=r"wrapped:(?P<n>\d)"
+    ):
         def __init__(self, number):
-            super().__init__(discord.ui.Button(
-                label="Gamer", style=discord.ButtonStyle.success, custom_id=f"wrapped:{number}"
-            ))
+            super().__init__(
+                discord.ui.Button(
+                    label="Gamer",
+                    style=discord.ButtonStyle.success,
+                    custom_id=f"wrapped:{number}",
+                )
+            )
 
     view = discord.ui.View(timeout=None)
     view.add_item(Wrapped(1))
     scenario = scenario_factory()
     message = scenario.post(view)
 
-    assert scenario.outputs[-1]["components"] == [{
-        "type": "button", "label": "Gamer", "action": "wrapped:1",
-        "style": "success", "disabled": False,
-    }]
+    assert scenario.outputs[-1]["components"] == [
+        {
+            "type": "button",
+            "label": "Gamer",
+            "action": "wrapped:1",
+            "style": "success",
+            "disabled": False,
+        }
+    ]
     await scenario.click_after_restart(message.registered_items[0], on=message)
     assert scenario.outputs[-1]["target"] == "Gamer"
 
@@ -904,14 +945,21 @@ async def test_a_select_keiko_routes_by_its_custom_id_gets_the_values_picked(
     bot = importlib.import_module("app.bot")
     seen = []
 
-    class Picked(discord.ui.DynamicItem[discord.ui.Select], template=r"picked:(?P<n>\d)"):
+    class Picked(
+        discord.ui.DynamicItem[discord.ui.Select], template=r"picked:(?P<n>\d)"
+    ):
         def __init__(self, number):
-            super().__init__(discord.ui.Select(
-                custom_id=f"picked:{number}", placeholder="Escolha",
-                options=[discord.SelectOption(label="A", value="a"),
-                         discord.SelectOption(label="B", value="b")],
-                max_values=2,
-            ))
+            super().__init__(
+                discord.ui.Select(
+                    custom_id=f"picked:{number}",
+                    placeholder="Escolha",
+                    options=[
+                        discord.SelectOption(label="A", value="a"),
+                        discord.SelectOption(label="B", value="b"),
+                    ],
+                    max_values=2,
+                )
+            )
 
         @classmethod
         async def from_custom_id(cls, interaction, item, match):
@@ -957,8 +1005,10 @@ async def test_a_reaction_reaches_keiko_as_discord_reports_it(
     await message.add_reaction("3️⃣")
 
     assert reported == [
-        ("1️⃣", True, True), ("1️⃣", False, False),
-        ("2️⃣", True, True), ("2️⃣", False, False),
+        ("1️⃣", True, True),
+        ("1️⃣", False, False),
+        ("2️⃣", True, True),
+        ("2️⃣", False, False),
     ]
     assert [(reaction.emoji, reaction.me) for reaction in message.reactions] == [
         ("3️⃣", True)
@@ -1048,9 +1098,13 @@ async def test_the_mode_on_screen_is_read_from_the_session_and_refused_when_wron
     scenario = await scenario_factory().start("default_roles")
     scenario.expect_mode("setup")
     scenario.expect_mode("setup", "default_roles")
-    with pytest.raises(ScenarioAssertionError, match="runs as 'setup', expected 'manage'"):
+    with pytest.raises(
+        ScenarioAssertionError, match="runs as 'setup', expected 'manage'"
+    ):
         scenario.expect_mode("manage")
-    with pytest.raises(ScenarioAssertionError, match="is 'default_roles', expected 'x'"):
+    with pytest.raises(
+        ScenarioAssertionError, match="is 'default_roles', expected 'x'"
+    ):
         scenario.expect_mode("setup", "x")
 
     empty = scenario_factory()
@@ -1063,7 +1117,9 @@ async def test_the_title_of_a_card_is_its_first_heading_and_refused_when_wrong(
 ):
     scenario = await scenario_factory().start("default_roles")
     title = copy_keys.copy_text(
-        "texts.setup_frame.title", "pt-br", feature=ml("default_roles.command.setup.label", "pt-br")
+        "texts.setup_frame.title",
+        "pt-br",
+        feature=ml("default_roles.command.setup.label", "pt-br"),
     )
 
     scenario.expect_message(title_contains=title, components_v2=True)
@@ -1088,7 +1144,11 @@ async def test_a_command_opened_from_a_card_draws_over_that_card_with_what_it_pa
     await scenario.start_command(block_links.FORM)
 
     assert scenario.launcher is not None and scenario.alias(scenario.launcher) == "M1"
-    assert scenario.outputs[1] == {**scenario.outputs[1], "kind": "send", "message": "M1"}
+    assert scenario.outputs[1] == {
+        **scenario.outputs[1],
+        "kind": "send",
+        "message": "M1",
+    }
     await scenario.click("back")
     assert passed == ["back"], "the back the caller passed is the one called"
     assert scenario.live_messages == [scenario.current_message]
@@ -1147,13 +1207,17 @@ class _LabelledModal(discord.ui.Modal):
     def __init__(self):
         super().__init__(title="Modal")
         self.text = discord.ui.TextInput()
-        self.pick = discord.ui.Select(options=[
-            discord.SelectOption(label="Um", value="one"),
-            discord.SelectOption(label="Dois", value="two"),
-        ])
+        self.pick = discord.ui.Select(
+            options=[
+                discord.SelectOption(label="Um", value="one"),
+                discord.SelectOption(label="Dois", value="two"),
+            ]
+        )
         self.file = discord.ui.FileUpload(required=False)
         for text, component in (
-            ("Texto", self.text), ("Escolha", self.pick), ("Arquivo", self.file),
+            ("Texto", self.text),
+            ("Escolha", self.pick),
+            ("Arquivo", self.file),
         ):
             self.add_item(discord.ui.Label(text=text, component=component))
         self.submitted = []
@@ -1175,7 +1239,9 @@ async def test_a_modal_of_labels_is_read_and_submitted_by_its_labels(scenario_fa
     scenario.expect_modal(field_labels=["Texto", "Escolha", "Arquivo"])
     assert scenario.pending_modal_fields() == ["Texto", "Escolha", "Arquivo"]
     assert scenario.pending_modal_inputs() == [modal.text, modal.pick, modal.file]
-    await scenario.submit_modal({"Texto": "oi", "Escolha": "Dois", "Arquivo": "print.png"})
+    await scenario.submit_modal(
+        {"Texto": "oi", "Escolha": "Dois", "Arquivo": "print.png"}
+    )
 
     assert modal.submitted == [("oi", ["two"], ["print.png"])]
     await scenario.run(entry)
@@ -1310,8 +1376,14 @@ def test_every_form_has_its_flows_module():
 
 
 def _event(seq, kind, actor="bot", **extra):
-    return {"seq": seq, "actor": actor, "kind": kind, "message": "M1",
-            "step": None, **extra}
+    return {
+        "seq": seq,
+        "actor": actor,
+        "kind": kind,
+        "message": "M1",
+        "step": None,
+        **extra,
+    }
 
 
 def _scenario(events):
@@ -1319,8 +1391,13 @@ def _scenario(events):
 
 
 def _button(label, action=None):
-    return {"type": "button", "label": label, "action": action,
-            "style": "success", "disabled": False}
+    return {
+        "type": "button",
+        "label": label,
+        "action": action,
+        "style": "success",
+        "disabled": False,
+    }
 
 
 def test_component_ids_never_enter_a_golden():
@@ -1329,29 +1406,50 @@ def test_component_ids_never_enter_a_golden():
     A book that silently accepts a changed screen protects nothing: these pin
     what enters a book, what a mismatch says, and what transport folding forgives.
     """
-    events = [_event(1, "send", components=[
-        _button("Confirm", action="card_done"),
-        {"type": "container", "children": [_button("Back", action="picker_back")]},
-    ])]
+    events = [
+        _event(
+            1,
+            "send",
+            components=[
+                _button("Confirm", action="card_done"),
+                {
+                    "type": "container",
+                    "children": [_button("Back", action="picker_back")],
+                },
+            ],
+        )
+    ]
     projected = golden.project(events)
-    buttons = [projected[0]["components"][0],
-               projected[0]["components"][1]["children"][0]]
+    buttons = [
+        projected[0]["components"][0],
+        projected[0]["components"][1]["children"][0],
+    ]
     assert all("action" not in button for button in buttons)
     assert events[0]["components"][0]["action"] == "card_done", "projection copies"
 
 
 def test_missing_book_says_how_to_record_it(tmp_path):
     with pytest.raises(ScenarioAssertionError) as failure:
-        golden.assert_book(_scenario([]), copy_keys.CopyTrace(), tmp_path / "none.yml",
-                           "open.pt-br", "pt-br")
+        golden.assert_book(
+            _scenario([]),
+            copy_keys.CopyTrace(),
+            tmp_path / "none.yml",
+            "open.pt-br",
+            "pt-br",
+        )
     assert "--update-golden" in str(failure.value)
 
 
 def test_transport_is_folded_before_comparing():
-    through_followup = [_event(1, "click", actor="user"), _event(2, "defer", ephemeral=True),
-                        _event(3, "followup_edit", embed={"title": "x"})]
-    through_response = [_event(1, "click", actor="user"),
-                        _event(2, "edit", embed={"title": "x"})]
+    through_followup = [
+        _event(1, "click", actor="user"),
+        _event(2, "defer", ephemeral=True),
+        _event(3, "followup_edit", embed={"title": "x"}),
+    ]
+    through_response = [
+        _event(1, "click", actor="user"),
+        _event(2, "edit", embed={"title": "x"}),
+    ]
     left = golden.canonical(golden.project(through_followup))
     right = golden.canonical(golden.project(through_response))
     assert left == right
@@ -1359,7 +1457,10 @@ def test_transport_is_folded_before_comparing():
 
 
 def test_a_thinking_defer_stays_visible():
-    thinking = [_event(1, "defer", thinking=True, ephemeral=True), _event(2, "followup_send")]
+    thinking = [
+        _event(1, "defer", thinking=True, ephemeral=True),
+        _event(2, "followup_send"),
+    ]
     silent = [_event(1, "defer", ephemeral=True), _event(2, "followup_send")]
     assert golden.canonical(golden.project(thinking)) != golden.canonical(
         golden.project(silent)
@@ -1367,32 +1468,60 @@ def test_a_thinking_defer_stays_visible():
 
 
 def test_transport_folding_never_reorders_the_answers():
-    expected = [_event(1, "delete", message="M1"),
-                _event(2, "followup_send", message="M2")]
-    actual = [_event(1, "followup_send", message="M2"),
-              _event(2, "delete", message="M1")]
+    expected = [
+        _event(1, "delete", message="M1"),
+        _event(2, "followup_send", message="M2"),
+    ]
+    actual = [
+        _event(1, "followup_send", message="M2"),
+        _event(2, "delete", message="M1"),
+    ]
     assert golden.canonical(golden.project(expected)) != golden.canonical(
         golden.project(actual)
     )
 
 
-# ----------------------------------------------------------------- golden book
-
 def _card(title, *buttons):
-    return {"ephemeral": True, "components_v2": True, "components": [
-        {"type": "container", "children": [
-            {"type": "text", "content": f"## ⟨{title}⟩"},
-            {"type": "text", "content": "-# ⟨vocabulary.fallbacks.footer⟩"},
-        ]},
-        {"type": "actionrow", "children": [_button(f"⟨{label}⟩") for label in buttons]},
-    ]}
+    return {
+        "ephemeral": True,
+        "components_v2": True,
+        "components": [
+            {
+                "type": "container",
+                "children": [
+                    {"type": "text", "content": f"## ⟨{title}⟩"},
+                    {"type": "text", "content": "-# ⟨vocabulary.fallbacks.footer⟩"},
+                ],
+            },
+            {
+                "type": "actionrow",
+                "children": [_button(f"⟨{label}⟩") for label in buttons],
+            },
+        ],
+    }
 
 
 def _flow(*shown):
-    records = [({"seq": 1, "actor": "user", "kind": "start_command",
-                 "message": None, "target": "form"},) * 2]
+    records = [
+        (
+            {
+                "seq": 1,
+                "actor": "user",
+                "kind": "start_command",
+                "message": None,
+                "target": "form",
+            },
+        )
+        * 2
+    ]
     for index, screen in enumerate(shown, start=2):
-        event = {"seq": index, "actor": "bot", "kind": "send", "message": "M1", **screen}
+        event = {
+            "seq": index,
+            "actor": "bot",
+            "kind": "send",
+            "message": "M1",
+            **screen,
+        }
         records.append((event, event))
     return records
 
@@ -1413,10 +1542,12 @@ def test_a_variant_is_stored_as_its_base_and_the_changes_the_recorder_computed()
     panel = _card("form.panel.title", "buttons.pause.label", "buttons.help.label")
     paused = copy.deepcopy(panel)
     paused["components"][1]["children"][0]["label"] = "⟨buttons.unpause.label⟩"
-    book = golden.build_book({
-        "pause.pt-br": ("pt-br", _flow(panel, paused)),
-        "open.pt-br": ("pt-br", _flow(panel)),
-    })
+    book = golden.build_book(
+        {
+            "pause.pt-br": ("pt-br", _flow(panel, paused)),
+            "open.pt-br": ("pt-br", _flow(panel)),
+        }
+    )
 
     variant = next(name for name in book["screens"] if name != "panel")
     assert book["screens"][variant]["from"] == "panel"
@@ -1425,7 +1556,9 @@ def test_a_variant_is_stored_as_its_base_and_the_changes_the_recorder_computed()
     ]
     assert golden.expand(book, variant) == paused
     assert golden.flow_lines(book["flows"]["pause.pt-br"]) == [
-        'start_command form', "send M1 panel", f"send M1 {variant}",
+        "start_command form",
+        "send M1 panel",
+        f"send M1 {variant}",
     ]
 
 
@@ -1485,7 +1618,9 @@ async def test_a_story_names_what_its_card_is_made_of_and_what_its_mentions_show
         story for story in stories if story["component"] == "card" and story["names"]
     )
     channel = next(
-        item for item in scenario.guild.text_channels if f"<#{item.id}>" in card["names"]
+        item
+        for item in scenario.guild.text_channels
+        if f"<#{item.id}>" in card["names"]
     )
     assert card["frame"] == "setup_frame"
     assert "messages" in card["kinds"] and "channel_select" in card["kinds"]
@@ -1501,8 +1636,13 @@ def test_a_book_reads_back_from_its_yaml_and_reproduces_every_flow(tmp_path):
     path.write_text(golden.dump_book(golden.build_book(flows)), encoding="utf-8")
 
     book = golden.load_book(path)
-    assert golden.book_mismatch(book, "open.pt-br", "pt-br", flows["open.pt-br"][1]) is None
-    assert "no flow 'other.pt-br'" in golden.book_mismatch(book, "other.pt-br", "pt-br", [])
+    assert (
+        golden.book_mismatch(book, "open.pt-br", "pt-br", flows["open.pt-br"][1])
+        is None
+    )
+    assert "no flow 'other.pt-br'" in golden.book_mismatch(
+        book, "other.pt-br", "pt-br", []
+    )
 
 
 def test_a_book_reports_an_answer_the_flow_did_not_have():
@@ -1510,8 +1650,9 @@ def test_a_book_reports_an_answer_the_flow_did_not_have():
     book = golden.build_book({"open.pt-br": ("pt-br", _flow(panel))})
     deleted = {"seq": 3, "actor": "bot", "kind": "delete", "message": "M1"}
 
-    problem = golden.book_mismatch(book, "open.pt-br", "pt-br",
-                                   [*_flow(panel), (deleted, deleted)])
+    problem = golden.book_mismatch(
+        book, "open.pt-br", "pt-br", [*_flow(panel), (deleted, deleted)]
+    )
     assert "+delete M1" in problem
 
 
@@ -1532,18 +1673,45 @@ def test_a_rendered_screen_catches_other_words_under_the_same_keys():
     words = copy.deepcopy(panel)
     words["components"][1]["children"][0]["label"] = "Pausar"
     start = _flow()[0]
-    flows = {"open.pt-br": ("pt-br", [start, ({"seq": 2, "actor": "bot", "kind": "send",
-                                               "message": "M1", **panel},
-                                              {"seq": 2, "actor": "bot", "kind": "send",
-                                               "message": "M1", **words})])}
+    flows = {
+        "open.pt-br": (
+            "pt-br",
+            [
+                start,
+                (
+                    {
+                        "seq": 2,
+                        "actor": "bot",
+                        "kind": "send",
+                        "message": "M1",
+                        **panel,
+                    },
+                    {
+                        "seq": 2,
+                        "actor": "bot",
+                        "kind": "send",
+                        "message": "M1",
+                        **words,
+                    },
+                ),
+            ],
+        )
+    }
     book = golden.build_book(flows, rendered=("panel",))
     assert "Pausar" in book["screens"]["panel"]["rendered"]["pt-br"]
 
     other = copy.deepcopy(words)
     other["components"][1]["children"][0]["label"] = "Pausa"
-    replay = [start, (flows["open.pt-br"][1][1][0],
-                      {"seq": 2, "actor": "bot", "kind": "send", "message": "M1", **other})]
-    assert "renders other words" in golden.book_mismatch(book, "open.pt-br", "pt-br", replay)
+    replay = [
+        start,
+        (
+            flows["open.pt-br"][1][1][0],
+            {"seq": 2, "actor": "bot", "kind": "send", "message": "M1", **other},
+        ),
+    ]
+    assert "renders other words" in golden.book_mismatch(
+        book, "open.pt-br", "pt-br", replay
+    )
 
 
 def _worded(seq, keyed, label):
@@ -1593,20 +1761,33 @@ def test_a_copy_word_inside_an_admin_sentence_stays_as_the_admin_wrote_it():
 
 def test_a_filled_text_is_written_as_its_key_and_the_values_the_code_passed():
     keyer = _keyer(
-        {"Comando **$name** pausado": "paused.description", "• Use /report": "footer",
-         "moderações": "groups.moderations", "links": "slash.name"},
-        fills=[("Comando **$name** pausado", "Comando **moderações links** pausado",
-                {"name": "moderações links"})],
+        {
+            "Comando **$name** pausado": "paused.description",
+            "• Use /report": "footer",
+            "moderações": "groups.moderations",
+            "links": "slash.name",
+        },
+        fills=[
+            (
+                "Comando **$name** pausado",
+                "Comando **moderações links** pausado",
+                {"name": "moderações links"},
+            )
+        ],
     )
     assert keyer("Comando **moderações links** pausado\n\n-# • Use /report") == (
-        "⟨paused.description: name=«⟨groups.moderations⟩ ⟨slash.name⟩»⟩"
-        "\n\n-# ⟨footer⟩"
+        "⟨paused.description: name=«⟨groups.moderations⟩ ⟨slash.name⟩»⟩\n\n-# ⟨footer⟩"
     )
 
 
 def test_a_number_the_code_wrote_beside_a_copy_word_stays_beside_its_key():
-    keyer = _keyer({"Página": "texts.page", "Notificações": "categories.notifications",
-                    "links": "slash.name"})
+    keyer = _keyer(
+        {
+            "Página": "texts.page",
+            "Notificações": "categories.notifications",
+            "links": "slash.name",
+        }
+    )
     assert keyer("• Página 1 / 1") == "• ⟨texts.page⟩ 1 / 1"
     assert keyer("### Notificações #2") == "### ⟨categories.notifications⟩ #2"
     assert keyer("10 links") == "10 links"
@@ -1628,8 +1809,11 @@ def test_a_template_filled_outside_the_token_pass_is_written_as_its_key(monkeypa
     from app.core import tokens
 
     trace = copy_keys.CopyTrace().install(monkeypatch)
-    trace.read = {"$day de $month_lower": {"texts.date_label"},
-                  "Maio": {"texts.months.may"}, "🎂 Viva, {user}!": {"title"}}
+    trace.read = {
+        "$day de $month_lower": {"texts.date_label"},
+        "Maio": {"texts.months.may"},
+        "🎂 Viva, {user}!": {"title"},
+    }
     date = Template("$day de $month_lower").safe_substitute(
         month_name="Maio", month_lower="maio", day=12
     )
@@ -1652,7 +1836,9 @@ def test_a_value_the_admin_saved_is_never_read_as_copy():
 def test_a_rendered_screen_the_book_does_not_name_is_refused():
     panel = _card("form.panel.title", "buttons.pause.label")
     with pytest.raises(ValueError, match="no screen \\['form.panel'\\]"):
-        golden.build_book({"open.pt-br": ("pt-br", _flow(panel))}, rendered=("form.panel",))
+        golden.build_book(
+            {"open.pt-br": ("pt-br", _flow(panel))}, rendered=("form.panel",)
+        )
 
 
 def test_a_copy_key_reads_as_the_book_names_it_with_its_values_filled():

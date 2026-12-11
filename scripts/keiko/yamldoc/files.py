@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import yaml
+
 from scripts.keiko.yamldoc.schema import Field, Model, Schema, Shape
 
 SNIPPET_LINES = 8
@@ -169,10 +170,12 @@ class _Walk:
         if not isinstance(tag, yaml.ScalarNode):
             self.problem(node, f"no `{kinds.key}`: a {name} names one of {values}")
             return
+
         member = kinds.member(str(tag.value))
         if member is None:
             self.problem(tag, f"`{kinds.key}: {tag.value}` is none of {values}")
             return
+
         self.reading.tags.append(
             Tag(name, str(tag.value), self.path, _line(tag), self.snippet(node, node))
         )
@@ -182,8 +185,10 @@ class _Walk:
     def choose(self, node: yaml.Node, options: Sequence[Shape]) -> Shape | None:
         if isinstance(node, yaml.SequenceNode):
             return next((item for item in options if item.kind == "list"), None)
+
         if not isinstance(node, yaml.MappingNode):
             return None
+
         keys = {str(key.value) for key, _value in node.value}
         models = [item for item in options if item.kind == "model"]
         for item in models:
@@ -196,8 +201,10 @@ class _Walk:
         rest = [item for item in options if item.kind in ("open", "kinds")]
         if rest:
             return rest[0]
+
         if len(models) == 1:
             return models[0]
+
         names = ", ".join(item.name for item in models)
         self.problem(node, f"the keys {', '.join(sorted(keys))} fit none of {names}")
         return None
@@ -207,6 +214,7 @@ class _Walk:
         comment = self.lines[above].strip() if above >= 0 else ""
         if comment.startswith(OPEN_COMMENT):
             return comment
+
         self.problem(
             key,
             f"{block} needs one `{OPEN_COMMENT} <what the keys are> -> <what each "
@@ -252,6 +260,7 @@ def _last_line(node: yaml.Node) -> int:
     if isinstance(node, yaml.ScalarNode):
         end = node.end_mark
         return int(end.line) if end.column > 0 else max(int(end.line) - 1, 0)
+
     children: list[yaml.Node] = []
     if isinstance(node, yaml.MappingNode):
         children = [part for pair in node.value for part in pair]

@@ -1,7 +1,8 @@
 """Keiko's generic buttons, and the copy block a button reads."""
 
 import random
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import discord
 from pydantic import Field

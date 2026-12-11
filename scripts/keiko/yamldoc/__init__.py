@@ -18,13 +18,12 @@ import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from app.core.commands import REPOSITORY, YAML_TYPES, YamlType
 from scripts.keiko.yamldoc.files import Reading, read_file
 from scripts.keiko.yamldoc.index import REFERENCE, index
 from scripts.keiko.yamldoc.page import TEXTS, Documented, reference_texts, render
 from scripts.keiko.yamldoc.schema import read_schema
 from scripts.keiko.yamldoc.translations import load_translations
-
-from app.core.commands import REPOSITORY, YAML_TYPES, YamlType
 
 DOCS = REPOSITORY / "docs"
 INDEX = "index.html"
@@ -39,6 +38,7 @@ def documented(kind: YamlType) -> Documented:
     model = kind.model()
     if model is None:
         return Documented(kind, files, None, Reading())
+
     schema = read_schema(model)
     reading = Reading()
     for path, text in files.items():
@@ -120,6 +120,7 @@ def main(argv: Sequence[str]) -> int:
     offline()
     if options.check:
         return _check(options.out)
+
     for page in write(options.out):
         print(f"wrote {page}")
     return 0

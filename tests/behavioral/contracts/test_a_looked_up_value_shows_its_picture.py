@@ -21,8 +21,8 @@ streamer has no picture, its link under it and its button beside it.
 import discord
 import pytest
 
-from app.core.design import picture
 from app.commands.kick.service import LIVES as KICK_LIVES
+from app.core.design import picture
 from tests.behavioral.flows import kick, stream_elements, twitch, youtube, youtube_live
 from tests.behavioral.flows.common import seed_document
 from tests.behavioral.harness.copy_keys import copy_text
@@ -47,7 +47,9 @@ def _pictured(view):
 
 def _column(section):
     return "\n".join(
-        text.content for text in section.children if isinstance(text, discord.ui.TextDisplay)
+        text.content
+        for text in section.children
+        if isinstance(text, discord.ui.TextDisplay)
     ).split("\n")
 
 
@@ -83,7 +85,9 @@ async def _stream_elements(scenario_factory, deps):
 
 
 @pytest.mark.parametrize(
-    "opened", [_twitch, _youtube, _youtube_live, _stream_elements], ids=lambda f: f.__name__
+    "opened",
+    [_twitch, _youtube, _youtube_live, _stream_elements],
+    ids=lambda f: f.__name__,
 )
 async def test_a_found_value_shows_four_lines_beside_its_picture_and_its_button_under(
     scenario_factory, deps, opened
@@ -149,7 +153,9 @@ async def test_each_notice_of_the_review_sits_beside_its_streamer_picture(
     await scenario.finish()
 
 
-async def test_a_full_panel_pictures_each_notice_and_fits_discord(scenario_factory, deps):
+async def test_a_full_panel_pictures_each_notice_and_fits_discord(
+    scenario_factory, deps
+):
     twitch.known_streamers(deps)
     names = ("gaules", "cellbit", "shroud")
     items = [twitch.notification("100", name) for name in names]
@@ -162,7 +168,9 @@ async def test_a_full_panel_pictures_each_notice_and_fits_discord(scenario_facto
 
     view = scenario.current_message.view
     pictures = [section.accessory.media.url for section in _pictured(view)]
-    assert [url.rsplit("/", 1)[-1] for url in pictures] == [f"{name}.jpg" for name in names]
+    assert [url.rsplit("/", 1)[-1] for url in pictures] == [
+        f"{name}.jpg" for name in names
+    ]
     assert_within_limits(view, "twitch panel with three pictured notices")
     await scenario.finish()
 

@@ -1,8 +1,9 @@
 """analytics.counts: one document per server and month, each day's count of every
 event."""
 
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any
 
 from pymongo import UpdateOne
 
@@ -41,16 +42,16 @@ class Counts(Repository):
         return await self._collection.bulk_write(operations, ordered=False)
 
     async def find_by_guild(
-        self, guild_id: Any, since_month: Optional[str] = None
-    ) -> List[Document]:
+        self, guild_id: Any, since_month: str | None = None
+    ) -> list[Document]:
         """A server's monthly counts, newest month first, from `since_month` on when
         given."""
-        query: Dict[str, Any] = {"guild_id": str(guild_id)}
+        query: dict[str, Any] = {"guild_id": str(guild_id)}
         if since_month:
             query["month"] = {"$gte": since_month}
         return await self._collection.find(query).sort("month", -1).to_list()
 
-    async def find_by_month(self, month: str) -> List[Document]:
+    async def find_by_month(self, month: str) -> list[Document]:
         """Every server's counts for one month."""
         return await self._collection.find({"month": month}).to_list()
 

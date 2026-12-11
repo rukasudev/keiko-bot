@@ -626,6 +626,10 @@ def no_send_messages_in_threads(report):
     report.channel.thread_posts_refused = refused()
 
 
+def warnings_logged(caplog):
+    return [record for record in caplog.records if record.levelname == "WARNING"]
+
+
 @pytest.mark.parametrize(
     "refuses",
     [
@@ -657,10 +661,6 @@ async def test_without_threads_the_answer_lands_under_the_ticket_with_one_warnin
         "report.ui.responses.answered.title", "pt-br"
     )
     assert errors_logged(caplog) == []
-
-
-def warnings_logged(caplog):
-    return [record for record in caplog.records if record.levelname == "WARNING"]
 
 
 async def the_ticket_is_deleted(report, ticket):

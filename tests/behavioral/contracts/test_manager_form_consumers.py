@@ -20,6 +20,7 @@ keeps showing every saved value with its localized label and mention
 side by side in one process each render their own saved values
 (`test_one_command_config_does_not_leak_into_another`).
 """
+
 import pytest
 
 from app.core.utils import ml
@@ -34,7 +35,8 @@ CONSUMERS = [
     pytest.param(
         "default_roles",
         {
-            "guild_id": GUILD_ID, "enabled": True,
+            "guild_id": GUILD_ID,
+            "enabled": True,
             "default_roles": {"style": "role", "values": "201"},
             "default_roles_bot": {"style": "role", "values": ["202"]},
         },
@@ -44,32 +46,53 @@ CONSUMERS = [
     pytest.param(
         "block_links",
         {
-            "guild_id": GUILD_ID, "enabled": True,
+            "guild_id": GUILD_ID,
+            "enabled": True,
             "mode": "block_all",
             "allowed_chats": {"style": "channel", "values": "100"},
             "allowed_roles": {"style": "role", "values": "201"},
-            "allowed_links": {"style": "bullet", "values": ["youtube.com", "twitch.tv"]},
-            "custom_links": {"style": "composition", "values": [
-                {"link": {"value": "meusite.com.br", "title": "Link ou Site"},
-                 "match_type": {"value": "🌐 Todos os links desse site", "_raw_value": "domain",
-                                "title": "Como Devo Considerar?"}},
-            ]},
+            "allowed_links": {
+                "style": "bullet",
+                "values": ["youtube.com", "twitch.tv"],
+            },
+            "custom_links": {
+                "style": "composition",
+                "values": [
+                    {
+                        "link": {"value": "meusite.com.br", "title": "Link ou Site"},
+                        "match_type": {
+                            "value": "🌐 Todos os links desse site",
+                            "_raw_value": "domain",
+                            "title": "Como Devo Considerar?",
+                        },
+                    },
+                ],
+            },
             "answer": "Nada de links aqui! :p",
         },
-        ["Bloquear todos", "<#100>", "<@&201>", "youtube.com",
-         "meusite.com.br", "Nada de links aqui! :p"],
+        [
+            "Bloquear todos",
+            "<#100>",
+            "<@&201>",
+            "youtube.com",
+            "meusite.com.br",
+            "Nada de links aqui! :p",
+        ],
         id="block_links-card-first-shape",
     ),
     pytest.param(
         "notifications_twitch",
         {
-            "guild_id": GUILD_ID, "enabled": True,
+            "guild_id": GUILD_ID,
+            "enabled": True,
             "notifications": {
                 "style": "composition",
-                "values": [{
-                    "channel": {"value": "100", "style": "channel"},
-                    "streamer": {"value": "gaules"},
-                }],
+                "values": [
+                    {
+                        "channel": {"value": "100", "style": "channel"},
+                        "streamer": {"value": "gaules"},
+                    }
+                ],
             },
         },
         ["<#100>", "gaules"],
@@ -78,15 +101,18 @@ CONSUMERS = [
     pytest.param(
         "reaction_roles",
         {
-            "guild_id": GUILD_ID, "enabled": True,
+            "guild_id": GUILD_ID,
+            "enabled": True,
             "menus": {
                 "style": "composition",
-                "values": [{
-                    "channel": {"value": "100", "style": "channel"},
-                    "title": {"value": "🏷️ Escolha seus cargos"},
-                    "roles": {"value": ["201"], "style": "role"},
-                    "state": {"menu_id": "0123456789abcdef0123456789abcdef"},
-                }],
+                "values": [
+                    {
+                        "channel": {"value": "100", "style": "channel"},
+                        "title": {"value": "🏷️ Escolha seus cargos"},
+                        "roles": {"value": ["201"], "style": "role"},
+                        "state": {"menu_id": "0123456789abcdef0123456789abcdef"},
+                    }
+                ],
             },
         },
         ["<#100>", "Escolha seus cargos", "<@&201>"],
@@ -97,7 +123,8 @@ CONSUMERS = [
 
 @pytest.mark.parametrize("command_key,cog_data,expected_values", CONSUMERS)
 async def test_manager_form_renders_existing_configuration(
-        command_key, cog_data, expected_values, scenario_factory):
+    command_key, cog_data, expected_values, scenario_factory
+):
     scenario = await scenario_factory(locale="pt-br").start_manager(
         command_key, cog_data
     )
@@ -111,16 +138,22 @@ async def test_manager_form_renders_existing_configuration(
 
 
 async def test_manager_form_renders_birthday_via_real_settings_provider(
-        scenario_factory, deps):
+    scenario_factory, deps
+):
     """Birthday is the one consumer with a custom settings_provider; seed the
     DB through the real data layer and build cog_data with the real provider
     input function."""
-    from app.commands.birthdays.service import save_birthday_config
+    from app.commands.birthdays.service import (
+        birthday_manager_cog_data,
+        save_birthday_config,
+    )
     from tests.generators.birthdays import saved_birthday
-    from app.commands.birthdays.service import birthday_manager_cog_data
 
     await save_birthday_config(
-        GUILD_ID, "100", False, notification_time="08:00",
+        GUILD_ID,
+        "100",
+        False,
+        notification_time="08:00",
     )
     saved_birthday(GUILD_ID, "555", "05-12")
 
@@ -135,13 +168,15 @@ async def test_manager_form_renders_birthday_via_real_settings_provider(
 
 
 async def test_manager_form_renders_legacy_block_links_through_normalize(
-        scenario_factory):
+    scenario_factory,
+):
     """Legacy (pre-redesign) block_links documents reach the manager through
     normalize_block_links_config — the real read seam in the service."""
     from app.commands.block_links.service import normalize_block_links_config
 
     legacy = {
-        "guild_id": GUILD_ID, "enabled": True,
+        "guild_id": GUILD_ID,
+        "enabled": True,
         "allowed_chats": {"style": "channel", "values": "100"},
         "allowed_links": ["Youtube", "Spotify"],
         "answer": "Nada de links aqui! :p",
@@ -151,9 +186,11 @@ async def test_manager_form_renders_legacy_block_links_through_normalize(
     )
     scenario.expect_message(kind="send", ephemeral=True)
     scenario.expect_configuration_values(
-        "Bloquear todos",     # defaulted mode, localized label
-        "youtube.com", "spotify.com",       # labels translated to domains
-        "<#100>", "Nada de links aqui! :p",
+        "Bloquear todos",  # defaulted mode, localized label
+        "youtube.com",
+        "spotify.com",  # labels translated to domains
+        "<#100>",
+        "Nada de links aqui! :p",
     )
 
 
@@ -168,14 +205,16 @@ async def test_one_command_config_does_not_leak_into_another(scenario_factory):
     roles_scenario = await scenario_factory(locale="pt-br").start_manager(
         "default_roles",
         {
-            "guild_id": GUILD_ID, "enabled": True,
+            "guild_id": GUILD_ID,
+            "enabled": True,
             "default_roles": {"style": "role", "values": "201"},
         },
     )
     twitch_scenario = await scenario_factory(locale="pt-br").start_manager(
         "notifications_twitch",
         {
-            "guild_id": GUILD_ID, "enabled": True,
+            "guild_id": GUILD_ID,
+            "enabled": True,
             "notifications": {
                 "style": "composition",
                 "values": [{"streamer": {"value": "gaules"}}],

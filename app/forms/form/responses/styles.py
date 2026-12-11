@@ -47,16 +47,16 @@ def stored_style(declared: str | None) -> str | None:
     return SAVED_AS.get(declared, declared) if declared else None
 
 
-def _truthy(value: Any) -> bool:
-    if isinstance(value, str):
-        return value.strip().lower() not in ("false", "no", "não", "nao", "0", "")
-    return bool(value)
-
-
 def format_boolean(value: Any, locale: str) -> str:
     """Yes or no in the locale's words."""
     key = "texts.boolean.yes" if _truthy(value) else "texts.boolean.no"
     return text(key, locale)
+
+
+def _truthy(value: Any) -> bool:
+    if isinstance(value, str):
+        return value.strip().lower() not in ("false", "no", "não", "nao", "0", "")
+    return bool(value)
 
 
 def format_mm_dd(value: Any, locale: str) -> str:
@@ -90,6 +90,44 @@ def worded(value: Any, style: str | None, locale: str) -> str:
     return str(value)
 
 
+def format_single(value: Any, style: str | None, locale: str) -> str:
+    """One scalar value in `style`."""
+    if style == "boolean-mode":
+        return format_boolean(value == "custom", locale)
+
+    if value in ("default", "custom"):
+        return text(f"texts.badges.{value}", locale) or str(value)
+
+    if style == "boolean":
+        return format_boolean(value, locale)
+
+    if style == "mm_dd":
+        return format_mm_dd(value, locale)
+
+    if style == "time_span":
+        return format_time_span(value, locale)
+
+    if value is None:
+        return empty_value(locale)
+
+    mentions: dict[str, Callable[[Any], str]] = {
+        "channel": lambda value: f"<#{value}>",
+        "role": lambda value: f"<@&{value}>",
+        "user": lambda value: f"<@{value}>",
+        "code": lambda value: f"`{value}`",
+    }
+    if style in mentions:
+        return mentions[style](value)
+
+    if style in ("bullet", "code-block", "numbered"):
+        return _lines([part.lstrip() for part in str(value).split(";")], style)
+
+    if style == "quote":
+        return _lines([str(value)], style)
+
+    return str(value)
+
+
 def _lines(items: Sequence[str], style: str) -> str:
     if not items:
         return ""
@@ -99,45 +137,15 @@ def _lines(items: Sequence[str], style: str) -> str:
 
     if style == "code-block":
         return f"\n{markdown.messages(items)}"
+
     if style == "numbered":
         return "".join(
             f"\n{markdown.numbered(index, item)}" for index, item in enumerate(items, 1)
         )
+
     if style == "code":
         return "".join(f"\n{markdown.list_item(f'`{item}`')}" for item in items)
     return "".join(f"\n{markdown.list_item(item)}" for item in items)
-
-
-def format_single(value: Any, style: str | None, locale: str) -> str:
-    """One scalar value in `style`."""
-    if style == "boolean-mode":
-        return format_boolean(value == "custom", locale)
-    if value in ("default", "custom"):
-        return text(f"texts.badges.{value}", locale) or str(value)
-
-    if style == "boolean":
-        return format_boolean(value, locale)
-    if style == "mm_dd":
-        return format_mm_dd(value, locale)
-    if style == "time_span":
-        return format_time_span(value, locale)
-    if value is None:
-        return empty_value(locale)
-    mentions: dict[str, Callable[[Any], str]] = {
-        "channel": lambda value: f"<#{value}>",
-        "role": lambda value: f"<@&{value}>",
-        "user": lambda value: f"<@{value}>",
-        "code": lambda value: f"`{value}`",
-    }
-    if style in mentions:
-        return mentions[style](value)
-    if style in ("bullet", "code-block", "numbered"):
-        return _lines([part.lstrip() for part in str(value).split(";")], style)
-
-    if style == "quote":
-        return _lines([str(value)], style)
-
-    return str(value)
 
 
 def format_list(values: Sequence[Any], style: str | None) -> str:
@@ -160,6 +168,7 @@ def format_value(value: Any, style: str | None, locale: str) -> str:
     """A stored value as the user reads it, scalar or list."""
     if style == "words":
         return format_words(value or "", locale) or empty_value(locale)
+
     if isinstance(value, (str, bool, int, float)) or value is None:
         return format_single(value, style, locale)
     return format_list(list(value), style)
@@ -169,9 +178,11 @@ def token_text(token: Token, value: Any, locale: str) -> str:
     """An answer a `${answer...}` token reads, in its format, or its fallback."""
     if value in (None, "", [], ()):
         return token.fallback
+
     style = stored_style(token.format)
     if style in STYLES:
         return format_value(value, style, locale)
+
     if isinstance(value, (list, tuple)):
         value = ", ".join(str(item) for item in value)
     if token.format in TOKEN_FORMATTERS:

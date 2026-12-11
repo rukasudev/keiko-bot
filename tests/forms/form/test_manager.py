@@ -132,6 +132,12 @@ def test_a_list_with_no_item_reads_on_one_line():
     assert (text, is_block) == (empty_value("pt-br"), False)
 
 
+def _block_links_list():
+    from app.forms.form.form_yaml import registry
+
+    return registry.get("block_links").composition
+
+
 def test_an_empty_list_of_a_declared_group_offers_add_instead_of_edit():
     """Lucas: the Exceptions heading showed one button for the popular sites
     and none for his own links, because an empty list has nothing to edit."""
@@ -170,12 +176,6 @@ def test_an_empty_list_of_a_declared_group_offers_add_instead_of_edit():
     assert (
         parts[1].beside.emoji == design.button("add").emoji and not parts[1].actions
     ), "the add emoji, and nothing to remove yet"
-
-
-def _block_links_list():
-    from app.forms.form.form_yaml import registry
-
-    return registry.get("block_links").composition
 
 
 def test_an_empty_list_setting_reads_none_without_a_code_block():
@@ -1397,6 +1397,21 @@ def test_a_title_loses_its_leading_emoji_whatever_block_it_is_from(title, name):
     assert without_leading_emoji(title) == name
 
 
+def _started_in(locale, form, mode=Setup(), answers=None, context=None):
+
+    definition = REGISTRY.get(form)
+    origin = replace(ORIGIN, locale=locale)
+    session = new_session(
+        (definition.key, definition.version),
+        mode,
+        origin,
+        ttl_seconds=60,
+        now=NOW,
+        answers=answers,
+    )
+    return definition, decided(definition, session, evt(ev.Started), context)
+
+
 @pytest.mark.parametrize("form,locale", ONLY_ITEM_WARNINGS)
 def test_removing_the_only_item_warns_with_the_item_and_disables_it(form, locale):
     """N4 (round 3): Remove on the only streamer or channel asks to wait, shows
@@ -1513,21 +1528,6 @@ def _count_line(form, locale, count):
     listed = _list(form)
     counter = fill(listed.counter.get(locale), count=count, max=listed.items.max)
     return f"{listed.emoji} **{listed.title.get(locale)}:** {counter}"
-
-
-def _started_in(locale, form, mode=Setup(), answers=None, context=None):
-
-    definition = REGISTRY.get(form)
-    origin = replace(ORIGIN, locale=locale)
-    session = new_session(
-        (definition.key, definition.version),
-        mode,
-        origin,
-        ttl_seconds=60,
-        now=NOW,
-        answers=answers,
-    )
-    return definition, decided(definition, session, evt(ev.Started), context)
 
 
 @pytest.mark.parametrize("form,locale", TITLE_COUNTS)

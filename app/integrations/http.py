@@ -3,8 +3,8 @@
 
 import os
 import sys
-from importlib import import_module
 from http import HTTPStatus
+from importlib import import_module
 from os.path import dirname, join
 from pathlib import Path
 from re import fullmatch
@@ -47,16 +47,16 @@ class ProductionConfig:
         self.INVITE_URL = ssm.get_parameter(Name="/keiko/api/invite_url")["Parameter"][
             "Value"
         ]
-        self.SUPPORT_URL = ssm.get_parameter(Name="/keiko/api/support_url")["Parameter"][
-            "Value"
-        ]
+        self.SUPPORT_URL = ssm.get_parameter(Name="/keiko/api/support_url")[
+            "Parameter"
+        ]["Value"]
 
 
 def get_config(env_name: str):
     return DevelopmentConfig() if env_name == "dev" else ProductionConfig()
 
 
-webhooks = Blueprint('webhooks', __name__)
+webhooks = Blueprint("webhooks", __name__)
 
 
 def webhook_trace(name: str) -> trace_scope:
@@ -69,6 +69,7 @@ def open_webhook_trace():
     """One webhook request is one unit of work; the healthcheck is not one."""
     if request.endpoint == "webhooks.healthcheck":
         return
+
     scope = webhook_trace(request.path.rsplit("/", 1)[-1])
     scope.__enter__()
     g.webhook_trace_scope = scope
@@ -92,7 +93,9 @@ def settle_by_status(response):
         return response
 
     scope.trace.quiet = True
-    logger.warn(f"{route} refused with {status}", log_type=logconstants.COMMAND_WARN_TYPE)
+    logger.warn(
+        f"{route} refused with {status}", log_type=logconstants.COMMAND_WARN_TYPE
+    )
     metrics.record_webhook_refusal(route, status)
     return response
 
@@ -115,9 +118,9 @@ def handle_webhook_api(config: AppConfig) -> None:
     return api_thread.start()
 
 
-@webhooks.route('/healthcheck')
+@webhooks.route("/healthcheck")
 def healthcheck():
-    return 'Webhooks are up and running!', 200
+    return "Webhooks are up and running!", 200
 
 
 def schedule_webhook_job(coroutine: Any, name: str):
@@ -140,7 +143,9 @@ def schedule_webhook_job(coroutine: Any, name: str):
     from app import bot
 
     request = current_trace()
-    handed = request.handover() if request is not None and not request.superseded else None
+    handed = (
+        request.handover() if request is not None and not request.superseded else None
+    )
     rules = request.publishing() if request is not None else {}
     job = run_traced(coroutine, name, trace=handed, source="job", **rules)
     try:
@@ -160,9 +165,7 @@ _INVITE_CLICKS = Quota(
 
 def create_api(config_name: str):
     app = Flask(__name__)
-    app.config.from_object(
-        get_config(config_name)
-    )
+    app.config.from_object(get_config(config_name))
 
     app.add_url_rule("/v1/health", "health", health)
     app.add_url_rule("/v1/invite", "invite", invite)
@@ -172,8 +175,10 @@ def create_api(config_name: str):
 
     return app
 
+
 def health():
     return "OK", 200
+
 
 def invite():
     """Count the place the invite link was shown in, up to a cap a minute so a flood
@@ -185,12 +190,14 @@ def invite():
     invite_url = current_app.config.get("INVITE_URL")
     return redirect(invite_url, code=302)
 
+
 def support():
     support_url = current_app.config.get("SUPPORT_URL")
     return redirect(support_url, code=302)
 
+
 def run_api(api: Flask, port: int = 5000):
-    cli = sys.modules['flask.cli']
+    cli = sys.modules["flask.cli"]
     cli.show_server_banner = lambda *x: None
 
     logger.info(f"Starting Webhook API on port {port}")

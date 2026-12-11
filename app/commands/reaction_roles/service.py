@@ -673,6 +673,7 @@ def menu_refusal(
 
     if not is_feature_on(document):
         return "reaction_roles.ui.errors.paused"
+
     if not guild.me.guild_permissions.manage_roles:
         return "reaction_roles.ui.errors.no_permission"
     return None
@@ -685,10 +686,13 @@ def refusal(
     Keiko can give and take it."""
     if not is_feature_on(document):
         return "reaction_roles.ui.errors.paused"
+
     if role_id not in menu.roles or guild.get_role(int(role_id)) is None:
         return "reaction_roles.ui.errors.role_gone"
+
     if not guild.me.guild_permissions.manage_roles:
         return "reaction_roles.ui.errors.no_permission"
+
     if role_id not in givable_role_ids(guild):
         return "reaction_roles.ui.errors.role_above"
     return None
@@ -785,6 +789,7 @@ class ReactionRolesFeature(GenericCogFeature):
         """Delete the message of every menu the dropped document held."""
         if context.guild is None:
             return
+
         for menu in menus_of(document):
             await self.best_effort(delete_menu(menu, context.guild), context)
 
@@ -792,6 +797,7 @@ class ReactionRolesFeature(GenericCogFeature):
         """Post each menu in its channel, one failure never stopping the next."""
         if context.guild is None:
             return
+
         for menu in menus:
             await self.best_effort(post_menu(menu, context.guild), context)
 

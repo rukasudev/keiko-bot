@@ -5,13 +5,20 @@ Uso:
     from tests.mocks import create_guild, create_member, MockTwitchAPI
 """
 
+from tests.mocks.database import (
+    MockCursor,
+    MockMongoClient,
+    MockMongoCollection,
+    MockMongoDatabase,
+    MockRedisClient,
+)
 from tests.mocks.discord import (
-    MockRole,
     MockChannel,
-    MockMember,
     MockGuild,
-    MockMessage,
     MockInteraction,
+    MockMember,
+    MockMessage,
+    MockRole,
     MockVoiceChannel,
     MockVoiceState,
     create_guild,
@@ -20,27 +27,16 @@ from tests.mocks.discord import (
     member_removed,
     voice_change,
 )
-
+from tests.mocks.kick import MockKickAPI
 from tests.mocks.twitch import (
     MockTwitchAPI,
     StreamInfo,
     UserInfo,
 )
-
-from tests.mocks.kick import MockKickAPI
-
 from tests.mocks.youtube import (
+    ChannelInfo,
     MockYouTubeAPI,
     VideoInfo,
-    ChannelInfo,
-)
-
-from tests.mocks.database import (
-    MockRedisClient,
-    MockMongoClient,
-    MockMongoDatabase,
-    MockMongoCollection,
-    MockCursor,
 )
 
 __all__ = [

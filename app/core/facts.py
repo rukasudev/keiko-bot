@@ -159,6 +159,7 @@ def address(owner: str, name: str) -> str:
     catalog declares it, else the owner's own."""
     if name in global_catalog().facts:
         return f"{GLOBAL}.facts.{name}"
+
     if owner == GLOBAL:
         raise FactError(f"${name} is no fact of app/core/global.yml")
     return f"{owner}.facts.{name}"
@@ -207,11 +208,14 @@ def checked_value(leaf: Leaf, spec: FactSpec) -> str | None:
     """Why a rule's leaf cannot compare its fact of type `spec`, None when it can."""
     if spec.type == "boolean" and (leaf.matches is not None or leaf.count is not None):
         return "a boolean fact is tested with is, in, not_in or present"
+
     for value in leaf.compared():
         if spec.type == "boolean" and str(value).lower() not in ("true", "false"):
             return f"{value!r} is no boolean"
+
         if spec.type == "enum" and str(value) not in (spec.values or ()):
             return f"{value!r} is none of {list(spec.values or ())}"
+
         if spec.type == "number" and (
             isinstance(value, bool) or not isinstance(value, int)
         ):
@@ -235,8 +239,10 @@ def finished_texts(node: Any) -> Any:
     `$`; a text that still reads a token keeps it for the pass that fills it."""
     if isinstance(node, list):
         return [finished_texts(item) for item in node]
+
     if not isinstance(node, dict):
         return node
+
     if _is_text(node):
         return {
             locale: finished(text) if isinstance(text, str) else text
@@ -267,10 +273,13 @@ def _written_in(
             _written_in(item, name, shared, f"{where}[{index}]")
             for index, item in enumerate(node)
         ]
+
     if isinstance(node, str):
         return _whole_shared_text(node, name, shared, where)
+
     if not isinstance(node, dict):
         return node
+
     if set(node) == {"ref"}:
         raise TextError(
             name,
@@ -295,6 +304,7 @@ def _whole_shared_text(
 ) -> Any:
     if not (value.startswith("${ref.") and value.endswith("}")):
         return value
+
     try:
         found = pieces(value)
     except TokenError as error:
@@ -302,6 +312,7 @@ def _whole_shared_text(
     token = found[0] if len(found) == 1 else None
     if not isinstance(token, Token) or token.kind != "ref":
         return value
+
     try:
         return _shared(token.name, shared).model_dump(by_alias=True)
     except FactError as error:
@@ -333,6 +344,7 @@ def _member(token: Token, locale: str) -> str | None:
     entry = context_entry(token.name) if token.kind == "context" else None
     if entry is None or entry.each is None:
         return None
+
     family, _dot, member = token.name.partition(".")
     known = _members(entry.each)
     if member not in known:
@@ -360,6 +372,7 @@ def _members(each: str) -> dict[str, dict[str, str]]:
             group: {locale: _slash_path((names,), locale) for locale in LOCALES}
             for group, names in groups.items()
         }
+
     found: dict[str, dict[str, str]] = {}
     for command in commands():
         slash = _slash(command)
@@ -391,6 +404,7 @@ def _slash(command: Command) -> dict[str, Any]:
     path = copy_file(command.key)
     if path is None:
         return {}
+
     document = strict_yaml(path.read_text(encoding="utf-8"), _name(path)) or {}
     return dict((document.get("command") or {}).get("slash") or {})
 

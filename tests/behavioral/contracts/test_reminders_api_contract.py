@@ -16,6 +16,7 @@ reminder at all.
 These tests pin the payload, because the failure is invisible from inside the
 bot: the call returns a JSON body with no id, and nothing else goes wrong.
 """
+
 import re
 
 import pytest
@@ -40,11 +41,18 @@ class FakeReminderAPI:
         self.created.append(reminder_data)
         return self._response
 
-    def update_reminder(self, reminder_id, date_tz, rrule=None, timezone=None, time_tz=None):
-        self.updated.append({
-            "reminder_id": reminder_id, "date_tz": date_tz,
-            "rrule": rrule, "timezone": timezone, "time_tz": time_tz,
-        })
+    def update_reminder(
+        self, reminder_id, date_tz, rrule=None, timezone=None, time_tz=None
+    ):
+        self.updated.append(
+            {
+                "reminder_id": reminder_id,
+                "date_tz": date_tz,
+                "rrule": rrule,
+                "timezone": timezone,
+                "time_tz": time_tz,
+            }
+        )
         return {"id": reminder_id}
 
 
@@ -57,10 +65,6 @@ def api(monkeypatch):
     )
     return fake
 
-
-# --------------------------------------------------------------------------
-# The payload contract
-# --------------------------------------------------------------------------
 
 def test_a_scheduled_reminder_sends_date_and_time_in_their_own_fields(api):
     """Broke as: the hour was folded into date_tz as an offset-aware datetime."""
@@ -83,8 +87,10 @@ def test_date_tz_never_carries_a_clock_or_an_offset(api):
     ):
         api.created.clear()
         reminders_service.create_reminder(
-            "birthday_reminder", "10-28",
-            timezone_name=timezone_name, notification_time=notification_time,
+            "birthday_reminder",
+            "10-28",
+            timezone_name=timezone_name,
+            notification_time=notification_time,
         )
         sent = str(api.created[0]["date_tz"])
         assert "+" not in sent and ":" not in sent, sent
@@ -125,10 +131,6 @@ def test_updating_a_reminder_uses_the_same_split(api):
     assert ISO_DATE.match(str(sent["date_tz"])), sent["date_tz"]
     assert sent["time_tz"] == "14:00"
 
-
-# --------------------------------------------------------------------------
-# A refusal must be diagnosable and must never look like success
-# --------------------------------------------------------------------------
 
 def test_a_refused_creation_returns_nothing_and_says_why(monkeypatch, caplog):
     """The old log said only "Failed", which is why the cause took a database

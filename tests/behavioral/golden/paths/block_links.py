@@ -2,6 +2,7 @@
 exceções?"), the exceptions screen its Configurar opens (exempt channels and
 roles, popular websites and the custom links in block-all; channels and roles in
 allow-all, where the blocked links sit beside them), review."""
+
 from tests.behavioral.flows.block_links import (
     ANSWER_FIELD,
     CHANNEL_EXCEPTIONS,

@@ -24,6 +24,10 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
+
+from app.core.commands import REPOSITORY, RefusedFile, strict_yaml
+from app.core.emoji import without_leading_emoji
+from app.core.tokens import TokenError, pieces, tokens
 from scripts.keiko.designdoc.render import command_folders
 from scripts.keiko.designdoc.writer import (
     LayoutError,
@@ -32,10 +36,6 @@ from scripts.keiko.designdoc.writer import (
     reordered,
     replaced,
 )
-
-from app.core.commands import REPOSITORY, RefusedFile, strict_yaml
-from app.core.emoji import without_leading_emoji
-from app.core.tokens import TokenError, pieces, tokens
 
 LOCALES = ("pt-br", "en-us")
 LANGUAGES = "app/languages"
@@ -287,9 +287,6 @@ def _texts_in(
             yield from _texts_in(child, f"{key}.{named}", [*steps, index], holder)
 
 
-# provenance ---------------------------------------------------------------
-
-
 def plain(text: str) -> str:
     """`text` as provenance compares it: Discord's markdown marks left out, its
     escapes read, its spaces one, in lower case."""
@@ -297,35 +294,6 @@ def plain(text: str) -> str:
     text = EMPHASIS.sub("", LINE_MARK.sub("", text))
     text = re.sub(r"\\(.)", r"\1", text)
     return re.sub(r"\s+", " ", text).strip().casefold()
-
-
-@cache
-def _patterns(words: str) -> tuple[tuple[re.Pattern[str], int, str], ...]:
-    variants = [words, *(line for line in words.split("\n") if "\n" in words)]
-    found = {}
-    for variant in variants:
-        for shape in (variant, without_leading_emoji(variant), variant.lstrip("• ")):
-            holed = plain(VARIABLE.sub(HOLE, shape))
-            literal = holed.replace(HOLE, "")
-            if holed in found or not re.search(r"\w", literal):
-                continue
-            parts = holed.split(HOLE)
-            holes = ["(.*?)"] * (len(parts) - 1)
-            if holes and not parts[-1]:
-                holes[-1] = "(.*)"
-            body = re.escape(parts[0]) + "".join(
-                hole + re.escape(part) for hole, part in zip(holes, parts[1:])
-            )
-            if len(re.sub(r"\W", "", literal)) < SHORTEST:
-                if holes:
-                    continue
-                pattern = f"^{body}$"
-            else:
-                start = r"(?<!\w)" if re.match(r"\w", holed) else ""
-                end = r"(?!\w)" if re.search(r"\w$", holed) else ""
-                pattern = start + body + end
-            found[holed] = (re.compile(pattern), len(literal), max(parts, key=len))
-    return tuple(found.values())
 
 
 @dataclass(frozen=True)
@@ -358,6 +326,35 @@ def _shown(words: str, shown: str) -> _Shown | None:
             holes = tuple(found.span(group) for group in range(1, pattern.groups + 1))
             best = _Shown(size, found.span(), holes)
     return best
+
+
+@cache
+def _patterns(words: str) -> tuple[tuple[re.Pattern[str], int, str], ...]:
+    variants = [words, *(line for line in words.split("\n") if "\n" in words)]
+    found = {}
+    for variant in variants:
+        for shape in (variant, without_leading_emoji(variant), variant.lstrip("• ")):
+            holed = plain(VARIABLE.sub(HOLE, shape))
+            literal = holed.replace(HOLE, "")
+            if holed in found or not re.search(r"\w", literal):
+                continue
+            parts = holed.split(HOLE)
+            holes = ["(.*?)"] * (len(parts) - 1)
+            if holes and not parts[-1]:
+                holes[-1] = "(.*)"
+            body = re.escape(parts[0]) + "".join(
+                hole + re.escape(part) for hole, part in zip(holes, parts[1:])
+            )
+            if len(re.sub(r"\W", "", literal)) < SHORTEST:
+                if holes:
+                    continue
+                pattern = f"^{body}$"
+            else:
+                start = r"(?<!\w)" if re.match(r"\w", holed) else ""
+                end = r"(?!\w)" if re.search(r"\w$", holed) else ""
+                pattern = start + body + end
+            found[holed] = (re.compile(pattern), len(literal), max(parts, key=len))
+    return tuple(found.values())
 
 
 def provenance(
@@ -402,9 +399,6 @@ def _scored(line: str, locale: str, found: Sequence[Place]) -> list[Json]:
         if not any(other.covers(drawn) for other, _ in kept):
             kept.append((drawn, place))
     return [{**place.json(), "score": drawn.size} for drawn, place in kept]
-
-
-# the standard -------------------------------------------------------------
 
 
 def standard(
@@ -675,9 +669,6 @@ SAID = {
 }
 
 
-# writing ------------------------------------------------------------------
-
-
 def written_text(place: Place, proposed: Mapping[str, str]) -> str:
     """The file of `place` with its text in both locales written as `proposed`, every
     other byte as it was, refused when a locale is missing or the loader that reads
@@ -748,9 +739,6 @@ def _copy_checked(place: Place, text: str) -> None:
             else:
                 continue
             raise Refused(f"{place.relative}: {place.key}: {problem}", place.key)
-
-
-# screens ------------------------------------------------------------------
 
 
 def lines(payload: Mapping[str, Any]) -> list[Json]:

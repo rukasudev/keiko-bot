@@ -5,6 +5,7 @@ that has to hold: choosing a section EDITS the message instead of sending
 another one (otherwise every look leaves a trail of dead embeds), the sections
 are built lazily, and a section that fails does not take the menu down with it.
 """
+
 import discord
 import pytest
 
@@ -24,11 +25,17 @@ def sections(counter=None):
             if counter is not None:
                 counter.append(name)
             return embed(name)
+
         return _build
 
     return [
         {"key": "funnel", "label": "Funnel", "emoji": "📉", "build": build("funnel")},
-        {"key": "friction", "label": "Friction", "emoji": "🧱", "build": build("friction")},
+        {
+            "key": "friction",
+            "label": "Friction",
+            "emoji": "🧱",
+            "build": build("friction"),
+        },
         {"key": "churn", "label": "Churn", "emoji": "🚪", "build": build("churn")},
     ]
 
@@ -36,8 +43,9 @@ def sections(counter=None):
 async def browsing(scenario_factory, built=None):
     """The browser sent as a command's answer: its first section on screen."""
     scenario = scenario_factory()
-    await scenario.run(ReportBrowser(sections(built), placeholder="Pick one").send,
-                       name="/report")
+    await scenario.run(
+        ReportBrowser(sections(built), placeholder="Pick one").send, name="/report"
+    )
     return scenario
 
 
@@ -102,8 +110,26 @@ async def test_it_uses_followup_when_the_interaction_was_already_deferred(
 
     await scenario.run(deferred, name="/report")
 
-    assert [event["kind"] for event in bot_events(scenario)] == ["defer", "followup_send"]
+    assert [event["kind"] for event in bot_events(scenario)] == [
+        "defer",
+        "followup_send",
+    ]
     scenario.expect_message(kind="send", title_contains="funnel", ephemeral=True)
+
+
+def _as_sections():
+    return [ReportSection(**section) for section in sections()]
+
+
+def _long_section():
+    return [
+        ReportSection(
+            key="long",
+            label="L" * 200,
+            build=_built(embed("long")),
+            description="D" * 200,
+        )
+    ]
 
 
 def test_menu_labels_respect_the_discord_select_limit():
@@ -123,18 +149,8 @@ def test_one_choice_at_a_time():
     assert view.children[0].max_values == 1
 
 
-def _as_sections():
-    return [ReportSection(**section) for section in sections()]
-
-
 def _built(shown):
     async def build():
         return shown
+
     return build
-
-
-def _long_section():
-    return [ReportSection(
-        key="long", label="L" * 200, build=_built(embed("long")),
-        description="D" * 200,
-    )]

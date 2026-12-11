@@ -133,6 +133,7 @@ class SubscriptionFeature(GenericCogFeature):
         composition = self.definition.composition
         if self._gated() or composition is None:
             return document
+
         for item in items_of(document, composition.key):
             await self.subscribe(None, item)
         return document
@@ -154,6 +155,7 @@ class SubscriptionFeature(GenericCogFeature):
         """A new item subscribes before it is saved, outside dev."""
         if self._gated():
             return
+
         await self.subscribe(None, item)
 
     async def before_item_replaced(
@@ -162,6 +164,7 @@ class SubscriptionFeature(GenericCogFeature):
         """A new name is subscribed before the edit is saved, outside dev."""
         if self._gated() or _name(old, self.item_key) == _name(new, self.item_key):
             return
+
         await self.subscribe(None, new)
 
     async def after_item_replaced(
@@ -170,6 +173,7 @@ class SubscriptionFeature(GenericCogFeature):
         """The old name is let go once the edit is saved, outside dev."""
         if self._gated() or _name(old, self.item_key) == _name(new, self.item_key):
             return
+
         await self.release(old)
 
     async def after_item_removed(
@@ -185,6 +189,7 @@ class SubscriptionFeature(GenericCogFeature):
         composition = self.definition.composition
         if composition is None:
             return
+
         for item in items_of(document, composition.key):
             await self.release(item)
 

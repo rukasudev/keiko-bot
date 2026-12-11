@@ -19,6 +19,7 @@ def normalize_locale(locale: Any) -> str:
     supported = [entry.lower() for entry in supported_locales]
     if value in supported:
         return value
+
     prefix = value.split("-")[0]
     for entry in supported:
         if entry.startswith(prefix):

@@ -8,7 +8,7 @@ in `tests/core/conftest.py`).
 
 import logging
 from types import SimpleNamespace
-from typing import Any, List
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
@@ -106,7 +106,7 @@ class Loose(Cog):
     """A cog whose module has no `setup(bot)`."""
 
 
-def _recorder(calls: List[str], name: str, answer: Any = None):
+def _recorder(calls: list[str], name: str, answer: Any = None):
     async def hook(_context: Any) -> Any:
         calls.append(name)
         return answer
@@ -114,7 +114,7 @@ def _recorder(calls: List[str], name: str, answer: Any = None):
     return hook
 
 
-def _failing(calls: List[str], name: str):
+def _failing(calls: list[str], name: str):
     async def hook(_context: Any) -> None:
         calls.append(name)
         raise RuntimeError(f"{name} broke")
@@ -351,7 +351,7 @@ def test_answering_the_prefix_is_derived_from_the_prefix_hook(declare):
 
 
 def test_member_hooks_run_by_join_stage_then_in_the_declared_order(declare):
-    calls: List[str] = []
+    calls: list[str] = []
     declare(
         Command("announces", hooks=Hooks(member_joined=_recorder(calls, "announces"))),
         Command("quiet"),
@@ -383,7 +383,7 @@ def test_member_hooks_run_by_join_stage_then_in_the_declared_order(declare):
 async def test_a_failing_hook_never_stops_the_next_one(
     declare, caplog, hook, run, context
 ):
-    calls: List[str] = []
+    calls: list[str] = []
     declare(
         Command("broken", hooks=Hooks(**{hook: _failing(calls, "broken")})),
         Command("next", hooks=Hooks(**{hook: _recorder(calls, "next")})),
@@ -400,7 +400,7 @@ async def test_a_failing_hook_never_stops_the_next_one(
 
 
 async def test_the_first_prefix_hook_that_answers_wins(declare):
-    calls: List[str] = []
+    calls: list[str] = []
     declare(
         Command("declines", hooks=Hooks(prefixed_message=_recorder(calls, "d", False))),
         Command("answers", hooks=Hooks(prefixed_message=_recorder(calls, "a", True))),
@@ -418,8 +418,8 @@ async def test_the_first_prefix_hook_that_answers_wins(declare):
 
 
 async def test_a_failing_prefix_hook_ends_the_prefix_chain(declare):
-    calls: List[str] = []
-    seen: List[MessageSent] = []
+    calls: list[str] = []
+    seen: list[MessageSent] = []
 
     async def every(context: MessageSent) -> None:
         seen.append(context)
@@ -441,7 +441,7 @@ async def test_a_failing_prefix_hook_ends_the_prefix_chain(declare):
 
 
 async def test_a_declined_prefix_leaves_the_message_unhandled(declare):
-    seen: List[MessageSent] = []
+    seen: list[MessageSent] = []
 
     async def every(context: MessageSent) -> None:
         seen.append(context)
@@ -463,7 +463,7 @@ async def test_a_declined_prefix_leaves_the_message_unhandled(declare):
 
 
 async def test_a_message_off_the_prefix_reaches_only_the_message_hooks(declare):
-    calls: List[str] = []
+    calls: list[str] = []
     declare(
         Command("answers", hooks=Hooks(prefixed_message=_recorder(calls, "a", True))),
         Command("every", hooks=Hooks(message_sent=_recorder(calls, "every"))),
@@ -479,8 +479,8 @@ async def test_a_message_off_the_prefix_reaches_only_the_message_hooks(declare):
 
 
 async def test_a_prefix_that_cannot_be_read_skips_only_the_prefix_hooks(declare):
-    calls: List[str] = []
-    seen: List[MessageSent] = []
+    calls: list[str] = []
+    seen: list[MessageSent] = []
 
     async def every(context: MessageSent) -> None:
         calls.append("every")
@@ -502,7 +502,7 @@ async def test_a_prefix_that_cannot_be_read_skips_only_the_prefix_hooks(declare)
 
 
 async def test_a_direct_message_reaches_only_the_message_hooks(declare):
-    seen: List[MessageSent] = []
+    seen: list[MessageSent] = []
 
     async def every(context: MessageSent) -> None:
         seen.append(context)
@@ -523,7 +523,7 @@ async def test_a_reaction_reaches_every_reaction_hook_in_the_declared_order(decl
     """Step 52 round 9: a member's reaction added to or taken from a server's message
     reaches each command that reads reactions, in the declared order, one failing
     never stopping the next."""
-    calls: List[str] = []
+    calls: list[str] = []
     declare(
         Command("first", hooks=Hooks(reaction_changed=_failing(calls, "react-1"))),
         Command("none"),
@@ -539,7 +539,7 @@ async def test_a_reaction_reaches_every_reaction_hook_in_the_declared_order(decl
 
 
 async def test_edit_and_guild_join_and_leave_hooks_run_in_the_declared_order(declare):
-    calls: List[str] = []
+    calls: list[str] = []
     declare(
         Command(
             "first",
@@ -570,7 +570,7 @@ async def test_edit_and_guild_join_and_leave_hooks_run_in_the_declared_order(dec
 
 
 async def test_leave_and_voice_hooks_run_in_the_declared_order(declare):
-    calls: List[str] = []
+    calls: list[str] = []
     declare(
         Command(
             "first",
@@ -598,9 +598,9 @@ async def test_leave_and_voice_hooks_run_in_the_declared_order(declare):
 
 
 @pytest.fixture
-def heard(declare: Any) -> List[Any]:
+def heard(declare: Any) -> list[Any]:
     """What a command listening to calls and to members leaving is handed."""
-    contexts: List[Any] = []
+    contexts: list[Any] = []
 
     async def hear(context: Any) -> None:
         contexts.append(context)
@@ -668,7 +668,7 @@ def test_the_views_and_dynamic_items_of_every_command_are_gathered(
 
 
 def test_a_reminder_reaches_the_command_that_owns_its_title(declare):
-    handled: List[Reminder] = []
+    handled: list[Reminder] = []
     declare(Command("owner", reminders={"renewal": handled.append}))
 
     assert dispatch.reminder(Reminder("1", "renewal", "notes"))
@@ -689,7 +689,7 @@ def test_a_webhook_event_reaches_the_command_that_registered_it(declare):
 
 
 async def test_due_schedules_reach_the_command_that_owns_their_kind(declare):
-    handled: List[Any] = []
+    handled: list[Any] = []
 
     async def due(schedules: Any) -> None:
         handled.append(list(schedules))

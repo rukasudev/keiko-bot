@@ -1,6 +1,7 @@
 """The English operator screens of /admin insights, each number beside its base."""
 
-from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, TypedDict
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Any, TypedDict
 
 import discord
 
@@ -44,7 +45,7 @@ EVENT_ICONS = {
 }
 
 
-async def build_friction_embed(feature: Optional[str] = None) -> discord.Embed:
+async def build_friction_embed(feature: str | None = None) -> discord.Embed:
     """The steps that reject people the most, ranked by failures."""
     rows = (await analytics_reports.friction(feature))[:10]
     if not rows:
@@ -73,7 +74,7 @@ DROPOFF_REASONS = {
 }
 
 
-async def build_dropoff_embed(feature: Optional[str] = None) -> discord.Embed:
+async def build_dropoff_embed(feature: str | None = None) -> discord.Embed:
     """The steps where unfinished setups stopped, with what most likely stopped them."""
     rows = await analytics_reports.dropoff(feature)
     if not rows:
@@ -192,7 +193,7 @@ async def build_churn_embed() -> discord.Embed:
     )
 
 
-def _at_risk_line(row: Dict[str, Any]) -> str:
+def _at_risk_line(row: dict[str, Any]) -> str:
     quiet = (
         f"quiet **{row['days_quiet']}d**"
         if row["days_quiet"] is not None
@@ -206,7 +207,7 @@ def _at_risk_line(row: Dict[str, Any]) -> str:
     return f"`{row['guild_id']}` — {quiet}, {deliveries}"
 
 
-def _population_line(label: str, population: Dict[str, Any]) -> str:
+def _population_line(label: str, population: dict[str, Any]) -> str:
     count = population.get("count", 0)
     if not count:
         return f"**{label}** — N=0"
@@ -253,7 +254,7 @@ async def build_pipeline_embed() -> discord.Embed:
     return base_embed("🩺 Analytics pipeline", "\n".join(lines))
 
 
-async def build_config_usage_embed(feature: Optional[str] = None) -> discord.Embed:
+async def build_config_usage_embed(feature: str | None = None) -> discord.Embed:
     """Settings nobody fills in — read from what is stored, so it needs no event."""
     rows = await analytics_reports.unused_settings()
     if feature:
@@ -277,7 +278,7 @@ async def build_config_usage_embed(feature: Optional[str] = None) -> discord.Emb
     )
 
 
-async def build_step_timing_embed(feature: Optional[str] = None) -> discord.Embed:
+async def build_step_timing_embed(feature: str | None = None) -> discord.Embed:
     """The slowest steps by median time, and what people picked on them."""
     rows = await analytics_reports.step_durations(feature)
     if not rows:
@@ -313,7 +314,7 @@ def _seconds(milliseconds: int) -> str:
     return f"{seconds / 60:.1f}min"
 
 
-def insight_sections() -> List[InsightSection]:
+def insight_sections() -> list[InsightSection]:
     """The screens /admin insights offers, ordered by how often they matter."""
     return [
         {

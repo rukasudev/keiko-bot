@@ -21,15 +21,16 @@ one, both ways; a translation goes into the reader's own language, told in the
 server's; in a DM, and in a server whose settings are not saved yet, Keiko answers
 in the person's own language.
 """
+
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import discord
 import pytest
 
-from app.decorators import keiko_admin_only
 from app.core.servers import interaction_language
 from app.core.utils import ml
+from app.decorators import keiko_admin_only
 from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server
 from tests.helpers.components import card_texts
@@ -92,7 +93,9 @@ async def test_a_panel_and_its_side_actions_speak_the_servers_language(
         title_contains=ml("default_roles.command.stats.title", server)
     )
     await scenario.click(ml("buttons.help.label", server))
-    help_screen = scenario.expect_message(title_contains=ml("buttons.help.label", server))
+    help_screen = scenario.expect_message(
+        title_contains=ml("buttons.help.label", server)
+    )
 
     assert stats["ephemeral"] is True and help_screen["ephemeral"] is True
     assert ml("buttons.history.label", OTHER[server]) not in scenario.transcript
@@ -104,7 +107,9 @@ async def test_an_error_speaks_the_servers_language(deps, server):
     recorded_server(deps.mongo_client, guild.id, language=server)
     member = create_member(guild, id=555, name="Member")
     member.guild_permissions = discord.Permissions.none()
-    interaction = MockInteraction(user=member, guild=guild, locale=DISCORD[OTHER[server]])
+    interaction = MockInteraction(
+        user=member, guild=guild, locale=DISCORD[OTHER[server]]
+    )
 
     @keiko_admin_only
     async def command(_cog, _interaction):
@@ -173,9 +178,13 @@ async def test_a_slash_command_answers_in_the_servers_language(deps, server):
 
 
 @LANGUAGES
-async def test_a_direct_message_command_answers_in_the_persons_own_language(deps, server):
+async def test_a_direct_message_command_answers_in_the_persons_own_language(
+    deps, server
+):
     interaction = MockInteraction(
-        user=create_member(create_guild(), id=555), guild=create_guild(), locale=DISCORD[server]
+        user=create_member(create_guild(), id=555),
+        guild=create_guild(),
+        locale=DISCORD[server],
     )
     interaction.guild = None
     interaction.guild_id = None
@@ -217,10 +226,17 @@ async def test_a_translation_goes_into_the_readers_language_told_in_the_servers(
 
     def translate(content, locale):
         asked.append(locale)
-        return {"src": "🇧🇷", "dest": "🇺🇸", "original": content, "translated_message": "hi"}
+        return {
+            "src": "🇧🇷",
+            "dest": "🇺🇸",
+            "original": content,
+            "translated_message": "hi",
+        }
 
     monkeypatch.setattr(GoogleTranslate, "translate", staticmethod(translate))
-    message = create_message(content="oi", author=interaction.user, channel=guild.text_channels[0])
+    message = create_message(
+        content="oi", author=interaction.user, channel=guild.text_channels[0]
+    )
     message.jump_url = "https://discord.com/channels/1/2/3"
 
     await the_tree_checks(interaction)
@@ -240,7 +256,9 @@ def _member_interaction(deps, server):
 
 
 async def _answer_in_its_locale(interaction):
-    await interaction.response.send_message(ml("buttons.help.label", interaction.locale))
+    await interaction.response.send_message(
+        ml("buttons.help.label", interaction.locale)
+    )
 
 
 @LANGUAGES
@@ -252,7 +270,9 @@ async def test_a_generic_button_answers_in_the_servers_language(deps, server):
 
     await button.callback(interaction)
 
-    assert interaction.get_last_response()["content"] == ml("buttons.help.label", server)
+    assert interaction.get_last_response()["content"] == ml(
+        "buttons.help.label", server
+    )
 
 
 @LANGUAGES
@@ -266,11 +286,15 @@ async def test_a_select_answers_in_the_servers_language(deps, server):
 
     await select.callback(interaction)
 
-    assert interaction.get_last_response()["content"] == ml("buttons.help.label", server)
+    assert interaction.get_last_response()["content"] == ml(
+        "buttons.help.label", server
+    )
 
 
 @LANGUAGES
-async def test_a_confirmation_answers_in_the_language_its_screen_was_drawn_in(deps, server):
+async def test_a_confirmation_answers_in_the_language_its_screen_was_drawn_in(
+    deps, server
+):
     from app.ui.confirm_action import ConfirmActionView
 
     interaction = _member_interaction(deps, server)
@@ -279,7 +303,9 @@ async def test_a_confirmation_answers_in_the_language_its_screen_was_drawn_in(de
     await view.confirm.callback(interaction)
 
     assert view.confirm.label == ml("buttons.confirm.label", server)
-    assert interaction.get_last_response()["content"] == ml("buttons.help.label", server)
+    assert interaction.get_last_response()["content"] == ml(
+        "buttons.help.label", server
+    )
 
 
 async def test_a_failed_language_read_reaches_the_error_handler_even_without_a_command(
@@ -295,7 +321,9 @@ async def test_a_failed_language_read_reaches_the_error_handler_even_without_a_c
         raise RuntimeError("mongo is down")
 
     monkeypatch.setattr(servers, "interaction_language", broken)
-    interaction = SimpleNamespace(extras={}, locale=discord.Locale("pt-BR"), command=None)
+    interaction = SimpleNamespace(
+        extras={}, locale=discord.Locale("pt-BR"), command=None
+    )
 
     with pytest.raises(discord.app_commands.AppCommandError, match="mongo is down"):
         await _keiko().tree.interaction_check(interaction)

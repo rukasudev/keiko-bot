@@ -5,14 +5,14 @@ from discord.ext import commands
 
 from app import logger
 from app.bot import DiscordBot
-from app.ui.embed import response_error_embed
-from app.ui.message_actions import carrying, error_items
 from app.constants import LogTypes as logconstants
-from app.exceptions import ErrorContext
 from app.core import analytics, metrics, utils
 from app.core.app_commands import english_path
 from app.core.trace import trace_scope
+from app.exceptions import ErrorContext
 from app.types.cogs import Cog
+from app.ui.embed import response_error_embed
+from app.ui.message_actions import carrying, error_items
 
 
 class Errors(Cog, name="errors"):
@@ -56,7 +56,9 @@ class Errors(Cog, name="errors"):
         feature = getattr(interaction.command, "_attr", None)
         exc_info = (type(failure), failure, failure.__traceback__)
 
-        stack = utils.format_traceback_message("".join(traceback.format_exception(*exc_info)))
+        stack = utils.format_traceback_message(
+            "".join(traceback.format_exception(*exc_info))
+        )
         error_message = (
             f"The following command raised an exception: **{command_name}**"
             f"```{type(failure).__name__}: {failure}```\n**Traceback**```{stack}```"

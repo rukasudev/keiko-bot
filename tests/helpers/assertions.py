@@ -1,6 +1,7 @@
 """Reads over nested documents, for asserting what a log or a payload carries."""
 
-from typing import Any, Iterator
+from collections.abc import Iterator
+from typing import Any
 
 
 def keys_in(node: Any) -> Iterator[str]:

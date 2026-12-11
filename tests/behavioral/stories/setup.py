@@ -3,6 +3,7 @@ groups, lists and messages, the optionals page, the single choice and the text
 steps, the review, the questions after it and the activation; and /setup's own card,
 its pages, the server settings and the greeting; a member's refusal, /ajuda and
 /convidar."""
+
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -57,8 +58,13 @@ async def setup_frame_counted(walk):
     walk.shoot(scenario, "filled")
 
 
-golden("setup_frame", "editing", birthdays.FORM, "manager_edit_one_step",
-       "settings.editing")
+golden(
+    "setup_frame",
+    "editing",
+    birthdays.FORM,
+    "manager_edit_one_step",
+    "settings.editing",
+)
 
 
 @walk("setup_frame", "subtitled", block_links.FORM)
@@ -164,6 +170,8 @@ async def panel_over_setup(walk):
     seed_document(walk.deps, roles.FORM, roles.ENABLED)
     scenario = await _from_setup(walk)
     walk.shoot(scenario)
+
+
 golden("intro", "pictured", block_links.FORM, "setup_abandoned", "form")
 golden("intro", "own_picture", birthdays.FORM, "setup_abandoned", "form")
 golden("intro", "platform", kick.FORM, "setup_abandoned", "form")
@@ -174,44 +182,111 @@ golden("card", "with_optionals", block_links.FORM, "setup_back", "optionals")
 golden("card", "required", kick.FORM, "setup_abandoned", "channel")
 golden("card", "previewed", kick.FORM, "setup_back", "channel+modal_submit")
 golden("card", "edited_by_field", roles.FORM, "setup_happy", "review+done@setup_happy")
-golden("card", "saves", block_links.FORM, "manager_edit_one_step",
-       "link_settings.editing")
+golden(
+    "card", "saves", block_links.FORM, "manager_edit_one_step", "link_settings.editing"
+)
 
-golden("field", "value_select", birthdays.FORM, "setup_happy",
-       "channel+timezone=America_Sao_Paulo")
-golden("field", "multi_select", block_links.FORM, "setup_back",
-       "exceptions+allowed_links=youtube.com")
-golden("field", "channel_select", birthdays.FORM, "setup_abandoned",
-       "channel+channel=general")
-golden("field", "selects", roles.FORM, "setup_abandoned",
-       "roles_for_members+default_roles=Member")
-golden("field", "user_select", birthdays.FORM, "manager_add_item",
-       "birthday_member_config.editing+user=Amiga")
-golden("field", "modal_input", birthdays.FORM, "manager_add_item",
-       "birthday_member_config.editing+modal_submit")
-golden("field", "title_content", birthdays.FORM, "manager_edit_one_step",
-       "settings.editing")
-golden("field", "file_upload", "welcome_messages", "setup_custom_image",
-       empty="channel+welcome_design=custom_only",
-       sent="channel+modal_submit@setup_custom_image")
-golden("field", "default_or_custom", kick.FORM, "setup_happy",
-       default="channel+channel=general",
-       custom="channel+back@setup_happy")
-golden("field", "one_typed_value", block_links.FORM, "manager_edit_one_step",
-       "link_settings.editing+modal_submit")
+golden(
+    "field",
+    "value_select",
+    birthdays.FORM,
+    "setup_happy",
+    "channel+timezone=America_Sao_Paulo",
+)
+golden(
+    "field",
+    "multi_select",
+    block_links.FORM,
+    "setup_back",
+    "exceptions+allowed_links=youtube.com",
+)
+golden(
+    "field",
+    "channel_select",
+    birthdays.FORM,
+    "setup_abandoned",
+    "channel+channel=general",
+)
+golden(
+    "field",
+    "selects",
+    roles.FORM,
+    "setup_abandoned",
+    "roles_for_members+default_roles=Member",
+)
+golden(
+    "field",
+    "user_select",
+    birthdays.FORM,
+    "manager_add_item",
+    "birthday_member_config.editing+user=Amiga",
+)
+golden(
+    "field",
+    "modal_input",
+    birthdays.FORM,
+    "manager_add_item",
+    "birthday_member_config.editing+modal_submit",
+)
+golden(
+    "field",
+    "title_content",
+    birthdays.FORM,
+    "manager_edit_one_step",
+    "settings.editing",
+)
+golden(
+    "field",
+    "file_upload",
+    "welcome_messages",
+    "setup_custom_image",
+    empty="channel+welcome_design=custom_only",
+    sent="channel+modal_submit@setup_custom_image",
+)
+golden(
+    "field",
+    "default_or_custom",
+    kick.FORM,
+    "setup_happy",
+    default="channel+channel=general",
+    custom="channel+back@setup_happy",
+)
+golden(
+    "field",
+    "one_typed_value",
+    block_links.FORM,
+    "manager_edit_one_step",
+    "link_settings.editing+modal_submit",
+)
 golden("field", "member_picture", birthdays.FORM, "manager_search", "screen.date+Amiga")
 
 golden("group", "on_card", roles.FORM, "setup_abandoned", "roles_for_members")
-golden("group", "collapsed", roles.FORM, "setup_with_a_rung",
-       card="roles_for_members+back@setup_with_a_rung",
-       screen="screen+done@setup_with_a_rung")
-golden("group", "opens_a_screen", roles.FORM, "manager_add_rung",
-       panel="form.panel", screen="roles_by_time.screen")
+golden(
+    "group",
+    "collapsed",
+    roles.FORM,
+    "setup_with_a_rung",
+    card="roles_for_members+back@setup_with_a_rung",
+    screen="screen+done@setup_with_a_rung",
+)
+golden(
+    "group",
+    "opens_a_screen",
+    roles.FORM,
+    "manager_add_rung",
+    panel="form.panel",
+    screen="roles_by_time.screen",
+)
 golden("group", "beside_a_heading", birthdays.FORM, "manager_add_item", "form.panel")
 golden("group", "plain_lines", birthdays.FORM, "manager_add_item", "form.panel")
 
-golden("list", "bullets", block_links.FORM, "setup_custom_links",
-       "link_settings+done@setup_custom_links")
+golden(
+    "list",
+    "bullets",
+    block_links.FORM,
+    "setup_custom_links",
+    "link_settings+done@setup_custom_links",
+)
 golden("list", "blocks", kick.FORM, "manager_add_item", "form.streamers_panel")
 golden("list", "searched", birthdays.FORM, "manager_add_item", "form.panel")
 
@@ -229,7 +304,9 @@ async def list_collapsed(walk):
         for index, (amount, unit) in enumerate(LADDER):
             await scenario.click("add:role_ladder")
             await roles.submit_time(scenario, amount, unit)
-            await scenario.select_option(LADDER_ROLES[walk.locale][index], target="role")
+            await scenario.select_option(
+                LADDER_ROLES[walk.locale][index], target="role"
+            )
             await scenario.click("done")
             if index in (0, 1):
                 walk.shoot(scenario, ("one", "two")[index])
@@ -285,8 +362,14 @@ async def messages_one(walk):
     walk.shoot(scenario, message=admin_screen(scenario))
 
 
-golden("messages", "with_parts", "welcome_messages", "setup_custom_image",
-       screen="screen", typed="screen+modal_submit")
+golden(
+    "messages",
+    "with_parts",
+    "welcome_messages",
+    "setup_custom_image",
+    screen="screen",
+    typed="screen+modal_submit",
+)
 
 
 @walk("messages", "none_offered", reaction_roles.FORM)
@@ -299,17 +382,42 @@ async def messages_none_offered(walk):
     walk.shoot(scenario, "none", message=admin_screen(scenario))
 
 
-golden("design_gallery", "on_card", "welcome_messages", "setup_back",
-       "channel+welcome_design=custom_blur")
-golden("design_gallery", "gallery", "welcome_messages", "manager_edit_design",
-       "design.editing")
+golden(
+    "design_gallery",
+    "on_card",
+    "welcome_messages",
+    "setup_back",
+    "channel+welcome_design=custom_blur",
+)
+golden(
+    "design_gallery",
+    "gallery",
+    "welcome_messages",
+    "manager_edit_design",
+    "design.editing",
+)
 
-golden("looked_up_picture", "pictured", "notifications_twitch", "setup_back",
-       "channel+modal_submit@setup_back")
-golden("looked_up_picture", "unknown", kick.FORM, "setup_back",
-       "channel+modal_submit@setup_back")
-golden("looked_up_picture", "on_review_and_panel", "notifications_twitch",
-       "manager_add_item", "form.streamers_panel")
+golden(
+    "looked_up_picture",
+    "pictured",
+    "notifications_twitch",
+    "setup_back",
+    "channel+modal_submit@setup_back",
+)
+golden(
+    "looked_up_picture",
+    "unknown",
+    kick.FORM,
+    "setup_back",
+    "channel+modal_submit@setup_back",
+)
+golden(
+    "looked_up_picture",
+    "on_review_and_panel",
+    "notifications_twitch",
+    "manager_add_item",
+    "form.streamers_panel",
+)
 
 
 @walk("optionals_page", "held", block_links.FORM)
@@ -323,35 +431,64 @@ async def optionals_page_held(walk):
     walk.shoot(scenario, "filled")
 
 
-golden("optionals_page", "edited", block_links.FORM, "manager_edit_one_step",
-       "link_settings.editing")
+golden(
+    "optionals_page",
+    "edited",
+    block_links.FORM,
+    "manager_edit_one_step",
+    "link_settings.editing",
+)
 
-golden("single_choice", "chosen", block_links.FORM, "setup_custom_links",
-       "match_type+option:_Todos_os_links_desse_site")
-golden("single_choice", "blocks", block_links.FORM, "setup_custom_links",
-       "match_type+done")
+golden(
+    "single_choice",
+    "chosen",
+    block_links.FORM,
+    "setup_custom_links",
+    "match_type+option:_Todos_os_links_desse_site",
+)
+golden(
+    "single_choice", "blocks", block_links.FORM, "setup_custom_links", "match_type+done"
+)
 
-golden("value_texts", "one_modal", reaction_roles.FORM,
-       "setup_reactions_with_their_emojis", card="channel+roles=Gamer,Artista",
-       typed="channel+modal_submit@setup_reactions_with_their_emojis")
-golden("value_texts", "refused", reaction_roles.FORM,
-       "setup_reactions_with_their_emojis", "emoji_not_found")
-golden("value_texts", "on_review_and_panel", reaction_roles.FORM,
-       "setup_reactions_with_their_emojis", "review+done@setup_reactions_with_their_emojis#2")
+golden(
+    "value_texts",
+    "one_modal",
+    reaction_roles.FORM,
+    "setup_reactions_with_their_emojis",
+    card="channel+roles=Gamer,Artista",
+    typed="channel+modal_submit@setup_reactions_with_their_emojis",
+)
+golden(
+    "value_texts",
+    "refused",
+    reaction_roles.FORM,
+    "setup_reactions_with_their_emojis",
+    "emoji_not_found",
+)
+golden(
+    "value_texts",
+    "on_review_and_panel",
+    reaction_roles.FORM,
+    "setup_reactions_with_their_emojis",
+    "review+done@setup_reactions_with_their_emojis#2",
+)
 
 
 @walk("value_texts", "several_modals", reaction_roles.FORM)
 async def value_texts_several_modals(walk):
     guild = reaction_roles.menu_server()
     reaction_roles.more_roles(guild, "Roxo")
-    scenario = await reaction_roles.open_card(walk.factory, walk.deps, walk.locale,
-                                              guild=guild)
+    scenario = await reaction_roles.open_card(
+        walk.factory, walk.deps, walk.locale, guild=guild
+    )
     await reaction_roles.pick_kind(scenario, "reactions")
-    await reaction_roles.pick_roles(scenario, "Gamer", "Artista", "Leitor", "Azul",
-                                    "Verde", "Roxo")
+    await reaction_roles.pick_roles(
+        scenario, "Gamer", "Artista", "Leitor", "Azul", "Verde", "Roxo"
+    )
     walk.shoot(scenario, "card")
     await scenario.click("customize:emojis$1")
     walk.shoot_modal(scenario, "second_modal")
+
 
 @walk("text", "modal", block_links.FORM)
 async def text_modal(walk):
@@ -363,17 +500,29 @@ async def text_modal(walk):
     walk.shoot_modal(scenario, "modal")
 
 
-golden("text", "pictured", "stream_elements_commands", "setup_abandoned",
-       "streamer.card+modal_submit@setup_abandoned")
-golden("text", "checked", block_links.FORM, "setup_validation_error_and_recover",
-       refused="link_not_recognized",
-       fixed="link.card+modal_submit@setup_validation_error_and_recover")
+golden(
+    "text",
+    "pictured",
+    "stream_elements_commands",
+    "setup_abandoned",
+    "streamer.card+modal_submit@setup_abandoned",
+)
+golden(
+    "text",
+    "checked",
+    block_links.FORM,
+    "setup_validation_error_and_recover",
+    refused="link_not_recognized",
+    fixed="link.card+modal_submit@setup_validation_error_and_recover",
+)
 
 golden("review", "standard", birthdays.FORM, "setup_happy", "review")
-golden("review", "described", "stream_elements_commands", "setup_happy",
-       "review.confirm")
-golden("review", "looked_up", "stream_elements_commands", "setup_happy",
-       "review.confirm")
+golden(
+    "review", "described", "stream_elements_commands", "setup_happy", "review.confirm"
+)
+golden(
+    "review", "looked_up", "stream_elements_commands", "setup_happy", "review.confirm"
+)
 golden("review", "closing_note", birthdays.FORM, "setup_happy", "review")
 golden("review", "previewed", birthdays.FORM, "setup_happy", "review")
 
@@ -383,8 +532,12 @@ golden("follow_up", "counted", roles.FORM, "setup_happy", "give_now")
 def _veterans(walk, count):
     guild = roles.server_where_keiko_gives_every_role()
     for index in range(count):
-        create_member(guild, id=VETERAN_ID + index, name=f"Veterana {index + 1}",
-                      joined_at=NOW - timedelta(days=10 + index))
+        create_member(
+            guild,
+            id=VETERAN_ID + index,
+            name=f"Veterana {index + 1}",
+            joined_at=NOW - timedelta(days=10 + index),
+        )
     walk.deps.bot.get_guild = lambda guild_id: guild
     return guild
 
@@ -422,9 +575,15 @@ async def follow_up_unanswered(walk):
     await scenario.expire()
     walk.shoot(scenario, "unanswered")
 
+
 golden("activation", "plain", birthdays.FORM, "setup_happy", "enabled")
-golden("activation", "with_jobs", roles.FORM, "setup_gives_the_roles_now",
-       "enabled+continue")
+golden(
+    "activation",
+    "with_jobs",
+    roles.FORM,
+    "setup_gives_the_roles_now",
+    "enabled+continue",
+)
 golden("activation", "disabled", birthdays.FORM, "manager_disable", "disabled")
 
 

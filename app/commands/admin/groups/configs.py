@@ -1,7 +1,5 @@
 """/admin configs: the operator ids Keiko reads and stores."""
 
-from typing import Union
-
 import discord
 from discord import app_commands
 from discord.app_commands import Choice
@@ -29,7 +27,7 @@ class Configs(Group, name="configs"):  # noqa: D101 - discord.py sends a Group's
         self,
         interaction: discord.Interaction,
         config: str,
-        value: Union[str],
+        value: str,
     ) -> None:
         """Store a new value for an operator id."""
         if not value.isdigit():

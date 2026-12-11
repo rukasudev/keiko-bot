@@ -4,13 +4,15 @@ and how long each outside dependency takes.
 Prometheus, never product analytics (docs/releasing.md, "Operational metrics"). Every
 label is a closed vocabulary, and no label is ever a guild or a user id.
 """
+
 import math
 import re
 import time
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, Iterator, Literal, Optional
+from typing import Any, Literal
 
 import discord
 from prometheus_client import Counter, Gauge, Histogram
@@ -64,7 +66,7 @@ DISCORD_ROUTES = tuple(
     (route, method, re.compile(pattern))
     for route, method, pattern in Dependencies.DISCORD_ROUTES
 )
-_requests: ContextVar[Optional[Dict[str, int]]] = ContextVar(
+_requests: ContextVar[dict[str, int] | None] = ContextVar(
     "interaction_requests", default=None
 )
 
@@ -113,13 +115,13 @@ VoiceUnit = Literal["xp", "seconds"]
 
 
 def record_interaction(
-    outcome: InteractionOutcome, error: Optional[BaseException] = None
+    outcome: InteractionOutcome, error: BaseException | None = None
 ) -> None:
     """Count one interaction by how it was answered."""
     INTERACTIONS.labels(outcome=outcome, code=discord_error_code(error)).inc()
 
 
-def discord_error_code(error: Optional[BaseException]) -> str:
+def discord_error_code(error: BaseException | None) -> str:
     """The JSON error code Discord answered with, such as 10062 or 40060, or empty."""
     if isinstance(error, discord.HTTPException) and error.code:
         return str(error.code)
@@ -130,7 +132,7 @@ def record_first_answer(interaction: Any) -> None:
     """Count how old `interaction` was when its first answer came back, by its kind
     (`command`, `component`, `modal` or `other`)."""
     kind = INTERACTION_KINDS.get(getattr(interaction, "type", None), "other")
-    created: Optional[datetime] = getattr(interaction, "created_at", None)
+    created: datetime | None = getattr(interaction, "created_at", None)
     if created is None:
         return
 
@@ -139,10 +141,10 @@ def record_first_answer(interaction: Any) -> None:
 
 
 @contextmanager
-def counting_discord_requests() -> Iterator[Dict[str, int]]:
+def counting_discord_requests() -> Iterator[dict[str, int]]:
     """Count the requests sent to Discord inside the block, one interaction's, by
     route; each route is observed once when it ends, a route it never used as 0."""
-    counted: Dict[str, int] = {}
+    counted: dict[str, int] = {}
     token = _requests.set(counted)
     try:
         yield counted

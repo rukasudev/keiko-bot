@@ -8,12 +8,14 @@ would have said "nothing to repair" about a database it never opened, because
 Nothing here reaches the network or a database: these cover the guards and the
 plan, which is where that failure lived.
 """
-from tests.mocks.database import fake_store
-from app.data import data, wait
+
 import os
 import sys
 
 import pytest
+
+from app.data import data, wait
+from tests.mocks.database import fake_store
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if ROOT not in sys.path:
@@ -24,15 +26,17 @@ from scripts.keiko.birthdays import repair  # noqa: E402
 pytestmark = pytest.mark.unit
 
 
-# --------------------------------------------------------------------------
-# Naming the target, and refusing the wrong one
-# --------------------------------------------------------------------------
-
-@pytest.mark.parametrize("url,expected", [
-    ("mongodb+srv://user:secret@cluster0.d7h6r.mongodb.net/guild", "cluster0.d7h6r.mongodb.net"),
-    ("mongodb://localhost:27017", "localhost:27017"),
-    ("", "unknown"),
-])
+@pytest.mark.parametrize(
+    "url,expected",
+    [
+        (
+            "mongodb+srv://user:secret@cluster0.d7h6r.mongodb.net/guild",
+            "cluster0.d7h6r.mongodb.net",
+        ),
+        ("mongodb://localhost:27017", "localhost:27017"),
+        ("", "unknown"),
+    ],
+)
 def test_the_host_is_shown_and_the_credential_never_is(url, expected):
     assert repair.mongo_host(url) == expected
 
@@ -46,7 +50,9 @@ def test_the_host_of_a_real_url_leaks_no_password():
 
 def test_asking_for_prod_and_getting_localhost_is_refused(monkeypatch):
     """The failure this tool already had, in the shape it had it."""
-    monkeypatch.setattr(repair, "mongo_url_from_environment", lambda: "mongodb://localhost:27017")
+    monkeypatch.setattr(
+        repair, "mongo_url_from_environment", lambda: "mongodb://localhost:27017"
+    )
 
     with pytest.raises(SystemExit) as exit_info:
         repair.load_for_apply("prod")
@@ -67,7 +73,9 @@ def test_a_missing_url_says_which_variable_to_set(monkeypatch):
 
 def test_missing_reminder_secrets_are_named_before_anything_opens(monkeypatch):
     monkeypatch.setattr(
-        repair, "mongo_url_from_environment", lambda: "mongodb+srv://x@cluster0.net/guild"
+        repair,
+        "mongo_url_from_environment",
+        lambda: "mongodb+srv://x@cluster0.net/guild",
     )
     for name in repair.REMINDER_SECRETS:
         monkeypatch.delenv(name, raising=False)
@@ -79,10 +87,6 @@ def test_missing_reminder_secrets_are_named_before_anything_opens(monkeypatch):
     for name in repair.REMINDER_SECRETS:
         assert name in message
 
-
-# --------------------------------------------------------------------------
-# The plan, which is also exactly what --apply then executes
-# --------------------------------------------------------------------------
 
 @pytest.fixture
 def orphans(monkeypatch):
@@ -113,7 +117,9 @@ def test_the_plan_carries_the_schedule_that_will_be_used(orphans):
     assert entry["configured"] is True
 
 
-def test_the_repair_without_redis_reads_the_servers_zone_from_mongo(orphans, monkeypatch):
+def test_the_repair_without_redis_reads_the_servers_zone_from_mongo(
+    orphans, monkeypatch
+):
     """`--apply` has no Redis: the zone the reminders are created in still reads."""
     from app.core import cache
     from app.core.servers import server_setting
@@ -138,9 +144,11 @@ def test_an_empty_plan_says_so_rather_than_printing_a_header(orphans, capsys):
 def test_the_printed_plan_flags_what_will_be_released(orphans, capsys):
     from app.commands.birthdays.service import birthday_schedule_id
 
-    wait(data().keiko_schedules.upsert_schedule(
-        birthday_schedule_id("g1", "05-05"), "birthday", None
-    ))
+    wait(
+        data().keiko_schedules.upsert_schedule(
+            birthday_schedule_id("g1", "05-05"), "birthday", None
+        )
+    )
 
     repair.describe(wait(repair.plan()))
 

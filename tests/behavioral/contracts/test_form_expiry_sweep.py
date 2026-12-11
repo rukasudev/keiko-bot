@@ -10,15 +10,16 @@ pass; a pass takes the buttons off an abandoned form and closes its story as
 abandoned without posting engine lines; and sessions that ended are forgotten,
 a screen that never opened included.
 """
+
 import logging
 
 import pytest
 
 from app import logger as logger_module
 from app.constants import ViewConstants
-from app.forms.discord.views import ReopenButton
 from app.core import journey
 from app.core import trace as trace_service
+from app.forms.discord.views import ReopenButton
 from tests.behavioral.flows import welcome
 from tests.behavioral.harness import locators
 from tests.behavioral.harness.driver import FormScenario

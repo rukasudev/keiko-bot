@@ -15,18 +15,19 @@ reaction.
 Everything runs the real YAML, engine, services and data layer; only the Discord
 transport and Mongo/Redis are fakes.
 """
+
 import discord
 import pytest
 
 from app.commands.birthdays import celebration as birthday_handler
 from app.commands.birthdays.service import find_birthdays_by_guild, save_birthday_config
 from app.core.servers import set_feature_enabled
+from app.core.tokens import templated
 from app.core.utils import ml
 from tests.behavioral.flows import birthdays
 from tests.behavioral.flows.birthdays import complete_member_card, type_day
 from tests.behavioral.flows.common import UPLOADED_URL, dump_channel
 from tests.behavioral.harness.copy_keys import copy_text
-from app.core.tokens import templated
 from tests.generators.birthdays import saved_birthday
 from tests.mocks.discord import create_member
 
@@ -65,7 +66,9 @@ def _member_section(name, locale="pt-br"):
 
 def server_zone(scenario):
     """The time zone the server saved, where the birthdays read it."""
-    settings = scenario.get_persisted("guild", "settings", {"_id": str(scenario.guild.id)})
+    settings = scenario.get_persisted(
+        "guild", "settings", {"_id": str(scenario.guild.id)}
+    )
     return settings["options"]["timezone"]
 
 
@@ -78,13 +81,17 @@ def _saved_birthday(scenario, user_id="555"):
 async def _member_card(scenario_factory, locale="pt-br"):
     """The setup saved, then the panel's Add on the admin's own birthday."""
     setup = await birthdays.setup(scenario_factory, locale)
-    return await birthdays.to_member_card_from_the_panel(scenario_factory, setup, locale)
+    return await birthdays.to_member_card_from_the_panel(
+        scenario_factory, setup, locale
+    )
 
 
 async def _with_a_member(scenario_factory, locale):
     """The setup saved and the admin's birthday (12/05) added from the panel."""
     scenario = await birthdays.setup(scenario_factory, locale)
-    panel = await birthdays.to_member_card_from_the_panel(scenario_factory, scenario, locale)
+    panel = await birthdays.to_member_card_from_the_panel(
+        scenario_factory, scenario, locale
+    )
     await complete_member_card(panel, locale)
     await panel.finish()
     return scenario
@@ -106,7 +113,9 @@ async def test_the_happy_path_persists_the_settings_and_the_member(
     channel = scenario.guild.text_channels[0]
 
     scenario.expect_persisted(
-        "guild", birthdays.FORM, {"guild_id": guild_id},
+        "guild",
+        birthdays.FORM,
+        {"guild_id": guild_id},
         {
             "channel": str(channel.id),
             "notification_time": "08:00",
@@ -116,8 +125,13 @@ async def test_the_happy_path_persists_the_settings_and_the_member(
     )
     assert server_zone(scenario) == "America/Sao_Paulo"
     scenario.expect_persisted(
-        "guild", "members",
-        {"guild_id": guild_id, "user_id": "555", "options.reminders_birthday.date": "05-12"},
+        "guild",
+        "members",
+        {
+            "guild_id": guild_id,
+            "user_id": "555",
+            "options.reminders_birthday.date": "05-12",
+        },
         {},
     )
 
@@ -127,7 +141,10 @@ async def test_the_setup_saves_the_settings_and_no_birthday(scenario_factory):
 
     guild_id = str(scenario.guild.id)
     scenario.expect_persisted(
-        "guild", birthdays.FORM, {"guild_id": guild_id}, {"notification_time": "08:00"},
+        "guild",
+        birthdays.FORM,
+        {"guild_id": guild_id},
+        {"notification_time": "08:00"},
     )
     scenario.expect_not_persisted("guild", "members", {"guild_id": guild_id})
 
@@ -156,6 +173,16 @@ async def test_self_sign_up_is_open_unless_the_admin_closes_it(
     )
 
 
+def _message_texts(message):
+    embeds = [f"{embed.title}\n{embed.description}" for embed in message.embeds or []]
+    drawn = [
+        item.content
+        for item in (message.view.walk_children() if message.view else [])
+        if isinstance(item, discord.ui.TextDisplay)
+    ]
+    return "\n".join([*embeds, *drawn])
+
+
 @pytest.mark.parametrize(("picked", "offered"), [("yes", True), ("no", False)])
 @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
 async def test_no_screen_offers_the_birthday_command_while_self_sign_up_is_closed(
@@ -181,16 +208,6 @@ async def test_no_screen_offers_the_birthday_command_while_self_sign_up_is_close
 
     assert (named in review) is offered
     assert [text for text in shown if named in text] == ([review] if offered else [])
-
-
-def _message_texts(message):
-    embeds = [f"{embed.title}\n{embed.description}" for embed in message.embeds or []]
-    drawn = [
-        item.content
-        for item in (message.view.walk_children() if message.view else [])
-        if isinstance(item, discord.ui.TextDisplay)
-    ]
-    return "\n".join([*embeds, *drawn])
 
 
 async def test_editing_card_value_before_done_keeps_last_choice(scenario_factory):
@@ -266,7 +283,11 @@ async def test_persisted_documents_have_expected_shape(scenario_factory):
     config = scenario.get_persisted("guild", birthdays.FORM, {"guild_id": guild_id})
     volatile = {"created_at", "updated_at", "_id"}
     assert {k for k in config if k not in volatile} >= {
-        "guild_id", "channel", "mention", "mention_roles", "notification_time",
+        "guild_id",
+        "channel",
+        "mention",
+        "mention_roles",
+        "notification_time",
     }
     assert "timezone" not in config, "the zone is the server's, not the birthdays'"
 
@@ -285,15 +306,22 @@ async def test_invalid_day_shows_error_and_recovers(scenario_factory):
 
     expected_error = ml("errors.invalid_date.message", locale="pt-br")
     scenario.expect_error(expected_error.split(".")[0])
-    assert scenario.card_state.get("day") in (None, ""), "invalid day must not be stored"
+    assert scenario.card_state.get("day") in (None, ""), (
+        "invalid day must not be stored"
+    )
 
     await type_day(scenario, "28")
     assert scenario.card_state.get("day") == "28"
 
     await scenario.click("done")
     scenario.expect_persisted(
-        "guild", "members",
-        {"guild_id": str(scenario.guild.id), "user_id": "555", "options.reminders_birthday.date": "02-28"},
+        "guild",
+        "members",
+        {
+            "guild_id": str(scenario.guild.id),
+            "user_id": "555",
+            "options.reminders_birthday.date": "02-28",
+        },
         {},
     )
     await scenario.finish()
@@ -316,7 +344,9 @@ async def test_the_member_is_chosen_on_the_card_with_no_picture_over_the_select(
 
     drawn = _drawn(scenario)
     select = next(
-        index for index, item in enumerate(drawn) if isinstance(item, discord.ui.UserSelect)
+        index
+        for index, item in enumerate(drawn)
+        if isinstance(item, discord.ui.UserSelect)
     )
     assert [value.id for value in drawn[select].default_values] == [777]
     pictured = [
@@ -342,7 +372,9 @@ async def test_the_member_is_chosen_on_the_card_with_no_picture_over_the_select(
     await scenario.finish()
 
 
-async def test_a_member_card_asks_for_its_member_before_it_saves(scenario_factory, deps):
+async def test_a_member_card_asks_for_its_member_before_it_saves(
+    scenario_factory, deps
+):
     scenario = await _panel_of(scenario_factory, deps)
     await scenario.click("add")
     await complete_member_card(scenario, "pt-br")

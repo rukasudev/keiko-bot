@@ -288,6 +288,7 @@ async def delete_found(
         more = handled < len(found)
         if more and clock() >= deadline:
             return Cleared(tuple(deleted), stopped=True)
+
         if more and clock() - told >= ViewConstants.PROGRESS_EDIT_SECONDS:
             await progress(len(deleted))
             told = clock()

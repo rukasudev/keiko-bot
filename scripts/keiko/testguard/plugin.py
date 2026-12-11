@@ -2,23 +2,23 @@
 
 import json
 import os
-from typing import Dict, List
 
 import pytest
 
 SELECT = "TESTGUARD_SELECT"
 REPORT = "TESTGUARD_REPORT"
 
-_results: Dict[str, Dict[str, object]] = {}
+_results: dict[str, dict[str, object]] = {}
 
 
 def pytest_collection_modifyitems(
-    config: pytest.Config, items: List[pytest.Item]
+    config: pytest.Config, items: list[pytest.Item]
 ) -> None:
     """Keep the tests the select file lists, files in its order, tests in theirs."""
     path = os.environ.get(SELECT)
     if not path:
         return
+
     with open(path, encoding="utf-8") as handle:
         wanted = json.load(handle)
     order = {}
@@ -48,5 +48,6 @@ def pytest_sessionfinish() -> None:
     path = os.environ.get(REPORT)
     if not path:
         return
+
     with open(path, "w", encoding="utf-8") as handle:
         json.dump(_results, handle)

@@ -32,8 +32,9 @@ LOCALE = "pt-br"
 NOW = discord.utils.utcnow()
 
 
-def message(number, *, days_ago=0, author=1, bot=False, content="oi", files=(),
-            pinned=False):
+def message(
+    number, *, days_ago=0, author=1, bot=False, content="oi", files=(), pinned=False
+):
     return SimpleNamespace(
         id=number,
         author=SimpleNamespace(id=author, bot=bot),
@@ -137,12 +138,17 @@ async def test_a_period_reads_back_to_its_start_and_no_further():
     now = NOW.astimezone(SAO_PAULO)
     week = period_start("week", now)
     inside = now - (now - week) / 2
-    channel = Channel([
-        message(1), message(2, pinned=True),
-        SimpleNamespace(**{**vars(message(3)), "created_at": inside}),
-        SimpleNamespace(**{**vars(message(4)), "created_at": week - timedelta(minutes=1)}),
-        message(5),
-    ])
+    channel = Channel(
+        [
+            message(1),
+            message(2, pinned=True),
+            SimpleNamespace(**{**vars(message(3)), "created_at": inside}),
+            SimpleNamespace(
+                **{**vars(message(4)), "created_at": week - timedelta(minutes=1)}
+            ),
+            message(5),
+        ]
+    )
 
     scan = await read_channel(channel, Filters(by="period", period="week"), now)
 
@@ -151,10 +157,15 @@ async def test_a_period_reads_back_to_its_start_and_no_further():
 
 
 async def test_a_window_reads_that_many_whatever_their_age_and_counts_the_pinned():
-    channel = Channel([
-        message(1), message(2, pinned=True), message(3, days_ago=400), message(4),
-        message(5),
-    ])
+    channel = Channel(
+        [
+            message(1),
+            message(2, pinned=True),
+            message(3, days_ago=400),
+            message(4),
+            message(5),
+        ]
+    )
 
     scan = await read_channel(channel, Filters(window=4), NOW)
 

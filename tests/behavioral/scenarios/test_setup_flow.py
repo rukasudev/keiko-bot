@@ -9,8 +9,8 @@ first screen of that setup offers Voltar back to the page it came from.
 """
 
 from dataclasses import replace
-from types import SimpleNamespace
 from itertools import cycle, islice
+from types import SimpleNamespace
 
 import discord
 import pytest
@@ -26,9 +26,9 @@ from app.commands.setup.service import (
 from app.constants import Commands
 from app.core import cache
 from app.core.commands import setup_features
+from app.core.emoji import without_leading_emoji
 from app.core.utils import command_text, fill, ml
 from app.data import data
-from app.core.emoji import without_leading_emoji
 from app.ui.embed import card_copy, standard_footer
 from tests.behavioral.flows import roles
 from tests.behavioral.flows.common import GUILD_ID, seed_document
@@ -237,7 +237,9 @@ async def test_permissoes_says_where_it_lives_and_voltar_draws_the_first_page(
     assert _labels(message) == [BACK]
     assert _button(message, BACK).style is discord.ButtonStyle.secondary
     await scenario.click(_button(message, BACK))
-    assert _texts(message)[0].startswith(f"## {ml(f'{BASE}.ui.cards.dashboard.title', LOCALE)}")
+    assert _texts(message)[0].startswith(
+        f"## {ml(f'{BASE}.ui.cards.dashboard.title', LOCALE)}"
+    )
     assert len([event for event in scenario.outputs if event["kind"] == "send"]) == 1
 
 
@@ -267,7 +269,9 @@ async def test_a_permission_note_opens_the_page_whose_voltar_leads_to_configurar
     page = scenario.live_messages[-1]
     assert page is not stats and _permissions_page(page)
     await scenario.click(_button(page, BACK), on=page)
-    assert _texts(page)[0].startswith(f"## {ml(f'{BASE}.ui.cards.dashboard.title', LOCALE)}")
+    assert _texts(page)[0].startswith(
+        f"## {ml(f'{BASE}.ui.cards.dashboard.title', LOCALE)}"
+    )
 
 
 async def test_a_category_with_one_page_offers_only_voltar(scenario_factory, deps):
@@ -284,6 +288,16 @@ async def test_a_category_with_one_page_offers_only_voltar(scenario_factory, dep
     ]
     assert [button.label for button in rows[-1].children] == [BACK]
     assert rows[-1].children[0].style is discord.ButtonStyle.secondary, "grey, always"
+
+
+async def _open_settings(scenario):
+    message = scenario.current_message
+    await scenario.click(
+        button_beside(
+            message, ml(f"{BASE}.ui.cards.dashboard.rows.settings.title", LOCALE)
+        )
+    )
+    return message
 
 
 async def test_every_configurar_screen_speaks_the_server_language(
@@ -318,14 +332,6 @@ async def test_a_member_is_told_in_the_server_language_that_configurar_needs_an_
     assert _texts(scenario.live_messages[-1])[0] == f"## {_admin_only('pt-br')}"
 
 
-async def _open_settings(scenario):
-    message = scenario.current_message
-    await scenario.click(
-        button_beside(message, ml(f"{BASE}.ui.cards.dashboard.rows.settings.title", LOCALE))
-    )
-    return message
-
-
 def _saved(deps):
     document = deps.mongo_client.guild.settings.find_one({"_id": GUILD_ID})
     return document["options"]
@@ -348,7 +354,9 @@ def _placeholders(locale):
 
 def _select(message, row, locale=LOCALE):
     placeholder = ml(f"{SETTINGS}.rows.{row}.placeholder", locale)
-    return next(select for select in _selects(message) if select.placeholder == placeholder)
+    return next(
+        select for select in _selects(message) if select.placeholder == placeholder
+    )
 
 
 async def test_the_settings_screen_quotes_each_value_under_its_name(
@@ -576,7 +584,9 @@ async def test_a_setup_from_configurar_ends_on_its_category_marked_just_turned_o
     first page; the admin lands back on the category page that holds the
     feature, whose row says it was just turned on, for that render only."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
-    await scenario.click(button_beside(scenario.current_message, _category("moderations")))
+    await scenario.click(
+        button_beside(scenario.current_message, _category("moderations"))
+    )
     await scenario.click(
         button_beside(scenario.current_message, _feature_name("default_roles"))
     )
@@ -599,7 +609,9 @@ async def test_a_setup_from_configurar_ends_on_its_category_marked_just_turned_o
     await scenario.click(_button(message, BACK), on=message)
     await scenario.click(button_beside(message, _category("moderations")), on=message)
 
-    assert _state_line(message, "default_roles") == _state_of("configured"), "not stored"
+    assert _state_line(message, "default_roles") == _state_of("configured"), (
+        "not stored"
+    )
 
 
 def _category_description(change, key="default_roles", category="moderations"):
@@ -630,7 +642,9 @@ async def test_configurar_tells_a_feature_turned_on_changed_and_off_where_it_hap
     description, with no message; turned off from that panel, its message becomes the
     category page saying so once, and the deactivation card goes to the chat."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
-    await scenario.click(button_beside(scenario.current_message, _category("moderations")))
+    await scenario.click(
+        button_beside(scenario.current_message, _category("moderations"))
+    )
     await scenario.click(
         button_beside(scenario.current_message, _feature_name("default_roles"))
     )
@@ -703,7 +717,9 @@ async def test_the_last_setup_left_ends_on_its_category_then_the_first_page_cong
         if spec.key != "default_roles":
             _configure(deps, spec.key)
     scenario = await _configurar(_admin_scenario(scenario_factory))
-    await scenario.click(button_beside(scenario.current_message, _category("moderations")))
+    await scenario.click(
+        button_beside(scenario.current_message, _category("moderations"))
+    )
     await scenario.click(
         button_beside(scenario.current_message, _feature_name("default_roles"))
     )
@@ -789,7 +805,9 @@ async def test_voltar_on_a_setups_first_screen_returns_to_the_page_it_came_from(
     not Cancelar, on its first screen, and Voltar draws the category page the
     admin came from again, on its page, in the same message."""
     scenario = await _configurar(_admin_scenario(scenario_factory))
-    await scenario.click(button_beside(scenario.current_message, _category("moderations")))
+    await scenario.click(
+        button_beside(scenario.current_message, _category("moderations"))
+    )
     await scenario.click(
         _button(scenario.current_message, ml("buttons.next_page.label", LOCALE))
     )
@@ -901,7 +919,9 @@ async def test_everyone_is_refused_as_a_gerente_where_it_is_picked(
     assert scenario.current_message is message
     told = scenario.outputs[-1]
     assert told["ephemeral"] is True
-    assert told["content"] == copy_text("setup.ui.errors.everyone_manager.message", LOCALE)
+    assert told["content"] == copy_text(
+        "setup.ui.errors.everyone_manager.message", LOCALE
+    )
 
 
 async def test_a_gerente_reads_the_gerentes_but_only_an_admin_changes_them(
@@ -922,7 +942,9 @@ async def test_a_gerente_reads_the_gerentes_but_only_an_admin_changes_them(
         f"{SETTINGS}.rows.managers.overrides.0.description", LOCALE, value="<@&201>"
     )
     assert told in _texts(message)
-    assert not any(isinstance(item, discord.ui.RoleSelect) for item in _selects(message))
+    assert not any(
+        isinstance(item, discord.ui.RoleSelect) for item in _selects(message)
+    )
 
     await scenario.select_option("k!", target=_placeholders(LOCALE)[2])
 

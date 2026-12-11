@@ -1,8 +1,9 @@
 """Twitch notifications: a live announced, then edited when it ends."""
 
 import time
+from collections.abc import Mapping
 from functools import partial
-from typing import Any, List, Mapping, Optional
+from typing import Any
 
 import discord
 from dateutil import parser
@@ -47,7 +48,7 @@ async def count_streamers_guilds(streamer_name: str) -> int:
     )
 
 
-async def find_guilds_by_streamer_name(streamer_name: str) -> List[Document]:
+async def find_guilds_by_streamer_name(streamer_name: str) -> list[Document]:
     """The notifications of every server announcing the streamer's lives, while on."""
     return await data().guild_cogs.find_cogs_by_option(
         "notifications_twitch",
@@ -146,7 +147,7 @@ async def handle_send_streamer_offline_notification(streamer_name: str) -> None:
         raise
 
 
-async def following_guilds(streamer_name: str) -> List[Document]:
+async def following_guilds(streamer_name: str) -> list[Document]:
     """Every guild document that follows the streamer, read to the end."""
     return list(await find_guilds_by_streamer_name(streamer_name))
 
@@ -164,9 +165,9 @@ def live_of(stream_info: Mapping[str, Any], user_info: Mapping[str, Any]) -> liv
     )
 
 
-def wait_for_stream_info(streamer: str) -> Optional[Mapping[str, Any]]:
+def wait_for_stream_info(streamer: str) -> Mapping[str, Any] | None:
     """The streamer's live as Twitch shows it, asked a few times until it does."""
-    stream_info: Optional[Mapping[str, Any]] = bot.twitch.get_stream_info(streamer)
+    stream_info: Mapping[str, Any] | None = bot.twitch.get_stream_info(streamer)
     if stream_info:
         return stream_info
 
@@ -220,7 +221,7 @@ def create_stream_notification_embed(
 
 
 async def subscribe_streamer(
-    interaction: Optional[discord.Interaction], response: Mapping[str, Any]
+    interaction: discord.Interaction | None, response: Mapping[str, Any]
 ) -> None:
     """Ask Twitch to tell Keiko when a streamer goes live and when the live ends."""
     streamer = item_values(response)["streamer"]
@@ -260,7 +261,7 @@ async def subscribe_streamer(
 
 
 async def unsubscribe_streamer(
-    interaction: Optional[discord.Interaction], notification: Mapping[str, Any]
+    interaction: discord.Interaction | None, notification: Mapping[str, Any]
 ) -> None:
     """Drop the streamer's Twitch subscriptions once no other server follows it."""
     streamer = item_values(notification)["streamer"]
@@ -300,7 +301,7 @@ async def unsubscribe_streamer(
 
 
 async def send_notification_preview(
-    interaction: discord.Interaction, responses: List[Document]
+    interaction: discord.Interaction, responses: list[Document]
 ) -> None:
     """The live announcement as it will arrive, under the embed drawn for the
     streamer."""

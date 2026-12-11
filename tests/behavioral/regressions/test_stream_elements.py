@@ -2,6 +2,7 @@
 the server's prefix gets one reply, answered from the day's cache; every copy names the
 server's prefix; an outage warns once; and the command list asked in chat never pages past
 its ends."""
+
 import asyncio
 import threading
 from types import SimpleNamespace
@@ -55,7 +56,11 @@ def streamer_commands(mock_cache, monkeypatch):
 
     def configured(guild_id, key, *args, **kwargs):
         if key == "stream_elements_commands":
-            return {"streamer": "gaules", "state": {"channel_id": "se-gaules"}, "enabled": True}
+            return {
+                "streamer": "gaules",
+                "state": {"channel_id": "se-gaules"},
+                "enabled": True,
+            }
         return {}
 
     mock_cache.side_effect = configured
@@ -108,7 +113,9 @@ async def test_a_member_with_the_default_avatar_gets_the_reply(deps, streamer_co
     assert "gaules" in embed.footer.text
 
 
-async def test_a_reply_wears_stream_elements_icon_whoever_asked(deps, streamer_commands):
+async def test_a_reply_wears_stream_elements_icon_whoever_asked(
+    deps, streamer_commands
+):
     """The owner's mark (step 52 round 4, v93): Keiko's answer to `ks!mouse` drew the
     picture of the member who asked beside `!mouse`. Guaranteed: the picture beside
     the command is StreamElements' icon, the file sent with the reply, whatever
@@ -130,7 +137,9 @@ async def test_a_reply_wears_stream_elements_icon_whoever_asked(deps, streamer_c
     assert "file" not in refused
 
 
-async def test_the_reply_footer_speaks_the_language_of_the_server(deps, streamer_commands):
+async def test_the_reply_footer_speaks_the_language_of_the_server(
+    deps, streamer_commands
+):
     guild = create_guild()
     recorded_server(fake_store(), guild.id, language="pt-br")
 
@@ -140,7 +149,9 @@ async def test_the_reply_footer_speaks_the_language_of_the_server(deps, streamer
         "stream_elements_commands.ui.texts.reply_footer",
         "pt-br",
     )
-    expected = footer.replace("$list_command", "ks!commands").replace("$streamer", "gaules")
+    expected = footer.replace("$list_command", "ks!commands").replace(
+        "$streamer", "gaules"
+    )
     assert reply_of(message).footer.text == f"• {expected}"
     assert expected != ml(
         "stream_elements_commands.ui.texts.reply_footer",
@@ -175,7 +186,11 @@ def counted_streamer_commands(mock_cache, monkeypatch):
 
     def configured(guild_id, key, *args, **kwargs):
         if key == "stream_elements_commands":
-            return {"streamer": "gaules", "state": {"channel_id": "se-gaules"}, "enabled": True}
+            return {
+                "streamer": "gaules",
+                "state": {"channel_id": "se-gaules"},
+                "enabled": True,
+            }
         return {}
 
     def commands(channel_id):
@@ -186,7 +201,9 @@ def counted_streamer_commands(mock_cache, monkeypatch):
         ]
 
     mock_cache.side_effect = configured
-    monkeypatch.setattr(StreamElementsClient, "get_chat_commands", staticmethod(commands))
+    monkeypatch.setattr(
+        StreamElementsClient, "get_chat_commands", staticmethod(commands)
+    )
     return fetched
 
 
@@ -249,7 +266,9 @@ async def test_a_command_the_streamer_does_not_have_costs_no_call(
     assert disabled._reply.await_count == 0
 
 
-def test_the_command_list_keeps_its_names_and_the_askers_words(deps, counted_streamer_commands):
+def test_the_command_list_keeps_its_names_and_the_askers_words(
+    deps, counted_streamer_commands
+):
     guild = english_guild()
     first = create_member(guild, id=111, name="First")
     second = create_member(guild, id=222, name="Second")
@@ -283,15 +302,22 @@ def test_a_streamer_without_commands_is_asked_once_in_a_while(deps, monkeypatch)
     second = stream_elements.get_reply_in_cache_or_populate("se-quiet", "mouse", member)
 
     assert (first, second) == (None, None)
-    assert fetched == ["se-quiet"], "a streamer with no command was asked on every message"
-    assert 0 < deps.redis_client.ttl("cache:stream_elements:commands:se-quiet") <= 60 * 5
+    assert fetched == ["se-quiet"], (
+        "a streamer with no command was asked on every message"
+    )
+    assert (
+        0 < deps.redis_client.ttl("cache:stream_elements:commands:se-quiet") <= 60 * 5
+    )
 
 
 @pytest.mark.parametrize(
     "failure", [ConnectionError("StreamElements is down"), {"statusCode": 404}]
 )
 def test_a_stream_elements_failure_is_never_cached(deps, monkeypatch, failure):
-    answers = [failure, [{"command": "mouse", "reply": REPLY_IN_THE_ASKERS_WORDS, "enabled": True}]]
+    answers = [
+        failure,
+        [{"command": "mouse", "reply": REPLY_IN_THE_ASKERS_WORDS, "enabled": True}],
+    ]
 
     def commands(channel_id):
         answer = answers.pop(0)
@@ -299,14 +325,18 @@ def test_a_stream_elements_failure_is_never_cached(deps, monkeypatch, failure):
             raise answer
         return answer
 
-    monkeypatch.setattr(StreamElementsClient, "get_chat_commands", staticmethod(commands))
+    monkeypatch.setattr(
+        StreamElementsClient, "get_chat_commands", staticmethod(commands)
+    )
     member = create_member(english_guild(), id=111, name="First")
 
     with pytest.raises(StreamElementsUnavailable):
         stream_elements.get_reply_in_cache_or_populate("se-gaules", "mouse", member)
     reply = stream_elements.get_reply_in_cache_or_populate("se-gaules", "mouse", member)
 
-    assert reply == "<@111> uses a Logitech G Pro!", "the failure was cached as no command"
+    assert reply == "<@111> uses a Logitech G Pro!", (
+        "the failure was cached as no command"
+    )
     assert answers == []
 
 
@@ -314,7 +344,11 @@ async def test_an_error_names_the_commands_length_never_its_text(
     deps, mock_cache, monkeypatch
 ):
     def configured(guild_id, key, *args, **kwargs):
-        return {"streamer": "gaules", "state": {"channel_id": "se-gaules"}, "enabled": True}
+        return {
+            "streamer": "gaules",
+            "state": {"channel_id": "se-gaules"},
+            "enabled": True,
+        }
 
     def unreadable(reply, user):
         raise ValueError("the reply could not be read")
@@ -336,7 +370,8 @@ async def test_an_error_names_the_commands_length_never_its_text(
     )
     guild = english_guild()
     message = create_message(
-        content="ks!my-token-s3cr3t", author=create_member(guild, id=111, name="First"),
+        content="ks!my-token-s3cr3t",
+        author=create_member(guild, id=111, name="First"),
         channel=guild.text_channels[0],
     )
 
@@ -347,7 +382,8 @@ async def test_an_error_names_the_commands_length_never_its_text(
     assert "command" not in extra
     assert extra["command_length"] == len("my-token-s3cr3t")
     copied = {
-        key: value for key, value in extra.items()
+        key: value
+        for key, value in extra.items()
         if key != "message_preview" and "s3cr3t" in str(value)
     }
     assert copied == {}, f"the error context copied what the member typed: {copied}"
@@ -362,7 +398,11 @@ def stream_elements_on(mock_cache, monkeypatch):
 
     def configured(guild_id, key, *args, **kwargs):
         if key == "stream_elements_commands":
-            return {"streamer": "gaules", "state": {"channel_id": "se-gaules"}, "enabled": True}
+            return {
+                "streamer": "gaules",
+                "state": {"channel_id": "se-gaules"},
+                "enabled": True,
+            }
         return {}
 
     mock_cache.side_effect = configured
@@ -370,7 +410,9 @@ def stream_elements_on(mock_cache, monkeypatch):
         StreamElementsClient,
         "get_chat_commands",
         staticmethod(
-            lambda channel_id: [{"command": "mouse", "reply": "A Logitech!", "enabled": True}]
+            lambda channel_id: [
+                {"command": "mouse", "reply": "A Logitech!", "enabled": True}
+            ]
         ),
     )
 
@@ -386,17 +428,23 @@ def server_message(content, locale=discord.Locale.american_english):
     guild = create_guild()
     recorded_server(fake_store(), guild.id, language=parse_locale(locale))
     author = create_member(guild, id=111, name="TestUser")
-    return create_message(content=content, author=author, channel=guild.text_channels[0])
+    return create_message(
+        content=content, author=author, channel=guild.text_channels[0]
+    )
 
 
 def direct_message(content):
     channel = MockChannel(id=55, name="dm")
-    return MockMessage(id=1, content=content, author=create_member(create_guild()), channel=channel)
+    return MockMessage(
+        id=1, content=content, author=create_member(create_guild()), channel=channel
+    )
 
 
 async def look_up_the_command(bot, message):
     """What discord.py does when no text command matches the prefixed message."""
-    context = SimpleNamespace(guild=message.guild, message=message, send=message.channel.send)
+    context = SimpleNamespace(
+        guild=message.guild, message=message, send=message.channel.send
+    )
     await Errors(bot).on_command_error(context, NOT_A_COMMAND)
 
 
@@ -532,7 +580,9 @@ async def test_my_version_names_the_servers_prefix(deps, scenario_factory, monke
     recorded_server(deps.mongo_client, create_guild().id, prefix="kk!")
     deps.twitch.add_user("gaules", user_id="181077473")
     monkeypatch.setattr(
-        StreamElementsClient, "get_channel_info", staticmethod(lambda name: {"_id": "se1"})
+        StreamElementsClient,
+        "get_channel_info",
+        staticmethod(lambda name: {"_id": "se1"}),
     )
     monkeypatch.setattr(
         StreamElementsClient,
@@ -575,10 +625,13 @@ async def test_an_unreachable_stream_elements_leaves_no_count_on_the_review(
     exposed it: stream_elements_commands. Guaranteed: an unreachable service
     leaves no count on the screen, and a reachable one shows the count it found.
     """
+
     def unreachable(name):
         raise ConnectionError("StreamElements is down")
 
-    monkeypatch.setattr(StreamElementsClient, "get_channel_info", staticmethod(unreachable))
+    monkeypatch.setattr(
+        StreamElementsClient, "get_channel_info", staticmethod(unreachable)
+    )
 
     scenario = await _review_after_naming(scenario_factory, deps)
 
@@ -623,7 +676,9 @@ async def test_a_streamer_without_commands_is_refused_on_the_streamer_step(
     kept, and Next stays on the streamer step."""
     deps.twitch.add_user("gaules", user_id="181077473")
     monkeypatch.setattr(
-        StreamElementsClient, "get_channel_info", staticmethod(lambda name: answer["channel"])
+        StreamElementsClient,
+        "get_channel_info",
+        staticmethod(lambda name: answer["channel"]),
     )
     monkeypatch.setattr(
         StreamElementsClient,
@@ -638,12 +693,15 @@ async def test_a_streamer_without_commands_is_refused_on_the_streamer_step(
 
     title = ml("stream_elements_commands.ui.errors.no_commands.title", "pt-br")
     told = [
-        event for event in scenario.outputs
+        event
+        for event in scenario.outputs
         if title in ((event.get("embed") or {}).get("title") or "")
     ]
     assert told, "the admin never read why the streamer was refused"
     named = copy_text(
-        "stream_elements_commands.ui.errors.no_commands.message", "pt-br", typed="gaules"
+        "stream_elements_commands.ui.errors.no_commands.message",
+        "pt-br",
+        typed="gaules",
     )
     assert named in told[0]["embed"]["description"], "the error names the streamer"
     assert "gaules" not in scenario.rendered_summary
@@ -663,7 +721,9 @@ async def test_the_no_commands_warning_reads_its_title_in_sentence_case(
     after it is lowercase."""
     deps.twitch.add_user("gaules", user_id="181077473")
     monkeypatch.setattr(
-        StreamElementsClient, "get_channel_info", staticmethod(lambda name: {"_id": "se1"})
+        StreamElementsClient,
+        "get_channel_info",
+        staticmethod(lambda name: {"_id": "se1"}),
     )
     monkeypatch.setattr(
         StreamElementsClient, "get_chat_commands", staticmethod(lambda channel_id: [])
@@ -737,7 +797,9 @@ async def test_a_setup_in_dev_saves_the_channel_the_streamer_lookup_found(
         asked.append(name)
         return {"_id": f"se-channel-of-{name}"}
 
-    monkeypatch.setattr(StreamElementsClient, "get_channel_info", staticmethod(channel_info))
+    monkeypatch.setattr(
+        StreamElementsClient, "get_channel_info", staticmethod(channel_info)
+    )
     scenario = await _review_after_naming(scenario_factory, deps)
     await scenario.confirm()
     await scenario.finish()
@@ -775,8 +837,12 @@ def an_old_document(deps, mock_cache, monkeypatch):
         return [{"command": "mouse", "reply": REPLY, "enabled": True}]
 
     mock_cache.side_effect = configured
-    monkeypatch.setattr(StreamElementsClient, "get_channel_info", staticmethod(channel_info))
-    monkeypatch.setattr(StreamElementsClient, "get_chat_commands", staticmethod(commands))
+    monkeypatch.setattr(
+        StreamElementsClient, "get_channel_info", staticmethod(channel_info)
+    )
+    monkeypatch.setattr(
+        StreamElementsClient, "get_chat_commands", staticmethod(commands)
+    )
     return SimpleNamespace(guild=guild, asked=asked)
 
 
@@ -807,9 +873,15 @@ async def test_an_old_document_without_its_channel_still_answers_ke_commands(
 
     assert reply_of(first).description == REPLY
     assert reply_of(second).description == REPLY
-    stored = await data().guild_cogs.find_cog_by_guild_id(str(guild.id), "stream_elements_commands")
-    assert stored["state"]["channel_id"] == "se-gaules", "the channel was not written back"
-    assert an_old_document.asked == ["gaules"], "the channel was looked up on every message"
+    stored = await data().guild_cogs.find_cog_by_guild_id(
+        str(guild.id), "stream_elements_commands"
+    )
+    assert stored["state"]["channel_id"] == "se-gaules", (
+        "the channel was not written back"
+    )
+    assert an_old_document.asked == ["gaules"], (
+        "the channel was looked up on every message"
+    )
 
 
 @pytest.mark.parametrize(
@@ -845,7 +917,9 @@ async def test_a_channel_lookup_that_failed_is_not_asked_again_on_every_message(
             raise answer
         return answer
 
-    monkeypatch.setattr(StreamElementsClient, "get_channel_info", staticmethod(channel_info))
+    monkeypatch.setattr(
+        StreamElementsClient, "get_channel_info", staticmethod(channel_info)
+    )
     guild = an_old_document.guild
     member = member_without_a_picture(guild)
 
@@ -863,7 +937,9 @@ async def test_a_failed_channel_lookup_is_marked_for_five_minutes(
     def channel_info(name):
         raise ConnectionError("StreamElements is down")
 
-    monkeypatch.setattr(StreamElementsClient, "get_channel_info", staticmethod(channel_info))
+    monkeypatch.setattr(
+        StreamElementsClient, "get_channel_info", staticmethod(channel_info)
+    )
     guild = an_old_document.guild
 
     await ask(deps.bot, guild, member_without_a_picture(guild), "ks!mouse")
@@ -899,9 +975,9 @@ async def _open_the_command_list(scenario_factory, locale="pt-br"):
     scenario = await scenario_factory(locale=locale).start_manager(
         "stream_elements_commands", PANEL
     )
-    await scenario.click(ml(
-        "stream_elements_commands.ui.buttons.commands.label", locale
-    ))
+    await scenario.click(
+        ml("stream_elements_commands.ui.buttons.commands.label", locale)
+    )
     sent = ("send", "followup_send")
     return [event for event in scenario.outputs if event.get("kind") in sent][-1]
 
@@ -945,7 +1021,9 @@ async def test_the_command_list_is_answered_before_stream_elements_is_asked(
 
     assert asked.is_set(), "StreamElements was never asked"
     assert "defer" in kinds, f"nothing answered the click while waiting: {kinds}"
-    listed = [event for event in scenario.outputs[seen:] if event["kind"] == "followup_send"]
+    listed = [
+        event for event in scenario.outputs[seen:] if event["kind"] == "followup_send"
+    ]
     assert listed and listed[-1]["ephemeral"] is True
 
 
@@ -998,7 +1076,9 @@ async def test_twitch_and_stream_elements_are_asked_at_once(
     "failure",
     [
         pytest.param(requests.ConnectionError("Twitch did not answer"), id="no_answer"),
-        pytest.param(requests.HTTPError("Twitch's users answered 503"), id="error_answer"),
+        pytest.param(
+            requests.HTTPError("Twitch's users answered 503"), id="error_answer"
+        ),
     ],
 )
 async def test_a_twitch_outage_on_the_streamer_step_is_told_as_an_outage(
@@ -1032,7 +1112,9 @@ async def test_a_twitch_outage_on_the_streamer_step_is_told_as_an_outage(
 
     scenario.expect_error(ml("errors.generic.message", "pt-br"))
     not_found = ml("errors.streamer_not_found.message", "pt-br")
-    told = [str((event.get("embed") or {}).get("description")) for event in scenario.outputs]
+    told = [
+        str((event.get("embed") or {}).get("description")) for event in scenario.outputs
+    ]
     assert not any(not_found in text for text in told), "the outage read as not found"
 
     monkeypatch.setattr(deps.twitch, "get_user_info", answering)
@@ -1058,7 +1140,8 @@ async def test_the_commands_button_sits_beside_the_loaded_commands(
     card, *rows = scenario.current_message.view.children
 
     beside = [
-        item for item in walk_items(card)
+        item
+        for item in walk_items(card)
         if isinstance(item, discord.ui.Section)
         and getattr(item.accessory, "label", None) == label
     ]
@@ -1106,8 +1189,12 @@ async def test_a_streamer_without_commands_gets_an_embed_not_raw_text(
 
     embed = sent.get("embed") or {}
     empty = ml("stream_elements_commands.ui.records.commands.empty", "pt-br")
-    assert not sent.get("content"), f"the empty list was raw text: {sent.get('content')!r}"
-    assert str(embed.get("description")).startswith(empty.replace("$streamer", "gaules"))
+    assert not sent.get("content"), (
+        f"the empty list was raw text: {sent.get('content')!r}"
+    )
+    assert str(embed.get("description")).startswith(
+        empty.replace("$streamer", "gaules")
+    )
     assert embed.get("color") != 0xFF0000
 
 
@@ -1167,7 +1254,8 @@ async def test_a_failure_leaves_one_warning_per_streamer(
         await ask(deps.bot, guild, member, "ks!commands")
 
     warned = [
-        embed for embed in log_channels.logs.embeds
+        embed
+        for embed in log_channels.logs.embeds
         if "StreamElements" in str(embed.description) + str(embed.title)
     ]
     assert len(warned) == 1, f"{len(warned)} warnings for one outage"
@@ -1202,7 +1290,8 @@ async def test_an_outage_warns_again_only_once_its_mark_in_redis_is_gone(
 
     def warnings():
         return [
-            embed for embed in log_channels.logs.embeds
+            embed
+            for embed in log_channels.logs.embeds
             if "StreamElements" in str(embed.description) + str(embed.title)
         ]
 
@@ -1238,7 +1327,9 @@ def two_pages_of_commands(mock_cache, monkeypatch):
         for index in range(ViewConstants.COMMANDS_PAGE_SIZE + 1)
     ]
     monkeypatch.setattr(
-        StreamElementsClient, "get_chat_commands", staticmethod(lambda channel_id: commands)
+        StreamElementsClient,
+        "get_chat_commands",
+        staticmethod(lambda channel_id: commands),
     )
 
 
@@ -1307,7 +1398,9 @@ async def test_a_list_of_one_page_offers_no_arrow(deps, mock_cache, monkeypatch)
     monkeypatch.setattr(
         StreamElementsClient,
         "get_chat_commands",
-        staticmethod(lambda channel_id: [{"command": "mouse", "reply": "G Pro", "enabled": True}]),
+        staticmethod(
+            lambda channel_id: [{"command": "mouse", "reply": "G Pro", "enabled": True}]
+        ),
     )
     guild = english_guild()
 

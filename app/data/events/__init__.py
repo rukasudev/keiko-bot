@@ -5,21 +5,22 @@
 the three share live here; each module adds what only its collection does.
 """
 
+from collections.abc import AsyncGenerator, Sequence
 from datetime import datetime
-from typing import Any, AsyncGenerator, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from app.data.collection import Cursor, Document, Repository, Rows
 
 
 def selection(
     guild_id: Any = None,
-    cog: Optional[str] = None,
-    types: Optional[Sequence[str]] = None,
-    since: Optional[datetime] = None,
+    cog: str | None = None,
+    types: Sequence[str] | None = None,
+    since: datetime | None = None,
     actor_id: Any = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """The filter of the events that match every value given, in index order."""
-    query: Dict[str, Any] = {}
+    query: dict[str, Any] = {}
     if guild_id is not None:
         query["guild_id"] = str(guild_id)
     if cog is not None:
@@ -33,7 +34,7 @@ def selection(
     return query
 
 
-def newest_first(cursor: Cursor, limit: Optional[int]) -> Cursor:
+def newest_first(cursor: Cursor, limit: int | None) -> Cursor:
     """The cursor's events newest first, at most `limit` of them read."""
     cursor = cursor.sort("ts", -1)
     if limit:
@@ -42,10 +43,10 @@ def newest_first(cursor: Cursor, limit: Optional[int]) -> Cursor:
 
 
 def grouped(
-    query: Dict[str, Any], field: str, limit: Optional[int] = None
-) -> List[Dict[str, Any]]:
+    query: dict[str, Any], field: str, limit: int | None = None
+) -> list[dict[str, Any]]:
     """The pipeline counting the matching events by the value at `field`, most first."""
-    pipeline: List[Dict[str, Any]] = [
+    pipeline: list[dict[str, Any]] = [
         {"$match": query},
         {"$group": {"_id": f"${field}", "count": {"$sum": 1}}},
         {"$sort": {"count": -1, "_id": 1}},
@@ -55,7 +56,7 @@ def grouped(
     return pipeline
 
 
-async def counted(rows: Rows) -> List[Tuple[Any, int]]:
+async def counted(rows: Rows) -> list[tuple[Any, int]]:
     """The rows of a grouping as `(value, count)` pairs, in their order."""
     return [(row["_id"], row["count"]) for row in await rows.to_list()]
 
@@ -66,18 +67,18 @@ class EventCollection(Repository):
     async def find_by_guild(
         self,
         guild_id: Any,
-        cog: Optional[str] = None,
-        types: Optional[Sequence[str]] = None,
-        since: Optional[datetime] = None,
-        limit: Optional[int] = None,
+        cog: str | None = None,
+        types: Sequence[str] | None = None,
+        since: datetime | None = None,
+        limit: int | None = None,
         actor_id: Any = None,
-    ) -> List[Document]:
+    ) -> list[Document]:
         """A server's events, or one actor's in it, newest first, at most `limit`."""
         query = selection(guild_id, cog, types, since, actor_id)
         found = self._collection.find(query, {"_id": False})
         return await newest_first(found, limit).to_list()
 
-    async def delete_by_guild(self, guild_id: Any, cog: Optional[str] = None) -> int:
+    async def delete_by_guild(self, guild_id: Any, cog: str | None = None) -> int:
         """Erase a server's events, or one cog's, and count them."""
         result = await self._collection.delete_many(selection(guild_id, cog))
         return result.deleted_count
@@ -87,7 +88,7 @@ class BatchedEvents(EventCollection):
     """An event collection the analytics writer writes in batches and the monthly
     archive streams."""
 
-    async def insert_many(self, documents: List[Document]) -> Any:
+    async def insert_many(self, documents: list[Document]) -> Any:
         """Write a batch. Unordered so one bad document keeps the rest."""
         return await self._collection.insert_many(documents, ordered=False)
 

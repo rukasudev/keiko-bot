@@ -8,7 +8,6 @@ import sys
 import tracemalloc
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[3]
 APP = str(ROOT / "app") + os.sep
@@ -26,12 +25,13 @@ IGNORED = (
 )
 
 
-def rss_kib() -> Optional[int]:
+def rss_kib() -> int | None:
     """The resident set of this process, in KiB, or None where it cannot be read."""
     statm = Path("/proc/self/statm")
     if statm.exists():
         pages = int(statm.read_text().split()[1])
         return pages * os.sysconf("SC_PAGE_SIZE") // 1024
+
     try:
         answer = subprocess.run(
             ["ps", "-o", "rss=", "-p", str(os.getpid())],
@@ -52,8 +52,10 @@ def site_of(frames: tracemalloc.Traceback) -> str:
     for frame in reversed(frames):
         if frame.filename.startswith(APP):
             return _short(frame)
+
         if frame.filename.startswith(TESTS) or frame.filename.endswith(MOCK):
             return _short(frame) if frame.filename.startswith(TESTS) else HARNESS_MOCK
+
         if library is None and DISCORD in frame.filename:
             library = frame
     return _short(library or frames[-1])
@@ -81,8 +83,8 @@ class Checkpoint:
 
     iteration: int
     traced_kib: float
-    rss_kib: Optional[int]
-    snapshot: Optional[tracemalloc.Snapshot] = field(repr=False)
+    rss_kib: int | None
+    snapshot: tracemalloc.Snapshot | None = field(repr=False)
 
 
 @dataclass
@@ -90,7 +92,7 @@ class Growth:
     """What one window of iterations kept, by allocating line."""
 
     iterations: int
-    by_site: List[Tuple[str, int, int]]
+    by_site: list[tuple[str, int, int]]
 
     @property
     def keiko_bytes(self) -> int:
@@ -104,7 +106,7 @@ class Growth:
     def keiko_bytes_per_iteration(self) -> float:
         return self.keiko_bytes / max(1, self.iterations)
 
-    def top(self, count: int = 12, harness: bool = False) -> List[Tuple[str, int, int]]:
+    def top(self, count: int = 12, harness: bool = False) -> list[tuple[str, int, int]]:
         return [row for row in self.by_site if is_harness(row[0]) == harness][:count]
 
 
@@ -113,7 +115,7 @@ class Recorder:
     the first and of the latest only, so the run itself does not grow."""
 
     def __init__(self) -> None:
-        self.checkpoints: List[Checkpoint] = []
+        self.checkpoints: list[Checkpoint] = []
         self._started_here = False
 
     def __enter__(self) -> "Recorder":
@@ -144,7 +146,7 @@ class Recorder:
 def growth(before: Checkpoint, after: Checkpoint) -> Growth:
     """What `after` holds that `before` did not, summed by allocating line."""
     assert before.snapshot is not None and after.snapshot is not None
-    sites: Dict[str, List[int]] = {}
+    sites: dict[str, list[int]] = {}
     for diff in after.snapshot.compare_to(before.snapshot, "traceback"):
         if not diff.size_diff:
             continue

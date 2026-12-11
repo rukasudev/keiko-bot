@@ -171,6 +171,7 @@ class MessageActionButton(
         if handler.for_admins and not await may_configure(interaction):
             await refuse_member(interaction)
             return
+
         await handler.opens(interaction, about)
 
 

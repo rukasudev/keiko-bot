@@ -18,6 +18,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import yaml
+
 from scripts.keiko.yamldoc.files import OPEN_COMMENT, read_file
 from scripts.keiko.yamldoc.schema import Model, Schema, Shape
 

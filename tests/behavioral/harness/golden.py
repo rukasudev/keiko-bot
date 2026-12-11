@@ -32,19 +32,21 @@ and its review) also keep their words in every locale a flow shows them in, to
 catch a fill that broke or a bad translation. On replay every screen is
 compared whole, base plus changes.
 """
+
 import copy
 import difflib
 import json
 import re
+from collections.abc import Callable, Iterable
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Any
 
 import yaml
 
 from tests.behavioral.harness.errors import ScenarioAssertionError
 
-Events = List[Dict[str, Any]]
+Events = list[dict[str, Any]]
 
 INVISIBLE_FIELDS = ("action", "control", "custom_id", "step")
 TRANSPORT_KINDS = {
@@ -63,6 +65,7 @@ def _strip_invisible(node: Any) -> Any:
             for key, value in node.items()
             if key not in INVISIBLE_FIELDS
         }
+
     if isinstance(node, list):
         return [_strip_invisible(item) for item in node]
     return node
@@ -71,7 +74,7 @@ def _strip_invisible(node: Any) -> Any:
 CONTENT_KINDS = ("send", "edit", "followup_send", "followup_edit", "edit_original")
 
 
-def _with_component_defaults(event: Dict[str, Any]) -> Dict[str, Any]:
+def _with_component_defaults(event: dict[str, Any]) -> dict[str, Any]:
     """A message sent or edited without a view shows no components: say so."""
     if event.get("actor") == "bot" and event.get("kind") in CONTENT_KINDS:
         event.setdefault("components", [])
@@ -90,7 +93,7 @@ def project(events: Events) -> Events:
     ]
 
 
-def _is_silent_defer(event: Dict[str, Any]) -> bool:
+def _is_silent_defer(event: dict[str, Any]) -> bool:
     return event.get("kind") == "defer" and not event.get("thinking")
 
 
@@ -122,8 +125,19 @@ UNKEYED_FIELDS = ("type", "style", "media", "thumbnail", "image", "value", "colo
 STORED_ONLY = ("from", "changes", "rendered")
 SAVED_LABELS = ("title", "style")
 GENERIC_PARTS = {
-    "title", "label", "description", "message", "content", "text", "name",
-    "placeholder", "overrides", "steps", "root", "modal", "inputs",
+    "title",
+    "label",
+    "description",
+    "message",
+    "content",
+    "text",
+    "name",
+    "placeholder",
+    "overrides",
+    "steps",
+    "root",
+    "modal",
+    "inputs",
 }
 KEY_IN_TEXT = re.compile(r"⟨([^⟩:(]+?)(?: \([a-z ]+\))?(?::|⟩)")
 FRAME_TITLE = "texts.setup_frame.title"
@@ -134,7 +148,7 @@ LINE = re.compile(
 NAME_LENGTH = 40
 VARIANT_SHARE = 0.5
 
-Record = Tuple[Dict[str, Any], Dict[str, Any]]
+Record = tuple[dict[str, Any], dict[str, Any]]
 
 
 def _keyed_node(node: Any, keyer: Callable[[str], str], field: str = "") -> Any:
@@ -143,8 +157,10 @@ def _keyed_node(node: Any, keyer: Callable[[str], str], field: str = "") -> Any:
             key: value if key in BOOK_ENVELOPE else _keyed_node(value, keyer, key)
             for key, value in node.items()
         }
+
     if isinstance(node, list):
         return [_keyed_node(item, keyer, field) for item in node]
+
     if isinstance(node, str) and field not in UNKEYED_FIELDS:
         return keyer(node)
     return node
@@ -174,19 +190,19 @@ def _leaves(node: Any) -> Iterable[str]:
         yield str(node)
 
 
-def _typed(event: Dict[str, Any]) -> List[str]:
+def _typed(event: dict[str, Any]) -> list[str]:
     if event.get("actor") != "user" or event.get("kind") == "start_command":
         return []
     return [*_leaves(event.get("values")), *_leaves(event.get("fields"))]
 
 
-def keyed_records(scenario: Any, trace: Any) -> List[Record]:
+def keyed_records(scenario: Any, trace: Any) -> list[Record]:
     """Each canonical event with its texts written as copy keys, beside the event
     as rendered; what the admin had saved, and what they typed or picked before
     an answer, is never read back as copy in it."""
     admin = set(_leaves(getattr(scenario, "saved_at_open", None) or []))
     keyer = trace.keyer(admin)
-    records: List[Record] = []
+    records: list[Record] = []
     for event in canonical(project(scenario.outputs)):
         typed = set(_typed(event)) - admin
         if typed:
@@ -197,14 +213,15 @@ def keyed_records(scenario: Any, trace: Any) -> List[Record]:
     return records
 
 
-def _screen(event: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _screen(event: dict[str, Any]) -> dict[str, Any] | None:
     if event.get("actor") != "bot":
         return None
+
     shown = {key: value for key, value in event.items() if key not in BOOK_ENVELOPE}
     return shown or None
 
 
-def _rendered_texts(keyed: Dict[str, Any], rendered: Dict[str, Any]) -> List[str]:
+def _rendered_texts(keyed: dict[str, Any], rendered: dict[str, Any]) -> list[str]:
     return [
         text
         for written, text in zip(_strings(keyed), _strings(rendered))
@@ -216,7 +233,7 @@ def _inline(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def user_line(event: Dict[str, Any]) -> str:
+def user_line(event: dict[str, Any]) -> str:
     parts = [event["kind"]]
     if event.get("target") is not None:
         parts.append(str(event["target"]))
@@ -226,7 +243,7 @@ def user_line(event: Dict[str, Any]) -> str:
     return " ".join(parts)
 
 
-def bot_line(event: Dict[str, Any], screen: Optional[str]) -> str:
+def bot_line(event: dict[str, Any], screen: str | None) -> str:
     parts = [event["kind"]]
     if event.get("message"):
         parts.append(event["message"])
@@ -252,15 +269,16 @@ def _meaning(key: str) -> str:
     return word
 
 
-def _shape(screen: Dict[str, Any]) -> str:
+def _shape(screen: dict[str, Any]) -> str:
     if "modal" in screen:
         return "modal"
+
     if screen.get("components_v2"):
         return "card"
     return "embed" if screen.get("embed") else "message"
 
 
-def _under_frame(keyed: List[List[str]]) -> List[List[str]]:
+def _under_frame(keyed: list[list[str]]) -> list[list[str]]:
     """A setup screen's keys from its subtitle on, past the frame every setup screen
     shares; the intro, which is the frame alone, keeps the command's description."""
     if not keyed or keyed[0][0] != FRAME_TITLE:
@@ -273,23 +291,27 @@ def _under_frame(keyed: List[List[str]]) -> List[List[str]]:
     return inside[:1]
 
 
-def family_of(screen: Dict[str, Any]) -> Tuple[str, str]:
+def family_of(screen: dict[str, Any]) -> tuple[str, str]:
     """A screen's name from the copy it opens with (its title's key, and the key of
     the text under it when that one names something else; a setup screen's
     subtitle under the frame), and its shape."""
-    keyed = _under_frame([
-        found for found in (KEY_IN_TEXT.findall(text) for text in _strings(screen))
-        if found
-    ])
+    keyed = _under_frame(
+        [
+            found
+            for found in (KEY_IN_TEXT.findall(text) for text in _strings(screen))
+            if found
+        ]
+    )
     if not keyed:
         return "screen", _shape(screen)
+
     first = _meaning(keyed[0][0])
     second = _meaning(keyed[1][0]) if len(keyed) > 1 else first
     named = second in (first, "footer")
     return (first if named else f"{first}.{second}"), _shape(screen)
 
 
-def _action_label(event: Dict[str, Any]) -> str:
+def _action_label(event: dict[str, Any]) -> str:
     if event["kind"] == "select":
         picked = ",".join(_leaves(event.get("values")))
         target = str(event.get("target") or "")
@@ -305,28 +327,36 @@ def _path(path: str, part: Any) -> str:
     return f"{path}.{part}" if path else str(part)
 
 
-def changes(base: Any, target: Any, path: str = "") -> List[Dict[str, Any]]:
+def changes(base: Any, target: Any, path: str = "") -> list[dict[str, Any]]:
     """The edits that turn `base` into `target`, in the order they apply."""
     if base == target:
         return []
+
     if isinstance(base, dict) and isinstance(target, dict):
-        found = [{f"drop {_path(path, key)}": None} for key in base if key not in target]
+        found = [
+            {f"drop {_path(path, key)}": None} for key in base if key not in target
+        ]
         for key, value in target.items():
             if key in base:
                 found += changes(base[key], value, _path(path, key))
             else:
                 found.append({f"set {_path(path, key)}": value})
         return found
+
     if isinstance(base, list) and isinstance(target, list):
         return _list_changes(base, target, path)
     return [{f"set {path}": target}]
 
 
-def _list_changes(base: List[Any], target: List[Any], path: str) -> List[Dict[str, Any]]:
+def _list_changes(
+    base: list[Any], target: list[Any], path: str
+) -> list[dict[str, Any]]:
     matcher = difflib.SequenceMatcher(
-        a=[dump(item) for item in base], b=[dump(item) for item in target], autojunk=False
+        a=[dump(item) for item in base],
+        b=[dump(item) for item in target],
+        autojunk=False,
     )
-    found: List[Dict[str, Any]] = []
+    found: list[dict[str, Any]] = []
     offset = 0
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
@@ -345,7 +375,7 @@ def _list_changes(base: List[Any], target: List[Any], path: str) -> List[Dict[st
     return found
 
 
-def _parent(screen: Any, path: str) -> Tuple[Any, Any]:
+def _parent(screen: Any, path: str) -> tuple[Any, Any]:
     parts = [int(part) if part.isdigit() else part for part in path.split(".")]
     node = screen
     for part in parts[:-1]:
@@ -353,7 +383,7 @@ def _parent(screen: Any, path: str) -> Tuple[Any, Any]:
     return node, parts[-1]
 
 
-def apply_changes(base: Dict[str, Any], edits: List[Dict[str, Any]]) -> Dict[str, Any]:
+def apply_changes(base: dict[str, Any], edits: list[dict[str, Any]]) -> dict[str, Any]:
     """`base` with `edits` applied in order."""
     screen = copy.deepcopy(base)
     for edit in edits:
@@ -369,7 +399,7 @@ def apply_changes(base: Dict[str, Any], edits: List[Dict[str, Any]]) -> Dict[str
     return screen
 
 
-def expand(book: Dict[str, Any], name: str) -> Dict[str, Any]:
+def expand(book: dict[str, Any], name: str) -> dict[str, Any]:
     """The whole screen `name` stands for: its base with its changes applied."""
     stored = book["screens"][name]
     if "from" in stored:
@@ -377,11 +407,12 @@ def expand(book: Dict[str, Any], name: str) -> Dict[str, Any]:
     return {key: value for key, value in stored.items() if key not in STORED_ONLY}
 
 
-def build_book(flows: Dict[str, Tuple[str, List[Record]]],
-               rendered: Iterable[str] = ()) -> Dict[str, Any]:
+def build_book(
+    flows: dict[str, tuple[str, list[Record]]], rendered: Iterable[str] = ()
+) -> dict[str, Any]:
     """The book of a command's flows: each distinct screen once, a variant as its
     changes from the nearest base of its family, and each flow as its lines."""
-    seen: Dict[str, Dict[str, Any]] = {}
+    seen: dict[str, dict[str, Any]] = {}
     for flow_id in sorted(flows):
         locale, records = flows[flow_id]
         action = "open"
@@ -392,25 +423,32 @@ def build_book(flows: Dict[str, Tuple[str, List[Record]]],
             screen = _screen(keyed)
             if screen is None:
                 continue
-            info = seen.setdefault(dump(screen), {
-                "screen": screen, "refs": 0, "order": len(seen), "action": action,
-                "flow": flow_id.rsplit(".", 1)[0], "rendered": {},
-            })
+            info = seen.setdefault(
+                dump(screen),
+                {
+                    "screen": screen,
+                    "refs": 0,
+                    "order": len(seen),
+                    "action": action,
+                    "flow": flow_id.rsplit(".", 1)[0],
+                    "rendered": {},
+                },
+            )
             info["refs"] += 1
             info["rendered"].setdefault(locale, _rendered_texts(keyed, shown))
 
-    grouped: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
+    grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for info in sorted(seen.values(), key=lambda entry: entry["order"]):
         grouped.setdefault(family_of(info["screen"]), []).append(info)
-    families: Dict[str, List[Dict[str, Any]]] = {}
+    families: dict[str, list[dict[str, Any]]] = {}
     for (name, shape), members in grouped.items():
         families[name if name not in families else f"{name}.{shape}"] = members
 
-    screens: Dict[str, Any] = {}
-    names: Dict[str, str] = {}
+    screens: dict[str, Any] = {}
+    names: dict[str, str] = {}
     keep_rendered = set(rendered)
     for family, members in families.items():
-        bases: List[Tuple[str, Dict[str, Any]]] = []
+        bases: list[tuple[str, dict[str, Any]]] = []
         for info in sorted(members, key=lambda entry: (-entry["refs"], entry["order"])):
             name = family if not bases else _free_name(family, info, screens)
             screen = info["screen"]
@@ -429,9 +467,9 @@ def build_book(flows: Dict[str, Tuple[str, List[Record]]],
         if family in keep_rendered:
             _keep_words(screens, members, names)
 
-    book_flows: Dict[str, List[Any]] = {}
+    book_flows: dict[str, list[Any]] = {}
     for flow_id in sorted(flows):
-        steps: List[Dict[str, List[str]]] = []
+        steps: list[dict[str, list[str]]] = []
         for keyed, _shown in flows[flow_id][1]:
             if keyed["actor"] != "bot":
                 steps.append({user_line(keyed): []})
@@ -442,7 +480,8 @@ def build_book(flows: Dict[str, Tuple[str, List[Record]]],
             line = bot_line(keyed, names[dump(screen)] if screen else None)
             next(iter(steps[-1].values())).append(line)
         book_flows[flow_id] = [
-            next(iter(step)) if not next(iter(step.values())) else step for step in steps
+            next(iter(step)) if not next(iter(step.values())) else step
+            for step in steps
         ]
     book = {"screens": screens, "flows": book_flows}
     kept = {name for name, stored in screens.items() if "rendered" in stored}
@@ -456,11 +495,12 @@ def build_book(flows: Dict[str, Tuple[str, List[Record]]],
     return book
 
 
-def _keep_words(screens: Dict[str, Any], members: List[Dict[str, Any]],
-                names: Dict[str, str]) -> None:
+def _keep_words(
+    screens: dict[str, Any], members: list[dict[str, Any]], names: dict[str, str]
+) -> None:
     """The words of a rendered family once in every locale it shows: on its base,
     or, for a locale that never shows the base, on the family's screen it shows most."""
-    kept: Dict[str, Dict[str, List[str]]] = {}
+    kept: dict[str, dict[str, list[str]]] = {}
     shown: set = set()
     for info in sorted(members, key=lambda entry: (-entry["refs"], entry["order"])):
         name = names[dump(info["screen"])]
@@ -472,7 +512,7 @@ def _keep_words(screens: Dict[str, Any], members: List[Dict[str, Any]],
         screens[name]["rendered"] = dict(sorted(words.items()))
 
 
-def _free_name(family: str, info: Dict[str, Any], taken: Dict[str, Any]) -> str:
+def _free_name(family: str, info: dict[str, Any], taken: dict[str, Any]) -> str:
     name = f"{family}+{info['action']}"
     if name in taken:
         name = f"{name}@{info['flow']}"
@@ -482,9 +522,9 @@ def _free_name(family: str, info: Dict[str, Any], taken: Dict[str, Any]) -> str:
     return name
 
 
-def flow_lines(steps: List[Any]) -> List[str]:
+def flow_lines(steps: list[Any]) -> list[str]:
     """A flow's steps as one line per event, the user's and the bot's in order."""
-    lines: List[str] = []
+    lines: list[str] = []
     for step in steps:
         if isinstance(step, str):
             lines.append(step)
@@ -505,9 +545,10 @@ def _represent_str(dumper: yaml.SafeDumper, data: str) -> Any:
     return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
 
 
-def _represent_dict(dumper: yaml.SafeDumper, data: Dict[Any, Any]) -> Any:
+def _represent_dict(dumper: yaml.SafeDumper, data: dict[Any, Any]) -> Any:
     flat = len(data) > 1 and all(
-        not isinstance(value, (dict, list)) and "\n" not in str(value)
+        not isinstance(value, (dict, list))
+        and "\n" not in str(value)
         and " " not in str(key)
         for key, value in data.items()
     )
@@ -518,44 +559,57 @@ _BookDumper.add_representer(str, _represent_str)
 _BookDumper.add_representer(dict, _represent_dict)
 
 
-def dump_book(book: Dict[str, Any]) -> str:
+def dump_book(book: dict[str, Any]) -> str:
     return yaml.dump(
-        book, Dumper=_BookDumper, allow_unicode=True, sort_keys=False,
-        width=4096, default_flow_style=False,
+        book,
+        Dumper=_BookDumper,
+        allow_unicode=True,
+        sort_keys=False,
+        width=4096,
+        default_flow_style=False,
     )
 
 
 @lru_cache(maxsize=8)
-def _parsed_book(path: str, version: Tuple[int, int]) -> Dict[str, Any]:
+def _parsed_book(path: str, version: tuple[int, int]) -> dict[str, Any]:
     loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
     return yaml.load(Path(path).read_text(encoding="utf-8"), Loader=loader)
 
 
-def load_book(path: Path) -> Dict[str, Any]:
+def load_book(path: Path) -> dict[str, Any]:
     """The book at `path`, parsed once per version of the file."""
     stat = path.stat()
     return _parsed_book(str(path), (stat.st_mtime_ns, stat.st_size))
 
 
-def _screen_problem(name: Optional[str], expected: Optional[Dict[str, Any]],
-                    actual: Dict[str, Any]) -> str:
-    title = f"screen {name!r} differs" if expected is not None else f"no screen {name!r}"
+def _screen_problem(
+    name: str | None, expected: dict[str, Any] | None, actual: dict[str, Any]
+) -> str:
+    title = (
+        f"screen {name!r} differs" if expected is not None else f"no screen {name!r}"
+    )
     diff = difflib.unified_diff(
-        dump(expected or {}).splitlines(), dump(actual).splitlines(),
-        fromfile=f"{name} (base and changes)", tofile="actual", lineterm="", n=2,
+        dump(expected or {}).splitlines(),
+        dump(actual).splitlines(),
+        fromfile=f"{name} (base and changes)",
+        tofile="actual",
+        lineterm="",
+        n=2,
     )
     return "\n".join([title, *list(diff)[:DIFF_LINES]])
 
 
-def book_mismatch(book: Dict[str, Any], flow_id: str, locale: str,
-                  records: List[Record]) -> Optional[str]:
+def book_mismatch(
+    book: dict[str, Any], flow_id: str, locale: str, records: list[Record]
+) -> str | None:
     """Why the run does not reproduce the flow, or None when it does: every screen
     compared whole against its base and changes, every line in order."""
     if flow_id not in book["flows"]:
         return f"no flow {flow_id!r}; record it with `pytest --update-golden`"
+
     expected = flow_lines(book["flows"][flow_id])
-    actual: List[str] = []
-    problems: List[str] = []
+    actual: list[str] = []
+    problems: list[str] = []
     for index, (keyed, shown) in enumerate(records):
         if keyed["actor"] != "bot":
             actual.append(user_line(keyed))
@@ -578,20 +632,35 @@ def book_mismatch(book: Dict[str, Any], flow_id: str, locale: str,
         actual.append(bot_line(keyed, name))
     if actual == expected and not problems:
         return None
-    lines = list(difflib.unified_diff(
-        expected, actual, fromfile=f"{flow_id} (book)", tofile="actual", lineterm="", n=3,
-    ))
+
+    lines = list(
+        difflib.unified_diff(
+            expected,
+            actual,
+            fromfile=f"{flow_id} (book)",
+            tofile="actual",
+            lineterm="",
+            n=3,
+        )
+    )
     return "\n\n".join(filter(None, ["\n".join(lines), *problems[:2]]))
 
 
-def _rendered_problem(name: str, expected: List[str], actual: List[str]) -> str:
+def _rendered_problem(name: str, expected: list[str], actual: list[str]) -> str:
     diff = difflib.unified_diff(
-        expected, actual, fromfile=f"{name} rendered", tofile="actual", lineterm="", n=1,
+        expected,
+        actual,
+        fromfile=f"{name} rendered",
+        tofile="actual",
+        lineterm="",
+        n=1,
     )
     return "\n".join([f"screen {name!r} renders other words", *list(diff)[:DIFF_LINES]])
 
 
-def assert_book(scenario: Any, trace: Any, path: Path, flow_id: str, locale: str) -> None:
+def assert_book(
+    scenario: Any, trace: Any, path: Path, flow_id: str, locale: str
+) -> None:
     """Fail with the differing lines and screens unless the run reproduces the flow."""
     if not path.exists():
         raise ScenarioAssertionError(
@@ -601,25 +670,33 @@ def assert_book(scenario: Any, trace: Any, path: Path, flow_id: str, locale: str
     records = keyed_records(scenario, trace)
     problem = book_mismatch(load_book(path), flow_id, locale, records)
     if problem is not None:
-        raise ScenarioAssertionError(f"flow differs from book {path}\n{problem}",
-                                     scenario.transcript)
+        raise ScenarioAssertionError(
+            f"flow differs from book {path}\n{problem}", scenario.transcript
+        )
 
 
 class BookRecorder:
     """The flows an `--update-golden` run recorded, by form, until they are written."""
 
     def __init__(self) -> None:
-        self.flows: Dict[str, Dict[str, Tuple[str, List[Record]]]] = {}
-        self.expected: Dict[str, frozenset] = {}
-        self.rendered: Dict[str, Tuple[str, ...]] = {}
+        self.flows: dict[str, dict[str, tuple[str, list[Record]]]] = {}
+        self.expected: dict[str, frozenset] = {}
+        self.rendered: dict[str, tuple[str, ...]] = {}
 
-    def add(self, form: str, flow_id: str, locale: str, records: List[Record],
-            expected: Iterable[str], rendered: Iterable[str]) -> None:
+    def add(
+        self,
+        form: str,
+        flow_id: str,
+        locale: str,
+        records: list[Record],
+        expected: Iterable[str],
+        rendered: Iterable[str],
+    ) -> None:
         self.flows.setdefault(form, {})[flow_id] = (locale, records)
         self.expected[form] = frozenset(expected)
         self.rendered[form] = tuple(rendered)
 
-    def write(self, root: Path) -> List[str]:
+    def write(self, root: Path) -> list[str]:
         """Write the book of every form whose flows all ran; the others' names."""
         skipped = []
         for form, flows in self.flows.items():

@@ -4,7 +4,7 @@ each role, the mode), and a member's select and reactions on a posted menu."""
 
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any, Optional
+from typing import Any
 
 import discord
 
@@ -25,19 +25,26 @@ CHANNELS = {"cargos": 103, "cores": 104}
 REPLY = "Parabéns, {user}! Você recebeu o cargo {role}! 🐶"
 
 
-PICTURES = {"server": "Foto do servidor", "custom": "Personalizada",
-            "none": "Nenhuma"}
+PICTURES = {"server": "Foto do servidor", "custom": "Personalizada", "none": "Nenhuma"}
 KINDS = {"select": "Menu de seleção", "reactions": "Reações"}
 SELECT_TEXT = "Clique em **Escolher meus cargos** para pegar ou largar um cargo!"
 
 
-def menu(menu_id: str, channel: int, roles: list, mode: str = "several",
-         title: str = "🏷️ Escolha seus cargos",
-         text: str = SELECT_TEXT,
-         footer: Optional[str] = None, image: Optional[str] = None,
-         reply: Optional[str] = REPLY, reply_mode: str = "default",
-         picture: Optional[str] = "none", kind: Optional[str] = "select",
-         side_image: Optional[str] = None) -> dict:
+def menu(
+    menu_id: str,
+    channel: int,
+    roles: list,
+    mode: str = "several",
+    title: str = "🏷️ Escolha seus cargos",
+    text: str = SELECT_TEXT,
+    footer: str | None = None,
+    image: str | None = None,
+    reply: str | None = REPLY,
+    reply_mode: str = "default",
+    picture: str | None = "none",
+    kind: str | None = "select",
+    side_image: str | None = None,
+) -> dict:
     """One menu as the card saves it: `roles` (ids) in `channel`, in `mode`, its menu
     content one line under its title, the text, footer and image kept hidden beside
     it, the image beside its title (`server`, `custom` with `side_image`, or `none`),
@@ -46,16 +53,34 @@ def menu(menu_id: str, channel: int, roles: list, mode: str = "several",
     or none (`reply_mode`)."""
     content = "Conteúdo do menu"
     message = "Mensagem para o membro"
-    pictured = {} if picture is None else {"picture": {
-        "value": PICTURES[picture], "title": "Imagem lateral do menu",
-        "_raw_value": picture,
-    }}
+    pictured = (
+        {}
+        if picture is None
+        else {
+            "picture": {
+                "value": PICTURES[picture],
+                "title": "Imagem lateral do menu",
+                "_raw_value": picture,
+            }
+        }
+    )
     if side_image:
-        pictured["side_image"] = {"value": side_image,
-                                  "title": "Imagem/GIF personalizada", "hidden": True}
-    kinded = {} if kind is None else {"kind": {
-        "value": KINDS[kind], "title": "Tipo do menu", "_raw_value": kind,
-    }}
+        pictured["side_image"] = {
+            "value": side_image,
+            "title": "Imagem/GIF personalizada",
+            "hidden": True,
+        }
+    kinded = (
+        {}
+        if kind is None
+        else {
+            "kind": {
+                "value": KINDS[kind],
+                "title": "Tipo do menu",
+                "_raw_value": kind,
+            }
+        }
+    )
     return {
         **pictured,
         **kinded,
@@ -64,25 +89,41 @@ def menu(menu_id: str, channel: int, roles: list, mode: str = "several",
         "image": {"value": image, "title": content, "hidden": True},
         "title": {"value": title, "title": content},
         "footer": {"value": footer, "title": "Rodapé", "hidden": True},
-        "mode": {"value": "Vários cargos" if mode == "several" else "Só um",
-                 "title": "Modo", "_raw_value": mode},
-        "roles": {"value": [str(role) for role in roles], "title": "Cargos",
-                  "style": "role"},
-        "reply": {"value": [reply] if reply else [], "title": message,
-                  "style": "quote"},
+        "mode": {
+            "value": "Vários cargos" if mode == "several" else "Só um",
+            "title": "Modo",
+            "_raw_value": mode,
+        },
+        "roles": {
+            "value": [str(role) for role in roles],
+            "title": "Cargos",
+            "style": "role",
+        },
+        "reply": {
+            "value": [reply] if reply else [],
+            "title": message,
+            "style": "quote",
+        },
         "reply_mode": {"value": reply_mode, "title": message, "hidden": True},
         "state": {"menu_id": menu_id},
     }
 
 
 ENABLED = {
-    "guild_id": GUILD_ID, "enabled": True,
+    "guild_id": GUILD_ID,
+    "enabled": True,
     "menus": {
         "style": "composition",
         "values": [
             menu(GAMES_MENU, CHANNELS["cargos"], [ROLES["Gamer"], ROLES["Artista"]]),
-            menu(COLOURS_MENU, CHANNELS["cores"], [ROLES["Azul"], ROLES["Verde"]],
-                 mode="one", title="🎨 Escolha sua cor", text="Uma cor por membro!"),
+            menu(
+                COLOURS_MENU,
+                CHANNELS["cores"],
+                [ROLES["Azul"], ROLES["Verde"]],
+                mode="one",
+                title="🎨 Escolha sua cor",
+                text="Uma cor por membro!",
+            ),
         ],
     },
 }
@@ -96,8 +137,9 @@ class MenuChannel(MockChannel):
 
     scenario: Any = None
 
-    async def _handle_send(self, content=None, *, embed=None, view=None,
-                           delete_after=None, **kwargs):
+    async def _handle_send(
+        self, content=None, *, embed=None, view=None, delete_after=None, **kwargs
+    ):
         if "send_messages" in self.denied:
             raise discord.Forbidden(
                 SimpleNamespace(status=403, reason="Forbidden"),
@@ -142,8 +184,11 @@ def channel(scenario, name: str = "cargos") -> MenuChannel:
 
 def posted(scenario, name: str = "cargos") -> list:
     """The menus Keiko posted in the channel `name` that are still there."""
-    return [message for message in channel(scenario, name).get_all_messages()
-            if not message.deleted]
+    return [
+        message
+        for message in channel(scenario, name).get_all_messages()
+        if not message.deleted
+    ]
 
 
 async def open_card(scenario_factory, deps, locale, guild=None):
@@ -153,9 +198,17 @@ async def open_card(scenario_factory, deps, locale, guild=None):
     return scenario
 
 
-async def set_up_menu(scenario_factory, deps, locale="pt-br", roles=("Gamer", "Artista"),
-                      only_one=False, guild=None, channel_name="cargos", kind=None,
-                      emojis=None):
+async def set_up_menu(
+    scenario_factory,
+    deps,
+    locale="pt-br",
+    roles=("Gamer", "Artista"),
+    only_one=False,
+    guild=None,
+    channel_name="cargos",
+    kind=None,
+    emojis=None,
+):
     """The setup walked with one menu of `roles` in `channel_name`, of `kind` when
     given (a select, the default, otherwise), each role of `emojis` given that emoji
     in Escolher emojis, saved: the menu posted there and the activation on screen,
@@ -203,8 +256,9 @@ async def pick_kind(scenario, kind: str):
     await scenario.select_option(kind, target="kind")
 
 
-def server_emoji(scenario, name: str, emoji_id: int = 900000000000000001,
-                 usable: bool = True) -> str:
+def server_emoji(
+    scenario, name: str, emoji_id: int = 900000000000000001, usable: bool = True
+) -> str:
     """One of the server's own emojis, `name`, added to the scenario's server, one
     Keiko cannot use unless `usable`. Returns the text a message writes it as."""
     emoji = MockEmoji(id=emoji_id, name=name, usable=usable)
@@ -274,11 +328,15 @@ async def open_panel(scenario_factory, deps, locale, seed_with=None, guild=None)
 def admin_screen(scenario):
     """The admin's own screen, the panel or a card, past the menus Keiko posted and
     the members' private answers since."""
-    return [message for message in scenario.live_messages
-            if message.ephemeral and any(
-                not isinstance(item, discord.ui.DynamicItem)
-                for item in message.registered_items
-            )][-1]
+    return [
+        message
+        for message in scenario.live_messages
+        if message.ephemeral
+        and any(
+            not isinstance(item, discord.ui.DynamicItem)
+            for item in message.registered_items
+        )
+    ][-1]
 
 
 async def edit_menu(scenario, index: int = 0):
@@ -295,9 +353,12 @@ async def open_menu(scenario, menu_id: str):
 
 def buttons(message) -> list:
     """The buttons under a posted menu, as the member sees them."""
-    return [item.item for item in message.registered_items
-            if isinstance(item, discord.ui.DynamicItem)
-            and isinstance(item.item, discord.ui.Button)]
+    return [
+        item.item
+        for item in message.registered_items
+        if isinstance(item, discord.ui.DynamicItem)
+        and isinstance(item.item, discord.ui.Button)
+    ]
 
 
 def menu_id(scenario, index: int = 0) -> str:
@@ -324,16 +385,22 @@ def seed_paused(deps):
 def answers(scenario) -> list:
     """The private answers the member reads now, oldest first: their select of a
     menu, with its text."""
-    return [message for message in scenario.live_messages
-            if message.ephemeral and message.content]
+    return [
+        message
+        for message in scenario.live_messages
+        if message.ephemeral and message.content
+    ]
 
 
-async def open_picker(scenario, message, member: Optional[Any] = None):
+async def open_picker(scenario, message, member: Any | None = None):
     """`member` (the scenario's user by default) clicks the one button of a menu of
     a select, as Discord routes it to a message no view holds: their own select on
     screen. Returns the interaction."""
-    [button] = [item for item in message.registered_items
-                if isinstance(item, discord.ui.DynamicItem)]
+    [button] = [
+        item
+        for item in message.registered_items
+        if isinstance(item, discord.ui.DynamicItem)
+    ]
     click = scenario.interaction(on=message, target=button)
     if member is not None:
         click.user = member
@@ -349,8 +416,11 @@ async def pick_my_roles(scenario, *names: str):
 def picked_on(message) -> list:
     """The roles a member's own select shows picked, by name."""
     names = {str(role_id): name for name, role_id in ROLES.items()}
-    [select] = [item.item for item in message.registered_items
-                if isinstance(item, discord.ui.DynamicItem)]
+    [select] = [
+        item.item
+        for item in message.registered_items
+        if isinstance(item, discord.ui.DynamicItem)
+    ]
     return [names[option.value] for option in select.options if option.default]
 
 
@@ -359,15 +429,17 @@ def keycap(role: str, roles=("Gamer", "Artista")) -> str:
     return Emojis.KEYCAPS[list(roles).index(role)]
 
 
-async def react_role(scenario, message, role: str, member: Optional[Any] = None,
-                     roles=("Gamer", "Artista")):
+async def react_role(
+    scenario, message, role: str, member: Any | None = None, roles=("Gamer", "Artista")
+):
     """`member` (the scenario's user by default) reacts with the role's emoji on a
     menu of reactions of `roles`."""
     await scenario.react(message, keycap(role, roles), member=member)
 
 
-async def unreact_role(scenario, message, role: str, member: Optional[Any] = None,
-                       roles=("Gamer", "Artista")):
+async def unreact_role(
+    scenario, message, role: str, member: Any | None = None, roles=("Gamer", "Artista")
+):
     """`member` (the scenario's user by default) takes back their reaction with the
     role's emoji on a menu of reactions of `roles`."""
     await scenario.unreact(message, keycap(role, roles), member=member)

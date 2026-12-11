@@ -6,7 +6,6 @@ python -m scripts.keiko soak --minutes 600 --report soak.csv
 
 import argparse
 import os
-from typing import List, Optional
 
 import pytest
 
@@ -20,7 +19,7 @@ SETTINGS = {
 }
 
 
-def parse(argv: List[str]) -> argparse.Namespace:
+def parse(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m scripts.keiko soak")
     parser.add_argument("--iterations", type=int, help="iterations after the warm-up")
     parser.add_argument("--minutes", type=float, help="run this long instead")
@@ -31,7 +30,7 @@ def parse(argv: List[str]) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     options = parse(argv or [])
     for name, variable in SETTINGS.items():
         value = getattr(options, name)

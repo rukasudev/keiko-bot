@@ -1,7 +1,8 @@
 """Kick's client as the forms see it: channels found by slug and the live
 subscriptions Keiko holds, answered from memory, every subscribe and delete kept."""
 
-from typing import Any, Dict, Iterable, List, Set
+from collections.abc import Iterable
+from typing import Any
 
 from app.constants import Commands
 from app.integrations.kick import KickSubscription
@@ -11,10 +12,10 @@ class MockKickAPI:
     """The calls of `KickClient` a command makes, on channels added by the test."""
 
     def __init__(self):
-        self._channels: Dict[str, Dict[str, Any]] = {}
-        self._subscriptions: Dict[str, KickSubscription] = {}
-        self.subscribe_calls: List[int] = []
-        self.delete_calls: List[str] = []
+        self._channels: dict[str, dict[str, Any]] = {}
+        self._subscriptions: dict[str, KickSubscription] = {}
+        self.subscribe_calls: list[int] = []
+        self.delete_calls: list[str] = []
 
     def add_channel(
         self,
@@ -45,9 +46,13 @@ class MockKickAPI:
         }
         return self
 
-    def channels(self, slugs: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+    def channels(self, slugs: Iterable[str]) -> dict[str, dict[str, Any]]:
         wanted = {str(slug).strip().lower() for slug in slugs}
-        return {slug: dict(self._channels[slug]) for slug in wanted if slug in self._channels}
+        return {
+            slug: dict(self._channels[slug])
+            for slug in wanted
+            if slug in self._channels
+        }
 
     def subscribe_live_status(self, broadcaster_user_id: int) -> str:
         self.subscribe_calls.append(int(broadcaster_user_id))
@@ -57,13 +62,16 @@ class MockKickAPI:
         )
         return subscription_id
 
-    def subscriptions(self) -> List[KickSubscription]:
+    def subscriptions(self) -> list[KickSubscription]:
         return list(self._subscriptions.values())
 
     def delete_subscription(self, subscription_id: str) -> None:
         self.delete_calls.append(subscription_id)
         self._subscriptions.pop(subscription_id, None)
 
-    def subscribed(self) -> Set[int]:
+    def subscribed(self) -> set[int]:
         """The broadcasters Kick tells Keiko about now."""
-        return {subscription.broadcaster_user_id for subscription in self._subscriptions.values()}
+        return {
+            subscription.broadcaster_user_id
+            for subscription in self._subscriptions.values()
+        }

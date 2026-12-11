@@ -95,14 +95,14 @@ def _slash(
     )
 
 
-def _owner(command: app_commands.Command[Any, ..., Any]) -> Command | None:
-    cog = type(command.binding)
-    return next((declared for declared in commands() if cog in declared.cogs), None)
-
-
 def _declared_by(command: app_commands.Command[Any, ..., Any]) -> str | None:
     owner = _owner(command) if command.parent is not None else None
     return owner.key if owner is not None else None
+
+
+def _owner(command: app_commands.Command[Any, ..., Any]) -> Command | None:
+    cog = type(command.binding)
+    return next((declared for declared in commands() if cog in declared.cogs), None)
 
 
 def _about_keiko(command: app_commands.Command[Any, ..., Any]) -> bool:

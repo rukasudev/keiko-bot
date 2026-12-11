@@ -3,6 +3,7 @@
 One message per attempt, whatever the attempt turns into. These drive the real
 engine, so what they assert is what lands in the admin channel.
 """
+
 import pytest
 
 from app.core import analytics, journey
@@ -156,8 +157,12 @@ async def test_editing_through_the_manager_lists_the_changed_fields(
 ):
     from app.commands.block_links.service import normalize_block_links_config
 
-    legacy = {"guild_id": GUILD_ID, "enabled": True, "mode": "block_all",
-              "answer": "Resposta antiga"}
+    legacy = {
+        "guild_id": GUILD_ID,
+        "enabled": True,
+        "mode": "block_all",
+        "answer": "Resposta antiga",
+    }
     seed_cog(deps.mongo_client, "block_links", dict(legacy))
 
     scenario = await scenario_factory(locale="pt-br").start_manager(

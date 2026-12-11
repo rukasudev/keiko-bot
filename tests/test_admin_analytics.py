@@ -4,21 +4,23 @@ The reason these are worth pinning: with fewer than a hundred guilds a
 percentage without its population is misleading, and the churn screen exists
 precisely to compare two tiny groups. The guard rails are part of the feature.
 """
-import pytest
 
-from app.data import data, wait
-from app.commands.admin import service as admin
-from app.commands.admin import analytics as admin_analytics
-from app.core import analytics
 import logging
 import threading
 from datetime import datetime, timedelta
 from types import SimpleNamespace
+
 import discord
-from tests.mocks.database import answering
-from tests.mocks.discord import create_guild, create_member, MockInteraction
-from tests.generators.moderations import seed_cog
+import pytest
+
+from app.commands.admin import analytics as admin_analytics
+from app.commands.admin import service as admin
+from app.core import analytics
+from app.data import data, wait
 from tests.generators.events import record_event, stored
+from tests.generators.moderations import seed_cog
+from tests.mocks.database import answering
+from tests.mocks.discord import MockInteraction, create_guild, create_member
 
 pytestmark = pytest.mark.unit
 
@@ -29,26 +31,46 @@ def flush():
 
 def complete_setup(guild_id, feature, session="s"):
     record_event(
-        "feature.setup_opened", guild_id=guild_id, user_id="9", feature=feature,
-        source="slash", session_id=session,
+        "feature.setup_opened",
+        guild_id=guild_id,
+        user_id="9",
+        feature=feature,
+        source="slash",
+        session_id=session,
     )
     record_event(
-        "setup.completed", guild_id=guild_id, user_id="9", feature=feature,
-        source="slash", session_id=session, duration_ms=1000, steps_viewed=3,
+        "setup.completed",
+        guild_id=guild_id,
+        user_id="9",
+        feature=feature,
+        source="slash",
+        session_id=session,
+        duration_ms=1000,
+        steps_viewed=3,
     )
 
 
 def test_the_friction_screen_ranks_the_steps_that_reject_people():
     for _ in range(3):
         record_event(
-            "setup.validation_failed", guild_id="2", user_id="9",
-            feature="block_links", session_id="s", step_key="custom_link",
-            validation="validate_link", error_key="link-not-recognized",
+            "setup.validation_failed",
+            guild_id="2",
+            user_id="9",
+            feature="block_links",
+            session_id="s",
+            step_key="custom_link",
+            validation="validate_link",
+            error_key="link-not-recognized",
         )
     record_event(
-        "setup.validation_failed", guild_id="2", user_id="9",
-        feature="reminders_birthday", session_id="s2", step_key="date",
-        validation="validate_date", error_key="invalid-date",
+        "setup.validation_failed",
+        guild_id="2",
+        user_id="9",
+        feature="reminders_birthday",
+        session_id="s2",
+        step_key="date",
+        validation="validate_date",
+        error_key="invalid-date",
     )
     flush()
 
@@ -83,7 +105,9 @@ def test_the_guild_screen_tells_the_story_in_order():
     embed = wait(admin_analytics.build_guild_journey_embed("4"))
     description = embed.description
     assert description.index("guild.joined") < description.index("guild.greeting_sent")
-    assert description.index("guild.greeting_sent") < description.index("setup.completed")
+    assert description.index("guild.greeting_sent") < description.index(
+        "setup.completed"
+    )
 
 
 def test_the_guild_screen_flags_a_greeting_nobody_could_see():
@@ -100,9 +124,9 @@ def test_the_abandoned_screen_lists_configured_but_dead_features():
     complete_setup("6", "welcome_messages")
     flush()
     profile = wait(data().analytics_lifetime.find_lifetime("6"))
-    profile["features"]["welcome_messages"]["completed_at"] = (
-        profile["features"]["welcome_messages"]["completed_at"].replace(year=2020)
-    )
+    profile["features"]["welcome_messages"]["completed_at"] = profile["features"][
+        "welcome_messages"
+    ]["completed_at"].replace(year=2020)
 
     embed = wait(admin_analytics.build_abandoned_embed())
     assert "welcome_messages" in embed.description
@@ -115,7 +139,10 @@ def test_forgetting_a_guild_removes_every_trace_of_it():
 
     assert wait(data().analytics_lifetime.find_lifetime("7"))
     record_event(
-        "feature.paused", guild_id="7", user_id="9", feature="block_links",
+        "feature.paused",
+        guild_id="7",
+        user_id="9",
+        feature="block_links",
         source="manager",
     )
     deleted = wait(admin.forget_guild("7"))
@@ -188,11 +215,15 @@ def test_the_funnel_section_lists_every_feature_that_had_activity():
 
 def test_the_settings_section_names_what_nobody_fills(deps):
     for index in range(6):
-        seed_cog(deps.mongo_client, "welcome_messages", {
-            "guild_id": str(index),
-            "welcome_messages_channel": {"values": ["1"]},
-            "welcome_custom_image": None,
-        })
+        seed_cog(
+            deps.mongo_client,
+            "welcome_messages",
+            {
+                "guild_id": str(index),
+                "welcome_messages_channel": {"values": ["1"]},
+                "welcome_custom_image": None,
+            },
+        )
 
     description = wait(admin_analytics.build_config_usage_embed()).description
     assert "welcome_custom_image" in description
@@ -201,8 +232,14 @@ def test_the_settings_section_names_what_nobody_fills(deps):
 
 def test_the_timing_section_states_what_the_number_is_not():
     record_event(
-        "setup.step_completed", guild_id="1", user_id="9", feature="block_links",
-        source="slash", session_id="s", step_key="answer", step_action="modal",
+        "setup.step_completed",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id="s",
+        step_key="answer",
+        step_action="modal",
         ms_on_step=45000,
     )
     flush()
@@ -261,7 +298,11 @@ async def test_the_overview_walks_discords_cache_only_on_the_loop(deps, stores):
     walkers = []
     guild = create_guild(id=4242, name="Busy server")
     server = SimpleNamespace(
-        id=4242, name="Busy server", member_count=10, text_channels=[], voice_channels=[]
+        id=4242,
+        name="Busy server",
+        member_count=10,
+        text_channels=[],
+        voice_channels=[],
     )
     bot = SimpleNamespace(
         ready_time=datetime.now() - timedelta(hours=1),
@@ -282,7 +323,9 @@ async def test_the_overview_walks_discords_cache_only_on_the_loop(deps, stores):
     await Admin.show_overview.callback(cog, interaction)
 
     loop = threading.current_thread()
-    assert walkers and all(walker is loop for walker in walkers), [w.name for w in walkers]
+    assert walkers and all(walker is loop for walker in walkers), [
+        w.name for w in walkers
+    ]
     assert interaction.get_last_response()["type"] == "followup_send"
 
 
@@ -295,12 +338,14 @@ LEFT = "6002"
 FLAGS_AS_MONGO_SUMS_THEM = {
     "guild_status": [{"_id": True, "count": 1}],
     "top_owner": [],
-    "feature_adoption": [{
-        "_id": None,
-        "block_links": 1,
-        "default_roles": 1,
-        "welcome_messages": 0,
-    }],
+    "feature_adoption": [
+        {
+            "_id": None,
+            "block_links": 1,
+            "default_roles": 1,
+            "welcome_messages": 0,
+        }
+    ],
     "newest_guild": [],
     "monthly_growth": [],
 }
@@ -308,8 +353,11 @@ FLAGS_AS_MONGO_SUMS_THEM = {
 
 def server(guild_id):
     return SimpleNamespace(
-        id=int(guild_id), name=f"Server {guild_id}", member_count=10,
-        text_channels=[], voice_channels=[],
+        id=int(guild_id),
+        name=f"Server {guild_id}",
+        member_count=10,
+        text_channels=[],
+        voice_channels=[],
     )
 
 
@@ -332,9 +380,7 @@ def bot():
 
 @pytest.fixture
 def adoption_stores(deps, monkeypatch):
-    monkeypatch.setattr(
-        admin, "servers_overview", answering(FLAGS_AS_MONGO_SUMS_THEM)
-    )
+    monkeypatch.setattr(admin, "servers_overview", answering(FLAGS_AS_MONGO_SUMS_THEM))
     monkeypatch.setattr("app.core.cache.count_keys", lambda: 0)
     db = deps.mongo_client
     seed_cog(db, "block_links", {"guild_id": STAYED, "enabled": False})
@@ -377,14 +423,14 @@ async def test_the_overview_reads_two_fields_of_each_feature_document(
     asked = []
     collection = deps.mongo_client.guild.cogs
     monkeypatch.setattr(
-        collection, "find",
+        collection,
+        "find",
         lambda query, projection, read=collection.find: (
-            asked.append((query.get("enabled"), projection)), read(query)
+            asked.append((query.get("enabled"), projection)),
+            read(query),
         )[1],
     )
 
     await admin.get_overview_data(bot)
 
-    assert asked and all(
-        asked_for == (True, {"guild_id": True}) for asked_for in asked
-    )
+    assert asked and all(asked_for == (True, {"guild_id": True}) for asked_for in asked)

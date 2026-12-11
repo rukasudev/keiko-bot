@@ -69,6 +69,7 @@ def refusal(scenario):
     texts = card_texts(message.view) if message.view is not None else []
     if not texts or texts[0] != f"## {ml(f'{REFUSAL}.title', LOCALE)}":
         return None
+
     [link] = [
         item
         for item in message.registered_items
@@ -80,7 +81,9 @@ def refusal(scenario):
 def picture_under_title(view):
     """The picture a card draws under its title and body, before any divider, None
     when it draws none."""
-    container = next(item for item in view.children if isinstance(item, discord.ui.Container))
+    container = next(
+        item for item in view.children if isinstance(item, discord.ui.Container)
+    )
     pictures = [
         item.items[0].media.url
         for above, item in zip(container.children, container.children[1:])
@@ -267,7 +270,9 @@ async def role_picker(scenario, picker):
         await scenario.confirm()
         return ("default_roles" if picker == "auto_roles" else "roles"), True
 
-    await scenario.start_command("levels" if picker == "xp_rewards" else "default_roles")
+    await scenario.start_command(
+        "levels" if picker == "xp_rewards" else "default_roles"
+    )
     await scenario.confirm()
     if picker == "xp_rewards":
         await scenario.click("done")
@@ -298,7 +303,9 @@ def powerful_role(server):
     "picker", ["auto_roles", "reaction_roles", "xp_rewards", "time_roles"]
 )
 @pytest.mark.parametrize("why", ["keiko_manager", "powerful"])
-@pytest.mark.parametrize(("kind", "kept"), [("gerente", False), ("administrator", True)])
+@pytest.mark.parametrize(
+    ("kind", "kept"), [("gerente", False), ("administrator", True)]
+)
 async def test_only_an_admin_has_keiko_give_a_gerente_do_keikos_role(
     scenario_factory, deps, picker, why, kind, kept
 ):

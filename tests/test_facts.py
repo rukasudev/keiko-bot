@@ -11,9 +11,9 @@ here and not in the one state that draws it.
 
 import ast
 import os
+from collections.abc import Iterator
 from dataclasses import dataclass
 from importlib import import_module
-from typing import Iterator, List, Optional, Set
 
 import pytest
 from pydantic import BaseModel
@@ -66,38 +66,41 @@ def _owner(path: str) -> str:
 def _name(call: ast.Call) -> str:
     if isinstance(call.func, ast.Name):
         return call.func.id
+
     if isinstance(call.func, ast.Attribute):
         return call.func.attr
     return ""
 
 
-def _literal(node: Optional[ast.expr]) -> Optional[str]:
+def _literal(node: ast.expr | None) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
+
     if isinstance(node, ast.Name) and node.id == "GLOBAL":
         return GLOBAL
     return None
 
 
-def _declared(owner: str) -> Set[str]:
+def _declared(owner: str) -> set[str]:
     return {*i18n.fact_specs(owner), *global_catalog().facts}
 
 
-def _keywords(call: ast.Call) -> List[str]:
+def _keywords(call: ast.Call) -> list[str]:
     return [keyword.arg for keyword in call.keywords if keyword.arg]
 
 
-def _built_by(call: ast.Call, owner: str) -> Optional[str]:
+def _built_by(call: ast.Call, owner: str) -> str | None:
     """The owner a `facts(...)` or `command_facts(...)` call addresses its names to."""
     name = _name(call)
     if name == "command_facts":
         return owner
+
     if name == "facts":
         return _literal(call.args[0] if call.args else None)
     return None
 
 
-def _passed(call: ast.Call, owner: str) -> Optional[Set[str]]:
+def _passed(call: ast.Call, owner: str) -> set[str] | None:
     """The addresses a primitive call passes, None when the code builds them."""
     found = next((kw.value for kw in call.keywords if kw.arg == "facts"), None)
     position = FACTS_AT.get(_name(call))
@@ -105,9 +108,11 @@ def _passed(call: ast.Call, owner: str) -> Optional[Set[str]]:
         found = call.args[position]
     if found is None:
         return set()
+
     if isinstance(found, ast.Dict) and all(key is not None for key in found.keys):
         keys = [_literal(key) for key in found.keys]
         return None if None in keys else {key for key in keys if key}
+
     if isinstance(found, ast.Call) and _name(found) in BUILDERS:
         built = _built_by(found, owner)
         if built is None or None in [kw.arg for kw in found.keywords]:
@@ -116,16 +121,19 @@ def _passed(call: ast.Call, owner: str) -> Optional[Set[str]]:
     return None
 
 
-def _key(call: ast.Call, owner: str) -> Optional[str]:
+def _key(call: ast.Call, owner: str) -> str | None:
     name = _name(call)
     if name == "RecordsBrowser":
         return _literal(
             next((kw.value for kw in call.keywords if kw.arg == "copy"), None)
         )
+
     if name == "panel_info_copy":
         return f"{owner}.command.panel.info" if owner != GLOBAL else None
+
     if name not in KEYED or len(call.args) <= KEYED[name]:
         return None
+
     key = _literal(call.args[KEYED[name]])
     if key and name == "response_error_embed" and "." not in key:
         return f"errors.{key}"

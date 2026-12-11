@@ -10,10 +10,12 @@ module records or checks the flow `<name>.<locale>` of every (path, locale) pair
 that one book, `tests/behavioral/golden/<key>.yml`. Drivers speak only the harness
 API, never the engine, so the same path runs on the old and the new engine.
 """
+
 import importlib
 import importlib.util
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
-from typing import Awaitable, Callable, Dict, FrozenSet, Iterable, List, Tuple
+from typing import Dict, FrozenSet, List, Tuple
 
 from app.core.commands import commands
 
@@ -22,7 +24,7 @@ from app.core.commands import commands
 class GoldenPath:
     form: str
     name: str
-    locales: Tuple[str, ...]
+    locales: tuple[str, ...]
     run: Callable[..., Awaitable]
 
     @property
@@ -33,11 +35,11 @@ class GoldenPath:
 @dataclass(frozen=True)
 class GoldenBook:
     form: str
-    rendered: Tuple[str, ...]
+    rendered: tuple[str, ...]
 
 
-REGISTRY: List[GoldenPath] = []
-BOOKS: Dict[str, GoldenBook] = {}
+REGISTRY: list[GoldenPath] = []
+BOOKS: dict[str, GoldenBook] = {}
 
 
 def golden_book(form: str, rendered: Iterable[str] = ()) -> None:
@@ -46,7 +48,7 @@ def golden_book(form: str, rendered: Iterable[str] = ()) -> None:
     BOOKS[form] = GoldenBook(form, tuple(rendered))
 
 
-def flow_ids(form: str) -> FrozenSet[str]:
+def flow_ids(form: str) -> frozenset[str]:
     """The flow of every (path, locale) pair `form` registers."""
     return frozenset(
         f"{path.name}.{locale}"
@@ -64,7 +66,7 @@ def golden_path(form: str, name: str, locales=("pt-br",)):
     return register
 
 
-def all_paths() -> List[GoldenPath]:
+def all_paths() -> list[GoldenPath]:
     """Every path of the modules named after a declared command, each command's
     own."""
     for command in commands():

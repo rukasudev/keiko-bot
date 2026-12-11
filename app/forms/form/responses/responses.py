@@ -52,15 +52,6 @@ def document_values(document: Mapping[str, Any]) -> dict[str, Any]:
     return {key: answer.raw for key, answer in document_answers(document).items()}
 
 
-def _stored(view: ResponseView) -> Any:
-    value = view.machine_value
-    if isinstance(value, (list, tuple, set)):
-        value = list(value)
-    if view.style:
-        return {"style": view.style, "values": value}
-    return value
-
-
 def to_document(
     steps: Sequence[Step], answers: Mapping[str, Answer], locale: str
 ) -> dict[str, Any]:
@@ -69,6 +60,15 @@ def to_document(
     for view in responses(steps, answers, locale):
         document[view.key] = _stored(view)
     return document
+
+
+def _stored(view: ResponseView) -> Any:
+    value = view.machine_value
+    if isinstance(value, (list, tuple, set)):
+        value = list(value)
+    if view.style:
+        return {"style": view.style, "values": value}
+    return value
 
 
 def items_of(document: Mapping[str, Any], key: str) -> list[dict[str, Any]]:

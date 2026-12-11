@@ -13,6 +13,7 @@ documents with no event at all, so it covers servers configured before analytics
 value is tabulated only when the YAML declares the list it came from: free text,
 channel and role ids never are.
 """
+
 from datetime import datetime, timedelta, timezone
 
 import discord
@@ -37,16 +38,26 @@ def flush():
 
 def open_setup(session, guild="1"):
     record_event(
-        "feature.setup_opened", guild_id=guild, user_id="9", feature=FEATURE,
-        source="slash", session_id=session,
+        "feature.setup_opened",
+        guild_id=guild,
+        user_id="9",
+        feature=FEATURE,
+        source="slash",
+        session_id=session,
     )
 
 
 def view_step(session, step, index, guild="1"):
     record_event(
-        "setup.step_viewed", guild_id=guild, user_id="9", feature=FEATURE,
-        source="slash", session_id=session, step_key=step,
-        step_action="options", step_index=index,
+        "setup.step_viewed",
+        guild_id=guild,
+        user_id="9",
+        feature=FEATURE,
+        source="slash",
+        session_id=session,
+        step_key=step,
+        step_action="options",
+        step_index=index,
     )
 
 
@@ -92,8 +103,14 @@ def test_a_completed_session_is_never_counted_as_a_dropoff():
     open_setup("s3")
     view_step("s3", "mode", 1)
     record_event(
-        "setup.completed", guild_id="1", user_id="9", feature=FEATURE,
-        source="slash", session_id="s3", duration_ms=1000, steps_viewed=1,
+        "setup.completed",
+        guild_id="1",
+        user_id="9",
+        feature=FEATURE,
+        source="slash",
+        session_id="s3",
+        duration_ms=1000,
+        steps_viewed=1,
     )
     flush()
     age_session("s3", minutes=120)
@@ -107,9 +124,15 @@ def test_a_discard_reports_the_step_it_was_discarded_from():
     view_step("s4", "mode", 1)
     view_step("s4", "custom_link", 2)
     record_event(
-        "setup.discarded", guild_id="1", user_id="9", feature=FEATURE,
-        session_id="s4", step_key="custom_link", steps_viewed=2,
-        validation_failures=0, back_count=0,
+        "setup.discarded",
+        guild_id="1",
+        user_id="9",
+        feature=FEATURE,
+        session_id="s4",
+        step_key="custom_link",
+        steps_viewed=2,
+        validation_failures=0,
+        back_count=0,
     )
     flush()
 
@@ -124,9 +147,15 @@ def test_a_session_that_kept_failing_a_field_says_so():
     view_step("s5", "custom_link", 1)
     for _ in range(3):
         record_event(
-            "setup.validation_failed", guild_id="1", user_id="9", feature=FEATURE,
-            source="slash", session_id="s5", step_key="custom_link",
-            validation="validate_link", error_key="link-not-recognized",
+            "setup.validation_failed",
+            guild_id="1",
+            user_id="9",
+            feature=FEATURE,
+            source="slash",
+            session_id="s5",
+            step_key="custom_link",
+            validation="validate_link",
+            error_key="link-not-recognized",
         )
     flush()
     age_session("s5", minutes=120)
@@ -169,8 +198,12 @@ def test_the_screen_separates_discarded_from_expired():
     open_setup("c1")
     view_step("c1", "mode", 1)
     record_event(
-        "setup.discarded", guild_id="1", user_id="9", feature=FEATURE,
-        session_id="c1", step_key="mode",
+        "setup.discarded",
+        guild_id="1",
+        user_id="9",
+        feature=FEATURE,
+        session_id="c1",
+        step_key="mode",
     )
     open_setup("c2")
     view_step("c2", "mode", 1)
@@ -185,8 +218,14 @@ def test_the_screen_separates_discarded_from_expired():
 
 def test_a_configured_feature_with_no_delivery_is_reported_as_abandoned():
     record_event(
-        "setup.completed", guild_id="1", user_id="9", feature="welcome_messages",
-        source="slash", session_id="s", duration_ms=1000, steps_viewed=7,
+        "setup.completed",
+        guild_id="1",
+        user_id="9",
+        feature="welcome_messages",
+        source="slash",
+        session_id="s",
+        duration_ms=1000,
+        steps_viewed=7,
     )
     flush()
 
@@ -199,8 +238,14 @@ def test_a_configured_feature_with_no_delivery_is_reported_as_abandoned():
 
 def test_delivery_moves_a_feature_out_of_the_abandoned_set():
     record_event(
-        "setup.completed", guild_id="2", user_id="9", feature="default_roles",
-        source="slash", session_id="s", duration_ms=1000, steps_viewed=1,
+        "setup.completed",
+        guild_id="2",
+        user_id="9",
+        feature="default_roles",
+        source="slash",
+        session_id="s",
+        duration_ms=1000,
+        steps_viewed=1,
     )
     analytics.record_value("2", "default_roles")
     flush()
@@ -212,7 +257,9 @@ def test_delivery_moves_a_feature_out_of_the_abandoned_set():
 
 def test_permission_failures_are_counted_separately_from_deliveries():
     analytics.record_value("3", "welcome_messages")
-    analytics.record_permission_failure("3", "welcome_messages", discord.Forbidden.__new__(discord.Forbidden))
+    analytics.record_permission_failure(
+        "3", "welcome_messages", discord.Forbidden.__new__(discord.Forbidden)
+    )
     flush()
 
     profile = wait(data().analytics_lifetime.find_lifetime("3"))
@@ -227,8 +274,13 @@ def test_a_blocked_link_is_one_activity_and_one_value_delivered():
     `link.blocked` event, one activity document, and the value it counts."""
     for _ in range(20):
         record_event(
-            "link.blocked", guild_id="5", feature="block_links", host="spam.com",
-            mode="block_all", reason="blocked-no-rule", deleted=True,
+            "link.blocked",
+            guild_id="5",
+            feature="block_links",
+            host="spam.com",
+            mode="block_all",
+            reason="blocked-no-rule",
+            deleted=True,
         )
     flush()
 
@@ -239,8 +291,10 @@ def test_a_blocked_link_is_one_activity_and_one_value_delivered():
 
 def test_a_failed_delete_is_reported_as_a_permission_problem():
     record_event(
-        "value.blocked_by_permission", guild_id="6",
-        feature="block_links", error_type="Forbidden",
+        "value.blocked_by_permission",
+        guild_id="6",
+        feature="block_links",
+        error_type="Forbidden",
     )
     flush()
 
@@ -251,19 +305,36 @@ def test_a_failed_delete_is_reported_as_a_permission_problem():
 
 def test_the_funnel_reports_activation_not_only_completion():
     record_event(
-        "feature.setup_opened", guild_id="7", user_id="9", feature="block_links",
-        source="slash", session_id="s1",
+        "feature.setup_opened",
+        guild_id="7",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id="s1",
     )
     record_event(
-        "setup.completed", guild_id="7", user_id="9", feature="block_links",
-        source="slash", session_id="s1", duration_ms=1000, steps_viewed=3,
+        "setup.completed",
+        guild_id="7",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id="s1",
+        duration_ms=1000,
+        steps_viewed=3,
     )
     record_event(
-        "feature.setup_opened", guild_id="8", user_id="9", feature="block_links",
-        source="slash", session_id="s2",
+        "feature.setup_opened",
+        guild_id="8",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id="s2",
     )
     record_event(
-        "setup.discarded", guild_id="8", user_id="9", feature="block_links",
+        "setup.discarded",
+        guild_id="8",
+        user_id="9",
+        feature="block_links",
         session_id="s2",
     )
     analytics.record_value("7", "block_links")
@@ -286,10 +357,13 @@ def test_recurring_value_needs_two_distinct_days():
 
 def test_a_setting_nobody_fills_shows_zero_without_any_event(deps):
     for index in range(4):
-        save(deps, "welcome_messages",
-             guild_id=str(index),
-             welcome_messages_channel={"values": ["123"]},
-             welcome_custom_image=None)
+        save(
+            deps,
+            "welcome_messages",
+            guild_id=str(index),
+            welcome_messages_channel={"values": ["123"]},
+            welcome_custom_image=None,
+        )
 
     usage = wait(analytics_reports.config_usage("welcome_messages"))
 
@@ -303,7 +377,12 @@ def test_an_empty_envelope_does_not_count_as_configured(deps):
     save(deps, "block_links", guild_id="1", allowed_links={"values": []})
     save(deps, "block_links", guild_id="2", allowed_links={"values": ["youtube.com"]})
 
-    assert field(wait(analytics_reports.config_usage("block_links")), "allowed_links")["filled"] == 1
+    assert (
+        field(wait(analytics_reports.config_usage("block_links")), "allowed_links")[
+            "filled"
+        ]
+        == 1
+    )
 
 
 def test_a_closed_vocabulary_field_reports_its_distribution(deps):
@@ -318,7 +397,9 @@ def test_a_closed_vocabulary_field_reports_its_distribution(deps):
 
 
 def test_a_free_text_field_never_reports_what_people_wrote(deps):
-    save(deps, "block_links", guild_id="1", answer="meu servidor secreto discord.gg/xyz")
+    save(
+        deps, "block_links", guild_id="1", answer="meu servidor secreto discord.gg/xyz"
+    )
 
     answer = field(wait(analytics_reports.config_usage("block_links")), "answer")
 
@@ -327,9 +408,13 @@ def test_a_free_text_field_never_reports_what_people_wrote(deps):
 
 
 def test_channel_and_role_fields_never_report_their_ids(deps):
-    save(deps, "block_links", guild_id="1",
-         allowed_chats={"values": ["111", "222"]},
-         allowed_roles={"values": ["333"]})
+    save(
+        deps,
+        "block_links",
+        guild_id="1",
+        allowed_chats={"values": ["111", "222"]},
+        allowed_roles={"values": ["333"]},
+    )
 
     usage = wait(analytics_reports.config_usage("block_links"))
 
@@ -345,17 +430,25 @@ def test_a_choice_setting_reports_how_many_picked_each_option(deps):
     save(deps, "reminders_birthday", guild_id="2", mention="none")
     save(deps, "reminders_birthday", guild_id="3", mention="everyone")
 
-    mention = field(wait(analytics_reports.config_usage("reminders_birthday")), "mention")
+    mention = field(
+        wait(analytics_reports.config_usage("reminders_birthday")), "mention"
+    )
 
     assert mention["values"] == {"everyone": 2, "none": 1}
 
 
 def test_multi_valued_settings_count_each_option_once_per_guild(deps):
-    save(deps, "block_links", guild_id="1",
-         allowed_links={"values": ["youtube.com", "spotify.com"]})
+    save(
+        deps,
+        "block_links",
+        guild_id="1",
+        allowed_links={"values": ["youtube.com", "spotify.com"]},
+    )
     save(deps, "block_links", guild_id="2", allowed_links={"values": ["youtube.com"]})
 
-    values = field(wait(analytics_reports.config_usage("block_links")), "allowed_links")["values"]
+    values = field(
+        wait(analytics_reports.config_usage("block_links")), "allowed_links"
+    )["values"]
 
     assert values == {"youtube.com": 2, "spotify.com": 1}
 
@@ -369,8 +462,13 @@ def test_a_feature_nobody_configured_reports_zero_guilds_and_does_not_crash(deps
 
 def test_unused_settings_lists_the_candidates_for_removal(deps):
     for index in range(10):
-        save(deps, "welcome_messages", guild_id=str(index),
-             welcome_messages_channel={"values": ["1"]}, welcome_custom_image=None)
+        save(
+            deps,
+            "welcome_messages",
+            guild_id=str(index),
+            welcome_messages_channel={"values": ["1"]},
+            welcome_custom_image=None,
+        )
 
     rows = wait(analytics_reports.unused_settings())
     dead = [row for row in rows if row["key"] == "welcome_custom_image"]

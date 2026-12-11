@@ -18,43 +18,42 @@ These tests do not assert that a helper was called. They run the real entry
 point against a call that blocks, and count how many times the event loop came
 back to life while it ran. A blocked loop cannot count.
 """
+
+import ast
 import asyncio
+import os
 import socket
 import threading
 import time
+from collections.abc import Iterator
 from types import SimpleNamespace
+from typing import NamedTuple
+from unittest.mock import AsyncMock, MagicMock
 
+import discord
 import pytest
 import redis
 import requests
+from pyrage import x25519
 
-from app.data import data
 from app.commands.block_links import service as block_links
 from app.commands.roles import service as default_roles
-from app.commands.twitch import service as notifications_twitch
 from app.commands.stream_elements import service as stream_elements
+from app.commands.twitch import service as notifications_twitch
 from app.commands.welcome import service as welcome_messages
+from app.constants import DBConfigs
 from app.core import (
     analytics,
     analytics_writer,
     debug_logs,
     logs_archive,
 )
-from app.constants import DBConfigs
-from tests.mocks import create_member, create_message
-from tests.mocks.web import png, respond
-from tests.mocks.discord import MockInteraction, the_tree_checks
-from unittest.mock import AsyncMock, MagicMock
-import discord
-from app.decorators import keiko_command
-import ast
-import os
-from typing import Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
-from pyrage import x25519
 from app.core.jobs import Analytics
+from app.data import data
+from app.decorators import keiko_command
 from tests.behavioral.flows.report import reporting, send_report
-from tests.generators.moderations import seed_cog
 from tests.generators.events import record_event
+from tests.generators.moderations import seed_cog
 from tests.helpers.loop import (
     BLOCKING_SECONDS,
     MIN_TICKS,
@@ -63,6 +62,9 @@ from tests.helpers.loop import (
     slow,
     ticks_while,
 )
+from tests.mocks import create_member, create_message
+from tests.mocks.discord import MockInteraction, the_tree_checks
+from tests.mocks.web import png, respond
 
 pytestmark = [
     pytest.mark.behavioral,
@@ -71,6 +73,7 @@ pytestmark = [
 ]
 
 REAL_DRAW_BANNER = welcome_messages.draw_banner
+
 
 @pytest.fixture
 def slow_settings(deps, monkeypatch):
@@ -150,9 +153,14 @@ async def test_answering_a_stream_elements_command_never_freezes_the_bot(
     A `ks!` command that misses the cache goes to the StreamElements API over
     `requests`, from the same coroutine, right after the read that was fixed.
     """
-    mock_cache.return_value = {"streamer": "gaules", "channel_id": "c1", "enabled": True}
+    mock_cache.return_value = {
+        "streamer": "gaules",
+        "channel_id": "c1",
+        "enabled": True,
+    }
     monkeypatch.setattr(
-        "app.commands.stream_elements.service.get_reply_in_cache_or_populate", blocking(None)
+        "app.commands.stream_elements.service.get_reply_in_cache_or_populate",
+        blocking(None),
     )
     message = create_message(content="ks!mouse", author=member, channel=channel)
 
@@ -169,9 +177,14 @@ async def test_answering_a_stream_elements_command_never_freezes_the_bot(
 async def test_listing_stream_elements_commands_never_freezes_the_bot(
     deps, mock_cache, guild, bot, channel, member, monkeypatch
 ):
-    mock_cache.return_value = {"streamer": "gaules", "channel_id": "c1", "enabled": True}
+    mock_cache.return_value = {
+        "streamer": "gaules",
+        "channel_id": "c1",
+        "enabled": True,
+    }
     monkeypatch.setattr(
-        "app.commands.stream_elements.service.get_commands_in_cache_or_populate", blocking([])
+        "app.commands.stream_elements.service.get_commands_in_cache_or_populate",
+        blocking([]),
     )
     message = create_message(content="ks!commands", author=member, channel=channel)
 
@@ -189,9 +202,13 @@ async def test_the_heartbeat_ping_never_freezes_the_bot(monkeypatch):
     monkeypatch.setattr(
         requests, "get", blocking(SimpleNamespace(raise_for_status=lambda: None))
     )
-    beating = Heartbeat(SimpleNamespace(config=SimpleNamespace(
-        HEARTBEAT_URL="https://hc-ping.example/token", APP_VERSION="dev"
-    )))
+    beating = Heartbeat(
+        SimpleNamespace(
+            config=SimpleNamespace(
+                HEARTBEAT_URL="https://hc-ping.example/token", APP_VERSION="dev"
+            )
+        )
+    )
 
     ticks = await ticks_while(Heartbeat.beat.coro(beating))
 
@@ -200,9 +217,9 @@ async def test_the_heartbeat_ping_never_freezes_the_bot(monkeypatch):
 
 async def test_a_birthday_reminder_never_freezes_the_bot(deps, monkeypatch):
     """The webhook job runs on the loop: reading the birthdays and claiming each one block."""
+    from app.commands.birthdays import celebration as birthday_handler
     from app.commands.birthdays.service import save_birthday_config
     from app.core.servers import set_feature_enabled
-    from app.commands.birthdays import celebration as birthday_handler
 
     guild_id = str(deps.guild.id)
     channel = deps.guild.text_channels[0]
@@ -243,7 +260,9 @@ async def test_renewing_the_youtube_subscriptions_at_start_never_freezes_the_bot
     ticks = await ticks_while(YoutubeRenewals(deps.bot).resubscribe_youtube())
 
     assert ticks >= MIN_TICKS
-    assert deps.youtube.subscribe_calls == ["UC-pewdiepie"], "the renewal reached the hub"
+    assert deps.youtube.subscribe_calls == ["UC-pewdiepie"], (
+        "the renewal reached the hub"
+    )
 
 
 async def test_waiting_for_a_stream_never_freezes_the_bot(deps, monkeypatch):
@@ -271,23 +290,37 @@ async def test_subscribing_a_youtuber_never_freezes_the_bot(deps, monkeypatch):
     """
     from datetime import datetime, timezone
 
-    from app.forms.form.form_state import Answer
     from app.forms.features import feature_for
     from app.forms.features.feature import CommitContext
+    from app.forms.form.form_state import Answer
 
     deps.bot.config.is_dev = lambda: False
-    seed_cog(deps.mongo_client, "notifications_youtube_video", {"guild_id": "123456789", "enabled": True,
-         "notifications": {"style": "composition", "values": []}})
+    seed_cog(
+        deps.mongo_client,
+        "notifications_youtube_video",
+        {
+            "guild_id": "123456789",
+            "enabled": True,
+            "notifications": {"style": "composition", "values": []},
+        },
+    )
     feature = feature_for("notifications_youtube_video")
-    monkeypatch.setattr(deps.youtube, "get_channel_id_from_username", blocking("UC-sondure"))
     monkeypatch.setattr(
-        deps.youtube, "subscribe_to_new_video_event", blocking(SimpleNamespace(status_code=202))
+        deps.youtube, "get_channel_id_from_username", blocking("UC-sondure")
+    )
+    monkeypatch.setattr(
+        deps.youtube,
+        "subscribe_to_new_video_event",
+        blocking(SimpleNamespace(status_code=202)),
     )
     context = CommitContext(
         "123456789", "555", "pt-br", {}, datetime.now(timezone.utc), "slash", "s1"
     )
-    item = {"channel": Answer("100"), "youtuber": Answer("sondureacts"),
-            "notification_messages": Answer("oi")}
+    item = {
+        "channel": Answer("100"),
+        "youtuber": Answer("sondureacts"),
+        "notification_messages": Answer("oi"),
+    }
 
     ticks = await ticks_while(feature.commit("add_item", {"answers": item}, context))
 
@@ -324,9 +357,7 @@ async def test_a_member_joining_a_call_never_freezes_the_bot(
     lounge = guild.add_voice_channel(MockVoiceChannel(id=300, name="Lounge"))
     before, after = voice_change(member, lounge)
 
-    ticks = await ticks_while(
-        Events(bot).on_voice_state_update(member, before, after)
-    )
+    ticks = await ticks_while(Events(bot).on_voice_state_update(member, before, after))
 
     assert ticks >= MIN_TICKS
 
@@ -363,7 +394,9 @@ async def test_previewing_a_welcome_message_never_freezes_the_bot(
 async def test_checking_why_a_link_passed_never_freezes_the_bot(
     deps, slow_settings, guild, bot, channel, member, interaction
 ):
-    message = create_message(content="https://example.com", author=member, channel=channel)
+    message = create_message(
+        content="https://example.com", author=member, channel=channel
+    )
 
     ticks = await ticks_while(block_links.send_link_check_message(interaction, message))
 
@@ -430,7 +463,12 @@ def test_a_stalled_redis_gives_up_instead_of_holding_a_thread(monkeypatch):
             connection.close()
 
 
-TRANSLATED = {"src": "🇧🇷", "dest": "🇺🇸", "original": "bom dia", "translated_message": "good morning"}
+TRANSLATED = {
+    "src": "🇧🇷",
+    "dest": "🇺🇸",
+    "original": "bom dia",
+    "translated_message": "good morning",
+}
 
 
 @pytest.fixture
@@ -443,7 +481,9 @@ def translate(deps, guild, monkeypatch):
 
     async def run(text, google_answers=None):
         def translate(content, locale):
-            answered_before_google.append([dict(answer) for answer in interaction._responses])
+            answered_before_google.append(
+                [dict(answer) for answer in interaction._responses]
+            )
             return google_answers
 
         monkeypatch.setattr(GoogleTranslate, "translate", staticmethod(translate))
@@ -452,12 +492,18 @@ def translate(deps, guild, monkeypatch):
         await the_tree_checks(interaction)
         await Translate.translate_message(SimpleNamespace(), interaction, message)
 
-    return SimpleNamespace(run=run, interaction=interaction, before_google=answered_before_google)
+    return SimpleNamespace(
+        run=run, interaction=interaction, before_google=answered_before_google
+    )
 
 
 @pytest.mark.regression
-@pytest.mark.parametrize("google_answers", [TRANSLATED, None], ids=["translated", "google-failed"])
-async def test_a_translation_is_acknowledged_before_it_waits_on_google(translate, google_answers):
+@pytest.mark.parametrize(
+    "google_answers", [TRANSLATED, None], ids=["translated", "google-failed"]
+)
+async def test_a_translation_is_acknowledged_before_it_waits_on_google(
+    translate, google_answers
+):
     """A translation Google takes its time on still reaches the person who asked for it.
 
     Reported in the v1 review of the loop and runtime PR: the message context menu answered
@@ -476,15 +522,21 @@ async def test_a_translation_is_acknowledged_before_it_waits_on_google(translate
     await translate.run("bom dia", google_answers)
 
     [answered] = translate.before_google
-    assert [answer["type"] for answer in answered] == ["defer"], "Discord hears from Keiko first"
-    translate.interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+    assert [answer["type"] for answer in answered] == ["defer"], (
+        "Discord hears from Keiko first"
+    )
+    translate.interaction.response.defer.assert_awaited_once_with(
+        ephemeral=True, thinking=True
+    )
     final = translate.interaction.get_last_response()
     assert final["type"] == "followup_send" and final["ephemeral"] is True
     assert final["embed"] is not None
 
 
 @pytest.mark.regression
-@pytest.mark.parametrize("text", ["   ", "https://keiko.gg"], ids=["empty", "only-a-link"])
+@pytest.mark.parametrize(
+    "text", ["   ", "https://keiko.gg"], ids=["empty", "only-a-link"]
+)
 async def test_a_message_with_nothing_to_translate_is_answered_at_once(translate, text):
     await translate.run(text)
 
@@ -538,7 +590,9 @@ async def test_translating_a_message_never_freezes_the_bot(deps, guild, monkeypa
     message = create_message(guild.text_channels[0], create_member(guild), "bom dia")
     await the_tree_checks(interaction)
 
-    ticks = await ticks_while(Translate.translate_message(SimpleNamespace(), interaction, message))
+    ticks = await ticks_while(
+        Translate.translate_message(SimpleNamespace(), interaction, message)
+    )
 
     assert ticks >= MIN_TICKS, f"the loop only came back {ticks} times"
     interaction.assert_response_sent("followup_send", ephemeral=True)
@@ -573,7 +627,9 @@ async def test_registering_a_birthday_never_freezes_the_bot(deps, guild, birthda
     )
 
     ticks = await ticks_while(
-        Birthday.birthday_personal.callback(SimpleNamespace(), interaction, month=5, day=12)
+        Birthday.birthday_personal.callback(
+            SimpleNamespace(), interaction, month=5, day=12
+        )
     )
 
     assert ticks >= MIN_TICKS, f"the loop only came back {ticks} times"
@@ -592,15 +648,27 @@ async def test_adding_a_members_birthday_never_freezes_the_bot(
     from app.forms.form.form_state import Answer
 
     monkeypatch.setattr(
-        data().guild_cogs, "find_cog_by_guild_id", slow({"channel": "1", "enabled": True})
+        data().guild_cogs,
+        "find_cog_by_guild_id",
+        slow({"channel": "1", "enabled": True}),
     )
     member = create_member(guild, id=555, name="Tester")
     context = CommitContext(
-        str(guild.id), "222", "pt-br", {}, datetime.now(timezone.utc), "manager", "s1",
+        str(guild.id),
+        "222",
+        "pt-br",
+        {},
+        datetime.now(timezone.utc),
+        "manager",
+        "s1",
         guild,
     )
-    item = {"user": Answer(str(member.id)), "month": Answer("05"), "day": Answer("12"),
-            "date": Answer("05-12")}
+    item = {
+        "user": Answer(str(member.id)),
+        "month": Answer("05"),
+        "day": Answer("12"),
+        "date": Answer("05-12"),
+    }
 
     ticks = await ticks_while(
         feature_for("reminders_birthday").commit("add_item", {"answers": item}, context)
@@ -609,7 +677,9 @@ async def test_adding_a_members_birthday_never_freezes_the_bot(
     assert ticks >= MIN_TICKS, f"the loop only came back {ticks} times"
 
 
-async def test_finishing_the_pending_birthday_reminders_never_freezes_the_bot(monkeypatch):
+async def test_finishing_the_pending_birthday_reminders_never_freezes_the_bot(
+    monkeypatch,
+):
     from app.commands.birthdays.cog import Birthday
 
     monkeypatch.setattr(
@@ -650,9 +720,12 @@ async def test_unloading_the_analytics_cog_never_freezes_the_bot(slow_storage):
     from app.core.jobs import Analytics
 
     loops = SimpleNamespace(
-        flush_events=MagicMock(get_task=lambda: None), send_weekly_digest=MagicMock(),
-        export_daily_logs=MagicMock(), archive_months=MagicMock(),
-        measure_guild_sizes=MagicMock(), post_daily_backup=MagicMock(),
+        flush_events=MagicMock(get_task=lambda: None),
+        send_weekly_digest=MagicMock(),
+        export_daily_logs=MagicMock(),
+        archive_months=MagicMock(),
+        measure_guild_sizes=MagicMock(),
+        post_daily_backup=MagicMock(),
     )
     loops._finish_flush = lambda: Analytics._finish_flush(loops)
 
@@ -672,11 +745,16 @@ class Probe:
         Probe.answered.append(interaction)
 
 
-async def test_a_slash_command_never_waits_on_its_attempt_counter(deps, guild, monkeypatch):
+async def test_a_slash_command_never_waits_on_its_attempt_counter(
+    deps, guild, monkeypatch
+):
     monkeypatch.setattr(analytics, "count_attempt", blocking(2))
     monkeypatch.setattr(Probe, "answered", [])
     interaction = interaction_in(
-        guild, command=SimpleNamespace(qualified_name="moderations block links", _attr="block_links")
+        guild,
+        command=SimpleNamespace(
+            qualified_name="moderations block links", _attr="block_links"
+        ),
     )
 
     ticks = await ticks_while(Probe.probe.callback(SimpleNamespace(), interaction))
@@ -685,7 +763,9 @@ async def test_a_slash_command_never_waits_on_its_attempt_counter(deps, guild, m
     assert Probe.answered == [interaction]
 
 
-async def test_opening_a_feature_from_a_button_never_freezes_the_bot(deps, guild, monkeypatch):
+async def test_opening_a_feature_from_a_button_never_freezes_the_bot(
+    deps, guild, monkeypatch
+):
     from app import forms as settings
 
     monkeypatch.setattr(analytics, "count_attempt", blocking(2))
@@ -701,7 +781,9 @@ async def test_opening_a_feature_from_a_button_never_freezes_the_bot(deps, guild
     opened.assert_awaited_once()
 
 
-async def test_refreshing_a_session_message_never_freezes_the_bot(deps, guild, monkeypatch):
+async def test_refreshing_a_session_message_never_freezes_the_bot(
+    deps, guild, monkeypatch
+):
     from app.core.journey import JourneyRefreshButton
 
     monkeypatch.setattr("app.core.journey.rebuild", slow(None))
@@ -717,7 +799,8 @@ def guild_double(guild_id=4242, owner_id=313):
     return SimpleNamespace(
         id=guild_id,
         member_count=120,
-        owner=None, owner_id=owner_id,
+        owner=None,
+        owner_id=owner_id,
         preferred_locale="pt-BR",
     )
 
@@ -736,7 +819,9 @@ def events(monkeypatch):
 
 
 async def test_a_guild_removing_keiko_never_freezes_the_bot(deps, events, monkeypatch):
-    deps.mongo_client.guild.settings.insert_one({"_id": "4242", "state": {"present": True}})
+    deps.mongo_client.guild.settings.insert_one(
+        {"_id": "4242", "state": {"present": True}}
+    )
     seed_cog(deps.mongo_client, "block_links", {"guild_id": "4242", "enabled": True})
     slow_reads(deps.data.guild_settings, "find_settings", monkeypatch)
 
@@ -758,13 +843,16 @@ async def test_a_guild_adding_keiko_never_freezes_the_bot(deps, events, monkeypa
     )
 
 
-async def test_a_live_notice_never_waits_on_the_database_on_the_loop(deps, guild, monkeypatch):
+async def test_a_live_notice_never_waits_on_the_database_on_the_loop(
+    deps, guild, monkeypatch
+):
     from app.commands.twitch import service as notifications_twitch
 
     deps.twitch.add_user("gaules", user_id="123")
     deps.twitch.set_stream_online("gaules", game="CS2")
     monkeypatch.setattr(
-        notifications_twitch, "wait_for_stream_info",
+        notifications_twitch,
+        "wait_for_stream_info",
         lambda streamer: deps.twitch.get_stream_info(streamer),
     )
     subscriptions = deps.data.keiko_subscriptions
@@ -772,18 +860,28 @@ async def test_a_live_notice_never_waits_on_the_database_on_the_loop(deps, guild
     monkeypatch.setattr(notifications_twitch, "find_guilds_by_streamer_name", slow([]))
     monkeypatch.setattr(subscriptions, "update_subscription_state", slow(None))
 
-    ticks = await ticks_while(notifications_twitch.handle_send_streamer_notification("gaules"))
+    ticks = await ticks_while(
+        notifications_twitch.handle_send_streamer_notification("gaules")
+    )
 
     assert ticks >= MIN_TICKS, f"the loop only came back {ticks} times"
 
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+ROOT = os.path.dirname(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+)
 
 
 PRIMITIVES = {
     "time.sleep",
-    "requests.get", "requests.post", "requests.put", "requests.delete",
-    "requests.patch", "requests.head", "requests.options", "requests.request",
+    "requests.get",
+    "requests.post",
+    "requests.put",
+    "requests.delete",
+    "requests.patch",
+    "requests.head",
+    "requests.options",
+    "requests.request",
 }
 
 
@@ -793,7 +891,7 @@ PRIMITIVE_ROOTS = ("app.redis_client.", "detectlanguage.")
 HANDOFFS = {"app.core.threads.to_thread", "asyncio.to_thread", "threading.Thread"}
 
 
-ALLOWED: Dict[str, str] = {}
+ALLOWED: dict[str, str] = {}
 
 
 SYNC_PYMONGO = {
@@ -807,7 +905,7 @@ SYNC_PYMONGO = {
 }
 
 
-Names = List[str]
+Names = list[str]
 
 
 class Function(NamedTuple):
@@ -815,8 +913,8 @@ class Function(NamedTuple):
 
     qualname: str
     node: ast.AST
-    owner: Optional[str]
-    nested: Dict[str, str]
+    owner: str | None
+    nested: dict[str, str]
 
 
 class Module:
@@ -829,16 +927,16 @@ class Module:
         self.name = dotted[: -len(".__init__")] if self.is_package else dotted
         with open(path, encoding="utf-8") as handle:
             self.tree = ast.parse(handle.read())
-        self.imports: Dict[str, str] = {}
-        self.aliases: Dict[str, Names] = {}
-        self.definitions: Dict[str, str] = {}
-        self.classes: Set[str] = set()
-        self.functions: List[Function] = []
+        self.imports: dict[str, str] = {}
+        self.aliases: dict[str, Names] = {}
+        self.definitions: dict[str, str] = {}
+        self.classes: set[str] = set()
+        self.functions: list[Function] = []
         for node in self.tree.body:
             self.bind_import(node, self.imports)
         self.collect(self.tree.body, self.name, None)
 
-    def bind_import(self, node: ast.AST, table: Dict[str, str]) -> None:
+    def bind_import(self, node: ast.AST, table: dict[str, str]) -> None:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.asname:
@@ -856,21 +954,24 @@ class Module:
             for alias in node.names:
                 table[alias.asname or alias.name] = f"{base}.{alias.name}"
 
-    def collect(self, body: List[ast.stmt], prefix: str, owner: Optional[str]) -> None:
+    def collect(self, body: list[ast.stmt], prefix: str, owner: str | None) -> None:
         for node in body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 qualname = f"{prefix}.{node.name}"
                 if owner is None:
                     self.definitions[node.name] = qualname
                 inner = [
-                    child for child in ast.walk(node)
+                    child
+                    for child in ast.walk(node)
                     if child is not node
                     and isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef))
                 ]
                 nested = {child.name: f"{qualname}.{child.name}" for child in inner}
                 self.functions.append(Function(qualname, node, owner, nested))
                 for child in inner:
-                    self.functions.append(Function(nested[child.name], child, owner, nested))
+                    self.functions.append(
+                        Function(nested[child.name], child, owner, nested)
+                    )
             elif isinstance(node, ast.ClassDef):
                 qualname = f"{prefix}.{node.name}"
                 self.definitions[node.name] = qualname
@@ -883,7 +984,7 @@ class Module:
                     self.aliases[target] = expansion
 
 
-Context = Tuple[Module, Dict[str, str], Dict[str, Names], Optional[str]]
+Context = tuple[Module, dict[str, str], dict[str, Names], str | None]
 
 
 class Scan:
@@ -891,7 +992,8 @@ class Scan:
 
     def __init__(self, root: str) -> None:
         self.modules = {
-            module.name: module for module in map(lambda path: Module(root, path), _files(root))
+            module.name: module
+            for module in map(lambda path: Module(root, path), _files(root))
         }
         self.known = {
             function.qualname
@@ -904,13 +1006,17 @@ class Scan:
         self.clients = self._clients()
         self.returns = self._returns()
         self.calls = {
-            function.qualname: (module, function.node, list(self._calls(module, function)))
+            function.qualname: (
+                module,
+                function.node,
+                list(self._calls(module, function)),
+            )
             for module in self.modules.values()
             for function in module.functions
         }
         self.blocking = self._blocking()
 
-    def findings(self) -> Set[str]:
+    def findings(self) -> set[str]:
         found = set()
         for qualname, (module, node, calls) in self.calls.items():
             if not isinstance(node, ast.AsyncFunctionDef):
@@ -921,12 +1027,14 @@ class Scan:
         return found
 
     def blocks(self, callee: str) -> bool:
-        return callee in PRIMITIVES or callee.startswith(PRIMITIVE_ROOTS) or (
-            callee in self.blocking
+        return (
+            callee in PRIMITIVES
+            or callee.startswith(PRIMITIVE_ROOTS)
+            or (callee in self.blocking)
         )
 
-    def _blocking(self) -> Set[str]:
-        blocking: Set[str] = set()
+    def _blocking(self) -> set[str]:
+        blocking: set[str] = set()
         changed = True
         while changed:
             changed = False
@@ -943,11 +1051,12 @@ class Scan:
                     changed = True
         return blocking
 
-    def _clients(self) -> Dict[str, str]:
+    def _clients(self) -> dict[str, str]:
         bot = self.modules.get("app.bot")
-        clients: Dict[str, str] = {}
+        clients: dict[str, str] = {}
         if bot is None:
             return clients
+
         for function in bot.functions:
             if not function.qualname.endswith(".DiscordBot.__init__"):
                 continue
@@ -969,19 +1078,28 @@ class Scan:
                         clients[target.attr] = created
         return clients
 
-    def _returns(self) -> Dict[str, Tuple[Context, Names]]:
+    def _returns(self) -> dict[str, tuple[Context, Names]]:
         """The functions whose whole body hands back a client or a collection."""
-        returns: Dict[str, Tuple[Context, Names]] = {}
+        returns: dict[str, tuple[Context, Names]] = {}
         for module in self.modules.values():
             for function in module.functions:
                 if not isinstance(function.node, ast.FunctionDef):
                     continue
-                body = [statement for statement in function.node.body if not _docstring(statement)]
+                body = [
+                    statement
+                    for statement in function.node.body
+                    if not _docstring(statement)
+                ]
                 if len(body) != 1 or not isinstance(body[0], ast.Return):
                     continue
                 names = _names(body[0].value) if body[0].value else None
                 if names and "()" not in names:
-                    context = (module, dict(function.nested), dict(module.aliases), function.owner)
+                    context = (
+                        module,
+                        dict(function.nested),
+                        dict(module.aliases),
+                        function.owner,
+                    )
                     returns[function.qualname] = (context, names)
         return returns
 
@@ -989,7 +1107,12 @@ class Scan:
         local = dict(function.nested)
         for node in ast.walk(function.node):
             module.bind_import(node, local)
-        context = (module, local, self._aliases(module, function, local), function.owner)
+        context = (
+            module,
+            local,
+            self._aliases(module, function, local),
+            function.owner,
+        )
         coroutine = isinstance(function.node, ast.AsyncFunctionDef)
         for node in _own_nodes(function.node, coroutine):
             if not isinstance(node, ast.Call):
@@ -1005,11 +1128,13 @@ class Scan:
                     yield handed
 
     def _aliases(
-        self, module: Module, function: Function, local: Dict[str, str]
-    ) -> Dict[str, Names]:
+        self, module: Module, function: Function, local: dict[str, str]
+    ) -> dict[str, Names]:
         """What each local name holds: a receiver, a collection, a partial or a lambda."""
         parameters = {
-            node.arg for node in ast.walk(function.node.args) if isinstance(node, ast.arg)
+            node.arg
+            for node in ast.walk(function.node.args)
+            if isinstance(node, ast.arg)
         }
         aliases = {
             name: names
@@ -1027,9 +1152,10 @@ class Scan:
                 aliases[_assigned_name(statement)] = expansion
         return aliases
 
-    def _expansion(self, value: Optional[ast.AST], context: Context) -> Optional[Names]:
+    def _expansion(self, value: ast.AST | None, context: Context) -> Names | None:
         if isinstance(value, ast.Lambda) and isinstance(value.body, ast.Call):
             return _names(value.body.func)
+
         if (
             isinstance(value, ast.Call)
             and value.args
@@ -1038,19 +1164,24 @@ class Scan:
             return _names(value.args[0])
         return _names(value) if value is not None else None
 
-    def _resolve(self, expression: ast.AST, context: Context) -> Optional[str]:
+    def _resolve(self, expression: ast.AST, context: Context) -> str | None:
         names = _names(expression)
         return self._resolve_names(names, context, 0) if names else None
 
-    def _resolve_names(self, names: Names, context: Context, depth: int) -> Optional[str]:
+    def _resolve_names(self, names: Names, context: Context, depth: int) -> str | None:
         module, local, aliases, owner = context
         root = names[0]
         if depth > 10:
             return None
+
         if root in aliases:
             return self._resolve_names([*aliases[root], *names[1:]], context, depth + 1)
+
         if "()" in names:
-            return self._through_a_call(names, context, depth) or self._client_method(names)
+            return self._through_a_call(names, context, depth) or self._client_method(
+                names
+            )
+
         resolved = None
         if root == "self" and owner and len(names) == 2:
             resolved = f"{owner}.{names[1]}"
@@ -1064,20 +1195,21 @@ class Scan:
             return resolved
         return self._client_method(names) or resolved
 
-    def _client_method(self, names: Names) -> Optional[str]:
+    def _client_method(self, names: Names) -> str | None:
         if len(names) >= 3 and names[-2] in self.clients:
             return f"{self.clients[names[-2]]}.{names[-1]}"
         return None
 
-    def _through_a_call(self, names: Names, context: Context, depth: int) -> Optional[str]:
+    def _through_a_call(self, names: Names, context: Context, depth: int) -> str | None:
         """A method of what a call made: an instance of a class of `app/`, or what a
         function that only returns a client or a collection hands back."""
         cut = names.index("()")
-        made, rest = names[:cut], names[cut + 1:]
+        made, rest = names[:cut], names[cut + 1 :]
         maker = self._resolve_names(made, context, depth + 1) if rest else None
         if maker in self.classes:
             method = ".".join([maker, *rest])
             return method if method in self.known else None
+
         if maker in self.returns:
             returned_context, returned = self.returns[maker]
             return self._resolve_names([*returned, *rest], returned_context, depth + 1)
@@ -1092,10 +1224,14 @@ class Scan:
             rest = parts[cut:]
             if not rest:
                 return dotted
+
             if rest[0] in module.definitions:
                 return ".".join([module.definitions[rest[0]], *rest[1:]])
+
             if rest[0] in module.imports and depth < 10:
-                return self._canonical(".".join([module.imports[rest[0]], *rest[1:]]), depth + 1)
+                return self._canonical(
+                    ".".join([module.imports[rest[0]], *rest[1:]]), depth + 1
+                )
             return dotted
         return dotted
 
@@ -1110,7 +1246,7 @@ def _files(root: str) -> Iterator[str]:
 
 
 def _own_nodes(function: ast.AST, coroutine: bool) -> Iterator[ast.AST]:
-    skipped: Tuple[type, ...] = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    skipped: tuple[type, ...] = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
     if coroutine:
         skipped += (ast.Lambda,)
     stack = list(function.body)
@@ -1122,7 +1258,7 @@ def _own_nodes(function: ast.AST, coroutine: bool) -> Iterator[ast.AST]:
         stack.extend(ast.iter_child_nodes(node))
 
 
-def _assigned_name(node: ast.AST) -> Optional[str]:
+def _assigned_name(node: ast.AST) -> str | None:
     if isinstance(node, ast.Assign) and len(node.targets) == 1:
         target: ast.AST = node.targets[0]
     elif isinstance(node, ast.AnnAssign) and node.value is not None:
@@ -1136,13 +1272,14 @@ def _docstring(statement: ast.stmt) -> bool:
     return isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant)
 
 
-def _names(expression: ast.AST) -> Optional[List[str]]:
-    names: List[str] = []
+def _names(expression: ast.AST) -> list[str] | None:
+    names: list[str] = []
     while isinstance(expression, (ast.Attribute, ast.Subscript)):
         names.append(expression.attr if isinstance(expression, ast.Attribute) else "[]")
         expression = expression.value
     if isinstance(expression, ast.Name):
         return [expression.id, *reversed(names)]
+
     if isinstance(expression, ast.Call):
         inner = _names(expression.func)
         return [*inner, "()", *reversed(names)] if inner else None
@@ -1150,7 +1287,7 @@ def _names(expression: ast.AST) -> Optional[List[str]]:
 
 
 def _local(qualname: str, module: Module) -> str:
-    return qualname[len(module.name) + 1:]
+    return qualname[len(module.name) + 1 :]
 
 
 @pytest.mark.unit
@@ -1202,7 +1339,7 @@ def test_every_allowed_call_says_why():
     assert [entry for entry, reason in ALLOWED.items() if not reason.strip()] == []
 
 
-def _sync_pymongo_imports(root: str) -> List[str]:
+def _sync_pymongo_imports(root: str) -> list[str]:
     found = []
     for path in _files(root):
         relative = os.path.relpath(path, root)
@@ -1211,15 +1348,20 @@ def _sync_pymongo_imports(root: str) -> List[str]:
         with open(path, encoding="utf-8") as source:
             tree = ast.parse(source.read())
         for node in ast.walk(tree):
-            names: List[str] = []
+            names: list[str] = []
             if isinstance(node, ast.Import):
                 names = [alias.name for alias in node.names]
             elif isinstance(node, ast.ImportFrom) and node.module:
-                names = [node.module] + [f"{node.module}.{alias.name}" for alias in node.names]
+                names = [node.module] + [
+                    f"{node.module}.{alias.name}" for alias in node.names
+                ]
             found += [
                 f"{relative}:{node.lineno} {name}"
                 for name in names
-                if any(name == banned or name.startswith(f"{banned}.") for banned in SYNC_PYMONGO)
+                if any(
+                    name == banned or name.startswith(f"{banned}.")
+                    for banned in SYNC_PYMONGO
+                )
             ]
     return found
 
@@ -1237,15 +1379,21 @@ def test_no_module_outside_the_migrations_imports_the_sync_mongo_client():
     assert _sync_pymongo_imports(ROOT) == []
 
 
-def _unawaited_repository_calls(root: str) -> List[str]:
+def _unawaited_repository_calls(root: str) -> list[str]:
     found = []
     allowed_wrappers = {"wait", "iterate", "gather"}
     for path in _files(root):
         with open(path, encoding="utf-8") as source:
             tree = ast.parse(source.read())
-        parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+        parents = {
+            child: node
+            for node in ast.walk(tree)
+            for child in ast.iter_child_nodes(node)
+        }
         for node in ast.walk(tree):
-            if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+            if not isinstance(node, ast.Call) or not isinstance(
+                node.func, ast.Attribute
+            ):
                 continue
             repository = node.func.value
             if not (
@@ -1257,9 +1405,11 @@ def _unawaited_repository_calls(root: str) -> List[str]:
                 continue
             parent = parents.get(node)
             wrapper = parent.func if isinstance(parent, ast.Call) else None
-            wrapped = isinstance(wrapper, (ast.Name, ast.Attribute)) and (
-                getattr(wrapper, "id", None) or getattr(wrapper, "attr", None)
-            ) in allowed_wrappers
+            wrapped = (
+                isinstance(wrapper, (ast.Name, ast.Attribute))
+                and (getattr(wrapper, "id", None) or getattr(wrapper, "attr", None))
+                in allowed_wrappers
+            )
             if not isinstance(parent, ast.Await) and not wrapped:
                 found.append(f"{os.path.relpath(path, root)}:{node.lineno}")
     return found
@@ -1273,22 +1423,32 @@ def test_every_repository_call_is_awaited():
     assert _unawaited_repository_calls(ROOT) == []
 
 
+def _write(root, path, source):
+    full = root / path
+    full.parent.mkdir(parents=True, exist_ok=True)
+    full.write_text(source, encoding="utf-8")
+
+
 @pytest.mark.unit
 def test_the_mongo_checks_see_a_sync_client_and_a_call_left_unawaited(tmp_path):
     """Both checks are tests too: a checker that went blind would pass everything."""
     _write(tmp_path, "app/__init__.py", "")
     _write(tmp_path, "app/migrations/runner.py", "from pymongo import MongoClient\n")
-    _write(tmp_path, "app/core/reads.py", (
-        "from pymongo import MongoClient, UpdateOne\n"
-        "import pymongo.collection\n"
-        "from app.data import data, wait\n"
-        "async def kept(guild_id):\n"
-        "    return await data().guild_cogs.find_cogs_by_guild(guild_id)\n"
-        "def in_a_thread(guild_id):\n"
-        "    return wait(data().guild_cogs.find_cogs_by_guild(guild_id))\n"
-        "async def forgotten(guild_id):\n"
-        "    return data().guild_cogs.find_cogs_by_guild(guild_id)\n"
-    ))
+    _write(
+        tmp_path,
+        "app/core/reads.py",
+        (
+            "from pymongo import MongoClient, UpdateOne\n"
+            "import pymongo.collection\n"
+            "from app.data import data, wait\n"
+            "async def kept(guild_id):\n"
+            "    return await data().guild_cogs.find_cogs_by_guild(guild_id)\n"
+            "def in_a_thread(guild_id):\n"
+            "    return wait(data().guild_cogs.find_cogs_by_guild(guild_id))\n"
+            "async def forgotten(guild_id):\n"
+            "    return data().guild_cogs.find_cogs_by_guild(guild_id)\n"
+        ),
+    )
 
     assert _sync_pymongo_imports(str(tmp_path)) == [
         "app/core/reads.py:1 pymongo.MongoClient",
@@ -1297,96 +1457,106 @@ def test_the_mongo_checks_see_a_sync_client_and_a_call_left_unawaited(tmp_path):
     assert _unawaited_repository_calls(str(tmp_path)) == ["app/core/reads.py:9"]
 
 
-def _write(root, path, source):
-    full = root / path
-    full.parent.mkdir(parents=True, exist_ok=True)
-    full.write_text(source, encoding="utf-8")
-
-
 @pytest.mark.unit
 def test_the_scan_sees_every_way_a_coroutine_reaches_a_blocking_call(tmp_path):
     """The scan is a test too: a checker that went blind would pass everything."""
     _write(tmp_path, "app/__init__.py", "")
     _write(tmp_path, "app/data/__init__.py", "")
-    _write(tmp_path, "app/data/things.py", (
-        "from app import redis_client\n"
-        "guild_database = redis_client.guild\n"
-        "def find_thing(guild_id):\n"
-        "    return redis_client.guild['things'].find_one({'guild_id': guild_id})\n"
-        "def database():\n"
-        "    \"\"\"The guild database.\"\"\"\n"
-        "    return redis_client.guild\n"
-        "def count_things():\n"
-        "    return database().things.count_documents({})\n"
-        "def find_other(guild_id):\n"
-        "    return guild_database.others.find_one({'guild_id': guild_id})\n"
-        "def find_kept(guild_id):\n"
-        "    kept = redis_client.guild.kept\n"
-        "    return kept.find_one({'guild_id': guild_id})\n"
-    ))
+    _write(
+        tmp_path,
+        "app/data/things.py",
+        (
+            "from app import redis_client\n"
+            "guild_database = redis_client.guild\n"
+            "def find_thing(guild_id):\n"
+            "    return redis_client.guild['things'].find_one({'guild_id': guild_id})\n"
+            "def database():\n"
+            '    """The guild database."""\n'
+            "    return redis_client.guild\n"
+            "def count_things():\n"
+            "    return database().things.count_documents({})\n"
+            "def find_other(guild_id):\n"
+            "    return guild_database.others.find_one({'guild_id': guild_id})\n"
+            "def find_kept(guild_id):\n"
+            "    kept = redis_client.guild.kept\n"
+            "    return kept.find_one({'guild_id': guild_id})\n"
+        ),
+    )
     _write(tmp_path, "app/integrations/__init__.py", "")
-    _write(tmp_path, "app/integrations/web.py", (
-        "import requests\n"
-        "class Client:\n"
-        "    def fetch(self, url):\n"
-        "        return requests.get(url, timeout=5)\n"
-    ))
-    _write(tmp_path, "app/bot.py", (
-        "from app.integrations.web import Client\n"
-        "class DiscordBot:\n"
-        "    def __init__(self):\n"
-        "        self.web = Client()\n"
-    ))
+    _write(
+        tmp_path,
+        "app/integrations/web.py",
+        (
+            "import requests\n"
+            "class Client:\n"
+            "    def fetch(self, url):\n"
+            "        return requests.get(url, timeout=5)\n"
+        ),
+    )
+    _write(
+        tmp_path,
+        "app/bot.py",
+        (
+            "from app.integrations.web import Client\n"
+            "class DiscordBot:\n"
+            "    def __init__(self):\n"
+            "        self.web = Client()\n"
+        ),
+    )
     _write(tmp_path, "app/services/__init__.py", "")
-    _write(tmp_path, "app/services/feature.py", (
-        "import asyncio\n"
-        "import functools\n"
-        "import time\n"
-        "from functools import partial\n"
-        "from app import bot, redis_client\n"
-        "from app.data import things\n"
-        "from app.integrations.web import Client\n"
-        "def summary(guild_id):\n"
-        "    return run(things.find_thing, guild_id)\n"
-        "def run(operation, guild_id):\n"
-        "    return operation(guild_id)\n"
-        "async def direct(guild_id):\n"
-        "    return things.find_thing(guild_id)\n"
-        "async def through_a_helper(guild_id):\n"
-        "    return summary(guild_id)\n"
-        "async def through_the_bot(url):\n"
-        "    return bot.web.fetch(url)\n"
-        "async def sleeping():\n"
-        "    time.sleep(1)\n"
-        "async def through_a_nested_def(guild_id):\n"
-        "    def load():\n"
-        "        return things.find_thing(guild_id)\n"
-        "    return load()\n"
-        "async def through_a_receiver_in_a_local(url):\n"
-        "    web = bot.web\n"
-        "    return web.fetch(url)\n"
-        "async def through_an_instance(url):\n"
-        "    client = Client()\n"
-        "    return client.fetch(url)\n"
-        "async def through_a_collection_in_a_local(guild_id):\n"
-        "    collection = redis_client.guild.things\n"
-        "    return collection.find_one({'guild_id': guild_id})\n"
-        "async def through_a_partial(guild_id):\n"
-        "    load = functools.partial(things.find_thing, guild_id)\n"
-        "    later = partial(summary, guild_id)\n"
-        "    return load(), later()\n"
-        "async def through_data_functions(guild_id):\n"
-        "    return things.count_things(), things.find_other(guild_id), things.find_kept(1)\n"
-        "async def handed_to_a_thread(guild_id):\n"
-        "    def load():\n"
-        "        return things.find_thing(guild_id)\n"
-        "    held = functools.partial(things.find_thing, guild_id)\n"
-        "    await asyncio.to_thread(things.find_thing, guild_id)\n"
-        "    await asyncio.to_thread(lambda: things.find_thing(guild_id))\n"
-        "    await asyncio.to_thread(load)\n"
-        "    await asyncio.to_thread(held)\n"
-        "    return await asyncio.to_thread(summary, guild_id)\n"
-    ))
+    _write(
+        tmp_path,
+        "app/services/feature.py",
+        (
+            "import asyncio\n"
+            "import functools\n"
+            "import time\n"
+            "from functools import partial\n"
+            "from app import bot, redis_client\n"
+            "from app.data import things\n"
+            "from app.integrations.web import Client\n"
+            "def summary(guild_id):\n"
+            "    return run(things.find_thing, guild_id)\n"
+            "def run(operation, guild_id):\n"
+            "    return operation(guild_id)\n"
+            "async def direct(guild_id):\n"
+            "    return things.find_thing(guild_id)\n"
+            "async def through_a_helper(guild_id):\n"
+            "    return summary(guild_id)\n"
+            "async def through_the_bot(url):\n"
+            "    return bot.web.fetch(url)\n"
+            "async def sleeping():\n"
+            "    time.sleep(1)\n"
+            "async def through_a_nested_def(guild_id):\n"
+            "    def load():\n"
+            "        return things.find_thing(guild_id)\n"
+            "    return load()\n"
+            "async def through_a_receiver_in_a_local(url):\n"
+            "    web = bot.web\n"
+            "    return web.fetch(url)\n"
+            "async def through_an_instance(url):\n"
+            "    client = Client()\n"
+            "    return client.fetch(url)\n"
+            "async def through_a_collection_in_a_local(guild_id):\n"
+            "    collection = redis_client.guild.things\n"
+            "    return collection.find_one({'guild_id': guild_id})\n"
+            "async def through_a_partial(guild_id):\n"
+            "    load = functools.partial(things.find_thing, guild_id)\n"
+            "    later = partial(summary, guild_id)\n"
+            "    return load(), later()\n"
+            "async def through_data_functions(guild_id):\n"
+            "    return things.count_things(), things.find_other(guild_id), things.find_kept(1)\n"
+            "async def handed_to_a_thread(guild_id):\n"
+            "    def load():\n"
+            "        return things.find_thing(guild_id)\n"
+            "    held = functools.partial(things.find_thing, guild_id)\n"
+            "    await asyncio.to_thread(things.find_thing, guild_id)\n"
+            "    await asyncio.to_thread(lambda: things.find_thing(guild_id))\n"
+            "    await asyncio.to_thread(load)\n"
+            "    await asyncio.to_thread(held)\n"
+            "    return await asyncio.to_thread(summary, guild_id)\n"
+        ),
+    )
 
     found = Scan(str(tmp_path)).findings()
 
@@ -1432,6 +1602,7 @@ async def test_the_daily_backup_never_freezes_the_bot(deps, monkeypatch):
     monkeypatch.setattr(
         deps.data.databases, "iter_documents", blocking_rows([{"guild_id": "1"}])
     )
+
     async def nothing_older():
         return
         yield
@@ -1450,7 +1621,9 @@ async def test_the_daily_backup_never_freezes_the_bot(deps, monkeypatch):
         user=SimpleNamespace(id=4242),
     )
 
-    ticks = await ticks_while(Analytics.post_daily_backup.coro(SimpleNamespace(bot=bot)))
+    ticks = await ticks_while(
+        Analytics.post_daily_backup.coro(SimpleNamespace(bot=bot))
+    )
 
     assert ticks >= MIN_TICKS
     channel.send.assert_awaited_once()
@@ -1460,7 +1633,9 @@ async def test_the_daily_backup_never_freezes_the_bot(deps, monkeypatch):
 @pytest.mark.parametrize("call", ["find_retention", "update_retention"])
 async def test_clearing_the_old_files_never_freezes_the_bot(deps, monkeypatch, call):
     monkeypatch.setattr(deps.data.guild_logs_files, call, slow(None))
-    posted = logs_archive.BackupFile("keiko_backup_2026-10-05.zip.age", b"sealed", {"guild.x": 1})
+    posted = logs_archive.BackupFile(
+        "keiko_backup_2026-10-05.zip.age", b"sealed", {"guild.x": 1}
+    )
     monkeypatch.setattr(logs_archive, "build_backup", lambda *args: ([posted], []))
     walks = []
 
@@ -1486,7 +1661,9 @@ async def test_clearing_the_old_files_never_freezes_the_bot(deps, monkeypatch, c
         user=SimpleNamespace(id=4242),
     )
 
-    ticks = await ticks_while(Analytics.post_daily_backup.coro(SimpleNamespace(bot=bot)))
+    ticks = await ticks_while(
+        Analytics.post_daily_backup.coro(SimpleNamespace(bot=bot))
+    )
 
     assert ticks >= MIN_TICKS
     assert len(walks) == 1, "the old files were not looked for"

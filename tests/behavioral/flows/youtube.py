@@ -1,7 +1,12 @@
 """YouTube notifications: the saved notices, the channels the fake YouTube knows, and
 the card's steps (the channel, the youtuber, the messages)."""
 
-from tests.behavioral.flows.common import GUILD_ID, KEPT_DEFAULT, seed_document, write_message
+from tests.behavioral.flows.common import (
+    GUILD_ID,
+    KEPT_DEFAULT,
+    seed_document,
+    write_message,
+)
 
 FORM = "notifications_youtube_video"
 
@@ -14,15 +19,19 @@ def notification(channel: str, youtuber: str) -> dict:
     return {
         "channel": {"value": channel, "title": "Canal de Texto", "style": "channel"},
         "youtuber": {"value": youtuber, "title": "Youtuber"},
-        "notification_messages": {"value": [MESSAGE], "title": "Mensagens de Notificação",
-                                  "style": "code-block"},
+        "notification_messages": {
+            "value": [MESSAGE],
+            "title": "Mensagens de Notificação",
+            "style": "code-block",
+        },
         "notification_messages_mode": dict(KEPT_DEFAULT),
         "mention": dict(EVERYONE),
     }
 
 
 ENABLED = {
-    "guild_id": GUILD_ID, "enabled": True,
+    "guild_id": GUILD_ID,
+    "enabled": True,
     "notifications": {
         "style": "composition",
         "values": [notification("100", "pewdiepie")],
@@ -40,8 +49,12 @@ PAUSED = {**ENABLED, "enabled": False}
 
 def known_channels(deps):
     """The channels the fake YouTube finds."""
-    deps.youtube.add_channel("UC-lHJZR3Gqxm24_Vd_AJ5Yw", "PewDiePie", custom_url="@pewdiepie")
-    deps.youtube.add_channel("UCX6OQ3DkcsbYNE6H8uQQuVA", "MrBeast", custom_url="@mrbeast")
+    deps.youtube.add_channel(
+        "UC-lHJZR3Gqxm24_Vd_AJ5Yw", "PewDiePie", custom_url="@pewdiepie"
+    )
+    deps.youtube.add_channel(
+        "UCX6OQ3DkcsbYNE6H8uQQuVA", "MrBeast", custom_url="@mrbeast"
+    )
 
 
 async def open_card(scenario_factory, deps, locale):
@@ -65,7 +78,9 @@ async def submit_youtuber(scenario, name):
 
 async def submit_messages(scenario):
     """The admin's own messages picked, and the first one typed."""
-    await write_message(scenario, "notification_messages_mode", "{youtuber} postou: {video_link}")
+    await write_message(
+        scenario, "notification_messages_mode", "{youtuber} postou: {video_link}"
+    )
 
 
 def seed(deps):

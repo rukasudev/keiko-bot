@@ -1,9 +1,10 @@
 import copy
 import threading
 from collections import OrderedDict
+from collections.abc import Awaitable, Callable
 from itertools import count
 from time import monotonic
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from bson import json_util
 from pymongo.errors import PyMongoError
@@ -22,18 +23,18 @@ _lock = threading.Lock()
 _last_known: "OrderedDict[str, str]" = OrderedDict()
 _generations: "OrderedDict[str, int]" = OrderedDict()
 _sequence = count(1)
-_unsent_keys: Dict[str, int] = {}
-_failed_at: Dict[str, float] = {}
-_errors: Dict[str, Exception] = {}
-_warned_at: Dict[str, float] = {}
-_remembered: "OrderedDict[str, Tuple[float, Any]]" = OrderedDict()
+_unsent_keys: dict[str, int] = {}
+_failed_at: dict[str, float] = {}
+_errors: dict[str, Exception] = {}
+_warned_at: dict[str, float] = {}
+_remembered: "OrderedDict[str, tuple[float, Any]]" = OrderedDict()
 
 
-def set_data_in_redis_with_expiration(key: str, data: Dict[str, Any], expiration: int):
+def set_data_in_redis_with_expiration(key: str, data: dict[str, Any], expiration: int):
     redis_client.setex(key, expiration, json_util.dumps(data))
 
 
-def get_data_from_redis(key: str) -> Dict[str, Any]:
+def get_data_from_redis(key: str) -> dict[str, Any]:
     data = redis_client.get(key)
     if data:
         return json_util.loads(data)
@@ -49,7 +50,7 @@ def increment_redis_key_with_expiration(key: str, increment_by: int, expiration:
     return value
 
 
-def read_redis_counter(key: str) -> Tuple[int, int]:
+def read_redis_counter(key: str) -> tuple[int, int]:
     """A counter's count and the seconds left in its window: `(0, 0)` when there is
     none, no seconds left when it never expires."""
     pipeline = redis_client.pipeline()
@@ -66,7 +67,7 @@ def count_keys() -> int:
 
 async def read_cog_data(
     guild_id: Any, key: str, manager: bool = False
-) -> Optional[Dict[str, Any]]:
+) -> dict[str, Any] | None:
     """A feature's settings for a guild, Redis first and Mongo awaited on a miss: None
     when nothing is saved, `{}` when it is off."""
     raw = await to_thread(_cached, _cog_key(guild_id, key))
@@ -79,7 +80,7 @@ async def read_cog_data(
     return document if manager or is_feature_on(document) else {}
 
 
-async def remembered_cog_data(guild_id: Any, key: str) -> Optional[Dict[str, Any]]:
+async def remembered_cog_data(guild_id: Any, key: str) -> dict[str, Any] | None:
     """A feature's settings for a guild as `read_cog_data` reads them, kept in this
     process for `DBConfigs.COG_CACHE_TTL_SECONDS` between two saves: for a hook every
     message or call of a server runs."""
@@ -117,7 +118,9 @@ def remove_all_cache_by_guild(guild_id: str) -> None:
     _delete_cached(keys)
 
 
-async def remembered(key: str, read: Callable[[], Awaitable[Any]], seconds: float) -> Any:
+async def remembered(
+    key: str, read: Callable[[], Awaitable[Any]], seconds: float
+) -> Any:
     """What `read` returns, kept in this process for `seconds`; a read that raced a
     `forget_remembered(key)` is returned but not kept, and during a Mongo outage what
     was kept last is served however old."""
@@ -151,7 +154,7 @@ def release_redis_key(key: str) -> None:
     redis_client.delete(key)
 
 
-def kept_links(digests: List[str]) -> List[Optional[str]]:
+def kept_links(digests: list[str]) -> list[str | None]:
     """The link each picture of `digests` was uploaded to, kept across restarts; None
     for one Redis keeps none of, and for every one while Redis does not answer."""
     if not digests or _is_failing("redis"):
@@ -168,7 +171,7 @@ def kept_links(digests: List[str]) -> List[Optional[str]]:
     return [link or None for link in links]
 
 
-def keep_links(links: List[Tuple[str, str, int]]) -> None:
+def keep_links(links: list[tuple[str, str, int]]) -> None:
     """Keep each picture's link under its digest for the seconds it stays good to
     draw, so the next process draws the same link; a Redis that does not answer
     keeps none."""
@@ -188,7 +191,9 @@ def keep_links(links: List[Tuple[str, str, int]]) -> None:
 def held_entries() -> int:
     """How many entries this process keeps beside Redis: reads, memos, deletes."""
     with _lock:
-        return len(_last_known) + len(_generations) + len(_remembered) + len(_unsent_keys)
+        return (
+            len(_last_known) + len(_generations) + len(_remembered) + len(_unsent_keys)
+        )
 
 
 def reset() -> None:
@@ -216,14 +221,14 @@ def _forget_memo(key: str) -> None:
     _forget(key)
 
 
-def _held(key: str) -> Tuple[Optional[Tuple[float, Any]], bool, int]:
+def _held(key: str) -> tuple[tuple[float, Any] | None, bool, int]:
     with _lock:
         held = _remembered.get(key)
         generation = _generations.get(key, 0)
     return held, held is not None and monotonic() < held[0], generation
 
 
-def _last_kept(held: Optional[Tuple[float, Any]], error: PyMongoError) -> Any:
+def _last_kept(held: tuple[float, Any] | None, error: PyMongoError) -> Any:
     _fail("mongo", error, warn=held is not None)
     if held is None:
         raise error
@@ -241,7 +246,7 @@ def _keep(key: str, generation: int, value: Any, seconds: float) -> None:
             _remembered.popitem(last=False)
 
 
-def _cached(redis_key: str) -> Optional[str]:
+def _cached(redis_key: str) -> str | None:
     if not _send_deletes():
         return None
 
@@ -264,6 +269,7 @@ async def _stored(guild_id: str, key: str) -> str:
     if not _may_try("mongo"):
         if known is not None:
             return known
+
         raise copy.copy(_errors["mongo"])
 
     try:
@@ -299,7 +305,9 @@ def _store(redis_key: str, raw: str, generation: int) -> None:
         return
 
     seconds = (
-        DBConfigs.COG_CACHE_TTL_SECONDS if raw else DBConfigs.COG_CACHE_MISSING_TTL_SECONDS
+        DBConfigs.COG_CACHE_TTL_SECONDS
+        if raw
+        else DBConfigs.COG_CACHE_MISSING_TTL_SECONDS
     )
     try:
         redis_client.setex(redis_key, seconds, raw)
@@ -317,7 +325,7 @@ def _is_current(redis_key: str, generation: int) -> bool:
         return _generations.get(redis_key, 0) == generation
 
 
-def _delete_cached(keys: List[str]) -> None:
+def _delete_cached(keys: list[str]) -> None:
     with _lock:
         _unsent_keys.update((key, next(_sequence)) for key in keys)
 
@@ -346,7 +354,7 @@ def _send_deletes() -> bool:
     return True
 
 
-def _drop_sent(unsent: Dict[str, int], sent: Dict[str, int]) -> None:
+def _drop_sent(unsent: dict[str, int], sent: dict[str, int]) -> None:
     for name, version in sent.items():
         if unsent.get(name) == version:
             del unsent[name]
@@ -363,7 +371,9 @@ def _forget(redis_key: str) -> None:
 def _is_failing(store: str) -> bool:
     with _lock:
         failed = _failed_at.get(store)
-    return failed is not None and monotonic() - failed < DBConfigs.COG_CACHE_RETRY_SECONDS
+    return (
+        failed is not None and monotonic() - failed < DBConfigs.COG_CACHE_RETRY_SECONDS
+    )
 
 
 def _may_try(store: str) -> bool:
@@ -372,6 +382,7 @@ def _may_try(store: str) -> bool:
         failed = _failed_at.get(store)
         if failed is None:
             return True
+
         if now - failed < DBConfigs.COG_CACHE_RETRY_SECONDS:
             return False
 
@@ -390,9 +401,12 @@ def _fail(store: str, error: Exception, warn: bool = True) -> None:
         _failed_at[store] = now
         _errors[store] = copy.copy(error)
         warned = _warned_at.get(store)
-        recently = warned is not None and now - warned < DBConfigs.COG_CACHE_WARN_SECONDS
+        recently = (
+            warned is not None and now - warned < DBConfigs.COG_CACHE_WARN_SECONDS
+        )
         if recently or not warn:
             return
+
         _warned_at[store] = now
 
     fallback = {

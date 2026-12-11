@@ -25,9 +25,9 @@ from pathlib import Path
 from typing import Any
 
 from PIL import Image
-from scripts.keiko.designdoc.source import shown
 
 from app.core.commands import REPOSITORY
+from scripts.keiko.designdoc.source import shown
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates" / "designdoc"
 TWEMOJI = TEMPLATES / "twemoji"

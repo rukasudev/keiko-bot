@@ -1,5 +1,6 @@
 """How monitoring sees Keiko: the Prometheus metrics endpoint, and the heartbeat that tells
 the uptime monitor the bot is alive and connected, and Prometheus how late it runs."""
+
 from datetime import timedelta
 
 import discord
@@ -52,7 +53,9 @@ class Heartbeat(commands.Cog):
         due = self.beat.next_iteration
         if due is not None:
             scheduled = due - timedelta(seconds=self.beat.seconds)
-            metrics.record_loop_lag((discord.utils.utcnow() - scheduled).total_seconds())
+            metrics.record_loop_lag(
+                (discord.utils.utcnow() - scheduled).total_seconds()
+            )
 
         url = self.bot.config.HEARTBEAT_URL
         if not url or not self.connected:

@@ -22,7 +22,9 @@ from tests.helpers.migrations import forget_from, run_offline, throwaway_mongo
 from tests.helpers.migrations import migrate as migrated
 from tests.mocks.database import MockMongoClient
 
-MIGRATION = importlib.import_module("app.migrations.data.0015_block_links_websites_as_code")
+MIGRATION = importlib.import_module(
+    "app.migrations.data.0015_block_links_websites_as_code"
+)
 
 
 def config(guild_id, **options):

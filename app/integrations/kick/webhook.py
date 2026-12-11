@@ -31,6 +31,7 @@ def kick_webhook() -> tuple[str, int]:
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
         return "Signing key unavailable", 503
+
     if not signed:
         logger.warn(
             "kick notice refused — missing or wrong signature",
@@ -73,6 +74,7 @@ def kick_webhook() -> tuple[str, int]:
         raise
     if reply is None:
         return "Webhook processed", 200
+
     if reply.status >= 500:
         _give_back(claim, slug)
     return reply.body, reply.status

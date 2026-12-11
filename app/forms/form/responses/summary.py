@@ -94,6 +94,7 @@ def unwrap(value: Any) -> Any:
     if isinstance(value, Mapping):
         if "values" in value:
             return value["values"]
+
         if "value" in value:
             return value.get("_raw_value", value["value"])
     return value
@@ -124,10 +125,38 @@ def answer_text(token: Token, value: Any, steps: Sequence[Step], locale: str) ->
     return token_text(token, value, locale)
 
 
-def _labels_for(options: Sequence[Option], raw: Any, locale: str) -> Any:
-    values = raw if isinstance(raw, (list, tuple)) else [raw]
-    labels = [option_label(options, value, locale) or value for value in values]
-    return labels if isinstance(raw, (list, tuple)) else labels[0]
+def item_entries(
+    steps: Sequence[Step], item: Mapping[str, Answer], locale: str
+) -> dict[str, dict[str, Any]]:
+    """A composition item as its stored dict: `{key: {value, title, ...}}`."""
+    return {view.key: view.as_item_entry() for view in responses(steps, item, locale)}
+
+
+def responses(
+    steps: Sequence[Step], answers: Mapping[str, Answer], locale: str
+) -> tuple[ResponseView, ...]:
+    """Every answer of `answers` the way a summary lists it, in declaration order."""
+    views: list[ResponseView] = []
+    for key in _declared_order(steps, answers):
+        step = _producer(steps, key)
+        if step is not None:
+            views.extend(_views_for(step, key, answers[key], locale))
+    return tuple(views)
+
+
+def _views_for(step: Step, key: str, answer: Answer, locale: str) -> list[ResponseView]:
+    if isinstance(step, CardStep):
+        return _card_field_view(step, key, answer, locale)
+
+    if isinstance(step, TextStep):
+        return _text_views(step, answer, locale)
+
+    if isinstance(step, SingleChoiceStep):
+        return _single_choice_views(step, answer, locale)
+
+    if isinstance(step, ListStep):
+        return _composition_views(step, answer, locale)
+    return []
 
 
 def _single_choice_views(
@@ -137,8 +166,15 @@ def _single_choice_views(
     if step.format:
         style = step.value_style()
         return [ResponseView(step.key, title, answer.raw, style)]
+
     labels = _labels_for(step.options, answer.raw, locale)
     return [ResponseView(step.key, title, labels, raw=answer.raw)]
+
+
+def _labels_for(options: Sequence[Option], raw: Any, locale: str) -> Any:
+    values = raw if isinstance(raw, (list, tuple)) else [raw]
+    labels = [option_label(options, value, locale) or value for value in values]
+    return labels if isinstance(raw, (list, tuple)) else labels[0]
 
 
 def _text_views(step: TextStep, answer: Answer, locale: str) -> list[ResponseView]:
@@ -150,6 +186,40 @@ def _text_views(step: TextStep, answer: Answer, locale: str) -> list[ResponseVie
             step.value_style(),
         )
     ]
+
+
+def _card_field_view(
+    card: CardStep, key: str, answer: Answer, locale: str
+) -> list[ResponseView]:
+    if key == card.key:
+        return []
+
+    payload_keys, mode_keys = _card_hidden_keys(card)
+    field = next((field for field in card.fields if field.key == key), None)
+
+    if field is None:
+        return []
+
+    value, raw = answer.raw, None
+    label = option_label(_card_options(card).get(key, ()), value, locale)
+
+    if label is not None:
+        value, raw = label, answer.raw
+    hidden = bool(
+        field.hidden
+        or key in payload_keys
+        or (key in mode_keys and answer.raw != "custom")
+    )
+    label = card.label_of(field).get(locale)
+    return [ResponseView(key, label, value, card.style_of(field), hidden, raw)]
+
+
+def _card_options(card: CardStep) -> dict[str, tuple[Option, ...]]:
+    return {
+        section.keys.value: section.choices()
+        for section in card.sections
+        if section.keys.value and section.choices()
+    }
 
 
 def _card_hidden_keys(card: CardStep) -> tuple[set[str], set[str]]:
@@ -165,45 +235,6 @@ def _card_hidden_keys(card: CardStep) -> tuple[set[str], set[str]]:
     return payload_keys, mode_keys
 
 
-def _card_options(card: CardStep) -> dict[str, tuple[Option, ...]]:
-    return {
-        section.keys.value: section.choices()
-        for section in card.sections
-        if section.keys.value and section.choices()
-    }
-
-
-def _card_field_view(
-    card: CardStep, key: str, answer: Answer, locale: str
-) -> list[ResponseView]:
-    if key == card.key:
-        return []
-    payload_keys, mode_keys = _card_hidden_keys(card)
-    field = next((field for field in card.fields if field.key == key), None)
-
-    if field is None:
-        return []
-    value, raw = answer.raw, None
-    label = option_label(_card_options(card).get(key, ()), value, locale)
-
-    if label is not None:
-        value, raw = label, answer.raw
-    hidden = bool(
-        field.hidden
-        or key in payload_keys
-        or (key in mode_keys and answer.raw != "custom")
-    )
-    label = card.label_of(field).get(locale)
-    return [ResponseView(key, label, value, card.style_of(field), hidden, raw)]
-
-
-def item_entries(
-    steps: Sequence[Step], item: Mapping[str, Answer], locale: str
-) -> dict[str, dict[str, Any]]:
-    """A composition item as its stored dict: `{key: {value, title, ...}}`."""
-    return {view.key: view.as_item_entry() for view in responses(steps, item, locale)}
-
-
 def _composition_views(
     step: ListStep, answer: Answer, locale: str
 ) -> list[ResponseView]:
@@ -215,33 +246,10 @@ def _producer(steps: Sequence[Step], key: str) -> Step | None:
     for step in steps:
         if step.key == key:
             return step
+
         if isinstance(step, CardStep) and key in {field.key for field in step.fields}:
             return step
     return None
-
-
-def _views_for(step: Step, key: str, answer: Answer, locale: str) -> list[ResponseView]:
-    if isinstance(step, CardStep):
-        return _card_field_view(step, key, answer, locale)
-    if isinstance(step, TextStep):
-        return _text_views(step, answer, locale)
-    if isinstance(step, SingleChoiceStep):
-        return _single_choice_views(step, answer, locale)
-    if isinstance(step, ListStep):
-        return _composition_views(step, answer, locale)
-    return []
-
-
-def responses(
-    steps: Sequence[Step], answers: Mapping[str, Answer], locale: str
-) -> tuple[ResponseView, ...]:
-    """Every answer of `answers` the way a summary lists it, in declaration order."""
-    views: list[ResponseView] = []
-    for key in _declared_order(steps, answers):
-        step = _producer(steps, key)
-        if step is not None:
-            views.extend(_views_for(step, key, answers[key], locale))
-    return tuple(views)
 
 
 def _declared_order(steps: Sequence[Step], answers: Mapping[str, object]) -> list[str]:
@@ -300,42 +308,6 @@ def step_title(step: Step, locale: str, scope: Scope | None = None) -> str:
     return overridden_text(step.title, overrides, "title", scope).get(locale)
 
 
-def _step_titles(
-    steps: Sequence[Step], locale: str, scope: Scope | None = None
-) -> dict[str, str]:
-    """Step key to title for every step the edit picker lists."""
-    return {
-        step.key: step_title(step, locale, scope)
-        for step in steps
-        if isinstance(step, ContentStep)
-    }
-
-
-def _nested(steps: Sequence[Step], locale: str) -> dict[str, tuple[str, str | None]]:
-    nested: dict[str, tuple[str, str | None]] = {}
-    for step in steps:
-        if isinstance(step, CardStep):
-            for field in step.fields:
-                nested[field.key] = (
-                    step.label_of(field).get(locale),
-                    step.style_of(field),
-                )
-    return nested
-
-
-def _labels(steps: Sequence[Step], locale: str) -> dict[str, dict[str, str]]:
-    labels: dict[str, dict[str, str]] = {}
-    for step in steps:
-        if isinstance(step, CardStep):
-            for section in step.sections:
-                if section.keys.value and section.choices():
-                    labels[section.keys.value] = {
-                        str(option.value): option.label.get(locale)
-                        for option in section.choices()
-                    }
-    return labels
-
-
 def icons(steps: Sequence[Step]) -> dict[str, str]:
     """Row key to the icon its own YAML declares, first hit wins."""
     found: dict[str, str] = {}
@@ -350,21 +322,10 @@ def icons(steps: Sequence[Step]) -> dict[str, str]:
     return found
 
 
-def _drawing_icons(steps: Sequence[Step], scope: Scope) -> dict[str, str]:
-    found: dict[str, str] = {}
-    for step in steps:
-        if not isinstance(step, CardStep):
-            continue
-        for section in step.sections:
-            drawn = section.adds_to()
-            if drawn and section.emoji and evaluate(section.when, scope):
-                found.setdefault(drawn, section.emoji)
-    return found
-
-
 def _declared_icons(step: Step) -> list[tuple[str | None, str | None]]:
     if not isinstance(step, CardStep):
         return [(step.key, step.emoji)]
+
     declared: list[tuple[str | None, str | None]] = [
         (field.key, field.emoji) for field in step.fields
     ]
@@ -402,11 +363,6 @@ def _held(steps: Sequence[Step], scope: Scope | None) -> dict[str, str]:
     return found
 
 
-def _group_title(group: PanelGroupSpec, locale: str, scope: Scope | None) -> str | None:
-    title = overridden_text(group.title, group.overrides, "title", scope)
-    return title.get(locale) if title else None
-
-
 Heading = tuple[str | None, str | None, str]
 
 
@@ -424,6 +380,11 @@ def _declared_headings(
     }
 
 
+def _group_title(group: PanelGroupSpec, locale: str, scope: Scope | None) -> str | None:
+    title = overridden_text(group.title, group.overrides, "title", scope)
+    return title.get(locale) if title else None
+
+
 def _declared_group(
     definition: FormDefinition,
     step: Step,
@@ -437,6 +398,7 @@ def _declared_group(
         named = (field.group if field else None) or named
     if named is None:
         return None
+
     group = definition.groups[named]
     title, emoji, footer = headings[named]
     return {
@@ -494,25 +456,9 @@ def _own_group(step: Step, key: str) -> bool:
     """True when a card field is listed under a group its card does not own."""
     if not isinstance(step, CardStep):
         return False
+
     field = next((one for one in step.fields if one.key == key), None)
     return field is not None and field.group is not None
-
-
-def _edit_labels(steps: Sequence[Step], locale: str) -> dict[str, str]:
-    """Row key to the label of the button that edits it, when it declares one."""
-    found: dict[str, str] = {}
-    for step in steps:
-        if isinstance(step, CardStep):
-            for field in step.fields:
-                if field.button is not None:
-                    found.setdefault(field.key, field.button.label.get(locale))
-    return found
-
-
-def _step_style(step: Step) -> str | None:
-    if isinstance(step, (TextStep, SingleChoiceStep)):
-        return step.value_style()
-    return None
 
 
 def typed_lines(
@@ -550,52 +496,6 @@ def _typed_value(label: str, value: Any, section: Section, locale: str) -> str:
         return shown
 
     return markdown.value(f"{markdown.label(f'{label}:')} {shown}" if label else shown)
-
-
-def _typed_together(steps: Sequence[Step]) -> dict[str, Section]:
-    found: dict[str, Section] = {}
-    for step in steps:
-        if not isinstance(step, CardStep):
-            continue
-        shown = [field.key for field in step.fields if not field.hidden]
-        for section in step.sections:
-            typed = {field.key for field in section.typed_at_once()}
-            lead = next((key for key in shown if key in typed), None)
-            if lead is not None:
-                found[lead] = section
-    return found
-
-
-def _grouped_with_typed(steps: Sequence[Step]) -> dict[str, tuple[Section, ...]]:
-    found: dict[str, tuple[Section, ...]] = {}
-    for lead, section in _typed_together(steps).items():
-        for step in steps:
-            if not isinstance(step, CardStep):
-                continue
-            sections = {held.key: held for held in step.sections}
-            for group in step.sections:
-                if section.key in group.holds():
-                    found[lead] = tuple(
-                        sections[key]
-                        for key in group.holds()
-                        if key in sections and key != section.key
-                    )
-    return found
-
-
-def _held_line(section: Section, raw: Mapping[str, Any], locale: str) -> str | None:
-    key = section.keys.value or section.keys.image or ""
-    value = raw.get(key)
-    if value in EMPTY:
-        return None
-    if section.choices():
-        named = option_label(section.choices(), value, locale) or str(value)
-        shown = without_leading_emoji(named)
-    elif section.keys.image and not section.keys.value:
-        shown = text("texts.file_attached", locale)
-    else:
-        shown = str(value)
-    return markdown.labelled_value(section.label.get(locale), shown)
 
 
 def texted_values(section: Section, values: Mapping[str, Any]) -> list[str]:
@@ -646,31 +546,6 @@ def worn_lines(
         f"{worn[value]} {format_value(value, style, locale)}".strip()
         for value in picked
     )
-
-
-def _texted(steps: Sequence[Step]) -> dict[str, tuple[Section, CardStep]]:
-    return {
-        section.keys.value or "": (section, step)
-        for step in steps
-        if isinstance(step, CardStep)
-        for section in step.sections
-        if section.texts_for()
-    }
-
-
-def _sent_none(steps: Sequence[Step]) -> dict[str, str]:
-    return {
-        section.keys.value or "": section.keys.mode or ""
-        for step in steps
-        if isinstance(step, CardStep)
-        for section in step.sections
-        if "none" in section.modes()
-    }
-
-
-def _none_read(entry: Mapping[str, Any], locale: str) -> dict[str, Any]:
-    shown = {key: value for key, value in entry.items() if key != "_raw_value"}
-    return {**shown, "value": text("texts.badges.none", locale), "style": None}
 
 
 def titled_items(
@@ -735,6 +610,75 @@ def titled_items(
     return rows
 
 
+def _sent_none(steps: Sequence[Step]) -> dict[str, str]:
+    return {
+        section.keys.value or "": section.keys.mode or ""
+        for step in steps
+        if isinstance(step, CardStep)
+        for section in step.sections
+        if "none" in section.modes()
+    }
+
+
+def _texted(steps: Sequence[Step]) -> dict[str, tuple[Section, CardStep]]:
+    return {
+        section.keys.value or "": (section, step)
+        for step in steps
+        if isinstance(step, CardStep)
+        for section in step.sections
+        if section.texts_for()
+    }
+
+
+def _typed_together(steps: Sequence[Step]) -> dict[str, Section]:
+    found: dict[str, Section] = {}
+    for step in steps:
+        if not isinstance(step, CardStep):
+            continue
+        shown = [field.key for field in step.fields if not field.hidden]
+        for section in step.sections:
+            typed = {field.key for field in section.typed_at_once()}
+            lead = next((key for key in shown if key in typed), None)
+            if lead is not None:
+                found[lead] = section
+    return found
+
+
+def _grouped_with_typed(steps: Sequence[Step]) -> dict[str, tuple[Section, ...]]:
+    found: dict[str, tuple[Section, ...]] = {}
+    for lead, section in _typed_together(steps).items():
+        for step in steps:
+            if not isinstance(step, CardStep):
+                continue
+            sections = {held.key: held for held in step.sections}
+            for group in step.sections:
+                if section.key in group.holds():
+                    found[lead] = tuple(
+                        sections[key]
+                        for key in group.holds()
+                        if key in sections and key != section.key
+                    )
+    return found
+
+
+def _step_style(step: Step) -> str | None:
+    if isinstance(step, (TextStep, SingleChoiceStep)):
+        return step.value_style()
+    return None
+
+
+def _nested(steps: Sequence[Step], locale: str) -> dict[str, tuple[str, str | None]]:
+    nested: dict[str, tuple[str, str | None]] = {}
+    for step in steps:
+        if isinstance(step, CardStep):
+            for field in step.fields:
+                nested[field.key] = (
+                    step.label_of(field).get(locale),
+                    step.style_of(field),
+                )
+    return nested
+
+
 def _held_beside(
     row: dict[str, Any],
     raw: Mapping[str, Any],
@@ -760,6 +704,22 @@ def _held_beside(
                     row[key] = {**row[key], "hidden": True}
         row[lead] = {**row[lead], "value": "\n".join(lines)}
     return row
+
+
+def _held_line(section: Section, raw: Mapping[str, Any], locale: str) -> str | None:
+    key = section.keys.value or section.keys.image or ""
+    value = raw.get(key)
+    if value in EMPTY:
+        return None
+
+    if section.choices():
+        named = option_label(section.choices(), value, locale) or str(value)
+        shown = without_leading_emoji(named)
+    elif section.keys.image and not section.keys.value:
+        shown = text("texts.file_attached", locale)
+    else:
+        shown = str(value)
+    return markdown.labelled_value(section.label.get(locale), shown)
 
 
 def _worn_read(
@@ -790,6 +750,11 @@ def _as_drawn(
     return row
 
 
+def _none_read(entry: Mapping[str, Any], locale: str) -> dict[str, Any]:
+    shown = {key: value for key, value in entry.items() if key != "_raw_value"}
+    return {**shown, "value": text("texts.badges.none", locale), "style": None}
+
+
 def _item_order(steps: Sequence[Step]) -> list[str]:
     order: list[str] = []
     for step in steps:
@@ -817,9 +782,11 @@ def item_name(
     value = entry.get("value") if isinstance(entry, Mapping) else entry
     if value in (None, ""):
         return f"{composition.title.get(locale)} #{index + 1}"
+
     style = entry.get("style") if isinstance(entry, Mapping) else None
     if not styled:
         return worded(value, style, locale)
+
     if composition.items.name is not None:
         name = composition.items.name.get(locale)
         return _named(name, item, composition.steps, locale)
@@ -838,6 +805,7 @@ def _named(
     def value(token: Token) -> str | None:
         if token.kind == "answer":
             return answer_text(token, raw(token.name), steps, locale)
+
         if token.kind == "plural":
             return token.many if count_of(raw(token.name)) > 1 else token.one
         return None
@@ -848,11 +816,6 @@ def _named(
 def kept_items(composition: ListStep) -> int:
     """How many items a removal must leave: one when the feature needs a list."""
     return composition.items.min
-
-
-def _has_value(value: Any) -> bool:
-    """A setting with something saved in it, envelope or not."""
-    return unwrap(value) not in EMPTY
 
 
 def panel_rows(
@@ -947,6 +910,58 @@ def panel_rows(
             )
         )
     return tuple(rows)
+
+
+def _has_value(value: Any) -> bool:
+    """A setting with something saved in it, envelope or not."""
+    return unwrap(value) not in EMPTY
+
+
+def _edit_labels(steps: Sequence[Step], locale: str) -> dict[str, str]:
+    """Row key to the label of the button that edits it, when it declares one."""
+    found: dict[str, str] = {}
+    for step in steps:
+        if isinstance(step, CardStep):
+            for field in step.fields:
+                if field.button is not None:
+                    found.setdefault(field.key, field.button.label.get(locale))
+    return found
+
+
+def _drawing_icons(steps: Sequence[Step], scope: Scope) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for step in steps:
+        if not isinstance(step, CardStep):
+            continue
+        for section in step.sections:
+            drawn = section.adds_to()
+            if drawn and section.emoji and evaluate(section.when, scope):
+                found.setdefault(drawn, section.emoji)
+    return found
+
+
+def _labels(steps: Sequence[Step], locale: str) -> dict[str, dict[str, str]]:
+    labels: dict[str, dict[str, str]] = {}
+    for step in steps:
+        if isinstance(step, CardStep):
+            for section in step.sections:
+                if section.keys.value and section.choices():
+                    labels[section.keys.value] = {
+                        str(option.value): option.label.get(locale)
+                        for option in section.choices()
+                    }
+    return labels
+
+
+def _step_titles(
+    steps: Sequence[Step], locale: str, scope: Scope | None = None
+) -> dict[str, str]:
+    """Step key to title for every step the edit picker lists."""
+    return {
+        step.key: step_title(step, locale, scope)
+        for step in steps
+        if isinstance(step, ContentStep)
+    }
 
 
 def placed(
@@ -1057,21 +1072,6 @@ def item_lines(item: Mapping[str, Any], locale: str) -> list[str]:
     return lines
 
 
-def _empty_composition(row: PanelRow) -> bool:
-    """A list with no item has nothing its Edit could open."""
-    return row.style == "composition" and not row.value
-
-
-def _empty_list(members: Sequence[PanelRow]) -> bool:
-    """A list block with no item has nothing its Edit could open."""
-    return len(members) == 1 and _empty_composition(members[0])
-
-
-def _list_title(row: PanelRow, value: str = "") -> str:
-    icon = "" if row.group_plain else row.icon or Emojis.FRISBEE_EMOJI
-    return valued(icon, row.title, value, row.mark)
-
-
 def list_adding(composition: ListStep, count: int, action: str, locale: str) -> Pressed:
     """A list's Add as pressed, off once the list holds its most items."""
     full = count >= composition.items.max
@@ -1110,6 +1110,7 @@ def list_count(composition: ListStep, count: int, locale: str) -> str:
     """What a list reads beside its title: its counter, or the empty value."""
     if not count:
         return empty_value(locale)
+
     if composition.counter is None:
         return ""
 
@@ -1129,44 +1130,9 @@ def list_head(
     return PanelPart(row.key, (line,), add)
 
 
-def _list_line(row: PanelRow, composition: ListStep, locale: str) -> str:
-    items = list(row.value or [])
-    if not items:
-        return _list_title(row, empty_value(locale))
-
-    return _list_title(row, "\n".join(list_bullets(composition, items, locale)))
-
-
-def _list_part(row: PanelRow, composition: ListStep, locale: str) -> PanelPart:
-    items = list(row.value or [])
-    head = list_head(row, composition, locale)
-    return replace(
-        head,
-        body=list_bullets(composition, items, locale),
-        actions=list_remover(composition, len(items), locale),
-    )
-
-
-def _field_list(row: PanelRow, value: str, locale: str) -> PanelPart:
-    body = tuple(line for line in value.split("\n") if line)
-    target = row.target or row.key
-    beside = _labelled_edit(target, row.edit_label, locale)
-    return PanelPart(target, (_list_title(row),), beside, body)
-
-
-def _labelled_edit(target: str, label: str | None, locale: str) -> Button | None:
-    if label is None:
-        return None
-
-    adds = label == text("buttons.add.label", locale)
-    pressed = Pressed(f"edit:{target}", label)
-    return one_button("panel", "block", "add" if adds else "edit", pressed)
-
-
-def _previews_items(composition: ListStep) -> bool:
-    return any(
-        isinstance(step, CardStep) and step.previewed() for step in composition.steps
-    )
+def _list_title(row: PanelRow, value: str = "") -> str:
+    icon = "" if row.group_plain else row.icon or Emojis.FRISBEE_EMOJI
+    return valued(icon, row.title, value, row.mark)
 
 
 def item_heading(composition: ListStep, index: int, locale: str) -> str:
@@ -1188,6 +1154,12 @@ def item_actions(
     if removed:
         pressed["remove"] = Pressed(f"remove_this:{target}")
     return button_row("list", "item", pressed, locale)
+
+
+def _previews_items(composition: ListStep) -> bool:
+    return any(
+        isinstance(step, CardStep) and step.previewed() for step in composition.steps
+    )
 
 
 def item_groups(
@@ -1286,19 +1258,6 @@ def group_list(
     )
 
 
-def _composition_lines(values: Sequence[Mapping[str, Any]], locale: str) -> list[str]:
-    limit = view_constants.COMPOSITION_PREVIEW_LIMIT
-    lines = []
-
-    for index, item in enumerate(values[:limit], start=1):
-        lines.append(markdown.label(f"#{index}"))
-        lines += item_lines(item, locale)
-    if len(values) > limit:
-        more = filled(text("texts.and_more", locale), {"count": len(values) - limit})
-        lines.append(more)
-    return lines
-
-
 def row_value(row: PanelRow, locale: str) -> tuple[str, bool]:
     """(text, is_block); a value is a block only when it is a list of items; a line
     typed in a modal of one input reads quoted."""
@@ -1309,6 +1268,7 @@ def row_value(row: PanelRow, locale: str) -> tuple[str, bool]:
     empty = empty_value(locale)
     if isinstance(values, (list, tuple)) and not values and style != "composition":
         return empty, False
+
     if style == "composition":
         lines = _composition_lines(values or [], locale)
         if not lines:
@@ -1323,8 +1283,10 @@ def row_value(row: PanelRow, locale: str) -> tuple[str, bool]:
     ):
         listed = style if style in ("code", "quote") else "bullet"
         return format_value(list(values), listed, locale).lstrip("\n"), True
+
     if isinstance(values, (list, tuple)) and style == "code-block":
         return format_value(list(values), style, locale).lstrip("\n"), True
+
     formatted = str(format_value(values, style, locale) or empty)
     if formatted.startswith("\n"):
         return formatted.lstrip("\n"), True
@@ -1335,83 +1297,35 @@ def row_value(row: PanelRow, locale: str) -> tuple[str, bool]:
     return without_leading_emoji(formatted), False
 
 
-def _same_text(first: str, second: str) -> bool:
-    def normalize(value: str) -> str:
-        return without_leading_emoji(value or "").strip().casefold()
+def _composition_lines(values: Sequence[Mapping[str, Any]], locale: str) -> list[str]:
+    limit = view_constants.COMPOSITION_PREVIEW_LIMIT
+    lines = []
 
-    return bool(normalize(first)) and normalize(first) == normalize(second)
+    for index, item in enumerate(values[:limit], start=1):
+        lines.append(markdown.label(f"#{index}"))
+        lines += item_lines(item, locale)
+    if len(values) > limit:
+        more = filled(text("texts.and_more", locale), {"count": len(values) - limit})
+        lines.append(more)
+    return lines
 
 
 Bucket = tuple[str | None, str | None, list[PanelRow]]
 
 
-def _buckets(rows: Sequence[PanelRow]) -> list[Bucket]:
-    """The visible rows grouped by the step that owns them, in the order shown."""
-    buckets: list[Bucket] = []
-    for row in rows:
-        if row.hidden:
-            continue
-        bucket = next(
-            (candidate for candidate in buckets if candidate[0] == row.group), None
-        )
-        if bucket is None:
-            bucket = (row.group, row.group_title, [])
-            buckets.append(bucket)
-        bucket[2].append(row)
-    buckets.sort(key=lambda bucket: bucket[2][0].group_order)
-    return buckets
-
-
-def _placed_alone(row: PanelRow) -> bool:
-    """True when the row is a plain line, with no button of its own beside it."""
-    return not row.target
-
-
-def _add_part(
-    parts: dict[str, PanelPart],
-    row: PanelRow,
-    line: str,
-    locale: str,
-    picture: str = "",
-) -> None:
-    target = row.target or ""
-    found = parts.get(target)
-    if found is not None:
-        media = found.media or picture
-        parts[target] = replace(found, lines=(*found.lines, line), media=media)
-        return
-    beside = _labelled_edit(target, row.edit_label, locale)
-    parts[target] = PanelPart(target, (line,), beside, media=picture)
-
-
-def _holds_values(row: PanelRow) -> bool:
-    value = unwrap(row.value)
-    return isinstance(value, (list, tuple)) and row.style in (
-        "bullet",
-        "numbered",
-        "code",
-    )
-
-
-def _listed(row: PanelRow) -> bool:
-    return _holds_values(row) and bool(unwrap(row.value))
-
-
 Drawn = list[tuple[PanelRow, str, bool]]
-
-
-def _heading(title: str | None, drawn: Drawn, panel_title: str) -> str:
-    first = drawn[0][0]
-    led = first.composition is not None and _same_text(title or "", first.title)
-    several = len(drawn) > 1 or any(is_block for _, _, is_block in drawn)
-    if several and not led and title and not _same_text(title, panel_title):
-        return markdown.block_heading(title)
-    return ""
 
 
 def repeats_its_title(row: PanelRow, title: str | None) -> bool:
     """True for a list whose own title is the group's `title`."""
     return row.composition is not None and _same_text(title or "", row.title)
+
+
+def _same_text(first: str, second: str) -> bool:
+    def normalize(value: str) -> str:
+        return without_leading_emoji(value or "").strip().casefold()
+
+    return bool(normalize(first)) and normalize(first) == normalize(second)
 
 
 def led_by_its_list(rows: Sequence[PanelRow], title: str | None) -> list[PanelRow]:
@@ -1428,54 +1342,21 @@ def led_by_its_list(rows: Sequence[PanelRow], title: str | None) -> list[PanelRo
 Laid = tuple[list[str], dict[str, PanelPart], str]
 
 
-def _laid_out(drawn: Drawn, title: str | None, heading: str, locale: str) -> Laid:
-    lines = [heading] if heading else []
-    parts: dict[str, PanelPart] = {}
-    media = ""
-    apart = bool(drawn[0][0].group_screen)
-    targets = [row.target for row, _, _ in drawn]
-    for row, value, is_block in drawn:
-        picture = row_picture(row)
-        if row.composition is not None and apart and row.group_collapsed:
-            lines.append(_list_line(row, row.composition, locale))
+def panel_groups(
+    rows: Sequence[PanelRow],
+    panel_title: str,
+    locale: str,
+    empty_lists: frozenset[str] = frozenset(),
+    managed: bool = False,
+) -> tuple[PanelGroup, ...]:
+    """Rows bucketed by the step that owns them, an empty list's rows with no Edit."""
+    result: list[PanelGroup] = []
+    for key, title, members in _buckets(rows):
+        if len(members) == 1 and members[0].per_item:
+            result.extend(item_groups(members[0], locale, managed))
             continue
-        if row.composition is not None:
-            parts[f"list:{row.key}"] = _list_part(row, row.composition, locale)
-            continue
-        if heading and len(drawn) == 1 and row.title == title:
-            media = media or picture
-            lines += [] if picture else [value]
-            continue
-        line = row_line(row, value, is_block)
-        if apart or _placed_alone(row):
-            lines.append(line)
-            media = media or picture
-        elif is_block and _listed(row) and targets.count(row.target) == 1:
-            parts[row.target or row.key] = _field_list(row, value, locale)
-        else:
-            _add_part(parts, row, line, locale, picture)
-    return lines, parts, media
-
-
-def _one_edit(
-    members: list[PanelRow],
-    lines: list[str],
-    heading: str,
-    parts: dict[str, PanelPart],
-) -> bool:
-    if not members[0].group_declared or members[0].group_screen or len(parts) != 1:
-        return False
-    part = next(iter(parts.values()))
-    plain = part.beside is None and "/" not in part.target
-    return plain and all(line == heading for line in lines)
-
-
-def _opening_its_group(part: PanelPart, screen: str) -> PanelPart:
-    own = () if part.beside is None or part.edits else (part.beside,)
-    actions = (*own, *part.actions)
-    return PanelPart(
-        screen, part.lines, body=part.body, actions=actions, media=part.media
-    )
+        result.append(_bucket(key, title, members, panel_title, locale, empty_lists))
+    return tuple(result)
 
 
 def _bucket(
@@ -1513,6 +1394,7 @@ def _bucket(
 
         own = PanelPart(screen, tuple(lines), media=media)
         return PanelGroup(None, heading, (), (own, *parts.values()), keys=keys)
+
     if lists and key and any(line != heading for line in lines):
         parts = {key: PanelPart(key, tuple(lines), media=media), **parts}
         lines, media = [], ""
@@ -1522,27 +1404,168 @@ def _bucket(
     return PanelGroup(key, heading, tuple(lines), shown, keys=keys, media=media)
 
 
-def panel_groups(
-    rows: Sequence[PanelRow],
-    panel_title: str,
-    locale: str,
-    empty_lists: frozenset[str] = frozenset(),
-    managed: bool = False,
-) -> tuple[PanelGroup, ...]:
-    """Rows bucketed by the step that owns them, an empty list's rows with no Edit."""
-    result: list[PanelGroup] = []
-    for key, title, members in _buckets(rows):
-        if len(members) == 1 and members[0].per_item:
-            result.extend(item_groups(members[0], locale, managed))
+def _empty_list(members: Sequence[PanelRow]) -> bool:
+    """A list block with no item has nothing its Edit could open."""
+    return len(members) == 1 and _empty_composition(members[0])
+
+
+def _empty_composition(row: PanelRow) -> bool:
+    """A list with no item has nothing its Edit could open."""
+    return row.style == "composition" and not row.value
+
+
+def _heading(title: str | None, drawn: Drawn, panel_title: str) -> str:
+    first = drawn[0][0]
+    led = first.composition is not None and _same_text(title or "", first.title)
+    several = len(drawn) > 1 or any(is_block for _, _, is_block in drawn)
+    if several and not led and title and not _same_text(title, panel_title):
+        return markdown.block_heading(title)
+    return ""
+
+
+def _laid_out(drawn: Drawn, title: str | None, heading: str, locale: str) -> Laid:
+    lines = [heading] if heading else []
+    parts: dict[str, PanelPart] = {}
+    media = ""
+    apart = bool(drawn[0][0].group_screen)
+    targets = [row.target for row, _, _ in drawn]
+    for row, value, is_block in drawn:
+        picture = row_picture(row)
+        if row.composition is not None and apart and row.group_collapsed:
+            lines.append(_list_line(row, row.composition, locale))
             continue
-        result.append(_bucket(key, title, members, panel_title, locale, empty_lists))
-    return tuple(result)
+        if row.composition is not None:
+            parts[f"list:{row.key}"] = _list_part(row, row.composition, locale)
+            continue
+        if heading and len(drawn) == 1 and row.title == title:
+            media = media or picture
+            lines += [] if picture else [value]
+            continue
+        line = row_line(row, value, is_block)
+        if apart or _placed_alone(row):
+            lines.append(line)
+            media = media or picture
+        elif is_block and _listed(row) and targets.count(row.target) == 1:
+            parts[row.target or row.key] = _field_list(row, value, locale)
+        else:
+            _add_part(parts, row, line, locale, picture)
+    return lines, parts, media
+
+
+def _listed(row: PanelRow) -> bool:
+    return _holds_values(row) and bool(unwrap(row.value))
+
+
+def _holds_values(row: PanelRow) -> bool:
+    value = unwrap(row.value)
+    return isinstance(value, (list, tuple)) and row.style in (
+        "bullet",
+        "numbered",
+        "code",
+    )
+
+
+def _add_part(
+    parts: dict[str, PanelPart],
+    row: PanelRow,
+    line: str,
+    locale: str,
+    picture: str = "",
+) -> None:
+    target = row.target or ""
+    found = parts.get(target)
+    if found is not None:
+        media = found.media or picture
+        parts[target] = replace(found, lines=(*found.lines, line), media=media)
+        return
+
+    beside = _labelled_edit(target, row.edit_label, locale)
+    parts[target] = PanelPart(target, (line,), beside, media=picture)
+
+
+def _labelled_edit(target: str, label: str | None, locale: str) -> Button | None:
+    if label is None:
+        return None
+
+    adds = label == text("buttons.add.label", locale)
+    pressed = Pressed(f"edit:{target}", label)
+    return one_button("panel", "block", "add" if adds else "edit", pressed)
+
+
+def _placed_alone(row: PanelRow) -> bool:
+    """True when the row is a plain line, with no button of its own beside it."""
+    return not row.target
+
+
+def _field_list(row: PanelRow, value: str, locale: str) -> PanelPart:
+    body = tuple(line for line in value.split("\n") if line)
+    target = row.target or row.key
+    beside = _labelled_edit(target, row.edit_label, locale)
+    return PanelPart(target, (_list_title(row),), beside, body)
+
+
+def _list_part(row: PanelRow, composition: ListStep, locale: str) -> PanelPart:
+    items = list(row.value or [])
+    head = list_head(row, composition, locale)
+    return replace(
+        head,
+        body=list_bullets(composition, items, locale),
+        actions=list_remover(composition, len(items), locale),
+    )
+
+
+def _list_line(row: PanelRow, composition: ListStep, locale: str) -> str:
+    items = list(row.value or [])
+    if not items:
+        return _list_title(row, empty_value(locale))
+
+    return _list_title(row, "\n".join(list_bullets(composition, items, locale)))
+
+
+def _one_edit(
+    members: list[PanelRow],
+    lines: list[str],
+    heading: str,
+    parts: dict[str, PanelPart],
+) -> bool:
+    if not members[0].group_declared or members[0].group_screen or len(parts) != 1:
+        return False
+
+    part = next(iter(parts.values()))
+    plain = part.beside is None and "/" not in part.target
+    return plain and all(line == heading for line in lines)
+
+
+def _opening_its_group(part: PanelPart, screen: str) -> PanelPart:
+    own = () if part.beside is None or part.edits else (part.beside,)
+    actions = (*own, *part.actions)
+    return PanelPart(
+        screen, part.lines, body=part.body, actions=actions, media=part.media
+    )
+
+
+def _buckets(rows: Sequence[PanelRow]) -> list[Bucket]:
+    """The visible rows grouped by the step that owns them, in the order shown."""
+    buckets: list[Bucket] = []
+    for row in rows:
+        if row.hidden:
+            continue
+        bucket = next(
+            (candidate for candidate in buckets if candidate[0] == row.group), None
+        )
+        if bucket is None:
+            bucket = (row.group, row.group_title, [])
+            buckets.append(bucket)
+        bucket[2].append(row)
+    buckets.sort(key=lambda bucket: bucket[2][0].group_order)
+    return buckets
 
 
 def covers_its_rows(group: PanelGroup, buttons: frozenset[str] = frozenset()) -> bool:
     """True when every line of the group has a button that reaches it."""
     if group.key:
         return True
+
     body = [line for line in group.lines if line != group.heading]
     if not body:
         return bool(group.parts or group.actions or group.choices)
@@ -1553,39 +1576,6 @@ def _reaches(target: str, buttons: set[str]) -> bool:
     if target in buttons or target.split("$", 1)[0] in buttons:
         return True
     return any(one.startswith(f"{target}/") for one in buttons)
-
-
-def _all_shown(key: str, document: Mapping[str, Any]) -> bool:
-    """True when a heading's own screen buttons every item saved under `key`.
-
-    The screen draws only the first `GROUP_ITEMS_SHOWN` items, so a longer
-    list still needs the panel's Edit to reach the rest; a collapsed group's screen
-    draws them all.
-    """
-    stored = document.get(key)
-    if not isinstance(stored, Mapping) or stored.get("style") != "composition":
-        return True
-    return len(stored.get("values") or []) <= view_constants.GROUP_ITEMS_SHOWN
-
-
-def _opened_by(definition: FormDefinition, row: PanelRow) -> set[str]:
-    owner = _producer(definition.steps, row.key)
-    opened = {row.key, row.target or ""}
-    if row.target is None and owner is not None:
-        opened.add(owner.key)
-    return opened - {""}
-
-
-def _buttons(groups: Sequence[PanelGroup]) -> set[str]:
-    found = {group.key for group in groups if group.key}
-    found |= {part.target for group in groups for part in group.parts if part.edits}
-    found |= {
-        button.action.split(":", 1)[1]
-        for group in groups
-        for button in group.actions
-        if button.action.startswith("edit:")
-    }
-    return found
 
 
 def every_setting_has_a_button(
@@ -1614,6 +1604,39 @@ def every_setting_has_a_button(
             for option in edit_options(definition, document, locale)
         )
     )
+
+
+def _buttons(groups: Sequence[PanelGroup]) -> set[str]:
+    found = {group.key for group in groups if group.key}
+    found |= {part.target for group in groups for part in group.parts if part.edits}
+    found |= {
+        button.action.split(":", 1)[1]
+        for group in groups
+        for button in group.actions
+        if button.action.startswith("edit:")
+    }
+    return found
+
+
+def _opened_by(definition: FormDefinition, row: PanelRow) -> set[str]:
+    owner = _producer(definition.steps, row.key)
+    opened = {row.key, row.target or ""}
+    if row.target is None and owner is not None:
+        opened.add(owner.key)
+    return opened - {""}
+
+
+def _all_shown(key: str, document: Mapping[str, Any]) -> bool:
+    """True when a heading's own screen buttons every item saved under `key`.
+
+    The screen draws only the first `GROUP_ITEMS_SHOWN` items, so a longer
+    list still needs the panel's Edit to reach the rest; a collapsed group's screen
+    draws them all.
+    """
+    stored = document.get(key)
+    if not isinstance(stored, Mapping) or stored.get("style") != "composition":
+        return True
+    return len(stored.get("values") or []) <= view_constants.GROUP_ITEMS_SHOWN
 
 
 def uses_member_picker(composition: ListStep | None) -> bool:
@@ -1666,11 +1689,13 @@ def remove_options(
     composition = definition.composition
     if composition is None:
         return ()
+
     values = {key: unwrap(value) for key, value in document.items()}
     titles = _step_titles(definition.steps, locale, Scope(values))
     title = titles.get(composition.key, composition.key)
     if uses_member_picker(composition):
         return (ChoiceOption(title, composition.key),)
+
     stored = document.get(composition.key)
     items = stored.get("values") or [] if isinstance(stored, Mapping) else []
     return tuple(

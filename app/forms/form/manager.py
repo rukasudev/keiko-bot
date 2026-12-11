@@ -235,8 +235,10 @@ class Manager(Engine):
             )
             self.effects.append(Render(screen))
             return
+
         if place == "found" and arg.isdigit() and self.found_screen(int(arg)):
             return
+
         self.effects.append(Render(self.panel_screen(saved)))
 
     def panel_screen(self, saved: str = "") -> Screen:
@@ -322,6 +324,7 @@ class Manager(Engine):
         if self.in_group_screen():
             self.commit_quietly(kind, payload)
             return
+
         self.commit_and_return(kind, payload)
 
     def listed(self) -> Mapping[str, Any]:
@@ -370,9 +373,11 @@ class Manager(Engine):
         if chosen and emptied and composition.remove == "item":
             self.commit("disable", {"items": items})
             return
+
         left = [item for index, item in enumerate(items) if index not in chosen]
         if self.refused_by_rule({composition.key: tuple(left)}):
             return
+
         self.save("remove_item", {"indexes": chosen, "items": removed})
 
     def refused_by_rule(self, changes: Mapping[str, Any]) -> bool:
@@ -460,6 +465,7 @@ def edited_name(definition: FormDefinition, mode: Mode, locale: str) -> str:
     composition = definition.composition
     if isinstance(mode, EditItem) and composition is not None:
         return f"{step_title(composition.steps[0], locale)} #{mode.index + 1}"
+
     if not isinstance(mode, Edit) or not mode.keys:
         return ""
 
@@ -618,9 +624,11 @@ def _draws_its_list(definition: FormDefinition, groups: Sequence[PanelGroup]) ->
     composition = definition.composition
     if composition is None:
         return False
+
     screened = definition.groups.get(composition.group or "")
     if screened is not None and screened.collapsed:
         return True
+
     add = f"add:{composition.key}"
     actions = [part.button for group in groups for part in group.parts]
     actions += [button.action for group in groups for button in group.actions]
@@ -668,6 +676,7 @@ def _pages(
 ) -> tuple[PanelGroup, ...]:
     if not pages:
         return ()
+
     index = min(max(page, 0), len(pages) - 1)
     shown = pages[index]
     heading = markdown.block_heading(shown.title)
@@ -867,6 +876,7 @@ def _setting_select(
 def _opened_with(definition: FormDefinition, row: PanelRow) -> str | None:
     if row.style == "composition" or _toggled(definition, row.key):
         return None
+
     if row.target:
         return None if row.edit_label else row.target
 
@@ -1026,6 +1036,7 @@ def _on_picker_closed(manager: Manager) -> None:
         manager.session = manager.session.at(None)
         manager.effects.append(Render(manager.panel_screen()))
         return
+
     manager.session = manager.session.with_status(Status.ACTIVE)
     manager.rerender()
 
@@ -1049,6 +1060,7 @@ def _on_item_removal_requested(manager: Manager) -> None:
     if composition is None or index is None:
         manager.redraw()
         return
+
     each = composition.remove == "item"
     only = each and len(manager.stored_items()) <= kept_items(composition)
     confirm_removal(manager, (index,), manager.last_item_warning(index) if only else "")
@@ -1066,6 +1078,7 @@ def _on_search_requested(manager: Manager) -> None:
     if composition is None or composition.search is None:
         manager.redraw()
         return
+
     open_member_picker(manager, "find")
 
 
@@ -1084,9 +1097,11 @@ def _on_lifecycle(manager: Manager) -> None:
     if event.action in ("pause", "unpause"):
         manager.commit_and_return(event.action, {})
         return
+
     if event.action != "disable":
         manager.redraw()
         return
+
     state = "active" if manager.panel.enabled else "paused"
     footer = footer_of(manager.definition.steps[0], manager.locale)
     named = feature_name(manager.definition, manager.locale)
@@ -1101,6 +1116,7 @@ def _on_lifecycle_confirmed(manager: Manager) -> None:
     if manager.session.awaiting != "disable" or event.action != "disable":
         manager.redraw()
         return
+
     manager.commit("disable", {})
 
 
@@ -1117,6 +1133,7 @@ def _on_commit_succeeded(manager: Manager) -> None:
         if event.kind in ("pause", "unpause"):
             manager.effects.append(Announce(FINAL_KIND[event.kind]))
         return
+
     on_saved(manager, event.kind)
 
 

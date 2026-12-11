@@ -11,48 +11,49 @@ in this file if it breaks:
   truncates to the last 15 frames and 3000 characters
   (`format_traceback_message`), and the container deletes the log file.
 """
+
+import asyncio
+import base64
 import gzip
+import io
 import json
 import logging
+import os
+import zipfile
 from datetime import datetime, timedelta, timezone
-
-import pytest
-
-from app.data import data, wait
-from app.constants import Commands, Commands as constants
-from app.constants import LogTypes as logconstants
-from app.migrations.runner import declared_structure
-from app.logger import CustomTimedRotatingFileHandler, LoggerHooks, StoredLogsHandler
-from app.core import debug_logs, logs_archive
-from app.core.trace import trace_scope
-import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
+
 import discord
-from app.commands.admin.service import send_log_file_from_channel_by_date
-import os
 import pyrage
+import pytest
+from bson import ObjectId, json_util
 from pyrage import x25519
+
+from app.commands.admin.service import send_log_file_from_channel_by_date
 from app.config import AppConfig
-from tests.mocks.database import fake_store
-from tests.helpers.config import production_config
-import base64
-import io
-import zipfile
-from bson import json_util, ObjectId
-from app.core.jobs import Analytics
-from app.core.utils import fill, ml
+from app.constants import Commands
+from app.constants import Commands as constants
+from app.constants import LogTypes as logconstants
+from app.core import debug_logs, logs_archive
 from app.core import jobs as analytics_cog
+from app.core.jobs import Analytics
+from app.core.logs_archive import FILENAME
+from app.core.trace import trace_scope
+from app.core.utils import fill, ml
+from app.data import data, wait
+from app.logger import CustomTimedRotatingFileHandler, LoggerHooks, StoredLogsHandler
+from app.migrations.runner import declared_structure
+from tests.generators.moderations import seed_cog
+from tests.helpers.assertions import keys_in, values_in
+from tests.helpers.config import production_config
 from tests.helpers.loop import (
-    blocking_rows,
     MIN_TICKS,
+    blocking_rows,
     slow,
     ticks_while,
 )
-from tests.helpers.assertions import keys_in, values_in
-import discord
-from app.core.logs_archive import FILENAME
-from tests.generators.moderations import seed_cog
+from tests.mocks.database import fake_store
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared_contract("debug_logs")]
 
@@ -82,15 +83,11 @@ def stored():
     return list(fake_store().guild.logs.find({}))
 
 
-# --------------------------------------------------------------------------
-# Never blocks, never raises, never unbounded
-# --------------------------------------------------------------------------
-
 def test_a_full_queue_drops_the_record_instead_of_raising():
     for index in range(constants.DEBUG_LOGS_QUEUE_MAXSIZE + 25):
-        accepted = debug_logs.record(debug_logs.build_document(
-            level="INFO", message=f"line {index}"
-        ))
+        accepted = debug_logs.record(
+            debug_logs.build_document(level="INFO", message=f"line {index}")
+        )
         assert accepted in (True, False)
 
     stats = debug_logs.stats()
@@ -111,17 +108,20 @@ def test_a_broken_record_never_reaches_the_caller():
 
 
 def test_disabling_the_sink_stops_recording():
-    debug_logs.configure(type("Config", (), {
-        "DEBUG_LOGS_ENABLED": False, "is_prod": lambda self=None: False,
-    })())
+    debug_logs.configure(
+        type(
+            "Config",
+            (),
+            {
+                "DEBUG_LOGS_ENABLED": False,
+                "is_prod": lambda self=None: False,
+            },
+        )()
+    )
 
     assert debug_logs.record({"message": "ignored"}) is False
     assert debug_logs.stats()["recorded"] == 0
 
-
-# --------------------------------------------------------------------------
-# The regression that matters: persisting must never log
-# --------------------------------------------------------------------------
 
 def test_a_failing_write_never_produces_another_log(monkeypatch):
     """A logger call here would be recorded, fail, and log again — forever.
@@ -160,6 +160,7 @@ def test_flushing_without_arguments_still_reports_the_failure(monkeypatch, capsy
     argument was omitted, so a second caller would lose write failures in
     silence. Every caller getting it right is not an invariant.
     """
+
     async def explode(_documents):
         raise ConnectionError("mongo is down")
 
@@ -184,10 +185,6 @@ def test_the_failure_reporter_does_not_call_the_logger(capsys):
     assert debug_logs.stats()["recorded"] == 0
 
 
-# --------------------------------------------------------------------------
-# What gets stored
-# --------------------------------------------------------------------------
-
 def test_the_whole_traceback_is_stored_not_the_truncated_embed_version():
     handler = install_handler()
 
@@ -195,6 +192,7 @@ def test_the_whole_traceback_is_stored_not_the_truncated_embed_version():
         raise ValueError("the real cause")
     except ValueError:
         import sys
+
         record = make_record(message="failed", level=logging.ERROR)
         record.exc_info = sys.exc_info()
         handler.emit(record)
@@ -252,10 +250,6 @@ def test_an_oversized_message_keeps_its_tail():
     assert document["message"].startswith("…")
 
 
-# --------------------------------------------------------------------------
-# Retention: Mongo is a window, Discord is the archive
-# --------------------------------------------------------------------------
-
 def test_the_logs_collection_expires_so_mongo_stays_a_window():
     ttl = [
         spec["expireAfterSeconds"]
@@ -278,16 +272,20 @@ def test_every_query_the_sink_supports_has_an_index():
     assert ("session_id", "ts") in keyed
 
 
-# --------------------------------------------------------------------------
-# The daily consolidation that becomes the archive
-# --------------------------------------------------------------------------
-
 def test_the_daily_export_round_trips_through_gzipped_json_lines():
     day = datetime(2026, 8, 20, tzinfo=timezone.utc)
-    wait(data().guild_logs.insert_logs([
-        debug_logs.build_document(level="INFO", message="second", ts=day.replace(hour=9)),
-        debug_logs.build_document(level="ERROR", message="first", ts=day.replace(hour=1)),
-    ]))
+    wait(
+        data().guild_logs.insert_logs(
+            [
+                debug_logs.build_document(
+                    level="INFO", message="second", ts=day.replace(hour=9)
+                ),
+                debug_logs.build_document(
+                    level="ERROR", message="first", ts=day.replace(hour=1)
+                ),
+            ]
+        )
+    )
 
     payload, written = logs_archive.build_archive(day)
 
@@ -302,15 +300,21 @@ def test_the_daily_export_round_trips_through_gzipped_json_lines():
 
 def test_the_export_only_takes_the_day_it_was_asked_for():
     day = datetime(2026, 8, 20, tzinfo=timezone.utc)
-    wait(data().guild_logs.insert_logs([
-        debug_logs.build_document(level="INFO", message="today", ts=day.replace(hour=12)),
-        debug_logs.build_document(
-            level="INFO", message="yesterday", ts=day - timedelta(hours=1)
-        ),
-        debug_logs.build_document(
-            level="INFO", message="tomorrow", ts=day + timedelta(days=1)
-        ),
-    ]))
+    wait(
+        data().guild_logs.insert_logs(
+            [
+                debug_logs.build_document(
+                    level="INFO", message="today", ts=day.replace(hour=12)
+                ),
+                debug_logs.build_document(
+                    level="INFO", message="yesterday", ts=day - timedelta(hours=1)
+                ),
+                debug_logs.build_document(
+                    level="INFO", message="tomorrow", ts=day + timedelta(days=1)
+                ),
+            ]
+        )
+    )
 
     payload, written = logs_archive.build_archive(day)
 
@@ -326,10 +330,6 @@ def test_an_empty_day_produces_no_file_to_post():
     assert payload is None
     assert written == 0
 
-
-# --------------------------------------------------------------------------
-# The existing consumer of app/logger.py, with the new handler installed
-# --------------------------------------------------------------------------
 
 class _NoopCoroutine:
     def __await__(self):
@@ -443,10 +443,6 @@ def test_an_error_still_routes_to_the_error_channel(both_handlers):
     assert len(both_handlers.sends) == 1
 
 
-# --------------------------------------------------------------------------
-# The daily task that turns the hot window into the archive
-# --------------------------------------------------------------------------
-
 def run_export(channel, day=None):
     """Drives the cog's task body without starting its loop."""
     import asyncio
@@ -471,9 +467,15 @@ def test_the_daily_export_posts_yesterday_to_the_files_channel():
             sends.append((content, file))
 
     yesterday = logs_archive.previous_day()
-    wait(data().guild_logs.insert_logs([
-        debug_logs.build_document(level="ERROR", message="yesterday's failure", ts=yesterday)
-    ]))
+    wait(
+        data().guild_logs.insert_logs(
+            [
+                debug_logs.build_document(
+                    level="ERROR", message="yesterday's failure", ts=yesterday
+                )
+            ]
+        )
+    )
 
     run_export(Channel())
 
@@ -505,18 +507,18 @@ def test_the_export_failing_never_takes_down_the_loop(monkeypatch):
         async def send(self, content, file=None):
             raise RuntimeError("discord is down")
 
-    wait(data().guild_logs.insert_logs([
-        debug_logs.build_document(
-            level="INFO", message="something", ts=logs_archive.previous_day()
+    wait(
+        data().guild_logs.insert_logs(
+            [
+                debug_logs.build_document(
+                    level="INFO", message="something", ts=logs_archive.previous_day()
+                )
+            ]
         )
-    ]))
+    )
 
     assert run_export(Channel()) is None
 
-
-# --------------------------------------------------------------------------
-# Localization of the one string this feature renders
-# --------------------------------------------------------------------------
 
 def test_the_export_message_exists_in_both_locales():
     """Copy lives in YAML, so the pt-br half cannot silently go missing."""
@@ -545,12 +547,9 @@ def test_every_field_the_sink_builds_is_a_column_the_index_stores():
     )
 
 
-# --------------------------------------------------------------------------
-# The writer thread: durable immediately, batched only when it helps
-# --------------------------------------------------------------------------
-
 def reading(reads):
     """A streamed read that records it was asked and yields nothing."""
+
     async def iter_between(*args):
         reads.append(args)
         return
@@ -574,6 +573,7 @@ async def wait_for(predicate, timeout=2.0):
     while time.monotonic() < deadline:
         if predicate():
             return True
+
         await asyncio.sleep(0.005)
     return predicate()
 
@@ -595,12 +595,16 @@ async def test_a_log_reaches_mongo_without_waiting_for_any_tick(writer):
 async def test_a_line_logged_on_another_thread_wakes_the_writer(writer):
     """`logging` runs on the thread that called it; the writer lives on the loop."""
     handler = install_handler()
-    await asyncio.to_thread(handler.emit, make_record("from a worker", level=logging.INFO))
+    await asyncio.to_thread(
+        handler.emit, make_record("from a worker", level=logging.INFO)
+    )
 
     assert await wait_for(lambda: len(stored()) == 1), "record never reached Mongo"
 
 
-async def test_a_burst_is_written_in_batches_not_one_document_at_a_time(monkeypatch, writer):
+async def test_a_burst_is_written_in_batches_not_one_document_at_a_time(
+    monkeypatch, writer
+):
     """A busy on_message must not cost one round trip per line."""
     batches = []
 
@@ -630,6 +634,7 @@ async def test_stopping_the_writer_drains_what_is_still_queued():
 
 async def test_a_failing_write_leaves_the_writer_alive(monkeypatch, capsys, writer):
     """One bad batch must not silently end logging for the rest of the process."""
+
     async def refuse(docs):
         raise ConnectionError("mongo is down")
 
@@ -640,7 +645,9 @@ async def test_a_failing_write_leaves_the_writer_alive(monkeypatch, capsys, writ
     monkeypatch.undo()
     debug_logs.record(debug_logs.build_document(level="INFO", message="after recovery"))
 
-    assert await wait_for(lambda: any(d["message"] == "after recovery" for d in stored()))
+    assert await wait_for(
+        lambda: any(d["message"] == "after recovery" for d in stored())
+    )
     assert debug_logs.writer_running()
     assert "mongo is down" in capsys.readouterr().err
 
@@ -656,7 +663,9 @@ async def test_the_daily_file_is_posted_naming_its_day_without_a_colon(tmp_path)
     the file by its date.
     """
     channel = SimpleNamespace(send=AsyncMock())
-    handler = CustomTimedRotatingFileHandler(str(tmp_path / "keiko_log.log"), when="MIDNIGHT")
+    handler = CustomTimedRotatingFileHandler(
+        str(tmp_path / "keiko_log.log"), when="MIDNIGHT"
+    )
     handler.bot = SimpleNamespace(
         get_channel=lambda channel_id: channel,
         config=SimpleNamespace(ADMIN_LOGS_FILES_CHANNEL_ID=1),
@@ -677,7 +686,9 @@ async def test_admin_logs_finds_the_file_and_names_its_day_without_a_colon():
     posted = SimpleNamespace(
         content=":package: Here is my log file for **2026-10-01**!",
         attachments=[
-            SimpleNamespace(url="https://cdn.discordapp.com/keiko_log.log", filename="keiko_log.log")
+            SimpleNamespace(
+                url="https://cdn.discordapp.com/keiko_log.log", filename="keiko_log.log"
+            )
         ],
     )
 
@@ -708,7 +719,9 @@ def files_channel_answering(*messages):
 
     return SimpleNamespace(
         client=SimpleNamespace(
-            get_channel=lambda channel_id: MagicMock(spec=discord.TextChannel, history=history),
+            get_channel=lambda channel_id: MagicMock(
+                spec=discord.TextChannel, history=history
+            ),
             config=SimpleNamespace(ADMIN_LOGS_FILES_CHANNEL_ID=1),
         ),
         followup=SimpleNamespace(send=AsyncMock()),
@@ -727,17 +740,21 @@ async def test_admin_logs_answers_with_the_daily_log_never_the_backup_of_that_da
     interaction = files_channel_answering(
         SimpleNamespace(
             content=":lock: Here is my encrypted database backup for **2026-10-01**!",
-            attachments=[SimpleNamespace(
-                url="https://cdn.discordapp.com/keiko_backup_2026-10-01.zip.age",
-                filename="keiko_backup_2026-10-01.zip.age",
-            )],
+            attachments=[
+                SimpleNamespace(
+                    url="https://cdn.discordapp.com/keiko_backup_2026-10-01.zip.age",
+                    filename="keiko_backup_2026-10-01.zip.age",
+                )
+            ],
         ),
         SimpleNamespace(
             content=":package: Here is my log file for **2026-10-01**!",
-            attachments=[SimpleNamespace(
-                url="https://cdn.discordapp.com/keiko_logs_2026-10-01.jsonl.gz",
-                filename="keiko_logs_2026-10-01.jsonl.gz",
-            )],
+            attachments=[
+                SimpleNamespace(
+                    url="https://cdn.discordapp.com/keiko_logs_2026-10-01.jsonl.gz",
+                    filename="keiko_logs_2026-10-01.jsonl.gz",
+                )
+            ],
         ),
     )
 
@@ -758,9 +775,12 @@ async def test_admin_logs_skips_a_message_that_carries_no_file():
         ),
         SimpleNamespace(
             content=":package: Here is my log file for **2026-10-01**!",
-            attachments=[SimpleNamespace(
-                url="https://cdn.discordapp.com/keiko_log.log", filename="keiko_log.log"
-            )],
+            attachments=[
+                SimpleNamespace(
+                    url="https://cdn.discordapp.com/keiko_log.log",
+                    filename="keiko_log.log",
+                )
+            ],
         ),
     )
 
@@ -798,7 +818,9 @@ def test_a_sealed_payload_opens_with_the_private_key_and_no_other():
     once sealed, whatever stanza the age header draws; production reads the key from
     SSM and boots without it, and a local run reads it from the environment.
     """
-    sealed = logs_archive.seal(b"guild documents", logs_archive.age_recipient(PUBLIC_KEY))
+    sealed = logs_archive.seal(
+        b"guild documents", logs_archive.age_recipient(PUBLIC_KEY)
+    )
 
     assert b"guild documents" not in sealed
     assert pyrage.decrypt(sealed, [IDENTITY]) == b"guild documents"
@@ -906,8 +928,12 @@ def stored_databases(deps):
         {"_id": ObjectId(), "guild_id": "1", "user_id": "555", "date": "05-12"}
     )
     client.guild.members.insert_one(
-        {"_id": "1:555", "guild_id": "1", "user_id": "555",
-         "options": {"reminders_birthday": {"date": "05-12"}}}
+        {
+            "_id": "1:555",
+            "guild_id": "1",
+            "user_id": "555",
+            "options": {"reminders_birthday": {"date": "05-12"}},
+        }
     )
     client.keiko.schedules.insert_one(
         {"_id": "birthday:1:05-12", "kind": "birthday", "reminder_id": "4001"}
@@ -1029,7 +1055,9 @@ async def test_documents_come_back_with_their_ids_and_types(stored_databases):
     lines = files_in(channel.sends[0][1])["guild/settings.jsonl"].splitlines()
     restored = [json_util.loads(line) for line in lines]
     first = next(
-        document for document in restored if document["_id"] == stored_databases.server_id
+        document
+        for document in restored
+        if document["_id"] == stored_databases.server_id
     )
     assert first["created_at"] == JOINED
     assert first["state"]["present"] is True
@@ -1070,7 +1098,9 @@ async def test_the_accounts_keiko_follows_and_the_lives_it_posted_are_backed_up(
     assert "guild/messages.jsonl" in files
 
 
-async def test_the_numbers_and_the_migrations_ledger_are_backed_up(stored_databases, deps):
+async def test_the_numbers_and_the_migrations_ledger_are_backed_up(
+    stored_databases, deps
+):
     """The numbers kept past the events' 90 days and the ledger of applied files are copied.
 
     Guaranteed: `analytics.counts`, `analytics.lifetime`, `analytics.keiko` and
@@ -1116,8 +1146,12 @@ async def test_a_secret_outside_keikos_databases_or_in_error_audit_never_leaves(
     assert not any(SECRET in text for text in files.values())
 
 
-async def test_a_collection_added_to_configs_later_is_not_shipped(stored_databases, deps):
-    deps.mongo_client.configs.admin.insert_one({"_id": ObjectId(), "admin_guild_id": "1"})
+async def test_a_collection_added_to_configs_later_is_not_shipped(
+    stored_databases, deps
+):
+    deps.mongo_client.configs.admin.insert_one(
+        {"_id": ObjectId(), "admin_guild_id": "1"}
+    )
     deps.mongo_client.configs.webhooks.insert_one({"_id": ObjectId(), "secret": SECRET})
     channel = Channel()
 
@@ -1133,11 +1167,17 @@ def test_expiring_collections_are_packed_after_the_settings(stored_databases, de
     """A collection whose documents expire a fixed time after they are written goes
     last; renewal rows, which expire only when nothing renews them, stay with the
     settings, since a renewal without its row stops."""
-    deps.mongo_client.guild.analytics_events.insert_one({"_id": ObjectId(), "event": "x"})
-    deps.mongo_client.guild.blocked_links.insert_one({"_id": ObjectId(), "guild_id": "1"})
+    deps.mongo_client.guild.analytics_events.insert_one(
+        {"_id": ObjectId(), "event": "x"}
+    )
+    deps.mongo_client.guild.blocked_links.insert_one(
+        {"_id": ObjectId(), "guild_id": "1"}
+    )
     deps.mongo_client.audit.reminders.insert_one({"_id": ObjectId(), "value": "x"})
 
-    order = [f"{database}.{name}" for database, name in logs_archive.backed_up_collections()]
+    order = [
+        f"{database}.{name}" for database, name in logs_archive.backed_up_collections()
+    ]
 
     assert set(order[-2:]) == {"guild.analytics_events", "guild.blocked_links"}
     assert order.index("audit.reminders") < order.index("guild.settings"), (
@@ -1145,9 +1185,15 @@ def test_expiring_collections_are_packed_after_the_settings(stored_databases, de
     )
 
 
-async def test_a_backup_over_the_limit_is_packed_into_files_under_it(stored_databases, deps):
+async def test_a_backup_over_the_limit_is_packed_into_files_under_it(
+    stored_databases, deps
+):
     """About 3 KB of settings and 3 KB of audit: together over 5 KB, apart under."""
-    seed_cog(deps.mongo_client, "block_links", {"_id": ObjectId(), "guild_id": "3", "answer": noise(2400)})
+    seed_cog(
+        deps.mongo_client,
+        "block_links",
+        {"_id": ObjectId(), "guild_id": "3", "answer": noise(2400)},
+    )
     deps.mongo_client.events.block_links.insert_one(
         {"_id": ObjectId(), "guild_id": "3", "event": noise(2400)}
     )
@@ -1163,7 +1209,9 @@ async def test_a_backup_over_the_limit_is_packed_into_files_under_it(stored_data
         for index in range(1, len(parts) + 1)
     ]
     assert channel.sends[0][0], "the first message says what the pass sent"
-    assert [content for content, _part in channel.sends[1:]] == [None] * (len(parts) - 1)
+    assert [content for content, _part in channel.sends[1:]] == [None] * (
+        len(parts) - 1
+    )
     members = set()
     for part in parts:
         members |= {name for name in files_in(part) if name != "manifest.json"}
@@ -1210,7 +1258,10 @@ async def test_the_settings_go_out_when_only_they_fit_under_the_limit(
 
 @pytest.mark.parametrize(
     "locale, counted",
-    [("en-us", "(3 collections, 12 documents)"), ("pt-br", "(3 coleções, 12 documentos)")],
+    [
+        ("en-us", "(3 collections, 12 documents)"),
+        ("pt-br", "(3 coleções, 12 documentos)"),
+    ],
 )
 def test_the_summary_counts_what_went_and_names_what_was_left_out(locale, counted):
     """The backup summary's two lines read two different values.
@@ -1257,7 +1308,9 @@ async def test_a_failing_pass_is_an_error_and_never_takes_down_the_loop(
         assert await run_backup(Channel()) is None
 
     failures = [
-        record for record in caplog.records if "Daily backup failed" in record.getMessage()
+        record
+        for record in caplog.records
+        if "Daily backup failed" in record.getMessage()
     ]
     assert failures and failures[0].levelno == logging.ERROR
     assert "mongo is down" in caplog.text
@@ -1276,12 +1329,16 @@ async def test_a_missing_channel_builds_and_sends_nothing_and_says_so(
     assert "Daily backup not posted" in caplog.text, "nobody was told"
 
 
-def test_the_logs_tool_never_takes_the_backup_for_a_log_file(stored_databases, monkeypatch):
+def test_the_logs_tool_never_takes_the_backup_for_a_log_file(
+    stored_databases, monkeypatch
+):
     from scripts.keiko.logs import fetch
 
     now = datetime(2026, 1, 1)
     whole, _skipped = logs_archive.build_backup(now, TEN_MB, RECIPIENT)
-    split, _skipped = logs_archive.build_backup(now, len(whole[0].payload) - 1, RECIPIENT)
+    split, _skipped = logs_archive.build_backup(
+        now, len(whole[0].payload) - 1, RECIPIENT
+    )
     log_name = "keiko_logs_2026-01-01.jsonl.gz"
     attachments = [
         {"filename": part.filename, "url": f"https://cdn.example.com/{index}"}
@@ -1378,7 +1435,9 @@ def mark_posted(deps, month_label):
 
 
 def posted_months(deps):
-    return {marker["_id"] for marker in deps.mongo_client.guild.analytics_archives.find({})}
+    return {
+        marker["_id"] for marker in deps.mongo_client.guild.analytics_archives.find({})
+    }
 
 
 def store_event(deps, ts, guild_id="1", collection="interactions", **extra):
@@ -1483,8 +1542,12 @@ async def test_each_months_events_go_out_in_one_file_with_one_message(deps):
     assert content == fill(
         ml("texts.admin_logs.monthly_events", "en-us"), month=label(), count=3
     )
-    assert [line["_id"] for line in lines_of(sent)] == [event["_id"] for event in inside]
-    assert "link" not in lines_of(sent)[1]["props"], "a private prop left in the archive"
+    assert [line["_id"] for line in lines_of(sent)] == [
+        event["_id"] for event in inside
+    ]
+    assert "link" not in lines_of(sent)[1]["props"], (
+        "a private prop left in the archive"
+    )
 
 
 @pytest.mark.usefixtures("frozen_clock")
@@ -1519,17 +1582,27 @@ async def test_the_archive_names_no_server_member_or_discord_id(deps):
     assert {"guild_id", "owner_id", "trace_id"} & set(line) == set()
     assert line["actor"] == {"kind": "user"}
     assert line["props"] == {
-        "source": "slash", "result": "success",
-        "step_key": "mode", "duration_bucket": "<1m", "size_bucket": "50-500",
+        "source": "slash",
+        "result": "success",
+        "step_key": "mode",
+        "duration_bucket": "<1m",
+        "size_bucket": "50-500",
     }
     assert (line["_id"], line["type"], line["cog"]) == (
-        stored["_id"], "feature.setup_opened", "block_links"
+        stored["_id"],
+        "feature.setup_opened",
+        "block_links",
     )
     id_fields = {key for key in keys_in(lines) if key.endswith("_id")}
     assert id_fields <= {"_id", "session_id"}, f"{id_fields} left in the archive"
     identities = {
-        "111222333444", "555666777888", "999000111222", "123123123123", "456456456456",
-        "a1b2c3d4", "111222333444beef",
+        "111222333444",
+        "555666777888",
+        "999000111222",
+        "123123123123",
+        "456456456456",
+        "a1b2c3d4",
+        "111222333444beef",
     }
     identities |= {int(identity) for identity in identities if identity.isdigit()}
     left = [value for value in values_in(lines) if value in identities]
@@ -1546,9 +1619,13 @@ async def test_no_session_id_ever_stored_reaches_the_archive(deps):
 
     await run_archive(channel)
 
-    text = gzip.decompress(pyrage.decrypt(channel.sends[0][1].fp.getvalue(), [IDENTITY]))
+    text = gzip.decompress(
+        pyrage.decrypt(channel.sends[0][1].fp.getvalue(), [IDENTITY])
+    )
     assert b"sess-raw" not in text, "a stored session id reached the archive"
-    first, second, third = [line["session_id"] for line in lines_of(channel.sends[0][1])]
+    first, second, third = [
+        line["session_id"] for line in lines_of(channel.sends[0][1])
+    ]
     assert first == second != third, "sessions no longer group inside the file"
 
 
@@ -1558,13 +1635,17 @@ def test_each_pass_hashes_the_sessions_with_a_key_of_its_own(deps):
     store_event(deps, month + timedelta(days=1), session_id="sess-raw-one")
     recipient = IDENTITY.to_public()
 
-    passes = [logs_archive.build_month_files(month, TEN_MB, recipient) for _ in range(2)]
+    passes = [
+        logs_archive.build_month_files(month, TEN_MB, recipient) for _ in range(2)
+    ]
 
     hashed = [
         lines_of(SimpleNamespace(fp=io.BytesIO(files[0].payload)))[0]["session_id"]
         for files in passes
     ]
-    assert hashed[0] != hashed[1], "two passes hashed a session the same way: the key was kept"
+    assert hashed[0] != hashed[1], (
+        "two passes hashed a session the same way: the key was kept"
+    )
 
 
 @pytest.mark.usefixtures("frozen_clock")
@@ -1686,10 +1767,13 @@ async def test_a_month_over_the_upload_limit_goes_in_files_under_it(deps):
         f"keiko_events_{label()}_{index}-of-{len(parts)}.jsonl.gz.age"
         for index in range(1, len(parts) + 1)
     ]
-    assert fill(ml("texts.admin_logs.files_parts", "en-us"), files=len(parts)) in (
-        channel.sends[0][0]
+    assert (
+        fill(ml("texts.admin_logs.files_parts", "en-us"), files=len(parts))
+        in (channel.sends[0][0])
     )
-    assert [content for content, _part in channel.sends[1:]] == [None] * (len(parts) - 1)
+    assert [content for content, _part in channel.sends[1:]] == [None] * (
+        len(parts) - 1
+    )
     sent = [line["_id"] for part in parts for line in lines_of(part)]
     assert sent == [event["_id"] for event in stored], "every event, once, in order"
 
@@ -1754,7 +1838,8 @@ async def test_a_failing_archive_pass_is_an_error_and_never_takes_down_the_loop(
         assert await run_archive(MonthChannel()) is None
 
     failures = [
-        record for record in caplog.records
+        record
+        for record in caplog.records
         if "Monthly events archive failed" in record.getMessage()
     ]
     assert failures and failures[0].levelno == logging.ERROR
@@ -1798,22 +1883,30 @@ async def test_a_guild_with_a_profile_gets_its_current_size_on_it(deps):
         SimpleNamespace(id=3, member_count=None),
     ]
 
-    await Analytics.measure_guild_sizes.coro(SimpleNamespace(bot=bot_with(guilds=guilds)))
+    await Analytics.measure_guild_sizes.coro(
+        SimpleNamespace(bot=bot_with(guilds=guilds))
+    )
 
     first = profiles.find_one({"_id": "1"})
     assert first["size_bucket"] == "<50", "the current size replaces the one before"
     assert first["joined_at"] == joined, "what the profile held is kept"
     assert isinstance(first["size_measured_at"], datetime)
     assert profiles.find_one({"_id": "2"})["size_bucket"] == "500-5k"
-    assert "size_bucket" not in profiles.find_one({"_id": "3"}), "an unknown size is not written"
+    assert "size_bucket" not in profiles.find_one({"_id": "3"}), (
+        "an unknown size is not written"
+    )
 
 
 @pytest.mark.usefixtures("frozen_clock")
 async def test_measuring_never_creates_a_profile_and_never_undoes_a_forget(deps):
     """A profile is born from a guild's first event; `/admin forget` must stay done."""
     profiles = deps.mongo_client.analytics.lifetime
-    profiles.insert_one({"_id": "1", "joined_at": datetime(2026, 1, 2, tzinfo=timezone.utc)})
-    profiles.insert_one({"_id": "2", "joined_at": datetime(2026, 1, 2, tzinfo=timezone.utc)})
+    profiles.insert_one(
+        {"_id": "1", "joined_at": datetime(2026, 1, 2, tzinfo=timezone.utc)}
+    )
+    profiles.insert_one(
+        {"_id": "2", "joined_at": datetime(2026, 1, 2, tzinfo=timezone.utc)}
+    )
     await data().analytics_lifetime.delete_by_guild("2")
     guilds = [
         SimpleNamespace(id=1, member_count=12),
@@ -1821,7 +1914,9 @@ async def test_measuring_never_creates_a_profile_and_never_undoes_a_forget(deps)
         SimpleNamespace(id=4, member_count=40),
     ]
 
-    await Analytics.measure_guild_sizes.coro(SimpleNamespace(bot=bot_with(guilds=guilds)))
+    await Analytics.measure_guild_sizes.coro(
+        SimpleNamespace(bot=bot_with(guilds=guilds))
+    )
 
     assert [profile["_id"] for profile in profiles.find({})] == ["1"]
 
@@ -1837,7 +1932,9 @@ async def test_a_failing_measure_is_a_warning_that_never_takes_down_the_loop(
     guilds = [SimpleNamespace(id=1, member_count=12)]
 
     with caplog.at_level(logging.WARNING):
-        await Analytics.measure_guild_sizes.coro(SimpleNamespace(bot=bot_with(guilds=guilds)))
+        await Analytics.measure_guild_sizes.coro(
+            SimpleNamespace(bot=bot_with(guilds=guilds))
+        )
 
     assert "Guild sizes not recorded: ConnectionError" in caplog.text
 
@@ -1846,7 +1943,9 @@ async def test_a_failing_measure_is_a_warning_that_never_takes_down_the_loop(
 async def test_archiving_a_month_never_freezes_the_bot(deps, monkeypatch):
     mark_posted(deps, "2026-08")
     event = {"type": "feature.setup_opened", "ts": last_month(), "props": {}}
-    monkeypatch.setattr(data().events_interactions, "iter_between", blocking_rows([event]))
+    monkeypatch.setattr(
+        data().events_interactions, "iter_between", blocking_rows([event])
+    )
     channel = MonthChannel()
 
     ticks = await ticks_while(run_archive(channel))
@@ -1895,7 +1994,13 @@ class Posted:
     `now`, the real clock by default), and how its deletes go."""
 
     def __init__(
-        self, *filenames, days_ago, author_id=BOT_ID, failures=0, gone_already=False, now=None
+        self,
+        *filenames,
+        days_ago,
+        author_id=BOT_ID,
+        failures=0,
+        gone_already=False,
+        now=None,
     ):
         self.author = SimpleNamespace(id=author_id)
         self.attachments = [SimpleNamespace(filename=name) for name in filenames]
@@ -1964,7 +2069,9 @@ class FilesChannel:
 async def run_backup_pass(channel, public_key=PUBLIC_KEY):
     """Drives the cog's task body without starting its loop."""
     bot = SimpleNamespace(
-        config=SimpleNamespace(ADMIN_LOGS_FILES_CHANNEL_ID=7, BACKUP_AGE_PUBLIC_KEY=public_key),
+        config=SimpleNamespace(
+            ADMIN_LOGS_FILES_CHANNEL_ID=7, BACKUP_AGE_PUBLIC_KEY=public_key
+        ),
         get_channel=lambda _id: channel,
         user=SimpleNamespace(id=BOT_ID),
     )
@@ -1986,7 +2093,9 @@ def warnings_with(caplog, text):
 @pytest.fixture
 def stored_settings(deps):
     deps.mongo_client.guild.moderations.insert_one({"_id": ObjectId(), "guild_id": "1"})
-    deps.mongo_client.events.block_links.insert_one({"_id": ObjectId(), "event": "enabled"})
+    deps.mongo_client.events.block_links.insert_one(
+        {"_id": ObjectId(), "event": "enabled"}
+    )
 
 
 @pytest.fixture
@@ -2061,15 +2170,23 @@ async def test_each_kind_goes_past_its_age_and_stays_inside_it(stored_settings):
 
     assert channel.sends, "today's backup was posted"
     assert still_there(past) == [], "a file past its kind's age stayed"
-    assert deleted(inside) == [], "a file inside its kind's age, or the archive, was deleted"
-    assert (Commands.BACKUP_RETENTION_DAYS, Commands.DAILY_LOGS_RETENTION_DAYS) == (30, 90)
+    assert deleted(inside) == [], (
+        "a file inside its kind's age, or the archive, was deleted"
+    )
+    assert (Commands.BACKUP_RETENTION_DAYS, Commands.DAILY_LOGS_RETENTION_DAYS) == (
+        30,
+        90,
+    )
 
 
 @pytest.mark.shared_contract("logs_files")
 async def test_every_name_keiko_gives_its_files_is_known_by_its_kind(
     stored_settings, deps, text_log_name
 ):
-    for collection in (deps.mongo_client.guild.moderations, deps.mongo_client.events.block_links):
+    for collection in (
+        deps.mongo_client.guild.moderations,
+        deps.mongo_client.events.block_links,
+    ):
         collection.insert_one({"_id": ObjectId(), "noise": noise(3000)})
     month = datetime(2025, 9, 1, tzinfo=timezone.utc)
     for day in range(0, 28, 3):
@@ -2083,7 +2200,9 @@ async def test_every_name_keiko_gives_its_files_is_known_by_its_kind(
         )
     recipient = x25519.Identity.generate().to_public()
     whole, _skipped = logs_archive.build_backup(month, TEN_MB, recipient)
-    split, _skipped = logs_archive.build_backup(month, len(whole[0].payload) - 1, recipient)
+    split, _skipped = logs_archive.build_backup(
+        month, len(whole[0].payload) - 1, recipient
+    )
     archived = [
         *logs_archive.build_month_files(month, TEN_MB, recipient),
         *logs_archive.build_month_files(month, 5000, recipient),
@@ -2110,7 +2229,11 @@ async def test_other_authors_and_other_names_stay_at_any_age(stored_settings):
         Posted("keiko_logs_2025-08-01.jsonl.gz", days_ago=400, author_id=SOMEONE_ELSE),
         Posted("keiko_log.log", days_ago=400, author_id=SOMEONE_ELSE),
         Posted("keiko_logs_2025-08-01.jsonl.gz", "notes.txt", days_ago=400),
-        Posted("keiko_backup_2025-08-02.zip.age", "keiko_logs_2025-08-02.jsonl.gz", days_ago=400),
+        Posted(
+            "keiko_backup_2025-08-02.zip.age",
+            "keiko_logs_2025-08-02.jsonl.gz",
+            days_ago=400,
+        ),
         Posted("keiko_logs_2025-08-03.jsonl.gzip", days_ago=400),
         Posted("keiko_logs_2025-08-04.jsonl.gz.bak", days_ago=400),
         Posted("old_keiko_log.log", days_ago=400),
@@ -2139,7 +2262,9 @@ async def test_old_backups_go_only_on_a_day_a_backup_went_out_old_logs_every_day
     channel = FilesChannel(old_backup, *old_logs)
     public_key = None if failure == "no key" else PUBLIC_KEY
     if failure == "nothing fit":
-        monkeypatch.setattr(logs_archive, "build_backup", lambda *args: ([], ["guild.moderations"]))
+        monkeypatch.setattr(
+            logs_archive, "build_backup", lambda *args: ([], ["guild.moderations"])
+        )
     if failure == "post refused":
 
         async def refuse(content=None, file=None):
@@ -2149,7 +2274,9 @@ async def test_old_backups_go_only_on_a_day_a_backup_went_out_old_logs_every_day
 
     await run_backup_pass(channel, public_key=public_key)
 
-    assert not old_backup.deleted, "the last copies were deleted on a day nothing was backed up"
+    assert not old_backup.deleted, (
+        "the last copies were deleted on a day nothing was backed up"
+    )
     assert still_there(old_logs) == [], "the old daily logs waited for a backup"
 
 
@@ -2193,7 +2320,9 @@ async def test_once_a_pass_leaves_nothing_the_next_walks_only_inside_the_longest
 
     assert old_backup.deleted
     edge = datetime.now(timezone.utc) - timedelta(days=91)
-    walked_again = [message.name for message in channel.walks[-1] if message.created_at < edge]
+    walked_again = [
+        message.name for message in channel.walks[-1] if message.created_at < edge
+    ]
     assert walked_again == [], "the next pass paged the whole channel again"
 
 
@@ -2206,7 +2335,9 @@ async def test_a_log_young_when_the_clear_mark_was_set_still_goes_once_old(deps)
         channel, BOT_ID, PASS_AT + timedelta(days=60), with_backups=True
     )
 
-    assert young.deleted, "the clear mark hid a log that was not old yet when it was set"
+    assert young.deleted, (
+        "the clear mark hid a log that was not old yet when it was set"
+    )
 
 
 async def test_a_day_without_a_backup_never_moves_the_mark_past_old_backups(deps):
@@ -2218,7 +2349,9 @@ async def test_a_day_without_a_backup_never_moves_the_mark_past_old_backups(deps
         channel, BOT_ID, PASS_AT + timedelta(days=1), with_backups=True
     )
 
-    assert old_backup.deleted, "a pass without backups moved the mark past an old backup"
+    assert old_backup.deleted, (
+        "a pass without backups moved the mark past an old backup"
+    )
 
 
 async def test_when_every_delete_fails_the_attempts_stay_within_the_cap(
@@ -2253,13 +2386,17 @@ async def test_failures_are_grouped_by_error_and_counted_as_left(
 
     [warning] = warnings_with(caplog, "could not be deleted")
     report = warning.getMessage()
-    assert report.count("Missing Permissions") == 1, "one error was repeated for each file"
+    assert report.count("Missing Permissions") == 1, (
+        "one error was repeated for each file"
+    )
     assert "Missing Permissions (3)" in report
     assert "7 left" in report, "the files whose delete failed were not counted as left"
 
 
 async def test_a_file_already_gone_counts_as_deleted(stored_settings, caplog):
-    gone_already = Posted("keiko_logs_2026-06-01.jsonl.gz", days_ago=120, gone_already=True)
+    gone_already = Posted(
+        "keiko_logs_2026-06-01.jsonl.gz", days_ago=120, gone_already=True
+    )
     kept_forever = Posted("keiko_events_2025-01.jsonl.gz.age", days_ago=400)
     channel = FilesChannel(gone_already, kept_forever)
 
@@ -2267,9 +2404,13 @@ async def test_a_file_already_gone_counts_as_deleted(stored_settings, caplog):
         await run_backup_pass(channel)
         await run_backup_pass(channel)
 
-    assert "could not be deleted" not in caplog.text, "a file already gone was a failure"
+    assert "could not be deleted" not in caplog.text, (
+        "a file already gone was a failure"
+    )
     assert "left for the next passes" not in caplog.text
-    assert kept_forever not in channel.walks[-1], "a file already gone kept the mark back"
+    assert kept_forever not in channel.walks[-1], (
+        "a file already gone kept the mark back"
+    )
 
 
 async def test_a_history_that_breaks_after_some_deletes_says_the_pass_stopped(
@@ -2310,7 +2451,9 @@ async def test_a_mark_that_cannot_be_written_says_the_pass_stopped(
     assert "ConnectionError: mongo is down" in warning.getMessage()
 
 
-async def test_a_delete_that_fails_only_warns_and_is_tried_again(stored_settings, caplog):
+async def test_a_delete_that_fails_only_warns_and_is_tried_again(
+    stored_settings, caplog
+):
     stuck = Posted("keiko_logs_2026-06-01.jsonl.gz", days_ago=121, failures=1)
     old = Posted("keiko_backup_2026-08-02.zip.age", days_ago=40)
     channel = FilesChannel(stuck, old)
@@ -2321,7 +2464,9 @@ async def test_a_delete_that_fails_only_warns_and_is_tried_again(stored_settings
     assert channel.sends, "the backup went out"
     assert old.deleted and not stuck.deleted, "one failed delete stopped the others"
     warnings = [
-        record for record in caplog.records if "could not be deleted" in record.getMessage()
+        record
+        for record in caplog.records
+        if "could not be deleted" in record.getMessage()
     ]
     assert warnings, "a failed delete was not reported"
     assert all(record.levelno == logging.WARNING for record in warnings)

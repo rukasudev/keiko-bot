@@ -1,5 +1,6 @@
+from collections.abc import Iterable, Sequence
 from datetime import timezone, tzinfo
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any
 from zoneinfo import available_timezones
 
 import app as app_module
@@ -28,7 +29,7 @@ from app.exceptions import InvalidServerSetting, ServerSettingsMissing
 
 
 async def set_feature_enabled(
-    guild_id: str, key: str, enabled: bool, updated_by: Optional[str] = None
+    guild_id: str, key: str, enabled: bool, updated_by: str | None = None
 ) -> None:
     """Record whether a feature is on, and who said so when a person did: its
     document, then its cache."""
@@ -39,8 +40,8 @@ async def set_feature_enabled(
 
 
 async def join_guild(
-    guild_id: int, owner_id: str, settings: Dict[str, Any]
-) -> Tuple[Optional[Dict[str, Any]], int]:
+    guild_id: int, owner_id: str, settings: dict[str, Any]
+) -> tuple[dict[str, Any] | None, int]:
     """Record Keiko in a server it joined, with `settings` where it has none saved:
     the server's earlier record, if any, and its owner's server count."""
     exist = await data().guild_settings.find_settings(guild_id)
@@ -50,13 +51,13 @@ async def join_guild(
     return exist, await data().guild_settings.count_servers_by_owner(owner_id)
 
 
-async def guilds_without_settings(guild_ids: Sequence[str]) -> List[str]:
+async def guilds_without_settings(guild_ids: Sequence[str]) -> list[str]:
     """The servers among `guild_ids` with no saved settings, found with one query."""
     recorded = await data().guild_settings.find_guild_ids_with_settings(list(guild_ids))
     return [guild_id for guild_id in guild_ids if str(guild_id) not in recorded]
 
 
-async def leave_guild(guild_id: str, bot_user_id: str) -> List[str]:
+async def leave_guild(guild_id: str, bot_user_id: str) -> list[str]:
     """Everything a guild Keiko left needs: the features it paused."""
     paused = await pause_features(guild_id, bot_user_id)
     await data().guild_settings.record_leave(guild_id)
@@ -65,7 +66,7 @@ async def leave_guild(guild_id: str, bot_user_id: str) -> List[str]:
     return paused
 
 
-async def pause_features(guild_id: str, bot_user_id: str) -> List[str]:
+async def pause_features(guild_id: str, bot_user_id: str) -> list[str]:
     """Pause every feature that is on in a guild Keiko left."""
     paused = []
 
@@ -94,7 +95,7 @@ def default_prefix() -> str:
     return str(app_module.bot.config.PREFIX)
 
 
-def guess_server_settings(guild: Any) -> Dict[str, Any]:
+def guess_server_settings(guild: Any) -> dict[str, Any]:
     """The settings Keiko guesses for a server it records for the first time, with
     no Tutores do Keiko."""
     locale = str(guild.preferred_locale)
@@ -109,7 +110,7 @@ def guess_server_settings(guild: Any) -> Dict[str, Any]:
     }
 
 
-async def server_settings(guild_id: str) -> Dict[str, Any]:
+async def server_settings(guild_id: str) -> dict[str, Any]:
     """The saved settings of a server, kept in this process between saves: its
     language, time zone and prefix, and its Tutores do Keiko, none while unsaved;
     ServerSettingsMissing when it has none or lacks one of the first three."""
@@ -162,7 +163,7 @@ async def server_prefix(guild_id: str) -> str:
     return await _server_setting(guild_id, commands_constants.SERVER_PREFIX_KEY)
 
 
-async def server_managers(guild_id: str) -> List[str]:
+async def server_managers(guild_id: str) -> list[str]:
     """The ids of the roles a server named its Tutores do Keiko, none while it has no
     settings, and never the server's own `@everyone`."""
     try:
@@ -244,10 +245,11 @@ def _settings_memo(guild_id: Any) -> str:
     return DBConfigs.SETTINGS_MEMO_KEY.format(guild_id=guild_id)
 
 
-async def _saved_options(guild_id: str) -> Optional[Dict[str, Any]]:
+async def _saved_options(guild_id: str) -> dict[str, Any] | None:
     document = await data().guild_settings.find_settings(guild_id)
     if document is None:
         return None
+
     keys = (
         *commands_constants.SERVER_SETTING_KEYS,
         *commands_constants.SERVER_SETTING_DEFAULTS,
@@ -255,7 +257,7 @@ async def _saved_options(guild_id: str) -> Optional[Dict[str, Any]]:
     return {key: document[key] for key in keys if key in document}
 
 
-def _complete(guild_id: str, options: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def _complete(guild_id: str, options: dict[str, Any] | None) -> dict[str, Any]:
     if not isinstance(options, dict) or any(
         key not in options for key in commands_constants.SERVER_SETTING_KEYS
     ):
@@ -263,7 +265,7 @@ def _complete(guild_id: str, options: Optional[Dict[str, Any]]) -> Dict[str, Any
     return {**_defaults(), **options}
 
 
-def _defaults() -> Dict[str, Any]:
+def _defaults() -> dict[str, Any]:
     return {
         key: list(value) if isinstance(value, tuple) else value
         for key, value in commands_constants.SERVER_SETTING_DEFAULTS.items()
@@ -281,12 +283,16 @@ def _valid_setting(key: str, value: Any) -> bool:
             and len(value) <= DiscordLimits.SELECT_VALUES
             and all(isinstance(role, str) and role.isdigit() for role in value)
         )
+
     if not isinstance(value, str):
         return False
+
     if key == commands_constants.SERVER_LANGUAGE_KEY:
         return value in [locale.lower() for locale in supported_locales]
+
     if key == commands_constants.SERVER_TIMEZONE_KEY:
         return value in available_timezones()
+
     if key == commands_constants.SERVER_PREFIX_KEY:
         return value in commands_constants.SERVER_PREFIXES
     return False

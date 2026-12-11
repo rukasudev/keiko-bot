@@ -119,7 +119,12 @@ class Translator(app_commands.Translator):
 
         return " ".join(reversed(names))
 
-    async def translate(self, string: app_commands.locale_str, locale: Locale, context: TranslationContext) -> str:
+    async def translate(
+        self,
+        string: app_commands.locale_str,
+        locale: Locale,
+        context: TranslationContext,
+    ) -> str:
         """The copy of a command string: `namespace` is the block its `type` is read under."""
         command = str(string)
 
@@ -128,7 +133,9 @@ class Translator(app_commands.Translator):
 
         if locale.value not in supported_locales:
             if tp == "description":
-                return context.data.extras.get(Locale.american_english.value).get("locale_qualified_desc", "")
+                return context.data.extras.get(Locale.american_english.value).get(
+                    "locale_qualified_desc", ""
+                )
             return command
 
         if tp == "groups":
@@ -140,23 +147,31 @@ class Translator(app_commands.Translator):
         translated = ml(f"{ns}.{tp}", locale=locale) if tp else command
 
         if tp == "name" and context:
-            translated = await self.process_name_translation(tp, context, locale, command, ns)
+            translated = await self.process_name_translation(
+                tp, context, locale, command, ns
+            )
 
         return translated
 
     async def process_name_translation(self, tp, context, locale, command, ns):
-        locale_qualified_name = await self.get_translated_qualified_name(context.data, locale)
-        locale_qualified_desc = await self.translate(context.data._locale_description, locale, None)
+        locale_qualified_name = await self.get_translated_qualified_name(
+            context.data, locale
+        )
+        locale_qualified_desc = await self.translate(
+            context.data._locale_description, locale, None
+        )
 
         if not context.data.extras.get(locale.value):
             context.data.extras[locale.value] = {}
 
-        context.data.extras[locale.value]["locale_qualified_name"] = locale_qualified_name
-        context.data.extras[locale.value]["locale_qualified_desc"] = locale_qualified_desc
+        context.data.extras[locale.value]["locale_qualified_name"] = (
+            locale_qualified_name
+        )
+        context.data.extras[locale.value]["locale_qualified_desc"] = (
+            locale_qualified_desc
+        )
 
         return ml(f"{ns}.{tp}", locale=locale)
-
-
 
 
 class locale_str(app_commands.locale_str):

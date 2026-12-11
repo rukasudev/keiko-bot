@@ -26,6 +26,7 @@ greeting's dashboard button sends the same card, beside its language select
 and its Help button, while the feature buttons of older greetings keep
 answering.
 """
+
 from collections import Counter
 from dataclasses import replace
 from itertools import cycle, islice
@@ -48,9 +49,9 @@ from app.commands.setup.service import (
     setup_dashboard,
 )
 from app.constants import Commands, ViewConstants
-from app.core.design import component_picture, picture
 from app.core import analytics, i18n
 from app.core.commands import PARENT_GROUPS, setup_features
+from app.core.design import component_picture, picture
 from app.core.manager import change_label
 from app.core.utils import category_lines, command_text, fill, ml
 from app.ui.embed import (
@@ -68,9 +69,9 @@ from tests.behavioral.flows.roles import ENABLED as DEFAULT_ROLES
 from tests.behavioral.flows.twitch import ENABLED as TWITCH
 from tests.behavioral.flows.welcome import ENABLED as WELCOME
 from tests.behavioral.harness.copy_keys import copy_text
-from tests.helpers.activation import setup_row_text
 from tests.behavioral.harness.locators import walk_items
 from tests.generators.moderations import recorded_server, seed_cog
+from tests.helpers.activation import setup_row_text
 from tests.helpers.components import EMOJI, button_labels, card_rows, card_texts
 from tests.helpers.discord_limits import MAX_COMPONENTS, assert_within_limits
 from tests.helpers.permissions import EVERYTHING, guild
@@ -251,17 +252,20 @@ async def turn_to(scenario, command_key):
         getattr(row.accessory, "command_key", None) == command_key
         for row in rows(scenario.current_message.view)
     ):
-        await scenario.click(next(
-            item
-            for item in walk_items(scenario.current_message.view)
-            if isinstance(item, discord.ui.Button) and item.label == following
-        ))
+        await scenario.click(
+            next(
+                item
+                for item in walk_items(scenario.current_message.view)
+                if isinstance(item, discord.ui.Button) and item.label == following
+            )
+        )
 
 
 def beside_text(scenario, text):
     """The button beside the row whose text starts with `text`."""
     return next(
-        row.accessory for row in rows(scenario.current_message.view)
+        row.accessory
+        for row in rows(scenario.current_message.view)
         if text_of(row).startswith(text)
     )
 
@@ -270,7 +274,9 @@ def category_button(scenario, category):
     """The Configurar beside `category`'s row on the first page."""
     name = f"**{ml(f'{TEXTS}.categories.{category}', scenario.locale_str)}**"
     return next(
-        row.accessory for row in rows(scenario.current_message.view) if name in text_of(row)
+        row.accessory
+        for row in rows(scenario.current_message.view)
+        if name in text_of(row)
     )
 
 
@@ -280,6 +286,11 @@ def last_answer(scenario):
         for event in reversed(scenario.outputs)
         if event["actor"] == "bot" and event["kind"] not in ("defer", "delete")
     )
+
+
+def gif_of(key, locale):
+    """The name of the file the Card block `key` declares as its picture in `locale`."""
+    return Path(i18n.block(key, Card).media_path(locale)).name
 
 
 @pytest.mark.parametrize("locale", LOCALES)
@@ -443,7 +454,10 @@ async def test_each_feature_says_its_status_in_its_title(configured, locale):
     """Lucas (PR15 round 3) put the status in the title as an emoji; round 4 of
     step 52 writes it as a word before what the feature does (two emojis on one
     line read as noise): Ativa, Pausada, none while not set up."""
-    by_key = {row.accessory.command_key: row for row in rows(await page("moderations", locale))}
+    by_key = {
+        row.accessory.command_key: row
+        for row in rows(await page("moderations", locale))
+    }
     expected = {
         "welcome_messages": setup_row_text("welcome_messages", locale, "configured"),
         "default_roles": setup_row_text("default_roles", locale),
@@ -663,7 +677,9 @@ async def test_the_greeting_dashboard_button_sends_the_same_screen(
 
 
 def action_row_buttons(view):
-    action_rows = [item for item in walk_items(view) if isinstance(item, discord.ui.ActionRow)]
+    action_rows = [
+        item for item in walk_items(view) if isinstance(item, discord.ui.ActionRow)
+    ]
     assert len(action_rows) == 1, "one row of buttons closes the card"
     return list(action_rows[0].children)
 
@@ -796,9 +812,13 @@ async def test_a_picked_command_shows_its_description_and_a_way_back(
     await scenario.select_option(birthday.name)
 
     [field] = last_answer(scenario)["embed"]["fields"]
-    assert field["name"] == fill(ml(f"{HELP_LINES}.picked", "pt-br"), name=birthday.name)
+    assert field["name"] == fill(
+        ml(f"{HELP_LINES}.picked", "pt-br"), name=birthday.name
+    )
     assert field["value"] == birthday.description
-    assert button_labels(scenario.current_message) == [ml("buttons.back.label", "pt-br")]
+    assert button_labels(scenario.current_message) == [
+        ml("buttons.back.label", "pt-br")
+    ]
 
 
 async def test_a_picked_message_menu_says_where_to_find_it(scenario_factory):
@@ -950,10 +970,15 @@ async def test_a_server_where_keiko_has_everything_reads_as_fine(everything_conf
     """
     view = await report(guild(FULL_CHANNELS, LOW_ROLES))
 
-    checked = ["welcome_messages", "default_roles", "block_links", "notifications_twitch"]
-    assert checked_rows(view) == [
-        (field_name(key), fine()) for key in checked
-    ], "only configured features are checked, in declared order"
+    checked = [
+        "welcome_messages",
+        "default_roles",
+        "block_links",
+        "notifications_twitch",
+    ]
+    assert checked_rows(view) == [(field_name(key), fine()) for key in checked], (
+        "only configured features are checked, in declared order"
+    )
     declared = [spec.key for spec in setup_features()]
     assert checked == sorted(checked, key=declared.index)
 
@@ -966,7 +991,9 @@ async def test_a_missing_channel_permission_names_the_channel_and_the_permission
     value = field_of(await report(guild(channels, LOW_ROLES)), "welcome_messages")
 
     assert value == fill(
-        ml(f"{PROBLEMS}.channel", "pt-br"), permission=names("embed_links"), channel="<#101>"
+        ml(f"{PROBLEMS}.channel", "pt-br"),
+        permission=names("embed_links"),
+        channel="<#101>",
     )
 
 
@@ -981,7 +1008,9 @@ async def test_a_deleted_channel_is_reported(everything_configured):
 async def test_a_role_above_keiko_and_a_missing_server_permission_are_reported(
     everything_configured,
 ):
-    server = guild(FULL_CHANNELS, {201: 1, 202: 20}, server=EVERYTHING - {"manage_roles"})
+    server = guild(
+        FULL_CHANNELS, {201: 1, 202: 20}, server=EVERYTHING - {"manage_roles"}
+    )
 
     value = field_of(await report(server), "default_roles")
 
@@ -1043,7 +1072,10 @@ def test_the_greeting_is_a_card_with_keiko_beside_its_title(locale):
     copy = greeting_copy(locale)
 
     top = header_of(view)
-    assert [child.content for child in top.children] == [f"## {copy.title}", copy.description]
+    assert [child.content for child in top.children] == [
+        f"## {copy.title}",
+        copy.description,
+    ]
     assert top.accessory.media.url == picture("default")
     card = view.children[0]
     assert [type(item) for item in card.children] == [
@@ -1102,21 +1134,27 @@ def test_the_greeting_lists_each_category_as_help_does(locale):
         found = [line for line in lines if line.startswith(f"{emoji} **{name}** · ")]
         assert len(found) == (1 if in_category(category) else 0), category
     assert category_lines(locale) in "\n".join(greeting_texts(locale))
-    assert not any(
-        line.startswith(("🎮", "🧰")) for line in lines
-    ), "no emoji /configurar does not show, no line of no feature"
+    assert not any(line.startswith(("🎮", "🧰")) for line in lines), (
+        "no emoji /configurar does not show, no line of no feature"
+    )
 
 
 def drawn_gif(view):
     """The picture a card draws full width, None when it draws none."""
-    container = next(item for item in view.children if isinstance(item, discord.ui.Container))
-    found = [item for item in container.children if isinstance(item, discord.ui.MediaGallery)]
+    container = next(
+        item for item in view.children if isinstance(item, discord.ui.Container)
+    )
+    found = [
+        item for item in container.children if isinstance(item, discord.ui.MediaGallery)
+    ]
     return found[0].items[0].media.url if found else None
 
 
 def drawn_under(view):
     """What sits right above the picture a card draws: its title, or a text."""
-    container = next(item for item in view.children if isinstance(item, discord.ui.Container))
+    container = next(
+        item for item in view.children if isinstance(item, discord.ui.Container)
+    )
     children = list(container.children)
     for above, item in zip(children, children[1:]):
         if isinstance(item, discord.ui.MediaGallery):
@@ -1136,11 +1174,6 @@ def shown_gif(view):
         return None, None
 
     return "thumbnail", beside
-
-
-def gif_of(key, locale):
-    """The name of the file the Card block `key` declares as its picture in `locale`."""
-    return Path(i18n.block(key, Card).media_path(locale)).name
 
 
 async def greeted(locale, **denied):
@@ -1225,12 +1258,16 @@ async def test_only_the_first_page_draws_its_gif_and_voltar_draws_it_again(
 
     for opens in (
         lambda: category_button(scenario, "moderations"),
-        lambda: beside_text(scenario, ml("setup.ui.cards.dashboard.rows.settings.title", "pt-br")),
+        lambda: beside_text(
+            scenario, ml("setup.ui.cards.dashboard.rows.settings.title", "pt-br")
+        ),
     ):
         await scenario.click(opens())
         seen.append(shown_gif(scenario.current_message.view))
         await scenario.click(ml("buttons.back.label", "pt-br"))
-        carried = [attached.filename for attached in scenario.current_message.attachments]
+        carried = [
+            attached.filename for attached in scenario.current_message.attachments
+        ]
         seen.append((*shown_gif(scenario.current_message.view), carried))
 
     first = ("thumbnail", named, [named.removeprefix("attachment://")])
@@ -1409,7 +1446,9 @@ def test_a_refused_setting_has_a_message_for_each_server_setting_only(locale):
     """The mention left the server settings, and its refusal stayed behind."""
     prefix = "setup.ui.errors.refused_"
     refused = {
-        key[len(prefix) :].split(".")[0] for key in i18n.keys(locale) if key.startswith(prefix)
+        key[len(prefix) :].split(".")[0]
+        for key in i18n.keys(locale)
+        if key.startswith(prefix)
     }
 
     assert sorted(refused) == ["language", "managers", "prefix", "timezone"]

@@ -15,6 +15,7 @@ def feature_for(key: str) -> FeatureModule:
     command = command_for(key)
     if command.feature is not None:
         return command.feature
+
     try:
         registry.get(key)
     except FileNotFoundError:

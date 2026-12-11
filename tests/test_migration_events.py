@@ -22,14 +22,13 @@ import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
-
 from bson import ObjectId
 from pymongo import MongoClient
 
-from app.data import data
 from app.constants import Commands, Migrations
 from app.core import analytics
 from app.core.cogs import LIFECYCLE_ANALYTICS_EVENTS
+from app.data import data
 from app.migrations import runner
 from tests.helpers.migrations import forget_from
 
@@ -132,7 +131,10 @@ def test_the_pauses_keiko_made_on_leaving_a_server_name_the_bot():
         (
             "welcome_messages",
             audit(
-                "paused", guild_id="1", user_id=999, cog="welcome_messages",
+                "paused",
+                guild_id="1",
+                user_id=999,
+                cog="welcome_messages",
                 moment=NOW + timedelta(milliseconds=300),
             ),
         ),
@@ -141,7 +143,10 @@ def test_the_pauses_keiko_made_on_leaving_a_server_name_the_bot():
         (
             "welcome_messages",
             audit(
-                "paused", guild_id="2", user_id="555", cog="welcome_messages",
+                "paused",
+                guild_id="2",
+                user_id="555",
+                cog="welcome_messages",
                 moment=NOW + timedelta(minutes=2),
             ),
         ),
@@ -261,11 +266,20 @@ def test_the_files_mappings_agree_with_the_catalog_and_the_constants():
             continue
         expected = "audit" if name in lifecycle else catalog[name].collection
         assert collection == expected, name
-    documented = {name for name, declaration in catalog.items()
-                  if declaration.collection != "none"
-                  and name not in ("link.blocked", "keiko.settings_changed",
-                                   "level.reached", "messages.cleared",
-                                   "help.list_opened", "invite.clicked")}
+    documented = {
+        name
+        for name, declaration in catalog.items()
+        if declaration.collection != "none"
+        and name
+        not in (
+            "link.blocked",
+            "keiko.settings_changed",
+            "level.reached",
+            "messages.cleared",
+            "help.list_opened",
+            "invite.clicked",
+        )
+    }
     assert documented <= set(MIGRATION.COLLECTIONS), "an event the file cannot map"
     assert MIGRATION.RETENTION_DAYS * 86400 == Commands.EVENTS_INTERACTIONS_TTL_SECONDS
     baseline = importlib.import_module("app.migrations.schema.0001_baseline")
@@ -286,7 +300,11 @@ def test_the_check_refuses_what_it_cannot_map():
     error = error_row(moment="today") | {"_id": "e1"}
 
     problems = MIGRATION.problems_in(
-        [("block_links", bad_audit), ("settings", undated_audit), ("block_links", serverless)],
+        [
+            ("block_links", bad_audit),
+            ("settings", undated_audit),
+            ("block_links", serverless),
+        ],
         [unknown, strange_actor, undated, analytics_event("command.invoked")],
         [link, blocked_row()],
         [error, error_row()],
@@ -318,7 +336,9 @@ def server():
     client[MARKER].owner.replace_one(
         {"_id": "owner"}, {"_id": "owner", "suite": __name__}, upsert=True
     )
-    for name in set(client.list_database_names()) - Migrations.SYSTEM_DATABASES - {MARKER}:
+    for name in (
+        set(client.list_database_names()) - Migrations.SYSTEM_DATABASES - {MARKER}
+    ):
         client.drop_database(name)
     yield client
     client.close()
@@ -327,36 +347,55 @@ def server():
 def migrate(client):
     versions, problems = runner.read_versions()
     out = io.StringIO()
-    assert not problems and runner.migrate(client, versions, runner.Report(out)), out.getvalue()
+    assert not problems and runner.migrate(client, versions, runner.Report(out)), (
+        out.getvalue()
+    )
     return client.migrations.changelog.find_one({"_id": "data/0006"})["counts"]
 
 
 def production_shaped(client):
     """Rows in the shapes production holds them, one of each case the file maps."""
-    client.events.block_links.insert_many([
-        audit("enabled", moment=NOW - timedelta(days=200)),
-        audit("paused", user_id=999, moment=NOW - timedelta(days=3)),
-        audit("edited", moment=None),
-    ])
+    client.events.block_links.insert_many(
+        [
+            audit("enabled", moment=NOW - timedelta(days=200)),
+            audit("paused", user_id=999, moment=NOW - timedelta(days=3)),
+            audit("edited", moment=None),
+        ]
+    )
     client.events.welcome_messages.insert_one(audit("enabled", cog="welcome_messages"))
     client.events.settings.insert_one(audit("edited", cog="settings"))
-    client.guild.analytics_events.insert_many([
-        analytics_event("feature.enabled"),
-        analytics_event("setup.completed", props={"steps_viewed": 4}),
-        analytics_event("command.failed", moment=NOW - timedelta(days=1),
-                        props={"command": "moderations block links",
-                               "error_type": "KeyError"}),
-        analytics_event("guild.joined", actor="system", user_id=None, feature=None,
-                        source=None, props={"returning": False}),
-        analytics_event("value.blocked_by_permission", actor="system",
-                        props={"error_type": "Forbidden"}),
-    ])
+    client.guild.analytics_events.insert_many(
+        [
+            analytics_event("feature.enabled"),
+            analytics_event("setup.completed", props={"steps_viewed": 4}),
+            analytics_event(
+                "command.failed",
+                moment=NOW - timedelta(days=1),
+                props={"command": "moderations block links", "error_type": "KeyError"},
+            ),
+            analytics_event(
+                "guild.joined",
+                actor="system",
+                user_id=None,
+                feature=None,
+                source=None,
+                props={"returning": False},
+            ),
+            analytics_event(
+                "value.blocked_by_permission",
+                actor="system",
+                props={"error_type": "Forbidden"},
+            ),
+        ]
+    )
     client.guild.blocked_links.insert_many([blocked_row(), blocked_row(deleted=True)])
-    client.audit.errors.insert_many([
-        error_row(moment=NOW - timedelta(days=1)),
-        error_row(moment=NOW - timedelta(days=2), command="welcome_messages"),
-        error_row(moment=NOW - timedelta(days=200)),
-    ])
+    client.audit.errors.insert_many(
+        [
+            error_row(moment=NOW - timedelta(days=1)),
+            error_row(moment=NOW - timedelta(days=2), command="welcome_messages"),
+            error_row(moment=NOW - timedelta(days=200)),
+        ]
+    )
 
 
 EMPTY_COUNTS = {
@@ -402,7 +441,10 @@ def test_production_rows_land_in_their_new_collections(server):
     }
     changes = list(server.events.changes.find({"guild_id": "1"}).sort("ts", -1))
     assert {change["type"] for change in changes} == {
-        "feature.enabled", "feature.paused", "config.changed", "guild.joined",
+        "feature.enabled",
+        "feature.paused",
+        "config.changed",
+        "guild.joined",
     }
     paused = server.events.changes.find_one({"type": "feature.paused"})
     assert paused["actor"] == {"kind": "user", "id": "999"}
@@ -450,7 +492,9 @@ def test_the_copied_events_are_what_the_readers_find(server, monkeypatch):
     history, blocks = asyncio.run(read())
 
     assert [change["type"] for change in history] == [
-        "config.changed", "feature.paused", "feature.enabled"
+        "config.changed",
+        "feature.paused",
+        "feature.enabled",
     ]
     assert len(blocks) == 2
 

@@ -28,6 +28,7 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from app.core.commands import REPOSITORY
 from scripts.keiko.designdoc.stories import (
     Run,
     SnapshotError,
@@ -37,8 +38,6 @@ from scripts.keiko.designdoc.stories import (
     read,
     snapshot,
 )
-
-from app.core.commands import REPOSITORY
 
 
 def main(argv: Sequence[str]) -> int:

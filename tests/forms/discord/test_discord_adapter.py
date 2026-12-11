@@ -108,9 +108,6 @@ def _http_error(status, code=None, text="refused"):
     )
 
 
-# ---------------------------------------------------------------------- codec
-
-
 def test_a_custom_id_stays_within_discords_limit():
     """Discord refuses a whole message whose component has a custom id over 100
     characters: `encode` refuses one, so no suite can draw it, and the longest
@@ -287,9 +284,6 @@ def test_a_roles_select_takes_at_most_the_max_its_form_declares(declared, drawn)
     assert [item.max_values for item in drawn_selects] == [drawn]
 
 
-# ------------------------------------------------------------ hostile clicks
-
-
 async def test_a_duplicate_click_changes_nothing(v2):
     scenario = await v2().start_command("default_roles")
     message, button = _button(scenario, "continue")
@@ -328,9 +322,6 @@ async def test_two_concurrent_clicks_are_serialized(v2):
     scenario.expect_step("default_roles_config")
     assert _notices(scenario, "stale") == []
     assert scenario.outputs[-1]["kind"] in ("edit", "followup_edit")
-
-
-# --------------------------------------------------------------------- expiry
 
 
 async def test_expiry_takes_the_buttons_off_the_panels_red_question(v2, deps):
@@ -387,9 +378,6 @@ async def test_a_click_on_a_forgotten_session_draws_the_expired_message(v2):
     await scenario.click(button, on=message)
     assert _controls(message) == ["reopen:default_roles"]
     assert ml("texts.notices.expired", locale="pt-br") in card_texts(message.view)
-
-
-# ------------------------------------------------------------- choreography
 
 
 async def test_a_replacement_survives_a_failed_delete(v2):
@@ -712,9 +700,6 @@ def test_a_text_modal_carries_only_text_inputs():
     ]
 
 
-# ------------------------------------------------------------------ logging
-
-
 async def _save_block_links_with_a_failing_commit(v2, monkeypatch):
     from app.commands.block_links import service as block_links
 
@@ -830,9 +815,6 @@ async def test_a_parent_waiting_on_a_live_child_is_not_expired(v2):
     scenario.expect_status("awaiting", parent)
 
 
-# ------------------------------------------------------- background previews
-
-
 async def test_a_click_that_opens_the_gallery_is_answered_before_the_previews_wait(
     v2, deps, monkeypatch
 ):
@@ -910,9 +892,6 @@ async def test_a_card_never_waits_longer_than_the_preview_budget(v2, monkeypatch
     )
 
     scenario.expect_step("welcome_config")
-
-
-# ------------------------------------------------------------------ lifecycle
 
 
 async def test_deleting_from_a_card_panel_replaces_it_with_the_final_message(v2, deps):

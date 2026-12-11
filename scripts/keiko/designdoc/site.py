@@ -19,6 +19,9 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from app.constants import ViewConstants
+from app.core import design
+from app.core.commands import strict_yaml
 from scripts.keiko.designdoc.assets import (
     EMOJI,
     KEIKO,
@@ -38,10 +41,6 @@ from scripts.keiko.designdoc.screens import located
 from scripts.keiko.designdoc.source import Plain, Story, locales
 from scripts.keiko.designdoc.stories import name
 from scripts.keiko.designdoc.writer import Refused
-
-from app.constants import ViewConstants
-from app.core import design
-from app.core.commands import strict_yaml
 
 TRANSLATIONS = Path(__file__).with_name("translations.pt-br.yml")
 TABLED = ("copy", "kinds", "event", "name")

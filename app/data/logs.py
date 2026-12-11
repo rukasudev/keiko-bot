@@ -1,13 +1,14 @@
 """guild.logs, the debug log records, and guild.logs_files, how far the logs files
 channel is cleared."""
 
+from collections.abc import AsyncGenerator, Mapping
 from datetime import datetime, timedelta, timezone
-from typing import Any, AsyncGenerator, Dict, List, Mapping, Optional, Tuple
+from typing import Any
 
 from app.data.collection import Document, Repository
 
 
-def day_bounds(day: datetime) -> Tuple[datetime, datetime]:
+def day_bounds(day: datetime) -> tuple[datetime, datetime]:
     """The start of `day` in UTC and the start of the next."""
     start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
     return start, start + timedelta(days=1)
@@ -16,7 +17,7 @@ def day_bounds(day: datetime) -> Tuple[datetime, datetime]:
 class Logs(Repository):
     """The debug log records, kept 30 days."""
 
-    async def insert_logs(self, documents: List[Dict[str, Any]]) -> Any:
+    async def insert_logs(self, documents: list[dict[str, Any]]) -> Any:
         """Unordered so one rejected document never costs the rest of the batch."""
         if not documents:
             return None
@@ -33,7 +34,7 @@ class Logs(Repository):
 class LogsFiles(Repository):
     """What Keiko knows of the logs files channel."""
 
-    async def find_retention(self) -> Optional[Document]:
+    async def find_retention(self) -> Document | None:
         """How far back the logs files channel is known to hold none of Keiko's files
         past their age."""
         return await self._collection.find_one({"_id": "retention"})

@@ -20,7 +20,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def _entrypoint_imports() -> str:
     tree = ast.parse((ROOT / "__main__.py").read_text(encoding="utf-8"))
-    imports = [node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
+    imports = [
+        node for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))
+    ]
 
     return "\n".join(ast.unparse(node) for node in imports)
 

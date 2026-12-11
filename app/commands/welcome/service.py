@@ -3,10 +3,10 @@
 import asyncio
 import os
 import random
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from io import BytesIO
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 from urllib.parse import urlparse
 
 import discord
@@ -44,7 +44,7 @@ class WelcomeSettings:
     title: str
     footer: str
     design: str
-    custom_image: Optional[str]
+    custom_image: str | None
 
 
 def render_welcome_message(welcome_message: str, member: discord.Member) -> str:
@@ -67,7 +67,7 @@ def parse_welcome_messages(welcome_messages: Any, member: discord.Member) -> str
     return render_welcome_message(random.choice(messages), member)
 
 
-def welcome_texts(saved: Mapping[str, Any], locale: str) -> Tuple[str, List[str], str]:
+def welcome_texts(saved: Mapping[str, Any], locale: str) -> tuple[str, list[str], str]:
     """The title, the messages and the footer a welcome posts: the server's own, or
     Keiko's in `locale` while the server keeps its default."""
     if saved.get("welcome_messages_mode") == "default":
@@ -173,21 +173,21 @@ async def generate_design_previews(
     member: discord.Member,
     designs: Sequence[str],
     title: str,
-    background: Optional[str] = None,
+    background: str | None = None,
     *,
     locale: str = FormConstants.MEDIA_FALLBACK_LOCALE,
-) -> Dict[str, str]:
+) -> dict[str, str]:
     """One preview url per design, drawn with `title` over `background` when sent,
     the custom image design's example in `locale`."""
     server_icon = str(member.guild.icon.url) if member.guild.icon else None
 
-    def banner(background_url: Optional[str]) -> Awaitable[str]:
+    def banner(background_url: str | None) -> Awaitable[str]:
         return create_banner(background_url, title, member)
 
-    async def as_sent() -> Optional[str]:
+    async def as_sent() -> str | None:
         return background
 
-    generators: Dict[str, Callable[[], Awaitable[Optional[str]]]] = {
+    generators: dict[str, Callable[[], Awaitable[str | None]]] = {
         "server_blur": lambda: banner(server_icon),
         "custom_blur": lambda: banner(
             background or "app/assets/welcome/custom_blur_preview.jpg"
@@ -199,7 +199,7 @@ async def generate_design_previews(
         ),
     }
 
-    async def preview(key: str) -> Tuple[str, Optional[str]]:
+    async def preview(key: str) -> tuple[str, str | None]:
         try:
             return key, await generators[key]()
         except Exception as error:
@@ -215,9 +215,9 @@ async def create_welcome_message(
     member: discord.Member,
     message: str,
     settings: WelcomeSettings,
-    on_plain_background: Optional[Callable[[], None]] = None,
+    on_plain_background: Callable[[], None] | None = None,
     attach: bool = True,
-) -> Tuple[discord.Embed, Optional[discord.File]]:
+) -> tuple[discord.Embed, discord.File | None]:
     """The embed a member receives, its banner attached, or linked when not `attach`."""
     title, footer = settings.title, settings.footer
     custom_image = _custom_image_shown(settings)
@@ -238,8 +238,8 @@ async def create_welcome_message(
 
 
 async def welcome_preview_pages(
-    member: discord.Member, messages: List[str], settings: WelcomeSettings
-) -> List[discord.Embed]:
+    member: discord.Member, messages: list[str], settings: WelcomeSettings
+) -> list[discord.Embed]:
     """One embed per written message, all over one banner drawn before any click."""
     title, footer = settings.title, settings.footer
     texts = [render_welcome_message(message, member) for message in (messages or [""])]
@@ -256,7 +256,7 @@ async def welcome_preview_pages(
     return [announcement_embed(title, text, footer, banner) for text in texts]
 
 
-def _custom_image_shown(settings: WelcomeSettings) -> Optional[str]:
+def _custom_image_shown(settings: WelcomeSettings) -> str | None:
     return settings.custom_image if settings.design == "custom_only" else None
 
 
@@ -268,16 +268,14 @@ def _custom_image_embed(
     return embed
 
 
-def _banner_background(
-    member: discord.Member, settings: WelcomeSettings
-) -> Optional[str]:
+def _banner_background(member: discord.Member, settings: WelcomeSettings) -> str | None:
     if settings.design == "custom_blur" and settings.custom_image:
         return settings.custom_image
     return str(member.guild.icon.url) if member.guild.icon else None
 
 
 async def send_welcome_message_preview(
-    interaction: discord.Interaction, response: List[Dict[str, Any]]
+    interaction: discord.Interaction, response: list[dict[str, Any]]
 ) -> None:
     """The welcome message previewed for the admin, from the answers or the save."""
     guild = interaction.guild
@@ -307,7 +305,7 @@ async def send_welcome_message_preview(
     if not title or not messages:
         return
 
-    member: Optional[discord.Member] = (
+    member: discord.Member | None = (
         interaction.user
         if isinstance(interaction.user, discord.Member)
         else await members.find(guild, interaction.user.id)
@@ -325,46 +323,33 @@ async def send_welcome_message_preview(
     await MessagePreviewView(pages, interaction.locale).send(interaction)
 
 
-def _asset_path(name: str) -> str:
-    """A file of this repository, found from the package rather than the cwd."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    root = os.path.dirname(os.path.dirname(os.path.dirname(here)))
-    return os.path.join(root, name)
-
-
 def _custom_only_example(locale: str) -> str:
     """The GIF showing the custom image design, in `locale`."""
     return str(i18n.in_locale(constants.WELCOME_CUSTOM_ONLY_PREVIEW, locale))
 
 
-def _plain_background() -> Image.Image:
-    return Image.new("RGB", constants.WELCOME_BANNER_SIZE, f"#{colour('brand')}")
+async def draw_banner(
+    background_url: str | None,
+    title: str,
+    member: discord.Member,
+    on_plain_background: Callable[[], None] | None = None,
+) -> BytesIO:
+    """`title` over `background_url`, around the picture and name of `member`."""
+    background_img, overlay_image = await asyncio.gather(
+        _background(background_url, on_plain_background),
+        images.fetch_image(
+            member.display_avatar.with_size(constants.WELCOME_AVATAR_SIZE).url
+        ),
+    )
 
-
-def _open_asset(path: str) -> Image.Image:
-    image = Image.open(path)
-    image.load()
-    return image
-
-
-async def _background(
-    source: Optional[str], on_plain: Optional[Callable[[], None]] = None
-) -> Image.Image:
-    if source is None:
-        return _plain_background()
-
-    try:
-        if urlparse(source).scheme in ("http", "https"):
-            return await images.fetch_image(source)
-        return await to_thread(_open_asset, _asset_path(source))
-    except Exception as error:
-        logger.warn(
-            "Welcome banner background unavailable, drawing a plain one: "
-            f"{type(error).__name__}: {error}"
-        )
-        if on_plain is not None:
-            on_plain()
-        return _plain_background()
+    return await to_thread(
+        _paint_banner,
+        background_img,
+        overlay_image,
+        title.upper(),
+        member.name,
+        member.guild.name,
+    )
 
 
 def _paint_banner(
@@ -486,35 +471,48 @@ def _paint_banner(
     return img_bytes
 
 
-async def draw_banner(
-    background_url: Optional[str],
-    title: str,
-    member: discord.Member,
-    on_plain_background: Optional[Callable[[], None]] = None,
-) -> BytesIO:
-    """`title` over `background_url`, around the picture and name of `member`."""
-    background_img, overlay_image = await asyncio.gather(
-        _background(background_url, on_plain_background),
-        images.fetch_image(
-            member.display_avatar.with_size(constants.WELCOME_AVATAR_SIZE).url
-        ),
-    )
+async def _background(
+    source: str | None, on_plain: Callable[[], None] | None = None
+) -> Image.Image:
+    if source is None:
+        return _plain_background()
 
-    return await to_thread(
-        _paint_banner,
-        background_img,
-        overlay_image,
-        title.upper(),
-        member.name,
-        member.guild.name,
-    )
+    try:
+        if urlparse(source).scheme in ("http", "https"):
+            return await images.fetch_image(source)
+        return await to_thread(_open_asset, _asset_path(source))
+    except Exception as error:
+        logger.warn(
+            "Welcome banner background unavailable, drawing a plain one: "
+            f"{type(error).__name__}: {error}"
+        )
+        if on_plain is not None:
+            on_plain()
+        return _plain_background()
+
+
+def _asset_path(name: str) -> str:
+    """A file of this repository, found from the package rather than the cwd."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(os.path.dirname(os.path.dirname(here)))
+    return os.path.join(root, name)
+
+
+def _plain_background() -> Image.Image:
+    return Image.new("RGB", constants.WELCOME_BANNER_SIZE, f"#{colour('brand')}")
+
+
+def _open_asset(path: str) -> Image.Image:
+    image = Image.open(path)
+    image.load()
+    return image
 
 
 async def create_banner(
-    background_url: Optional[str],
+    background_url: str | None,
     title: str,
     member: discord.Member,
-    on_plain_background: Optional[Callable[[], None]] = None,
+    on_plain_background: Callable[[], None] | None = None,
 ) -> str:
     """The banner uploaded to the dump channel, for a screen that shows it by url."""
     banner = await draw_banner(background_url, title, member, on_plain_background)

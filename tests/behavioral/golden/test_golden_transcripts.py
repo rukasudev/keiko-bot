@@ -8,6 +8,7 @@ in `golden_book(FORM, rendered=...)` in both locales. Record them with
 `pytest tests/behavioral/golden --update-golden`, once per change; a change to what
 an admin sees is listed in `docs/ux-changes.md` first.
 """
+
 import re
 from pathlib import Path
 
@@ -30,15 +31,19 @@ def pytest_generate_tests(metafunc):
         return
 
     every = metafunc.config.getoption("--every-locale", default=False)
-    metafunc.parametrize("path,locale", [
-        pytest.param(path, locale, id=f"{path.id}.{locale}")
-        for path in all_paths()
-        for locale in (LOCALES if every else path.locales)
-    ])
+    metafunc.parametrize(
+        "path,locale",
+        [
+            pytest.param(path, locale, id=f"{path.id}.{locale}")
+            for path in all_paths()
+            for locale in (LOCALES if every else path.locales)
+        ],
+    )
 
 
-async def test_golden_transcript(path, locale, scenario_factory, deps, golden,
-                                 monkeypatch):
+async def test_golden_transcript(
+    path, locale, scenario_factory, deps, golden, monkeypatch
+):
     book = BOOKS[path.form]
     trace = CopyTrace().install(monkeypatch)
     scenario = await path.run(scenario_factory, deps, locale)

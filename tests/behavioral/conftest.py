@@ -7,17 +7,17 @@ parametrized fixture, the golden transcript recorder/checker and its stories
 writer (`--stories DIR`), and the admin log channels as the real handlers fill
 them.
 """
+
 import os
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Optional
 
 import pytest
 
-from tests.behavioral.harness import golden as golden_module
-from tests.behavioral.harness.stories import write_stories
-from tests.behavioral.harness.driver import FormScenario
 from tests.behavioral.flows.birthdays import birthday_command_on  # noqa: F401
+from tests.behavioral.harness import golden as golden_module
+from tests.behavioral.harness.driver import FormScenario
+from tests.behavioral.harness.stories import write_stories
 from tests.helpers.logs import discord_logs  # noqa: F401
 from tests.helpers.slash_tree import synced_tree
 from tests.mocks.discord import create_guild, create_member
@@ -28,17 +28,23 @@ GOLDEN_ROOT = Path(__file__).resolve().parent / "golden"
 
 def pytest_addoption(parser):
     parser.addoption(
-        "--update-golden", action="store_true", default=False,
+        "--update-golden",
+        action="store_true",
+        default=False,
         help="rewrite the golden transcripts from the engine under test",
     )
     parser.addoption(
-        "--stories", default=None, metavar="DIR",
+        "--stories",
+        default=None,
+        metavar="DIR",
         help="write every golden path's drawn states to DIR as JSON stories",
     )
     parser.addoption(
-        "--every-locale", action="store_true", default=False,
+        "--every-locale",
+        action="store_true",
+        default=False,
         help="run every golden path in both locales, write its modals as states and "
-             "check no book: the stories of the design site",
+        "check no book: the stories of the design site",
     )
 
 
@@ -72,8 +78,13 @@ def scenario_factory(deps, app_command_tree):
     def factory(locale: str = "pt-br", guild=None, user=None) -> FormScenario:
         guild = guild or create_guild()
         user = user or create_member(guild, id=555, name="Tester")
-        return FormScenario(guild=guild, user=user, locale=locale,
-                            mongo=deps.mongo_client, tree=app_command_tree)
+        return FormScenario(
+            guild=guild,
+            user=user,
+            locale=locale,
+            mongo=deps.mongo_client,
+            tree=app_command_tree,
+        )
 
     return factory
 
@@ -89,8 +100,13 @@ class GoldenCheck:
     write the flow's drawn states to DIR first, and with `--every-locale` only
     write them."""
 
-    def __init__(self, update: bool, books: golden_module.BookRecorder,
-                 stories: Optional[Path] = None, every_locale: bool = False):
+    def __init__(
+        self,
+        update: bool,
+        books: golden_module.BookRecorder,
+        stories: Path | None = None,
+        every_locale: bool = False,
+    ):
         self.update = update
         self.books = books
         self.stories = stories
@@ -100,19 +116,36 @@ class GoldenCheck:
     def book_path(form: str) -> Path:
         return GOLDEN_ROOT / f"{form}.yml"
 
-    def check_book(self, scenario: FormScenario, trace, book, name: str, locale: str,
-                   expected_flows) -> Path:
+    def check_book(
+        self,
+        scenario: FormScenario,
+        trace,
+        book,
+        name: str,
+        locale: str,
+        expected_flows,
+    ) -> Path:
         path = self.book_path(book.form)
         flow_id = f"{name}.{locale}"
         if self.stories is not None:
-            write_stories(self.stories, scenario, path, book.form, name, locale, trace,
-                          modals=self.every_locale)
+            write_stories(
+                self.stories,
+                scenario,
+                path,
+                book.form,
+                name,
+                locale,
+                trace,
+                modals=self.every_locale,
+            )
         if self.every_locale:
             return path
+
         if self.update:
             records = golden_module.keyed_records(scenario, trace)
-            self.books.add(book.form, flow_id, locale, records, expected_flows,
-                           book.rendered)
+            self.books.add(
+                book.form, flow_id, locale, records, expected_flows, book.rendered
+            )
         else:
             golden_module.assert_book(scenario, trace, path, flow_id, locale)
         return path

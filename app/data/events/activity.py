@@ -3,8 +3,9 @@
 Written in the analytics writer's batch and kept 90 days.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
-from typing import Any, List, Optional, Sequence, Tuple
+from typing import Any
 
 from app.data.events import BatchedEvents, counted, grouped, selection
 
@@ -17,10 +18,10 @@ class Activity(BatchedEvents):
         guild_id: Any,
         cog: str,
         field: str,
-        types: Optional[Sequence[str]] = None,
-        since: Optional[datetime] = None,
-        limit: Optional[int] = None,
-    ) -> List[Tuple[Any, int]]:
+        types: Sequence[str] | None = None,
+        since: datetime | None = None,
+        limit: int | None = None,
+    ) -> list[tuple[Any, int]]:
         """A server's events of one cog counted by the value at `field`, most first."""
         query = selection(guild_id, cog, types, since)
         return await counted(

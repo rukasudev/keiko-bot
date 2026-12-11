@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 @dataclass
@@ -7,12 +7,12 @@ class ErrorContext:
     """Contexto estruturado para erros, facilitando debug e investigação."""
 
     flow: str
-    guild_id: Optional[str] = None
-    user_id: Optional[str] = None
-    channel_id: Optional[str] = None
-    extra: Dict[str, Any] = field(default_factory=dict)
+    guild_id: str | None = None
+    user_id: str | None = None
+    channel_id: str | None = None
+    extra: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         result = {
             "flow": self.flow,
             "guild_id": self.guild_id,

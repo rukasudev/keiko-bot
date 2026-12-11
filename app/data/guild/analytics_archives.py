@@ -1,6 +1,7 @@
 """guild.analytics_archives: the months the monthly archive already posted."""
 
-from typing import Any, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
 
 from app.data.collection import Document, Repository
 
@@ -8,7 +9,7 @@ from app.data.collection import Document, Repository
 class Archives(Repository):
     """The months the monthly archive posted, one document per `YYYY-MM`."""
 
-    async def find_archived_month(self, month: str) -> Optional[Document]:
+    async def find_archived_month(self, month: str) -> Document | None:
         """The marker of `month`, when the archive posted it."""
         return await self._collection.find_one({"_id": month})
 

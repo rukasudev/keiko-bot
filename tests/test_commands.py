@@ -19,8 +19,9 @@ import dataclasses
 import importlib
 import os
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Tuple
+from typing import Any
 
 import pytest
 import yaml
@@ -54,6 +55,7 @@ NO_REGISTRY = (
 def _registered() -> bool:
     if not all(os.path.isfile(os.path.join(ROOT, path)) for path in REGISTRY):
         return False
+
     listed = importlib.import_module("app.commands").COMMANDS
     command = importlib.import_module("app.core.commands").Command
     return bool(listed) and all(isinstance(item, command) for item in listed)
@@ -64,13 +66,13 @@ if not _registered():
 
 
 @pytest.fixture(scope="module")
-def registry() -> Tuple[List[Any], Any, Any]:
+def registry() -> tuple[list[Any], Any, Any]:
     listed = importlib.import_module("app.commands").COMMANDS
     core = importlib.import_module("app.core.commands")
     return list(listed), core.Command, core.Hooks
 
 
-def _folders() -> List[str]:
+def _folders() -> list[str]:
     return sorted(
         name
         for name in os.listdir(COMMANDS)
@@ -90,7 +92,7 @@ def _python_files(folder: str) -> Iterator[Path]:
             yield path
 
 
-def _literal_calls(folder: str, matches, keyword: str) -> Iterator[Tuple[str, str]]:
+def _literal_calls(folder: str, matches, keyword: str) -> Iterator[tuple[str, str]]:
     for path in _python_files(folder):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         where = path.relative_to(ROOT).as_posix()
@@ -120,8 +122,8 @@ def _is_record(func: ast.AST) -> bool:
     )
 
 
-def _owners(pairs: Iterator[Tuple[str, str]]) -> Dict[str, List[str]]:
-    found: Dict[str, List[str]] = defaultdict(list)
+def _owners(pairs: Iterator[tuple[str, str]]) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = defaultdict(list)
     for name, key in pairs:
         found[name].append(key)
     return {name: keys for name, keys in found.items() if len(keys) > 1}
@@ -191,9 +193,13 @@ def test_a_command_writes_its_copy_and_its_form_in_its_folder_copy_and_form_yml(
             on_disk = Path(COMMANDS, folder, name)
             if not on_disk.exists():
                 if command.key in found:
-                    problems.append(f"{folder}: {command.key} reads {found[command.key]}")
+                    problems.append(
+                        f"{folder}: {command.key} reads {found[command.key]}"
+                    )
             elif found.get(command.key) != on_disk:
-                problems.append(f"{folder}: {command.key} does not read {folder}/{name}")
+                problems.append(
+                    f"{folder}: {command.key} does not read {folder}/{name}"
+                )
         form = Path(COMMANDS, folder, FORM_FILE)
         if not form.exists():
             continue
@@ -219,6 +225,7 @@ def test_a_setup_row_writes_its_copy_in_its_own_folder(command, locale):
     for key in SETUP_ROW_KEYS:
         assert key in own, f"write {key} in {path.parent.name}/copy.yml"
         assert i18n.t(f"{command.key}.{key}", locale=locale) == own[key][locale]
+
 
 def test_every_copy_key_a_command_uses_exists_in_both_locales():
     import i18n
@@ -344,7 +351,7 @@ def test_every_webhook_event_has_one_owner(registry):
     assert _owners(pairs) == {}, "a webhook event is handed to exactly one command"
 
 
-def _registry_lookups(name: str) -> Iterator[Tuple[str, str]]:
+def _registry_lookups(name: str) -> Iterator[tuple[str, str]]:
     for path in sorted(Path(ROOT, "app").rglob("*.py")):
         if "__pycache__" in path.parts:
             continue

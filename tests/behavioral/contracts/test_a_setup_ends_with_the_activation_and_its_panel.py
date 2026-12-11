@@ -12,6 +12,7 @@ its slash command only in backticks (round 4, X-1). The card's one control, a gr
 it names. The activation records the setup's product events, story and audit
 record.
 """
+
 import discord
 import pytest
 
@@ -35,6 +36,7 @@ ONE_LOCALE = [
     for path in all_paths()
     if path.name == "setup_happy"
 ]
+
 
 def _drawn(scenario):
     return [

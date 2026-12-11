@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional, TypeVar
+from typing import Any, TypeVar
 
 import discord
 
@@ -9,19 +9,10 @@ from app.core.servers import interaction_language
 V = TypeVar("V", bound=discord.ui.View, covariant=True)
 
 
-def _fit(text: Optional[str]) -> Optional[str]:
-    if text in (None, ""):
-        return None
-    text = str(text)
-    if len(text) <= limits.SELECT_OPTION_TEXT:
-        return text
-    return f"{text[:limits.SELECT_OPTION_TEXT - 1]}…"
-
-
 def select_option(
     label: str,
     value: str,
-    description: Optional[str] = None,
+    description: str | None = None,
     default: bool = False,
 ) -> discord.SelectOption:
     """A select's option, its label's leading emoji in the option's emoji field, which
@@ -37,8 +28,25 @@ def select_option(
     )
 
 
+def _fit(text: str | None) -> str | None:
+    if text in (None, ""):
+        return None
+
+    text = str(text)
+    if len(text) <= limits.SELECT_OPTION_TEXT:
+        return text
+    return f"{text[: limits.SELECT_OPTION_TEXT - 1]}…"
+
+
 class Select(discord.ui.Select[V]):
-    def __init__(self, placeholder: str, options: Dict[str, str], custom_callback=None, unique=False, custom_id=None):
+    def __init__(
+        self,
+        placeholder: str,
+        options: dict[str, str],
+        custom_callback=None,
+        unique=False,
+        custom_id=None,
+    ):
         self.parsed_options = self.parse_options(options)
         self.custom_callback = custom_callback
         kwargs = {}
@@ -51,7 +59,7 @@ class Select(discord.ui.Select[V]):
             **kwargs,
         )
 
-    def parse_options(self, options_dict: Dict[str, Any]) -> List[discord.SelectOption]:
+    def parse_options(self, options_dict: dict[str, Any]) -> list[discord.SelectOption]:
         options = []
 
         if not options_dict:

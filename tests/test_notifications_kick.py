@@ -23,23 +23,22 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from app import integrations
 from app.commands.kick.cog import KickResyncLoop
-from app.core import app_emojis
-from tests.mocks.discord import FakeEmoji
 from app.constants import Commands, Style
-from app.core.design import platform_colour
-from app.core import dispatch
+from app.core import app_emojis, dispatch
 from app.core.commands import WebhookReply
+from app.core.design import platform_colour
 from app.core.utils import ml
 from app.data import data
 from app.integrations.http import create_api
 from app.integrations.kick import KickAPIError, KickClient
 from app.integrations.kick import client as kick_client
-from tests.behavioral.harness.copy_keys import copy_text
 from tests.behavioral.flows import kick as kick_flows
 from tests.behavioral.flows.common import seed_document
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server
 from tests.helpers.youtube import settle
 from tests.mocks import create_guild
+from tests.mocks.discord import FakeEmoji
 
 pytestmark = pytest.mark.unit
 
@@ -80,7 +79,9 @@ class FakeKick:
         self.key_outage = False
         self.channels = {
             "xqcow": {
-                "broadcaster_user_id": 676, "slug": "xqcow", "stream_title": "Live",
+                "broadcaster_user_id": 676,
+                "slug": "xqcow",
+                "stream_title": "Live",
             },
         }
         self.subscriptions = {}
@@ -123,25 +124,41 @@ class FakeKick:
             if lifetime is not None:
                 answer["expires_in"] = lifetime
             return Answer(200, answer)
+
         if path.endswith("/public-key"):
             if self.key_outage:
                 return Answer(502, {"message": "Bad gateway"})
             return Answer(200, {"data": {"public_key": pem(self.key)}, "message": "OK"})
+
         if self.refusals:
             return Answer(self.refusals.pop(0), {"message": "Unauthorized"})
+
         if method in self.refused_methods:
             return Answer(self.refused_methods[method], {"message": "Bad request"})
+
         if path.endswith("/channels"):
             params = options.get("params") or []
             slugs = [value for name, value in params if name == "slug"]
             found = [self.channels[slug] for slug in slugs if slug in self.channels]
             return Answer(200, {"data": found, "message": "OK"})
+
         if method == "POST":
             subscription_id = f"sub-new-{len(self.subscriptions)}"
             self.holds(subscription_id, options["json"]["broadcaster_user_id"])
-            return Answer(200, {"data": [{
-                "name": LIVE, "version": 1, "subscription_id": subscription_id,
-            }], "message": "OK"})
+            return Answer(
+                200,
+                {
+                    "data": [
+                        {
+                            "name": LIVE,
+                            "version": 1,
+                            "subscription_id": subscription_id,
+                        }
+                    ],
+                    "message": "OK",
+                },
+            )
+
         if method == "DELETE":
             self.subscriptions.pop(options["params"]["id"], None)
             return Answer(204)
@@ -149,9 +166,13 @@ class FakeKick:
 
 
 def pem(private_key):
-    return private_key.public_key().public_bytes(
-        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
-    ).decode()
+    return (
+        private_key.public_key()
+        .public_bytes(
+            serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+        )
+        .decode()
+    )
 
 
 def sign(private_key, message_id, body, timestamp=TIMESTAMP):
@@ -185,10 +206,12 @@ def live(
 @pytest.fixture(scope="module")
 def keys():
     """Kick's signing key, the one it rotates to, and a stranger's."""
-    return SimpleNamespace(**{
-        name: rsa.generate_private_key(public_exponent=65537, key_size=2048)
-        for name in ("kick", "rotated", "stranger")
-    })
+    return SimpleNamespace(
+        **{
+            name: rsa.generate_private_key(public_exponent=65537, key_size=2048)
+            for name in ("kick", "rotated", "stranger")
+        }
+    )
 
 
 @pytest.fixture
@@ -259,13 +282,17 @@ def test_a_message_kick_signed_is_handed_to_the_live_command(kick):
     assert [event.name for event in kick.dispatched] == ["kick.stream.online"]
 
 
-@pytest.mark.parametrize("forgery", [
-    lambda keys, body: {"Kick-Event-Signature": sign(keys.stranger, FIRST, body)},
-    lambda keys, body: {"Kick-Event-Signature": sign(keys.kick, FIRST, b"{}")},
-    lambda keys, body: {"Kick-Event-Signature": ""},
-    lambda keys, body: {"Kick-Event-Signature": "not base64 at all!"},
-    lambda keys, body: {"Kick-Event-Message-Id": ""},
-], ids=["stranger-key", "another-body", "no-signature", "garbled", "no-message-id"])
+@pytest.mark.parametrize(
+    "forgery",
+    [
+        lambda keys, body: {"Kick-Event-Signature": sign(keys.stranger, FIRST, body)},
+        lambda keys, body: {"Kick-Event-Signature": sign(keys.kick, FIRST, b"{}")},
+        lambda keys, body: {"Kick-Event-Signature": ""},
+        lambda keys, body: {"Kick-Event-Signature": "not base64 at all!"},
+        lambda keys, body: {"Kick-Event-Message-Id": ""},
+    ],
+    ids=["stranger-key", "another-body", "no-signature", "garbled", "no-message-id"],
+)
 def test_a_message_kick_did_not_sign_is_refused_with_403(kick, keys, forgery):
     """A forged or unsigned live is refused, announces nothing and claims nothing."""
     payload = live()
@@ -312,10 +339,14 @@ def test_a_message_the_command_raised_on_is_handled_again_on_retry(kick):
     assert len(kick.dispatched) == 2
 
 
-@pytest.mark.parametrize("is_live, name", [
-    (True, "kick.stream.online"),
-    (False, "kick.stream.offline"),
-], ids=["start", "end"])
+@pytest.mark.parametrize(
+    "is_live, name",
+    [
+        (True, "kick.stream.online"),
+        (False, "kick.stream.offline"),
+    ],
+    ids=["start", "end"],
+)
 def test_a_live_start_and_end_are_dispatched_by_their_lowercased_channel(
     kick, is_live, name
 ):
@@ -330,12 +361,16 @@ def test_a_live_start_and_end_are_dispatched_by_their_lowercased_channel(
     assert (event.name, event.subject, event.payload) == (name, "xqcow", payload)
 
 
-@pytest.mark.parametrize("payload, headers", [
-    (live(), {"Kick-Event-Type": "chat.message.sent"}),
-    ({"is_live": True, "broadcaster": {}}, {}),
-    ({"broadcaster": {"channel_slug": "xqcow"}}, {}),
-    (["not", "an", "object"], {}),
-], ids=["another-event", "no-channel", "no-live-status", "not-an-object"])
+@pytest.mark.parametrize(
+    "payload, headers",
+    [
+        (live(), {"Kick-Event-Type": "chat.message.sent"}),
+        ({"is_live": True, "broadcaster": {}}, {}),
+        ({"broadcaster": {"channel_slug": "xqcow"}}, {}),
+        (["not", "an", "object"], {}),
+    ],
+    ids=["another-event", "no-channel", "no-live-status", "not-an-object"],
+)
 def test_a_signed_message_with_no_live_to_announce_is_taken_and_dispatches_nothing(
     kick, payload, headers
 ):
@@ -372,7 +407,8 @@ def test_a_key_rotated_right_after_a_read_asks_kick_to_send_the_message_later(
 
     assert (first.status_code, retry.status_code) == (503, 200)
     assert [event.name for event in kick.dispatched] == [
-        "kick.stream.online", "kick.stream.offline",
+        "kick.stream.online",
+        "kick.stream.offline",
     ]
     assert kick.web.key_reads() == 2
 
@@ -414,7 +450,9 @@ def test_a_key_kick_cannot_hand_over_is_asked_for_once_a_window(kick):
     once a window, every message in between sent back for later unread."""
     kick.web.key_outage = True
 
-    refused = [deliver(kick, live(), message_id=message_id) for message_id in (FIRST, SECOND)]
+    refused = [
+        deliver(kick, live(), message_id=message_id) for message_id in (FIRST, SECOND)
+    ]
     kick.web.key_outage = False
     past_the_key_window(kick)
     taken = deliver(kick, live(), message_id=THIRD)
@@ -511,7 +549,8 @@ def test_the_resync_creates_only_the_missing_and_deletes_the_unfollowed(kick):
         for entry in kick.web.subscriptions.values()
     ) == [(676, LIVE), (1234, LIVE), (9000, "chat.message.sent")]
     [subscribe] = [
-        request for request in kick.web.sent
+        request
+        for request in kick.web.sent
         if request.method == "POST" and request.path.endswith("/subscriptions")
     ]
     assert subscribe.json == {
@@ -540,7 +579,10 @@ def test_every_call_to_kick_names_keiko_as_its_user_agent(kick):
     kick.client.public_key()
 
     assert {request.path.rsplit("/", 1)[-1] for request in kick.web.sent} == {
-        "token", "channels", "subscriptions", "public-key",
+        "token",
+        "channels",
+        "subscriptions",
+        "public-key",
     }
     assert {request.headers["User-Agent"] for request in kick.web.sent} == {
         Commands.KICK_USER_AGENT
@@ -587,11 +629,15 @@ async def followers(deps, kick_app):
     for guild in known.values():
         recorded_server(deps.mongo_client, guild.id, language="en-us")
         notice = kick_flows.notification(str(guild.text_channels[0].id), "xqcow")
-        seed_document(deps, kick_flows.FORM, {
-            **kick_flows.ENABLED,
-            "guild_id": str(guild.id),
-            "notifications": {"style": "composition", "values": [notice]},
-        })
+        seed_document(
+            deps,
+            kick_flows.FORM,
+            {
+                **kick_flows.ENABLED,
+                "guild_id": str(guild.id),
+                "notifications": {"style": "composition", "values": [notice]},
+            },
+        )
     return SimpleNamespace(kick=kick_app, both=(first, second))
 
 
@@ -609,7 +655,9 @@ def footer(status, duration=None):
     if status == "online":
         line = copy_text("commands.live_notice.footer", "en-us")
     elif duration:
-        line = copy_text("commands.live_notice.overrides.0.footer", "en-us", duration=duration)
+        line = copy_text(
+            "commands.live_notice.overrides.0.footer", "en-us", duration=duration
+        )
     else:
         line = copy_text("commands.live_notice.overrides.1.footer", "en-us")
     return line
@@ -716,7 +764,10 @@ async def test_the_watch_button_wears_the_kick_emoji_once_keiko_is_given_it(
     """The bot's own application emojis reach the notice: the one uploaded as
     `kick` sits on the Watch button."""
     app_emojis.keep(
-        [FakeEmoji("kick", 1310000000000000001), FakeEmoji("twitch", 1310000000000000002)]
+        [
+            FakeEmoji("kick", 1310000000000000001),
+            FakeEmoji("twitch", 1310000000000000002),
+        ]
     )
 
     await announced(followers, live(), FIRST)
@@ -761,7 +812,9 @@ async def test_a_live_restarted_within_the_hour_edits_its_notices_back_to_online
     """A live that drops and starts again less than an hour after it started is the
     same live: its notices read online again, and nothing is posted twice."""
     await announced(followers, live(), FIRST)
-    await announced(followers, live(is_live=False, ended_at="2026-11-22T12:30:00Z"), SECOND)
+    await announced(
+        followers, live(is_live=False, ended_at="2026-11-22T12:30:00Z"), SECOND
+    )
 
     await announced(followers, live(started_at="2026-11-22T12:50:00Z"), THIRD)
 
@@ -785,9 +838,11 @@ async def test_the_daily_resync_subscribes_every_followed_streamer_and_keeps_its
     held = followers.kick.web.subscriptions
     state = await data().keiko_subscriptions.subscription_state("kick", "xqcow")
     assert state["broadcaster_user_id"] == 676
-    assert [held[state["subscription_id"]]["broadcaster_user_id"]] == [
-        entry["broadcaster_user_id"] for entry in held.values()
-    ] == [676]
+    assert (
+        [held[state["subscription_id"]]["broadcaster_user_id"]]
+        == [entry["broadcaster_user_id"] for entry in held.values()]
+        == [676]
+    )
 
 
 @pytest.mark.behavioral
@@ -820,14 +875,17 @@ async def test_a_resync_forgets_the_id_of_a_subscription_it_deleted(deps, follow
     deps.bot.config.is_dev = lambda: False
     followers.kick.web.holds("sub-unfollowed", 9000)
     await data().keiko_subscriptions.update_subscription_state(
-        "kick", "adinross", {"broadcaster_user_id": 9000, "subscription_id": "sub-unfollowed"}
+        "kick",
+        "adinross",
+        {"broadcaster_user_id": 9000, "subscription_id": "sub-unfollowed"},
     )
 
     await KickResyncLoop(deps.bot).resync_kick()
 
     assert "sub-unfollowed" not in followers.kick.web.subscriptions
     assert await data().keiko_subscriptions.subscription_state("kick", "adinross") == {
-        "broadcaster_user_id": 9000, "subscription_id": None,
+        "broadcaster_user_id": 9000,
+        "subscription_id": None,
     }
 
 

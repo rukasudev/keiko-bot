@@ -4,11 +4,12 @@ it, one renewal kept per channel, every followed channel subscribed again at sta
 the last one let go unsubscribed."""
 
 import asyncio
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from http import HTTPStatus
-from typing import Any, Mapping, Optional, Tuple
+from typing import Any
 
 import discord
 from requests import RequestException
@@ -48,7 +49,7 @@ class HubAnswer:
 
     outcome: HubOutcome
     detail: str
-    status: Optional[int] = None
+    status: int | None = None
 
 
 def ask_the_hub(youtuber: str, mode: str) -> HubAnswer:
@@ -84,6 +85,7 @@ def send_to_hub(channel_id: str, mode: str) -> HubAnswer:
     detail = f"the hub answered {status}"
     if 200 <= status < 300:
         return HubAnswer(HubOutcome.DONE, detail, status)
+
     if (
         status >= HTTPStatus.INTERNAL_SERVER_ERROR
         or status == HTTPStatus.TOO_MANY_REQUESTS
@@ -98,8 +100,8 @@ class Renewal:
 
     youtuber: str
     reminder_id: str
-    created_at: Optional[datetime] = None
-    expires_at: Optional[datetime] = None
+    created_at: datetime | None = None
+    expires_at: datetime | None = None
 
 
 _RENEWALS = asyncio.Lock()
@@ -110,14 +112,14 @@ def youtube_renewal_id(handle: str) -> str:
     return schedules.schedule_id("youtube_renewal", handle)
 
 
-async def find_reminder_by_value(youtuber: str) -> Optional[Renewal]:
+async def find_reminder_by_value(youtuber: str) -> Renewal | None:
     """The youtuber's renewal, or None."""
     return _renewal(
         await data().keiko_schedules.find_schedule(youtube_renewal_id(youtuber))
     )
 
 
-async def find_reminder_by_id(reminder_id: Any) -> Optional[Renewal]:
+async def find_reminder_by_id(reminder_id: Any) -> Renewal | None:
     """A renewal reminder Keiko created, found by the id the reminders API gave it."""
     schedule = await data().keiko_schedules.find_schedule_by_reminder(reminder_id)
     if not schedule or schedule.get("kind") != "youtube_renewal":
@@ -126,7 +128,7 @@ async def find_reminder_by_id(reminder_id: Any) -> Optional[Renewal]:
 
 
 async def insert_renewal_reminder(
-    reminder_id: Any, youtuber: str, due_at: Optional[datetime] = None
+    reminder_id: Any, youtuber: str, due_at: datetime | None = None
 ) -> None:
     """Schedule a youtuber's renewal reminder, kept until nothing renews it a while."""
     await data().keiko_schedules.upsert_schedule(
@@ -147,7 +149,7 @@ async def delete_reminder_by_id(reminder_id: Any) -> None:
         )
 
 
-def _renewal(schedule: Optional[Document]) -> Optional[Renewal]:
+def _renewal(schedule: Document | None) -> Renewal | None:
     if not schedule:
         return None
 
@@ -189,7 +191,7 @@ def _channel_picture(snippet: Mapping[str, Any]) -> str:
 
 async def channel_with_latest_upload(
     handle: str,
-) -> Tuple[Optional[Mapping[str, Any]], Optional[Mapping[str, Any]]]:
+) -> tuple[Mapping[str, Any] | None, Mapping[str, Any] | None]:
     """The channel behind a handle, with its snippet, and the snippet of its newest
     upload, as a preview draws them; raises when YouTube does not answer."""
     channel = await to_thread(bot.youtube.get_channel_by_handle, handle)
@@ -205,7 +207,7 @@ async def channel_with_latest_upload(
 
 
 async def follow_channel(
-    youtuber: str, interaction: Optional[discord.Interaction] = None
+    youtuber: str, interaction: discord.Interaction | None = None
 ) -> None:
     """Subscribe on the hub a channel a server starts following, with its one renewal,
     unless a YouTube command already announces it; only a failed lookup raises."""
@@ -257,7 +259,7 @@ async def follow_channel(
 
 
 async def ensure_renewal(
-    youtuber: str, answer: HubAnswer, interaction: Optional[discord.Interaction] = None
+    youtuber: str, answer: HubAnswer, interaction: discord.Interaction | None = None
 ) -> None:
     """Schedule a youtuber's renewal unless it has one, within the hour when the hub
     could not take the subscription now."""
@@ -341,6 +343,7 @@ async def resubscribe_followed_channels() -> int:
     how many the hub took."""
     if bot.config.is_dev():
         return 0
+
     if not bot.config.YOUTUBE_HUB_SECRET:
         logger.warn(
             "youtube subscriptions not renewed — no hub secret is configured",
@@ -385,7 +388,7 @@ async def resubscribe_followed_channels() -> int:
 
 
 async def unfollow_channel(
-    youtuber: str, interaction: Optional[discord.Interaction] = None
+    youtuber: str, interaction: discord.Interaction | None = None
 ) -> None:
     """Unsubscribe from the hub a channel no other server follows on any YouTube
     command; the renewal ends on its own."""

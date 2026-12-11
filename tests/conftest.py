@@ -10,40 +10,44 @@ network, and caches, clocks and observability that never leak between tests.
 
 import asyncio
 import os
-import threading
 import sys
+import threading
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import pytest_asyncio
-from types import SimpleNamespace
-from unittest.mock import patch, AsyncMock, MagicMock
 
 # Os clientes boto3 nunca perguntam ao endereco de metadados da AWS nos testes.
 os.environ.setdefault("AWS_EC2_METADATA_DISABLED", "true")
 
 # Early patching happens as side-effect of this import
-from tests.mocks.database import FakeAsyncMongoClient, MockRedisClient, MockMongoClient, SettlingLoop
-from tests.generators.moderations import recorded_server
-from app.data import build as build_data, install as install_data
+from tests.mocks.database import (
+    FakeAsyncMongoClient,
+    MockMongoClient,
+    MockRedisClient,
+    SettlingLoop,
+)
+
+# isort: split
 from app.core import i18n
+from app.data import build as build_data
+from app.data import install as install_data
+from tests.generators.moderations import recorded_server
 
 i18n.load()
 i18n.strict()
 
 from tests.mocks import (
-    create_guild,
-    create_member,
+    MockChannel,
+    MockInteraction,
     MockKickAPI,
     MockTwitchAPI,
     MockYouTubeAPI,
-    MockChannel,
-    MockInteraction,
+    create_guild,
+    create_member,
 )
 
-
-# ============================================================================
-# BANCO DE DADOS - FIXTURES
-# ============================================================================
 
 @pytest.fixture(scope="function")
 def redis_client():
@@ -56,10 +60,6 @@ def mongodb():
     """O store em memoria: os testes semeiam e conferem documentos nele, de forma sync."""
     return MockMongoClient()
 
-
-# ============================================================================
-# FIXTURE PRINCIPAL: Container de Dependencias
-# ============================================================================
 
 @pytest.fixture
 def deps(mongodb, redis_client):
@@ -88,7 +88,7 @@ def deps(mongodb, redis_client):
         id=123456789,
         name="Test Server",
         channels=["general", "welcome", "announcements"],
-        roles=["Admin", "Moderator", "Member"]
+        roles=["Admin", "Moderator", "Member"],
     )
 
     recorded_server(mongodb, ns.guild.id)
@@ -110,10 +110,6 @@ def deps(mongodb, redis_client):
     return ns
 
 
-# ============================================================================
-# AUTO-PATCH: Injeta dependencias automaticamente
-# ============================================================================
-
 def _bot_holders():
     """`app` and every app module that took its `bot` at import (`from app import bot`)."""
     import app
@@ -133,23 +129,25 @@ def auto_inject_dependencies(deps):
     """AUTOUSE: every test runs on the fake bot, the in-memory stores and the
     test loop; a new service holding `bot` needs no line here."""
     patches = [patch(f"{module}.bot", deps.bot) for module in _bot_holders()] + [
-        patch('app.integrations.youtube.hub._RENEWALS', new_callable=asyncio.Lock),
-        patch('app.core.cache.redis_client', deps.redis_client),
-        patch('app.data._own_loop', SettlingLoop),
-        patch('app.data._LOOP', None),
-        patch('app.data._LOOP_EXPECTED', threading.Event()),
-        patch('app.data._LOOP_BOUND', threading.Event()),
+        patch("app.integrations.youtube.hub._RENEWALS", new_callable=asyncio.Lock),
+        patch("app.core.cache.redis_client", deps.redis_client),
+        patch("app.data._own_loop", SettlingLoop),
+        patch("app.data._LOOP", None),
+        patch("app.data._LOOP_EXPECTED", threading.Event()),
+        patch("app.data._LOOP_BOUND", threading.Event()),
         patch(
-            'app.integrations.stream_elements.StreamElementsClient.get_channel_info',
+            "app.integrations.stream_elements.StreamElementsClient.get_channel_info",
             staticmethod(lambda name: {"_id": f"se-{name}"}),
         ),
         patch(
-            'app.integrations.stream_elements.StreamElementsClient.get_chat_commands',
-            staticmethod(lambda channel_id: [
-                {"enabled": True, "command": "mouse"},
-                {"enabled": True, "command": "setup"},
-                {"enabled": False, "command": "off"},
-            ]),
+            "app.integrations.stream_elements.StreamElementsClient.get_chat_commands",
+            staticmethod(
+                lambda channel_id: [
+                    {"enabled": True, "command": "mouse"},
+                    {"enabled": True, "command": "setup"},
+                    {"enabled": False, "command": "off"},
+                ]
+            ),
         ),
     ]
 
@@ -182,16 +180,25 @@ def _no_banner_rendering():
 
     from tests.mocks.web import png
 
-    with patch(
-        "app.commands.welcome.service.create_banner",
-        new=AsyncMock(return_value="https://cdn.example.com/previews/welcome-preview.png"),
-    ), patch(
-        "app.commands.welcome.service.draw_banner",
-        new=AsyncMock(side_effect=lambda *args, **kwargs: BytesIO(png())),
-    ), patch("app.core.images.shelve_later"), patch(
-        "app.core.images.upload_asset",
-        new=AsyncMock(
-            side_effect=lambda path: f"https://cdn.example.com/assets/{Path(path).name}"
+    with (
+        patch(
+            "app.commands.welcome.service.create_banner",
+            new=AsyncMock(
+                return_value="https://cdn.example.com/previews/welcome-preview.png"
+            ),
+        ),
+        patch(
+            "app.commands.welcome.service.draw_banner",
+            new=AsyncMock(side_effect=lambda *args, **kwargs: BytesIO(png())),
+        ),
+        patch("app.core.images.shelve_later"),
+        patch(
+            "app.core.images.upload_asset",
+            new=AsyncMock(
+                side_effect=lambda path: (
+                    f"https://cdn.example.com/assets/{Path(path).name}"
+                )
+            ),
         ),
     ):
         yield
@@ -287,10 +294,6 @@ def analytics_events():
     analytics.stop_recording()
 
 
-# ============================================================================
-# FIXTURES DE CONVENIENCIA - APIs
-# ============================================================================
-
 @pytest.fixture
 def twitch(deps) -> MockTwitchAPI:
     """Acesso direto ao mock da Twitch."""
@@ -302,10 +305,6 @@ def youtube(deps) -> MockYouTubeAPI:
     """Acesso direto ao mock do YouTube."""
     return deps.youtube
 
-
-# ============================================================================
-# FIXTURES DE CONVENIENCIA - DISCORD
-# ============================================================================
 
 @pytest.fixture
 def guild(deps):
@@ -343,10 +342,6 @@ def interaction(member, guild, channel) -> MockInteraction:
     return MockInteraction(user=member, guild=guild, channel=channel)
 
 
-# ============================================================================
-# AUTO-PATCH FIXTURES
-# ============================================================================
-
 @pytest.fixture
 def mock_cache():
     """Mock do cache.read_cog_data."""
@@ -361,7 +356,7 @@ def mock_banner():
 
     from tests.mocks.web import png
 
-    with patch('app.commands.welcome.service.draw_banner') as mock:
+    with patch("app.commands.welcome.service.draw_banner") as mock:
         mock.side_effect = lambda *args, **kwargs: BytesIO(png())
         yield mock
 
@@ -371,4 +366,3 @@ async def event_loop_for_every_test():
     """AUTOUSE: every test, a sync one included, runs with pytest-asyncio's loop
     current, as the code that reads `asyncio.get_event_loop()` expects."""
     yield
-

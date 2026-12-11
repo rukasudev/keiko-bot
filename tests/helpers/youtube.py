@@ -1,5 +1,6 @@
 """YouTube as the webhook and the Data API see it in a test: Google answered from
 memory behind the real client and the real API app, and the hub's signed notices."""
+
 import asyncio
 import hashlib
 import hmac
@@ -172,5 +173,8 @@ async def settle():
     """Let the announcement the request handed to the bot's loop reach the channels."""
     for _ in range(100):
         await asyncio.sleep(0.01)
-        if all(task is asyncio.current_task() or task.done() for task in asyncio.all_tasks()):
+        if all(
+            task is asyncio.current_task() or task.done()
+            for task in asyncio.all_tasks()
+        ):
             return

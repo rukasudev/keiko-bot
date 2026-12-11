@@ -155,4 +155,6 @@ async def run_birthday_command(interaction, month, day):
     """`/birthday <month> <day>` answered through the cog."""
     from app.commands.birthdays.cog import Birthday
 
-    await Birthday.birthday_personal.callback(SimpleNamespace(), interaction, month, day)
+    await Birthday.birthday_personal.callback(
+        SimpleNamespace(), interaction, month, day
+    )

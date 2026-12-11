@@ -2,6 +2,7 @@
 what the day's celebration posts and to whom, what the settings and member cards draw,
 what a panel left open writes after another panel changed the feature, the repair of
 the date schedules, and how `/birthday` says in its trace how it ended."""
+
 import asyncio
 import json
 import logging
@@ -25,6 +26,7 @@ from app.commands.birthdays.service import (
 from app.core import trace as trace_service
 from app.core.design import colour
 from app.core.servers import set_feature_enabled
+from app.core.tokens import templated
 from app.core.utils import ml
 from app.data import data, wait
 from app.forms.features import feature_for
@@ -41,12 +43,11 @@ from tests.behavioral.flows.birthdays import (
 )
 from tests.behavioral.flows.common import GUILD_ID, delete_feature, remove_item
 from tests.behavioral.harness.copy_keys import copy_text
-from app.core.tokens import templated
 from tests.behavioral.harness.locators import find_select
 from tests.generators.birthdays import last_celebrated_year, saved_birthday
-from tests.helpers.components import card_texts
 from tests.generators.events import lifecycle
 from tests.generators.moderations import recorded_server
+from tests.helpers.components import card_texts
 from tests.mocks.discord import create_guild, create_member
 
 pytestmark = [
@@ -68,6 +69,7 @@ EARLY = datetime(2000, 1, 1, tzinfo=timezone.utc)
 @pytest.fixture
 def clock(monkeypatch):
     """The moment the birthday job reads: 08:00 on 2026-05-12 where the guilds are."""
+
     class Clock:
         moment = datetime(2026, 5, 12, 8, 0, tzinfo=ZoneInfo(TIMEZONE))
 
@@ -109,9 +111,7 @@ def closed_traces():
 def repair_guild(deps):
     """A server with its birthday settings saved and no birthday yet."""
     recorded_server(deps.mongo_client, REPAIR_GUILD, timezone="UTC")
-    wait(
-        save_birthday_config(REPAIR_GUILD, channel_id="99", notification_time="14:00")
-    )
+    wait(save_birthday_config(REPAIR_GUILD, channel_id="99", notification_time="14:00"))
     return REPAIR_GUILD
 
 
@@ -136,7 +136,9 @@ async def register(guild, member_id, reminder_id, mm_dd="05-12", **fields):
         str(guild.text_channels[0].id),
         notification_time="08:00",
     )
-    saved_birthday(str(guild.id), str(member_id), mm_dd, reminder_id=reminder_id, **fields)
+    saved_birthday(
+        str(guild.id), str(member_id), mm_dd, reminder_id=reminder_id, **fields
+    )
     await set_feature_enabled(str(guild.id), FORM, True)
 
 
@@ -182,9 +184,11 @@ def fail_the_first_message(guild, error):
 def errors_in(caplog):
     """The errors the birthday job logged with its context, whatever else was logged."""
     return [
-        record for record in caplog.records
+        record
+        for record in caplog.records
         if record.levelno >= logging.ERROR
-        and getattr(getattr(record, "context", None), "flow", None) == "birthday_webhook"
+        and getattr(getattr(record, "context", None), "flow", None)
+        == "birthday_webhook"
     ]
 
 
@@ -255,7 +259,9 @@ def closed_in_place(scenario):
         and (event.get("components_v2") or event.get("embed"))
     ]
     last = json.dumps(drawn[-1], ensure_ascii=False)
-    return ml("texts.notices.closed", locale=LOCALE) in last and '"actionrow"' not in last
+    return (
+        ml("texts.notices.closed", locale=LOCALE) in last and '"actionrow"' not in last
+    )
 
 
 def said(scenario, key):
@@ -268,18 +274,22 @@ async def saved_members():
 
 
 def unneeded_schedule(guild_id, mm_dd, index):
-    wait(data().keiko_schedules.upsert_schedule(
-        birthdays_service.birthday_schedule_id(guild_id, mm_dd),
-        "birthday",
-        None,
-        due_at=EARLY + timedelta(days=index),
-    ))
+    wait(
+        data().keiko_schedules.upsert_schedule(
+            birthdays_service.birthday_schedule_id(guild_id, mm_dd),
+            "birthday",
+            None,
+            due_at=EARLY + timedelta(days=index),
+        )
+    )
 
 
 def reminder_of(guild_id, mm_dd):
-    schedule = wait(data().keiko_schedules.find_schedule(
-        birthdays_service.birthday_schedule_id(guild_id, mm_dd)
-    ))
+    schedule = wait(
+        data().keiko_schedules.find_schedule(
+            birthdays_service.birthday_schedule_id(guild_id, mm_dd)
+        )
+    )
     return (schedule or {}).get("reminder_id")
 
 
@@ -379,7 +389,8 @@ async def test_a_new_year_celebrates_again(guilds, deps):
 
 
 async def test_a_new_years_eve_birthday_delivered_after_midnight_counts_for_its_own_year(
-    guilds, clock,
+    guilds,
+    clock,
 ):
     """The year is the birthday's, not the clock's: 00:30 on 01-01 still celebrates 12-31."""
     await register(guilds.first, 555, "4031", mm_dd="12-31")
@@ -402,12 +413,15 @@ async def test_a_birthday_delivered_early_counts_for_its_own_year(guilds, clock)
     clock.moment = datetime(2026, 12, 31, 8, 0, tzinfo=ZoneInfo(TIMEZONE))
     await fire("4031", "12-31")
 
-    assert len(celebrations(guilds.first)) == 1, "the early delivery already celebrated 2026"
+    assert len(celebrations(guilds.first)) == 1, (
+        "the early delivery already celebrated 2026"
+    )
     assert stored_year(555) == 2026
 
 
 async def test_a_member_who_moves_their_birthday_after_the_celebration_waits_for_next_year(
-    guilds, clock,
+    guilds,
+    clock,
 ):
     """Decided with Lucas: at most one celebration per member, guild and year."""
     await register(guilds.first, 555, "4001", mm_dd="05-12")
@@ -428,7 +442,9 @@ async def test_a_birthday_reminder_waits_until_the_bot_is_ready(guilds, deps):
 
     job = asyncio.create_task(fire("4001"))
     await asyncio.sleep(0.05)
-    assert celebrations(guilds.first) == [], "nothing is sent before the bot sees its guilds"
+    assert celebrations(guilds.first) == [], (
+        "nothing is sent before the bot sees its guilds"
+    )
 
     ready.set()
     await asyncio.wait_for(job, timeout=1)
@@ -436,10 +452,16 @@ async def test_a_birthday_reminder_waits_until_the_bot_is_ready(guilds, deps):
     assert len(celebrations(guilds.first)) == 1
 
 
-@pytest.mark.parametrize("break_guild", [refuse_messages, delete_channel],
-                         ids=["discord-refuses", "channel-deleted"])
+@pytest.mark.parametrize(
+    "break_guild",
+    [refuse_messages, delete_channel],
+    ids=["discord-refuses", "channel-deleted"],
+)
 async def test_a_guild_that_fails_does_not_stop_the_next_and_is_counted(
-    guilds, analytics_events, caplog, break_guild,
+    guilds,
+    analytics_events,
+    caplog,
+    break_guild,
 ):
     """Both items carry one reminder: before 2026-05-10 there was one per date for every guild."""
     await register(guilds.first, 555, "4000")
@@ -454,25 +476,35 @@ async def test_a_guild_that_fails_does_not_stop_the_next_and_is_counted(
     assert len(celebrations(guilds.second)) == 1, "the next guild still celebrates"
     assert "celebrated=1 guilds_failed=1 members_failed=0" in caplog.text
     if break_guild is refuse_messages:
-        refused = [event for event in analytics_events
-                   if event["type"] == "value.blocked_by_permission"]
+        refused = [
+            event
+            for event in analytics_events
+            if event["type"] == "value.blocked_by_permission"
+        ]
         assert [event["guild_id"] for event in refused] == [str(FIRST_GUILD)]
 
 
 async def test_a_message_discord_fails_to_send_does_not_stop_the_next_member_and_is_counted(
-    guilds, caplog,
+    guilds,
+    caplog,
 ):
     """A 403 means the whole channel is closed to Keiko; any other error is about one message."""
     await register(guilds.first, 555, "4001")
     await register(guilds.first, 556, "4001")
-    fail_the_first_message(guilds.first, discord.HTTPException(
-        SimpleNamespace(status=500, reason="Internal Server Error"), "Discord is down"
-    ))
+    fail_the_first_message(
+        guilds.first,
+        discord.HTTPException(
+            SimpleNamespace(status=500, reason="Internal Server Error"),
+            "Discord is down",
+        ),
+    )
 
     with caplog.at_level("INFO"):
         await fire("4001")
 
-    assert len(celebrations(guilds.first)) == 1, "the next member still gets their message"
+    assert len(celebrations(guilds.first)) == 1, (
+        "the next member still gets their message"
+    )
     assert "celebrated=1 guilds_failed=0 members_failed=1" in caplog.text
     errors = errors_in(caplog)
     assert [record.context.user_id for record in errors] == ["555"], (
@@ -481,14 +513,22 @@ async def test_a_message_discord_fails_to_send_does_not_stop_the_next_member_and
     assert errors[0].exc_info is not None
 
 
-@pytest.mark.parametrize("error", [
-    discord.HTTPException(
-        SimpleNamespace(status=500, reason="Internal Server Error"), "Discord is down"
-    ),
-    discord.Forbidden(SimpleNamespace(status=403, reason="Forbidden"), "Missing Permissions"),
-], ids=["discord-fails", "discord-refuses"])
+@pytest.mark.parametrize(
+    "error",
+    [
+        discord.HTTPException(
+            SimpleNamespace(status=500, reason="Internal Server Error"),
+            "Discord is down",
+        ),
+        discord.Forbidden(
+            SimpleNamespace(status=403, reason="Forbidden"), "Missing Permissions"
+        ),
+    ],
+    ids=["discord-fails", "discord-refuses"],
+)
 async def test_a_message_discord_did_not_post_leaves_the_year_to_the_next_delivery(
-    guilds, error,
+    guilds,
+    error,
 ):
     """A failed post must not spend the member's year.
 
@@ -513,7 +553,8 @@ async def test_a_message_discord_did_not_post_leaves_the_year_to_the_next_delive
 
 
 async def test_an_unexpected_error_inside_the_send_is_an_error_not_a_missing_server(
-    guilds, caplog,
+    guilds,
+    caplog,
 ):
     """A real `KeyError` used to be caught as `LookupError` and read as a missing server."""
     await register(guilds.first, 555, "4001")
@@ -529,7 +570,9 @@ async def test_an_unexpected_error_inside_the_send_is_an_error_not_a_missing_ser
 
 
 async def test_a_celebration_that_cannot_be_drawn_does_not_spend_the_year(
-    guilds, monkeypatch, caplog,
+    guilds,
+    monkeypatch,
+    caplog,
 ):
     """The member is claimed once the message exists, so a drawing error leaves them for a
     retry, and the next member is still celebrated."""
@@ -542,7 +585,9 @@ async def test_a_celebration_that_cannot_be_drawn_does_not_spend_the_year(
             raise ValueError("the custom image is not a link")
         return draw(item, *args, **kwargs)
 
-    monkeypatch.setattr(birthday_handler, "build_celebration_embed", broken_for_one_member)
+    monkeypatch.setattr(
+        birthday_handler, "build_celebration_embed", broken_for_one_member
+    )
     with caplog.at_level("INFO"):
         await fire("4001")
 
@@ -552,7 +597,9 @@ async def test_a_celebration_that_cannot_be_drawn_does_not_spend_the_year(
     monkeypatch.setattr(birthday_handler, "build_celebration_embed", draw)
     await fire("4001")
 
-    assert len(celebrations(guilds.first)) == 2, "the member whose drawing failed was not spent"
+    assert len(celebrations(guilds.first)) == 2, (
+        "the member whose drawing failed was not spent"
+    )
 
 
 async def test_a_member_named_with_braces_is_celebrated_as_they_are_named(guilds):
@@ -680,13 +727,17 @@ async def test_an_edited_month_changes_the_date_on_the_card_at_once(
 ):
     await seed_config(deps)
     saved_birthday(
-        GUILD_ID, "777", "05-12",
+        GUILD_ID,
+        "777",
+        "05-12",
         message={"mode": "custom", "title": "🎂 Dia de festa", "content": MESSAGE},
     )
     scenario = await panel_of(scenario_factory, birthday_guild())
     await find_member(scenario, "Amiga")
     await scenario.click("edit:reminders_birthday$1")
-    assert message_line(scenario) == "> Parabéns, <@777>! Hoje, 12 de maio, é o seu dia!"
+    assert (
+        message_line(scenario) == "> Parabéns, <@777>! Hoje, 12 de maio, é o seu dia!"
+    )
 
     await scenario.select_option("06", target="month")
 
@@ -794,8 +845,13 @@ async def test_a_removal_of_several_members_goes_whole_or_not_at_all(deps, gone,
         "items": [{"user": {"value": "555"}}, {"user": {"value": "777"}}],
     }
     context = CommitContext(
-        GUILD_ID, "555", LOCALE, {}, datetime(2026, 11, 6, tzinfo=timezone.utc),
-        "slash", "s1",
+        GUILD_ID,
+        "555",
+        LOCALE,
+        {},
+        datetime(2026, 11, 6, tzinfo=timezone.utc),
+        "slash",
+        "s1",
     )
 
     if gone is None:
@@ -831,10 +887,12 @@ def test_a_real_birthday_behind_a_pass_of_unneeded_schedules_gets_its_reminder(
         unneeded_schedule(repair_guild, f"01-{index + 1:02d}", index)
     unneeded_schedule("no-config", "02-02", 0)
     saved_birthday(repair_guild, "7", "12-25", reminder_id=None)
-    wait(data().keiko_schedules.set_schedule_due(
-        birthdays_service.birthday_schedule_id(repair_guild, "12-25"),
-        datetime(2100, 1, 1, tzinfo=timezone.utc),
-    ))
+    wait(
+        data().keiko_schedules.set_schedule_due(
+            birthdays_service.birthday_schedule_id(repair_guild, "12-25"),
+            datetime(2100, 1, 1, tzinfo=timezone.utc),
+        )
+    )
 
     for _ in range(3):
         wait(birthdays_service.reconcile_missing_reminders(limit=REPAIR_LIMIT))
@@ -856,9 +914,14 @@ def test_a_birthday_whose_save_fails_leaves_no_schedule(
         wait(birthdays_service.upsert_birthday(repair_guild, "7", "12-25"))
 
     assert wait(birthdays_service.find_birthday(repair_guild, "7")) is None
-    assert wait(data().keiko_schedules.find_schedule(
-        birthdays_service.birthday_schedule_id(repair_guild, "12-25")
-    )) is None
+    assert (
+        wait(
+            data().keiko_schedules.find_schedule(
+                birthdays_service.birthday_schedule_id(repair_guild, "12-25")
+            )
+        )
+        is None
+    )
 
 
 async def test_a_registered_birthday_says_so_in_its_trace(
@@ -902,7 +965,10 @@ async def test_a_server_without_birthdays_refuses_with_its_reason(deps, closed_t
 
 
 def _answered(interaction):
-    sent = interaction.response.send_message.await_args or interaction.followup.send.await_args
+    sent = (
+        interaction.response.send_message.await_args
+        or interaction.followup.send.await_args
+    )
     return sent.kwargs
 
 
@@ -961,7 +1027,9 @@ async def test_the_closed_self_sign_up_refusal_is_a_card(birthday_command_on):
     Guaranteed: the refusal is a red Components V2 card, 🚨 before its title, its
     text, a divider, then the footer."""
     await birthdays_service.save_birthday_config(
-        PERSONAL_GUILD_ID, channel_id="99", notification_time="14:00",
+        PERSONAL_GUILD_ID,
+        channel_id="99",
+        notification_time="14:00",
         self_registration=False,
     )
     await set_feature_enabled(PERSONAL_GUILD_ID, "reminders_birthday", True)
@@ -1019,7 +1087,9 @@ async def test_the_self_sign_up_select_reads_yes_or_no_over_its_explanation(
         SELF_SIGN_UP[locale][0][0]
     ]
     field = copy_text(f"{SETTINGS}.self_registration.label", locale)
-    [line] = [text for text in card_texts(scenario.current_message.view) if field in text]
+    [line] = [
+        text for text in card_texts(scenario.current_message.view) if field in text
+    ]
     assert line.endswith(f"> {SELF_SIGN_UP[locale][0][0]}")
 
 
@@ -1080,13 +1150,18 @@ async def test_a_member_already_on_the_list_is_refused_when_picked_on_the_add_ca
     await scenario.select_option("Tester", target="user")
 
     said = [
-        event for event in scenario.outputs[start:]
+        event
+        for event in scenario.outputs[start:]
         if event.get("actor") == "bot" and event.get("content")
     ]
-    member = "reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config"
+    member = (
+        "reminders_birthday.form.steps.reminders_birthday.steps.birthday_member_config"
+    )
     label = copy_text(f"{member}.sections.member.label", "pt-br")
     assert [event["content"] for event in said] == [
-        copy_text("errors.item_already_listed.overrides.0.message", "pt-br", field=label)
+        copy_text(
+            "errors.item_already_listed.overrides.0.message", "pt-br", field=label
+        )
     ]
     assert not card.deleted and scenario.live_messages[-2] is card
     shown = "\n".join(card_texts(card.view))

@@ -6,6 +6,7 @@ state and an optional filter-by-member round trip. The blocked-links list and
 both history screens (manager, log inspection) consume it; this suite pins the
 primitive's own contract so every consumer inherits it.
 """
+
 import discord
 import pytest
 
@@ -118,7 +119,8 @@ async def test_records_render_paginated_and_ephemeral(lists, scenario_factory):
 
 
 async def test_no_records_without_empty_copy_still_sends_the_pagination(
-        lists, scenario_factory):
+    lists, scenario_factory
+):
     """The history screens' shape: a Records block without `empty` sends the
     (empty) pagination, exactly as it did before the extraction."""
     scenario = scenario_factory(locale="pt-br")
@@ -130,14 +132,16 @@ async def test_no_records_without_empty_copy_still_sends_the_pagination(
 
 
 async def test_empty_state_replaces_the_pagination_when_copy_is_provided(
-        lists, scenario_factory):
+    lists, scenario_factory
+):
     scenario = scenario_factory(locale="pt-br")
     await _browser(fetch=lambda i, uid: [], copy="lists.ui.records.quiet").send(
         scenario.interaction()
     )
 
     listing = scenario.expect_message(
-        title_contains="Registros", description_contains="Nada por aqui ainda!")
+        title_contains="Registros", description_contains="Nada por aqui ainda!"
+    )
     assert not listing.get("components"), "the empty state carries no pagination"
 
 
@@ -315,7 +319,9 @@ async def test_a_records_block_draws_the_description_its_facts_choose(
     lists, scenario_factory, done, intro
 ):
     scenario = scenario_factory(locale="pt-br")
-    browser = _browser(copy="lists.ui.records.reviewed", facts=facts("lists", done=done))
+    browser = _browser(
+        copy="lists.ui.records.reviewed", facts=facts("lists", done=done)
+    )
 
     await browser.send(scenario.interaction())
 
@@ -335,7 +341,8 @@ def _listed_names(scenario) -> list:
 async def _pick(scenario, label: str) -> None:
     await scenario.click(_by_kind("label"))
     [select] = [
-        item for item in scenario.current_message.view.children
+        item
+        for item in scenario.current_message.view.children
         if isinstance(item, discord.ui.Select)
     ]
     await scenario.select_option(
@@ -365,11 +372,14 @@ async def test_a_filter_by_option_picks_one_of_them_or_all(lists, scenario_facto
 
     await scenario.click(_by_kind("label"))
     [select] = [
-        item for item in scenario.current_message.view.children
+        item
+        for item in scenario.current_message.view.children
         if isinstance(item, discord.ui.Select)
     ]
     assert [option.label for option in select.options] == [
-        _by_kind("every"), "Alpha", "Beta"
+        _by_kind("every"),
+        "Alpha",
+        "Beta",
     ]
     await scenario.click(ml("buttons.cancel.label", locale="pt-br"))
     await _pick(scenario, "Beta")
@@ -388,7 +398,9 @@ class _Replied:
 
 
 async def _paged(thumbnail):
-    view = PaginationView(None, "T", "d", {"a": "b"}, thumbnail=thumbnail, locale="pt-br")
+    view = PaginationView(
+        None, "T", "d", {"a": "b"}, thumbnail=thumbnail, locale="pt-br"
+    )
     return view.create_embed(["a"])
 
 
@@ -412,7 +424,8 @@ async def _embedded(thumbnail):
     ],
 )
 async def test_a_list_sits_beside_keikos_nerd_picture_unless_told_otherwise(
-        lists, drawn, thumbnail, beside):
+    lists, drawn, thumbnail, beside
+):
     """A paged list, the list a prefix command answers with and the standard embed
     sit beside Keiko's nerd picture when told no picture, beside none when told an
     empty one, and beside the one they are told otherwise."""

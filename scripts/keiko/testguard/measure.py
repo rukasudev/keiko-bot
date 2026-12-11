@@ -9,10 +9,10 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from scripts.keiko.testguard import mutate
 from scripts.keiko.testguard.plugin import REPORT, SELECT
@@ -89,10 +89,10 @@ class Run:
 
     code: int
     seconds: float
-    results: Dict[str, Dict[str, object]] = field(default_factory=dict)
+    results: dict[str, dict[str, object]] = field(default_factory=dict)
     timed_out: bool = False
 
-    def failing(self) -> List[str]:
+    def failing(self) -> list[str]:
         """The tests that failed or errored, in id order."""
         return sorted(
             nodeid
@@ -110,7 +110,20 @@ def log(message: str) -> None:
     )
 
 
-def _tracked(source: Path) -> List[str]:
+def copy_tree(source: Path, target: Path) -> Path:
+    """A copy of the working tree, tracked and untracked files, without git or venv."""
+    target.mkdir(parents=True, exist_ok=True)
+    for name in _tracked(source):
+        origin = source / name
+        if not origin.is_file() or origin.is_symlink():
+            continue
+        destination = target / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(origin, destination)
+    return target
+
+
+def _tracked(source: Path) -> list[str]:
     try:
         listed = subprocess.run(
             ["git", "-C", str(source), "ls-files", "-co", "--exclude-standard", "-z"],
@@ -127,26 +140,7 @@ def _tracked(source: Path) -> List[str]:
         return found
 
 
-def copy_tree(source: Path, target: Path) -> Path:
-    """A copy of the working tree, tracked and untracked files, without git or venv."""
-    target.mkdir(parents=True, exist_ok=True)
-    for name in _tracked(source):
-        origin = source / name
-        if not origin.is_file() or origin.is_symlink():
-            continue
-        destination = target / name
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(origin, destination)
-    return target
-
-
-def _git(source: Path, *args: str) -> str:
-    return subprocess.run(
-        ["git", "-C", str(source), *args], capture_output=True, check=True, text=True
-    ).stdout.strip()
-
-
-def commit(source: Path) -> Dict[str, object]:
+def commit(source: Path) -> dict[str, object]:
     """HEAD, the tree hash of its app/, and whether the working tree differs from it."""
     try:
         return {
@@ -166,14 +160,20 @@ def commit(source: Path) -> Dict[str, object]:
         }
 
 
+def _git(source: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(source), *args], capture_output=True, check=True, text=True
+    ).stdout.strip()
+
+
 def pytest(
     tree: Path,
     work: Path,
     name: str,
     args: Sequence[str],
-    select: Optional[Sequence[str]] = None,
-    timeout: Optional[float] = None,
-    env: Optional[Dict[str, str]] = None,
+    select: Sequence[str] | None = None,
+    timeout: float | None = None,
+    env: dict[str, str] | None = None,
 ) -> Run:
     """Run pytest in `tree` with the guard plugin; outcomes go to `work/<name>.json`."""
     report = work / f"{name}.json"
@@ -224,7 +224,7 @@ def pytest(
     return Run(code=code, seconds=seconds, results=results, timed_out=timed_out)
 
 
-def parallel(jobs: Iterable[Callable[[], object]], workers: int) -> List[object]:
+def parallel(jobs: Iterable[Callable[[], object]], workers: int) -> list[object]:
     """Run the jobs on a pool of threads, each job one subprocess, in submit order."""
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
         futures = [pool.submit(job) for job in jobs]
@@ -233,17 +233,18 @@ def parallel(jobs: Iterable[Callable[[], object]], workers: int) -> List[object]
 
 def confirmed(
     tree: Path, work: Path, name: str, run: Run
-) -> Tuple[List[str], List[str]]:
+) -> tuple[list[str], list[str]]:
     """The run's failures split into those that fail again alone and those that pass."""
     failing = run.failing()
     if not failing:
         return [], []
+
     again = pytest(tree, work, f"{name}-again", _files(failing, tree), select=failing)
     still = [nodeid for nodeid in failing if nodeid in again.failing()]
     return still, [nodeid for nodeid in failing if nodeid not in still]
 
 
-def _files(nodeids: Iterable[str], tree: Path) -> List[str]:
+def _files(nodeids: Iterable[str], tree: Path) -> list[str]:
     files = sorted({nodeid.split("::", 1)[0] for nodeid in nodeids})
     if not any(path.startswith("tests/") for path in files):
         anchor = min(tree.glob("tests/test_*.py"), default=None)
@@ -252,9 +253,9 @@ def _files(nodeids: Iterable[str], tree: Path) -> List[str]:
     return sorted(files, key=lambda path: not path.startswith("tests/"))
 
 
-def by_file(results: Dict[str, Dict[str, object]]) -> Dict[str, Tuple[float, int]]:
+def by_file(results: dict[str, dict[str, object]]) -> dict[str, tuple[float, int]]:
     """Seconds and test count of every test file in a run."""
-    totals: Dict[str, Tuple[float, int]] = {}
+    totals: dict[str, tuple[float, int]] = {}
     for nodeid, result in results.items():
         path = nodeid.split("::", 1)[0]
         seconds, count = totals.get(path, (0.0, 0))
@@ -262,9 +263,9 @@ def by_file(results: Dict[str, Dict[str, object]]) -> Dict[str, Tuple[float, int
     return totals
 
 
-def suite_summary(run: Run, still: List[str], flaky: List[str]) -> Dict[str, object]:
+def suite_summary(run: Run, still: list[str], flaky: list[str]) -> dict[str, object]:
     """The time section: counts, wall time and the twenty slowest files."""
-    outcomes: Dict[str, int] = {}
+    outcomes: dict[str, int] = {}
     for result in run.results.values():
         outcomes[str(result["outcome"])] = outcomes.get(str(result["outcome"]), 0) + 1
     files = by_file(run.results)
@@ -322,9 +323,9 @@ def ranges(lines: Iterable[int]) -> str:
     return ",".join(parts)
 
 
-def lines_of(ranges: str) -> List[int]:
+def lines_of(ranges: str) -> list[int]:
     """The line numbers a ranges string such as `3-5,9` names."""
-    found: List[int] = []
+    found: list[int] = []
     for part in filter(None, ranges.split(",")):
         first, _, last = part.partition("-")
         found.extend(range(int(first), int(last or first) + 1))
@@ -336,7 +337,7 @@ def is_app_module(path: str) -> bool:
     return path.startswith("app/") and not path.endswith("_test.py")
 
 
-def coverage_summary(tree: Path, data: Path, work: Path) -> Dict[str, object]:
+def coverage_summary(tree: Path, data: Path, work: Path) -> dict[str, object]:
     """Line and branch coverage of every app module, with its missing lines."""
     import coverage
 
@@ -346,7 +347,7 @@ def coverage_summary(tree: Path, data: Path, work: Path) -> Dict[str, object]:
     measured.json_report(outfile=str(report), ignore_errors=True)
     files = json.loads(report.read_text(encoding="utf-8"))["files"]
 
-    modules: Dict[str, Dict[str, object]] = {}
+    modules: dict[str, dict[str, object]] = {}
     for name, detail in files.items():
         relative = os.path.relpath(name, tree) if os.path.isabs(name) else name
         if not is_app_module(relative):
@@ -366,9 +367,9 @@ def coverage_summary(tree: Path, data: Path, work: Path) -> Dict[str, object]:
     return {"modules": dict(sorted(modules.items())), **totals(modules)}
 
 
-def merged(first: Dict[str, object], second: Dict[str, object]) -> Dict[str, object]:
+def merged(first: dict[str, object], second: dict[str, object]) -> dict[str, object]:
     """Two coverage passes as one: a line either pass ran is covered, a flip noted."""
-    modules: Dict[str, Dict[str, object]] = {}
+    modules: dict[str, dict[str, object]] = {}
     for name, one in first["modules"].items():
         two = second["modules"].get(name, one)
         if "statements" not in one or "statements" not in two:
@@ -390,7 +391,7 @@ def merged(first: Dict[str, object], second: Dict[str, object]) -> Dict[str, obj
     return {"modules": modules, **totals(modules)}
 
 
-def totals(modules: Dict[str, Dict[str, object]]) -> Dict[str, Dict[str, object]]:
+def totals(modules: dict[str, dict[str, object]]) -> dict[str, dict[str, object]]:
     """The line and branch totals of a coverage section's modules."""
     measured = [module for module in modules.values() if "statements" in module]
     lines = sum(int(module["statements"]) for module in measured)
@@ -415,10 +416,10 @@ def _percent(part: int, whole: int) -> float:
     return round(100.0 * part / whole, 2) if whole else 0.0
 
 
-def area_files(tree: Path) -> Dict[str, List[str]]:
+def area_files(tree: Path) -> dict[str, list[str]]:
     """The modules each mutant area draws from: the code that matters most."""
 
-    def listed(pattern: str, keep: Callable[[Path], bool]) -> List[str]:
+    def listed(pattern: str, keep: Callable[[Path], bool]) -> list[str]:
         return sorted(
             str(path.relative_to(tree)) for path in tree.glob(pattern) if keep(path)
         )
@@ -451,8 +452,8 @@ def area_of(identifier: str) -> str:
 
 
 def plan(
-    tree: Path, ids: Optional[Sequence[str]]
-) -> Tuple[List[mutate.Mutant], List[str]]:
+    tree: Path, ids: Sequence[str] | None
+) -> tuple[list[mutate.Mutant], list[str]]:
     """The mutants to run: the baseline's ids when given, else the seeded sample."""
     if ids:
         found, gone = [], []
@@ -463,7 +464,8 @@ def plan(
             else:
                 found.append(mutant)
         return found, gone
-    chosen: List[mutate.Mutant] = []
+
+    chosen: list[mutate.Mutant] = []
     for area, files in area_files(tree).items():
         chosen.extend(mutate.sample(tree, files, QUOTAS[area], SEED))
     return chosen, []
@@ -471,14 +473,14 @@ def plan(
 
 def covering_tests(
     data: Path, tree: Path, mutants: Sequence[mutate.Mutant], every: Sequence[str]
-) -> Dict[str, List[str]]:
+) -> dict[str, list[str]]:
     """The tests that reached each mutant's lines; every test for import-time lines."""
     import coverage
 
     store = coverage.CoverageData(str(data))
     store.read()
-    by_path: Dict[str, Dict[int, List[str]]] = {}
-    tests: Dict[str, List[str]] = {}
+    by_path: dict[str, dict[int, list[str]]] = {}
+    tests: dict[str, list[str]] = {}
     for mutant in mutants:
         if mutant.path not in by_path:
             by_path[mutant.path] = store.contexts_by_lineno(str(tree / mutant.path))
@@ -493,24 +495,17 @@ def covering_tests(
     return tests
 
 
-def _ordered(tests: Sequence[str], seconds: Dict[str, float]) -> List[str]:
-    weight: Dict[str, float] = {}
-    for nodeid in tests:
-        path = nodeid.split("::", 1)[0]
-        weight[path] = weight.get(path, 0.0) + seconds.get(nodeid, 1.0)
-    return sorted(tests, key=lambda nodeid: weight[nodeid.split("::", 1)[0]])
-
-
 def run_mutant(
     tree: Path,
     work: Path,
     mutant: mutate.Mutant,
     tests: Sequence[str],
-    seconds: Dict[str, float],
-) -> Dict[str, object]:
+    seconds: dict[str, float],
+) -> dict[str, object]:
     """Apply a mutant to a worker copy, run the tests reaching it, restore the file."""
     if not tests:
         return {"status": "uncovered", "tests": 0}
+
     target = tree / mutant.path
     original = target.read_text(encoding="utf-8")
     ordered = _ordered(tests, seconds)
@@ -537,11 +532,21 @@ def run_mutant(
     }
 
 
+def _ordered(tests: Sequence[str], seconds: dict[str, float]) -> list[str]:
+    weight: dict[str, float] = {}
+    for nodeid in tests:
+        path = nodeid.split("::", 1)[0]
+        weight[path] = weight.get(path, 0.0) + seconds.get(nodeid, 1.0)
+    return sorted(tests, key=lambda nodeid: weight[nodeid.split("::", 1)[0]])
+
+
 def _status(run: Run) -> str:
     if run.timed_out:
         return "timeout"
+
     if run.code == 0:
         return "survived"
+
     if run.code in (1, 2, 3, 4):
         return "killed"
     return "error"
@@ -551,17 +556,17 @@ def run_mutants(
     source: Path,
     work: Path,
     mutants: Sequence[mutate.Mutant],
-    tests: Dict[str, List[str]],
-    seconds: Dict[str, float],
+    tests: dict[str, list[str]],
+    seconds: dict[str, float],
     workers: int,
-) -> Dict[str, Dict[str, object]]:
+) -> dict[str, dict[str, object]]:
     """Every mutant on a pool of worker copies, the costliest first."""
-    copies: List[Path] = []
+    copies: list[Path] = []
     for number in range(workers):
         copies.append(copy_tree(source, work / f"worker{number}"))
     free = list(copies)
     lock = threading.Lock()
-    results: Dict[str, Dict[str, object]] = {}
+    results: dict[str, dict[str, object]] = {}
     done = [0]
 
     def job(mutant: mutate.Mutant) -> None:
@@ -588,10 +593,10 @@ def run_mutants(
 
 
 def mutant_summary(
-    results: Dict[str, Dict[str, object]], gone: Sequence[str]
-) -> Dict[str, object]:
+    results: dict[str, dict[str, object]], gone: Sequence[str]
+) -> dict[str, object]:
     """Killed, survived, timeout and uncovered per area, and every id's status."""
-    areas: Dict[str, Dict[str, int]] = {}
+    areas: dict[str, dict[str, int]] = {}
     for identifier, result in results.items():
         counts = areas.setdefault(
             area_of(identifier),
@@ -610,15 +615,16 @@ def mutant_summary(
 
 def change_job(
     source: Path, work: Path, change: Change
-) -> Callable[[], Dict[str, object]]:
+) -> Callable[[], dict[str, object]]:
     """A job that applies one standard change to its own copy and runs the suite."""
 
-    def job() -> Dict[str, object]:
+    def job() -> dict[str, object]:
         tree = copy_tree(source, work / f"change-{change.key}")
         target = tree / change.path
         text = target.read_text(encoding="utf-8")
         if text.count(change.old) != 1:
             return {"title": change.title, "applies": False}
+
         target.write_text(text.replace(change.old, change.new), encoding="utf-8")
         run = pytest(tree, work, f"change-{change.key}", list(SUITE))
         still, flaky = confirmed(tree, work, f"change-{change.key}", run)
@@ -638,7 +644,7 @@ def change_job(
     return job
 
 
-def work_dir(requested: Optional[str]) -> Path:
+def work_dir(requested: str | None) -> Path:
     """The folder that holds the copies: the one asked for, or a fresh temporary one."""
     if requested:
         path = Path(requested)

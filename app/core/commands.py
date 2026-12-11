@@ -345,6 +345,7 @@ class YamlType:
         while the type waits for its schema."""
         if not self.schema:
             return None
+
         module, _, name = self.schema.partition(":")
         model: type[BaseModel] = getattr(import_module(module), name)
         return model

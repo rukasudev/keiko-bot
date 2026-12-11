@@ -1,7 +1,8 @@
 """analytics.keiko: Keiko's own counters, summed over every server, one per `_id`."""
 
+from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any, List, Mapping, Optional, Sequence
+from typing import Any
 
 from pymongo import UpdateOne
 
@@ -15,7 +16,7 @@ class Keiko(Repository):
         self,
         increments: Mapping[str, Mapping[str, int]],
         moment: datetime,
-        on_insert: Optional[Mapping[str, Mapping[str, Any]]] = None,
+        on_insert: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> Any:
         """Add `{_id: {path: amount}}` in one round trip, `on_insert` naming a new
         counter."""
@@ -41,7 +42,7 @@ class Keiko(Repository):
         ]
         return await self._collection.bulk_write(operations, ordered=False)
 
-    async def find_counters(self, counter_ids: Sequence[str]) -> List[Document]:
+    async def find_counters(self, counter_ids: Sequence[str]) -> list[Document]:
         """The counters named, those that exist."""
         return await self._collection.find(
             {"_id": {"$in": list(counter_ids)}}

@@ -34,6 +34,7 @@ that asked for it. Not guaranteed: a change made outside this process (v0.9.0
 running alongside, a manual edit) is read only when the cached entry expires,
 and during a Mongo outage not until Mongo answers again.
 """
+
 import asyncio
 import logging
 from datetime import datetime, timezone
@@ -46,12 +47,11 @@ from pymongo.errors import ServerSelectionTimeoutError
 from redis.exceptions import ConnectionError as RedisConnectionError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
-from app.data import data, wait
 from app import logger as logger_module
 from app.constants import DBConfigs
-from app.core import cache
-from app.core import servers
+from app.core import cache, servers
 from app.core import trace as trace_service
+from app.data import data, wait
 from app.forms.features import feature_for
 from app.forms.features.feature import CommitContext
 from tests.generators.moderations import recorded_server, seed_cog
@@ -143,7 +143,9 @@ class _Posted:
 def log_channel():
     """What the admin log channel receives, through the handlers the bot installs."""
     sends = []
-    channel = SimpleNamespace(send=lambda **kwargs: (sends.append(kwargs), _Posted())[1])
+    channel = SimpleNamespace(
+        send=lambda **kwargs: (sends.append(kwargs), _Posted())[1]
+    )
     bot = SimpleNamespace(
         loop=MagicMock(),
         config=SimpleNamespace(
@@ -216,7 +218,9 @@ def test_a_redis_outage_costs_one_call_and_one_line_per_window(
         for _message in range(10):
             read()
         assert len(calls["get"]) == 1, "Redis is skipped for a while after it failed"
-        assert len(warnings_about(caplog, "Redis")) == 1, "one line, not one per message"
+        assert len(warnings_about(caplog, "Redis")) == 1, (
+            "one line, not one per message"
+        )
 
         clock[0] += DBConfigs.COG_CACHE_WARN_SECONDS + 1
         for _message in range(3):
@@ -245,9 +249,13 @@ async def test_an_outage_inside_a_listener_posts_one_warning_per_window(
     await on_message()
 
     posted = [
-        sent["embed"] for sent in log_channel if "Redis" in str(sent["embed"].description)
+        sent["embed"]
+        for sent in log_channel
+        if "Redis" in str(sent["embed"].description)
     ]
-    assert len(posted) == 2, "the outage warning stayed inside the listener's silent trace"
+    assert len(posted) == 2, (
+        "the outage warning stayed inside the listener's silent trace"
+    )
 
 
 def test_invalidations_during_a_redis_outage_cost_no_redis_call(deps, monkeypatch):
@@ -275,7 +283,9 @@ def test_redis_answering_an_invalidation_is_read_again_at_once(deps, monkeypatch
     def get(key):
         gets.append(key)
         if down[0]:
-            raise RedisConnectionError("Error 111 connecting to redis. Connection refused.")
+            raise RedisConnectionError(
+                "Error 111 connecting to redis. Connection refused."
+            )
         return original_get(key)
 
     monkeypatch.setattr(deps.redis_client, "get", get)
@@ -347,7 +357,9 @@ def test_during_a_mongo_outage_a_setting_never_read_fails_at_once(deps, monkeypa
 def test_the_last_known_settings_are_bounded(deps, monkeypatch):
     monkeypatch.setattr(DBConfigs, "COG_CACHE_LAST_KNOWN_SIZE", 2)
     for guild_id in ("1", "2", "3"):
-        seed_cog(deps.mongo_client, "block_links", {**BLOCK_LINKS, "guild_id": guild_id})
+        seed_cog(
+            deps.mongo_client, "block_links", {**BLOCK_LINKS, "guild_id": guild_id}
+        )
         read(guild_id)
     for guild_id in ("1", "2", "3"):
         deps.redis_client.delete(f"cache:cog:{guild_id}:block_links")
@@ -404,7 +416,9 @@ async def test_a_mongo_outage_serves_the_last_known_server_settings(
     assert len(warnings_about(caplog, "Mongo")) == 1
 
 
-async def test_a_mongo_outage_with_no_server_settings_read_still_fails(deps, monkeypatch):
+async def test_a_mongo_outage_with_no_server_settings_read_still_fails(
+    deps, monkeypatch
+):
     recorded_server(deps.mongo_client, GUILD_ID)
     settings_mongo_is_down(monkeypatch, deps)
 
@@ -453,7 +467,9 @@ def test_a_disable_racing_the_redis_write_never_leaves_the_old_settings(
     monkeypatch.setattr(deps.redis_client, "setex", setex_after_a_disable)
     read()
 
-    assert deps.redis_client.get(KEY) is None, "the Disable was undone by the read's write"
+    assert deps.redis_client.get(KEY) is None, (
+        "the Disable was undone by the read's write"
+    )
     assert read() is None
 
 
@@ -469,7 +485,9 @@ def test_a_disable_skipped_during_a_redis_blip_is_sent_when_redis_answers(
 
     def get(key):
         if down[0]:
-            raise RedisConnectionError("Error 111 connecting to redis. Connection refused.")
+            raise RedisConnectionError(
+                "Error 111 connecting to redis. Connection refused."
+            )
         return original_get(key)
 
     monkeypatch.setattr(deps.redis_client, "get", get)
@@ -498,7 +516,9 @@ def test_a_redis_write_that_lands_and_then_fails_never_serves_the_old_settings(
         original_setex(key, seconds, value)
         raise RedisTimeoutError("Timeout reading from socket")
 
-    monkeypatch.setattr(deps.redis_client, "setex", setex_after_a_disable_then_timed_out)
+    monkeypatch.setattr(
+        deps.redis_client, "setex", setex_after_a_disable_then_timed_out
+    )
     read()
     clock[0] += DBConfigs.COG_CACHE_RETRY_SECONDS + 1
 
@@ -530,7 +550,9 @@ def test_a_disable_queued_behind_a_delete_in_flight_is_still_sent(deps, monkeypa
     def delete_while_a_message_reads(*keys):
         monkeypatch.setattr(deps.redis_client, "delete", original_delete)
         deleted = original_delete(*keys)
-        monkeypatch.setattr(deps.redis_client, "setex", setex_after_a_blip_and_a_disable)
+        monkeypatch.setattr(
+            deps.redis_client, "setex", setex_after_a_blip_and_a_disable
+        )
         read()
         return deleted
 
@@ -553,9 +575,7 @@ def test_a_stale_redis_entry_is_never_kept_as_the_last_known_settings(
         read()
 
 
-def test_a_read_racing_a_disable_never_keeps_or_caches_what_it_read(
-    deps, monkeypatch
-):
+def test_a_read_racing_a_disable_never_keeps_or_caches_what_it_read(deps, monkeypatch):
     collection = deps.mongo_client.guild.cogs
     collection.insert_one(dict(BLOCK_LINKS))
     original = collection.find_one

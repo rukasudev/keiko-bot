@@ -33,8 +33,8 @@ real one never returns. The tests send a real SIGTERM to the test process
 while a fake bot runs.
 """
 
-import importlib
 import asyncio
+import importlib
 import logging
 import os
 import signal
@@ -48,10 +48,10 @@ import discord
 import pytest
 
 import app.data as data_layer
-from app.constants import DBConfigs, Dependencies, LogTypes
-from app.data import data, wait
-from app.core import analytics, analytics_writer, debug_logs, tallies, threads
 from app.bot import DiscordBot
+from app.constants import DBConfigs, Dependencies, LogTypes
+from app.core import analytics, analytics_writer, debug_logs, tallies, threads
+from app.data import data, wait
 from tests.generators.events import record_event
 
 bot_module = importlib.import_module("app.bot")
@@ -382,7 +382,9 @@ def test_a_sigterm_closes_the_bot_and_writes_both_queues_before_the_process_ends
     assert stored.exits == [(0, 1, 1)], "the process ends with 0, after both writes"
 
 
-async def test_closing_the_bot_lets_a_batch_being_written_finish_first(stored, slow_batch):
+async def test_closing_the_bot_lets_a_batch_being_written_finish_first(
+    stored, slow_batch
+):
     """The flush loop writes on the bot's loop; closing the bot unloads the cog, which
     lets the batch under way end before the last flush and the Mongo client close."""
     from app.core.jobs import Analytics
@@ -824,6 +826,7 @@ def test_a_blocking_call_runs_on_keikos_own_pool():
     closing the loop drops the calls still queued and waits for none under way. Every test
     runs its own loop and closes it the way `asyncio.run` does inside discord.py's `Bot.run`.
     """
+
     async def main():
         threads.install()
         return await threads.to_thread(thread_name)
@@ -918,6 +921,26 @@ def test_closing_the_loop_drops_the_calls_still_queued():
     assert ran == [], "a call that never started is not started after the stop"
 
 
+def keiko():
+    return DiscordBot(
+        SimpleNamespace(
+            PREFIX="ke!",
+            APPLICATION_ID=1,
+            OWNER_ID=2,
+            STATUS=discord.Status.online,
+            ACTIVITY=discord.ActivityType.playing,
+            DESCRIPTION="Keiko",
+            WEBHOOK_URL="https://keiko.test/v1/webhooks",
+            NOTION_TOKEN="token",
+            NOTION_DATABASE_ID="database",
+            NOTION_ENABLED=False,
+            YOUTUBE_API_KEY="key",
+            REMINDER_APPLICATION_ID="1",
+            REMINDER_API_KEY="api-key",
+        )
+    )
+
+
 @pytest.mark.usefixtures("forget_the_pool")
 def test_the_bot_installs_the_pool_before_any_cog_loads(monkeypatch):
     seen = []
@@ -935,24 +958,6 @@ def test_the_bot_installs_the_pool_before_any_cog_loads(monkeypatch):
     run(bot.setup_hook())
 
     assert len(seen) == 1 and seen[0].startswith("keiko-io")
-
-
-def keiko():
-    return DiscordBot(SimpleNamespace(
-        PREFIX="ke!",
-        APPLICATION_ID=1,
-        OWNER_ID=2,
-        STATUS=discord.Status.online,
-        ACTIVITY=discord.ActivityType.playing,
-        DESCRIPTION="Keiko",
-        WEBHOOK_URL="https://keiko.test/v1/webhooks",
-        NOTION_TOKEN="token",
-        NOTION_DATABASE_ID="database",
-        NOTION_ENABLED=False,
-        YOUTUBE_API_KEY="key",
-        REMINDER_APPLICATION_ID="1",
-        REMINDER_API_KEY="api-key",
-    ))
 
 
 def changes_while_open(deps, monkeypatch, seconds):
@@ -976,7 +981,9 @@ def stored_changes(deps):
 
 
 @pytest.mark.usefixtures("forget_the_pool")
-def test_closing_the_bot_writes_the_pool_call_and_the_change_under_way(deps, monkeypatch):
+def test_closing_the_bot_writes_the_pool_call_and_the_change_under_way(
+    deps, monkeypatch
+):
     """Broke as: `DiscordBot.close` closed the Mongo client while a pool call and a
     change written on the loop were still under way, and both were lost.
 

@@ -1,4 +1,5 @@
-from typing import Any, Callable, Dict, List, Optional
+from collections.abc import Callable
+from typing import Any
 
 import discord
 
@@ -12,6 +13,7 @@ def change_label(cog_key: str, locale: Any) -> str:
     """The feature a change happened in, as /setup names it, else its key."""
     if cog_key == Commands.SERVER_SETTINGS_KEY:
         return str(ml("texts.server_settings", locale=locale))
+
     command = setup_feature(cog_key)
     if command is None:
         return f"`{cog_key}`"
@@ -19,10 +21,10 @@ def change_label(cog_key: str, locale: Any) -> str:
 
 
 def parse_history_data(
-    data: List[Dict[str, Any]],
+    data: list[dict[str, Any]],
     interaction: discord.Interaction,
-    label_for: Optional[Callable[[str], str]] = None,
-) -> Dict[str, Any]:
+    label_for: Callable[[str], str] | None = None,
+) -> dict[str, Any]:
     """Each change as a numbered field: what changed, then who did it and when."""
     locale = interaction.locale
     by = ml("commands.records.history.lines.by", locale=locale)

@@ -5,16 +5,17 @@ rejected value and the abandonment all happened inside button clicks, which
 open no trace. This suite pins the message that replaced that.
 """
 
+import asyncio
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
-from app.data import wait
 from app.constants import Commands as constants
 from app.core import analytics, journey
 from app.core.trace import trace_scope
-import asyncio
-from datetime import datetime, timedelta, timezone
-from tests.helpers.loop import MIN_TICKS, TICK_SECONDS, slow, ticks_while
+from app.data import wait
 from tests.generators.events import age_events, record_event
+from tests.helpers.loop import MIN_TICKS, TICK_SECONDS, slow, ticks_while
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("journey")]
 
@@ -34,14 +35,18 @@ def journey_isolation():
 def published():
     """Captures every render the publisher was asked to do."""
     renders = []
-    journey.set_publisher(lambda story: renders.append({
-        "id": story.id,
-        "result": story.result,
-        "lines": [line["message"] for line in story.lines],
-        "finished": bool(story.finished_at),
-        "is_journey": story.is_journey,
-        "truncated": story.truncated,
-    }))
+    journey.set_publisher(
+        lambda story: renders.append(
+            {
+                "id": story.id,
+                "result": story.result,
+                "lines": [line["message"] for line in story.lines],
+                "finished": bool(story.finished_at),
+                "is_journey": story.is_journey,
+                "truncated": story.truncated,
+            }
+        )
+    )
     return renders
 
 
@@ -53,17 +58,25 @@ def lines_now(session=SESSION):
 
 def start(**kwargs):
     return journey.open_journey(
-        SESSION, "moderations block links",
-        guild_id="1", user_id="9", feature="block_links", source="slash",
+        SESSION,
+        "moderations block links",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
         **kwargs,
     )
 
 
 def event(name, session=SESSION, **props):
     return {
-        "type": name, "session_id": session, "guild_id": "1",
-        "actor": {"kind": "user", "id": "9"}, "cog": "block_links",
-        "props": {"source": "slash", **props}, "ts": None,
+        "type": name,
+        "session_id": session,
+        "guild_id": "1",
+        "actor": {"kind": "user", "id": "9"},
+        "cog": "block_links",
+        "props": {"source": "slash", **props},
+        "ts": None,
     }
 
 
@@ -71,7 +84,9 @@ def test_opening_twice_reuses_the_same_story(published):
     first = start()
     second = start()
 
-    assert first is second, "a sub-form shares the session and must not open a second message"
+    assert first is second, (
+        "a sub-form shares the session and must not open a second message"
+    )
 
 
 def test_the_session_starts_as_in_progress(published):
@@ -84,7 +99,9 @@ def test_events_of_the_session_become_lines_in_order(published):
     start()
     journey.record(event("feature.setup_opened"))
     journey.record(event("setup.step_viewed", step_key="mode", step_action="options"))
-    journey.record(event("setup.step_viewed", step_key="custom_links", step_action="roles"))
+    journey.record(
+        event("setup.step_viewed", step_key="custom_links", step_action="roles")
+    )
 
     assert lines_now() == [
         "setup opened",
@@ -95,17 +112,23 @@ def test_events_of_the_session_become_lines_in_order(published):
 
 def test_events_of_another_session_are_ignored(published):
     start()
-    journey.record(event("setup.step_viewed", session="other", step_key="x", step_action="y"))
+    journey.record(
+        event("setup.step_viewed", session="other", step_key="x", step_action="y")
+    )
 
     assert lines_now() == []
 
 
 def test_a_rejected_value_names_the_field_and_the_error_never_the_text(published):
     start()
-    journey.record(event(
-        "setup.validation_failed", step_key="custom_link",
-        error_key="link-not-recognized", attempt_n=2,
-    ))
+    journey.record(
+        event(
+            "setup.validation_failed",
+            step_key="custom_link",
+            error_key="link-not-recognized",
+            attempt_n=2,
+        )
+    )
 
     line = lines_now()[-1]
     assert "custom_link" in line
@@ -129,11 +152,14 @@ def test_an_edit_without_key_names_still_says_how_many_changed(published):
     assert "3 field(s)" in lines_now()[-1]
 
 
-@pytest.mark.parametrize("event_name,action", [
-    ("config.changed", "edited"),
-    ("feature.paused", "paused"),
-    ("feature.unpaused", "resumed"),
-])
+@pytest.mark.parametrize(
+    "event_name,action",
+    [
+        ("config.changed", "edited"),
+        ("feature.paused", "paused"),
+        ("feature.unpaused", "resumed"),
+    ],
+)
 def test_a_panel_change_is_a_step_named_by_its_action(published, event_name, action):
     """The panel stays open after an edit, a pause and a resume, so each is a step
     of its story, which the panel closes when it ends, named by its last action."""
@@ -153,12 +179,21 @@ def test_a_rebuilt_panel_that_expired_after_a_pause_reads_as_paused(deps):
     journey.install()
     start()
     record_event(
-        "feature.manager_opened", guild_id="1", user_id="9", feature="block_links",
-        source="slash", session_id=SESSION, enabled=True,
+        "feature.manager_opened",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id=SESSION,
+        enabled=True,
     )
     record_event(
-        "feature.paused", guild_id="1", user_id="9", feature="block_links",
-        source="slash", session_id=SESSION,
+        "feature.paused",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id=SESSION,
     )
     wait(analytics.flush())
     journey.clear()
@@ -168,13 +203,16 @@ def test_a_rebuilt_panel_that_expired_after_a_pause_reads_as_paused(deps):
     assert wait(journey.rebuild(SESSION)).result == "paused"
 
 
-@pytest.mark.parametrize("event_name,outcome", [
-    ("setup.completed", "saved"),
-    ("setup.discarded", "discarded"),
-    ("setup.abandoned", "abandoned"),
-    ("feature.disabled", "disabled"),
-    ("feature.commit_failed", "failure"),
-])
+@pytest.mark.parametrize(
+    "event_name,outcome",
+    [
+        ("setup.completed", "saved"),
+        ("setup.discarded", "discarded"),
+        ("setup.abandoned", "abandoned"),
+        ("feature.disabled", "disabled"),
+        ("feature.commit_failed", "failure"),
+    ],
+)
 def test_each_terminal_event_closes_the_story_with_its_own_outcome(
     published, event_name, outcome
 ):
@@ -222,9 +260,9 @@ def test_the_message_is_not_rewritten_on_every_step(published):
     assert len(published) == 1, "opening posts the message"
 
     for index in range(10):
-        journey.record(event(
-            "setup.step_viewed", step_key=f"s{index}", step_action="options"
-        ))
+        journey.record(
+            event("setup.step_viewed", step_key=f"s{index}", step_action="options")
+        )
 
     assert len(published) == 1, "ten steps must not cost ten edits"
 
@@ -250,9 +288,15 @@ def test_a_story_can_be_rebuilt_from_storage_for_the_refresh_button(deps):
     start()
     for step in ("mode", "custom_links"):
         record_event(
-            "setup.step_viewed", guild_id="1", user_id="9", feature="block_links",
-            source="slash", session_id=SESSION, step_key=step,
-            step_action="options", step_index=1,
+            "setup.step_viewed",
+            guild_id="1",
+            user_id="9",
+            feature="block_links",
+            source="slash",
+            session_id=SESSION,
+            step_key=step,
+            step_action="options",
+            step_index=1,
         )
     wait(analytics.flush())
     journey.clear()
@@ -276,9 +320,15 @@ def test_refreshing_a_stored_session_renders_without_a_timezone_clash(deps):
     journey.install()
     start()
     record_event(
-        "setup.step_viewed", guild_id="1", user_id="9", feature="block_links",
-        source="slash", session_id=SESSION, step_key="mode",
-        step_action="options", step_index=1,
+        "setup.step_viewed",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id=SESSION,
+        step_key="mode",
+        step_action="options",
+        step_index=1,
     )
     wait(analytics.flush())
     journey.clear()
@@ -298,9 +348,15 @@ def test_rebuilding_an_unfinished_session_reports_it_as_in_progress(deps):
     journey.install()
     start()
     record_event(
-        "setup.step_viewed", guild_id="1", user_id="9", feature="block_links",
-        source="slash", session_id=SESSION, step_key="mode",
-        step_action="options", step_index=1,
+        "setup.step_viewed",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id=SESSION,
+        step_key="mode",
+        step_action="options",
+        step_index=1,
     )
     wait(analytics.flush())
 
@@ -314,9 +370,15 @@ def test_rebuilding_a_session_whose_view_expired_says_abandoned(deps):
     journey.install()
     start()
     record_event(
-        "setup.step_viewed", guild_id="1", user_id="9", feature="block_links",
-        source="slash", session_id=SESSION, step_key="mode",
-        step_action="options", step_index=1,
+        "setup.step_viewed",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id=SESSION,
+        step_key="mode",
+        step_action="options",
+        step_index=1,
     )
     wait(analytics.flush())
     journey.clear()
@@ -330,8 +392,9 @@ def test_rebuilding_a_session_whose_view_expired_says_abandoned(deps):
 
 
 def test_the_interaction_trace_hands_its_lines_over_instead_of_posting_twice():
-    with trace_scope("moderations block links", guild_id="1", user_id="9",
-                     source="slash") as trace:
+    with trace_scope(
+        "moderations block links", guild_id="1", user_id="9", source="slash"
+    ) as trace:
         trace.add("command invoked")
         story = start()
         story.is_journey = True
@@ -354,8 +417,12 @@ def test_the_observer_reaches_the_journey_through_a_normal_emit(published):
     start()
 
     record_event(
-        "feature.setup_opened", guild_id="1", user_id="9",
-        feature="block_links", source="slash", session_id=SESSION,
+        "feature.setup_opened",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id=SESSION,
     )
 
     assert "setup opened" in lines_now()
@@ -372,17 +439,14 @@ def test_an_observer_that_explodes_never_breaks_the_emit():
 def test_the_timeline_cap_still_applies_to_a_long_session(published):
     start()
     for index in range(constants.ANALYTICS_MAX_PROPS + 40):
-        journey.record(event(
-            "setup.step_viewed", step_key=f"s{index}", step_action="options"
-        ))
+        journey.record(
+            event("setup.step_viewed", step_key=f"s{index}", step_action="options")
+        )
 
     from app.constants import LogTypes as logconstants
+
     assert len(lines_now()) <= logconstants.TRACE_MAX_LINES
 
-
-# --------------------------------------------------------------------------
-# Adding items is a step, not the end of the session
-# --------------------------------------------------------------------------
 
 def test_a_second_item_added_still_reaches_the_timeline(published):
     """Broke as: `feature.item_added` was made a terminal outcome so the log
@@ -434,7 +498,6 @@ def test_a_terminal_outcome_outranks_the_last_action(published):
     journey.record(event("feature.item_added"))
     journey.record(event("setup.discarded"))
 
-
     story = published[-1]
     assert story["result"] == "discarded"
 
@@ -443,8 +506,9 @@ def test_opening_from_a_trace_moves_the_opening_line_exactly_once():
     """Reported from the log channel: every session message began with the
     `started` line twice, because the journey copied the interaction's lines
     and the interaction then handed the same lines over again."""
-    with trace_scope("moderations block links", guild_id="1", user_id="9",
-                     source="slash") as trace:
+    with trace_scope(
+        "moderations block links", guild_id="1", user_id="9", source="slash"
+    ) as trace:
         trace.add("`/moderations block links` started")
         story = start(inherit=trace)
 
@@ -464,9 +528,9 @@ def test_the_first_render_is_already_labelled_a_session(published):
 
 def _walk_steps(count):
     for index in range(count):
-        journey.record(event(
-            "setup.step_viewed", step_key=f"s{index}", step_action="options"
-        ))
+        journey.record(
+            event("setup.step_viewed", step_key=f"s{index}", step_action="options")
+        )
 
 
 def test_a_saved_session_condenses_to_its_milestones_and_a_summary(published):
@@ -474,21 +538,33 @@ def test_a_saved_session_condenses_to_its_milestones_and_a_summary(published):
     session that went wrong."""
     start()
     _walk_steps(3)
-    journey.record(event(
-        "setup.validation_failed", step_key="s1", error_key="invalid-link",
-        attempt_n=1,
-    ))
+    journey.record(
+        event(
+            "setup.validation_failed",
+            step_key="s1",
+            error_key="invalid-link",
+            attempt_n=1,
+        )
+    )
     journey.record(event("feature.enabled"))
-    journey.record(event(
-        "setup.completed", configured_steps=["link_settings", "custom_links"],
-        item_count=2, steps_viewed=3, duration_bucket="1-5m",
-    ))
+    journey.record(
+        event(
+            "setup.completed",
+            configured_steps=["link_settings", "custom_links"],
+            item_count=2,
+            steps_viewed=3,
+            duration_bucket="1-5m",
+        )
+    )
 
     lines = published[-1]["lines"]
     assert not any(line.startswith("step:") for line in lines)
     assert any(line.startswith("⚠️") for line in lines), "friction is a milestone"
     assert "🟢 feature enabled" in lines
-    assert lines[-1] == "✅ saved: General Settings, Allowed custom links · 2 items · 3 steps, 1-5m"
+    assert (
+        lines[-1]
+        == "✅ saved: General Settings, Allowed custom links · 2 items · 3 steps, 1-5m"
+    )
 
 
 @pytest.mark.parametrize("ending", ["setup.discarded", "setup.abandoned"])
@@ -505,10 +581,14 @@ def test_the_summary_line_survives_a_session_longer_than_the_cap(published):
 
     start()
     _walk_steps(LogTypes.TRACE_MAX_LINES + 5)
-    journey.record(event(
-        "setup.completed", configured_steps=["custom_links"], steps_viewed=25,
-        duration_bucket="1-5m",
-    ))
+    journey.record(
+        event(
+            "setup.completed",
+            configured_steps=["custom_links"],
+            steps_viewed=25,
+            duration_bucket="1-5m",
+        )
+    )
 
     assert published[-1]["lines"][-1].startswith("✅ saved: "), (
         "a long session must never lose the line that says how it ended"
@@ -521,14 +601,20 @@ def test_a_failed_commit_names_the_step_and_the_reason_and_closes_as_failure(
 ):
     start()
     _walk_steps(2)
-    journey.record(event(
-        "feature.commit_failed", commit_kind="setup", error_type="RuntimeError",
-        step_key="custom_links",
-    ))
+    journey.record(
+        event(
+            "feature.commit_failed",
+            commit_kind="setup",
+            error_type="RuntimeError",
+            step_key="custom_links",
+        )
+    )
 
     last = published[-1]
     assert last["result"] == "failure" and last["finished"] is True
-    assert last["lines"][-1] == "❌ setup failed at `Allowed custom links`: RuntimeError"
+    assert (
+        last["lines"][-1] == "❌ setup failed at `Allowed custom links`: RuntimeError"
+    )
     assert sum(line.startswith("step:") for line in last["lines"]) == 2, (
         "a failure keeps the step by step"
     )
@@ -538,14 +624,29 @@ def test_a_rebuilt_saved_session_is_condensed_the_same_way(deps):
     analytics.reset()
     journey.install()
     start()
-    identity = dict(guild_id="1", user_id="9", feature="block_links",
-                    source="slash", session_id=SESSION)
+    identity = dict(
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id=SESSION,
+    )
     for step in ("mode", "custom_links"):
-        record_event("setup.step_viewed", step_key=step, step_action="options",
-                       step_index=1, **identity)
-    record_event("setup.completed", duration_ms=1000, steps_viewed=2,
-                   duration_bucket="<1m", configured_steps=["custom_links"],
-                   **identity)
+        record_event(
+            "setup.step_viewed",
+            step_key=step,
+            step_action="options",
+            step_index=1,
+            **identity,
+        )
+    record_event(
+        "setup.completed",
+        duration_ms=1000,
+        steps_viewed=2,
+        duration_bucket="<1m",
+        configured_steps=["custom_links"],
+        **identity,
+    )
     wait(analytics.flush())
     journey.clear()
 
@@ -570,8 +671,13 @@ def test_a_rebuilt_story_still_says_whether_the_person_was_an_admin(deps):
     journey.install()
     start(is_admin=True)
     record_event(
-        "feature.setup_opened", guild_id="1", user_id="9", feature="block_links",
-        source="slash", session_id=SESSION, is_admin=True,
+        "feature.setup_opened",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id=SESSION,
+        is_admin=True,
     )
     wait(analytics.flush())
     journey.clear()
@@ -590,18 +696,30 @@ ELSEWHERE = "2"
 
 def attempt(session, guild, step="mode"):
     record_event(
-        "feature.setup_opened", guild_id=guild, user_id="9", feature=FEATURE,
-        source="slash", session_id=session,
+        "feature.setup_opened",
+        guild_id=guild,
+        user_id="9",
+        feature=FEATURE,
+        source="slash",
+        session_id=session,
     )
     record_event(
-        "setup.step_viewed", guild_id=guild, user_id="9", feature=FEATURE,
-        source="slash", session_id=session, step_key=step,
-        step_action="options", step_index=1,
+        "setup.step_viewed",
+        guild_id=guild,
+        user_id="9",
+        feature=FEATURE,
+        source="slash",
+        session_id=session,
+        step_key=step,
+        step_action="options",
+        step_index=1,
     )
 
 
 def age(deps, session, hours):
-    age_events(deps.mongo_client, datetime.now(timezone.utc) - timedelta(hours=hours), session)
+    age_events(
+        deps.mongo_client, datetime.now(timezone.utc) - timedelta(hours=hours), session
+    )
 
 
 def documents_read(deps, monkeypatch):
@@ -621,8 +739,12 @@ def documents_read(deps, monkeypatch):
 
 def open_panel(session="s-new"):
     return journey.open_journey(
-        session, "moderations block links",
-        guild_id=HERE, user_id="9", feature=FEATURE, source="slash",
+        session,
+        "moderations block links",
+        guild_id=HERE,
+        user_id="9",
+        feature=FEATURE,
+        source="slash",
     )
 
 
@@ -674,9 +796,13 @@ async def test_opening_a_panel_never_waits_on_its_history(deps, monkeypatch):
     earlier = datetime.now(timezone.utc) - timedelta(minutes=5)
     stored = [
         {
-            "type": "feature.setup_opened", "session_id": "s-recent",
-            "guild_id": HERE, "actor": {"kind": "user", "id": "9"}, "cog": FEATURE,
-            "props": {"source": "slash"}, "ts": earlier,
+            "type": "feature.setup_opened",
+            "session_id": "s-recent",
+            "guild_id": HERE,
+            "actor": {"kind": "user", "id": "9"},
+            "cog": FEATURE,
+            "props": {"source": "slash"},
+            "ts": earlier,
         },
     ]
     monkeypatch.setattr(deps.data.events_interactions, "find_by_guild", slow(stored))

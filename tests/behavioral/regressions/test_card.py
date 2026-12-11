@@ -3,6 +3,7 @@ every message after it reaching the admin, a refused value told apart, optional 
 that empty, previews drawn from what the card holds, and a setup that ends whole,
 discarded or expired, even for a click that lands late.
 """
+
 import ast
 import asyncio
 import copy
@@ -18,8 +19,8 @@ import pytest
 
 from app.commands.stream_elements.service import StreamElementsFeature
 from app.constants import DiscordLimits, ViewConstants
-from app.core.design import colour
 from app.core import analytics
+from app.core.design import colour
 from app.core.utils import ml
 from app.forms.discord import callbacks
 from app.forms.features.feature import GenericCogFeature
@@ -65,9 +66,16 @@ def _components(message):
     return [
         item
         for item in locators.walk_items(message.view)
-        if isinstance(item, (discord.ui.Button, discord.ui.Select,
-                             discord.ui.ChannelSelect, discord.ui.RoleSelect,
-                             discord.ui.UserSelect))
+        if isinstance(
+            item,
+            (
+                discord.ui.Button,
+                discord.ui.Select,
+                discord.ui.ChannelSelect,
+                discord.ui.RoleSelect,
+                discord.ui.UserSelect,
+            ),
+        )
     ]
 
 
@@ -75,6 +83,7 @@ async def _until(condition, tries=200):
     for _ in range(tries):
         if condition():
             return True
+
         await asyncio.sleep(0.005)
     return condition()
 
@@ -301,7 +310,8 @@ async def test_a_click_that_arrived_during_the_lookup_is_answered_quietly(
 
 
 async def test_a_notice_sent_after_the_click_was_answered_reaches_the_admin(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     """A message sent after the click was already answered reaches the admin.
 
@@ -340,7 +350,8 @@ async def test_a_notice_sent_after_the_click_was_answered_reaches_the_admin(
 
 
 async def test_a_streamer_name_refused_after_its_lookup_reaches_the_admin(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     scenario = await twitch.open_card(scenario_factory, deps, "en-us")
 
@@ -348,7 +359,8 @@ async def test_a_streamer_name_refused_after_its_lookup_reaches_the_admin(
 
     title = ml("errors.streamer_not_found.title", locale="en-us")
     refusals = [
-        event for event in scenario.outputs
+        event
+        for event in scenario.outputs
         if title in ((event.get("embed") or {}).get("title") or "")
     ]
     assert refusals, "the admin never read why the name was refused"
@@ -357,7 +369,8 @@ async def test_a_streamer_name_refused_after_its_lookup_reaches_the_admin(
 
 
 async def test_a_message_sent_after_the_click_was_answered_stays_in_keikos_hands(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     """A screen or a notice Keiko sends once the click was already answered is a
     message it still holds: the screen takes the place of the one it replaces, and
@@ -392,7 +405,8 @@ async def test_a_message_sent_after_the_click_was_answered_stays_in_keikos_hands
 
     paused = ml("commands.responses.paused.title", locale="pt-br")
     told = [
-        event for event in scenario.outputs
+        event
+        for event in scenario.outputs
         if (event.get("embed") or {}).get("title") == paused
     ]
     on_screen = [scenario.alias(message) for message in scenario.live_messages]
@@ -417,7 +431,10 @@ def _sent(scenario, wanted: str) -> list[dict]:
     for event in scenario.outputs:
         embed = event.get("embed") or {}
         text = " ".join(
-            filter(None, [event.get("content"), embed.get("title"), embed.get("description")])
+            filter(
+                None,
+                [event.get("content"), embed.get("title"), embed.get("description")],
+            )
         )
         if wanted in text:
             found.append(event)
@@ -463,7 +480,8 @@ async def test_an_unknown_streamer_is_told_apart_from_the_card(scenario_factory,
 
 
 async def test_a_refused_modal_step_is_told_apart_and_reopens_prefilled(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     stream_elements.known_streamers(deps)
     scenario = await scenario_factory(locale="pt-br").start_command(
@@ -520,7 +538,7 @@ async def test_the_exempt_channels_can_be_emptied_again(scenario_factory):
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.click("done")
-    await scenario.click("customize:exceptions")           # Configurar the exceptions
+    await scenario.click("customize:exceptions")  # Configurar the exceptions
     await scenario.select_option("general", target="allowed_chats")
 
     assert [select.min_values for select in _selects(scenario)] == [0, 0]
@@ -562,9 +580,7 @@ async def test_a_role_keiko_cannot_give_is_refused_with_a_notice(
     await scenario.select_option(picked, target="default_roles")
 
     assert scenario.card_state.get("default_roles") == kept
-    scenario.expect_warning(
-        copy_text(f"{REFUSED}.lines.above", "pt-br", role="200")
-    )
+    scenario.expect_warning(copy_text(f"{REFUSED}.lines.above", "pt-br", role="200"))
 
 
 def _role_select(drawn, key):
@@ -638,9 +654,7 @@ async def test_roles_that_share_a_name_are_each_given_or_refused_on_their_own(
     await scenario.select_option(["202", "212", "220"], target="default_roles")
 
     assert scenario.card_state.get("default_roles") == ["202", "212"]
-    scenario.expect_warning(
-        copy_text(f"{REFUSED}.lines.above", "pt-br", role="220")
-    )
+    scenario.expect_warning(copy_text(f"{REFUSED}.lines.above", "pt-br", role="220"))
 
 
 def _warnings(scenario):
@@ -659,7 +673,9 @@ def _warnings(scenario):
     [{"230": "managed"}, {"230": "managed", "200": "above"}],
     ids=["managed_alone", "managed_and_above"],
 )
-async def test_a_role_a_bot_manages_is_refused_for_what_it_is(scenario_factory, refused):
+async def test_a_role_a_bot_manages_is_refused_for_what_it_is(
+    scenario_factory, refused
+):
     """Round 2 of PR10: every refused role read "is above mine", a role below Keiko
     that a bot or an integration manages included, which sent the admin to drag
     Keiko's role for nothing. Shared behaviour: the role select the Discord adapter
@@ -711,7 +727,8 @@ YOUTUBE_ERROR = "notifications_youtube_video.ui.errors.preview_needs_youtuber.me
 
 def _after(scenario, seen):
     return [
-        event for event in scenario.outputs[seen:]
+        event
+        for event in scenario.outputs[seen:]
         if event["actor"] == "bot" and event["kind"] != "defer"
     ]
 
@@ -818,7 +835,9 @@ async def test_an_item_edit_previews_the_youtuber_it_already_holds(
     _, _, events = await _press_preview(scenario)
 
     assert ml(YOUTUBE_ERROR, "pt-br") not in _shown(events)
-    sample = ml("notifications_youtube_video.ui.announcement.samples.description", "pt-br")
+    sample = ml(
+        "notifications_youtube_video.ui.announcement.samples.description", "pt-br"
+    )
     assert sample in _shown(events), scenario.transcript
     await scenario.finish()
 
@@ -842,7 +861,8 @@ async def _preview_content(scenario, target):
     seen = len(scenario.outputs)
     await scenario.click(target)
     sent = [
-        event for event in scenario.outputs[seen:]
+        event
+        for event in scenario.outputs[seen:]
         if event["actor"] == "bot" and event["kind"] in ("send", "followup_send")
     ]
     assert len(sent) == 1, scenario.transcript
@@ -904,12 +924,20 @@ async def test_the_panel_previews_a_saved_item_as_text(
 
 TWO_MESSAGES = [
     pytest.param(
-        twitch, twitch.known_streamers, "streamer",
-        "gaules", "https://www.twitch.tv/gaules", id="twitch",
+        twitch,
+        twitch.known_streamers,
+        "streamer",
+        "gaules",
+        "https://www.twitch.tv/gaules",
+        id="twitch",
     ),
     pytest.param(
-        youtube, youtube.known_channels, "youtuber",
-        "PewDiePie", "https://www.youtube.com/@pewdiepie", id="youtube",
+        youtube,
+        youtube.known_channels,
+        "youtuber",
+        "PewDiePie",
+        "https://www.youtube.com/@pewdiepie",
+        id="youtube",
     ),
 ]
 
@@ -972,15 +1000,21 @@ def _picking_the_last(monkeypatch):
 VIDEO_MESSAGES = [
     pytest.param(["{youtuber} postou {video_link}"], 1, id="list"),
     pytest.param("{youtuber} postou {video_link}", 1, id="joined"),
-    pytest.param(["{youtuber} chegou", "{youtuber} postou {video_link}"], 2, id="list-of-two"),
-    pytest.param("{youtuber} chegou; {youtuber} postou {video_link}", 2, id="joined-two"),
+    pytest.param(
+        ["{youtuber} chegou", "{youtuber} postou {video_link}"], 2, id="list-of-two"
+    ),
+    pytest.param(
+        "{youtuber} chegou; {youtuber} postou {video_link}", 2, id="joined-two"
+    ),
 ]
 
 
 LIVE_MESSAGES = [
     pytest.param(["{streamer} on! {stream_link}"], 1, id="list"),
     pytest.param("{streamer} on! {stream_link}", 1, id="joined"),
-    pytest.param(["{streamer} chegou", "{streamer} on! {stream_link}"], 2, id="list-of-two"),
+    pytest.param(
+        ["{streamer} chegou", "{streamer} on! {stream_link}"], 2, id="list-of-two"
+    ),
     pytest.param("{streamer} chegou; {streamer} on! {stream_link}", 2, id="joined-two"),
 ]
 
@@ -1023,22 +1057,32 @@ async def test_a_live_is_announced_with_one_saved_message(
     guild, channel = _destination(deps, "lives")
     deps.twitch.add_user("gaules", user_id="123")
     deps.twitch.set_stream_online("gaules")
-    seed_cog(deps.mongo_client, "notifications_twitch", {
-        "guild_id": str(guild.id),
-        "enabled": True,
-        "notifications": {"values": [{
-            "streamer": {"value": "gaules"},
-            "channel": {"value": str(channel.id)},
-            "notification_messages": {"value": stored, "style": "bullet"},
-        }]},
-    })
+    seed_cog(
+        deps.mongo_client,
+        "notifications_twitch",
+        {
+            "guild_id": str(guild.id),
+            "enabled": True,
+            "notifications": {
+                "values": [
+                    {
+                        "streamer": {"value": "gaules"},
+                        "channel": {"value": str(channel.id)},
+                        "notification_messages": {"value": stored, "style": "bullet"},
+                    }
+                ]
+            },
+        },
+    )
 
     offered = _picking_the_last(monkeypatch)
 
     await handle_send_streamer_notification("gaules")
 
     assert [len(entries) for entries in offered] == [count]
-    assert channel.get_last_message().content == "gaules on! https://www.twitch.tv/gaules"
+    assert (
+        channel.get_last_message().content == "gaules on! https://www.twitch.tv/gaules"
+    )
 
 
 WELCOMES = ["{user} chegou ao {server}!", "Olha quem chegou! {user}"]
@@ -1071,7 +1115,8 @@ async def test_the_welcome_panel_previews_each_saved_message(
         await scenario.click("aside:preview")
 
     sent = [
-        event for event in scenario.outputs[seen:]
+        event
+        for event in scenario.outputs[seen:]
         if event["actor"] == "bot" and event["kind"] in ("send", "followup_send")
     ]
     assert len(sent) == 1, scenario.transcript
@@ -1088,13 +1133,17 @@ async def test_a_new_member_is_welcomed_with_one_saved_message(deps, stored):
     guild, channel = _destination(deps, "boas-vindas")
     member = create_member(guild, id=999, name="Novata")
     member._user = member
-    seed_cog(deps.mongo_client, "welcome_messages", {
-        **welcome.ENABLED,
-        "guild_id": str(guild.id),
-        "welcome_messages_channel": {"style": "channel", "values": str(channel.id)},
-        "welcome_messages": {"style": "bullet", "values": stored},
-        "welcome_messages_mode": "custom",
-    })
+    seed_cog(
+        deps.mongo_client,
+        "welcome_messages",
+        {
+            **welcome.ENABLED,
+            "guild_id": str(guild.id),
+            "welcome_messages_channel": {"style": "channel", "values": str(channel.id)},
+            "welcome_messages": {"style": "bullet", "values": stored},
+            "welcome_messages_mode": "custom",
+        },
+    )
 
     with welcome.banner_stub():
         await send_welcome_message(member)
@@ -1384,7 +1433,9 @@ async def test_an_expired_message_never_drops_the_reopen_route():
     store = ViewStore(SimpleNamespace())
     store.add_dynamic_items(*routed_items())
     live = discord.ui.View()
-    live.add_item(discord.ui.Button(label="Pausar", custom_id=ids("lifecycle", "pause")))
+    live.add_item(
+        discord.ui.Button(label="Pausar", custom_id=ids("lifecycle", "pause"))
+    )
     timing_out = discord.ui.View(timeout=1)
     timing_out.add_item(reopen_button("block_links", ids, "Abrir de novo"))
     store.add_view(live, 1)
@@ -1451,7 +1502,9 @@ async def test_a_notice_keeps_the_variables_of_every_message_it_saves(
     await scenario.finish()
 
 
-async def test_a_pick_on_a_screen_a_group_opened_returns_to_that_group(scenario_factory):
+async def test_a_pick_on_a_screen_a_group_opened_returns_to_that_group(
+    scenario_factory,
+):
     """Broke as: on the time roles' screen of auto roles (step 52 round 5, v29), the
     Editar of the new stacking choice opened its select on a screen of its own, and
     after the pick the time roles' screen came back, but the first Voltar drew that
@@ -1503,14 +1556,19 @@ def _messages_screen_layout(form):
         steps = lists[0].steps
         definition, started = start(form, mode=AddItem(), parent_id="p")
         session = started.session
-    [card] = [step for step in steps if isinstance(step, CardStep)
-              and any(isinstance(item, MessagesSection) for item in step.sections)]
+    [card] = [
+        step
+        for step in steps
+        if isinstance(step, CardStep)
+        and any(isinstance(item, MessagesSection) for item in step.sections)
+    ]
     while session.cursor != card.key:
         session = decided(
             definition, session, evt(ev.Answered, step_key=session.cursor)
         ).session
     [(index, section)] = [
-        (index, item) for index, item in enumerate(card.sections)
+        (index, item)
+        for index, item in enumerate(card.sections)
         if isinstance(item, MessagesSection)
     ]
     custom = {section.keys.mode: ["custom"]}
@@ -1529,7 +1587,8 @@ def _drawn_text(item):
 
     if isinstance(item, discord.ui.Section):
         return "\n".join(
-            child.content for child in item.children
+            child.content
+            for child in item.children
             if isinstance(child, discord.ui.TextDisplay)
         )
 

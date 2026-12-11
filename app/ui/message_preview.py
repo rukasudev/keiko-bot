@@ -1,4 +1,5 @@
-from typing import Any, Dict, List, Optional, Sequence, Union
+from collections.abc import Sequence
+from typing import Any, Union
 
 import discord
 
@@ -24,11 +25,11 @@ class MessagePreviewView(discord.ui.View):
         self,
         pages: Sequence[Page],
         locale,
-        embed: Optional[discord.Embed] = None,
-        link: Optional[PlatformLink] = None,
+        embed: discord.Embed | None = None,
+        link: PlatformLink | None = None,
     ):
         super().__init__(timeout=view_constants.LONG_TIMEOUT_SECONDS)
-        self.pages: List[Page] = [page for page in pages if page] or [
+        self.pages: list[Page] = [page for page in pages if page] or [
             ml("texts.preview_empty", locale=locale)
         ]
         self.index = 0
@@ -54,7 +55,7 @@ class MessagePreviewView(discord.ui.View):
         page = self.page
         return page if isinstance(page, str) else ""
 
-    def _payload(self, sending: bool = False) -> Dict[str, Any]:
+    def _payload(self, sending: bool = False) -> dict[str, Any]:
         page = self.page
         if isinstance(page, discord.Embed):
             return {"embed": page}
@@ -62,7 +63,7 @@ class MessagePreviewView(discord.ui.View):
         if not sending:
             return {"content": page}
 
-        payload: Dict[str, Any] = {"content": page}
+        payload: dict[str, Any] = {"content": page}
         if self.embed is not None:
             payload["embed"] = self.embed
             if self.link is not None and self.embed.author.name:

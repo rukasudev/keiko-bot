@@ -1,6 +1,7 @@
 """traces.runs: the units of work that failed or took too long, one per run."""
 
-from typing import Any, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from app.data.collection import Repository
 

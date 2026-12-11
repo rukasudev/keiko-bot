@@ -16,6 +16,7 @@ test_a_setup_ends_with_the_activation_and_its_panel.py`): left untouched it is n
 abandoned setup, a change saved from it tells a story of its own, and when the
 feature cannot be read again only the activation embed stays.
 """
+
 import discord
 import pytest
 
@@ -38,8 +39,8 @@ from tests.behavioral.flows.common import (
     write_message,
 )
 from tests.behavioral.harness.copy_keys import copy_text
-from tests.helpers.components import button_labels, card_texts
 from tests.generators.moderations import seed_cog
+from tests.helpers.components import button_labels
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("manager_form")]
 
@@ -93,11 +94,15 @@ def _drawn(scenario):
 
 def _last_screen(scenario) -> str:
     """The last screen drawn, a message that removes itself left out."""
-    return str(next(
-        event for event in reversed(scenario.outputs)
-        if event.get("actor") == "bot" and not event.get("delete_after")
-        and (event.get("components") or event.get("embed"))
-    ))
+    return str(
+        next(
+            event
+            for event in reversed(scenario.outputs)
+            if event.get("actor") == "bot"
+            and not event.get("delete_after")
+            and (event.get("components") or event.get("embed"))
+        )
+    )
 
 
 def _closed_embeds(scenario):
@@ -124,7 +129,9 @@ async def _block_links_command():
 async def _told(scenario, kind: str) -> None:
     """The change's own message came last, and removes itself after a while."""
     told = scenario.outputs[-1]
-    assert told["embed"]["title"] == ml(f"commands.responses.{kind}.title", locale=LOCALE)
+    assert told["embed"]["title"] == ml(
+        f"commands.responses.{kind}.title", locale=LOCALE
+    )
     assert await _block_links_command() in told["embed"]["description"]
     assert told["delete_after"] == ViewConstants.ACTION_NOTICE_SECONDS
 
@@ -135,14 +142,13 @@ def _enabled(scenario) -> bool:
 
 
 async def _birthdays_set_up(scenario_factory, guild):
-    scenario = await scenario_factory(locale=LOCALE, guild=guild).start_command(BIRTHDAYS)
+    scenario = await scenario_factory(locale=LOCALE, guild=guild).start_command(
+        BIRTHDAYS
+    )
     await scenario.confirm()
     await complete_settings_card(scenario)
     await scenario.confirm()
     return scenario
-
-
-# ------------------------------------------------------------------ lifecycle
 
 
 async def test_pause_saves_in_one_click_and_draws_the_panel_paused(
@@ -165,7 +171,9 @@ async def test_pause_saves_in_one_click_and_draws_the_panel_paused(
 async def test_resume_saves_in_one_click_and_draws_the_panel_running(
     scenario_factory, deps, analytics_events
 ):
-    scenario = await _panel(scenario_factory, deps, {**BLOCK_LINKS_COG, "enabled": False})
+    scenario = await _panel(
+        scenario_factory, deps, {**BLOCK_LINKS_COG, "enabled": False}
+    )
     panel = scenario.current_message
 
     await scenario.click("unpause")
@@ -216,7 +224,9 @@ async def test_delete_asks_first_and_back_keeps_everything(scenario_factory, dep
 
 
 async def test_a_paused_feature_is_asked_without_the_pause_hint(scenario_factory, deps):
-    scenario = await _panel(scenario_factory, deps, {**BLOCK_LINKS_COG, "enabled": False})
+    scenario = await _panel(
+        scenario_factory, deps, {**BLOCK_LINKS_COG, "enabled": False}
+    )
 
     await scenario.click("disable")
 
@@ -235,9 +245,6 @@ async def test_delete_everything_deletes_the_configuration(scenario_factory, dep
         title_contains=ml("commands.responses.disabled.title", locale=LOCALE),
     )
     scenario.expect_not_persisted("guild", "block_links", {"guild_id": GUILD_ID})
-
-
-# --------------------------------------------------------------------- items
 
 
 async def test_add_item_runs_real_subform_and_appends(scenario_factory, deps):
@@ -298,9 +305,9 @@ async def test_a_birthday_added_from_the_panel_returns_to_the_updated_panel(
     scenario_factory, deps, analytics_events
 ):
     await seed_config(deps)
-    scenario = await scenario_factory(locale=LOCALE, guild=birthday_guild()).start_command(
-        BIRTHDAYS
-    )
+    scenario = await scenario_factory(
+        locale=LOCALE, guild=birthday_guild()
+    ).start_command(BIRTHDAYS)
     await scenario.click("add")
     await scenario.select_option("Amiga", target="user")
     card = _drawn(scenario)[-1]["message"]
@@ -329,7 +336,9 @@ async def test_a_birthday_added_from_the_panel_returns_to_the_updated_panel(
 async def test_a_streamer_edited_from_the_panel_returns_to_the_updated_panel(
     scenario_factory, deps, analytics_events
 ):
-    scenario = await open_manager(scenario_factory, deps, LOCALE, twitch.FORM, twitch.seed)
+    scenario = await open_manager(
+        scenario_factory, deps, LOCALE, twitch.FORM, twitch.seed
+    )
     await scenario.click("section:notifications$0")
     await twitch.pick_channel(scenario, "announcements")
     await scenario.click("done")
@@ -339,9 +348,6 @@ async def test_a_streamer_edited_from_the_panel_returns_to_the_updated_panel(
     assert _closed_embeds(scenario) == []
     scenario.expect_component(label_or_action="pause")
     assert "config.changed" in _names(analytics_events)
-
-
-# ---------------------------------------------------------------------- edits
 
 
 async def test_edit_card_updates_answer_and_upgrades_legacy_shape(
@@ -398,7 +404,9 @@ async def test_an_edit_saved_on_the_panel_says_once_which_setting_changed(
     every change is listed; the next drawing of the panel drops the line, and a
     pause says nothing there."""
     scenario = await _panel(scenario_factory, deps, BLOCK_LINKS_COG)
-    named = copy_text("block_links.form.steps.link_settings.sections.answer.label", LOCALE)
+    named = copy_text(
+        "block_links.form.steps.link_settings.sections.answer.label", LOCALE
+    )
     saved = fill(ml("texts.panel_saved", locale=LOCALE), setting=named)
 
     await scenario.click("section:link_settings")
@@ -433,7 +441,10 @@ async def test_editing_one_default_roles_select_commits_it_from_its_own_edit(
 ):
     """Each roles dropdown has its own Edit on the panel: it opens only that
     dropdown and saves as soon as a role is chosen, leaving the other alone."""
-    from tests.behavioral.flows.roles import ENABLED, server_where_keiko_gives_every_role
+    from tests.behavioral.flows.roles import (
+        ENABLED,
+        server_where_keiko_gives_every_role,
+    )
 
     seed_document(deps, "default_roles", ENABLED)
     guild = server_where_keiko_gives_every_role()
@@ -477,11 +488,10 @@ async def test_a_role_keiko_cannot_give_picked_from_its_own_edit_saves_nothing(
     assert scenario.current_message is shown, "the dropdown stays on screen"
     scenario.expect_component(label_or_action="back")
     scenario.expect_warning(
-        copy_text("commands.responses.roles_not_assignable.lines.above", LOCALE, role="200")
+        copy_text(
+            "commands.responses.roles_not_assignable.lines.above", LOCALE, role="200"
+        )
     )
-
-
-# ------------------------------------------------------ the end of a setup
 
 
 async def test_an_activation_left_untouched_is_not_an_abandoned_setup(
@@ -532,7 +542,9 @@ async def test_the_refusal_of_a_streamer_already_listed_points_at_the_cards_butt
     """A streamer typed again on a new notice's card: the line under it, with no
     button, says to pick another one with the card's own Escolher streamer, right
     above it, in the words that button reads (Lucas, 2026-12-03)."""
-    scenario = await open_manager(scenario_factory, deps, LOCALE, twitch.FORM, twitch.seed)
+    scenario = await open_manager(
+        scenario_factory, deps, LOCALE, twitch.FORM, twitch.seed
+    )
     scenario.user.guild_permissions = discord.Permissions(administrator=True)
     await scenario.click("add")
     await twitch.pick_channel(scenario)
@@ -541,6 +553,8 @@ async def test_the_refusal_of_a_streamer_already_listed_points_at_the_cards_butt
 
     said = _said_under(scenario, card)
     assert said.content == ml("errors.streamer_already_registered.message", LOCALE)
-    assert f"**{copy_text('vocabulary.texts.choose_streamer', LOCALE)}**" in said.content
+    assert (
+        f"**{copy_text('vocabulary.texts.choose_streamer', LOCALE)}**" in said.content
+    )
     assert button_labels(said) == []
     assert copy_text("vocabulary.texts.choose_streamer", LOCALE) in button_labels(card)

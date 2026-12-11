@@ -47,6 +47,7 @@ def normalize_link(value: str) -> str:
     """The stored form of a link: host, path and query, nothing else."""
     if not value:
         return value
+
     parsed = parse_link(value)
     normalized = parsed.host + parsed.path
     if parsed.query:

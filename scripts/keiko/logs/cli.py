@@ -9,15 +9,15 @@ Output is written for an agent as much as for a person: `errors` groups repeats
 into one line with a count rather than printing the same stack trace hundreds of
 times, and `--json` exists so nothing has to be scraped out of a table.
 """
+
 import argparse
 import sys
 from datetime import datetime, timedelta, timezone
-from typing import List, Optional
 
 from scripts.keiko.logs import fetch, parse, store
 
 
-def parse_since(value: Optional[str]) -> Optional[str]:
+def parse_since(value: str | None) -> str | None:
     """Accepts `24h`, `7d`, or an ISO date."""
     if not value:
         return None
@@ -60,7 +60,9 @@ def command_sync(args) -> int:
 
         files += 1
         added += inserted
-        print(f"  {describe(attachment, records)}: {len(records)} parsed, {inserted} new")
+        print(
+            f"  {describe(attachment, records)}: {len(records)} parsed, {inserted} new"
+        )
 
         if args.limit and files >= args.limit:
             print(f"Stopped at --limit {args.limit}; more files remain unindexed.")
@@ -150,7 +152,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    sync = subparsers.add_parser("sync", help="index daily log files from Discord", parents=[common])
+    sync = subparsers.add_parser(
+        "sync", help="index daily log files from Discord", parents=[common]
+    )
     sync.add_argument("--limit", type=int, default=0, help="stop after N files")
     sync.add_argument("--force", action="store_true", help="re-index indexed files")
     sync.add_argument(
@@ -171,20 +175,26 @@ def build_parser() -> argparse.ArgumentParser:
     query.add_argument("--json", action="store_true")
     query.set_defaults(handler=command_query)
 
-    errors = subparsers.add_parser("errors", help="repeated failures, grouped", parents=[common])
-    errors.add_argument("--level", default="ERROR", help="this level and above (default ERROR)")
+    errors = subparsers.add_parser(
+        "errors", help="repeated failures, grouped", parents=[common]
+    )
+    errors.add_argument(
+        "--level", default="ERROR", help="this level and above (default ERROR)"
+    )
     errors.add_argument("--since", help="24h, 7d, or an ISO date")
     errors.add_argument("--limit", type=int, default=20)
     errors.add_argument("--json", action="store_true")
     errors.set_defaults(handler=command_errors)
 
-    status = subparsers.add_parser("status", help="what the local index holds", parents=[common])
+    status = subparsers.add_parser(
+        "status", help="what the local index holds", parents=[common]
+    )
     status.set_defaults(handler=command_status)
 
     return parser
 
 
-def main(argv: List[str]) -> int:
+def main(argv: list[str]) -> int:
     if argv and argv[0] == "logs":
         argv = argv[1:]
 

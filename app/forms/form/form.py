@@ -132,10 +132,12 @@ def steps_for(definition: FormDefinition, mode: Mode) -> tuple[Step, ...]:
     composition = definition.composition
     if isinstance(mode, (AddItem, EditItem)):
         return composition.steps if composition else ()
+
     if isinstance(mode, Edit):
         wanted = set(mode.keys)
         if mode.part is not None:
             return tuple(step for step in definition.steps if step.key in wanted)
+
         chosen = [
             step
             for step in definition.steps
@@ -417,11 +419,14 @@ class Form(Engine):
         """True when the step's rule holds now, recording the evaluation."""
         if not isinstance(step, ContentStep):
             return True
+
         on_the_panel = step.appears_in == "panel"
         if on_the_panel and isinstance(self.session.mode, (Setup, DryRun)):
             return False
+
         if step.key in listed_on_cards(self.definition.steps):
             return False
+
         scope = self.scope()
         outcome = evaluate(step.when, scope)
         if step.when is not None:
@@ -465,6 +470,7 @@ class Form(Engine):
         if isinstance(step, ListStep):
             self.open_child(AddItem(), answers={}, cursor=key)
             return
+
         if step.type == "review":
             self.ensure_composition_answer()
         screen = registry()[step.type].render(
@@ -527,6 +533,7 @@ class Form(Engine):
             index = mode.index if isinstance(mode, EditItem) else None
             self.effects.append(ResumeParent(parent_id, mode.kind, answers, index))
             return
+
         self.commit(mode.kind, {"answers": answers})
 
     def edited_answers(self) -> Mapping[str, Answer]:
@@ -534,6 +541,7 @@ class Form(Engine):
         mode = self.session.mode
         if not isinstance(mode, Edit):
             return self.session.answers
+
         edited = {
             key
             for step in self.steps
@@ -550,6 +558,7 @@ class Form(Engine):
         if nxt is None:
             self.complete()
             return
+
         self.show(nxt)
 
     def review_key(self) -> str | None:
@@ -565,6 +574,7 @@ class Form(Engine):
         step = self.step(key)
         if step is None or isinstance(step, ListStep):
             return
+
         context = self.screen_context(key)
         screen = registry()[step.type].render(step, self.session, context)
         self.effects.append(Render(screen))
@@ -574,6 +584,7 @@ class Form(Engine):
         composition = self.definition.composition
         if composition is None or composition.appears_in == "panel":
             return
+
         if composition.key not in self.session.answers:
             self.session = self.session.with_answer(composition.key, Answer(()))
 
@@ -582,6 +593,7 @@ class Form(Engine):
         composition = self.definition.composition
         if composition is None:
             return ()
+
         answer = self.session.answers.get(composition.key)
         return tuple(answer.raw) if answer and answer.raw else ()
 
@@ -683,9 +695,11 @@ class Form(Engine):
         if isinstance(step, ListStep) and event.child_mode == "add_item":
             self.advance(self.index(cursor))
             return
+
         if isinstance(step, CardStep):
             self.rerender()
             return
+
         self.show(self.review_key() or cursor or "")
 
     def open_group(self, key: str) -> None:
@@ -867,15 +881,19 @@ def on_edit_requested(engine: Engine) -> None:
     if target.startswith("group:"):
         engine.open_group(target.split(":", 1)[1])
         return
+
     if "/" in target:
         _open_part_edit(engine, target)
         return
+
     if "$" in target:
         _open_item(engine, int(target.split("$", 1)[1]))
         return
+
     if target and not items_target:
         engine.open_child(Edit((target,)), engine.seed_for_edit())
         return
+
     if items_target and uses_member_picker(composition):
         open_member_picker(engine, "edit")
         return
@@ -902,6 +920,7 @@ def _open_part_edit(engine: Engine, target: str) -> None:
     if isinstance(step, CardStep) and target in declared:
         engine.open_child(Edit((step_key,), part=part), engine.seed_for_edit())
         return
+
     engine.redraw()
 
 
@@ -910,6 +929,7 @@ def _open_item(engine: Engine, index: int) -> None:
     if not seed:
         engine.redraw()
         return
+
     engine.open_child(EditItem(index), seed)
 
 
@@ -950,6 +970,16 @@ def _pick(
     )
 
 
+def confirm_removal(engine: Engine, indexes: Sequence[int], warning: str = "") -> None:
+    """Name the chosen items and ask before they go, or show the `warning` instead."""
+    chosen = tuple(dict.fromkeys(indexes))
+    names = _names(engine, chosen)
+    engine.session = engine.session.with_chosen(chosen)
+    footer = footer_of(engine.definition.steps[0], engine.locale)
+    screen = removal_screen(engine.locale, names, warning, footer)
+    engine.effects.append(Render(screen))
+
+
 def _names(engine: Engine, indexes: Sequence[int]) -> list[str]:
     composition = engine.definition.composition
     assert composition is not None
@@ -961,27 +991,9 @@ def _names(engine: Engine, indexes: Sequence[int]) -> list[str]:
     ]
 
 
-def confirm_removal(engine: Engine, indexes: Sequence[int], warning: str = "") -> None:
-    """Name the chosen items and ask before they go, or show the `warning` instead."""
-    chosen = tuple(dict.fromkeys(indexes))
-    names = _names(engine, chosen)
-    engine.session = engine.session.with_chosen(chosen)
-    footer = footer_of(engine.definition.steps[0], engine.locale)
-    screen = removal_screen(engine.locale, names, warning, footer)
-    engine.effects.append(Render(screen))
-
-
 def on_add_requested(engine: Engine) -> None:
     """Add: open the form again, empty, for one more item."""
     engine.open_child(AddItem(), {})
-
-
-def _removable(engine: Engine) -> int:
-    composition = engine.definition.composition
-    if composition is None:
-        return 0
-    count = len(items_of(engine.listed(), composition.key))
-    return count - kept_items(composition)
 
 
 def on_remove_requested(engine: Engine) -> None:
@@ -991,11 +1003,22 @@ def on_remove_requested(engine: Engine) -> None:
     if _removable(engine) < 1:
         engine.redraw()
         return
+
     if uses_member_picker(composition):
         open_member_picker(engine, "remove")
         return
+
     options = remove_options(engine.definition, engine.listed(), engine.locale)
     _pick(engine, options, "remove", _removable(engine), "targets")
+
+
+def _removable(engine: Engine) -> int:
+    composition = engine.definition.composition
+    if composition is None:
+        return 0
+
+    count = len(items_of(engine.listed(), composition.key))
+    return count - kept_items(composition)
 
 
 def on_target_chosen(engine: Engine) -> None:
@@ -1013,6 +1036,7 @@ def on_target_chosen(engine: Engine) -> None:
     ):
         open_member_picker(engine, awaiting)
         return
+
     if "$" in value:
         index = int(value.split("$", 1)[1])
         if awaiting == "remove":
@@ -1020,6 +1044,7 @@ def on_target_chosen(engine: Engine) -> None:
         else:
             engine.open_child(EditItem(index), engine.item_seed(index))
         return
+
     engine.open_child(Edit(tuple(value.split(","))), engine.seed_for_edit())
 
 
@@ -1036,11 +1061,13 @@ def on_targets_chosen(engine: Engine) -> None:
     if engine.session.awaiting != "remove" or not chosen:
         engine.redraw()
         return
+
     if not set(chosen) <= offered or len(chosen) > _removable(engine):
         engine.session = engine.session.with_status(Status.ACTIVE)
         engine.effects.append(Notice("stale"))
         engine.rerender()
         return
+
     confirm_removal(engine, [int(value.split("$", 1)[1]) for value in chosen])
 
 
@@ -1049,6 +1076,7 @@ def on_removal_confirmed(engine: Engine) -> None:
     if engine.session.awaiting != "remove_items" or not engine.session.chosen:
         engine.redraw()
         return
+
     engine.remove_items(engine.session.chosen)
 
 
@@ -1064,9 +1092,11 @@ def on_member_confirmed(engine: Engine) -> None:
     if not chosen:
         engine.effects.append(ShowError("selection_required", delete_after=5))
         return
+
     if awaiting.endswith("remove"):
         _choose_members(engine, [str(user_id) for user_id in chosen])
         return
+
     _choose_member(engine, str(chosen[0]))
 
 
@@ -1077,11 +1107,8 @@ def on_member_chosen(engine: Engine) -> None:
     if (engine.session.awaiting or "").endswith("remove"):
         _choose_members(engine, [event.user_id])
         return
+
     _choose_member(engine, event.user_id)
-
-
-def _not_found(engine: Engine) -> None:
-    engine.effects.append(ShowError("member_not_found", delete_after=None))
 
 
 def _choose_member(engine: Engine, user_id: str) -> None:
@@ -1091,10 +1118,16 @@ def _choose_member(engine: Engine, user_id: str) -> None:
     if index is None:
         _not_found(engine)
         return
+
     if awaiting.endswith("find"):
         engine.open_found(index)
         return
+
     engine.open_child(EditItem(index), engine.item_seed(index))
+
+
+def _not_found(engine: Engine) -> None:
+    engine.effects.append(ShowError("member_not_found", delete_after=None))
 
 
 def _choose_members(engine: Engine, user_ids: Sequence[str]) -> None:
@@ -1103,11 +1136,13 @@ def _choose_members(engine: Engine, user_ids: Sequence[str]) -> None:
     if not indexes:
         _not_found(engine)
         return
+
     if len(indexes) > _removable(engine):
         engine.session = engine.session.with_status(Status.ACTIVE)
         engine.effects.append(Notice("stale"))
         engine.rerender()
         return
+
     confirm_removal(engine, indexes)
 
 
@@ -1120,6 +1155,7 @@ def on_child_finished(engine: Engine) -> None:
     if event.cancelled:
         engine.rerender()
         return
+
     answers = {
         key: answer
         for key, answer in event.answers.items()
@@ -1129,6 +1165,7 @@ def on_child_finished(engine: Engine) -> None:
     if event.child_mode == "edit":
         engine.edit_finished(answers)
         return
+
     engine.item_finished(event, answers)
 
 
@@ -1177,6 +1214,7 @@ def _on_started(form: Form) -> None:
     if isinstance(session.mode, Edit) and session.mode.part is not None:
         _open_part(form, session.mode)
         return
+
     form.advance(-1)
 
 
@@ -1185,6 +1223,7 @@ def _open_part(form: Form, mode: Edit) -> None:
     if step is None:
         form.advance(-1)
         return
+
     form.session = form.session.at(step.key)
     if isinstance(step, CardStep):
         index = next(
@@ -1198,41 +1237,10 @@ def _open_part(form: Form, mode: Edit) -> None:
         if index is None or configuration_card.opens_screen(step.sections[index]):
             form.rerender()
             return
+
         _open_section(form, step, index)
         return
-    form.rerender()
 
-
-def _is_part_edit(form: Form) -> bool:
-    mode = form.session.mode
-    if not isinstance(mode, Edit) or mode.part is None:
-        return False
-
-    step = form.step(mode.keys[0])
-    if not isinstance(step, CardStep):
-        return True
-
-    return not any(
-        section.key == mode.part and configuration_card.opens_screen(section)
-        for section in step.sections
-    )
-
-
-def _finish_part(form: Form, step: Step) -> None:
-    context = form.step_context()
-    parsed = registry()[step.type].parse(step, None, form.session, context)
-    form.session = form.session.with_status(Status.ACTIVE)
-    if isinstance(parsed, Refusal):
-        form.refuse(parsed, step, redraw=True)
-        return
-    form.session = form.session.with_answers(parsed)
-    form.complete()
-
-
-def _redraw_or_finish(form: Form, step: Step) -> None:
-    if _is_part_edit(form):
-        _finish_part(form, step)
-        return
     form.rerender()
 
 
@@ -1242,16 +1250,20 @@ def _on_answered(form: Form) -> None:
     if event.step_key.startswith("section:"):
         _on_section_changed(form)
         return
+
     if (form.session.awaiting or "").startswith("member:"):
         on_member_confirmed(form)
         return
+
     step = form.step(form.session.cursor)
     if step is None or step.key != event.step_key:
         form.redraw()
         return
+
     if step.type == "review":
         _on_review_confirmed(form)
         return
+
     context = form.step_context()
     parsed = registry()[step.type].parse(step, event.payload, form.session, context)
 
@@ -1268,6 +1280,7 @@ def _on_answered(form: Form) -> None:
         if listed is not None:
             form.refuse(listed, step)
             return
+
         form.session = form.session.with_answers(parsed)
         form.rerender()
         form.effects.extend(Announce(kind) for kind in modal.told(step, event.payload))
@@ -1319,6 +1332,7 @@ def _on_drafted(form: Form) -> None:
     if step is None or step.key != event.step_key:
         form.redraw()
         return
+
     if isinstance(step, CardStep):
         refused = _roles_refused(event.refused, form.locale)
         if refused is not None and not any(event.changes.values()):
@@ -1326,23 +1340,27 @@ def _on_drafted(form: Form) -> None:
             _draw_again(form, step)
             _warn_of_refused_roles(form, step, refused)
             return
+
         _draft_card(form, step, event)
 
         if refused is not None:
             _warn_of_refused_roles(form, step, refused)
         return
+
     answers = {key: Answer(value) for key, value in event.changes.items()}
     form.session = form.session.with_answers(answers)
 
     if step.type == "single_choice":
         form.rerender()
         return
+
     form.effects.append(Ack())
 
 
 def _roles_refused(refused: tuple[tuple[str, str], ...], locale: str) -> Warn | None:
     if not refused:
         return None
+
     block = "commands.responses.roles_not_assignable"
     lines = [
         filled(text(f"{block}.lines.{why}", locale), {"role": role})
@@ -1374,6 +1392,7 @@ def _draw_again(form: Form, step: CardStep) -> None:
     if awaiting.startswith("section:"):
         _open_section(form, step, int(awaiting.split(":", 1)[1]))
         return
+
     form.rerender()
 
 
@@ -1386,10 +1405,13 @@ def _draft_card(form: Form, step: CardStep, event: ev.Drafted) -> None:
     if isinstance(changes, Refusal):
         form.refuse(changes, step)
         return
+
     if _refused_as_listed(form, step, changes):
         return
+
     if _refused_as_premium(form, step, changes):
         return
+
     answer = configuration_card.draft(step, changes, form.session, context)
     form.session = form.session.with_answer(step.key, answer)
     picking = _picking_several(form, step)
@@ -1402,6 +1424,41 @@ def _draft_card(form: Form, step: CardStep, event: ev.Drafted) -> None:
     _warn_of_powerful_roles(form, step, event)
 
 
+def _redraw_or_finish(form: Form, step: Step) -> None:
+    if _is_part_edit(form):
+        _finish_part(form, step)
+        return
+
+    form.rerender()
+
+
+def _is_part_edit(form: Form) -> bool:
+    mode = form.session.mode
+    if not isinstance(mode, Edit) or mode.part is None:
+        return False
+
+    step = form.step(mode.keys[0])
+    if not isinstance(step, CardStep):
+        return True
+
+    return not any(
+        section.key == mode.part and configuration_card.opens_screen(section)
+        for section in step.sections
+    )
+
+
+def _finish_part(form: Form, step: Step) -> None:
+    context = form.step_context()
+    parsed = registry()[step.type].parse(step, None, form.session, context)
+    form.session = form.session.with_status(Status.ACTIVE)
+    if isinstance(parsed, Refusal):
+        form.refuse(parsed, step, redraw=True)
+        return
+
+    form.session = form.session.with_answers(parsed)
+    form.complete()
+
+
 def _refused_as_listed(form: Form, step: CardStep, changes: Mapping[str, Any]) -> bool:
     """Refuse, on the card that adds or edits an item, a value of the list's unique
     key another item already holds, as it is picked: the card drawn again with that
@@ -1412,6 +1469,7 @@ def _refused_as_listed(form: Form, step: CardStep, changes: Mapping[str, Any]) -
 
     if not _held(form, unique, _one_value(changes[unique])):
         return False
+
     owner = next(one for one in step.sections if unique in owned_keys(one))
     kept = {**changes, unique: None}
     answer = configuration_card.draft(step, kept, form.session, form.step_context())
@@ -1504,6 +1562,7 @@ def _warn_of_powerful_roles(form: Form, step: CardStep, event: ev.Drafted) -> No
     )
     if warning is None or not event.warned:
         return
+
     roles = format_list(event.warned, "role")
     told = filled(warning.get(form.locale), {"roles": roles})
     form.effects.append(Warn("commands.responses.powerful_roles", {"warning": told}))
@@ -1513,6 +1572,7 @@ def _picking_several(form: Form, step: CardStep) -> int | None:
     awaiting = form.session.awaiting or ""
     if _is_part_edit(form) or not awaiting.startswith("section:"):
         return None
+
     index = int(awaiting.split(":", 1)[1])
     if 0 <= index < len(step.sections) and len(step.sections[index].picks()) > 1:
         return index
@@ -1527,6 +1587,7 @@ def _on_section_opened(form: Form) -> None:
         screen = modal.modal_screen(step, form.session, form.step_context())
         form.effects.append(OpenModal(screen, "modal", step.key))
         return
+
     if not isinstance(step, CardStep) or step.key != event.step_key:
         form.redraw()
         return
@@ -1575,6 +1636,7 @@ def _open_section(form: Form, step: CardStep, index: int) -> None:
         _redraw_or_finish(form, step)
 
         return
+
     assert screen is not None
     if screen.flavour == "modal":
         form.effects.append(OpenModal(screen, "modal", f"section:{index}"))
@@ -1606,10 +1668,13 @@ def _on_section_changed(form: Form) -> None:
     if isinstance(changes, Refusal):
         form.refuse(changes, step)
         return
+
     if _refused_as_listed(form, step, changes):
         return
+
     if _refused_as_premium(form, step, changes):
         return
+
     answer = configuration_card.draft(step, changes, form.session, form.step_context())
     form.session = form.session.with_answer(step.key, answer).with_status(Status.ACTIVE)
     _redraw_or_finish(form, step)
@@ -1644,6 +1709,7 @@ def _on_picker_closed(form: Form) -> None:
         form.session = form.session.with_status(Status.CANCELLED)
         form.effects.append(ResumeParent(parent_id, "edit", {}, cancelled=True))
         return
+
     if form.session.awaiting is None and form.session.opened_group:
         form.session = form.session.opening(None)
     else:
@@ -1668,9 +1734,11 @@ def _on_back(form: Form) -> None:
     if previous is None and form.session.parent_id is not None:
         _back_to_parent(form, form.session.parent_id)
         return
+
     if previous is None:
         form.effects.append(Ack())
         return
+
     target = form.index(previous)
     forgotten: list[str] = []
     kept = listed_on_cards(form.definition.steps)
@@ -1721,6 +1789,7 @@ def _on_item_removal_requested(form: Form) -> None:
     if not number.isdigit() or int(number) >= answered or _removable(form) < 1:
         form.redraw()
         return
+
     confirm_removal(form, (int(number),))
 
 
@@ -1731,6 +1800,7 @@ def _on_child_finished(form: Form) -> None:
         form.session = form.session.with_status(Status.ACTIVE)
         _on_back(form)
         return
+
     on_child_finished(form)
 
 
@@ -1743,10 +1813,12 @@ def _on_review_confirmed(form: Form) -> None:
     if isinstance(checked, Refusal):
         form.refuse(checked, review)
         return
+
     if form.session.mode.kind == "dry_run":
         form.session = form.session.with_status(Status.COMPLETED)
         form.effects.append(Finalize("preview"))
         return
+
     form.commit("setup", {"answers": form.session.answers})
 
 
@@ -1815,16 +1887,19 @@ def settle(
 
     if rejected is not None:
         return _rejected(engine, rejected)
+
     if session.awaiting == "child" and isinstance(event, (ev.Answered, ev.Drafted)):
         resumed = session.remember(event.event_id).touched(
             context.now, context.ttl_seconds
         )
 
         return Decision(resumed, (ResumeChild(),))
+
     handler = handlers.get(type(event))
 
     if handler is None:
         return Decision(session, (Notice("stale"),), rejected="unknown")
+
     handler(engine)
     return engine.decided()
 
@@ -1834,8 +1909,10 @@ def _rejected(engine: Engine, reason: str) -> Decision:
     session = engine.session
     if reason == "duplicate":
         return Decision(session, (), rejected=reason)
+
     if reason == "closed" and _ran_out(session):
         return Decision(session, (Finalize("expired"),), rejected=reason)
+
     if reason != "stale" or session.awaiting == "child":
         return Decision(session, (Notice(reason),), rejected=reason)
 
@@ -1854,16 +1931,20 @@ def _ran_out(session: FormSession) -> bool:
 def _rejection(session: FormSession, event: ev.Event) -> str | None:
     if session.has_seen(event.event_id):
         return "duplicate"
+
     if session.is_closed and not isinstance(event, ALWAYS_ALLOWED):
         return "closed"
+
     if isinstance(event, INTERNAL):
         return None
+
     stale = (
         event.expected_revision is not None
         and event.expected_revision < session.screen_revision
     )
     if stale and not isinstance(event, ALWAYS_ALLOWED):
         return "stale"
+
     if session.status is Status.COMMITTING and not isinstance(event, ALWAYS_ALLOWED):
         return "busy"
     return None

@@ -30,15 +30,18 @@ def lookup_for(
     """The lookup an answered modal needs before `decide`, None when it needs none."""
     if not isinstance(event, ev.Answered) or not isinstance(event.payload, Mapping):
         return None
+
     inputs = event.payload.get("inputs")
     if not inputs:
         return None
+
     steps = steps_for(definition, session.mode)
     step = next(
         (candidate for candidate in steps if candidate.key == session.cursor), None
     )
     if isinstance(step, CardStep) and event.step_key.startswith("section:"):
         return _card_lookup(step, event.step_key, inputs)
+
     if isinstance(step, TextStep) and step.key == event.step_key:
         value = str(inputs[0])
         named = tuple(path.split(".", 1)[0] for path in step.lookup_answers.values())
@@ -52,6 +55,7 @@ def _card_lookup(
     index, _entry = ev.section_of(step_key)
     if not 0 <= index < len(card.sections):
         return None
+
     section = card.sections[index]
     if section.opened_modal() is None:
         return None

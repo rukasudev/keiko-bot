@@ -1,7 +1,8 @@
 """keiko.subscriptions: the external accounts Keiko follows, one document per
 `{platform}:{account}`."""
 
-from typing import Any, Dict, Mapping, Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from app.data.collection import Repository
 
@@ -9,7 +10,7 @@ from app.data.collection import Repository
 class Subscriptions(Repository):
     """The accounts Keiko follows on every platform."""
 
-    async def subscription_state(self, platform: str, account: str) -> Dict[str, Any]:
+    async def subscription_state(self, platform: str, account: str) -> dict[str, Any]:
         """What Keiko learned about one account on one platform, empty when it follows
         none."""
         stored = await self._collection.find_one(

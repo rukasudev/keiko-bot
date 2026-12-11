@@ -10,7 +10,6 @@ import re
 import sys
 from pathlib import Path
 from string import Template
-from typing import Dict, List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = Path(__file__).resolve().parent / "templates" / "command"
@@ -21,7 +20,7 @@ class ScaffoldError(Exception):
     """A name the scaffold refuses, with the reason."""
 
 
-def placeholders(name: str, form: bool) -> Dict[str, str]:
+def placeholders(name: str, form: bool) -> dict[str, str]:
     """The values every template reads, for the command `name`."""
     slash = name.replace("_", "-")
     return {
@@ -32,16 +31,20 @@ def placeholders(name: str, form: bool) -> Dict[str, str]:
     }
 
 
-def plan(name: str, form: bool) -> List[Tuple[str, str]]:
+def plan(name: str, form: bool) -> list[tuple[str, str]]:
     """Each file to write, as (template, path relative to the repository): a form
     command is a feature /configurar opens, with no slash command and no service of
     its own; a plain command gets its slash command and its service."""
     variant = "form" if form else "plain"
     folder = f"app/commands/{name}"
-    own = [("form.yml.tmpl", f"{folder}/form.yml")] if form else [
-        ("cog.plain.py.tmpl", f"{folder}/cog.py"),
-        ("service.plain.py.tmpl", f"{folder}/service.py"),
-    ]
+    own = (
+        [("form.yml.tmpl", f"{folder}/form.yml")]
+        if form
+        else [
+            ("cog.plain.py.tmpl", f"{folder}/cog.py"),
+            ("service.plain.py.tmpl", f"{folder}/service.py"),
+        ]
+    )
     return [
         (f"__init__.{variant}.py.tmpl", f"{folder}/__init__.py"),
         *own,
@@ -61,7 +64,7 @@ def check(name: str, root: Path) -> None:
             raise ScaffoldError(f"{path.relative_to(root)} already exists")
 
 
-def scaffold(name: str, form: bool = False, root: Path = ROOT) -> List[Path]:
+def scaffold(name: str, form: bool = False, root: Path = ROOT) -> list[Path]:
     """Write the folder of the command `name` and its test; return what was written."""
     check(name, root)
     values = placeholders(name, form)
@@ -77,7 +80,7 @@ def scaffold(name: str, form: bool = False, root: Path = ROOT) -> List[Path]:
     return written
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="make command name=<x> [form=yes]")
     parser.add_argument("name", nargs="?", default="", help="the command folder")
     parser.add_argument("--form", action="store_true", help="add a form.yml")

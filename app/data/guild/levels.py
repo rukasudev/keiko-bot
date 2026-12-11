@@ -6,7 +6,7 @@ what Keiko gathered, and what the member chose for their profile."""
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from pymongo import UpdateOne
 from pymongo.errors import BulkWriteError
@@ -59,7 +59,7 @@ class Gain:
     chat_days: tuple[date, ...] = ()
     voice_days: tuple[date, ...] = ()
     day_xp: tuple[tuple[date, int], ...] = ()
-    xp_day: Optional[date] = None
+    xp_day: date | None = None
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,7 @@ class ProfileChoices:
     show_rank: bool = True
 
 
-def profile_choices(document: Optional[Document]) -> ProfileChoices:
+def profile_choices(document: Document | None) -> ProfileChoices:
     """The choices a member's document keeps, each shown until they hid it."""
     stored = document or {}
     return ProfileChoices(
@@ -121,8 +121,8 @@ class Levels(Repository):
         return await self._collection.find({"_id": {"$in": ids}}).to_list()
 
     async def find_level(
-        self, guild_id: Any, user_id: Any, today: date, gain: Optional[Gain] = None
-    ) -> Optional[Document]:
+        self, guild_id: Any, user_id: Any, today: date, gain: Gain | None = None
+    ) -> Document | None:
         """A member's document, with what `gain` adds once it is written when given,
         each streak read as 0 once its last day is older than the day before `today`;
         None when nothing is stored or gained."""
@@ -132,7 +132,7 @@ class Levels(Repository):
         return _shown(document, today) if document else None
 
     async def find_ranking(
-        self, guild_id: Any, limit: int, skip: int = 0, period: Optional[Period] = None
+        self, guild_id: Any, limit: int, skip: int = 0, period: Period | None = None
     ) -> list[Document]:
         """A server's members with XP, the most first, `limit` of them after `skip`:
         their whole XP, or only the XP of `period` for the members whose last XP
@@ -151,8 +151,8 @@ class Levels(Repository):
         )
 
     async def rank_of(
-        self, guild_id: Any, user_id: Any, period: Optional[Period] = None
-    ) -> Optional[int]:
+        self, guild_id: Any, user_id: Any, period: Period | None = None
+    ) -> int | None:
         """A member's place in the ranking of their server, by their whole XP or by
         the XP of `period`, the first being 1, or None while they have none there."""
         document = await self._collection.find_one({"_id": level_id(guild_id, user_id)})
@@ -202,7 +202,7 @@ class Levels(Repository):
         user_id: Any,
         level: int,
         day: date,
-        milestone: Optional[int] = None,
+        milestone: int | None = None,
     ) -> bool:
         """Record that a member reached `level`, only while their document holds a
         lower one, with the `milestone` it reached and the local `day` it did when
@@ -269,27 +269,22 @@ class Levels(Repository):
         return result.deleted_count
 
 
-def scored(document: Document, period: Optional[Period] = None) -> int:
+def scored(document: Document, period: Period | None = None) -> int:
     """A member's whole XP, or the XP of `period`, 0 when their last XP fell in
     another one."""
     if period is None:
         return int(document.get("xp") or 0)
+
     saved = document.get(period.field)
     if not isinstance(saved, dict) or saved.get("key") != period.key:
         return 0
     return int(saved.get("xp") or 0)
 
 
-def _ranked(guild_id: Any, period: Optional[Period]) -> dict[str, Any]:
+def _ranked(guild_id: Any, period: Period | None) -> dict[str, Any]:
     if period is None:
         return {"guild_id": str(guild_id)}
     return {"guild_id": str(guild_id), f"{period.field}.key": period.key}
-
-
-def _periods(gain: Gain) -> list[Period]:
-    if gain.xp_day is None or not (gain.xp or gain.day_xp):
-        return []
-    return [period_on("week", gain.xp_day), period_on("month", gain.xp_day)]
 
 
 def _added(gain: Gain, moment: datetime) -> list[dict[str, Any]]:
@@ -313,6 +308,12 @@ def _added(gain: Gain, moment: datetime) -> list[dict[str, Any]]:
             days.append(_first_in_a_call(day, earned[day], periods))
         days.append(_marked("voice", day))
     return [{"$set": totals}, *days]
+
+
+def _periods(gain: Gain) -> list[Period]:
+    if gain.xp_day is None or not (gain.xp or gain.day_xp):
+        return []
+    return [period_on("week", gain.xp_day), period_on("month", gain.xp_day)]
 
 
 def _sum(field: str, amount: int) -> dict[str, Any]:

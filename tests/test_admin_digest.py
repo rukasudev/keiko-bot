@@ -4,16 +4,17 @@ Because it arrives on its own, the bar is different from a command: it has to
 be readable when nothing happened, lead with what needs a decision, and never
 break on a fresh install with no data at all.
 """
+
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
 
-from app.data import wait
 from app.commands.admin import digest as admin_digest
 from app.core import analytics, analytics_writer
-from tests.generators.moderations import seed_cog
+from app.data import wait
 from tests.generators.events import age_events, record_event
+from tests.generators.moderations import seed_cog
 
 pytestmark = pytest.mark.unit
 
@@ -57,13 +58,23 @@ def test_a_quiet_week_says_so_instead_of_going_silent():
 
 def test_it_leads_with_what_needs_a_decision(deps):
     record_event(
-        "feature.setup_opened", guild_id="1", user_id="9", feature="block_links",
-        source="slash", session_id="s1",
+        "feature.setup_opened",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id="s1",
     )
     record_event(
-        "setup.step_viewed", guild_id="1", user_id="9", feature="block_links",
-        source="slash", session_id="s1", step_key="custom_link",
-        step_action="modal", step_index=2,
+        "setup.step_viewed",
+        guild_id="1",
+        user_id="9",
+        feature="block_links",
+        source="slash",
+        session_id="s1",
+        step_key="custom_link",
+        step_action="modal",
+        step_index=2,
     )
     flush()
     age_everything(deps, days=1)
@@ -72,14 +83,20 @@ def test_it_leads_with_what_needs_a_decision(deps):
 
     attention = description.index("Needs attention")
     assert "custom_link" in description
-    assert attention < description.index("Delivered value") if "Delivered value" in description else True
+    assert (
+        attention < description.index("Delivered value")
+        if "Delivered value" in description
+        else True
+    )
 
 
 def test_permission_failures_are_called_out_as_the_bot_being_unable_to_work():
     for guild in ("1", "2"):
         record_event(
-            "value.blocked_by_permission", guild_id=guild,
-            feature="block_links", error_type="Forbidden",
+            "value.blocked_by_permission",
+            guild_id=guild,
+            feature="block_links",
+            error_type="Forbidden",
         )
     flush()
 
@@ -89,16 +106,20 @@ def test_permission_failures_are_called_out_as_the_bot_being_unable_to_work():
 
 def test_it_reports_settings_nobody_uses(deps):
     for index in range(5):
-        seed_cog(deps.mongo_client, "welcome_messages", {
-            "guild_id": str(index),
-            "welcome_messages_channel": {"values": ["1"]},
-            "welcome_design": "server_blur",
-            "welcome_messages_title": "Bem-vindo",
-            "welcome_messages_footer": "rodape",
-            "welcome_messages": "oi",
-            "welcome_messages_mode": "custom",
-            "welcome_custom_image": None,
-        })
+        seed_cog(
+            deps.mongo_client,
+            "welcome_messages",
+            {
+                "guild_id": str(index),
+                "welcome_messages_channel": {"values": ["1"]},
+                "welcome_design": "server_blur",
+                "welcome_messages_title": "Bem-vindo",
+                "welcome_messages_footer": "rodape",
+                "welcome_messages": "oi",
+                "welcome_messages_mode": "custom",
+                "welcome_custom_image": None,
+            },
+        )
 
     description = wait(admin_digest.build_weekly_digest()).description
     assert "welcome_custom_image" in description
@@ -112,7 +133,8 @@ def test_the_unused_block_does_not_get_filled_by_one_noisy_form(deps):
         seed_cog(deps.mongo_client, "welcome_messages", {"guild_id": str(index)})
 
     lines = [
-        line for line in wait(admin_digest.build_weekly_digest()).description.splitlines()
+        line
+        for line in wait(admin_digest.build_weekly_digest()).description.splitlines()
         if line.startswith("• **") and "guilds" in line
     ]
     features = [line.split("**")[1] for line in lines]

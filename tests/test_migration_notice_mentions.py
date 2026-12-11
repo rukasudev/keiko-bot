@@ -26,8 +26,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.forms.form.form_yaml import shared_vocabulary
-from tests.helpers.migrations import migrate as migrated
 from tests.helpers.migrations import forget_from, run_offline, throwaway_mongo
+from tests.helpers.migrations import migrate as migrated
 from tests.mocks.database import MockMongoClient
 
 MIGRATION = importlib.import_module("app.migrations.data.0008_notice_mentions")
@@ -131,10 +131,12 @@ def production_shaped():
     client = MockMongoClient()
     client.guild.cogs.insert_many(copy.deepcopy([TWITCH, YOUTUBE, *BIRTHDAYS]))
     client.guild.members.insert_one(copy.deepcopy(MEMBER))
-    client.guild.settings.insert_many([
-        {"_id": "1001", "options": {"language": "pt-br"}},
-        {"_id": "1002", "options": {"language": "en-us"}},
-    ])
+    client.guild.settings.insert_many(
+        [
+            {"_id": "1001", "options": {"language": "pt-br"}},
+            {"_id": "1002", "options": {"language": "en-us"}},
+        ]
+    )
     return client
 
 
@@ -149,11 +151,15 @@ def options(client, cog_id):
 
 def test_a_leading_mention_is_read_with_the_punctuation_that_follows_it():
     assert MIGRATION.leading_mention("@everyone! {youtuber} postou") == (
-        "everyone", (), "{youtuber} postou",
+        "everyone",
+        (),
+        "{youtuber} postou",
     )
     assert MIGRATION.leading_mention("  @here corre") == ("here", (), "corre")
     assert MIGRATION.leading_mention("<@&111> <@&222>, live!") == (
-        "roles", ("111", "222"), "live!",
+        "roles",
+        ("111", "222"),
+        "live!",
     )
     assert MIGRATION.leading_mention("live! @everyone") is None
     assert MIGRATION.leading_mention("") is None
@@ -196,10 +202,14 @@ def test_a_notice_keeps_the_shape_its_card_saves():
     )
 
     assert noticed["mention"] == {
-        "value": "Alguns cargos", "title": "Mencionar", "_raw_value": "roles",
+        "value": "Alguns cargos",
+        "title": "Mencionar",
+        "_raw_value": "roles",
     }
     assert noticed["mention_roles"] == {
-        "value": "111", "title": "Cargos que eu menciono", "style": "role",
+        "value": "111",
+        "title": "Cargos que eu menciono",
+        "style": "role",
     }
     assert noticed["notification_messages"]["value"] == ["live!"]
     assert counts["notices_moved"] and not counts["notices_mixed"]
@@ -223,7 +233,8 @@ def test_a_birthday_mentions_only_what_its_old_switch_pinged():
         {"birthday_configs": 1, "birthday_texts_with_mention_unchanged": True},
     )
     assert MIGRATION.birthday_options({"mention_everyone": True})[0] == {
-        "mention": "everyone", "mention_roles": [],
+        "mention": "everyone",
+        "mention_roles": [],
     }
 
 
@@ -237,7 +248,8 @@ def test_a_typed_member_or_a_wider_broadcast_is_counted_as_lost():
     """A notice now pings only its field, so a member typed in its text stops pinging,
     and so does an @everyone under @here, which is written as plain text."""
     assert MIGRATION.unpinged("oi <@555> e <@!556>", "everyone", ()) == [
-        "<@555>", "<@!556>",
+        "<@555>",
+        "<@!556>",
     ]
     assert MIGRATION.unpinged("oi @everyone", "here", ()) == ["@everyone"]
 
@@ -285,7 +297,10 @@ def test_each_notice_and_config_gets_the_mention_it_pinged_and_no_more(offline):
 
     twitch = options(client, TWITCH["_id"])["notifications"]["values"]
     assert [item["mention"]["_raw_value"] for item in twitch] == [
-        "everyone", "here", "roles", "everyone",
+        "everyone",
+        "here",
+        "roles",
+        "everyone",
     ]
     assert [item["notification_messages"]["value"] for item in twitch] == [
         ["{streamer} está ao vivo! {stream_link}"],
@@ -300,7 +315,8 @@ def test_each_notice_and_config_gets_the_mention_it_pinged_and_no_more(offline):
         {"value": "Nobody", "title": "Mention", "_raw_value": "none"},
     ]
     assert youtube[0]["notification_messages"]["value"] == [
-        "@everyone! {youtuber} postou", "{youtuber} postou de novo",
+        "@everyone! {youtuber} postou",
+        "{youtuber} postou de novo",
     ], "a notice whose messages disagree keeps them exactly as they are"
     assert youtube[1]["notification_messages"]["value"] == [
         "Vídeo novo, @here e <@&333>!"
@@ -327,7 +343,8 @@ def test_a_second_run_changes_nothing(offline):
 
     assert client.guild.cogs.find({})._data == migrated
     assert {
-        name: amount for name, amount in offline[1].counts.items()
+        name: amount
+        for name, amount in offline[1].counts.items()
         if name != "birthday_member_texts_with_mention"
     } == {}
     assert offline[1].notes == {}
@@ -356,9 +373,7 @@ def test_the_check_refuses_messages_it_cannot_split(value):
 
 
 @pytest.mark.parametrize("value", UNSPLITTABLE)
-def test_up_stops_on_messages_it_cannot_split_instead_of_writing_them(
-    offline, value
-):
+def test_up_stops_on_messages_it_cannot_split_instead_of_writing_them(offline, value):
     """On the release that ships this file, data/0003 fills guild.cogs in the same
     run, after the preflight's `check` read it empty, so `up` refuses the shape too:
     the transaction aborts and the deploy stops with the old container restarted."""
@@ -374,9 +389,10 @@ def test_up_stops_on_messages_it_cannot_split_instead_of_writing_them(
 
     assert offline == [], "the block never reached its commit"
     saved = client.guild.cogs.find_one({"_id": "1003:notifications_twitch"})
-    assert saved["options"]["notifications"]["values"][0][
-        "notification_messages"
-    ]["value"] == value
+    assert (
+        saved["options"]["notifications"]["values"][0]["notification_messages"]["value"]
+        == value
+    )
 
 
 V090_TWITCH = {
@@ -422,7 +438,9 @@ def test_a_notice_as_0003_copies_it_from_production_moves(offline):
     bare, enveloped, plain = options(client, "1001:notifications_twitch")[
         "notifications"
     ]["values"]
-    assert "notification_messages" not in bare, "no messages are written where none were"
+    assert "notification_messages" not in bare, (
+        "no messages are written where none were"
+    )
     assert bare["mention"]["_raw_value"] == "none"
     assert enveloped["mention"]["_raw_value"] == "everyone"
     assert enveloped["notification_messages"]["value"] == "a;b"
@@ -469,10 +487,12 @@ def test_production_notices_get_their_mention(server):
     forget_from(server, "data/0008")
     server.guild.cogs.insert_many(copy.deepcopy([TWITCH, YOUTUBE, *BIRTHDAYS]))
     server.guild.members.insert_one(copy.deepcopy(MEMBER))
-    server.guild.settings.insert_many([
-        {"_id": "1001", "options": {"language": "pt-br"}},
-        {"_id": "1002", "options": {"language": "en-us"}},
-    ])
+    server.guild.settings.insert_many(
+        [
+            {"_id": "1001", "options": {"language": "pt-br"}},
+            {"_id": "1002", "options": {"language": "en-us"}},
+        ]
+    )
 
     counts = migrate(server)
 

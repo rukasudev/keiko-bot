@@ -35,7 +35,9 @@ DRAWN_BY_THEIR_MESSAGE = {"support": "a link", "invite": "a link"}
 def test_every_button_a_message_may_name_has_its_answer():
     owned = {name for command in commands() for name in command.actions}
 
-    assert owned <= set(get_args(MessageAction)), "an owner answers a name no copy may write"
+    assert owned <= set(get_args(MessageAction)), (
+        "an owner answers a name no copy may write"
+    )
     for name in set(get_args(MessageAction)) - set(DRAWN_BY_THEIR_MESSAGE):
         assert callable(message_action(name).opens), name
 
@@ -69,7 +71,8 @@ async def test_a_failed_command_offers_anyone_its_report_and_the_support_server(
         ml("buttons.support.label", "pt-br"),
     ]
     link = next(
-        item for item in told.registered_items
+        item
+        for item in told.registered_items
         if isinstance(item, discord.ui.Button) and item.url
     )
     assert link.url == Commands.SUPPORT_SERVER_URL

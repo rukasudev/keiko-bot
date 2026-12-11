@@ -73,9 +73,11 @@ def parse_month(value: Any) -> int | None:
     raw = str(value).strip().lower()
     if not raw:
         return None
+
     if raw.isdigit():
         month = int(raw)
         return month if 1 <= month <= 12 else None
+
     normalized = unicodedata.normalize("NFKD", raw)
     normalized = "".join(
         character for character in normalized if not unicodedata.combining(character)
@@ -87,6 +89,7 @@ def is_valid_mm_dd(value: str) -> bool:
     """True for a real calendar date in `MM-DD` form."""
     if not MM_DD.match(str(value)):
         return False
+
     month, day = (int(part) for part in str(value).split("-"))
     return day <= calendar.monthrange(2024, month)[1]
 
@@ -97,9 +100,11 @@ def parse_date_parts(day: Any, month: Any) -> str | None:
         day_number = int(str(day).strip())
     except (TypeError, ValueError):
         return None
+
     month_number = parse_month(month)
     if not month_number:
         return None
+
     mm_dd = f"{month_number:02d}-{day_number:02d}"
     return mm_dd if is_valid_mm_dd(mm_dd) else None
 
@@ -113,6 +118,7 @@ def split_mm_dd(value: Any) -> dict[str, str]:
     """`{"month", "day"}` from a stored `MM-DD`, empty when it is not one."""
     if not isinstance(value, str) or "-" not in value:
         return {}
+
     month, day = value.split("-", 1)
     try:
         return {"month": month, "day": str(int(day))}
@@ -136,6 +142,7 @@ def mm_dd_label(value: str, copy: Callable[[str], str]) -> str:
         month, day = parse_mm_dd(str(value))
     except (TypeError, ValueError, IndexError):
         return value
+
     key = month_key(month)
     label = copy(f"texts.months.{key}") if key else None
     if not label:
@@ -157,6 +164,7 @@ def time_span(amount: Any, unit: Any) -> str | None:
         number = int(str(amount).strip())
     except (TypeError, ValueError):
         return None
+
     letter = UNIT_LETTERS.get(str(unit))
     return f"P{number}{letter}" if letter and number > 0 else None
 
@@ -166,6 +174,7 @@ def span_parts(value: Any) -> tuple[int, str] | None:
     found = SPAN.match(str(value or ""))
     if found is None:
         return None
+
     units = {letter: unit for unit, letter in UNIT_LETTERS.items()}
     return int(found[1]), units[found[2]]
 
@@ -182,9 +191,11 @@ def calendar_span(value: str) -> str:
     parts = span_parts(value)
     if parts is None:
         return value
+
     amount, unit = parts
     if unit == "weeks":
         return f"P{amount * 7}D"
+
     if unit == "years":
         return f"P{amount * 12}M"
     return value
@@ -221,6 +232,7 @@ def span_end(start: date, amount: int, unit: str) -> date:
     months or years later, a month too short for the day ending on its last day."""
     if unit == "days":
         return start + timedelta(days=amount)
+
     if unit == "weeks":
         return start + timedelta(weeks=amount)
     return add_months(start, amount * 12 if unit == "years" else amount)

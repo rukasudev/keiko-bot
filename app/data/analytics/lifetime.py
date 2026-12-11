@@ -1,7 +1,8 @@
 """analytics.lifetime: one document per server, the state its events add up to."""
 
+from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any
 
 from pymongo import UpdateOne
 
@@ -11,14 +12,14 @@ from app.data.collection import Document, Repository
 def lifetime_operation(
     guild_id: str,
     *,
-    inc: Optional[Mapping[str, int]] = None,
-    set_fields: Optional[Mapping[str, Any]] = None,
-    min_fields: Optional[Mapping[str, Any]] = None,
-    max_fields: Optional[Mapping[str, Any]] = None,
+    inc: Mapping[str, int] | None = None,
+    set_fields: Mapping[str, Any] | None = None,
+    min_fields: Mapping[str, Any] | None = None,
+    max_fields: Mapping[str, Any] | None = None,
     upsert: bool = True,
 ) -> UpdateOne:
     """One server's update, built from the operators that carry something."""
-    update: Dict[str, Any] = {}
+    update: dict[str, Any] = {}
     for operator, fields in (
         ("$inc", inc),
         ("$set", set_fields),
@@ -51,15 +52,15 @@ class Lifetime(Repository):
             return None
         return await self._collection.bulk_write(list(operations), ordered=False)
 
-    async def find_lifetime(self, guild_id: Any) -> Optional[Document]:
+    async def find_lifetime(self, guild_id: Any) -> Document | None:
         """One server's lifetime."""
         return await self._collection.find_one({"_id": str(guild_id)})
 
-    async def find_lifetimes(self) -> List[Document]:
+    async def find_lifetimes(self) -> list[Document]:
         """Every server's lifetime."""
         return await self._collection.find({}).to_list()
 
-    async def find_quiet(self, before: datetime) -> List[Document]:
+    async def find_quiet(self, before: datetime) -> list[Document]:
         """The servers Keiko is in whose last value came before `before`, or never
         came."""
         quiet = self._collection.find(

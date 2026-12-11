@@ -1,6 +1,7 @@
 """The greeting that leads a new server to /configurar (`setup`): what the language
 select of an old greeting lets a server pick, and what a pick on one greeting leaves
 on the others."""
+
 import discord
 import pytest
 

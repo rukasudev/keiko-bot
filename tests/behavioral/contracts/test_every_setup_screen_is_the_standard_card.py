@@ -68,9 +68,10 @@ and every form from the registry: no form is named here.
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any
 from urllib.parse import urlparse
 
 import discord
@@ -103,7 +104,7 @@ from tests.helpers.discord_limits import MAX_COMPONENTS, MAX_TOTAL_TEXT
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("form_engine")]
 
 
-def _recorded(kind: str) -> List[Any]:
+def _recorded(kind: str) -> list[Any]:
     """Every path of `kind`, `setup` or `manager`, in each locale it is recorded in."""
     return [
         pytest.param(path, locale, id=f"{path.form}.{path.name}.{locale}")
@@ -160,20 +161,20 @@ class Shown:
     """One message state the configuration form drew, as Discord received it."""
 
     seq: int
-    step: Optional[str]
-    embed: Optional[Dict[str, Any]]
+    step: str | None
+    embed: dict[str, Any] | None
     v2: bool
-    components: List[Dict[str, Any]]
-    files: Dict[str, bytes]
+    components: list[dict[str, Any]]
+    files: dict[str, bytes]
 
     @property
-    def card(self) -> List[Dict[str, Any]]:
+    def card(self) -> list[dict[str, Any]]:
         """What the container holds, empty when the message draws none."""
         containers = [part for part in self.components if part["type"] == CONTAINER]
         return containers[0]["components"] if containers else []
 
     @property
-    def below(self) -> List[Dict[str, Any]]:
+    def below(self) -> list[dict[str, Any]]:
         """The buttons under the card, in the order the admin reads them."""
         return [
             button
@@ -205,8 +206,8 @@ class Walk:
     path: str
     definition: FormDefinition
     locale: str
-    setup: Tuple[Shown, ...]
-    after: Tuple[Shown, ...]
+    setup: tuple[Shown, ...]
+    after: tuple[Shown, ...]
 
     @property
     def intro(self) -> IntroStep:
@@ -227,26 +228,26 @@ class Walk:
         return "step"
 
     @property
-    def activation(self) -> Tuple[Shown, ...]:
+    def activation(self) -> tuple[Shown, ...]:
         """What Confirmar draws first, the review held while it answers left out."""
         held = _undisabled(self.setup[-1].components) if self.setup else None
         drawn = [s for s in self.after if _undisabled(s.components) != held]
         return tuple(drawn[:1])
 
     @property
-    def cards(self) -> Tuple[Shown, ...]:
+    def cards(self) -> tuple[Shown, ...]:
         """The setup screens drawn as cards (an embed is the card check's to tell)."""
         return tuple(screen for screen in self.setup if screen.v2 and not screen.embed)
 
     def label(self, screen: Shown) -> str:
         return f"{self.path} #{screen.seq} ({screen.step})"
 
-    def step(self, screen: Shown) -> Optional[Step]:
+    def step(self, screen: Shown) -> Step | None:
         """The step the screen was drawn on, a list's item step included."""
         return _found(self.definition.steps, screen.step)
 
 
-def _shown(scenario) -> List[Shown]:
+def _shown(scenario) -> list[Shown]:
     """Every screen the admin was shown: a toast that deletes itself and a message
     posted in the server left out."""
     return [
@@ -263,7 +264,7 @@ def _shown(scenario) -> List[Shown]:
     ]
 
 
-def _confirmed_at(scenario, review: ReviewStep) -> Optional[int]:
+def _confirmed_at(scenario, review: ReviewStep) -> int | None:
     """When the admin pressed the review's Confirmar, None on a path that never did."""
     return next(
         (
@@ -310,7 +311,9 @@ def _typed_labels(steps: Sequence[Step], locale: str) -> frozenset[str]:
             if key and section.inputs()
         }
         labels |= {
-            step.label_of(field).get(locale) for field in step.fields if field.key in typed
+            step.label_of(field).get(locale)
+            for field in step.fields
+            if field.key in typed
         }
         labels |= {
             field.label.get(locale)
@@ -339,7 +342,7 @@ def _one_line_labels(steps: Sequence[Step], locale: str) -> frozenset[str]:
     return frozenset(labels)
 
 
-_WALKS: Dict[Tuple[str, str], Walk] = {}
+_WALKS: dict[tuple[str, str], Walk] = {}
 
 
 async def _walk(path: GoldenPath, locale: str, scenario_factory, deps) -> Walk:
@@ -349,7 +352,7 @@ async def _walk(path: GoldenPath, locale: str, scenario_factory, deps) -> Walk:
     return _WALKS[path.id, locale]
 
 
-def _found(steps: Sequence[Step], key: Optional[str]) -> Optional[Step]:
+def _found(steps: Sequence[Step], key: str | None) -> Step | None:
     for step in steps:
         if step.key == key:
             return step
@@ -373,7 +376,7 @@ def _undisabled(node: Any) -> Any:
     return node
 
 
-def _every(components: Sequence[Dict[str, Any]]) -> Iterator[Dict[str, Any]]:
+def _every(components: Sequence[dict[str, Any]]) -> Iterator[dict[str, Any]]:
     for component in components:
         yield component
         yield from _every(component.get("components") or ())
@@ -381,7 +384,7 @@ def _every(components: Sequence[Dict[str, Any]]) -> Iterator[Dict[str, Any]]:
             yield component["accessory"]
 
 
-def _texts(component: Dict[str, Any]) -> str:
+def _texts(component: dict[str, Any]) -> str:
     """What a text display, or the texts of a section, read."""
     if component["type"] == TEXT:
         return component["content"]
@@ -393,16 +396,16 @@ def _texts(component: Dict[str, Any]) -> str:
     )
 
 
-def _is_footer(component: Dict[str, Any]) -> bool:
+def _is_footer(component: dict[str, Any]) -> bool:
     return component["type"] == TEXT and component["content"].startswith("-# ")
 
 
-def _header(screen: Shown) -> Optional[Dict[str, Any]]:
+def _header(screen: Shown) -> dict[str, Any] | None:
     card = screen.card
     return card[0] if card and card[0]["type"] == SECTION else None
 
 
-def _strip(screen: Shown) -> Optional[str]:
+def _strip(screen: Shown) -> str | None:
     """The file the picture right under the frame's head draws, None when no picture
     sits there."""
     card = screen.card
@@ -412,7 +415,7 @@ def _strip(screen: Shown) -> Optional[str]:
     return card[1]["items"][0]["media"]["url"].removeprefix("attachment://")
 
 
-def _pictures(screen: Shown) -> List[str]:
+def _pictures(screen: Shown) -> list[str]:
     """The files of the message the card's pictures draw, top to bottom."""
     urls = [
         item["media"]["url"]
@@ -424,7 +427,7 @@ def _pictures(screen: Shown) -> List[str]:
     return [url.removeprefix(attached) for url in urls if url.startswith(attached)]
 
 
-def _under_the_strip(screen: Shown) -> List[str]:
+def _under_the_strip(screen: Shown) -> list[str]:
     """The pictures right under the step strip, a link or a file of the message,
     by file name; none when the next part is no picture."""
     card = screen.card
@@ -438,7 +441,7 @@ def _under_the_strip(screen: Shown) -> List[str]:
     return [Path(urlparse(url.removeprefix("attachment://")).path).name for url in urls]
 
 
-def _body(screen: Shown) -> List[Dict[str, Any]]:
+def _body(screen: Shown) -> list[dict[str, Any]]:
     """The card between its header, with the strip under it, and its footer,
     separators left out."""
     under = screen.card[2:] if _strip(screen) else screen.card[1:]
@@ -451,7 +454,7 @@ def _footer(screen: Shown) -> str:
     return card[-1]["content"] if card and _is_footer(card[-1]) else ""
 
 
-def _subtitle(screen: Shown) -> Optional[str]:
+def _subtitle(screen: Shown) -> str | None:
     """The text that opens the card's body, when it is a `## ` heading."""
     body = _body(screen)
     if body and body[0]["type"] == TEXT and body[0]["content"].startswith("## "):
@@ -460,7 +463,7 @@ def _subtitle(screen: Shown) -> Optional[str]:
     return None
 
 
-def _items(screen: Shown) -> List[Item]:
+def _items(screen: Shown) -> list[Item]:
     """The items of a card: every text of its body after the subtitle, but an
     option drawn as a block beside its Choose, which is the step's control and
     holds no value of its own."""
@@ -477,16 +480,16 @@ def _items(screen: Shown) -> List[Item]:
     return items
 
 
-def _style(button: Dict[str, Any]) -> str:
+def _style(button: dict[str, Any]) -> str:
     return discord.ButtonStyle(button["style"]).name
 
 
-def _action(button: Dict[str, Any]) -> Optional[str]:
+def _action(button: dict[str, Any]) -> str | None:
     component = decode(button.get("custom_id") or "")
     return component.action if component else None
 
 
-def _drawn_below(screen: Shown) -> List[Tuple[str, str]]:
+def _drawn_below(screen: Shown) -> list[tuple[str, str]]:
     return [(button.get("label") or "", _style(button)) for button in screen.below]
 
 
@@ -507,7 +510,7 @@ def _opens_the_next_step(screen: Shown) -> bool:
     return any(_action(button) == "done" for button in screen.below)
 
 
-def _counter(footer: str, locale: str) -> Optional[Tuple[int, int]]:
+def _counter(footer: str, locale: str) -> tuple[int, int] | None:
     """(N, M) of a footer `-# • Passo N de M | <the report line>`, else None."""
     closing = copy_text("vocabulary.fallbacks.footer", locale).removeprefix("• ")
     written = copy_text(
@@ -534,7 +537,7 @@ def _unmarked(item: Item, locale: str) -> str:
     return item.first.replace(f"{mark}**", "**").replace(f"**{mark}", "**")
 
 
-def _label(item: Item, locale: str) -> Optional[re.Match]:
+def _label(item: Item, locale: str) -> re.Match | None:
     """The item's `<emoji> **<label>**`, read without the required mark."""
     return LABEL.match(_unmarked(item, locale))
 
@@ -556,7 +559,7 @@ def _reads_empty(item: Item, locale: str) -> bool:
     return not after or after.endswith(empty)
 
 
-def _value_problem(item: Item) -> Optional[str]:
+def _value_problem(item: Item) -> str | None:
     """Why the item does not end with its value: a quote, a list, a typed message
     in its code block, or a picture under it."""
     lines = item.text.split("\n")[1:]
@@ -578,11 +581,11 @@ def _value_problem(item: Item) -> Optional[str]:
     return None
 
 
-def _pages_its_optionals(step: Optional[Step]) -> bool:
+def _pages_its_optionals(step: Step | None) -> bool:
     return isinstance(step, CardStep) and step.optionals_page
 
 
-def _first_steps(walk: Walk) -> List[Shown]:
+def _first_steps(walk: Walk) -> list[Shown]:
     """The first draw of each step's own screen, the optionals page apart: the step
     before anything on it was answered."""
     seen, first = set(), []
@@ -641,7 +644,9 @@ def _frame_title(form: str, intro: IntroStep, locale: str) -> str:
 def _opens_the_review(screen: Shown, locale: str) -> bool:
     header = _header(screen) or {}
     texts = [part["content"] for part in header.get("components") or ()]
-    return bool(texts) and texts[0] == f"## {ml('texts.setup_frame.review_title', locale)}"
+    return (
+        bool(texts) and texts[0] == f"## {ml('texts.setup_frame.review_title', locale)}"
+    )
 
 
 def _standard_review(locale: str) -> Any:
@@ -650,7 +655,7 @@ def _standard_review(locale: str) -> Any:
     return shared_vocabulary().fallbacks.review_description
 
 
-def _subtitle_problem(screen: Shown) -> Optional[str]:
+def _subtitle_problem(screen: Shown) -> str | None:
     """Why the screen's `## ` heading under its frame does not read `## <subtitle>
     <emoji>`, None when it does or when the screen draws none."""
     subtitle = _subtitle(screen)
@@ -665,7 +670,7 @@ def _subtitle_problem(screen: Shown) -> Optional[str]:
     return None
 
 
-def _declares_a_subtitle(step: Optional[Step]) -> bool:
+def _declares_a_subtitle(step: Step | None) -> bool:
     """A card or a text step that declares one; a single choice, whose subtitle is
     its question."""
     if isinstance(step, SingleChoiceStep):
@@ -741,6 +746,20 @@ async def test_the_intro_is_the_frame_alone_and_a_step_has_a_subtitle_only_if_de
             drawn = "draws" if _subtitle(screen) else "draws no"
             problems.append(f"{walk.label(screen)} {drawn} subtitle")
     assert not problems, _reported(problems)
+
+
+def _framed_edit(screen: Shown, form: str, locale: str) -> bool:
+    """A screen the panel opens inside the frame, an edit's card or a picker of it,
+    whose items keep their values quoted under their labels: headed by the line
+    that names the feature it edits, or by the setup's own title."""
+    header = _header(screen) or {}
+    texts = [part.get("content") for part in header.get("components") or ()]
+    intro = next(s for s in registry.get(form).steps if isinstance(s, IntroStep))
+    name = ml(f"{form}.command.setup.label", locale)
+    editing = copy_text("texts.setup_frame.editing", locale, feature=name)
+    return bool(texts) and (
+        texts[0] == _frame_title(form, intro, locale) or texts[1:] == [editing]
+    )
 
 
 @pytest.mark.parametrize("path,locale", PANELS)
@@ -831,7 +850,7 @@ async def test_every_setup_screen_counts_its_step(path, locale, scenario_factory
     assert not uncounted, _reported(uncounted)
 
 
-def _strip_problem(screen: Shown, locale: str) -> Optional[str]:
+def _strip_problem(screen: Shown, locale: str) -> str | None:
     """Why the screen's strip is not the picture of the step its footer counts, None
     when it is, or when it counts no step and draws no picture under its head."""
     counter, name = _counter(_footer(screen), locale), _strip(screen)
@@ -1127,7 +1146,7 @@ async def test_the_frame_and_each_step_line_keep_to_their_budget(
     assert not long, "\n".join(f"{where} {what}" for where, what in long.items())
 
 
-def _quoted_alone(screen: Shown, typed: frozenset[str] = frozenset()) -> List[str]:
+def _quoted_alone(screen: Shown, typed: frozenset[str] = frozenset()) -> list[str]:
     """Every value of one line the card quotes alone under a label led by an emoji,
     but a line the admin typed (`_one_line_labels`)."""
     found = []
@@ -1140,7 +1159,7 @@ def _quoted_alone(screen: Shown, typed: frozenset[str] = frozenset()) -> List[st
     return found
 
 
-def _typed_beside(screen: Shown, typed: frozenset[str]) -> List[str]:
+def _typed_beside(screen: Shown, typed: frozenset[str]) -> list[str]:
     """Every line the admin typed that sits beside its label, not under it."""
     return [
         match.group(0)
@@ -1151,7 +1170,7 @@ def _typed_beside(screen: Shown, typed: frozenset[str]) -> List[str]:
     ]
 
 
-def _one_message_fenced(screen: Shown) -> List[str]:
+def _one_message_fenced(screen: Shown) -> list[str]:
     """Every code block of messages that holds one message."""
     return [
         block.group(0)
@@ -1162,7 +1181,7 @@ def _one_message_fenced(screen: Shown) -> List[str]:
     ]
 
 
-def _led_by_an_emoji(screen: Shown, typed: frozenset[str] = frozenset()) -> List[str]:
+def _led_by_an_emoji(screen: Shown, typed: frozenset[str] = frozenset()) -> list[str]:
     """Every value beside its label that starts with an emoji, but a value of a
     field the admin types (`_typed_labels`)."""
     return [
@@ -1248,20 +1267,6 @@ async def test_one_message_reads_quoted_and_only_several_in_a_code_block(
     assert not found, _reported(found)
 
 
-def _framed_edit(screen: Shown, form: str, locale: str) -> bool:
-    """A screen the panel opens inside the frame, an edit's card or a picker of it,
-    whose items keep their values quoted under their labels: headed by the line
-    that names the feature it edits, or by the setup's own title."""
-    header = _header(screen) or {}
-    texts = [part.get("content") for part in header.get("components") or ()]
-    intro = next(s for s in registry.get(form).steps if isinstance(s, IntroStep))
-    name = ml(f"{form}.command.setup.label", locale)
-    editing = copy_text("texts.setup_frame.editing", locale, feature=name)
-    return bool(texts) and (
-        texts[0] == _frame_title(form, intro, locale) or texts[1:] == [editing]
-    )
-
-
 @pytest.mark.parametrize("path,locale", PANELS)
 async def test_the_panel_draws_its_operations_as_an_actions_category(
     path, locale, scenario_factory, deps
@@ -1306,7 +1311,7 @@ async def test_the_panel_draws_its_operations_as_an_actions_category(
     assert not problems, _reported(problems)
 
 
-def _emojis_drawn(screen: Shown) -> List[str]:
+def _emojis_drawn(screen: Shown) -> list[str]:
     """The emojis a screen draws itself: in its texts, but a value and the preview
     of a message the server will post (a quoted line, a value beside its label or a
     code block: the message's own content, never the screen's), on its buttons (a
@@ -1357,7 +1362,7 @@ async def test_no_screen_draws_an_emoji_twice(path, locale, scenario_factory, de
     assert not twice, _reported(twice)
 
 
-def _labelled_under_a_heading(screen: Shown) -> List[str]:
+def _labelled_under_a_heading(screen: Shown) -> list[str]:
     """Every line of a text, labelled and led by an emoji, under the text's first
     line when that line heads the block with an emoji of its own, not when it is the
     label of the one quoted line under it."""
@@ -1458,7 +1463,7 @@ async def test_the_intro_carries_its_picture_once_in_the_setup_language(
     own = f"{named.stem}.{locale}{named.suffix}"
     scenario = await scenario_factory(locale=locale).start(form)
 
-    def beside_the_strip() -> List[str]:
+    def beside_the_strip() -> list[str]:
         screen = _shown(scenario)[-1]
         drawn = _under_the_strip(screen)
         carried = [file.filename for file in scenario.current_message.attachments]

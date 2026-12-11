@@ -1,15 +1,11 @@
 """The /admin operator screens: the overview, the log, the operator ids, the erasure."""
 
 import resource
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import (
     Any,
-    Dict,
-    List,
-    Mapping,
-    Optional,
-    Set,
     TypedDict,
 )
 
@@ -32,7 +28,7 @@ class DiscordShows:
     last_restart: str
     latency_ms: int
     status: str
-    activity_name: Optional[str]
+    activity_name: str | None
     total_channels: int
     largest_guild_name: str
     largest_guild_members: int
@@ -44,16 +40,16 @@ class KeikoStored:
     """What Keiko recorded of its guilds, its commands and its integrations."""
 
     active_guilds: int
-    top_owner_id: Optional[str]
+    top_owner_id: str | None
     top_owner_count: int
-    feature_adoption: Dict[str, int]
-    newest_guild_id: Optional[str]
-    newest_guild_created: Optional[datetime]
+    feature_adoption: dict[str, int]
+    newest_guild_id: str | None
+    newest_guild_created: datetime | None
     monthly_growth: int
-    command_calls: Dict[str, int]
-    command_errors: Dict[str, int]
+    command_calls: dict[str, int]
+    command_errors: dict[str, int]
     total_calls: int
-    error_rate: Optional[float]
+    error_rate: float | None
     redis_keys: int
     twitch_streamers: int
     product_summary: str
@@ -65,7 +61,7 @@ class Overview:
 
     shown: DiscordShows
     stored: KeikoStored
-    newest_guild_name: Optional[str]
+    newest_guild_name: str | None
 
 
 class ErasedRecords(TypedDict):
@@ -109,7 +105,7 @@ async def send_log_file_from_channel_by_date(
     await interaction.followup.send(f":pensive: Log file not found for **{date}**")
 
 
-async def update_admin_configs(bot: DiscordBot, configs: Dict[str, int]) -> None:
+async def update_admin_configs(bot: DiscordBot, configs: dict[str, int]) -> None:
     """Save operator ids and use them at once."""
     await data().keiko_settings.update_operator(configs)
     for key, value in configs.items():
@@ -178,7 +174,7 @@ def _what_discord_shows(bot: DiscordBot) -> DiscordShows:
 
 async def servers_overview(since: datetime) -> Mapping[str, Any]:
     """Servers Keiko is in and left, its top owner, the newest and the count since."""
-    pipeline: List[Dict[str, Any]] = [
+    pipeline: list[dict[str, Any]] = [
         {
             "$facet": {
                 "guild_status": [
@@ -207,7 +203,7 @@ async def servers_overview(since: datetime) -> Mapping[str, Any]:
     return found[0] if found else {}
 
 
-async def _what_keiko_stored(guild_ids: Set[str]) -> KeikoStored:
+async def _what_keiko_stored(guild_ids: set[str]) -> KeikoStored:
     first_day_of_month = datetime.now(tz=timezone.utc).replace(
         day=1, hour=0, minute=0, second=0, microsecond=0
     )
@@ -261,7 +257,7 @@ async def _what_keiko_stored(guild_ids: Set[str]) -> KeikoStored:
     )
 
 
-async def count_feature_adoption(guild_ids: Set[str]) -> Dict[str, int]:
+async def count_feature_adoption(guild_ids: set[str]) -> dict[str, int]:
     """How many of these servers have each feature on, by the record the bot runs on."""
     cogs = data().guild_cogs
     return {
@@ -376,7 +372,7 @@ def build_overview_embed(bot: DiscordBot, overview: Overview) -> discord.Embed:
     return embed
 
 
-def _adoption_lines(adoption: Dict[str, int]) -> List[str]:
+def _adoption_lines(adoption: dict[str, int]) -> list[str]:
     lines = []
     for command in feature_keys():
         count = adoption.get(command, 0)
@@ -386,7 +382,7 @@ def _adoption_lines(adoption: Dict[str, int]) -> List[str]:
     return lines
 
 
-def _usage_lines(stored: KeikoStored) -> List[str]:
+def _usage_lines(stored: KeikoStored) -> list[str]:
     calls, errors_by_command = stored.command_calls, stored.command_errors
     lines = []
     for command in sorted(calls, key=lambda name: calls[name], reverse=True):

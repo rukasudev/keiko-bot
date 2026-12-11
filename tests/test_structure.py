@@ -24,8 +24,8 @@ import ast
 import functools
 import os
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Dict, Iterator, List, Set, Tuple
 
 import pytest
 
@@ -49,7 +49,7 @@ moved = pytest.mark.skipif(
     not os.path.isdir(os.path.join(ROOT, COMMANDS)), reason=NOT_MOVED
 )
 
-COMMAND_READS: Dict[str, str] = {
+COMMAND_READS: dict[str, str] = {
     "app": "the package root: the running bot and the clients create_app builds",
     "app.core": "the shared modules and the registry",
     "app.forms": "the form engine and its Discord adapter",
@@ -66,13 +66,13 @@ COMMAND_READS: Dict[str, str] = {
     "app.exceptions": "the errors a service raises and the error handler reads",
 }
 DATA_READS = ("app.data", "app.constants")
-LAZY_READS: Dict[Tuple[str, str], str] = {
+LAZY_READS: dict[tuple[str, str], str] = {
     ("app/core/commands.py", "app.commands"): (
         "the registry reads the ordered list when first asked, so a command can "
         "import core"
     ),
 }
-EXCEPTIONS: Dict[Tuple[str, str], str] = {}
+EXCEPTIONS: dict[tuple[str, str], str] = {}
 
 
 @dataclass(frozen=True)
@@ -107,9 +107,11 @@ def _dynamic_module(node: ast.Call) -> str:
         name = node.func.id
     if name != "import_module" or not node.args:
         return ""
+
     argument = node.args[0]
     if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
         return argument.value
+
     if isinstance(argument, ast.JoinedStr) and argument.values:
         head = argument.values[0]
         if isinstance(head, ast.Constant) and isinstance(head.value, str):
@@ -117,13 +119,16 @@ def _dynamic_module(node: ast.Call) -> str:
     return ""
 
 
-def _modules(node: ast.AST, path: str, root: str) -> List[str]:
+def _modules(node: ast.AST, path: str, root: str) -> list[str]:
     if isinstance(node, ast.Import):
         return [alias.name for alias in node.names]
+
     if isinstance(node, ast.Call):
         return [module for module in [_dynamic_module(node)] if module]
+
     if not isinstance(node, ast.ImportFrom):
         return []
+
     package = path[: -len(".py")].split("/")[:-1]
     base = package[: len(package) - node.level + 1] if node.level else []
     module = ".".join([*base, node.module] if node.module else base)
@@ -131,11 +136,11 @@ def _modules(node: ast.AST, path: str, root: str) -> List[str]:
     return [module, *(name for name in submodules if _is_module(root, name))]
 
 
-def imports(path: str, root: str = ROOT) -> List[Import]:
+def imports(path: str, root: str = ROOT) -> list[Import]:
     """Every module `path` imports, with its line and whether it is lazy."""
     with open(os.path.join(root, path), encoding="utf-8") as handle:
         tree = ast.parse(handle.read())
-    found: List[Import] = []
+    found: list[Import] = []
 
     def visit(node: ast.AST, lazy: bool) -> None:
         for child in ast.iter_child_nodes(node):
@@ -157,7 +162,7 @@ def _command_of(path: str) -> str:
     return parts[2] if len(parts) > 3 and path.startswith(f"{COMMANDS}/") else ""
 
 
-def command_crossings(root: str = ROOT) -> List[Import]:
+def command_crossings(root: str = ROOT) -> list[Import]:
     """Imports of a command folder that reach another command or an unlisted module."""
     found = []
     for path in _python_files(root, COMMANDS):
@@ -179,7 +184,7 @@ def command_crossings(root: str = ROOT) -> List[Import]:
     return found
 
 
-def shared_crossings(root: str = ROOT) -> List[Import]:
+def shared_crossings(root: str = ROOT) -> list[Import]:
     """Imports of a shared layer that reach `app.commands`, the lazy registry aside."""
     found = []
     for layer in SHARED_LAYERS:
@@ -193,7 +198,7 @@ def shared_crossings(root: str = ROOT) -> List[Import]:
     return found
 
 
-def discord_crossings(root: str = ROOT) -> List[Import]:
+def discord_crossings(root: str = ROOT) -> list[Import]:
     """Imports of `discord` in the form engine outside its adapter."""
     return [
         found_import
@@ -204,7 +209,7 @@ def discord_crossings(root: str = ROOT) -> List[Import]:
     ]
 
 
-def data_crossings(root: str = ROOT) -> List[Import]:
+def data_crossings(root: str = ROOT) -> list[Import]:
     """Imports of the data layer that reach the app outside itself and the constants."""
     return [
         found_import
@@ -215,7 +220,7 @@ def data_crossings(root: str = ROOT) -> List[Import]:
     ]
 
 
-def _unlisted(crossings: List[Import]) -> List[str]:
+def _unlisted(crossings: list[Import]) -> list[str]:
     return [
         f"{found.path}:{found.line} {found.module}"
         for found in crossings
@@ -223,7 +228,7 @@ def _unlisted(crossings: List[Import]) -> List[str]:
     ]
 
 
-def _every_crossing(root: str = ROOT) -> List[Import]:
+def _every_crossing(root: str = ROOT) -> list[Import]:
     return [
         *command_crossings(root),
         *shared_crossings(root),
@@ -399,15 +404,14 @@ RULE = (
 )
 DESIGN_PATTERN_PR = "design-pattern PR"
 
-Finding = Tuple[str, int, str]
+Finding = tuple[str, int, str]
 
 
-def _listed(path: str, *tokens: str) -> Dict[Tuple[str, str], str]:
+def _listed(path: str, *tokens: str) -> dict[tuple[str, str], str]:
     return {(path, token): DESIGN_PATTERN_PR for token in tokens}
 
 
-NAMING_EXCEPTIONS: Dict[Tuple[str, str], str] = {
-}
+NAMING_EXCEPTIONS: dict[tuple[str, str], str] = {}
 
 
 def _generic_files() -> Iterator[str]:
@@ -423,7 +427,7 @@ def _generic_files() -> Iterator[str]:
                     yield os.path.relpath(full, ROOT).replace(os.sep, "/")
 
 
-def _docstrings(tree: ast.AST) -> Set[int]:
+def _docstrings(tree: ast.AST) -> set[int]:
     owners = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
     found = set()
     for node in ast.walk(tree):
@@ -446,11 +450,13 @@ def _feature_word(text: str) -> str:
     return next((word for word in FEATURE_WORDS if word in plain), "")
 
 
-def _imported_modules(node: ast.AST, path: str, root: str) -> List[str]:
+def _imported_modules(node: ast.AST, path: str, root: str) -> list[str]:
     if isinstance(node, ast.Import):
         return [alias.name for alias in node.names]
+
     if not isinstance(node, ast.ImportFrom):
         return []
+
     package = path[: -len(".py")].split("/")[:-1]
     base = package[: len(package) - node.level + 1] if node.level else []
     module = ".".join([*base, node.module] if node.module else base)
@@ -458,7 +464,7 @@ def _imported_modules(node: ast.AST, path: str, root: str) -> List[str]:
     return [module, *(name for name in submodules if _is_module(root, name))]
 
 
-def _command_modules(node: ast.AST, path: str, root: str) -> List[str]:
+def _command_modules(node: ast.AST, path: str, root: str) -> list[str]:
     found = []
     for module in _imported_modules(node, path, root):
         match = COMMAND_MODULE.match(module)
@@ -467,25 +473,30 @@ def _command_modules(node: ast.AST, path: str, root: str) -> List[str]:
     return found
 
 
-def _token(node: ast.AST, docstrings: Set[int]) -> str:
+def _token(node: ast.AST, docstrings: set[int]) -> str:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         if id(node) in docstrings:
             return ""
         return _key_in(node.value) or _feature_word(node.value)
+
     if isinstance(node, ast.Attribute):
         return node.attr if node.attr in KEY_CONSTANTS else _feature_word(node.attr)
+
     if isinstance(node, ast.Name):
         return node.id if node.id in KEY_CONSTANTS else _feature_word(node.id)
+
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
         return _feature_word(node.name)
+
     if isinstance(node, ast.arg):
         return _feature_word(node.arg)
+
     if isinstance(node, ast.keyword) and node.arg:
         return _feature_word(node.arg)
     return ""
 
 
-def scan(path: str, root: str = ROOT) -> List[Finding]:
+def scan(path: str, root: str = ROOT) -> list[Finding]:
     """Every command key, key constant, feature word and command import in `path`."""
     with open(os.path.join(root, path), encoding="utf-8") as handle:
         tree = ast.parse(handle.read())
@@ -502,7 +513,7 @@ def scan(path: str, root: str = ROOT) -> List[Finding]:
 
 
 @functools.lru_cache(maxsize=None)
-def findings() -> Tuple[Finding, ...]:
+def findings() -> tuple[Finding, ...]:
     """What the generic layers name today, file by file."""
     return tuple(finding for path in _generic_files() for finding in scan(path))
 

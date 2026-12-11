@@ -7,13 +7,15 @@ from tests.mocks.discord import MockRole, create_guild
 FORM = "default_roles"
 
 ENABLED = {
-    "guild_id": GUILD_ID, "enabled": True,
+    "guild_id": GUILD_ID,
+    "enabled": True,
     "default_roles": {"style": "role", "values": "202"},
     "default_roles_bot": {"style": "role", "values": ["201"]},
 }
 PAUSED = {**ENABLED, "enabled": False}
 LADDER_ONLY = {
-    "guild_id": GUILD_ID, "enabled": True,
+    "guild_id": GUILD_ID,
+    "enabled": True,
     "default_roles": {"style": "role", "values": []},
     "default_roles_bot": {"style": "role", "values": []},
     "role_ladder": {"style": "composition", "values": [ladder_rung(7, "202")]},
@@ -113,4 +115,6 @@ def daily_pass(scenario, guild):
 def seed_bot_roles_only(deps):
     """A document with only the bots' join roles saved, as a setup could save before
     the members' roles were required."""
-    seed_document(deps, FORM, {**ENABLED, "default_roles": {"style": "role", "values": []}})
+    seed_document(
+        deps, FORM, {**ENABLED, "default_roles": {"style": "role", "values": []}}
+    )

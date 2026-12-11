@@ -2,8 +2,9 @@
 `options`, its owner and Keiko's presence in `state`, read as the flat server
 document."""
 
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
+from typing import Any
 
 from app.data.collection import Document, Repository
 
@@ -11,13 +12,13 @@ from app.data.collection import Document, Repository
 class Settings(Repository):
     """Every server's settings."""
 
-    async def find_settings(self, guild_id: Any) -> Optional[Document]:
+    async def find_settings(self, guild_id: Any) -> Document | None:
         """The server document: `guild_id`, the options at the top, its owner, Keiko's
         presence and the stamps."""
         stored = await self._collection.find_one({"_id": str(guild_id)})
         return None if stored is None else _flat(stored)
 
-    async def find_guild_ids_with_settings(self, guild_ids: Sequence[Any]) -> Set[str]:
+    async def find_guild_ids_with_settings(self, guild_ids: Sequence[Any]) -> set[str]:
         """The ids among `guild_ids` that have a server document."""
         found = self._collection.find(
             {"_id": {"$in": [str(guild_id) for guild_id in guild_ids]}}, {"_id": True}
@@ -68,7 +69,7 @@ class Settings(Repository):
         """How many servers `owner_id` owns."""
         return await self._collection.count_documents({"state.owner_id": str(owner_id)})
 
-    async def find_servers_by_owner(self, owner_id: str) -> List[Document]:
+    async def find_servers_by_owner(self, owner_id: str) -> list[Document]:
         """The server documents of the servers `owner_id` owns."""
         found = self._collection.find({"state.owner_id": str(owner_id)})
         return [_flat(stored) async for stored in found]
@@ -82,7 +83,7 @@ class Settings(Repository):
             }
         )
 
-    async def count_present_by_option(self, key: str) -> Dict[str, int]:
+    async def count_present_by_option(self, key: str) -> dict[str, int]:
         """How many servers Keiko is in hold each value of their option `key`."""
         rows = await self._collection.aggregate(
             [
@@ -98,7 +99,7 @@ class Settings(Repository):
 
     async def aggregate_settings(
         self, pipeline: Sequence[Mapping[str, Any]]
-    ) -> List[Document]:
+    ) -> list[Document]:
         """The documents an aggregation `pipeline` over every server returns."""
         rows = await self._collection.aggregate(list(pipeline))
         return await rows.to_list()

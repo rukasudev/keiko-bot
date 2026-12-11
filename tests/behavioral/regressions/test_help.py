@@ -3,6 +3,7 @@ server, answered only to whoever asked, the commands everyone can run first and,
 whoever may run them, the moderator's and the setup's; /ajuda (`/help`), what Keiko
 does and where to start; and /convidar (`/invite`), how to take Keiko to another
 server."""
+
 import discord
 import pytest
 
@@ -70,6 +71,7 @@ async def every_page(scenario, listed):
             fields[field["name"]] = shown_commands(field["value"], listed)
         if scenario.component(">").disabled:
             return fields, pages, answer
+
         await scenario.click(">")
 
 
@@ -139,13 +141,21 @@ async def test_the_help_lists_what_a_member_can_run(scenario_factory, locale):
     "permissions,gerente,moderates,configures",
     [
         pytest.param(
-            discord.Permissions(manage_messages=True), False, True, False, id="moderator"
+            discord.Permissions(manage_messages=True),
+            False,
+            True,
+            False,
+            id="moderator",
         ),
         pytest.param(
             discord.Permissions(manage_guild=True), False, False, True, id="manager"
         ),
         pytest.param(
-            discord.Permissions(administrator=True), False, True, True, id="administrator"
+            discord.Permissions(administrator=True),
+            False,
+            True,
+            True,
+            id="administrator",
         ),
         pytest.param(discord.Permissions.none(), True, True, True, id="gerente"),
     ],
@@ -183,7 +193,9 @@ async def test_the_help_adds_what_configures_keiko_for_whoever_manages_the_serve
         ml(f"{LINES}.menus", locale),
     ]
     size = 2 if configures else 1
-    assert pages == [titles[index : index + size] for index in range(0, len(titles), size)]
+    assert pages == [
+        titles[index : index + size] for index in range(0, len(titles), size)
+    ]
     menus = names(listed, "everyone", menu=True)
     if configures:
         menus = sorted([*menus, *names(listed, "admins", menu=True)])
@@ -261,7 +273,9 @@ async def test_help_shows_what_keiko_does_and_where_to_start_for_its_reader(
     assert scenario.outputs[-1]["embed"]["title"] == title
 
     if configures:
-        await scenario.click(ml("setup.ui.buttons.dashboard.label", locale), on=help_message)
+        await scenario.click(
+            ml("setup.ui.buttons.dashboard.label", locale), on=help_message
+        )
 
         told = facts("setup", all_configured=False)
         hub = card_copy("setup.ui.cards.dashboard", locale, told).title
@@ -284,7 +298,9 @@ async def test_invite_shows_what_keiko_does_with_its_gif_and_the_link(
         f"## {copy.title}",
         copy.description,
     ]
-    assert button_labels(scenario.current_message) == [ml("buttons.invite.label", locale)]
+    assert button_labels(scenario.current_message) == [
+        ml("buttons.invite.label", locale)
+    ]
     [invite] = [
         item
         for item in scenario.current_message.registered_items
@@ -292,4 +308,3 @@ async def test_invite_shows_what_keiko_does_with_its_gif_and_the_link(
     ]
     assert invite.url.endswith("?source=invite")
     assert not scenario.outputs[-1]["ephemeral"]
-

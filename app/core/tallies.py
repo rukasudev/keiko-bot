@@ -74,6 +74,7 @@ class Tallies[Key: Hashable]:
                 self.left_out += 1
                 self._unreported += 1
                 return
+
             counts = self._held[key] = {}
 
         for field, amount in deltas.items():

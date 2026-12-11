@@ -55,9 +55,7 @@ async def setup_back(scenario_factory, deps, locale):
         scenario = await open_card(scenario_factory, locale)
         await scenario.select_option("custom_blur", target="welcome_design")
         await scenario.select_option("server_blur", target="welcome_design")
-        await scenario.select_option(
-            "announcements", target="welcome_messages_channel"
-        )
+        await scenario.select_option("announcements", target="welcome_messages_channel")
         await scenario.click("done")
         return scenario
 

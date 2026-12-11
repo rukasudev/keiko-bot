@@ -9,6 +9,7 @@ under different icons (`🧵 Trace ping` against `🧭 moderations birthdays`), 
 of them with no event label at all, and the body was a wall of text between
 `────` rules. Two messages of the same kind looked like two different things.
 """
+
 import logging
 
 import pytest
@@ -33,10 +34,6 @@ def fields(embed):
     return {field.name: field.value for field in embed.fields}
 
 
-# --------------------------------------------------------------------------
-# One emoji per kind, always the same one
-# --------------------------------------------------------------------------
-
 def test_the_same_kind_of_event_always_carries_the_same_emoji():
     """Broke as: a form session rendered under a different icon than a plain
     command, so the channel could not be scanned by shape."""
@@ -50,32 +47,36 @@ def test_the_same_kind_of_event_always_carries_the_same_emoji():
     assert plain.title == with_session.title == titles.DEFAULT
 
 
-@pytest.mark.parametrize("outcome,expected", [
-    ("added", "➕ Item Added"),
-    ("removed", "➖ Item Removed"),
-    ("edited", "🔧 Config Edited"),
-    ("disabled", "🛑 Command Disabled"),
-    ("paused", "⏸️ Command Paused"),
-    ("saved", "✅ Setup Saved"),
-])
+@pytest.mark.parametrize(
+    "outcome,expected",
+    [
+        ("added", "➕ Item Added"),
+        ("removed", "➖ Item Removed"),
+        ("edited", "🔧 Config Edited"),
+        ("disabled", "🛑 Command Disabled"),
+        ("paused", "⏸️ Command Paused"),
+        ("saved", "✅ Setup Saved"),
+    ],
+)
 def test_what_happened_names_the_event(outcome, expected):
     assert build("moderations birthdays", result=outcome).title == expected
 
 
-@pytest.mark.parametrize("source,expected", [
-    ("webhook", "🔔 Webhook Event"),
-    ("job", "⏰ Scheduled Job"),
-    ("internal", "👂 Listener Event"),
-    ("slash", "▶️ Command Run"),
-])
+@pytest.mark.parametrize(
+    "source,expected",
+    [
+        ("webhook", "🔔 Webhook Event"),
+        ("job", "⏰ Scheduled Job"),
+        ("internal", "👂 Listener Event"),
+        ("slash", "▶️ Command Run"),
+    ],
+)
 def test_where_it_came_from_is_the_fallback(source, expected):
     assert build("twitch", source=source, result="success").title == expected
 
 
 def test_an_error_outranks_everything_else():
-    embed = build(
-        "setup", result="saved", lines=[("boom", logging.ERROR)]
-    )
+    embed = build("setup", result="saved", lines=[("boom", logging.ERROR)])
 
     assert embed.title == "❌ Command Error"
     assert embed.color.value == 0xFF0000
@@ -83,9 +84,11 @@ def test_an_error_outranks_everything_else():
 
 def test_every_title_carries_exactly_one_leading_emoji():
     """The writing-style skill: `{ONE_EMOJI} {Title Case}`."""
-    rendered_titles = [
-        logger_module.outcome_title(outcome) for outcome in titles.OUTCOME_LABELS
-    ] + list(titles.SOURCE_TITLES.values()) + [titles.DEFAULT]
+    rendered_titles = (
+        [logger_module.outcome_title(outcome) for outcome in titles.OUTCOME_LABELS]
+        + list(titles.SOURCE_TITLES.values())
+        + [titles.DEFAULT]
+    )
     for title in rendered_titles:
         emoji, _, label = title.partition(" ")
         assert label, title
@@ -93,14 +96,13 @@ def test_every_title_carries_exactly_one_leading_emoji():
         assert not any(character.isalpha() for character in emoji), title
 
 
-# --------------------------------------------------------------------------
-# Organised, and inside Discord's limits
-# --------------------------------------------------------------------------
-
 def test_the_metadata_lives_in_fields_not_in_a_wall_of_text():
     embed = build(
-        "moderations birthdays", guild_id="1246843812538613831", user_id="99",
-        result="added", lines=[("setup opened", logging.INFO)],
+        "moderations birthdays",
+        guild_id="1246843812538613831",
+        user_id="99",
+        result="added",
+        lines=[("setup opened", logging.INFO)],
     )
 
     named = fields(embed)
@@ -126,9 +128,7 @@ def test_the_footer_keeps_the_house_prefix():
 def test_an_enormous_timeline_stays_inside_the_field_limit():
     """A field caps at 1024 where the description caps at 4096, so the timeline
     moving into a field is exactly where this could start failing silently."""
-    embed = build(
-        "ping", lines=[("x" * 180, logging.INFO) for _ in range(20)]
-    )
+    embed = build("ping", lines=[("x" * 180, logging.INFO) for _ in range(20)])
 
     assert len(fields(embed)["Timeline"]) <= limits.EMBED_FIELD_VALUE
 
@@ -159,10 +159,6 @@ def test_the_header_names_the_release_that_wrote_the_message(monkeypatch):
     assert fields(build("twitch", source="webhook"))["Version"] == "`v1.4.0`"
 
 
-# --------------------------------------------------------------------------
-# The title reads the action without the session paying for it
-# --------------------------------------------------------------------------
-
 def with_action(action, result=None, **kwargs):
     trace = Trace("moderations block links", source="slash", **kwargs)
     trace.last_action = action
@@ -171,7 +167,7 @@ def with_action(action, result=None, **kwargs):
 
 
 def test_an_open_session_is_titled_by_what_it_last_did():
-    """"In progress" says nothing; "an item was added" says something."""
+    """ "In progress" says nothing; "an item was added" says something."""
     assert with_action("added", result="in progress").title == "➕ Item Added"
     assert with_action("removed", result="in progress").title == "➖ Item Removed"
 

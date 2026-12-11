@@ -7,6 +7,7 @@ Driven through the entry points YouTube and the bot use: the hub's signed notice
 `/v1/webhooks/youtube`, with the Data API answered from memory, and the pass of the
 loop that hands the due schedules to their command.
 """
+
 import logging
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -17,9 +18,9 @@ from app.constants import Commands
 from app.core.jobs import hand_due_schedules
 from app.data import data
 from app.data.keiko.schedules import schedule_id
-from tests.behavioral.harness.copy_keys import copy_text
 from tests.behavioral.flows import youtube_live
 from tests.behavioral.flows.common import seed_document
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server
 from tests.helpers.youtube import PEWDIEPIE, atom, notify, on_fake_google, settle, sign
 from tests.mocks import create_guild
@@ -48,11 +49,15 @@ def servers(deps):
     for guild in known.values():
         recorded_server(deps.mongo_client, guild.id, language="en-us")
         notice = youtube_live.notification(str(guild.text_channels[0].id), "pewdiepie")
-        seed_document(deps, youtube_live.FORM, {
-            **youtube_live.ENABLED,
-            "guild_id": str(guild.id),
-            "notifications": {"style": "composition", "values": [notice]},
-        })
+        seed_document(
+            deps,
+            youtube_live.FORM,
+            {
+                **youtube_live.ENABLED,
+                "guild_id": str(guild.id),
+                "notifications": {"style": "composition", "values": [notice]},
+            },
+        )
     return SimpleNamespace(first=first, second=second, both=(first, second))
 
 
@@ -97,14 +102,18 @@ def footer(status, duration=None):
     if status == "online":
         line = copy_text("commands.live_notice.footer", "en-us")
     elif duration:
-        line = copy_text("commands.live_notice.overrides.0.footer", "en-us", duration=duration)
+        line = copy_text(
+            "commands.live_notice.overrides.0.footer", "en-us", duration=duration
+        )
     else:
         line = copy_text("commands.live_notice.overrides.1.footer", "en-us")
     return line
 
 
 async def schedule_of(video_id=LIVE):
-    return await data().keiko_schedules.find_schedule(schedule_id("youtube_live", video_id))
+    return await data().keiko_schedules.find_schedule(
+        schedule_id("youtube_live", video_id)
+    )
 
 
 async def test_a_live_that_starts_is_announced_in_every_server_that_follows_it(
@@ -128,7 +137,8 @@ async def test_a_live_that_starts_is_announced_in_every_server_that_follows_it(
         assert (embed.url, embed.timestamp) == (LINK, started)
         assert embed.footer.text == footer("online")
         assert (embed.author.name, embed.author.url) == (
-            "PewDiePie", "https://www.youtube.com/@pewdiepie",
+            "PewDiePie",
+            "https://www.youtube.com/@pewdiepie",
         )
         saved = await data().guild_messages.find_message(
             guild.id, guild.text_channels[0].id, youtube_live.FORM, LIVE
@@ -203,7 +213,9 @@ async def test_a_scheduled_live_waits_for_its_time_and_is_announced_once_then(
     assert await schedule_of() is None
 
 
-async def test_a_later_notice_of_a_scheduled_live_moves_its_time(deps, youtube, servers):
+async def test_a_later_notice_of_a_scheduled_live_moves_its_time(
+    deps, youtube, servers
+):
     scheduled(youtube, NOW + timedelta(hours=1))
     await hub_notice(youtube)
     moved = NOW + timedelta(hours=3)
@@ -215,7 +227,9 @@ async def test_a_later_notice_of_a_scheduled_live_moves_its_time(deps, youtube, 
     assert (saved["due_at"], saved["attempt"]) == (moved, 0)
 
 
-async def test_a_live_youtube_moved_later_waits_for_its_new_time(deps, youtube, servers):
+async def test_a_live_youtube_moved_later_waits_for_its_new_time(
+    deps, youtube, servers
+):
     first = NOW - timedelta(minutes=1)
     scheduled(youtube, first)
     await hub_notice(youtube)
@@ -229,7 +243,9 @@ async def test_a_live_youtube_moved_later_waits_for_its_new_time(deps, youtube, 
     assert notices(servers.first) == []
 
 
-async def test_a_late_live_is_read_again_six_times_then_given_up(deps, youtube, servers):
+async def test_a_late_live_is_read_again_six_times_then_given_up(
+    deps, youtube, servers
+):
     """Past its time and still to come, a live is read again 2, 5, 10, 20, 40 and 80
     minutes after it, once a step, and then forgotten."""
     starts = NOW - timedelta(minutes=1)
@@ -307,13 +323,19 @@ async def test_youtube_not_answering_leaves_the_due_lives_for_their_next_step(
 
     left = await data().keiko_schedules.find_schedules_by_kind("youtube_live")
     assert len(left) == 2
-    told = [record for record in caplog.records if "scheduled youtube lives" in record.getMessage()]
+    told = [
+        record
+        for record in caplog.records
+        if "scheduled youtube lives" in record.getMessage()
+    ]
     assert len(told) == 1, "one line for the pass, not one per live"
     await hand_due_schedules(starts)
     assert [len(notices(guild)) for guild in servers.both] == [2, 2]
 
 
-@pytest.mark.parametrize("outage", ["videos", "channels"], ids=["youtube", "its-channel"])
+@pytest.mark.parametrize(
+    "outage", ["videos", "channels"], ids=["youtube", "its-channel"]
+)
 async def test_a_due_live_youtube_keeps_failing_on_waits_a_step_longer_each_time(
     deps, youtube, servers, outage
 ):
@@ -332,7 +354,9 @@ async def test_a_due_live_youtube_keeps_failing_on_waits_a_step_longer_each_time
         await hand_due_schedules(due_at)
         saved = await schedule_of()
         due_at = saved["due_at"]
-        waits.append((saved["attempt"], round((due_at - failed_at) / timedelta(minutes=1))))
+        waits.append(
+            (saved["attempt"], round((due_at - failed_at) / timedelta(minutes=1)))
+        )
         reads = len(youtube.google.reads)
         await hand_due_schedules(failed_at)
         assert len(youtube.google.reads) == reads, "nothing is read before its step"
@@ -412,10 +436,13 @@ async def test_a_live_preview_names_the_channel_as_youtube_shows_it(deps, monkey
     interaction.locale = "en-US"
     interaction.followup.send = AsyncMock()
 
-    await send_notification_preview(interaction, [
-        {"key": "youtuber", "value": "pewdiepie"},
-        {"key": "notification_messages", "value": "{youtuber} is live!"},
-    ])
+    await send_notification_preview(
+        interaction,
+        [
+            {"key": "youtuber", "value": "pewdiepie"},
+            {"key": "notification_messages", "value": "{youtuber} is live!"},
+        ],
+    )
 
     content = interaction.followup.send.await_args.kwargs["content"]
     assert content.startswith("PewDiePie is live!")

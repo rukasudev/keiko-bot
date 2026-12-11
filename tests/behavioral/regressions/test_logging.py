@@ -4,6 +4,7 @@ holds only Keiko's own errors and never what a member wrote, a log message stays
 Discord's limits, a server joining or leaving reaches the log channel, and a webhook
 posts one message, only when something failed.
 """
+
 import asyncio
 import logging
 import re
@@ -188,7 +189,8 @@ async def test_a_failed_command_reaches_the_error_channel_the_audit_and_analytic
     [stored] = await stored_failures(deps)
     assert stored["cog"] == "block_links"
     assert stored["props"] == {
-        "command": "moderations block links", "error_type": "KeyError"
+        "command": "moderations block links",
+        "error_type": "KeyError",
     }
     assert "allowed_links" not in str(stored), "a traceback reached the event"
     [answer] = answered(scenario)
@@ -239,7 +241,9 @@ async def test_the_person_is_answered_while_the_record_is_still_being_written(
     """Discord gives three seconds, and a failure late in them has none to spare."""
     scenario, interaction, error = failing_command()
 
-    handling = asyncio.ensure_future(errors_cog().on_app_command_error(interaction, error))
+    handling = asyncio.ensure_future(
+        errors_cog().on_app_command_error(interaction, error)
+    )
     await asyncio.sleep(0.2)
     answered_while_writing = len(answered(scenario))
     await asyncio.wait_for(handling, timeout=3)
@@ -252,7 +256,9 @@ async def test_a_store_that_never_returns_still_lets_the_answer_arrive(
 ):
     scenario, interaction, error = failing_command()
 
-    await asyncio.wait_for(errors_cog().on_app_command_error(interaction, error), timeout=2)
+    await asyncio.wait_for(
+        errors_cog().on_app_command_error(interaction, error), timeout=2
+    )
 
     assert len(answered(scenario)) == 1
     assert len(log_channels.errors.embeds) == 1, "the error channel does not wait"
@@ -267,15 +273,19 @@ async def test_a_burst_of_failures_during_a_mongo_stall_holds_no_other_threaded_
 
     await asyncio.wait_for(
         asyncio.gather(
-            *(errors_cog().on_app_command_error(interaction, error)
-              for _, interaction, error in failures)
+            *(
+                errors_cog().on_app_command_error(interaction, error)
+                for _, interaction, error in failures
+            )
         ),
         timeout=5,
     )
     unrelated = asyncio.ensure_future(asyncio.to_thread(time.monotonic))
     done, _ = await asyncio.wait({unrelated}, timeout=1)
 
-    assert done, "a thread call unrelated to the failures waited behind the stalled writes"
+    assert done, (
+        "a thread call unrelated to the failures waited behind the stalled writes"
+    )
     assert all(len(answered(scenario)) == 1 for scenario, _, _ in failures)
 
 
@@ -285,6 +295,7 @@ async def test_the_handler_adds_one_message_for_a_failed_command(
 ):
     """The handler adds one message, the error: its warnings belong to its trace."""
     if trouble == "refused answer":
+
         async def refused(self, *args, **kwargs):
             raise expired()
 
@@ -305,7 +316,9 @@ async def test_a_failure_while_recording_still_answers_and_reaches_the_error_cha
     def broken(**kwargs):
         raise RuntimeError("the record could not be built")
 
-    monkeypatch.setattr(errors_module, "ErrorContext", SimpleNamespace(from_interaction=broken))
+    monkeypatch.setattr(
+        errors_module, "ErrorContext", SimpleNamespace(from_interaction=broken)
+    )
     scenario, interaction, error = failing_command()
 
     with pytest.raises(RuntimeError):
@@ -375,7 +388,9 @@ def interaction_in(guild, command=None):
     return interaction
 
 
-async def test_a_slash_command_that_raises_keeps_its_footnote(deps, guild, second_run, monkeypatch):
+async def test_a_slash_command_that_raises_keeps_its_footnote(
+    deps, guild, second_run, monkeypatch
+):
     """A command that fails still says, on its log message, which run of the day it was.
 
     Reported in the v1 review of the loop and runtime PR: once the attempt counter moved to
@@ -392,7 +407,8 @@ async def test_a_slash_command_that_raises_keeps_its_footnote(deps, guild, secon
     """
     monkeypatch.setattr(Failing, "traces", [])
     interaction = interaction_in(
-        guild, SimpleNamespace(qualified_name="moderations block links", _attr="block_links")
+        guild,
+        SimpleNamespace(qualified_name="moderations block links", _attr="block_links"),
     )
 
     with pytest.raises(RuntimeError):
@@ -402,7 +418,9 @@ async def test_a_slash_command_that_raises_keeps_its_footnote(deps, guild, secon
     assert trace.footnote == SECOND_RUN
 
 
-async def test_a_feature_button_that_raises_keeps_its_footnote(deps, guild, second_run, monkeypatch):
+async def test_a_feature_button_that_raises_keeps_its_footnote(
+    deps, guild, second_run, monkeypatch
+):
     from app import forms as settings
 
     traces = []
@@ -414,7 +432,9 @@ async def test_a_feature_button_that_raises_keeps_its_footnote(deps, guild, seco
     monkeypatch.setattr(callbacks, "open_feature", open_feature)
 
     with pytest.raises(RuntimeError):
-        await settings.run_feature_command(interaction_in(guild), "block_links", "setup_dashboard")
+        await settings.run_feature_command(
+            interaction_in(guild), "block_links", "setup_dashboard"
+        )
 
     [trace] = traces
     assert trace.footnote == SECOND_RUN
@@ -471,7 +491,8 @@ def _render_errors(channel):
     return [
         message
         for message in channel.messages
-        if message.embed is not None and "Render failed" in (message.embed.description or "")
+        if message.embed is not None
+        and "Render failed" in (message.embed.description or "")
     ]
 
 
@@ -509,7 +530,9 @@ async def _a_click_that_fails(deps, monkeypatch, guild=None, user=None):
     return scenario, message, button
 
 
-async def test_an_error_the_person_got_past_gets_a_check(deps, checked_log_channel, monkeypatch):
+async def test_an_error_the_person_got_past_gets_a_check(
+    deps, checked_log_channel, monkeypatch
+):
     """An error a person got past gets a check on its log message.
 
     On the local bot (2026-09-14) a click in the welcome setup failed with 10062
@@ -538,7 +561,9 @@ async def test_an_error_the_person_got_past_gets_a_check(deps, checked_log_chann
     assert error.reactions == ["✅"], "the person clicked again and the setup went on"
 
 
-async def test_an_error_nobody_got_past_keeps_no_check(deps, checked_log_channel, monkeypatch):
+async def test_an_error_nobody_got_past_keeps_no_check(
+    deps, checked_log_channel, monkeypatch
+):
     await _a_click_that_fails(deps, monkeypatch)
 
     [error] = _render_errors(checked_log_channel)
@@ -584,7 +609,9 @@ async def test_an_error_is_not_checked_by_another_member_or_feature(
     await _a_click_that_fails(deps, monkeypatch, guild, user)
     [error] = _render_errors(checked_log_channel)
 
-    await _open(deps, guild, create_member(guild, id=777, name="Other"), "default_roles")
+    await _open(
+        deps, guild, create_member(guild, id=777, name="Other"), "default_roles"
+    )
     await _open(deps, guild, user, "block_links")
 
     assert error.reactions == []
@@ -606,7 +633,9 @@ async def test_a_pending_error_is_forgotten_after_the_window(
     assert error.reactions == []
 
 
-async def test_the_errors_waiting_for_a_check_are_bounded(deps, checked_log_channel, monkeypatch):
+async def test_the_errors_waiting_for_a_check_are_bounded(
+    deps, checked_log_channel, monkeypatch
+):
     """Broke as: every form error waited the whole recovery window in a dict with no
     size, holding the message it posted, so an outage that failed every session
     for an hour kept every one of them (found by the memory soak, PR B). Shared
@@ -618,7 +647,9 @@ async def test_the_errors_waiting_for_a_check_are_bounded(deps, checked_log_chan
 
     monkeypatch.setattr(Commands, "ANALYTICS_RECOVERY_MAX_PENDING", 2, raising=False)
     guild = create_guild()
-    members = [create_member(guild, id=600 + index, name=f"M{index}") for index in range(3)]
+    members = [
+        create_member(guild, id=600 + index, name=f"M{index}") for index in range(3)
+    ]
     errors = []
     for member in members:
         await _a_click_that_fails(deps, monkeypatch, guild, member)
@@ -683,8 +714,13 @@ def bus(deps):
 
 def record(name, message, level=logging.ERROR, **extra):
     made = logging.LogRecord(
-        name=name, level=level, pathname="x.py", lineno=1,
-        msg=message, args=(), exc_info=None,
+        name=name,
+        level=level,
+        pathname="x.py",
+        lineno=1,
+        msg=message,
+        args=(),
+        exc_info=None,
     )
     for key, value in extra.items():
         setattr(made, key, value)
@@ -737,18 +773,25 @@ def test_the_scanner_record_is_still_kept_where_it_belongs(bus):
 
 
 def test_a_library_warning_about_itself_stays_out(bus):
-    bus.discord.emit(record(
-        "discord.gateway", "Shard ID None heartbeat blocked", level=logging.WARNING,
-    ))
+    bus.discord.emit(
+        record(
+            "discord.gateway",
+            "Shard ID None heartbeat blocked",
+            level=logging.WARNING,
+        )
+    )
 
     assert bus.sends == []
 
 
 def test_keikos_own_error_still_reaches_the_channel(bus):
-    bus.discord.emit(record(
-        "root", "Form error: NotFound: Unknown interaction",
-        log_type=logconstants.COMMAND_ERROR_TYPE,
-    ))
+    bus.discord.emit(
+        record(
+            "root",
+            "Form error: NotFound: Unknown interaction",
+            log_type=logconstants.COMMAND_ERROR_TYPE,
+        )
+    )
 
     assert len(bus.sends) == 1
     assert "Form error" in str(bus.sends[0]["embed"].description)
@@ -765,7 +808,9 @@ SECRET = "my bank password is hunter2"
 
 
 def shown(embed):
-    return "\n".join([embed.description or "", *(f"{f.name} {f.value}" for f in embed.fields)])
+    return "\n".join(
+        [embed.description or "", *(f"{f.name} {f.value}" for f in embed.fields)]
+    )
 
 
 def a_message():
@@ -834,7 +879,9 @@ async def test_a_prefix_command_that_fails_never_shows_its_message(deps, caplog)
 
     deps.bot.config.is_prod = lambda: False
     message = a_message()
-    context = SimpleNamespace(guild=message.guild, message=message, invoked_with="mouse")
+    context = SimpleNamespace(
+        guild=message.guild, message=message, invoked_with="mouse"
+    )
 
     with caplog.at_level("INFO"):
         await Errors(deps.bot).on_command_error(
@@ -885,8 +932,13 @@ async def test_a_direct_message_reaches_no_admin_channel(
 
 def make_record(message, level=logging.ERROR, **extra):
     record = logging.LogRecord(
-        name="keiko", level=level, pathname="app/services/thing.py",
-        lineno=1, msg=message, args=(), exc_info=None,
+        name="keiko",
+        level=level,
+        pathname="app/services/thing.py",
+        lineno=1,
+        msg=message,
+        args=(),
+        exc_info=None,
     )
     record.asctime = "2026-08-23 10:00:00"
     for key, value in extra.items():
@@ -899,10 +951,16 @@ def handler():
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 
-    bot = SimpleNamespace(loop=MagicMock(), config=SimpleNamespace(
-        ADMIN_LOGS_CHANNEL_ID=1, ADMIN_LOGS_ERROR_CHANNEL_ID=2,
-        ADMIN_LOGS_COMMAND_CALL_ID=3, ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID=4,
-    ), get_channel=lambda _id: None)
+    bot = SimpleNamespace(
+        loop=MagicMock(),
+        config=SimpleNamespace(
+            ADMIN_LOGS_CHANNEL_ID=1,
+            ADMIN_LOGS_ERROR_CHANNEL_ID=2,
+            ADMIN_LOGS_COMMAND_CALL_ID=3,
+            ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID=4,
+        ),
+        get_channel=lambda _id: None,
+    )
 
     instance = logger_module.DiscordLogsHandler(bot)
     logger_module.logger.removeHandler(instance)
@@ -920,9 +978,9 @@ def test_a_huge_log_message_does_not_blow_past_the_embed_limit(handler):
     Discord rejects the whole message, so the log about the failure is the
     thing that fails to be logged.
     """
-    embed = handler.add_embed(make_record(
-        "x" * 9000, log_type=logconstants.COMMAND_ERROR_TYPE
-    ))
+    embed = handler.add_embed(
+        make_record("x" * 9000, log_type=logconstants.COMMAND_ERROR_TYPE)
+    )
 
     assert len(embed.description) <= limits.EMBED_DESCRIPTION
 
@@ -935,6 +993,7 @@ def test_an_enormous_traceback_does_not_blow_past_the_embed_limit(handler):
         raise ValueError("y" * 6000)
     except ValueError:
         import sys
+
         record = make_record("boom")
         record.exc_info = sys.exc_info()
         embed = handler.add_embed(record)
@@ -943,10 +1002,12 @@ def test_an_enormous_traceback_does_not_blow_past_the_embed_limit(handler):
 
 
 def test_the_clipped_description_keeps_the_beginning(handler):
-    embed = handler.add_embed(make_record(
-        "the part that matters " + "x" * 9000,
-        log_type=logconstants.COMMAND_ERROR_TYPE,
-    ))
+    embed = handler.add_embed(
+        make_record(
+            "the part that matters " + "x" * 9000,
+            log_type=logconstants.COMMAND_ERROR_TYPE,
+        )
+    )
 
     assert embed.description.startswith("the part that matters")
 
@@ -975,7 +1036,9 @@ def test_evaluating_a_message_against_a_legacy_config_does_not_raise():
         author_role_ids=(),
     )
 
-    evaluation = block_links.evaluate_message(subject, {"block_links": {"enabled": True}})
+    evaluation = block_links.evaluate_message(
+        subject, {"block_links": {"enabled": True}}
+    )
 
     assert evaluation is not None
 
@@ -1050,7 +1113,9 @@ async def test_a_report_notion_does_not_take_still_arrives(report, answer, caplo
 
 
 @pytest.mark.behavioral
-async def test_a_refusal_is_logged_by_its_status_and_the_start_of_its_body(report, caplog):
+async def test_a_refusal_is_logged_by_its_status_and_the_start_of_its_body(
+    report, caplog
+):
     with caplog.at_level("INFO"):
         await report.send(a_gateway_page)
 
@@ -1064,7 +1129,9 @@ def log_channel():
     """The admin log channel, plus the handler pair `LoggerHooks.start` installs."""
     sends = []
 
-    channel = SimpleNamespace(send=lambda **kwargs: (sends.append(kwargs), _NoopCoroutine())[1])
+    channel = SimpleNamespace(
+        send=lambda **kwargs: (sends.append(kwargs), _NoopCoroutine())[1]
+    )
     bot = SimpleNamespace(
         loop=MagicMock(),
         config=SimpleNamespace(
@@ -1110,7 +1177,8 @@ def guild_double(guild_id=4242, owner_id=313):
     return SimpleNamespace(
         id=guild_id,
         member_count=120,
-        owner=None, owner_id=owner_id,
+        owner=None,
+        owner_id=owner_id,
         preferred_locale="pt-BR",
     )
 
@@ -1125,7 +1193,9 @@ def embeds(log_channel):
     return [send["embed"] for send in log_channel.sends if "embed" in send]
 
 
-async def test_a_guild_removing_keiko_reaches_the_log_channel(deps, events, log_channel):
+async def test_a_guild_removing_keiko_reaches_the_log_channel(
+    deps, events, log_channel
+):
     """A guild adding or removing Keiko has to reach the log channel.
 
     Reported: the "Left Guild" message stopped appearing. Nothing was broken in the
@@ -1145,13 +1215,19 @@ async def test_a_guild_removing_keiko_reaches_the_log_channel(deps, events, log_
     deps.mongo_client.guild.settings.insert_one(
         {"_id": str(guild.id), "state": {"present": True}}
     )
-    seed_cog(deps.mongo_client, "welcome_messages", {"guild_id": str(guild.id), "enabled": True})
+    seed_cog(
+        deps.mongo_client,
+        "welcome_messages",
+        {"guild_id": str(guild.id), "enabled": True},
+    )
 
     await events.on_guild_remove(guild)
 
     posted = embeds(log_channel)
     assert posted, "the record was written to guild.logs and never posted"
-    left = [embed for embed in posted if embed.title == logconstants.EVENT_LEFT_GUILD_TITLE]
+    left = [
+        embed for embed in posted if embed.title == logconstants.EVENT_LEFT_GUILD_TITLE
+    ]
     assert len(left) == 1
     assert "Left guild by 313" in rendered(left[0])
     assert "4242" in rendered(left[0]), "the message has to say which guild left"
@@ -1174,7 +1250,8 @@ async def test_a_guild_adding_keiko_reaches_the_log_channel(deps, events, log_ch
     await events.on_guild_join(guild_double(guild_id=777, owner_id=42))
 
     joined = [
-        embed for embed in embeds(log_channel)
+        embed
+        for embed in embeds(log_channel)
         if embed.title == logconstants.EVENT_JOIN_GUILD_TITLE
     ]
     assert len(joined) == 1
@@ -1186,7 +1263,9 @@ async def test_a_guild_adding_keiko_reaches_the_log_channel(deps, events, log_ch
 
 
 async def test_a_returning_guild_is_still_reported(deps, events, log_channel):
-    deps.mongo_client.guild.settings.insert_one({"_id": "777", "state": {"present": False}})
+    deps.mongo_client.guild.settings.insert_one(
+        {"_id": "777", "state": {"present": False}}
+    )
 
     await events.on_guild_join(guild_double(guild_id=777))
 
@@ -1202,10 +1281,9 @@ async def test_a_routine_listener_line_still_stays_out_of_the_channel(log_channe
     `on_message` runs on every message in every guild; whatever it decides to
     log on a successful check belongs in the file, not in Discord.
     """
+
     async def routine():
-        logger_module.info(
-            "checked a message", log_type=logconstants.COMMAND_INFO_TYPE
-        )
+        logger_module.info("checked a message", log_type=logconstants.COMMAND_INFO_TYPE)
 
     async with trace_service.listener("on_message", 4242) as checked:
         await checked.run("block_links", routine())
@@ -1237,7 +1315,9 @@ def test_the_reported_event_vocabulary_is_the_one_the_channel_renders():
 
 def test_a_silent_trace_with_no_event_line_is_not_noteworthy():
     trace = trace_service.Trace("on_message", silent_when_clean=True)
-    trace.add("checked a message", logging.INFO, log_type=logconstants.COMMAND_INFO_TYPE)
+    trace.add(
+        "checked a message", logging.INFO, log_type=logconstants.COMMAND_INFO_TYPE
+    )
     trace.finish()
 
     assert trace.is_noteworthy is False
@@ -1248,7 +1328,8 @@ GUILD_ID = "4242"
 
 def left_line(log_channel):
     left = [
-        embed for embed in embeds(log_channel)
+        embed
+        for embed in embeds(log_channel)
         if embed.title == logconstants.EVENT_LEFT_GUILD_TITLE
     ]
     assert len(left) == 1
@@ -1276,8 +1357,14 @@ async def test_the_left_guild_line_names_what_was_on_by_its_saved_settings(
     pauses them, and says "none" when nothing was.
     """
     seed_cog(deps.mongo_client, "block_links", {"guild_id": GUILD_ID, "enabled": False})
-    seed_cog(deps.mongo_client, "welcome_messages", {"guild_id": GUILD_ID, "enabled": True})
-    seed_cog(deps.mongo_client, "stream_elements_commands", {"guild_id": GUILD_ID, "enabled": True})
+    seed_cog(
+        deps.mongo_client, "welcome_messages", {"guild_id": GUILD_ID, "enabled": True}
+    )
+    seed_cog(
+        deps.mongo_client,
+        "stream_elements_commands",
+        {"guild_id": GUILD_ID, "enabled": True},
+    )
 
     await events.on_guild_remove(guild_double(guild_id=int(GUILD_ID)))
 
@@ -1296,7 +1383,9 @@ async def test_a_guild_with_nothing_on_says_none(deps, events, log_channel):
     assert "Active commands: none" in left_line(log_channel)
 
 
-async def test_the_join_names_an_owner_discord_py_never_cached(deps, events, log_channel):
+async def test_the_join_names_an_owner_discord_py_never_cached(
+    deps, events, log_channel
+):
     """Broke as: the join read `guild.owner`, the owner's cached member, which is
     None once no server's members are downloaded at start, so the join raised
     before it recorded or posted anything. Shared behaviour: `Events` join and
@@ -1337,14 +1426,21 @@ def twitch_client(monkeypatch):
         coroutine.close()
         scheduled.append(name)
 
-    monkeypatch.setattr(webhooks_package, "schedule_webhook_job", capture, raising=False)
-    monkeypatch.setattr(app_module, "bot", SimpleNamespace(
-        twitch=SimpleNamespace(
-            verify_twitch_signature=lambda request: True,
-            check_request_is_a_challenge=lambda request: False,
+    monkeypatch.setattr(
+        webhooks_package, "schedule_webhook_job", capture, raising=False
+    )
+    monkeypatch.setattr(
+        app_module,
+        "bot",
+        SimpleNamespace(
+            twitch=SimpleNamespace(
+                verify_twitch_signature=lambda request: True,
+                check_request_is_a_challenge=lambda request: False,
+            ),
+            loop=None,
         ),
-        loop=None,
-    ), raising=False)
+        raising=False,
+    )
 
     flask_app = Flask(__name__)
     flask_app.register_blueprint(webhooks)
@@ -1357,10 +1453,13 @@ def timeline(trace):
 
 
 def post_event(client, event_type, streamer="Gaules"):
-    return client.post("/twitch", json={
-        "subscription": {"type": event_type},
-        "event": {"broadcaster_user_name": streamer},
-    })
+    return client.post(
+        "/twitch",
+        json={
+            "subscription": {"type": event_type},
+            "event": {"broadcaster_user_name": streamer},
+        },
+    )
 
 
 def test_a_stream_going_live_names_the_streamer_in_its_log(twitch_client, traces):
@@ -1410,12 +1509,15 @@ def test_both_branches_hand_their_work_to_the_same_scheduler(twitch_client, trac
 
 async def test_deferred_work_writes_into_its_own_message_not_the_closed_one(traces):
     """The request is posted and gone before the fan-out logs anything."""
+
     async def fan_out():
         logger_module.info("Notifications sent for gaules in 3 guilds")
 
     with trace_service.trace_scope("twitch", source="webhook"):
         logger_module.info("stream.online — gaules")
-        deferred = trace_service.run_traced(fan_out(), "twitch stream.online", source="job")
+        deferred = trace_service.run_traced(
+            fan_out(), "twitch stream.online", source="job"
+        )
 
     assert len(traces) == 1, "the request closes when Flask returns"
 
@@ -1429,7 +1531,8 @@ async def test_deferred_work_writes_into_its_own_message_not_the_closed_one(trac
 
 
 async def test_the_scheduler_puts_the_job_on_the_bot_loop_with_a_trace_of_its_own(
-    traces, monkeypatch,
+    traces,
+    monkeypatch,
 ):
     """The one line the original bug lived on, exercised end to end.
 
@@ -1473,6 +1576,7 @@ async def _settle_traces(traces, count):
     for _ in range(100):
         if len(traces) >= count:
             return
+
         await asyncio.sleep(0.01)
 
 
@@ -1481,7 +1585,8 @@ def posted(traces):
 
 
 async def test_a_webhook_that_defers_its_work_posts_one_message_named_after_the_event(
-    traces, monkeypatch,
+    traces,
+    monkeypatch,
 ):
     loop = asyncio.get_running_loop()
     monkeypatch.setattr(app_module, "bot", SimpleNamespace(loop=loop), raising=False)
@@ -1510,7 +1615,8 @@ async def test_a_webhook_that_defers_its_work_posts_one_message_named_after_the_
 
 
 def test_a_hand_over_that_cannot_be_scheduled_leaves_the_request_message_intact(
-    traces, monkeypatch,
+    traces,
+    monkeypatch,
 ):
     monkeypatch.setattr(app_module, "bot", SimpleNamespace(loop=None), raising=False)
 
@@ -1528,7 +1634,8 @@ def test_a_hand_over_that_cannot_be_scheduled_leaves_the_request_message_intact(
 
 
 async def test_a_second_job_in_the_same_request_gets_a_message_of_its_own(
-    traces, monkeypatch,
+    traces,
+    monkeypatch,
 ):
     loop = asyncio.get_running_loop()
     monkeypatch.setattr(app_module, "bot", SimpleNamespace(loop=loop), raising=False)
@@ -1559,7 +1666,8 @@ async def test_a_second_job_in_the_same_request_gets_a_message_of_its_own(
 
 
 async def test_an_error_before_the_hand_over_still_colours_the_message(
-    traces, monkeypatch,
+    traces,
+    monkeypatch,
 ):
     """A failure logged in the request survives into the message that reports it.
 
@@ -1593,12 +1701,17 @@ async def test_an_error_before_the_hand_over_still_colours_the_message(
 @pytest.fixture
 async def bot_loop(monkeypatch):
     monkeypatch.setattr(
-        app_module, "bot", SimpleNamespace(loop=asyncio.get_running_loop()), raising=False
+        app_module,
+        "bot",
+        SimpleNamespace(loop=asyncio.get_running_loop()),
+        raising=False,
     )
 
 
 @pytest.mark.regression
-async def test_a_line_logged_after_the_hand_over_reaches_the_jobs_message(traces, bot_loop):
+async def test_a_line_logged_after_the_hand_over_reaches_the_jobs_message(
+    traces, bot_loop
+):
     """What a webhook logs after handing its trace to a job reaches the job's message.
 
     Reported in the wave 1 review: `schedule_webhook_job` hands the request's trace to its
@@ -1616,6 +1729,7 @@ async def test_a_line_logged_after_the_hand_over_reaches_the_jobs_message(traces
     job's message, and that message is posted once both the request and the job are done,
     whichever ends first.
     """
+
     async def birthday():
         logger_module.info("birthday reminder 4001 processed")
 
@@ -1628,12 +1742,16 @@ async def test_a_line_logged_after_the_hand_over_reaches_the_jobs_message(traces
 
     messages = posted(traces)
     assert len(messages) == 1
-    assert "reminder 7001" in timeline(messages[0]), "the line after the hand-over arrives"
+    assert "reminder 7001" in timeline(messages[0]), (
+        "the line after the hand-over arrives"
+    )
     assert messages[0].has_error, "and it colours the message it lands on"
 
 
 @pytest.mark.regression
-async def test_the_jobs_message_waits_for_the_request_that_handed_it_over(traces, bot_loop):
+async def test_the_jobs_message_waits_for_the_request_that_handed_it_over(
+    traces, bot_loop
+):
     async def quick():
         logger_module.info("Notifications sent for gaules in 0 guilds")
 
@@ -1690,13 +1808,18 @@ def client(monkeypatch):
         state.scheduled.append(name)
 
     monkeypatch.setattr(webhooks_package, "schedule_webhook_job", capture)
-    monkeypatch.setattr(app_module, "bot", SimpleNamespace(
-        twitch=SimpleNamespace(
-            verify_twitch_signature=lambda request: state.signed,
-            check_request_is_a_challenge=lambda request: False,
+    monkeypatch.setattr(
+        app_module,
+        "bot",
+        SimpleNamespace(
+            twitch=SimpleNamespace(
+                verify_twitch_signature=lambda request: state.signed,
+                check_request_is_a_challenge=lambda request: False,
+            ),
+            loop=None,
         ),
-        loop=None,
-    ), raising=False)
+        raising=False,
+    )
     flask_app = Flask("app.integrations.http")
     flask_app.register_blueprint(webhooks_package.webhooks)
     test_client = flask_app.test_client()
@@ -1707,10 +1830,13 @@ def client(monkeypatch):
 
 
 def stream_online(client):
-    return client.post("/twitch", json={
-        "subscription": {"type": "stream.online"},
-        "event": {"broadcaster_user_name": "Gaules"},
-    })
+    return client.post(
+        "/twitch",
+        json={
+            "subscription": {"type": "stream.online"},
+            "event": {"broadcaster_user_name": "Gaules"},
+        },
+    )
 
 
 def refusals(route, status):
@@ -1815,7 +1941,10 @@ def test_a_route_that_raises_still_posts_its_error_and_its_trace(
 def test_a_route_that_answers_a_server_error_without_raising_still_posts(
     client, log_channels, status
 ):
-    client.app.view_functions["webhooks.twitch_webhook"] = lambda: ("Twitch is down", status)
+    client.app.view_functions["webhooks.twitch_webhook"] = lambda: (
+        "Twitch is down",
+        status,
+    )
 
     response = stream_online(client)
 
@@ -1842,7 +1971,9 @@ def test_a_route_that_asks_to_be_called_again_later_posts_nothing(
     response = stream_online(client)
 
     assert response.status_code == 503
-    assert embeds_posted(log_channels) == [], "a delivery to try again later is not a failure"
+    assert embeds_posted(log_channels) == [], (
+        "a delivery to try again later is not a failure"
+    )
     documents = stored_documents()
     assert [d["message"] for d in documents if d["level"] == "ERROR"] == []
     assert any("not visible yet" in d["message"] for d in documents)
@@ -1884,6 +2015,7 @@ async def _settle_channels(log_channels, done, count):
     for _ in range(100):
         if len(done) == count and len(log_channels.traces) == count + 1:
             return
+
         await asyncio.sleep(0.01)
 
 
@@ -1892,7 +2024,9 @@ async def test_the_jobs_of_a_request_stay_quiet_unless_they_fail(
     log_channels, monkeypatch
 ):
     monkeypatch.setattr(
-        app_module, "bot", SimpleNamespace(loop=asyncio.get_running_loop()),
+        app_module,
+        "bot",
+        SimpleNamespace(loop=asyncio.get_running_loop()),
         raising=False,
     )
     done = []
@@ -1909,13 +2043,17 @@ async def test_the_jobs_of_a_request_stay_quiet_unless_they_fail(
     await _settle_channels(log_channels, done, 2)
 
     assert done == [1, 2]
-    assert embeds_posted(log_channels) == [], "two birthdays and a warning are not messages"
+    assert embeds_posted(log_channels) == [], (
+        "two birthdays and a warning are not messages"
+    )
 
 
 @pytest.mark.regression
 async def test_a_job_that_fails_still_posts_its_own_message(log_channels, monkeypatch):
     monkeypatch.setattr(
-        app_module, "bot", SimpleNamespace(loop=asyncio.get_running_loop()),
+        app_module,
+        "bot",
+        SimpleNamespace(loop=asyncio.get_running_loop()),
         raising=False,
     )
     done = []

@@ -7,11 +7,12 @@ Dry run is the default and the only mode that needs no argument. Nothing is
 created and nothing is written until `--apply` is passed, and the plan printed
 by a dry run is exactly what `--apply` then executes.
 """
+
 import argparse
 import asyncio
 import os
 import sys
-from typing import Any, Dict, List
+from typing import Any
 
 REPO_ROOT = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -39,9 +40,7 @@ def mongo_url_from_environment() -> str:
 
     url = os.getenv("MONGO_URL_PROD") or os.getenv("MONGO_URL")
     if not url:
-        raise SystemExit(
-            "Set MONGO_URL_PROD (or MONGO_URL) so the plan can be read."
-        )
+        raise SystemExit("Set MONGO_URL_PROD (or MONGO_URL) so the plan can be read.")
     return url
 
 
@@ -49,6 +48,7 @@ def mongo_host(url: str) -> str:
     """The host only. The URL carries credentials and must never be printed."""
     if not url:
         return "unknown"
+
     tail = url.split("@")[-1] if "@" in url else url.split("//")[-1]
     return tail.split("/")[0]
 
@@ -107,11 +107,15 @@ def load_for_apply(environment: str):
                 f"  export {name}=$(aws ssm get-parameter --name /keiko/reminder/"
                 f"{name.replace('REMINDER_', '').lower()} --with-decryption "
                 f"--region sa-east-1 --query Parameter.Value --output text)"
-                for name in missing if name != "WEBHOOK_URL"
+                for name in missing
+                if name != "WEBHOOK_URL"
             )
-            + ("\n  export WEBHOOK_URL=$(aws ssm get-parameter --name /keiko/webhook/url"
-               " --region sa-east-1 --query Parameter.Value --output text)"
-               if "WEBHOOK_URL" in missing else "")
+            + (
+                "\n  export WEBHOOK_URL=$(aws ssm get-parameter --name /keiko/webhook/url"
+                " --region sa-east-1 --query Parameter.Value --output text)"
+                if "WEBHOOK_URL" in missing
+                else ""
+            )
         )
 
     connect_readonly(url)
@@ -133,14 +137,14 @@ def load_for_apply(environment: str):
     print(f"Environment: {environment.lower()}\nDatabase:    {host}\n")
 
 
-async def plan() -> List[Dict[str, Any]]:
-    from app.data import data
-    from app.data.keiko import schedules as schedules_data
+async def plan() -> list[dict[str, Any]]:
     from app.commands.birthdays.service import (
         birthday_config,
         birthday_schedules_missing_reminder,
         count_birthdays_on,
     )
+    from app.data import data
+    from app.data.keiko import schedules as schedules_data
 
     entries = []
 
@@ -149,19 +153,21 @@ async def plan() -> List[Dict[str, Any]]:
         people = await count_birthdays_on(guild_id, mm_dd)
         config = await birthday_config(guild_id) or {}
         server = await data().guild_settings.find_settings(guild_id) or {}
-        entries.append({
-            "guild_id": guild_id,
-            "date": mm_dd,
-            "people": people,
-            "timezone": server.get("timezone"),
-            "notification_time": config.get("notification_time"),
-            "configured": bool(config),
-        })
+        entries.append(
+            {
+                "guild_id": guild_id,
+                "date": mm_dd,
+                "people": people,
+                "timezone": server.get("timezone"),
+                "notification_time": config.get("notification_time"),
+                "configured": bool(config),
+            }
+        )
 
     return entries
 
 
-def describe(entries: List[Dict[str, Any]]) -> None:
+def describe(entries: list[dict[str, Any]]) -> None:
     if not entries:
         print("Nothing to repair: every birthday points at a reminder.")
         return
@@ -182,7 +188,7 @@ def describe(entries: List[Dict[str, Any]]) -> None:
         )
 
 
-def repairable(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def repairable(entries: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The entries the repair creates a reminder for; it releases the others."""
     return [entry for entry in entries if entry["configured"] and entry["people"]]
 
@@ -193,14 +199,16 @@ async def apply_repair() -> int:
     return await birthdays_service.reconcile_missing_reminders(limit=500)
 
 
-def main(argv: List[str]) -> int:
+def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="python -m scripts.keiko birthdays repair")
     parser.add_argument(
-        "--apply", action="store_true",
+        "--apply",
+        action="store_true",
         help="actually create the reminders (default is a dry run)",
     )
     parser.add_argument(
-        "--environment", default="prod",
+        "--environment",
+        default="prod",
         help="which configuration to load (default: prod)",
     )
     args = parser.parse_args(argv)

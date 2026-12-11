@@ -4,6 +4,7 @@ Grafana reads these, so a label that can take any value is a series per value,
 and a guild or user id as a label is both a privacy leak and an unbounded
 number of series. Every label here comes from a fixed list.
 """
+
 from types import SimpleNamespace
 
 import discord
@@ -31,7 +32,9 @@ def test_an_interaction_is_counted_with_the_code_discord_answered():
 
     metrics.record_interaction("failed", discord_error(10062))
 
-    assert sample("keiko_interactions_total", outcome="failed", code="10062") == before + 1
+    assert (
+        sample("keiko_interactions_total", outcome="failed", code="10062") == before + 1
+    )
 
 
 def test_a_failure_that_is_not_discords_is_counted_without_a_code():
@@ -85,9 +88,12 @@ def test_a_refused_webhook_request_is_counted_by_route_and_status():
 
     metrics.record_webhook_refusal("/v1/webhooks/reminder", 401)
 
-    assert sample(
-        "keiko_webhook_refusals_total", route="/v1/webhooks/reminder", status="401"
-    ) == before + 1
+    assert (
+        sample(
+            "keiko_webhook_refusals_total", route="/v1/webhooks/reminder", status="401"
+        )
+        == before + 1
+    )
 
 
 @pytest.mark.parametrize(
@@ -146,7 +152,10 @@ def test_each_interaction_counts_the_requests_it_sent_to_discord_by_route():
     name = "keiko_interaction_discord_requests"
     routes = ("callback", "followup_edit", "other")
     before = {
-        route: (sample(f"{name}_sum", route=route), sample(f"{name}_count", route=route))
+        route: (
+            sample(f"{name}_sum", route=route),
+            sample(f"{name}_count", route=route),
+        )
         for route in routes
     }
 
@@ -157,7 +166,10 @@ def test_each_interaction_counts_the_requests_it_sent_to_discord_by_route():
         metrics.count_discord_request(_request("PATCH", "/webhooks/2/t/messages/3"))
 
     after = {
-        route: (sample(f"{name}_sum", route=route), sample(f"{name}_count", route=route))
+        route: (
+            sample(f"{name}_sum", route=route),
+            sample(f"{name}_count", route=route),
+        )
         for route in routes
     }
     added = {
@@ -191,8 +203,10 @@ async def test_each_structure_that_can_grow_is_a_series_of_its_own(deps):
 
     guild = create_guild()
     scenario = FormScenario(
-        guild=guild, user=create_member(guild, id=555, name="Tester"),
-        locale="pt-br", mongo=deps.mongo_client,
+        guild=guild,
+        user=create_member(guild, id=555, name="Tester"),
+        locale="pt-br",
+        mongo=deps.mongo_client,
     )
     scenario.restart()
     await scenario.start("default_roles")
@@ -208,20 +222,36 @@ async def test_each_structure_that_can_grow_is_a_series_of_its_own(deps):
     scenario.restart()
     structures = {
         series.labels["structure"]
-        for metric in REGISTRY.collect() if metric.name == "keiko_held_entries"
+        for metric in REGISTRY.collect()
+        if metric.name == "keiko_held_entries"
         for series in metric.samples
     }
     assert structures == {
-        "form_sessions", "journeys", "settings_cache", "images", "analytics_queue",
-        "debug_logs_queue", "discord_messages", "discord_members", "recent_members",
-        "looked_up_accounts", "tallies", "cooldowns", "levels_calls", "levels_call_days",
+        "form_sessions",
+        "journeys",
+        "settings_cache",
+        "images",
+        "analytics_queue",
+        "debug_logs_queue",
+        "discord_messages",
+        "discord_members",
+        "recent_members",
+        "looked_up_accounts",
+        "tallies",
+        "cooldowns",
+        "levels_calls",
+        "levels_call_days",
     }
 
     watch_held_entries(SimpleNamespace())
 
-    assert math.isnan(REGISTRY.get_sample_value(
-        "keiko_held_entries", {"structure": "discord_messages"}
-    ))
+    assert math.isnan(
+        REGISTRY.get_sample_value(
+            "keiko_held_entries", {"structure": "discord_messages"}
+        )
+    )
+
+
 def test_a_message_hook_counts_what_it_read_apart_from_what_it_counted():
     seen = sample("keiko_hook_messages_total", command="levels", outcome="seen")
     counted = sample("keiko_hook_messages_total", command="levels", outcome="counted")
@@ -233,9 +263,10 @@ def test_a_message_hook_counts_what_it_read_apart_from_what_it_counted():
     assert sample("keiko_hook_messages_total", command="levels", outcome="seen") == (
         seen + 2
     )
-    assert sample(
-        "keiko_hook_messages_total", command="levels", outcome="counted"
-    ) == counted + 1
+    assert (
+        sample("keiko_hook_messages_total", command="levels", outcome="counted")
+        == counted + 1
+    )
 
 
 def test_the_members_in_a_call_and_what_a_voice_hook_credits_are_counted():
@@ -249,4 +280,3 @@ def test_the_members_in_a_call_and_what_a_voice_hook_credits_are_counted():
     assert sample("keiko_voice_credited_total", command="levels", unit="xp") == (
         before + 25
     )
-

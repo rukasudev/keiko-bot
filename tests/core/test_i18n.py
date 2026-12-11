@@ -164,8 +164,10 @@ def _one_locale_texts(node: Any, where: str = "") -> list[str]:
             for index, item in enumerate(node)
             for found in _one_locale_texts(item, f"{where}[{index}]")
         ]
+
     if not isinstance(node, dict):
         return []
+
     named = {str(key) for key in node if i18n.LOCALE_NAME.fullmatch(str(key))}
     if named and named != set(LOCALES):
         return [f"{where}: {sorted(named)}"]

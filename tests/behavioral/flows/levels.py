@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from itertools import count
 from types import SimpleNamespace
-from typing import Any, Optional
+from typing import Any
 
 import discord
 import pytest
@@ -114,7 +114,7 @@ def seed_rungs(deps, *rungs: tuple, **changes: Any) -> None:
     seed(deps, level_roles={"style": "composition", "values": items}, **changes)
 
 
-def announcing(every: str, where: str = "chat", channel: Optional[str] = None) -> dict:
+def announcing(every: str, where: str = "chat", channel: str | None = None) -> dict:
     """The announcement settings: when (`at_once`, `daily`), where (`chat`,
     `channel`) and the chosen channel."""
     return {
@@ -221,14 +221,14 @@ async def asks_profile(scenario, bot, member=None) -> None:
     await scenario.run_command(LevelsMembers.profile, LevelsMembers(bot), *arguments)
 
 
-async def asks_ranking(scenario, bot, period: Optional[str] = None) -> None:
+async def asks_ranking(scenario, bot, period: str | None = None) -> None:
     """The scenario's member runs the ranking command, of the `period` they pick
     (`week`, `month` or `all`), or with nothing picked."""
     picked = () if period is None else (app_commands.Choice(name=period, value=period),)
     await scenario.run_command(LevelsMembers.ranking, LevelsMembers(bot), *picked)
 
 
-def edit_profile_button(message) -> Optional[discord.ui.DynamicItem]:
+def edit_profile_button(message) -> discord.ui.DynamicItem | None:
     """The Edit profile button under the profile card of `message`, None when the
     card has none."""
     return next(
@@ -250,14 +250,15 @@ async def clicks_edit_profile(scenario, after_restart: bool = False) -> None:
     if after_restart:
         await scenario.click_after_restart(button, on=message)
         return
+
     await scenario.click(button, on=message)
 
 
 async def edits_profile(
     scenario,
-    about: Optional[str] = None,
-    info: Optional[bool] = None,
-    rank: Optional[bool] = None,
+    about: str | None = None,
+    info: bool | None = None,
+    rank: bool | None = None,
     locale: str = "pt-br",
 ) -> None:
     """The member submits the profile modal: `about` typed in About me, and a yes or
@@ -370,7 +371,9 @@ def filled_message(template: str, **values: Any) -> str:
     in either spelling (`{user}` or `{usuario}`)."""
     from app.core.utils import fill_placeholders
 
-    return fill_placeholders(template, {name: str(value) for name, value in values.items()})
+    return fill_placeholders(
+        template, {name: str(value) for name, value in values.items()}
+    )
 
 
 def keiko_loop() -> LevelsFlush:

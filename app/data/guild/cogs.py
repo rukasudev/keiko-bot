@@ -1,8 +1,9 @@
 """guild.cogs: one document per server and cog, what the form saved in `options` and
 what Keiko learned in `state`, read and written as the flat feature document."""
 
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any
 
 from app.data.collection import Document, Repository
 
@@ -10,19 +11,19 @@ from app.data.collection import Document, Repository
 class Cogs(Repository):
     """Every server's cog documents."""
 
-    async def find_cog_by_guild_id(self, guild_id: Any, cog: str) -> Optional[Document]:
+    async def find_cog_by_guild_id(self, guild_id: Any, cog: str) -> Document | None:
         """One server's document of `cog`."""
         stored = await self._collection.find_one({"_id": _cog_id(guild_id, cog)})
         return _flat_document(stored)
 
-    async def find_cogs_by_guild(self, guild_id: Any) -> Dict[str, Document]:
+    async def find_cogs_by_guild(self, guild_id: Any) -> dict[str, Document]:
         """Every cog document of one server, by cog."""
         found = self._collection.find({"guild_id": str(guild_id)})
         return {stored["cog"]: _flat(stored) async for stored in found}
 
     async def find_all_cogs(
         self, cog: str, fields: Sequence[str] = ()
-    ) -> List[Document]:
+    ) -> list[Document]:
         """Every server's document of `cog`, only `fields` of it when given."""
         projection = {
             "guild_id": True,
@@ -33,7 +34,7 @@ class Cogs(Repository):
 
     async def find_cogs_by_option(
         self, cog: str, option: str, value: Any, enabled_only: bool = False
-    ) -> List[Document]:
+    ) -> list[Document]:
         """The servers whose `cog` saved `value` at the dotted `option` path."""
         found = self._collection.find(_option_query(cog, option, value, enabled_only))
         return [_flat(stored) async for stored in found]
@@ -45,18 +46,18 @@ class Cogs(Repository):
         query = _option_query(cog, option, value, enabled_only)
         return await self._collection.count_documents(query)
 
-    async def find_enabled_cogs(self, cog: str) -> List[Document]:
+    async def find_enabled_cogs(self, cog: str) -> list[Document]:
         """Every server's document of `cog` while it is on."""
         found = self._collection.find({"cog": cog, "enabled": True})
         return [_flat(stored) async for stored in found]
 
-    async def find_enabled_guild_ids(self, cog: str) -> List[str]:
+    async def find_enabled_guild_ids(self, cog: str) -> list[str]:
         """The ids of the servers that have `cog` on, read without their documents."""
         found = self._collection.find({"cog": cog, "enabled": True}, {"guild_id": True})
         return [str(stored["guild_id"]) async for stored in found]
 
     async def insert_cog_by_guild_id(
-        self, cog: str, data: Mapping[str, Any], updated_by: Optional[str] = None
+        self, cog: str, data: Mapping[str, Any], updated_by: str | None = None
     ) -> Any:
         """Save a server's document of `cog`, creating it when it has none."""
         guild_id = str(data["guild_id"])
@@ -71,7 +72,7 @@ class Cogs(Repository):
         guild_id: Any,
         cog: str,
         data: Mapping[str, Any],
-        updated_by: Optional[str] = None,
+        updated_by: str | None = None,
     ) -> Any:
         """Set the fields of `data` on a server's saved document of `cog`."""
         return await self._collection.update_one(
@@ -92,7 +93,7 @@ class Cogs(Repository):
         key: str,
         saved: Any,
         value: Any,
-        updated_by: Optional[str] = None,
+        updated_by: str | None = None,
     ) -> bool:
         """Set `key` to `value` while it still holds `saved`; False when it changed."""
         result = await self._collection.update_one(
@@ -101,9 +102,7 @@ class Cogs(Repository):
         )
         return result.matched_count == 1
 
-    async def delete_cog_by_guild_id(
-        self, guild_id: Any, cog: str
-    ) -> Optional[Document]:
+    async def delete_cog_by_guild_id(self, guild_id: Any, cog: str) -> Document | None:
         """Delete a server's document of `cog`; the document it held."""
         stored = await self._collection.find_one_and_delete(
             {"_id": _cog_id(guild_id, cog)}
@@ -127,7 +126,7 @@ def _flat(stored: Mapping[str, Any]) -> Document:
     return document
 
 
-def _flat_document(stored: Optional[Mapping[str, Any]]) -> Optional[Document]:
+def _flat_document(stored: Mapping[str, Any] | None) -> Document | None:
     return None if stored is None else _flat(stored)
 
 
@@ -137,8 +136,8 @@ def _field_path(key: str) -> str:
     return f"options.{key}"
 
 
-def _stored_fields(data: Mapping[str, Any]) -> Dict[str, Any]:
-    fields: Dict[str, Any] = {}
+def _stored_fields(data: Mapping[str, Any]) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
     for key, value in data.items():
         if key in ("_id", "guild_id", "cog", "created_at", "updated_at", "updated_by"):
             continue
@@ -151,16 +150,14 @@ def _stored_fields(data: Mapping[str, Any]) -> Dict[str, Any]:
 
 def _option_query(
     cog: str, option: str, value: Any, enabled_only: bool
-) -> Dict[str, Any]:
-    query: Dict[str, Any] = {"cog": cog, f"options.{option}": value}
+) -> dict[str, Any]:
+    query: dict[str, Any] = {"cog": cog, f"options.{option}": value}
     if enabled_only:
         query["enabled"] = True
     return query
 
 
-def _stamped(
-    fields: Dict[str, Any], updated_by: Optional[str] = None
-) -> Dict[str, Any]:
+def _stamped(fields: dict[str, Any], updated_by: str | None = None) -> dict[str, Any]:
     stamped = {**fields, "updated_at": datetime.now(tz=timezone.utc)}
     if updated_by is not None:
         stamped["updated_by"] = str(updated_by)
@@ -168,8 +165,8 @@ def _stamped(
 
 
 def _upsert(
-    guild_id: str, cog: str, data: Mapping[str, Any], updated_by: Optional[str]
-) -> Dict[str, Any]:
+    guild_id: str, cog: str, data: Mapping[str, Any], updated_by: str | None
+) -> dict[str, Any]:
     fields = _stamped(_stored_fields(data), updated_by)
     return {
         "$set": fields,

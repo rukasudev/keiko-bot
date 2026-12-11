@@ -6,7 +6,9 @@ Every call waits at most `Dependencies.HTTP_CONNECT_TIMEOUT_SECONDS` to connect 
 `timeout`, and is counted in `keiko_dependency_latency_seconds` under the dependency
 it names (docs/releasing.md, "Operational metrics").
 """
-from typing import Any, Callable, Concatenate, Dict, Optional, ParamSpec, TypeVar
+
+from collections.abc import Callable
+from typing import Any, Concatenate, Dict, Optional, ParamSpec, TypeVar
 
 import requests
 
@@ -21,13 +23,14 @@ IntegrationT = TypeVar("IntegrationT", bound=IntegrationBase)
 
 def check_integration_enabled(
     func: Callable[Concatenate[IntegrationT, P], R],
-) -> Callable[Concatenate[IntegrationT, P], Optional[R]]:
+) -> Callable[Concatenate[IntegrationT, P], R | None]:
     """The call, skipped with None while the integration is off."""
 
-    def wrapper(self: IntegrationT, /, *args: P.args, **kwargs: P.kwargs) -> Optional[R]:
+    def wrapper(self: IntegrationT, /, *args: P.args, **kwargs: P.kwargs) -> R | None:
         if not self.enabled:
             return None
         return func(self, *args, **kwargs)
+
     return wrapper
 
 
@@ -61,7 +64,7 @@ def http_delete(dependency: str, url: str, **options: Any) -> requests.Response:
         return requests.delete(url, **_bounded(options))
 
 
-def _bounded(options: Dict[str, Any]) -> Dict[str, Any]:
+def _bounded(options: dict[str, Any]) -> dict[str, Any]:
     return {
         "timeout": (
             Dependencies.HTTP_CONNECT_TIMEOUT_SECONDS,

@@ -193,6 +193,7 @@ async def submit_report(
         items = error_items("generic", locale, admin=False, about=written.command)
         await interaction.followup.send(embed=embed, ephemeral=True, **carrying(items))
         return
+
     message, attachment = posted
     analytics.record(
         "report.submitted",
@@ -225,6 +226,7 @@ async def submit_report(
     if dm_sent:
         await interaction.followup.send(embed=answer, ephemeral=True)
         return
+
     support = discord.ui.View()
     support.add_item(SupportButton(locale))
     await interaction.followup.send(embed=answer, view=support, ephemeral=True)
@@ -476,6 +478,7 @@ def status_view(
     ]
     if any(len(button.custom_id) > DiscordLimits.CUSTOM_ID for button in buttons):
         return None
+
     view = discord.ui.View(timeout=None)
     for button in buttons:
         view.add_item(button)
@@ -511,6 +514,7 @@ async def set_status(
     if button.status == "details":
         await interaction.response.send_modal(QuestionModal(button))
         return
+
     await interaction.response.defer()
     await _apply_status(interaction, button)
 
@@ -562,6 +566,7 @@ async def open_answer(
         )
         await interaction.response.send_message(embed=embed, ephemeral=True)
         return
+
     message = interaction.message
     asked = message.embeds[0].description if message and message.embeds else None
     modal = AnswerModal(button, question=quoted_lines(asked or ""))
@@ -586,6 +591,7 @@ async def answer_team(
         items = error_items("generic", button.locale, admin=False)
         await interaction.followup.send(embed=embed, ephemeral=True, **carrying(items))
         return
+
     thanks = response_embed(
         "report.ui.responses.answered",
         button.locale,
@@ -685,6 +691,7 @@ async def _reply_on_ticket(
             interaction, "an answer", "the reports channel is not in Keiko's cache"
         )
         return False
+
     try:
         await channel.get_partial_message(message_id).reply(
             embed=embed, allowed_mentions=discord.AllowedMentions.none()
@@ -701,6 +708,7 @@ async def _post_in_thread(
     if channel is None:
         _not_in_thread(ticket, "the reports channel is not in Keiko's cache", instead)
         return False
+
     try:
         thread = await _ticket_thread(channel.get_partial_message(message_id), ticket)
         await thread.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
@@ -773,6 +781,26 @@ def _status_colour(status: str) -> discord.Colour:
     return discord.Colour(int(colour(tones[status]), 16))
 
 
+async def _patch_status(bot: Any, page_id: str, status: str) -> discord.Embed | None:
+    try:
+        response = await to_thread(
+            bot.notion.update_status, page_id, constants.REPORT_STATUSES[status]
+        )
+    except RequestException as error:
+        return _status_refused(f"nothing in time (`{type(error).__name__}`)")
+
+    if response is None:
+        return _status_refused("nothing: the Notion integration is turned off")
+
+    if response.status_code != 200:
+        said = NotionIntegration.error_message(response)
+        return _status_refused(
+            f"**{response.status_code}**: `{said}`",
+            needs_property=response.status_code == 400,
+        )
+    return None
+
+
 def _status_refused(answered: str, *, needs_property: bool = False) -> discord.Embed:
     lines = [
         "Nothing changed: the ticket keeps its status and the author got no DM.",
@@ -792,29 +820,12 @@ def _status_refused(answered: str, *, needs_property: bool = False) -> discord.E
     )
 
 
-async def _patch_status(bot: Any, page_id: str, status: str) -> discord.Embed | None:
-    try:
-        response = await to_thread(
-            bot.notion.update_status, page_id, constants.REPORT_STATUSES[status]
-        )
-    except RequestException as error:
-        return _status_refused(f"nothing in time (`{type(error).__name__}`)")
-    if response is None:
-        return _status_refused("nothing: the Notion integration is turned off")
-    if response.status_code != 200:
-        said = NotionIntegration.error_message(response)
-        return _status_refused(
-            f"**{response.status_code}**: `{said}`",
-            needs_property=response.status_code == 400,
-        )
-    return None
-
-
 def _limit_reached(
     counted: tuple[int, int] | None, locale: str, now: datetime
 ) -> discord.Embed | None:
     if counted is None:
         return None
+
     count, seconds = counted
     if count < constants.REPORT_DAILY_LIMIT or seconds <= 0:
         return None
@@ -826,10 +837,6 @@ def _limit_reached(
             date=format_discord_timestamp(now + timedelta(seconds=seconds)),
         ),
     )
-
-
-def _daily_key(user_id: int) -> str:
-    return constants.REDIS_REPORT_WINDOW.format(user_id=user_id)
 
 
 async def _daily_count(user_id: int) -> tuple[int, int] | None:
@@ -852,6 +859,10 @@ async def _daily_count(user_id: int) -> tuple[int, int] | None:
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
         return None
+
+
+def _daily_key(user_id: int) -> str:
+    return constants.REDIS_REPORT_WINDOW.format(user_id=user_id)
 
 
 async def _count_report(user_id: int) -> tuple[int, int] | None:
@@ -923,6 +934,7 @@ async def _post_ticket(
             interaction, "a report", "the reports channel is not in Keiko's cache"
         )
         return None
+
     file = await postable_file(written.attachment, channel)
     attachment = _attachment_line(written.attachment, file)
     sent: dict[str, Any] = {
@@ -949,6 +961,7 @@ def _not_posted(interaction: discord.Interaction[Any], what: str, reason: str) -
 def _attachment_line(attachment: Any, file: discord.File | None) -> str:
     if attachment is None:
         return "No attachment"
+
     if file is not None:
         return str(attachment.filename)
     return f"{attachment.url} (Discord's link, it stops working in a day)"
@@ -977,6 +990,7 @@ async def _notion_page(
     created = _created_page(response) if response is not None else None
     if created is not None:
         return created
+
     if response is not None and response.status_code == 200:
         logger.error(
             "Error creating report in Notion: the page it created has no ticket "
@@ -997,6 +1011,7 @@ async def _notion_page(
 def _created_page(response: Response) -> Page | None:
     if response.status_code != 200:
         return None
+
     try:
         body = response.json()
         unique = body["properties"]["ID"]["unique_id"]

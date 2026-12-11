@@ -1,8 +1,8 @@
 """/limpar: a channel's chat, the admin picking what to clear on the card, counting
 it, deleting it and reading the history of cleanups."""
 
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator, Optional
 from unittest.mock import patch
 
 from app.commands.clear_messages import service
@@ -81,7 +81,7 @@ async def deletes(scenario) -> None:
         await types_words(scenario)
 
 
-async def types_words(scenario, words: Optional[str] = None) -> None:
+async def types_words(scenario, words: str | None = None) -> None:
     """The admin types the question's words in its modal, its own when None."""
     question = i18n.block("clear_messages.ui.responses.confirm", Response)
     typed = next(item.typed for item in question.overrides if item.typed)

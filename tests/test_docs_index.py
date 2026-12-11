@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from app.core.commands import YAML_TYPES  # noqa: E402
 from scripts.keiko.yamldoc import DOCS, INDEX, docs_index, main, write  # noqa: E402
 from scripts.keiko.yamldoc.index import (  # noqa: E402
     DESIGN,
@@ -31,8 +32,6 @@ from scripts.keiko.yamldoc.index import (  # noqa: E402
     unplaced,
 )
 from scripts.keiko.yamldoc.page import slug  # noqa: E402
-
-from app.core.commands import YAML_TYPES  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
@@ -69,7 +68,10 @@ POINTER = re.compile(
 NAMED_RULE = re.compile(
     r"\b(code-style|testing\.md)`?,?\s+rules?\s+(\d+)(?:\s*(?:to|-|and)\s*(\d+))?"
 )
-RULE_FILES = {"code-style": ".claude/rules/code-style.md", "testing.md": ".claude/rules/testing.md"}
+RULE_FILES = {
+    "code-style": ".claude/rules/code-style.md",
+    "testing.md": ".claude/rules/testing.md",
+}
 
 EXAMPLE_TEST = "tests/test_greet.py"
 
@@ -117,13 +119,18 @@ def _has_section(path, section: str) -> bool:
     headings = _headings(path)
     if section.startswith("§"):
         number = section.lstrip("§ ")
-        return any(re.match(rf"{re.escape(number)}\.?(\s|$)", item) for item in headings)
+        return any(
+            re.match(rf"{re.escape(number)}\.?(\s|$)", item) for item in headings
+        )
 
     if section.startswith("#"):
         return section[1:] in {_anchor(item) for item in headings}
 
     name = _flat(section.strip('"'))
-    return any(re.sub(r"^\d+(\.\d+)*\.?\s+", "", item) == name or item == name for item in headings)
+    return any(
+        re.sub(r"^\d+(\.\d+)*\.?\s+", "", item) == name or item == name
+        for item in headings
+    )
 
 
 def _resolves(path: str) -> bool:
@@ -137,7 +144,10 @@ def _resolves(path: str) -> bool:
 
 def _numbered(path) -> set[int]:
     text = path.read_text(encoding="utf-8")
-    return {int(number) for number in re.findall(r"^(?:##\s+)?(\d+)\.\s", text, re.MULTILINE)}
+    return {
+        int(number)
+        for number in re.findall(r"^(?:##\s+)?(\d+)\.\s", text, re.MULTILINE)
+    }
 
 
 def dead_pointers(text: str, where: str) -> list[str]:
@@ -154,7 +164,9 @@ def dead_pointers(text: str, where: str) -> list[str]:
         target = root / path
         if not target.is_file():
             continue
-        named = re.findall(rf"{SECTION}|{QUOTED}", sections) + ([anchor] if anchor else [])
+        named = re.findall(rf"{SECTION}|{QUOTED}", sections) + (
+            [anchor] if anchor else []
+        )
         dead += [
             f"{where}: {path} {section}"
             for section in named
@@ -163,7 +175,9 @@ def dead_pointers(text: str, where: str) -> list[str]:
     for name, first, last in NAMED_RULE.findall(text):
         rules = _numbered(root / RULE_FILES[name])
         wanted = range(int(first), int(last or first) + 1)
-        dead += [f"{where}: {name} rule {number}" for number in wanted if number not in rules]
+        dead += [
+            f"{where}: {name} rule {number}" for number in wanted if number not in rules
+        ]
     return dead
 
 

@@ -73,7 +73,10 @@ def test_a_document_with_no_choice_keeps_only_the_highest_role(offline):
 
     MIGRATION.up(client)
 
-    assert options(client, BEFORE) == {**BEFORE["options"], "role_ladder_accumulate": OFF}
+    assert options(client, BEFORE) == {
+        **BEFORE["options"],
+        "role_ladder_accumulate": OFF,
+    }
     [run] = offline
     assert run.counts == {"choices_added": 1}
 

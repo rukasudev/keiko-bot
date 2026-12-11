@@ -1,12 +1,13 @@
 """The stamps every write carries, and the operations that reach any collection."""
 
 import datetime
-from typing import Any, AsyncGenerator, Dict, List
+from collections.abc import AsyncGenerator
+from typing import Any
 
 from app.data.collection import Client, Document
 
 
-def parse_update_timestamp(data: Dict[Any, Any]) -> Dict[Any, Any]:
+def parse_update_timestamp(data: dict[Any, Any]) -> dict[Any, Any]:
     """`data` stamped as updated now."""
     date = datetime.datetime.now(tz=datetime.timezone.utc)
     new_data = {"updated_at": date}
@@ -20,7 +21,7 @@ class Databases:
     def __init__(self, client: Client) -> None:
         self._client = client
 
-    async def collection_names(self, database: str) -> List[str]:
+    async def collection_names(self, database: str) -> list[str]:
         """The collections `database` holds."""
         return await self._client[database].list_collection_names()
 

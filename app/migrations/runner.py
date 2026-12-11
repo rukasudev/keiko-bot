@@ -8,20 +8,13 @@ import os
 import re
 import socket
 import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import (
     Any,
-    Callable,
-    Dict,
-    List,
-    Mapping,
-    Optional,
-    Sequence,
-    Set,
     TextIO,
-    Tuple,
 )
 
 import certifi
@@ -46,10 +39,10 @@ from app.migrations.helpers import (
     ttl,
 )
 
-Structure = Dict[str, Dict[str, Dict[str, Spec]]]
-Declaration = Dict[str, Dict[str, List[Spec]]]
+Structure = dict[str, dict[str, dict[str, Spec]]]
+Declaration = dict[str, dict[str, list[Spec]]]
 UpStep = Callable[[DataRun], None]
-CheckStep = Callable[[DataRun], List[str]]
+CheckStep = Callable[[DataRun], list[str]]
 
 MIGRATIONS = Path(__file__).parent
 SNAPSHOT = MIGRATIONS / "snapshot.json"
@@ -70,8 +63,8 @@ class Version:
     name: str
     sha256: str
     structure: Declaration = field(default_factory=dict)
-    up: Optional[UpStep] = None
-    check: Optional[CheckStep] = None
+    up: UpStep | None = None
+    check: CheckStep | None = None
 
     @property
     def id(self) -> str:
@@ -83,7 +76,7 @@ class Version:
         """The file as its folder and name say it, `schema/0001_baseline`."""
         return f"{self.kind}/{self.number}_{self.name}"
 
-    def identity(self) -> Dict[str, Any]:
+    def identity(self) -> dict[str, Any]:
         """The ledger fields that name this file."""
         return {
             "_id": self.id,
@@ -98,10 +91,10 @@ class Version:
 class Plan:
     """What the ledger and the code say together, and what is wrong between them."""
 
-    applied: Tuple[str, ...]
-    pending: Tuple[Version, ...]
-    newer: Tuple[str, ...]
-    problems: Tuple[str, ...]
+    applied: tuple[str, ...]
+    pending: tuple[Version, ...]
+    newer: tuple[str, ...]
+    problems: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -110,8 +103,8 @@ class Change:
 
     database: str
     collection: str
-    index: Optional[str] = None
-    spec: Optional[Spec] = None
+    index: str | None = None
+    spec: Spec | None = None
 
     def describe(self) -> str:
         """The change as one line of operator text."""
@@ -144,11 +137,11 @@ class Report:
         print(f"{status:<8}{text}", file=self.out, flush=True)
 
 
-def read_versions(root: Path = MIGRATIONS) -> Tuple[List[Version], List[str]]:
+def read_versions(root: Path = MIGRATIONS) -> tuple[list[Version], list[str]]:
     """Every file of `schema/` then of `data/`, each in number order, and the files
     refused by their name or their content."""
-    versions: List[Version] = []
-    problems: List[str] = []
+    versions: list[Version] = []
+    problems: list[str] = []
     for kind in KINDS:
         found, refused = read_folder(kind, root)
         versions += found
@@ -156,10 +149,10 @@ def read_versions(root: Path = MIGRATIONS) -> Tuple[List[Version], List[str]]:
     return versions, problems
 
 
-def read_folder(kind: str, root: Path = MIGRATIONS) -> Tuple[List[Version], List[str]]:
+def read_folder(kind: str, root: Path = MIGRATIONS) -> tuple[list[Version], list[str]]:
     """The files of one folder in number order, and the ones it refuses."""
-    versions: List[Version] = []
-    problems: List[str] = []
+    versions: list[Version] = []
+    problems: list[str] = []
     for path in sorted((root / kind).glob("*.py")):
         if path.name == "__init__.py":
             continue
@@ -173,7 +166,7 @@ def read_folder(kind: str, root: Path = MIGRATIONS) -> Tuple[List[Version], List
     return sorted(versions, key=lambda version: version.label), problems
 
 
-def _load(path: Path, kind: str, number: str, name: str) -> Tuple[Version, List[str]]:
+def _load(path: Path, kind: str, number: str, name: str) -> tuple[Version, list[str]]:
     spec = importlib.util.spec_from_file_location(
         f"keiko_migration_{kind}_{path.stem}", path
     )
@@ -197,6 +190,7 @@ def _load(path: Path, kind: str, number: str, name: str) -> Tuple[Version, List[
 
     if kind == "schema" and (structure is None or up or check):
         return version, [f"{version.label} declares STRUCTURE only, no up or check"]
+
     if kind == "data" and (up is None or structure is not None):
         return version, [f"{version.label} defines up(db) and no STRUCTURE"]
     return version, []
@@ -236,9 +230,9 @@ def _folder_plan(
         for match in (LEDGER_ID.fullmatch(entry_id) for entry_id in recorded)
         if match and match.group(1) == kind
     )
-    applied: List[str] = []
-    pending: List[Version] = []
-    problems: List[str] = []
+    applied: list[str] = []
+    pending: list[Version] = []
+    problems: list[str] = []
     for version in _first_of_each_id(versions):
         entry = recorded.get(version.id)
         if entry is None:
@@ -270,10 +264,10 @@ def _folder_plan(
     )
 
 
-def _code_problems(versions: Sequence[Version]) -> List[str]:
+def _code_problems(versions: Sequence[Version]) -> list[str]:
     problems = []
     for kind in KINDS:
-        by_number: Dict[str, List[str]] = {}
+        by_number: dict[str, list[str]] = {}
         for version in versions:
             if version.kind == kind:
                 by_number.setdefault(version.number, []).append(version.label)
@@ -289,8 +283,8 @@ def _code_problems(versions: Sequence[Version]) -> List[str]:
     return problems
 
 
-def _first_of_each_id(versions: Sequence[Version]) -> List[Version]:
-    seen: Set[str] = set()
+def _first_of_each_id(versions: Sequence[Version]) -> list[Version]:
+    seen: set[str] = set()
     first = []
     for version in versions:
         if version.id not in seen:
@@ -299,12 +293,13 @@ def _first_of_each_id(versions: Sequence[Version]) -> List[Version]:
     return first
 
 
-def _entry_problems(version: Version, entry: Mapping[str, Any]) -> List[str]:
+def _entry_problems(version: Version, entry: Mapping[str, Any]) -> list[str]:
     if entry.get("name") != version.name:
         return [
             f"the ledger's {version.id} is {version.id}_{entry.get('name')},"
             f" the file is {version.label}"
         ]
+
     if entry.get("sha256") != version.sha256:
         return [
             f"{version.label} changed after it was applied (ledger sha256"
@@ -337,8 +332,10 @@ def normal(spec: Mapping[str, Any]) -> Spec:
 def _plain(value: Any) -> Any:
     if isinstance(value, Mapping):
         return {str(key): _plain(item) for key, item in value.items()}
+
     if isinstance(value, (list, tuple)):
         return [_plain(item) for item in value]
+
     if isinstance(value, float) and value.is_integer():
         return int(value)
     return value
@@ -349,13 +346,13 @@ def default_name(key: Sequence[Sequence[Any]]) -> str:
     return "_".join(f"{field}_{direction}" for field, direction in key)
 
 
-def named(specs: Sequence[Spec]) -> List[Tuple[str, Spec]]:
+def named(specs: Sequence[Spec]) -> list[tuple[str, Spec]]:
     """Each spec a schema file lists, under its name and reduced by `normal`."""
     reduced = [(spec.get("name"), normal(spec)) for spec in specs]
     return [(name or default_name(spec["key"]), spec) for name, spec in reduced]
 
 
-def declared(versions: Sequence[Version]) -> Tuple[Structure, List[str]]:
+def declared(versions: Sequence[Version]) -> tuple[Structure, list[str]]:
     """The structure every schema file declares together, and any index declared
     twice with two specs."""
     merged: Structure = {}
@@ -406,7 +403,7 @@ def live_structure(client: Any) -> Structure:
     for database in client.list_database_names():
         if database in constants.SYSTEM_DATABASES:
             continue
-        collections: Dict[str, Dict[str, Spec]] = {}
+        collections: dict[str, dict[str, Spec]] = {}
         for info in client[database].list_collections():
             name = info["name"]
             if info.get("type", "collection") != "collection":
@@ -432,10 +429,13 @@ def render_index(name: str, spec: Mapping[str, Any]) -> str:
 
     if not all(direction in (1, -1) for _field, direction in key):
         return _json({"name": name, **spec})
+
     if default and single_field and normal(spec) == normal(one_per(single_field)):
         return f"one_per({single_field})"
+
     if default and single_field and set(options) == {"expireAfterSeconds"}:
         return _ttl_text(single_field, options["expireAfterSeconds"])
+
     if set(options) <= {"unique", "partialFilterExpression"}:
         return _index_text(name, key, options, default)
     return _json({"name": name, **spec})
@@ -444,6 +444,7 @@ def render_index(name: str, spec: Mapping[str, Any]) -> str:
 def _ttl_text(field_name: str, seconds: int) -> str:
     if seconds == 0:
         return f"ttl({field_name})"
+
     if seconds % constants.DAY_SECONDS == 0:
         return f"ttl({field_name}, days={seconds // constants.DAY_SECONDS})"
     return f"ttl({field_name}, seconds={seconds})"
@@ -476,12 +477,12 @@ def render(structure: Structure) -> str:
 
 def structure_changes(
     live: Structure, versions: Sequence[Version]
-) -> Tuple[Dict[str, List[Change]], List[str]]:
+) -> tuple[dict[str, list[Change]], list[str]]:
     """What each schema file would create, and each index conflicting with a live
     one."""
-    changes: Dict[str, List[Change]] = {}
-    problems: List[str] = []
-    planned: Set[Tuple[str, str, Optional[str]]] = set()
+    changes: dict[str, list[Change]] = {}
+    problems: list[str] = []
+    planned: set[tuple[str, str, str | None]] = set()
     for version in versions:
         mine = changes.setdefault(version.label, [])
         for database, collections in version.structure.items():
@@ -507,8 +508,8 @@ def _conflict(
     collection: str,
     name: str,
     wanted: Spec,
-    existing: Optional[Dict[str, Spec]],
-) -> Optional[str]:
+    existing: dict[str, Spec] | None,
+) -> str | None:
     where = f"{database}.{collection}"
     for other, spec in (existing or {}).items():
         if other == name and spec != wanted:
@@ -516,6 +517,7 @@ def _conflict(
                 f"index {where} {name} exists as {_json(spec)},"
                 f" this code declares {_json(wanted)}"
             )
+
         if other != name and _same_coverage(spec, wanted):
             return (
                 f"index {where} {other} {_json(spec)} already covers what this code"
@@ -531,11 +533,12 @@ def _same_coverage(one: Mapping[str, Any], other: Mapping[str, Any]) -> bool:
     )
 
 
-def duplicates(client: Any, change: Change) -> List[str]:
+def duplicates(client: Any, change: Change) -> list[str]:
     """The values a unique index to create would refuse, a few of them at most."""
     spec = change.spec or {}
     if not spec.get("unique"):
         return []
+
     fields = [field for field, _direction in spec["key"]]
     rows = client[change.database][change.collection].aggregate(
         [
@@ -561,15 +564,11 @@ def duplicates(client: Any, change: Change) -> List[str]:
     ]
 
 
-def _listed(run: DataRun) -> str:
-    return f" and lists {_json(run.notes)}" if run.notes else ""
-
-
 def _json(value: Any) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False, default=str)
 
 
-def connect(url: str, production: bool) -> MongoClient[Dict[str, Any]]:
+def connect(url: str, production: bool) -> MongoClient[dict[str, Any]]:
     """A Mongo client for one run, with production's TLS when it runs there."""
     return MongoClient(
         url,
@@ -593,6 +592,7 @@ def check_server(client: Any, report: Report) -> bool:
             if time.monotonic() >= deadline:
                 report.line("fail", f"mongo unreachable: {type(error).__name__}")
                 return False
+
             continue
         except PyMongoError as error:
             report.line("fail", f"mongo refused hello: {type(error).__name__}: {error}")
@@ -603,6 +603,7 @@ def check_server(client: Any, report: Report) -> bool:
         if time.monotonic() >= deadline:
             report.line("fail", "mongo answers but no member is a writable primary")
             return False
+
         time.sleep(1)
 
     replica_set = hello.get("setName") or ("sharded" if hello.get("msg") else None)
@@ -613,12 +614,14 @@ def check_server(client: Any, report: Report) -> bool:
             " (docs/migrations.md, converting a local volume)",
         )
         return False
+
     version = client.admin.command("buildInfo")["version"]
     major_minor = tuple(int(part) for part in version.split(".")[:2])
     if major_minor < constants.MIN_SERVER_VERSION:
         wanted = ".".join(str(part) for part in constants.MIN_SERVER_VERSION)
         report.line("fail", f"mongo {version} is older than {wanted}")
         return False
+
     report.line("ok", f"mongo {version}, replica set {replica_set}, primary writable")
     return True
 
@@ -628,13 +631,9 @@ def holder() -> str:
     return f"{socket.gethostname()}:{os.getpid()}"
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def prepare_ledger(client: Any) -> None:
     """Create the ledger and the lock, with the TTL index that frees a dead lock."""
-    changes: List[Change] = []
+    changes: list[Change] = []
     for database, collections in LEDGER_STRUCTURE.items():
         for collection, specs in collections.items():
             changes.append(Change(database, collection))
@@ -666,6 +665,10 @@ def take_lock(client: Any, who: str) -> datetime:
     return expires_at
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def extend_lock(client: Any, who: str) -> None:
     """Push the lock's expiry forward, or stop when another run took it."""
     expires_at = _now() + timedelta(seconds=constants.LOCK_SECONDS)
@@ -681,7 +684,7 @@ def release_lock(client: Any, who: str) -> None:
     client.migrations.lock.delete_one({"_id": "lock", "holder": who})
 
 
-def _holder_text(lock: Optional[Mapping[str, Any]]) -> str:
+def _holder_text(lock: Mapping[str, Any] | None) -> str:
     if not lock:
         return "held by nobody now"
     return (
@@ -690,7 +693,7 @@ def _holder_text(lock: Optional[Mapping[str, Any]]) -> str:
     )
 
 
-def read_ledger(client: Any) -> List[Dict[str, Any]]:
+def read_ledger(client: Any) -> list[dict[str, Any]]:
     """Every ledger entry, in id order."""
     return list(client.migrations.changelog.find({}).sort("_id", 1))
 
@@ -714,7 +717,7 @@ def apply_structure(client: Any, changes: Sequence[Change]) -> None:
 
 def apply_schema(
     client: Any, version: Version, changes: Sequence[Change]
-) -> Dict[str, int]:
+) -> dict[str, int]:
     """Create a schema file's missing pieces, then record it in the ledger."""
     started = time.monotonic()
     apply_structure(client, changes)
@@ -758,7 +761,7 @@ def data_run(client: Any, version: Version, dry_run: bool) -> DataRun:
 
 
 def rehearse(
-    client: Any, current: Plan, changes: Mapping[str, List[Change]], report: Report
+    client: Any, current: Plan, changes: Mapping[str, list[Change]], report: Report
 ) -> bool:
     """List what each schema file would create, then run each data file in a
     transaction that is aborted."""
@@ -777,6 +780,7 @@ def rehearse(
                 f"dry run stopped at {version.label}: {type(error).__name__}: {error}",
             )
             return False
+
         report.line(
             "dry", f"{version.label} would write {_json(run.counts)}{_listed(run)}"
         )
@@ -784,30 +788,13 @@ def rehearse(
     return True
 
 
-def _report_plan(current: Plan, report: Report) -> bool:
-    for problem in current.problems:
-        report.line("fail", problem)
-    if current.problems:
-        return False
-
-    pending = ", ".join(version.label for version in current.pending)
-    report.line(
-        "ok",
-        f"ledger: {len(current.applied)} applied, {len(current.pending)} pending"
-        + (f" ({pending})" if pending else ""),
-    )
-    if current.newer:
-        report.line(
-            "info",
-            f"ledger holds {', '.join(current.newer)} beyond this code"
-            " (an older image runs): left as is",
-        )
-    return True
+def _listed(run: DataRun) -> str:
+    return f" and lists {_json(run.notes)}" if run.notes else ""
 
 
 def preflight(
     client: Any, versions: Sequence[Version], current: Plan, report: Report
-) -> Optional[Dict[str, List[Change]]]:
+) -> dict[str, list[Change]] | None:
     """Run every check due before a write; the changes to make when all of them pass."""
     _merged, problems = declared(versions)
     for problem in problems:
@@ -828,6 +815,7 @@ def preflight(
 
     if report.failed:
         return None
+
     total = sum(len(version_changes) for version_changes in changes.values())
     report.line(
         "ok", f"structure: {total} to create, no conflict with the live indexes"
@@ -851,7 +839,7 @@ def migrate(
     versions: Sequence[Version],
     report: Report,
     dry_run: bool = False,
-    who: Optional[str] = None,
+    who: str | None = None,
 ) -> bool:
     """Check everything, then apply each pending schema file and then each pending
     data file in order, under the lock."""
@@ -884,6 +872,7 @@ def _checked_run(
     current = plan(versions, read_ledger(client))
     if not _report_plan(current, report):
         return False
+
     changes = preflight(client, versions, current, report)
     if changes is None:
         return False
@@ -891,9 +880,31 @@ def _checked_run(
     if not current.pending:
         report.line("ok", "nothing to apply")
         return True
+
     if dry_run:
         return rehearse(client, current, changes, report)
     return _apply_all(client, current.pending, changes, report, who)
+
+
+def _report_plan(current: Plan, report: Report) -> bool:
+    for problem in current.problems:
+        report.line("fail", problem)
+    if current.problems:
+        return False
+
+    pending = ", ".join(version.label for version in current.pending)
+    report.line(
+        "ok",
+        f"ledger: {len(current.applied)} applied, {len(current.pending)} pending"
+        + (f" ({pending})" if pending else ""),
+    )
+    if current.newer:
+        report.line(
+            "info",
+            f"ledger holds {', '.join(current.newer)} beyond this code"
+            " (an older image runs): left as is",
+        )
+    return True
 
 
 def _lock_free(client: Any, report: Report) -> bool:
@@ -902,6 +913,7 @@ def _lock_free(client: Any, report: Report) -> bool:
     if lock and expires_at and expires_at.replace(tzinfo=timezone.utc) > _now():
         report.line("fail", f"lock {_holder_text(lock)}")
         return False
+
     report.line("ok", "lock free (a dry run does not take it)")
     return True
 
@@ -909,7 +921,7 @@ def _lock_free(client: Any, report: Report) -> bool:
 def _apply_all(
     client: Any,
     pending: Sequence[Version],
-    changes: Mapping[str, List[Change]],
+    changes: Mapping[str, list[Change]],
     report: Report,
     who: str,
 ) -> bool:
@@ -930,6 +942,7 @@ def _apply_all(
                 " (the files before it stay applied)",
             )
             return False
+
         report.line(
             "apply",
             f"{version.label}: {_json(counts)}{listed}"
@@ -943,6 +956,7 @@ def status(client: Any, versions: Sequence[Version], report: Report) -> bool:
     """Print each folder's files as applied, pending or newer, and the lock."""
     if not check_server(client, report):
         return False
+
     ledger = read_ledger(client)
     current = plan(versions, ledger)
     recorded = {str(entry["_id"]): entry for entry in ledger}
@@ -970,11 +984,12 @@ def status(client: Any, versions: Sequence[Version], report: Report) -> bool:
 
 
 def _report_version(
-    version: Version, entry: Optional[Mapping[str, Any]], report: Report
+    version: Version, entry: Mapping[str, Any] | None, report: Report
 ) -> None:
     if entry is None:
         report.line("pending", version.label)
         return
+
     report.line(
         "applied",
         f"{version.label} at {entry.get('applied_at'):%Y-%m-%d %H:%M:%S}Z"
@@ -999,6 +1014,7 @@ def verify(client: Any, expected: Structure, report: Report) -> bool:
 
     if report.failed:
         return False
+
     total = sum(len(found) for found in expected.values())
     report.line("ok", f"verify: {total} collections and {indexes} indexes as expected")
     return True
@@ -1006,8 +1022,8 @@ def verify(client: Any, expected: Structure, report: Report) -> bool:
 
 def _compare(
     where: str,
-    present: Optional[Dict[str, Spec]],
-    wanted: Dict[str, Spec],
+    present: dict[str, Spec] | None,
+    wanted: dict[str, Spec],
     report: Report,
 ) -> int:
     if present is None:
@@ -1031,13 +1047,13 @@ def _compare(
 
 
 def require_recorded(
-    recorded: Set[str],
-    versions: Optional[Sequence[Version]] = None,
+    recorded: set[str],
+    versions: Sequence[Version] | None = None,
     root: Path = MIGRATIONS,
 ) -> None:
     """Stop the boot when a file is refused or shares a number, or when `recorded`,
     the ids the ledger holds, lacks a file this code has."""
-    problems: List[str] = []
+    problems: list[str] = []
     if versions is None:
         found, problems = read_versions(root)
         versions = found

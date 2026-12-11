@@ -659,8 +659,10 @@ def test_an_unknown_ref_in_a_list_names_the_item_step_and_the_field():
 def _texts(value):
     if isinstance(value, list):
         return [text for item in value for text in _texts(item)]
+
     if not isinstance(value, dict):
         return []
+
     if set(value) == {"en-us", "pt-br"}:
         return [(value["en-us"], value["pt-br"])]
     return [text for item in value.values() for text in _texts(item)]
@@ -677,8 +679,10 @@ def test_no_text_is_written_out_three_times_across_the_forms():
 def _input_lines(value, inside=False):
     if isinstance(value, list):
         return [line for item in value for line in _input_lines(item, inside)]
+
     if not isinstance(value, dict):
         return []
+
     line = value.get("description")
     found = [
         (locale, text)

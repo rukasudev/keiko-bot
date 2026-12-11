@@ -19,17 +19,18 @@ Guaranteed: only `{youtuber}` and `{video_link}` are replaced, everything else s
 typed, the link is added whenever `{video_link}` itself is missing, and a message is never
 longer than the template, the two values and that link.
 """
+
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.core.design import platform_colour
 from app.commands.youtube.service import (
     compose_notification_message,
     create_video_notification_embed,
     parse_streamer_message,
     send_notification_preview,
 )
+from app.core.design import platform_colour
 from app.core.utils import ml
 from tests.helpers.templates import spelt
 
@@ -39,16 +40,27 @@ LINK = "https://www.youtube.com/watch?v=video-1"
 WIDTH = "{youtuber:>100000}"
 
 
-@pytest.mark.parametrize("template", [
-    WIDTH,
-    "{video_link:^100000}",
-    "{youtuber.__class__}",
-    "{video_link[0]}",
-    "{{literal}}",
-    "{VIDEO_LINK}",
-    "{unknown}",
-], ids=["width", "centered-width", "attribute", "index", "doubled-braces",
-        "capitalised-placeholder", "unknown-placeholder"])
+@pytest.mark.parametrize(
+    "template",
+    [
+        WIDTH,
+        "{video_link:^100000}",
+        "{youtuber.__class__}",
+        "{video_link[0]}",
+        "{{literal}}",
+        "{VIDEO_LINK}",
+        "{unknown}",
+    ],
+    ids=[
+        "width",
+        "centered-width",
+        "attribute",
+        "index",
+        "doubled-braces",
+        "capitalised-placeholder",
+        "unknown-placeholder",
+    ],
+)
 def test_anything_but_the_two_placeholders_stays_as_typed(template):
     message = parse_streamer_message(template, "pewdiepie", LINK)
 
@@ -57,13 +69,17 @@ def test_anything_but_the_two_placeholders_stays_as_typed(template):
 
 
 def test_the_two_placeholders_are_still_filled():
-    message = parse_streamer_message("{youtuber} posted: {video_link}", "pewdiepie", LINK)
+    message = parse_streamer_message(
+        "{youtuber} posted: {video_link}", "pewdiepie", LINK
+    )
 
     assert message == f"pewdiepie posted: {LINK}"
 
 
 def test_the_link_is_still_added_when_the_template_has_none():
-    assert parse_streamer_message("New video!", "pewdiepie", LINK) == f"New video!\n{LINK}"
+    assert (
+        parse_streamer_message("New video!", "pewdiepie", LINK) == f"New video!\n{LINK}"
+    )
 
 
 def test_a_capitalised_placeholder_is_printed_as_typed_and_the_link_still_added():
@@ -115,16 +131,23 @@ async def test_the_preview_of_a_width_specifier_stays_small(deps, monkeypatch):
     interaction.locale = "en-US"
     interaction.followup.send = AsyncMock()
 
-    await send_notification_preview(interaction, [
-        {"key": "youtuber", "value": "pewdiepie"},
-        {"key": "notification_messages", "value": WIDTH},
-    ])
+    await send_notification_preview(
+        interaction,
+        [
+            {"key": "youtuber", "value": "pewdiepie"},
+            {"key": "notification_messages", "value": WIDTH},
+        ],
+    )
 
     content = interaction.followup.send.await_args.kwargs["content"]
     assert content == f"{WIDTH}\nhttps://www.youtube.com/@pewdiepie"
 
 
-VIDEO = {"title": "New video", "description": "What happened today", "tags": ["vlog", "dog"]}
+VIDEO = {
+    "title": "New video",
+    "description": "What happened today",
+    "tags": ["vlog", "dog"],
+}
 
 
 CHANNEL = {"description": "A channel", "thumbnails": {}}
@@ -135,7 +158,8 @@ def field_names(embed):
 
 
 @pytest.mark.parametrize(
-    "locale,names", [("en-us", ["Description", "Tags"]), ("pt-br", ["Descrição", "Tags"])]
+    "locale,names",
+    [("en-us", ["Description", "Tags"]), ("pt-br", ["Descrição", "Tags"])],
 )
 def test_a_video_notice_names_its_fields_in_the_servers_language(locale, names):
     """A live or video notice names its fields in the language of the server it reaches.
@@ -157,11 +181,9 @@ def test_a_video_notice_names_its_fields_in_the_servers_language(locale, names):
 async def test_a_channel_saved_by_the_old_pause_still_gets_its_video_notice(deps):
     """N1 (round 3) took the per-item pause off: an item a dev panel saved with
     `enabled: false` gets the video notice like any other, the field ignored."""
-    from tests.mocks import create_guild
-
     from app.commands.youtube.service import VideoAnnouncement, announce_video
-
     from tests.generators.moderations import recorded_server
+    from tests.mocks import create_guild
 
     first = create_guild(id=5001, channels=["videos"])
     second = create_guild(id=5002, channels=["videos"])
@@ -214,7 +236,9 @@ async def posted_video_notice(deps):
             video={"id": "video-1", "snippet": {"title": "A new video"}},
             channel={"title": "PewDiePie", "customUrl": "@pewdiepie"},
             youtuber="pewdiepie",
-            followers=[{"guild_id": str(guild.id), "notifications": {"values": [item]}}],
+            followers=[
+                {"guild_id": str(guild.id), "notifications": {"values": [item]}}
+            ],
         )
     )
 
@@ -238,7 +262,9 @@ async def test_a_video_notice_names_its_channel_beside_youtubes_logo_over_a_watc
 
     embed = notice.embeds[0]
     [logo] = notice.attachments
-    assert notice.content.startswith("PewDiePie posted"), "the channel as YouTube shows it"
+    assert notice.content.startswith("PewDiePie posted"), (
+        "the channel as YouTube shows it"
+    )
     assert embed.colour.value == int(platform_colour("youtube"), 16)
     assert (embed.author.name, embed.author.url, embed.author.icon_url) == (
         "PewDiePie",
@@ -292,10 +318,13 @@ async def test_a_preview_names_the_channel_as_youtube_shows_it(deps, monkeypatch
     interaction.locale = "en-US"
     interaction.followup.send = AsyncMock()
 
-    await send_notification_preview(interaction, [
-        {"key": "youtuber", "value": "pewdiepie"},
-        {"key": "notification_messages", "value": "{youtuber} posted"},
-    ])
+    await send_notification_preview(
+        interaction,
+        [
+            {"key": "youtuber", "value": "pewdiepie"},
+            {"key": "notification_messages", "value": "{youtuber} posted"},
+        ],
+    )
 
     content = interaction.followup.send.await_args.kwargs["content"]
     assert content.startswith("PewDiePie posted")

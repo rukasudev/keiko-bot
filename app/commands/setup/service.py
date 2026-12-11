@@ -2,9 +2,10 @@
 each of their buttons opens, and the greeting that leads a new server to it."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from math import ceil
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 import discord
 
@@ -72,7 +73,7 @@ from app.ui.message_actions import refuse_member
 from app.ui.pagination import paged_footer
 from app.ui.select import Select
 
-Row = Tuple[Command, str]
+Row = tuple[Command, str]
 Opens = Callable[[discord.Interaction], Awaitable[None]]
 Page = Callable[[], Awaitable[discord.ui.LayoutView]]
 Ended = Callable[[str], Awaitable[discord.ui.LayoutView]]
@@ -83,14 +84,14 @@ def command_facts(**values: Any) -> Facts:
     return facts("setup", **values)
 
 
-async def guild_history(guild_id: str) -> List[Dict[str, Any]]:
+async def guild_history(guild_id: str) -> list[dict[str, Any]]:
     """The server's changes, every feature's and its settings', newest first."""
     return await find_changes(guild_id)
 
 
 def history_fields(
-    records: List[Dict[str, Any]], interaction: discord.Interaction, locale: str
-) -> Dict[str, str]:
+    records: list[dict[str, Any]], interaction: discord.Interaction, locale: str
+) -> dict[str, str]:
     """The records as history fields, each named by the feature it happened in."""
     return parse_history_data(
         records, interaction, label_for=lambda key: change_label(key, locale)
@@ -163,76 +164,17 @@ async def open_permissions(interaction: discord.Interaction, _about: str) -> Non
     await interaction.response.send_message(view=view, ephemeral=True)
 
 
-async def _state(guild_id: str, command_key: str) -> str:
-    document = await data().guild_cogs.find_cog_by_guild_id(guild_id, command_key)
-    if not document:
-        return "pending"
-    return "configured" if is_feature_on(document) else "paused"
-
-
-async def _states(guild_id: str) -> List[Row]:
+async def _states(guild_id: str) -> list[Row]:
     features = setup_features()
     read = [_state(guild_id, feature.key) for feature in features]
     return list(zip(features, await asyncio.gather(*read)))
 
 
-def _categories(states: List[Row]) -> List[Tuple[ParentGroup, List[Row]]]:
-    grouped = []
-    for category in PARENT_GROUPS:
-        members = [
-            (feature, state)
-            for feature, state in states
-            if feature.category == category
-        ]
-        if members:
-            grouped.append((category, members))
-    return grouped
-
-
-def _row_text(feature: Command, state: str, locale: str) -> str:
-    return card_row_text(
-        "setup.ui.cards.category.rows.feature",
-        locale,
-        command_facts(
-            emoji=feature.emoji,
-            name=command_text(feature, "command.setup.label", locale),
-            brief=command_text(feature, "command.setup.description", locale),
-            state=state,
-        ),
-    )
-
-
-def _category_text(category: ParentGroup, members: List[Row], locale: str) -> str:
-    facts = command_facts(
-        emoji=PARENT_GROUPS[category],
-        name=ml(f"texts.categories.{category}", locale),
-        brief=ml(f"texts.category_briefs.{category}", locale),
-        active=sum(1 for _feature, state in members if state == "configured"),
-        total=len(members),
-    )
-    return card_row_text("setup.ui.cards.dashboard.rows.category", locale, facts)
-
-
-def _language_label(language: str) -> str:
-    return GoogleTranslate.get_language_with_flag(language)
-
-
-def _timezone_label(zone: str, locale: str) -> str:
-    slug = Commands.SERVER_TIMEZONES.get(zone)
-    if slug is None:
-        return zone
-
-    label: str = ml(f"setup.ui.texts.timezones.{slug}", locale)
-    return label
-
-
-def _settings_text(locale: str) -> str:
-    base = "setup.ui.cards.dashboard.rows.settings"
-    return f"{ml(f'{base}.title', locale)}\n{ml(f'{base}.description', locale)}"
-
-
-async def _open_commands(interaction: discord.Interaction) -> None:
-    await opener("help")(interaction, "setup_dashboard")
+async def _state(guild_id: str, command_key: str) -> str:
+    document = await data().guild_cogs.find_cog_by_guild_id(guild_id, command_key)
+    if not document:
+        return "pending"
+    return "configured" if is_feature_on(document) else "paused"
 
 
 def _guild_id(interaction: discord.Interaction) -> str:
@@ -241,13 +183,11 @@ def _guild_id(interaction: discord.Interaction) -> str:
     return str(interaction.guild.id)
 
 
-def _card_buttons(locale: str) -> List[discord.ui.Item[Any]]:
-    return [
-        _below("commands", _open_commands, locale),
-        _below("history", send_history, locale),
-        _below("permissions", show_permissions, locale),
-        SupportButton(locale),
-    ]
+def _navigation(
+    button: str, opens: Opens, locale: str, **options: Any
+) -> GenericButton:
+    shown = design.look("setup_dashboard", "navigation", button)
+    return _shared(button, shown, opens, locale, **options)
 
 
 def _shared(
@@ -262,61 +202,9 @@ def _shared(
     )
 
 
-def _navigation(
-    button: str, opens: Opens, locale: str, **options: Any
-) -> GenericButton:
-    shown = design.look("setup_dashboard", "navigation", button)
-    return _shared(button, shown, opens, locale, **options)
-
-
-def _below(button: str, opens: Opens, locale: str) -> GenericButton:
-    shown = design.look("setup_dashboard", "below", button)
-    return _shared(button, shown, opens, locale)
-
-
-def _beside(label_key: str, opens: Opens, locale: str) -> GenericButton:
-    shown = design.look("setup_dashboard", "beside", "configure")
-    return GenericButton(
-        ml(label_key, locale),
-        opens,
-        button_style(shown.style),
-        emoji=shown.emoji or None,
-    )
-
-
-def _card(copy: CardCopy, *, lasting: bool = False, pictured: bool = True) -> NamedCard:
-    card = component_frame("setup_dashboard")
-    picture = design.component_picture("setup_dashboard")
-    return card_head(card, copy, picture, lasting=lasting, pictured=pictured)
-
-
 def _footer(card: discord.ui.Container[Any], line: str) -> None:
     if line:
         card_footer(card, line)
-
-
-def _ending(
-    interaction: discord.Interaction, command_key: str, category: ParentGroup
-) -> Ended:
-    guild_id = _guild_id(interaction)
-
-    async def ending(change: str) -> discord.ui.LayoutView:
-        return await category_page(
-            guild_id, category, changed=command_key, change=change
-        )
-
-    return ending
-
-
-def _came_from(
-    interaction: discord.Interaction, category: ParentGroup, page: int
-) -> Page:
-    guild_id = _guild_id(interaction)
-
-    async def back() -> discord.ui.LayoutView:
-        return await category_page(guild_id, category, page)
-
-    return back
 
 
 class SetupFeatureButton(discord.ui.Button[Any]):
@@ -352,13 +240,28 @@ class SetupFeatureButton(discord.ui.Button[Any]):
         )
 
 
-def _feature_button(
-    feature: Command, state: str, locale: str, category: ParentGroup, page: int
-) -> SetupFeatureButton:
-    block = (
-        "setup.ui.buttons.start" if state == "pending" else "setup.ui.buttons.manage"
-    )
-    return SetupFeatureButton(feature.key, block, locale, category, page)
+def _came_from(
+    interaction: discord.Interaction, category: ParentGroup, page: int
+) -> Page:
+    guild_id = _guild_id(interaction)
+
+    async def back() -> discord.ui.LayoutView:
+        return await category_page(guild_id, category, page)
+
+    return back
+
+
+def _ending(
+    interaction: discord.Interaction, command_key: str, category: ParentGroup
+) -> Ended:
+    guild_id = _guild_id(interaction)
+
+    async def ending(change: str) -> discord.ui.LayoutView:
+        return await category_page(
+            guild_id, category, changed=command_key, change=change
+        )
+
+    return ending
 
 
 class SetupView(CardMessage):
@@ -386,13 +289,9 @@ class SetupView(CardMessage):
         )
 
 
-def _feature_label(feature: Command, locale: str) -> str:
-    return command_text(feature, "command.setup.label", locale)
-
-
 async def feature_choices(
     interaction: discord.Interaction, typed: str
-) -> List[discord.app_commands.Choice[str]]:
+) -> list[discord.app_commands.Choice[str]]:
     """The features /setup offers whose name holds what was typed, each by its emoji
     and its name in the server's language, valued by its key."""
     locale = await interaction_language(interaction)
@@ -406,6 +305,10 @@ async def feature_choices(
     ]
     found = [choice for choice in choices if wanted in choice.name.casefold()]
     return found[: DiscordLimits.AUTOCOMPLETE_CHOICES]
+
+
+def _feature_label(feature: Command, locale: str) -> str:
+    return command_text(feature, "command.setup.label", locale)
 
 
 def chosen_feature(picked: str, locale: str) -> str:
@@ -472,6 +375,69 @@ async def setup_dashboard(guild_id: str) -> SetupView:
     return SetupView(card, *_card_buttons(locale))
 
 
+def _card(copy: CardCopy, *, lasting: bool = False, pictured: bool = True) -> NamedCard:
+    card = component_frame("setup_dashboard")
+    picture = design.component_picture("setup_dashboard")
+    return card_head(card, copy, picture, lasting=lasting, pictured=pictured)
+
+
+def _beside(label_key: str, opens: Opens, locale: str) -> GenericButton:
+    shown = design.look("setup_dashboard", "beside", "configure")
+    return GenericButton(
+        ml(label_key, locale),
+        opens,
+        button_style(shown.style),
+        emoji=shown.emoji or None,
+    )
+
+
+def _card_buttons(locale: str) -> list[discord.ui.Item[Any]]:
+    return [
+        _below("commands", _open_commands, locale),
+        _below("history", send_history, locale),
+        _below("permissions", show_permissions, locale),
+        SupportButton(locale),
+    ]
+
+
+def _below(button: str, opens: Opens, locale: str) -> GenericButton:
+    shown = design.look("setup_dashboard", "below", button)
+    return _shared(button, shown, opens, locale)
+
+
+async def _open_commands(interaction: discord.Interaction) -> None:
+    await opener("help")(interaction, "setup_dashboard")
+
+
+def _settings_text(locale: str) -> str:
+    base = "setup.ui.cards.dashboard.rows.settings"
+    return f"{ml(f'{base}.title', locale)}\n{ml(f'{base}.description', locale)}"
+
+
+def _category_text(category: ParentGroup, members: list[Row], locale: str) -> str:
+    facts = command_facts(
+        emoji=PARENT_GROUPS[category],
+        name=ml(f"texts.categories.{category}", locale),
+        brief=ml(f"texts.category_briefs.{category}", locale),
+        active=sum(1 for _feature, state in members if state == "configured"),
+        total=len(members),
+    )
+    return card_row_text("setup.ui.cards.dashboard.rows.category", locale, facts)
+
+
+def _categories(states: list[Row]) -> list[tuple[ParentGroup, list[Row]]]:
+    grouped = []
+    for category in PARENT_GROUPS:
+        members = [
+            (feature, state)
+            for feature, state in states
+            if feature.category == category
+        ]
+        if members:
+            grouped.append((category, members))
+    return grouped
+
+
 async def show_first_page(interaction: discord.Interaction) -> None:
     """Turn the message back into the /setup first page."""
     view = await setup_dashboard(_guild_id(interaction))
@@ -499,7 +465,7 @@ async def category_page(
     guild_id: str,
     category: ParentGroup,
     page: int = 0,
-    changed: Optional[str] = None,
+    changed: str | None = None,
     change: str = "enabled",
 ) -> discord.ui.LayoutView:
     """One page of a category's features, in the guild's language; after `changed`
@@ -528,11 +494,11 @@ async def category_page(
 
 def category_view(
     category: ParentGroup,
-    rows: List[Row],
+    rows: list[Row],
     page: int,
     pages: int,
     locale: str,
-    told: Optional[Tuple[str, str]] = None,
+    told: tuple[str, str] | None = None,
 ) -> discord.ui.LayoutView:
     """The page drawn: the category header, its features, the page turns and Voltar;
     `told`, a change and the feature it turned on or off, said under the header."""
@@ -572,46 +538,34 @@ def category_view(
     return SetupView(card, *buttons)
 
 
+def _feature_button(
+    feature: Command, state: str, locale: str, category: ParentGroup, page: int
+) -> SetupFeatureButton:
+    block = (
+        "setup.ui.buttons.start" if state == "pending" else "setup.ui.buttons.manage"
+    )
+    return SetupFeatureButton(feature.key, block, locale, category, page)
+
+
+def _row_text(feature: Command, state: str, locale: str) -> str:
+    return card_row_text(
+        "setup.ui.cards.category.rows.feature",
+        locale,
+        command_facts(
+            emoji=feature.emoji,
+            name=command_text(feature, "command.setup.label", locale),
+            brief=command_text(feature, "command.setup.description", locale),
+            state=state,
+        ),
+    )
+
+
 async def open_settings(interaction: discord.Interaction) -> None:
     """Turn the message into the server settings screen."""
     view = await settings_screen(
         _guild_id(interaction), picks_managers=is_guild_admin(interaction.user)
     )
     await interaction.response.edit_message(view=view)
-
-
-def _setting_select(
-    key: str, placeholder: str, options: Dict[str, str]
-) -> Select[discord.ui.View]:
-    select: Select[discord.ui.View]
-
-    async def chosen(interaction: discord.Interaction) -> None:
-        await change_setting(interaction, key, select.values[0])
-
-    select = Select(placeholder, options, custom_callback=chosen, unique=1)
-    return select
-
-
-def _managers_select(
-    placeholder: str, managers: List[str]
-) -> discord.ui.RoleSelect[Any]:
-    select: discord.ui.RoleSelect[Any] = discord.ui.RoleSelect(
-        placeholder=placeholder,
-        min_values=0,
-        max_values=DiscordLimits.SELECT_VALUES,
-        default_values=[discord.Object(id=int(role)) for role in managers],
-    )
-
-    async def chosen(interaction: discord.Interaction) -> None:
-        picked = [str(role.id) for role in select.values]
-        if str(interaction.guild_id) in picked:
-            await refuse_everyone(interaction)
-            return
-
-        await change_setting(interaction, Commands.SERVER_MANAGERS_KEY, picked)
-
-    select.callback = chosen  # type: ignore[method-assign]
-    return select
 
 
 async def refuse_everyone(interaction: discord.Interaction) -> None:
@@ -623,11 +577,6 @@ async def refuse_everyone(interaction: discord.Interaction) -> None:
     line = error_line("setup.ui.errors.everyone_manager", locale)
     told = await interaction.followup.send(content=line, ephemeral=True, wait=True)
     await told.delete(delay=view_constants.ACTION_REFUSAL_SECONDS)
-
-
-def _role_mentions(roles: List[str], locale: str) -> str:
-    mentions = [f"<@&{role}>" for role in roles]
-    return join_names(mentions, locale) if mentions else ml("texts.empty_value", locale)
 
 
 async def settings_screen(
@@ -684,6 +633,58 @@ async def settings_screen(
 
     _footer(card.container, copy.footer)
     return SetupView(card, _navigation("back", show_first_page, locale))
+
+
+def _role_mentions(roles: list[str], locale: str) -> str:
+    mentions = [f"<@&{role}>" for role in roles]
+    return join_names(mentions, locale) if mentions else ml("texts.empty_value", locale)
+
+
+def _managers_select(
+    placeholder: str, managers: list[str]
+) -> discord.ui.RoleSelect[Any]:
+    select: discord.ui.RoleSelect[Any] = discord.ui.RoleSelect(
+        placeholder=placeholder,
+        min_values=0,
+        max_values=DiscordLimits.SELECT_VALUES,
+        default_values=[discord.Object(id=int(role)) for role in managers],
+    )
+
+    async def chosen(interaction: discord.Interaction) -> None:
+        picked = [str(role.id) for role in select.values]
+        if str(interaction.guild_id) in picked:
+            await refuse_everyone(interaction)
+            return
+
+        await change_setting(interaction, Commands.SERVER_MANAGERS_KEY, picked)
+
+    select.callback = chosen  # type: ignore[method-assign]
+    return select
+
+
+def _setting_select(
+    key: str, placeholder: str, options: dict[str, str]
+) -> Select[discord.ui.View]:
+    select: Select[discord.ui.View]
+
+    async def chosen(interaction: discord.Interaction) -> None:
+        await change_setting(interaction, key, select.values[0])
+
+    select = Select(placeholder, options, custom_callback=chosen, unique=1)
+    return select
+
+
+def _timezone_label(zone: str, locale: str) -> str:
+    slug = Commands.SERVER_TIMEZONES.get(zone)
+    if slug is None:
+        return zone
+
+    label: str = ml(f"setup.ui.texts.timezones.{slug}", locale)
+    return label
+
+
+def _language_label(language: str) -> str:
+    return GoogleTranslate.get_language_with_flag(language)
 
 
 async def change_setting(
@@ -776,37 +777,6 @@ class CommandsButton(discord.ui.Button[Any]):
         await opener("help")(interaction, "greeting_button")
 
 
-def _build_setup_buttons(locale: str) -> List[SetupButton]:
-    buttons = []
-    for feature in setup_features():
-        label = command_text(feature, "command.setup.label", locale)
-        custom_id = f"greetings:setup:{feature.key}"
-        buttons.append(
-            SetupButton(
-                command_key=feature.key,
-                label=label,
-                emoji=feature.emoji,
-                custom_id=custom_id,
-            )
-        )
-    return buttons
-
-
-def _build_language_select(locale: str, callback: Opens) -> Select[discord.ui.View]:
-    options = {}
-    for language in supported_locales:
-        options[language] = GoogleTranslate().get_language_with_flag(language)
-
-    placeholder = GoogleTranslate().get_language_with_flag(locale)
-    return Select(
-        placeholder,
-        options,
-        custom_callback=callback,
-        unique=1,
-        custom_id="greetings:language_select",
-    )
-
-
 def greeting_card(locale: str, *, pictured: bool = True) -> NamedCard:
     """The greeting a server gets when Keiko joins, in `locale`: Keiko beside his
     hello, what he can do in a short line per category, the GIF under them while the
@@ -821,23 +791,6 @@ def greeting_card(locale: str, *, pictured: bool = True) -> NamedCard:
     closing = card_row_text(f"{rows}.closing", locale, told)
     card_row(card.container, closing, separated=False)
     return card
-
-
-def _greeting_channel(guild: discord.Guild) -> Optional[discord.TextChannel]:
-    channels = [guild.system_channel, *guild.text_channels]
-    for channel in channels:
-        if channel is not None and channel.permissions_for(guild.me).send_messages:
-            return channel
-    return None
-
-
-def _greeting_failed(interaction: discord.Interaction, error: Exception) -> None:
-    logger.error(
-        f"GreetingsView error: {type(error).__name__}: {error}",
-        interaction=interaction,
-        log_type=logconstants.COMMAND_ERROR_TYPE,
-        exc_info=True,
-    )
 
 
 class GreetingsView(discord.ui.LayoutView):
@@ -874,7 +827,7 @@ class GreetingsView(discord.ui.LayoutView):
         """Log what failed on the greeting, with the interaction that reached it."""
         _greeting_failed(interaction, error)
 
-    async def send(self, guild: discord.Guild) -> Optional[discord.Message]:
+    async def send(self, guild: discord.Guild) -> discord.Message | None:
         """Greet `guild` in its language, in its system channel when Keiko may write
         there, otherwise on the first channel he may, with its GIF where he may
         attach a file."""
@@ -903,6 +856,23 @@ class GreetingsView(discord.ui.LayoutView):
         )
 
 
+def _greeting_failed(interaction: discord.Interaction, error: Exception) -> None:
+    logger.error(
+        f"GreetingsView error: {type(error).__name__}: {error}",
+        interaction=interaction,
+        log_type=logconstants.COMMAND_ERROR_TYPE,
+        exc_info=True,
+    )
+
+
+def _greeting_channel(guild: discord.Guild) -> discord.TextChannel | None:
+    channels = [guild.system_channel, *guild.text_channels]
+    for channel in channels:
+        if channel is not None and channel.permissions_for(guild.me).send_messages:
+            return channel
+    return None
+
+
 class LegacyGreetingButtons(discord.ui.View):
     """The controls of greetings sent before today's: the feature buttons of
     beta.2's and the language select every greeting carried, registered, never
@@ -910,7 +880,7 @@ class LegacyGreetingButtons(discord.ui.View):
 
     def __init__(self) -> None:
         super().__init__(timeout=None)
-        self.selected_options: List[str] = []
+        self.selected_options: list[str] = []
         for button in _build_setup_buttons("en-us"):
             self.add_item(button)
         self.add_item(_build_language_select("en-us", self.language_callback))
@@ -941,11 +911,42 @@ class LegacyGreetingButtons(discord.ui.View):
         _greeting_failed(interaction, error)
 
 
+def _build_language_select(locale: str, callback: Opens) -> Select[discord.ui.View]:
+    options = {}
+    for language in supported_locales:
+        options[language] = GoogleTranslate().get_language_with_flag(language)
+
+    placeholder = GoogleTranslate().get_language_with_flag(locale)
+    return Select(
+        placeholder,
+        options,
+        custom_callback=callback,
+        unique=1,
+        custom_id="greetings:language_select",
+    )
+
+
+def _build_setup_buttons(locale: str) -> list[SetupButton]:
+    buttons = []
+    for feature in setup_features():
+        label = command_text(feature, "command.setup.label", locale)
+        custom_id = f"greetings:setup:{feature.key}"
+        buttons.append(
+            SetupButton(
+                command_key=feature.key,
+                label=label,
+                emoji=feature.emoji,
+                custom_id=custom_id,
+            )
+        )
+    return buttons
+
+
 async def greet_server(joined: GuildJoined) -> None:
     """Greet the server that added Keiko, leading it to /setup."""
     await GreetingsView().send(joined.guild)
 
 
-def greeting_views() -> List[discord.ui.View | discord.ui.LayoutView]:
+def greeting_views() -> list[discord.ui.View | discord.ui.LayoutView]:
     """Every persistent view a greeting message may still carry a button of."""
     return [GreetingsView(), LegacyGreetingButtons()]

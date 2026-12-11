@@ -2,6 +2,7 @@
 DMs allow, the file it carries outlives Discord's link to it, a member never sends more
 than the day's limit however the modals race, and whatever breaks, its author or the
 operator who clicked is told."""
+
 import asyncio
 import time
 
@@ -31,7 +32,8 @@ pytestmark = [pytest.mark.behavioral, pytest.mark.regression]
 def private_answer(scenario):
     """The last answer only the author sees."""
     event = next(
-        event for event in reversed(scenario.outputs)
+        event
+        for event in reversed(scenario.outputs)
         if event["kind"] in ("send", "followup_send") and event.get("ephemeral")
     )
     return event["embed"]
@@ -71,6 +73,22 @@ def slowed_once(client, monkeypatch, seconds):
         return queued
 
     monkeypatch.setattr(client, "pipeline", slow_pipeline)
+
+
+def support_buttons(scenario):
+    """The link buttons to Keiko's official server on the last private answer."""
+    answer = next(
+        event
+        for event in reversed(scenario.outputs)
+        if event["kind"] in ("send", "followup_send") and event.get("ephemeral")
+    )
+    label = ml("buttons.support.label", scenario.locale_str)
+    return [
+        child
+        for row in answer.get("components") or []
+        for child in row.get("children", [row])
+        if child.get("label") == label and child.get("style") == "link"
+    ]
 
 
 async def test_a_reporter_whose_dms_are_closed_still_gets_the_ticket_number(
@@ -297,19 +315,3 @@ async def test_a_status_notion_refuses_names_the_fix_only_when_it_is_the_propert
     assert all(name in told for name in names) is wants_the_property
     assert any(name in told for name in names) is wants_the_property
     assert ".`." not in told and ".." not in told
-
-
-def support_buttons(scenario):
-    """The link buttons to Keiko's official server on the last private answer."""
-    answer = next(
-        event
-        for event in reversed(scenario.outputs)
-        if event["kind"] in ("send", "followup_send") and event.get("ephemeral")
-    )
-    label = ml("buttons.support.label", scenario.locale_str)
-    return [
-        child
-        for row in answer.get("components") or []
-        for child in row.get("children", [row])
-        if child.get("label") == label and child.get("style") == "link"
-    ]

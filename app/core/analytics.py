@@ -8,40 +8,58 @@ thread-safe queue a loop in AnalyticsCog drains into Mongo, and every event is
 counted by the analytics writer. Losing a batched event is acceptable by design; breaking a
 command never is. Reference: docs/analytics.md
 """
+
 import asyncio
+import builtins
 import contextlib
 import queue
+from collections.abc import AsyncIterator, Callable, Mapping
 from datetime import datetime, timezone
 from functools import cache
 from pathlib import Path
 from typing import (
-    Annotated, Any, AsyncIterator, Callable, Dict, List, Literal, Mapping, Optional, Set,
-    Tuple, Union,
+    Annotated,
+    Any,
+    Literal,
+    Union,
 )
 
 from pydantic import (
-    BaseModel, ConfigDict, Field, StrictBool, StrictInt, StrictStr, StringConstraints,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    StrictStr,
+    StringConstraints,
     model_validator,
 )
 
 from app.constants import Commands as constants
 from app.core.commands import Open, strict_yaml
-from app.core.trace import current_trace, drain_runs
 from app.core.threads import to_thread
+from app.core.trace import current_trace, drain_runs
 
 CATALOG_FILE = Path(__file__).resolve().parent.parent / "analytics" / "catalog.yml"
-_QUEUE: "queue.Queue[Dict[str, Any]]" = queue.Queue(maxsize=constants.ANALYTICS_QUEUE_MAXSIZE)
+_QUEUE: "queue.Queue[dict[str, Any]]" = queue.Queue(
+    maxsize=constants.ANALYTICS_QUEUE_MAXSIZE
+)
 _ENABLED = True
-_RECORDER: Optional[List[Dict[str, Any]]] = None
-_OBSERVERS: List[Callable[[Dict[str, Any]], None]] = []
-_WRITES: Set["asyncio.Future[None]"] = set()
-_STATS: Dict[str, int] = {
-    "emitted": 0, "dropped": 0, "unknown": 0, "flushed": 0, "undeclared_props": 0,
-    "observer_errors": 0, "change_failures": 0,
+_RECORDER: list[dict[str, Any]] | None = None
+_OBSERVERS: list[Callable[[dict[str, Any]], None]] = []
+_WRITES: set["asyncio.Future[None]"] = set()
+_STATS: dict[str, int] = {
+    "emitted": 0,
+    "dropped": 0,
+    "unknown": 0,
+    "flushed": 0,
+    "undeclared_props": 0,
+    "observer_errors": 0,
+    "change_failures": 0,
 }
 
 
-def register_observer(observer: Callable[[Dict[str, Any]], None]) -> None:
+def register_observer(observer: Callable[[dict[str, Any]], None]) -> None:
     """Watch every event as it is recorded, without touching the record sites.
 
     Mirrors `trace.register_sink`: one `record` call, several consumers. The
@@ -54,15 +72,6 @@ def register_observer(observer: Callable[[Dict[str, Any]], None]) -> None:
 
 def clear_observers() -> None:
     _OBSERVERS.clear()
-
-
-def _notify(envelope: Dict[str, Any]) -> None:
-    """A broken observer costs its own output, never the event or the command."""
-    for observer in list(_OBSERVERS):
-        try:
-            observer(envelope)
-        except Exception:
-            _STATS["observer_errors"] += 1
 
 
 Collection = Literal["changes", "activity", "interactions", "none"]
@@ -103,7 +112,7 @@ class Lifetime(CatalogNode):
         examples=[{"totals.errors": 1, "features.{feature}.config_changes": 1}],
         json_schema_extra={"role": "data"},
     )
-    set: Open[Optional[Timestamp]] = Field(
+    set: Open[Timestamp | None] = Field(
         default_factory=dict,
         description="Writes each path: `$ts` the event's time, `null` clears "
         "the field.",
@@ -141,11 +150,16 @@ class Lifetime(CatalogNode):
                 )
         return self
 
-    def operations(self) -> Tuple[Tuple[str, Mapping[str, Any]], ...]:
+    def operations(self) -> tuple[tuple[str, Mapping[str, Any]], ...]:
         """Each update operator the block declares and the paths it writes."""
-        return (("inc", self.inc), ("set", self.set), ("min", self.min), ("max", self.max))
+        return (
+            ("inc", self.inc),
+            ("set", self.set),
+            ("min", self.min),
+            ("max", self.max),
+        )
 
-    def written(self) -> Set[str]:
+    def written(self) -> builtins.set[str]:
         """Every path the block writes, whatever the operator."""
         return {path for _operator, paths in self.operations() for path in paths}
 
@@ -202,14 +216,14 @@ class EventDeclaration(CatalogNode):
         "the trace's user id.",
         json_schema_extra={"role": "data"},
     )
-    props: Tuple[StrictStr, ...] = Field(
+    props: tuple[StrictStr, ...] = Field(
         default=(),
         description="Lists the props the event may carry; `record` drops any other and "
         "counts it in `undeclared_props`, and none of them is guaranteed present.",
         examples=[["command", "source", "is_admin"]],
         json_schema_extra={"role": "data"},
     )
-    private_props: Tuple[StrictStr, ...] = Field(
+    private_props: tuple[StrictStr, ...] = Field(
         default=(),
         description="Keeps these props in the database and out of the monthly archive; "
         "the edge case it serves is a value a member wrote, such as a link's address.",
@@ -230,14 +244,14 @@ class EventDeclaration(CatalogNode):
         "trace's; only `keiko.settings_changed` is `keiko`.",
         json_schema_extra={"role": "data"},
     )
-    tally: Optional[Tally] = Field(
+    tally: Tally | None = Field(
         default=None,
         description="Adds the event to a tally of Keiko's own in `analytics.keiko`; only "
         "`link.blocked` keeps one, by site.",
         examples=[{"name": "blocked", "by": "host", "label": "site"}],
         json_schema_extra={"role": "behavior"},
     )
-    lifetime: Optional[Lifetime] = Field(
+    lifetime: Lifetime | None = Field(
         default=None,
         description="Says how the writer advances the server's `analytics.lifetime` "
         "with the event.",
@@ -248,18 +262,30 @@ class EventDeclaration(CatalogNode):
     def _consistent(self) -> "EventDeclaration":
         props = set(self.props)
         refused = [
-            (not set(self.private_props) <= props,
-             "keeps private a prop it does not declare"),
-            (bool(self.private_props) and self.collection == "none",
-             "keeps a prop private but writes no document"),
-            (self.tally is not None and self.tally.by not in props,
-             "tallies a prop it does not declare"),
-            (self.lifetime is not None and not set(self.lifetime.when) <= props,
-             "advances its lifetime on a prop it does not declare"),
-            (self.lifetime is not None and self.counts_as_value,
-             "writes a lifetime and counts as value, whose fields the writer advances"),
-            (self.lifetime is not None and self.scope == "keiko",
-             "writes a lifetime but names no server"),
+            (
+                not set(self.private_props) <= props,
+                "keeps private a prop it does not declare",
+            ),
+            (
+                bool(self.private_props) and self.collection == "none",
+                "keeps a prop private but writes no document",
+            ),
+            (
+                self.tally is not None and self.tally.by not in props,
+                "tallies a prop it does not declare",
+            ),
+            (
+                self.lifetime is not None and not set(self.lifetime.when) <= props,
+                "advances its lifetime on a prop it does not declare",
+            ),
+            (
+                self.lifetime is not None and self.counts_as_value,
+                "writes a lifetime and counts as value, whose fields the writer advances",
+            ),
+            (
+                self.lifetime is not None and self.scope == "keiko",
+                "writes a lifetime but names no server",
+            ),
         ]
         reasons = [reason for broken, reason in refused if broken]
         if reasons:
@@ -270,7 +296,7 @@ class EventDeclaration(CatalogNode):
 class Catalog(CatalogNode):
     """What app/analytics/catalog.yml declares: every event `record` accepts."""
 
-    sources: Tuple[StrictStr, ...] = Field(
+    sources: tuple[StrictStr, ...] = Field(
         description="Lists every value the `source` prop may take; any other becomes "
         "null, and an interaction no entry button stamped reads as `slash`.",
         examples=[["slash", "setup_dashboard", "manager"]],
@@ -287,7 +313,9 @@ class Catalog(CatalogNode):
 def catalog() -> Catalog:
     """The catalog, read strictly once and checked against its schema."""
     name = str(CATALOG_FILE)
-    return Catalog.model_validate(strict_yaml(CATALOG_FILE.read_text(encoding="utf-8"), name))
+    return Catalog.model_validate(
+        strict_yaml(CATALOG_FILE.read_text(encoding="utf-8"), name)
+    )
 
 
 def events_catalog() -> Mapping[str, EventDeclaration]:
@@ -295,14 +323,14 @@ def events_catalog() -> Mapping[str, EventDeclaration]:
     return catalog().events
 
 
-def sources_catalog() -> Tuple[str, ...]:
+def sources_catalog() -> tuple[str, ...]:
     """Every value the `source` prop may take."""
     return catalog().sources
 
 
-def lifetime_snapshot() -> Dict[str, Tuple[str, bool]]:
+def lifetime_snapshot() -> dict[str, tuple[str, bool]]:
     """Each lifetime field `guild.removed` reports: its prop, path and whether it counts."""
-    fields: Dict[str, Tuple[str, bool]] = {}
+    fields: dict[str, tuple[str, bool]] = {}
     for declaration in events_catalog().values():
         rules = declaration.lifetime
         if rules is None:
@@ -312,10 +340,11 @@ def lifetime_snapshot() -> Dict[str, Tuple[str, bool]]:
     return fields
 
 
-def value_events() -> List[str]:
+def value_events() -> list[str]:
     """The events the catalog marks as a feature doing its job."""
     return [
-        name for name, declaration in events_catalog().items()
+        name
+        for name, declaration in events_catalog().items()
         if declaration.counts_as_value
     ]
 
@@ -329,11 +358,11 @@ def is_enabled() -> bool:
     return _ENABLED
 
 
-def stats() -> Dict[str, int]:
+def stats() -> dict[str, int]:
     return {**_STATS, "queue_depth": _QUEUE.qsize()}
 
 
-def actor(kind: str, actor_id: Any = None) -> Dict[str, Any]:
+def actor(kind: str, actor_id: Any = None) -> dict[str, Any]:
     """Who caused an event: a user, the bot or a job, and its id."""
     return {"kind": kind, "id": str(actor_id) if actor_id else None}
 
@@ -342,16 +371,14 @@ def record(
     event_type: str,
     *,
     guild_id: Any = None,
-    cog: Optional[str] = None,
-    actor: Optional[Mapping[str, Any]] = None,
-    props: Optional[Mapping[str, Any]] = None,
-    session_id: Optional[str] = None,
-) -> Optional[Dict[str, Any]]:
+    cog: str | None = None,
+    actor: Mapping[str, Any] | None = None,
+    props: Mapping[str, Any] | None = None,
+    session_id: str | None = None,
+) -> dict[str, Any] | None:
     """Record one event. Never raises, never blocks the loop, never retries."""
     try:
-        return _record(
-            event_type, guild_id, cog, actor, dict(props or {}), session_id
-        )
+        return _record(event_type, guild_id, cog, actor, dict(props or {}), session_id)
     except Exception:
         _STATS["dropped"] += 1
         return None
@@ -360,11 +387,11 @@ def record(
 def _record(
     event_type: str,
     guild_id: Any,
-    cog: Optional[str],
-    who: Optional[Mapping[str, Any]],
-    props: Dict[str, Any],
-    session_id: Optional[str],
-) -> Optional[Dict[str, Any]]:
+    cog: str | None,
+    who: Mapping[str, Any] | None,
+    props: dict[str, Any],
+    session_id: str | None,
+) -> dict[str, Any] | None:
     declaration = events_catalog().get(event_type)
     if declaration is None:
         _STATS["unknown"] += 1
@@ -396,15 +423,24 @@ def _record(
     return envelope
 
 
+def _notify(envelope: dict[str, Any]) -> None:
+    """A broken observer costs its own output, never the event or the command."""
+    for observer in list(_OBSERVERS):
+        try:
+            observer(envelope)
+        except Exception:
+            _STATS["observer_errors"] += 1
+
+
 def _build_envelope(
     event_type: str,
     declaration: EventDeclaration,
     guild_id: Any,
-    cog: Optional[str],
-    who: Optional[Mapping[str, Any]],
-    props: Dict[str, Any],
-    session_id: Optional[str],
-) -> Dict[str, Any]:
+    cog: str | None,
+    who: Mapping[str, Any] | None,
+    props: dict[str, Any],
+    session_id: str | None,
+) -> dict[str, Any]:
     trace = current_trace()
     if declaration.scope == "keiko":
         guild_id = None
@@ -430,8 +466,8 @@ def _build_envelope(
 
 
 def _actor(
-    declaration: EventDeclaration, who: Optional[Mapping[str, Any]], trace: Any
-) -> Dict[str, Any]:
+    declaration: EventDeclaration, who: Mapping[str, Any] | None, trace: Any
+) -> dict[str, Any]:
     """The given actor, else the catalog's kind with the trace's user for a user."""
     if who is not None:
         return actor(who.get("kind") or declaration.actor, who.get("id"))
@@ -440,7 +476,7 @@ def _actor(
     return actor(kind, trace.user_id if trace and kind == "user" else None)
 
 
-def _write_change(document: Dict[str, Any]) -> None:
+def _write_change(document: dict[str, Any]) -> None:
     """A change is written now: on the running loop as a task `written` awaits, and from
     a thread through the client's loop."""
     from app.data import wait
@@ -456,7 +492,7 @@ def _write_change(document: Dict[str, Any]) -> None:
     write.add_done_callback(_WRITES.discard)
 
 
-async def _stored(document: Dict[str, Any]) -> None:
+async def _stored(document: dict[str, Any]) -> None:
     from app.data import data
 
     try:
@@ -481,7 +517,9 @@ async def written() -> None:
         await asyncio.gather(*pending, return_exceptions=True)
 
 
-def _declared_props(declaration: EventDeclaration, props: Dict[str, Any]) -> Dict[str, Any]:
+def _declared_props(
+    declaration: EventDeclaration, props: dict[str, Any]
+) -> dict[str, Any]:
     """The catalog decides which properties exist; anything else is dropped."""
     allowed = set(declaration.props)
     clean = {}
@@ -493,13 +531,13 @@ def _declared_props(declaration: EventDeclaration, props: Dict[str, Any]) -> Dic
     return clean
 
 
-def _valid_source(source: Optional[str]) -> Optional[str]:
+def _valid_source(source: str | None) -> str | None:
     return source if source in sources_catalog() else None
 
 
-def sanitize_props(props: Dict[str, Any]) -> Dict[str, Any]:
+def sanitize_props(props: dict[str, Any]) -> dict[str, Any]:
     """Only low-cardinality scalars survive; free text never becomes a property."""
-    clean: Dict[str, Any] = {}
+    clean: dict[str, Any] = {}
     for key, value in props.items():
         if len(clean) >= constants.ANALYTICS_MAX_PROPS:
             break
@@ -512,8 +550,10 @@ def sanitize_props(props: Dict[str, Any]) -> Dict[str, Any]:
 def _sanitize_value(value: Any) -> Any:
     if isinstance(value, bool) or isinstance(value, int) or isinstance(value, float):
         return value
+
     if isinstance(value, str):
         return value[: constants.ANALYTICS_MAX_VALUE_LENGTH]
+
     if isinstance(value, (list, tuple, set)):
         items = [
             str(item)[: constants.ANALYTICS_MAX_VALUE_LENGTH]
@@ -535,30 +575,36 @@ def count_attempt(guild_id: Any, feature: str) -> int:
     from app.core import cache
 
     try:
-        return cache.increment_redis_key_with_expiration(
-            constants.REDIS_ATTEMPTS_WINDOW.format(
-                guild_id=guild_id, feature=feature
-            ),
-            1,
-            constants.ANALYTICS_ATTEMPTS_WINDOW_SECONDS,
-        ) or 0
+        return (
+            cache.increment_redis_key_with_expiration(
+                constants.REDIS_ATTEMPTS_WINDOW.format(
+                    guild_id=guild_id, feature=feature
+                ),
+                1,
+                constants.ANALYTICS_ATTEMPTS_WINDOW_SECONDS,
+            )
+            or 0
+        )
     except Exception:
         return 0
 
 
-def describe_attempt(attempt: int, feature: str) -> Optional[str]:
+def describe_attempt(attempt: int, feature: str) -> str | None:
     if attempt < 2:
         return None
     return f"⚠️ {attempt}º run of `{feature}` by this guild in the last 24h"
 
 
 @contextlib.asynccontextmanager
-async def counting_attempt(trace: Any, guild_id: Any, feature: Optional[str]) -> AsyncIterator[None]:
+async def counting_attempt(
+    trace: Any, guild_id: Any, feature: str | None
+) -> AsyncIterator[None]:
     """Counts this attempt in a thread while the command runs, and writes its footnote
     on the trace once the command is done, whether it finished or raised."""
     if not feature:
         yield
         return
+
     attempts = asyncio.ensure_future(to_thread(count_attempt, guild_id, feature))
     try:
         yield
@@ -592,7 +638,9 @@ def record_value(guild_id: Any, feature: str, outcome: str = "ok") -> None:
     This is what separates a feature that is merely configured from one that is
     actually working, so it is the single most important signal Keiko records.
     """
-    record("value.delivered", guild_id=guild_id, cog=feature, props={"outcome": outcome})
+    record(
+        "value.delivered", guild_id=guild_id, cog=feature, props={"outcome": outcome}
+    )
 
 
 def record_permission_failure(guild_id: Any, feature: str, error: Exception) -> None:
@@ -618,33 +666,39 @@ def records_raw_choice(node: Any) -> bool:
     return bool(node.get("options"))
 
 
-def bucket_duration(duration_ms: Optional[int]) -> Optional[str]:
+def bucket_duration(duration_ms: int | None) -> str | None:
     if duration_ms is None:
         return None
+
     minutes = duration_ms / 60000
     if minutes < 1:
         return "<1m"
+
     if minutes < 5:
         return "1-5m"
+
     if minutes < 15:
         return "5-15m"
     return ">15m"
 
 
-def bucket_size(size: Optional[int]) -> Optional[str]:
+def bucket_size(size: int | None) -> str | None:
     if size is None:
         return None
+
     if size < 50:
         return "<50"
+
     if size < 500:
         return "50-500"
+
     if size < 5000:
         return "500-5k"
     return "5k+"
 
 
-def drain(limit: int = constants.ANALYTICS_FLUSH_BATCH) -> List[Dict[str, Any]]:
-    batch: List[Dict[str, Any]] = []
+def drain(limit: int = constants.ANALYTICS_FLUSH_BATCH) -> list[dict[str, Any]]:
+    batch: list[dict[str, Any]] = []
     while len(batch) < limit:
         try:
             batch.append(_QUEUE.get_nowait())
@@ -676,7 +730,7 @@ async def flush() -> int:
     return flushed
 
 
-def start_recording() -> List[Dict[str, Any]]:
+def start_recording() -> list[dict[str, Any]]:
     global _RECORDER
     _RECORDER = []
     return _RECORDER
@@ -687,7 +741,7 @@ def stop_recording() -> None:
     _RECORDER = None
 
 
-def recorded() -> List[Dict[str, Any]]:
+def recorded() -> list[dict[str, Any]]:
     return list(_RECORDER or [])
 
 

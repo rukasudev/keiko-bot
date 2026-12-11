@@ -1,7 +1,7 @@
 """The weekly analytics digest Keiko posts on its own, what needs a decision first."""
 
 from datetime import datetime, time, timedelta, timezone
-from typing import Any, Dict, List, Optional, Set
+from typing import Any
 
 import discord
 from discord.ext import commands, tasks
@@ -31,7 +31,7 @@ VALUE_LABELS = {
 
 async def build_weekly_digest(
     days: int = constants.ANALYTICS_DIGEST_WINDOW_DAYS,
-    guild_count: Optional[int] = None,
+    guild_count: int | None = None,
 ) -> discord.Embed:
     """The digest of the last `days`, over the `guild_count` guilds the bot knows."""
     since = datetime.now(timezone.utc) - timedelta(days=days)
@@ -72,14 +72,14 @@ def _raw_window() -> str:
     return f"last {constants.EVENTS_INTERACTIONS_TTL_SECONDS // 86400} days"
 
 
-async def _keiko_days(since: datetime) -> List[Document]:
+async def _keiko_days(since: datetime) -> list[Document]:
     return await data().analytics_keiko.find_counters(
         [f"day:{month}" for month in analytics_reports.window_months(since)]
     )
 
 
-async def _server_counts(since: datetime) -> List[Document]:
-    found: List[Document] = []
+async def _server_counts(since: datetime) -> list[Document]:
+    found: list[Document] = []
     for month in analytics_reports.window_months(since):
         found += await data().analytics_counts.find_by_month(month)
     return found
@@ -87,9 +87,9 @@ async def _server_counts(since: datetime) -> List[Document]:
 
 async def _headline(
     since: datetime,
-    keiko_days: List[Document],
-    servers: List[Document],
-    guild_count: Optional[int] = None,
+    keiko_days: list[Document],
+    servers: list[Document],
+    guild_count: int | None = None,
 ) -> str:
     lifetimes = await data().analytics_lifetime.find_lifetimes()
     live = [profile for profile in lifetimes if not profile.get("removed_at")]
@@ -117,8 +117,8 @@ async def _headline(
 
 
 def _guilds_with(
-    servers: List[Document], since: datetime, wanted: Dict[str, str]
-) -> Set[Optional[str]]:
+    servers: list[Document], since: datetime, wanted: dict[str, str]
+) -> set[str | None]:
     return {
         document.get("guild_id")
         for document in servers
@@ -130,13 +130,7 @@ def _signed(value: int) -> str:
     return f"+{value}" if value >= 0 else str(value)
 
 
-def _where(row: Dict[str, Any]) -> str:
-    if not row["step_key"]:
-        return "before the first step"
-    return f"at `{describe_step(row['feature'], row['step_key'])}`"
-
-
-async def _attention_lines(since: datetime, servers: List[Document]) -> List[str]:
+async def _attention_lines(since: datetime, servers: list[Document]) -> list[str]:
     lines = []
 
     for row in (await analytics_reports.dropoff())[:3]:
@@ -169,14 +163,20 @@ async def _attention_lines(since: datetime, servers: List[Document]) -> List[str
     return lines
 
 
-def _refusal_metrics() -> Dict[str, str]:
+def _where(row: dict[str, Any]) -> str:
+    if not row["step_key"]:
+        return "before the first step"
+    return f"at `{describe_step(row['feature'], row['step_key'])}`"
+
+
+def _refusal_metrics() -> dict[str, str]:
     return {
         metric_key("value.blocked_by_permission", feature): feature
         for feature in feature_keys()
     }
 
 
-async def _unused_lines() -> List[str]:
+async def _unused_lines() -> list[str]:
     lines = []
     seen = set()
     for row in await analytics_reports.unused_settings():
@@ -192,7 +192,7 @@ async def _unused_lines() -> List[str]:
     return lines
 
 
-async def _slow_step_lines() -> List[str]:
+async def _slow_step_lines() -> list[str]:
     lines = []
     for row in (await analytics_reports.step_durations())[:3]:
         seconds = row["median_ms"] / 1000
@@ -203,7 +203,7 @@ async def _slow_step_lines() -> List[str]:
     return lines
 
 
-def _delivered_lines(since: datetime, keiko_days: List[Document]) -> List[str]:
+def _delivered_lines(since: datetime, keiko_days: list[Document]) -> list[str]:
     totals = analytics_reports.value_counts(keiko_days, since)
     if not totals:
         return []

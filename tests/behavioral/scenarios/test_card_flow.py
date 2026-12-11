@@ -19,6 +19,7 @@ feature again the way its slash command does (the panel when it is configured, i
 setup when it is not, for an admin only), even after a restart, since discord.py
 routes it by the template the bot registers at startup.
 """
+
 import json
 
 import discord
@@ -71,9 +72,6 @@ def _names(recorded):
     return [event["type"] for event in recorded]
 
 
-# -------------------------------------------------------------------- leaving
-
-
 @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
 async def test_back_on_the_first_step_shows_the_intro_and_ends_nothing(
     scenario_factory, analytics_events, locale
@@ -111,9 +109,6 @@ async def test_a_setup_left_alone_ends_as_abandoned_and_saves_nothing(
     found = {"guild_id": GUILD_ID}
     assert scenario.get_persisted("guild", "block_links", found) is None
     await scenario.finish()
-
-
-# ---------------------------------------------------------------------- lists
 
 
 async def test_each_streamer_on_the_panel_previews_its_own_announcement(
@@ -246,9 +241,7 @@ async def test_the_birthday_panel_quotes_the_next_birthdays_under_their_title(
     label = ml("reminders_birthday.command.panel.rows.next", LOCALE)
     first, second = (format_mm_dd_label(day, LOCALE) for day in ("05-12", "06-12"))
     panel = _shown(scenario.outputs[-1])
-    assert (
-        f"**{label}**\\n> <@555>: {first}\\n> <@777>: {second}" in panel
-    ), panel
+    assert f"**{label}**\\n> <@555>: {first}\\n> <@777>: {second}" in panel, panel
     await scenario.finish()
 
 
@@ -269,7 +262,9 @@ async def test_a_birthday_search_opens_the_member_with_picture_and_messages(
 
     drawn = list(scenario.current_message.view.children[0].children)
     assert [type(item).__name__ for item in drawn[:3]] == [
-        "TextDisplay", "Separator", "Section"
+        "TextDisplay",
+        "Separator",
+        "Section",
     ]
     assert not any(isinstance(item, discord.ui.MediaGallery) for item in drawn)
     assert drawn[2].accessory.media.url == (
@@ -277,9 +272,6 @@ async def test_a_birthday_search_opens_the_member_with_picture_and_messages(
     ), "the picture is the member's own, read from the server's members"
     scenario.expect_component(label_or_action="remove_this:reminders_birthday$1")
     await scenario.finish()
-
-
-# ---------------------------------------------------- a mention typed in a text
 
 
 def _told_mention_removed(scenario):
@@ -306,23 +298,26 @@ async def _birthday_message(scenario_factory, deps):
     return scenario, "customize:default_message"
 
 
-@pytest.mark.parametrize("card,typed,saved", [
-    pytest.param(
-        _twitch_messages,
-        ("@everyone <@777>, olha o {streamer} ao vivo <@&201>",),
-        {"notification_messages": ["<@777>, olha o {streamer} ao vivo"]},
-        id="twitch_notice",
-    ),
-    pytest.param(
-        _birthday_message,
-        ("@here Parabéns, {user}!", "Feliz dia! <@&201> @everyone"),
-        {
-            "default_message_title": "Parabéns, {user}!",
-            "default_message_content": "Feliz dia!",
-        },
-        id="birthday_message",
-    ),
-])
+@pytest.mark.parametrize(
+    "card,typed,saved",
+    [
+        pytest.param(
+            _twitch_messages,
+            ("@everyone <@777>, olha o {streamer} ao vivo <@&201>",),
+            {"notification_messages": ["<@777>, olha o {streamer} ao vivo"]},
+            id="twitch_notice",
+        ),
+        pytest.param(
+            _birthday_message,
+            ("@here Parabéns, {user}!", "Feliz dia! <@&201> @everyone"),
+            {
+                "default_message_title": "Parabéns, {user}!",
+                "default_message_content": "Feliz dia!",
+            },
+            id="birthday_message",
+        ),
+    ],
+)
 async def test_a_message_saves_without_the_mentions_typed_in_it(
     scenario_factory, deps, card, typed, saved
 ):
@@ -366,7 +361,10 @@ async def test_a_message_without_a_typed_mention_is_saved_quietly(
 def _message_normalizers(step):
     for section in step.sections:
         if section.key in ("messages", "default_message", "message"):
-            yield section.key, [rule.name if rule else None for rule in section.normalizers()]
+            yield (
+                section.key,
+                [rule.name if rule else None for rule in section.normalizers()],
+            )
 
 
 @pytest.mark.parametrize(
@@ -385,9 +383,6 @@ def test_every_message_a_mention_field_covers_declares_the_normalizer(form):
     assert found, "the form writes a message"
     for key, rules in found:
         assert rules and set(rules) == {"without_group_mentions"}, key
-
-
-# -------------------------------------------------------------------- expired
 
 
 def _admin(scenario_factory, admin=True):
@@ -521,7 +516,8 @@ async def test_a_late_answer_with_no_message_sends_the_button_with_its_line(
     assert sent["ephemeral"] is True
     assert sent["embed"]["description"].endswith(EXPIRED_LINE)
     reopens = [
-        item for item in scenario.current_message.registered_items
+        item
+        for item in scenario.current_message.registered_items
         if isinstance(item, ReopenButton)
     ]
     assert [button.feature for button in reopens] == [twitch.FORM]

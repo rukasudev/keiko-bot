@@ -5,25 +5,46 @@ from tests.behavioral.flows.common import GUILD_ID, seed_document
 FORM = "block_links"
 
 ENABLED = {
-    "guild_id": GUILD_ID, "enabled": True,
+    "guild_id": GUILD_ID,
+    "enabled": True,
     "mode": "block_all",
     "allowed_chats": {"style": "channel", "values": "100"},
     "allowed_roles": {"style": "role", "values": "201"},
     "allowed_links": {"style": "bullet", "values": ["youtube.com", "twitch.tv"]},
-    "custom_links": {"style": "composition", "values": [
-        {"link": {"value": "meusite.com.br", "title": "Link ou Site", "style": "code"},
-         "match_type": {"value": "🌐 Todos os links desse site", "_raw_value": "domain",
-                        "title": "Como Devo Considerar?"}},
-        {"link": {"value": "docs.example.org", "title": "Link ou Site", "style": "code"}},
-    ]},
+    "custom_links": {
+        "style": "composition",
+        "values": [
+            {
+                "link": {
+                    "value": "meusite.com.br",
+                    "title": "Link ou Site",
+                    "style": "code",
+                },
+                "match_type": {
+                    "value": "🌐 Todos os links desse site",
+                    "_raw_value": "domain",
+                    "title": "Como Devo Considerar?",
+                },
+            },
+            {
+                "link": {
+                    "value": "docs.example.org",
+                    "title": "Link ou Site",
+                    "style": "code",
+                }
+            },
+        ],
+    },
     "answer": "Nada de links aqui! :p",
 }
 PAUSED = {**ENABLED, "enabled": False}
 
 LINK_FIELD = {"pt-br": "Link ou site", "en-us": "Link or website"}
 ANSWER_FIELD = {"pt-br": "O que eu digo", "en-us": "What I say"}
-DOMAIN_OPTION = {"pt-br": "option:🌐 Todos os links desse site",
-                 "en-us": "option:🌐 Every link from this website"}
+DOMAIN_OPTION = {
+    "pt-br": "option:🌐 Todos os links desse site",
+    "en-us": "option:🌐 Every link from this website",
+}
 
 EXCEPTIONS = "customize:exceptions"
 CHANNEL_EXCEPTIONS = "customize:channel_exceptions"

@@ -1,7 +1,7 @@
 import logging
 import os
 from os.path import dirname, join
-from typing import Any, Optional
+from typing import Any
 
 import boto3
 from botocore.exceptions import ClientError
@@ -25,17 +25,17 @@ def ssm_client() -> Any:
     return boto3.client("ssm", region_name=constants.SSM_REGION)
 
 
-def mongo_url(ssm: Optional[Any] = None) -> str:
+def mongo_url(ssm: Any | None = None) -> str:
     """The Mongo URL alone: SSM's in production, else the environment's or `.env`'s."""
     return _url("/keiko/mongo/url", "MONGO_URL", ssm)
 
 
-def redis_url(ssm: Optional[Any] = None) -> str:
+def redis_url(ssm: Any | None = None) -> str:
     """The Redis URL alone: SSM's in production, else the environment's or `.env`'s."""
     return _url("/keiko/redis/url", "REDIS_URL", ssm)
 
 
-def _url(parameter_name: str, variable: str, ssm: Optional[Any]) -> str:
+def _url(parameter_name: str, variable: str, ssm: Any | None) -> str:
     if is_production():
         parameter = (ssm or ssm_client()).get_parameter(
             Name=parameter_name, WithDecryption=True
@@ -59,8 +59,12 @@ class AppConfig:
         self.ENVIRONMENT = os.getenv("APPLICATION_ENVIRONMENT")
         self.APP_VERSION = app_version()
         self.DEBUG = os.getenv("DEBUG")
-        self.ANALYTICS_ENABLED = os.getenv("ANALYTICS_ENABLED", "true").lower() != "false"
-        self.DEBUG_LOGS_ENABLED = os.getenv("DEBUG_LOGS_ENABLED", "true").lower() != "false"
+        self.ANALYTICS_ENABLED = (
+            os.getenv("ANALYTICS_ENABLED", "true").lower() != "false"
+        )
+        self.DEBUG_LOGS_ENABLED = (
+            os.getenv("DEBUG_LOGS_ENABLED", "true").lower() != "false"
+        )
         self.get_ssm_configs() if self.is_prod() else self.get_local_configs()
 
     def get_local_configs(self):
@@ -85,32 +89,42 @@ class AppConfig:
         self.HEARTBEAT_URL = os.getenv("HEARTBEAT_URL", "")
         self.BACKUP_AGE_PUBLIC_KEY = os.getenv("BACKUP_AGE_PUBLIC_KEY", "")
 
-
     def get_ssm_configs(self):
         ssm = ssm_client()
 
-        self.APPLICATION_ID = ssm.get_parameter(Name="/keiko/discord/application_id")["Parameter"][
+        self.APPLICATION_ID = ssm.get_parameter(Name="/keiko/discord/application_id")[
+            "Parameter"
+        ]["Value"]
+        self.RUN_LOCAL_WEBHOOK_API = ssm.get_parameter(
+            Name="/keiko/discord/run_local_webhook_api"
+        )["Parameter"]["Value"]
+        self.WEBHOOK_URL = ssm.get_parameter(Name="/keiko/webhook/url")["Parameter"][
             "Value"
         ]
-        self.RUN_LOCAL_WEBHOOK_API = ssm.get_parameter(Name="/keiko/discord/run_local_webhook_api")["Parameter"][
-            "Value"
-        ]
-        self.WEBHOOK_URL = ssm.get_parameter(Name="/keiko/webhook/url")["Parameter"]["Value"]
-        self.BOT_TOKEN = ssm.get_parameter(Name="/keiko/discord/bot_token", WithDecryption=True)["Parameter"]["Value"]
+        self.BOT_TOKEN = ssm.get_parameter(
+            Name="/keiko/discord/bot_token", WithDecryption=True
+        )["Parameter"]["Value"]
         self.MONGO_URL = mongo_url(ssm)
-        self.TWITCH_CLIENT_ID = ssm.get_parameter(Name="/keiko/twitch/client_id", WithDecryption=True)["Parameter"][
-            "Value"
-        ]
-        self.TWITCH_SECRET = ssm.get_parameter(Name="/keiko/twitch/secret", WithDecryption=True)["Parameter"]["Value"]
-        self.TWITCH_HMAC_SECRET = ssm.get_parameter(Name="/keiko/twitch/hmac_secret", WithDecryption=True)["Parameter"][
-            "Value"
-        ]
+        self.TWITCH_CLIENT_ID = ssm.get_parameter(
+            Name="/keiko/twitch/client_id", WithDecryption=True
+        )["Parameter"]["Value"]
+        self.TWITCH_SECRET = ssm.get_parameter(
+            Name="/keiko/twitch/secret", WithDecryption=True
+        )["Parameter"]["Value"]
+        self.TWITCH_HMAC_SECRET = ssm.get_parameter(
+            Name="/keiko/twitch/hmac_secret", WithDecryption=True
+        )["Parameter"]["Value"]
         self.KICK_CLIENT_ID = self.get_optional_parameter(ssm, "/keiko/kick/client_id")
-        self.KICK_CLIENT_SECRET = self.get_optional_parameter(ssm, "/keiko/kick/client_secret")
-        self.YOUTUBE_API_KEY = ssm.get_parameter(Name="/keiko/youtube/api_key", WithDecryption=True)["Parameter"]["Value"]
+        self.KICK_CLIENT_SECRET = self.get_optional_parameter(
+            ssm, "/keiko/kick/client_secret"
+        )
+        self.YOUTUBE_API_KEY = ssm.get_parameter(
+            Name="/keiko/youtube/api_key", WithDecryption=True
+        )["Parameter"]["Value"]
         try:
-            self.YOUTUBE_HUB_SECRET = ssm.get_parameter(Name="/keiko/youtube/hub_secret", WithDecryption=True)[
-                "Parameter"]["Value"]
+            self.YOUTUBE_HUB_SECRET = ssm.get_parameter(
+                Name="/keiko/youtube/hub_secret", WithDecryption=True
+            )["Parameter"]["Value"]
         except ClientError as error:
             logging.getLogger(__name__).warning(
                 f"/keiko/youtube/hub_secret could not be read ({error.response['Error']['Code']}): "
@@ -118,15 +132,21 @@ class AppConfig:
             )
             self.YOUTUBE_HUB_SECRET = None
         self.REDIS_URL = redis_url(ssm)
-        self.NOTION_TOKEN = ssm.get_parameter(Name="/keiko/notion/token", WithDecryption=True)["Parameter"]["Value"]
+        self.NOTION_TOKEN = ssm.get_parameter(
+            Name="/keiko/notion/token", WithDecryption=True
+        )["Parameter"]["Value"]
         self.DETECT_LANGUAGE_API_KEY = ssm.get_parameter(
-            Name="/keiko/detect_language/api_key", WithDecryption=True)["Parameter"]["Value"]
-        self.REMINDER_APPLICATION_ID = ssm.get_parameter(Name="/keiko/reminder/application_id", WithDecryption=True)[
-            "Parameter"]["Value"]
-        self.REMINDER_AUTH_PASSWORD = ssm.get_parameter(Name="/keiko/reminder/auth_password", WithDecryption=True)[
-            "Parameter"]["Value"]
-        self.REMINDER_API_KEY = ssm.get_parameter(Name="/keiko/reminder/api_key", WithDecryption=True)["Parameter"][
-            "Value"]
+            Name="/keiko/detect_language/api_key", WithDecryption=True
+        )["Parameter"]["Value"]
+        self.REMINDER_APPLICATION_ID = ssm.get_parameter(
+            Name="/keiko/reminder/application_id", WithDecryption=True
+        )["Parameter"]["Value"]
+        self.REMINDER_AUTH_PASSWORD = ssm.get_parameter(
+            Name="/keiko/reminder/auth_password", WithDecryption=True
+        )["Parameter"]["Value"]
+        self.REMINDER_API_KEY = ssm.get_parameter(
+            Name="/keiko/reminder/api_key", WithDecryption=True
+        )["Parameter"]["Value"]
         self.HEARTBEAT_URL = self.get_optional_parameter(ssm, "/keiko/heartbeat/url")
         self.BACKUP_AGE_PUBLIC_KEY = self.get_optional_parameter(
             ssm, "/keiko/backup/age_public_key"
@@ -135,7 +155,9 @@ class AppConfig:
     def get_optional_parameter(self, ssm, name: str) -> str:
         """A parameter the bot runs without: empty when it is missing or cannot be read."""
         try:
-            return ssm.get_parameter(Name=name, WithDecryption=True)["Parameter"]["Value"]
+            return ssm.get_parameter(Name=name, WithDecryption=True)["Parameter"][
+                "Value"
+            ]
         except ClientError:
             return ""
 
@@ -161,10 +183,14 @@ class AppConfig:
             constants.INTEGRATION_NOTION
         )
         self.NOTION_ENABLED = notion_configs.get(constants.INTEGRATION_NOTION_ENABLED)
-        self.NOTION_DATABASE_ID = notion_configs.get(constants.INTEGRATION_NOTION_DATABASE_ID)
+        self.NOTION_DATABASE_ID = notion_configs.get(
+            constants.INTEGRATION_NOTION_DATABASE_ID
+        )
 
         self.ADMIN_GUILD_ID = int(admin_configs[constants.ADMIN_GUILD_ID])
-        self.ADMIN_REPORTS_CHANNEL_ID = int(admin_configs[constants.ADMIN_REPORTS_CHANNEL_ID])
+        self.ADMIN_REPORTS_CHANNEL_ID = int(
+            admin_configs[constants.ADMIN_REPORTS_CHANNEL_ID]
+        )
         self.ADMIN_LOGS_CHANNEL_ID = int(admin_configs[constants.ADMIN_LOGS_CHANNEL_ID])
         self.ADMIN_LOGS_COMMAND_CALL_ID = int(
             admin_configs[constants.ADMIN_LOGS_COMMAND_CALL_ID]

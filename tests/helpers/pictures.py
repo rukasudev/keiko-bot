@@ -1,11 +1,11 @@
 """A picture Keiko painted, opened to look at: its pixels by colour."""
 
+from collections.abc import Callable
 from io import BytesIO
-from typing import Callable, Tuple
 
 from PIL import Image
 
-Colour = Tuple[int, int, int]
+Colour = tuple[int, int, int]
 
 
 def opened(painted: bytes) -> Image.Image:

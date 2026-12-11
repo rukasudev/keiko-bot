@@ -1,7 +1,6 @@
 import asyncio
 import random
 from datetime import datetime, time, timezone
-from typing import Dict, List
 
 from discord.ext import commands, tasks
 
@@ -22,13 +21,12 @@ from app.core import (
 from app.core.threads import to_thread
 from app.data import data
 
-
-Running = Dict[str, "asyncio.Task[None]"]
+Running = dict[str, "asyncio.Task[None]"]
 
 
 async def start_due_schedules(
     now: datetime, running: Running
-) -> List["asyncio.Task[None]"]:
+) -> list["asyncio.Task[None]"]:
     """Start the batch of schedules due by `now` of every kind a command runs, each
     kind a task of its own kept in `running` until it ends, and leave out a kind whose
     last batch still runs, so one slow or failing kind never holds back the next."""
@@ -102,7 +100,9 @@ class Analytics(commands.Cog):
         running = self.flush_events.get_task()
         self.flush_events.stop()
         if running is not None and not running.done():
-            await asyncio.wait({running}, timeout=Dependencies.BLOCKING_IO_STOP_WAIT_SECONDS)
+            await asyncio.wait(
+                {running}, timeout=Dependencies.BLOCKING_IO_STOP_WAIT_SECONDS
+            )
         self.flush_events.cancel()
 
     @tasks.loop(seconds=constants.ANALYTICS_FLUSH_SECONDS)
@@ -144,7 +144,10 @@ class Analytics(commands.Cog):
             daily_file, written = await to_thread(logs_archive.build_daily_file, day)
             if not daily_file:
                 return
-            await channel.send(logs_archive.build_message(day, written), file=daily_file)
+
+            await channel.send(
+                logs_archive.build_message(day, written), file=daily_file
+            )
         except Exception as error:
             logger.warn(
                 f"Daily log export failed: {type(error).__name__}: {error}",
@@ -154,7 +157,6 @@ class Analytics(commands.Cog):
     @export_daily_logs.before_loop
     async def before_export(self) -> None:
         await self.bot.wait_until_ready()
-
 
     @tasks.loop(
         time=time(
@@ -226,7 +228,9 @@ class Analytics(commands.Cog):
         member_counts = {str(guild.id): guild.member_count for guild in self.bot.guilds}
 
         try:
-            await analytics_writer.record_guild_sizes(member_counts, datetime.now(timezone.utc))
+            await analytics_writer.record_guild_sizes(
+                member_counts, datetime.now(timezone.utc)
+            )
         except Exception as error:
             logger.warn(
                 f"Guild sizes not recorded: {type(error).__name__}: {error}",

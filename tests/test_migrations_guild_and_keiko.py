@@ -16,7 +16,6 @@ from datetime import datetime, timezone
 
 import pytest
 
-
 JOINED = datetime(2025, 3, 1, tzinfo=timezone.utc)
 LEFT = datetime(2026, 2, 1, tzinfo=timezone.utc)
 ZONES = frozenset({"America/Sao_Paulo", "UTC", "Europe/Lisbon"})
@@ -157,8 +156,13 @@ def test_a_document_saved_before_enabled_existed_takes_its_old_flag_once(cogs):
 def test_what_keiko_found_out_on_its_own_moves_to_state(cogs):
     document = cogs.cog_document(
         "stream_elements_commands",
-        {"guild_id": "1001", "enabled": True, "streamer": "shroud", "channel_id": "5f",
-         "schema_version": 1},
+        {
+            "guild_id": "1001",
+            "enabled": True,
+            "streamer": "shroud",
+            "channel_id": "5f",
+            "schema_version": 1,
+        },
         FLAGS,
     )
 
@@ -216,8 +220,14 @@ def test_the_birthday_config_drops_only_the_zone_the_language_and_the_envelope(c
 
 
 def test_keikos_configs_become_one_document_with_numeric_operator_ids(cogs):
-    bot = {"_id": "object-id", "prefix": "ke!", "status": "online", "activity": 0,
-           "description": "/help", "owner_id": None}
+    bot = {
+        "_id": "object-id",
+        "prefix": "ke!",
+        "status": "online",
+        "activity": 0,
+        "description": "/help",
+        "owner_id": None,
+    }
     admin = {"_id": "object-id", "admin_guild_id": "123", "admin_logs_channel_id": 456}
 
     assert cogs.keiko_document(bot, admin) == {

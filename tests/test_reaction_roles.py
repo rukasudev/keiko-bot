@@ -37,8 +37,10 @@ def factory(deps):
     def build(locale="pt-br", guild=None, user=None):
         guild = guild or create_guild()
         scenario = FormScenario(
-            guild=guild, user=user or create_member(guild, id=555, name="Tester"),
-            locale=locale, mongo=deps.mongo_client,
+            guild=guild,
+            user=user or create_member(guild, id=555, name="Tester"),
+            locale=locale,
+            mongo=deps.mongo_client,
         )
         scenario.restart()
         return scenario
@@ -52,13 +54,16 @@ def held(member):
 
 def give(scenario, *names):
     """The member already holds `names`, given outside the menu."""
-    scenario.user.roles.extend(scenario.guild.get_role(flows.ROLES[name]) for name in names)
+    scenario.user.roles.extend(
+        scenario.guild.get_role(flows.ROLES[name]) for name in names
+    )
 
 
 def last_error(scenario):
     """The title of the last error the member read."""
     return next(
-        event["embed"]["title"] for event in reversed(scenario.outputs)
+        event["embed"]["title"]
+        for event in reversed(scenario.outputs)
         if (event.get("embed") or {}).get("color") == 0xFF0000
     )
 
@@ -66,7 +71,8 @@ def last_error(scenario):
 def answers_since(scenario, seen):
     """What Keiko sent the member since the event `seen`: each message's event."""
     return [
-        event for event in scenario.outputs[seen:]
+        event
+        for event in scenario.outputs[seen:]
         if event.get("kind") in ("send", "followup_send")
     ]
 
@@ -86,10 +92,16 @@ async def _closing_on_nenhuma(scenario):
     return lambda: flows.pick_my_roles(scenario, "Gamer")
 
 
-@pytest.mark.parametrize("arrange", [
-    pytest.param(_opening, id="choose_my_roles"),
-    pytest.param(_closing_on_nenhuma, id="closing_the_select_of_a_menu_whose_message_is_nenhuma"),
-])
+@pytest.mark.parametrize(
+    "arrange",
+    [
+        pytest.param(_opening, id="choose_my_roles"),
+        pytest.param(
+            _closing_on_nenhuma,
+            id="closing_the_select_of_a_menu_whose_message_is_nenhuma",
+        ),
+    ],
+)
 async def test_a_click_is_answered_at_once_with_a_silent_deferred_update(
     factory, deps, arrange
 ):
@@ -153,13 +165,14 @@ def _edit_refused(scenario, _deps, _menu):
     scenario.discord_refuses("followup.edit_message", times=1)
 
 
-@pytest.mark.parametrize("lost", [
-    pytest.param(_token_expired, id="the_first_clicks_token_ran_out"),
-    pytest.param(_edit_refused, id="discord_refuses_the_edit"),
-])
-async def test_a_select_keiko_cannot_edit_any_more_is_sent_again(
-    factory, deps, lost
-):
+@pytest.mark.parametrize(
+    "lost",
+    [
+        pytest.param(_token_expired, id="the_first_clicks_token_ran_out"),
+        pytest.param(_edit_refused, id="discord_refuses_the_edit"),
+    ],
+)
+async def test_a_select_keiko_cannot_edit_any_more_is_sent_again(factory, deps, lost):
     """Keiko keeps the first select's token for less than the fifteen minutes Discord
     honours it; once it is gone, or when Discord refuses the edit, the next click on
     Escolher meus cargos sends a new select, and that select is the one the click
@@ -233,17 +246,23 @@ def test_a_menu_saved_without_a_kind_a_side_image_or_emojis_reads_as_a_select():
     from app.commands.reaction_roles.service import menu_emojis, menu_of
 
     before = flows.menu(
-        flows.GAMES_MENU, flows.CHANNELS["cargos"],
-        [flows.ROLES["Gamer"], flows.ROLES["Artista"]], picture=None, kind=None,
+        flows.GAMES_MENU,
+        flows.CHANNELS["cargos"],
+        [flows.ROLES["Gamer"], flows.ROLES["Artista"]],
+        picture=None,
+        kind=None,
     )
-    buttons = {**before, "kind": {"value": "🔘 Botões com painel", "_raw_value": "buttons"}}
+    buttons = {
+        **before,
+        "kind": {"value": "🔘 Botões com painel", "_raw_value": "buttons"},
+    }
 
-    assert [(menu_of(item=saved).kind, menu_of(item=saved).picture)
-            for saved in (before, buttons)] == [("select", "none")] * 2
+    assert [
+        (menu_of(item=saved).kind, menu_of(item=saved).picture)
+        for saved in (before, buttons)
+    ] == [("select", "none")] * 2
     worn = menu_emojis(menu=menu_of(item=before), guild=flows.menu_server())
-    assert list(worn.values()) == list(
-        Emojis.KEYCAPS[:2]
-    )
+    assert list(worn.values()) == list(Emojis.KEYCAPS[:2])
 
 
 def clicking_member(factory):
@@ -256,10 +275,12 @@ def clicking_member(factory):
 
 
 async def _two_roles(scenario, menu, member):
-    await asyncio.gather(*(
-        flows.react_role(scenario, menu, role, member=clicked_by(member))
-        for role in ("Gamer", "Artista")
-    ))
+    await asyncio.gather(
+        *(
+            flows.react_role(scenario, menu, role, member=clicked_by(member))
+            for role in ("Gamer", "Artista")
+        )
+    )
 
 
 async def _taken_back_at_once(scenario, menu, member):
@@ -352,14 +373,17 @@ def _discord_refuses(scenario, deps):
     return flows.GAMES_MENU, "Gamer"
 
 
-@pytest.mark.parametrize("arrange,error", [
-    pytest.param(_paused, "paused", id="paused"),
-    pytest.param(_menu_gone, "menu_gone", id="menu-gone"),
-    pytest.param(_no_manage_roles, "no_permission", id="no-manage-roles"),
-    pytest.param(_role_deleted, "role_gone", id="role-deleted"),
-    pytest.param(_role_moved_above_keiko, "role_above", id="role-above-keiko"),
-    pytest.param(_discord_refuses, "role_above", id="discord-refuses"),
-])
+@pytest.mark.parametrize(
+    "arrange,error",
+    [
+        pytest.param(_paused, "paused", id="paused"),
+        pytest.param(_menu_gone, "menu_gone", id="menu-gone"),
+        pytest.param(_no_manage_roles, "no_permission", id="no-manage-roles"),
+        pytest.param(_role_deleted, "role_gone", id="role-deleted"),
+        pytest.param(_role_moved_above_keiko, "role_above", id="role-above-keiko"),
+        pytest.param(_discord_refuses, "role_above", id="discord-refuses"),
+    ],
+)
 async def test_a_change_keiko_cannot_make_tells_the_member_why(
     factory, deps, arrange, error
 ):
@@ -406,7 +430,9 @@ async def test_the_message_content_takes_an_image_the_posted_menu_shows(factory,
     [menu] = flows.posted(scenario)
     [card, *rows] = menu.view.children
     assert isinstance(card, discord.ui.Container)
-    gallery = [item for item in card.children if isinstance(item, discord.ui.MediaGallery)]
+    gallery = [
+        item for item in card.children if isinstance(item, discord.ui.MediaGallery)
+    ]
     assert [entry.media.url for entry in gallery[0].items] == [UPLOADED_URL]
     assert rows and all(isinstance(row, discord.ui.ActionRow) for row in rows)
     assert not any(isinstance(item, discord.ui.ActionRow) for item in card.children)
@@ -462,8 +488,7 @@ REFRESHED = "https://cdn.discordapp.com/attachments/999/1/menu.png?ex=7fffffff&i
 def image_of(message):
     """The address of the picture a menu's card shows."""
     [card] = [
-        item for item in message.view.children
-        if isinstance(item, discord.ui.Container)
+        item for item in message.view.children if isinstance(item, discord.ui.Container)
     ]
     return [
         entry.media.url
@@ -490,12 +515,19 @@ async def test_a_menu_whose_image_link_expired_shows_it_from_a_fresh_link(
         return_value={"refreshed_urls": [{"original": EXPIRED, "refreshed": REFRESHED}]}
     )
     games = flows.menu(
-        flows.GAMES_MENU, flows.CHANNELS["cargos"],
-        [flows.ROLES["Gamer"], flows.ROLES["Artista"]], image=EXPIRED,
+        flows.GAMES_MENU,
+        flows.CHANNELS["cargos"],
+        [flows.ROLES["Gamer"], flows.ROLES["Artista"]],
+        image=EXPIRED,
     )
     scenario = await flows.open_panel(
-        factory, deps, "pt-br",
-        seed_with={**flows.ENABLED, "menus": {"style": "composition", "values": [games]}},
+        factory,
+        deps,
+        "pt-br",
+        seed_with={
+            **flows.ENABLED,
+            "menus": {"style": "composition", "values": [games]},
+        },
     )
 
     await flows.edit_menu(scenario)
@@ -557,7 +589,9 @@ async def test_turning_the_feature_off_deletes_every_posted_menu(factory, deps):
     await scenario.click("delete_all", on=flows.admin_screen(scenario))
 
     assert flows.posted(scenario, "cargos") == flows.posted(scenario, "cores") == []
-    assert scenario.get_persisted("guild", "messages", {"cog": "reaction_roles"}) is None
+    assert (
+        scenario.get_persisted("guild", "messages", {"cog": "reaction_roles"}) is None
+    )
 
 
 @pytest.mark.parametrize(("only_one", "most"), [(False, 2), (True, 1)])
@@ -678,8 +712,11 @@ async def test_on_a_menu_of_only_one_a_reaction_swaps_the_role(
     member = scenario.user.id
     gamer_reactions = flows.reacted(menu).get(flows.keycap("Gamer"), [])
     assert (member in gamer_reactions) is not may_manage
-    refused = [event for event in analytics_events
-               if event["type"] == "value.blocked_by_permission"]
+    refused = [
+        event
+        for event in analytics_events
+        if event["type"] == "value.blocked_by_permission"
+    ]
     assert bool(refused) is not may_manage
 
 
@@ -699,8 +736,12 @@ async def test_chosen_emojis_lead_the_legend_and_keiko_reacts_with_them(factory,
     guild, on_server = _with_server_emoji(factory)
     valorant = str(guild.emojis[0])
     scenario = await flows.set_up_menu(
-        on_server, deps, kind="reactions", roles=("Gamer", "Artista", "Leitor"),
-        guild=guild, emojis={"Gamer": "🎮", "Artista": ":valorant:"},
+        on_server,
+        deps,
+        kind="reactions",
+        roles=("Gamer", "Artista", "Leitor"),
+        guild=guild,
+        emojis={"Gamer": "🎮", "Artista": ":valorant:"},
     )
     [menu] = flows.posted(scenario)
 
@@ -719,7 +760,10 @@ async def test_a_reaction_on_a_chosen_server_emoji_gives_its_role_by_its_id(
     the emoji's name now: the role follows the emoji's id."""
     guild, on_server = _with_server_emoji(factory)
     scenario = await flows.set_up_menu(
-        on_server, deps, kind="reactions", guild=guild,
+        on_server,
+        deps,
+        kind="reactions",
+        guild=guild,
         emojis={"Artista": ":valorant:"},
     )
     [menu] = flows.posted(scenario)

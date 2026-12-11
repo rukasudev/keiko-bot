@@ -2,6 +2,7 @@
 the language its settings saved, every text resolves to its own words and never to a
 key, and the wording rules (Keiko in the masculine, the team's ticket in English).
 """
+
 import ast
 import json
 import re
@@ -15,16 +16,15 @@ import pytest
 import requests
 import yaml
 
-from app.core.design import colour
 from app.core import i18n
 from app.core.commands import form_files
+from app.core.design import colour
 from app.core.servers import guess_server_settings
 from app.core.utils import ml
 from app.integrations.stream_elements import StreamElementsClient
-from tests.behavioral.harness.copy_keys import copy_text
-from tests.behavioral.flows import clear_messages, kick, twitch, youtube_live
+from tests.behavioral.flows import clear_messages, kick, twitch, welcome, youtube_live
 from tests.behavioral.flows import report as reports
-from tests.behavioral.flows import welcome
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.behavioral.harness.locators import walk_items
 from tests.behavioral.harness.stories import strings
 from tests.generators.moderations import recorded_server
@@ -78,11 +78,14 @@ def server(deps, mock_cache, monkeypatch):
     monkeypatch.setattr(
         StreamElementsClient,
         "get_chat_commands",
-        staticmethod(lambda channel_id: [{"command": "mouse", "reply": "G Pro", "enabled": True}]),
+        staticmethod(
+            lambda channel_id: [{"command": "mouse", "reply": "G Pro", "enabled": True}]
+        ),
     )
     channel = guild.text_channels[0]
     channel._fetch_message.side_effect = lambda message_id: next(
-        (sent for sent in channel._sent_messages if str(sent.id) == str(message_id)), None
+        (sent for sent in channel._sent_messages if str(sent.id) == str(message_id)),
+        None,
     )
     guild.cache = mock_cache
     return guild
@@ -106,7 +109,9 @@ async def twitch_live(deps, guild):
     from app.core.lives import announce_live
 
     channel, guild_data, notification, stream_info, user_info = twitch_notice(guild)
-    await announce_live(LIVES, live_of(stream_info, user_info), guild_data, notification)
+    await announce_live(
+        LIVES, live_of(stream_info, user_info), guild_data, notification
+    )
     return channel.get_last_embed().fields[0].name, (
         "notifications_twitch.ui.announcement.fields.game"
     )
@@ -117,7 +122,9 @@ async def twitch_status(deps, guild):
     from app.core.lives import announce_live, show_status
 
     channel, guild_data, notification, stream_info, user_info = twitch_notice(guild)
-    await announce_live(LIVES, live_of(stream_info, user_info), guild_data, notification)
+    await announce_live(
+        LIVES, live_of(stream_info, user_info), guild_data, notification
+    )
     await show_status(
         LIVES, guild_data, notification, ("gaules", "gaules"), "offline", "2h"
     )
@@ -131,7 +138,10 @@ async def youtube_video(deps, guild):
 
     channel = guild.text_channels[0]
     announcement = VideoAnnouncement(
-        video={"id": "video-1", "snippet": {"title": "A video", "description": "About it"}},
+        video={
+            "id": "video-1",
+            "snippet": {"title": "A video", "description": "About it"},
+        },
         channel={"title": "PewDiePie"},
         youtuber="pewdiepie",
         followers=[],
@@ -162,14 +172,19 @@ async def birthday(deps, guild):
     await celebrate_in_guild(
         str(guild.id), [{"user_id": "555", "date": "05-12"}], "05-12", Counter()
     )
-    return channel.get_last_embed().title, "reminders_birthday.ui.announcement.defaults.title"
+    return (
+        channel.get_last_embed().title,
+        "reminders_birthday.ui.announcement.defaults.title",
+    )
 
 
 async def stream_elements_reply(deps, guild):
     from app.commands.stream_elements.service import check_message
 
     member = create_member(guild, id=111, name="Asker")
-    message = create_message(content="ks!mouse", author=member, channel=guild.text_channels[0])
+    message = create_message(
+        content="ks!mouse", author=member, channel=guild.text_channels[0]
+    )
     await check_message(str(guild.id), message, "ks!")
     embed = message._reply.await_args.kwargs["embed"]
     return embed.footer.text, f"{STREAM_ELEMENTS}.ui.texts.reply_footer"
@@ -344,7 +359,9 @@ GREETING = {
         (discord.Locale.japanese, "en-us"),
     ],
 )
-async def test_the_greeting_is_sent_in_the_servers_language(deps, preferred_locale, locale):
+async def test_the_greeting_is_sent_in_the_servers_language(
+    deps, preferred_locale, locale
+):
     """The greeting a new server gets is written in the server's language.
 
     Broke as: in beta.2 every greeting came out in English. The greeting compared the
@@ -475,6 +492,7 @@ def _error_keys():
 def _blocks(key, prefixed, locale):
     if not prefixed:
         return [key if "." in key else f"errors.{key}"]
+
     loaded = i18n.keys(locale)
     return sorted(
         {
@@ -544,7 +562,8 @@ def test_every_error_a_command_writes_draws_its_real_title(block, locale):
 
     loaded = i18n.keys(locale)
     missing = [
-        part for part in ("title", "message")
+        part
+        for part in ("title", "message")
         if not isinstance(loaded.get(f"{block}.{part}"), str)
     ]
     needed = i18n.needs(i18n.block(block, ErrorBlock), owner_of(block))
@@ -560,6 +579,7 @@ PLURAL_FORMS = {"zero", "one", "few", "many", "other"}
 def _plural_blocks(node, path=""):
     if not isinstance(node, dict):
         return
+
     if len(PLURAL_FORMS & {str(key) for key in node}) >= 2:
         yield path
     for key, value in node.items():
@@ -604,7 +624,9 @@ def test_a_plural_block_of_the_copy_resolves_each_of_its_forms():
     )
 
     assert list(_plural_blocks(document)) == [".command.stats.delivered"]
-    assert ml("block_links.command.stats.delivered.one", "pt-br").startswith("✅ Bloqueei 1")
+    assert ml("block_links.command.stats.delivered.one", "pt-br").startswith(
+        "✅ Bloqueei 1"
+    )
     assert "$count links" in ml("block_links.command.stats.delivered.other", "en-us")
 
 
@@ -699,14 +721,22 @@ async def test_the_ticket_reads_in_english_whatever_the_authors_language(
     [ticket] = [message.embeds[0] for message in report.channel.tickets]
     assert re.fullmatch(r"📩 New ticket created \[#KEIKO-\d{4}\]!", ticket.title)
     assert [field.name for field in ticket.fields] == [
-        "Title", "Description", "Command", "Author", "Attachment",
+        "Title",
+        "Description",
+        "Command",
+        "Author",
+        "Attachment",
     ]
     assert [field.value for field in ticket.fields][:3] == [text, text, reports.OTHER]
     assert ticket.fields[-1].value == "No attachment"
 
 
-@pytest.mark.parametrize("flow", [twitch, youtube_live, kick], ids=lambda flow: flow.FORM)
-async def test_a_live_preview_shows_its_status_in_the_servers_language(scenario_factory, deps, flow):
+@pytest.mark.parametrize(
+    "flow", [twitch, youtube_live, kick], ids=lambda flow: flow.FORM
+)
+async def test_a_live_preview_shows_its_status_in_the_servers_language(
+    scenario_factory, deps, flow
+):
     """The status line under a live notice's preview reads in the server's language.
 
     Broke as: PR12 made the line one text with overrides on a fact, read through

@@ -2,7 +2,7 @@
 the layout check are tested on a shape every YAML type can take. Every field of `Flow`
 declares its role the way the reference reads it; `Loose` declares none."""
 
-from typing import Annotated, Literal, Union
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, RootModel
 
@@ -57,7 +57,7 @@ class PickStep(BaseModel):
     )
 
 
-Step = Annotated[Union[IntroStep, PickStep], Field(discriminator="kind")]
+Step = Annotated[IntroStep | PickStep, Field(discriminator="kind")]
 
 
 class Flow(BaseModel):

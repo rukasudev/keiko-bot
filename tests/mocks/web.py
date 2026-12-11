@@ -12,7 +12,6 @@ Uso:
 """
 
 from io import BytesIO
-from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import requests
@@ -21,7 +20,7 @@ from PIL import Image
 DISCORD_HOSTS = {"cdn.discordapp.com", "media.discordapp.net"}
 
 
-def png(size: Tuple[int, int] = (64, 64), color: str = "orange") -> bytes:
+def png(size: tuple[int, int] = (64, 64), color: str = "orange") -> bytes:
     """A small, valid PNG."""
     buffer = BytesIO()
     Image.new("RGB", size, color).save(buffer, format="PNG")
@@ -31,12 +30,12 @@ def png(size: Tuple[int, int] = (64, 64), color: str = "orange") -> bytes:
 class CountedBody(BytesIO):
     """A response body that adds every byte read from it to `read[url]`."""
 
-    def __init__(self, content: bytes, url: str, read: Dict[str, int]):
+    def __init__(self, content: bytes, url: str, read: dict[str, int]):
         super().__init__(content)
         self.url = url
         self.counted = read
 
-    def read(self, size: Optional[int] = -1) -> bytes:
+    def read(self, size: int | None = -1) -> bytes:
         chunk = super().read(size)
         self.counted[self.url] = self.counted.get(self.url, 0) + len(chunk)
         return chunk
@@ -47,9 +46,9 @@ def respond(
     content: bytes,
     status: int = 200,
     content_type: str = "image/png",
-    declared_length: Optional[int] = None,
+    declared_length: int | None = None,
     chunked: bool = False,
-    read: Optional[Dict[str, int]] = None,
+    read: dict[str, int] | None = None,
 ) -> requests.Response:
     """A `requests.Response` as a server sends it: headers first, the body as a stream.
 
@@ -70,10 +69,10 @@ class FakeWeb:
     """`requests.get` for the tests: Discord's CDN answers, other hosts refuse."""
 
     def __init__(self):
-        self.requested: List[str] = []
-        self.answers: Dict[str, int] = {}
-        self.files: Dict[str, dict] = {}
-        self.read: Dict[str, int] = {}
+        self.requested: list[str] = []
+        self.answers: dict[str, int] = {}
+        self.files: dict[str, dict] = {}
+        self.read: dict[str, int] = {}
 
     def serve(self, url: str, content: bytes, **headers) -> None:
         """Answer `url` with `content`, and with any header option `respond` takes."""

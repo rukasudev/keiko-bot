@@ -4,9 +4,9 @@ round trip."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Dict, List, Optional
+from typing import Any
 
 import discord
 from pydantic import Field
@@ -164,8 +164,8 @@ class _Filter:
 class _Shown:
     title: str
     description: str
-    empty: Optional[str]
-    filter: Optional[_Filter]
+    empty: str | None
+    filter: _Filter | None
 
 
 class RecordsBrowser:
@@ -181,15 +181,15 @@ class RecordsBrowser:
 
     def __init__(
         self,
-        fetch: Callable[[discord.Interaction, Optional[str]], Awaitable[List[Any]]],
-        to_fields: Callable[[List[Any], discord.Interaction], Dict[str, str]],
+        fetch: Callable[[discord.Interaction, str | None], Awaitable[list[Any]]],
+        to_fields: Callable[[list[Any], discord.Interaction], dict[str, str]],
         sep: int = 4,
         ephemeral: bool = True,
         *,
         copy: str,
-        facts: Optional[Facts] = None,
+        facts: Facts | None = None,
         locale: str = "",
-        options: Optional[Mapping[str, str]] = None,
+        options: Mapping[str, str] | None = None,
         named: bool = True,
     ) -> None:
         self.fetch = fetch
@@ -203,7 +203,7 @@ class RecordsBrowser:
         self.named = named
 
     async def send(
-        self, interaction: discord.Interaction, user_id: Optional[str] = None
+        self, interaction: discord.Interaction, user_id: str | None = None
     ) -> None:
         """The list, or its empty state, as the answer to `interaction`, or as its
         followup once it was deferred: only the records of the member `user_id` when
@@ -211,7 +211,7 @@ class RecordsBrowser:
         await self._listed(interaction, user_id)
 
     async def _listed(
-        self, interaction: discord.Interaction, chosen: Optional[str]
+        self, interaction: discord.Interaction, chosen: str | None
     ) -> None:
         shown = self._shown(interaction.locale)
         records = await self.fetch(interaction, chosen)
@@ -278,7 +278,7 @@ class RecordsBrowser:
         message: discord.Message,
         data: Mapping[str, str],
         locale: str,
-        thumbnail: Optional[str] = None,
+        thumbnail: str | None = None,
     ) -> None:
         """The list of `data`, already as fields, as the reply to a chat message: what
         a prefix command answers in place of `send`, beside `thumbnail`, Keiko's nerd
@@ -374,7 +374,7 @@ class FilterPicker(discord.ui.View):
     ):
         super().__init__(timeout=view_constants.LONG_TIMEOUT_SECONDS)
         self.chosen: Callable[[discord.Interaction], Any] = callback
-        self.response: List[str] = []
+        self.response: list[str] = []
         self.select: discord.ui.UserSelect[Any] | discord.ui.Select[Any] = (
             _option_select(options, placeholder)
             if options

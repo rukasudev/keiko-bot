@@ -9,9 +9,10 @@ With a `latency`, a first answer takes that long to reach Discord, and
 `is_done()` turns true only once it arrived, as in discord.py 2.7. A second
 first answer sent while the first is still on the wire gets Discord's 40060.
 """
+
 import asyncio
 from types import SimpleNamespace
-from typing import Any, Dict, Optional
+from typing import Any
 
 import discord
 
@@ -68,9 +69,19 @@ class FakeResponse:
                 self._in_flight = False
         self._done = True
 
-    async def send_message(self, content=None, *, embed=None, embeds=None, view=None,
-                           ephemeral=False, delete_after=None, file=None, files=(),
-                           **kwargs):
+    async def send_message(
+        self,
+        content=None,
+        *,
+        embed=None,
+        embeds=None,
+        view=None,
+        ephemeral=False,
+        delete_after=None,
+        file=None,
+        files=(),
+        **kwargs,
+    ):
         """What discord.py 2.7 returns: the callback's response, the message it sent
         as its `resource`."""
         uploads = uploads_of(sent_files(file, files))
@@ -81,8 +92,15 @@ class FakeResponse:
         message = store.create(all_embeds, view, ephemeral, sent_files(file, files))
         message.content = content
         self._interaction._original_response = message
-        store.record("send", message=message.id, content=content, embeds=all_embeds,
-                     view=view, ephemeral=ephemeral, delete_after=delete_after)
+        store.record(
+            "send",
+            message=message.id,
+            content=content,
+            embeds=all_embeds,
+            view=view,
+            ephemeral=ephemeral,
+            delete_after=delete_after,
+        )
         return SimpleNamespace(resource=message, message_id=message.id)
 
     async def defer(self, *, ephemeral=False, thinking=False):
@@ -90,8 +108,15 @@ class FakeResponse:
         await self._mark("response.defer")
         self._interaction.store.record("defer", ephemeral=ephemeral, thinking=thinking)
 
-    async def edit_message(self, *, content=None, embed=MISSING, view=MISSING,
-                           attachments=MISSING, **kwargs):
+    async def edit_message(
+        self,
+        *,
+        content=None,
+        embed=MISSING,
+        view=MISSING,
+        attachments=MISSING,
+        **kwargs,
+    ):
         message = self._interaction.message
         if message is None:
             raise HarnessProtocolError(
@@ -102,9 +127,14 @@ class FakeResponse:
             "response.edit_message", uploads_of(attachments=attachments)
         )
         await self._mark("response.edit_message")
-        message.apply_edit(embed=embed, view=view, content=content, attachments=attachments)
+        message.apply_edit(
+            embed=embed, view=view, content=content, attachments=attachments
+        )
         self._interaction.store.record(
-            "edit", message=message.id, embeds=message.embeds, view=message.view,
+            "edit",
+            message=message.id,
+            embeds=message.embeds,
+            view=message.view,
             ephemeral=message.ephemeral,
         )
 
@@ -132,15 +162,29 @@ class FakeFollowup:
                 self._interaction._transcript(),
             )
 
-    async def send(self, content=None, *, embed=None, embeds=None, view=MISSING,
-                   ephemeral=False, file=None, files=(), wait=False,
-                   **kwargs) -> Optional[FakeMessage]:
+    async def send(
+        self,
+        content=None,
+        *,
+        embed=None,
+        embeds=None,
+        view=MISSING,
+        ephemeral=False,
+        file=None,
+        files=(),
+        wait=False,
+        **kwargs,
+    ) -> FakeMessage | None:
         """What discord.py's `Webhook.send` returns: the message it sent only when
         the call waits for it (`wait=True`), None otherwise."""
         if "delete_after" in kwargs:
-            raise TypeError("Webhook.send() got an unexpected keyword argument 'delete_after'")
+            raise TypeError(
+                "Webhook.send() got an unexpected keyword argument 'delete_after'"
+            )
         self._require_done("followup.send")
-        self._interaction.store.requested("followup.send", uploads_of(sent_files(file, files)))
+        self._interaction.store.requested(
+            "followup.send", uploads_of(sent_files(file, files))
+        )
         self._interaction.store.refused("followup.send")
         if view is None:
             raise HarnessProtocolError(
@@ -152,12 +196,26 @@ class FakeFollowup:
         store = self._interaction.store
         message = store.create(all_embeds, view, ephemeral, sent_files(file, files))
         message.content, message.sent_with = content, self.token
-        store.record("followup_send", message=message.id, content=content,
-                     embeds=all_embeds, view=view, ephemeral=ephemeral)
+        store.record(
+            "followup_send",
+            message=message.id,
+            content=content,
+            embeds=all_embeds,
+            view=view,
+            ephemeral=ephemeral,
+        )
         return message if wait else None
 
-    async def edit_message(self, message_id: int, *, content=None, embed=MISSING,
-                           view=MISSING, attachments=MISSING, **kwargs) -> FakeMessage:
+    async def edit_message(
+        self,
+        message_id: int,
+        *,
+        content=None,
+        embed=MISSING,
+        view=MISSING,
+        attachments=MISSING,
+        **kwargs,
+    ) -> FakeMessage:
         store = self._interaction.store
         store.requested("followup.edit_message", uploads_of(attachments=attachments))
         store.refused("followup.edit_message")
@@ -177,9 +235,17 @@ class FakeFollowup:
                 SimpleNamespace(status=404, reason="Not Found"),
                 {"code": 10008, "message": "Unknown Message"},
             )
-        message.apply_edit(embed=embed, view=view, content=content, attachments=attachments)
-        store.record("followup_edit", message=message.id, content=content,
-                     embeds=message.embeds, view=message.view, ephemeral=message.ephemeral)
+        message.apply_edit(
+            embed=embed, view=view, content=content, attachments=attachments
+        )
+        store.record(
+            "followup_edit",
+            message=message.id,
+            content=content,
+            embeds=message.embeds,
+            view=message.view,
+            ephemeral=message.ephemeral,
+        )
         return message
 
     async def delete_message(self, message_id: int) -> None:
@@ -201,10 +267,18 @@ class FakeInteraction:
 
     _next_id = 0
 
-    def __init__(self, store: MessageStore, *, guild, user, locale: discord.Locale,
-                 message: Optional[FakeMessage] = None,
-                 data: Optional[Dict[str, Any]] = None, latency: float = 0.0,
-                 tree=None):
+    def __init__(
+        self,
+        store: MessageStore,
+        *,
+        guild,
+        user,
+        locale: discord.Locale,
+        message: FakeMessage | None = None,
+        data: dict[str, Any] | None = None,
+        latency: float = 0.0,
+        tree=None,
+    ):
         FakeInteraction._next_id += 1
         self.id = FakeInteraction._next_id
         self.store = store
@@ -225,7 +299,7 @@ class FakeInteraction:
         self.application_id = BOT_USER.id
         self.response = FakeResponse(self)
         self.followup = FakeFollowup(self)
-        self._original_response: Optional[FakeMessage] = None
+        self._original_response: FakeMessage | None = None
 
     @property
     def permissions(self) -> discord.Permissions:
@@ -259,19 +333,36 @@ class FakeInteraction:
         self.store.requested("original_response")
         return self._original_target()
 
-    async def edit_original_response(self, *, content=None, embed=MISSING, view=MISSING,
-                                     attachments=MISSING, **kwargs) -> FakeMessage:
-        self.store.requested("edit_original_response", uploads_of(attachments=attachments))
+    async def edit_original_response(
+        self,
+        *,
+        content=None,
+        embed=MISSING,
+        view=MISSING,
+        attachments=MISSING,
+        **kwargs,
+    ) -> FakeMessage:
+        self.store.requested(
+            "edit_original_response", uploads_of(attachments=attachments)
+        )
         self.store.refused("edit_original_response")
         message = self._original_target()
         if message.deleted:
             raise discord.NotFound(
-                SimpleNamespace(status=404), {"code": 10008, "message": "Unknown Message"}
+                SimpleNamespace(status=404),
+                {"code": 10008, "message": "Unknown Message"},
             )
-        message.apply_edit(embed=embed, view=view, content=content, attachments=attachments)
-        self.store.record("edit_original", message=message.id, content=content,
-                          embeds=message.embeds, view=message.view,
-                          ephemeral=message.ephemeral)
+        message.apply_edit(
+            embed=embed, view=view, content=content, attachments=attachments
+        )
+        self.store.record(
+            "edit_original",
+            message=message.id,
+            content=content,
+            embeds=message.embeds,
+            view=message.view,
+            ephemeral=message.ephemeral,
+        )
         return message
 
     async def delete_original_response(self) -> None:
@@ -280,7 +371,8 @@ class FakeInteraction:
         message = self._original_target()
         if message.deleted:
             raise discord.NotFound(
-                SimpleNamespace(status=404), {"code": 10008, "message": "Unknown Message"}
+                SimpleNamespace(status=404),
+                {"code": 10008, "message": "Unknown Message"},
             )
         message.deleted = True
         self.store.record("delete_original", message=message.id)

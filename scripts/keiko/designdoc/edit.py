@@ -31,6 +31,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from pydantic import ValidationError
+
+from app.core.commands import REPOSITORY, strict_yaml
 from scripts.keiko.designdoc import screens, source
 from scripts.keiko.designdoc.assets import DOCS, FOLDER, Assets, MissingEmoji
 from scripts.keiko.designdoc.page import (
@@ -52,8 +54,6 @@ from scripts.keiko.designdoc.stories import (
 )
 from scripts.keiko.designdoc.writer import Refused, rewritten
 from scripts.keiko.yamldoc.schema import read_schema
-
-from app.core.commands import REPOSITORY, strict_yaml
 
 HOST = "127.0.0.1"
 SERVED = (
@@ -426,8 +426,6 @@ class Editor:
             "notice": NOTICE,
         }
 
-    # texts ---------------------------------------------------------------
-
     def find(self, request: Mapping[str, Any]) -> tuple[int, Json]:
         """The copy keys that draw a line of a story in a locale."""
         try:
@@ -498,8 +496,6 @@ class Editor:
         screen = self.screen_emoji(request) if request.get("story") else None
         warnings = screens.warnings(place, proposed, self.tokens()["budgets"], screen)
         return place, proposed, [warning.json() for warning in warnings], after
-
-    # screens -------------------------------------------------------------
 
     def story(self, request: Mapping[str, Any], locale: str) -> source.Story:
         """The drawn story a request names: by its name (`<form>/<path>.<locale>#<n>`,
@@ -617,8 +613,6 @@ class Editor:
         return {
             name: dict(text) for name, text in (document.get("texts") or {}).items()
         }
-
-    # looks ---------------------------------------------------------------
 
     def look(self, request: Mapping[str, Any]) -> tuple[int, Json]:
         """A button's colour or emoji: for every screen (`scope: token`, its look in
@@ -815,8 +809,6 @@ class Editor:
             body = item.get("body")
             status, answer = endpoint(self, body if isinstance(body, dict) else {})
         return {"status": int(status), "answer": answer}
-
-    # the session ---------------------------------------------------------
 
     def listed(self) -> tuple[int, Json]:
         """This session's edits, oldest first."""

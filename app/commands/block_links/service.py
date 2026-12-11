@@ -1,8 +1,9 @@
 """Block links: the rule that deletes a link, its diagnostic and its records."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any
 
 import discord
 
@@ -49,7 +50,7 @@ def command_facts(**values: Any) -> Facts:
 class MessageSubject:
     """The Discord-aware boundary of the evaluation."""
 
-    author_role_ids: Tuple[str, ...] = ()
+    author_role_ids: tuple[str, ...] = ()
     channel_id: str = ""
     content: str = ""
     author_is_bot: bool = False
@@ -75,7 +76,7 @@ class GateOutcome:
     key: str
     passed: bool
     reason: str
-    detail: Tuple[str, ...] = ()
+    detail: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -86,8 +87,8 @@ class LinkVerdict:
     host: str
     blocked: bool
     reason: str
-    rule: Optional[str] = None
-    match: Optional[str] = None
+    rule: str | None = None
+    match: str | None = None
 
 
 @dataclass(frozen=True)
@@ -95,9 +96,9 @@ class BlockLinksEvaluation:
     """The gates a message crossed, `would_block` when a blocked link passed all."""
 
     mode: str
-    gates: Tuple[GateOutcome, ...]
-    links: Tuple[LinkVerdict, ...]
-    blocked_links: Tuple[str, ...]
+    gates: tuple[GateOutcome, ...]
+    links: tuple[LinkVerdict, ...]
+    blocked_links: tuple[str, ...]
     would_block: bool
     answer: str = ""
 
@@ -106,7 +107,7 @@ class BlockLinksEvaluation:
         """The first gate, whether the feature is on, which every evaluation walks."""
         return self.gates[0]
 
-    def gate(self, key: str) -> Optional[GateOutcome]:
+    def gate(self, key: str) -> GateOutcome | None:
         """The gate named `key`, or None when the evaluation stopped before it."""
         return next((gate for gate in self.gates if gate.key == key), None)
 
@@ -125,8 +126,8 @@ class BlockedLinksStats:
 
     total: int
     recent: int
-    top_hosts: Tuple[Tuple[str, int], ...]
-    top_user: Optional[Tuple[str, int]]
+    top_hosts: tuple[tuple[str, int], ...]
+    top_user: tuple[str, int] | None
     not_deleted: int
 
 
@@ -152,31 +153,7 @@ def matches_exact(link: ParsedLink, stored: ParsedLink) -> bool:
     return all(link.query.get(key) == value for key, value in stored.query.items())
 
 
-def _custom_entry_rules(config: Mapping[str, Any]) -> List[CustomLink]:
-    rules = []
-    for entry in list_values(config, constants.BLOCK_LINKS_CUSTOM_LINKS_KEY):
-        link_value = entry.get(constants.BLOCK_LINKS_LINK_KEY)
-        if not link_value:
-            continue
-        exact = entry.get(constants.BLOCK_LINKS_MATCH_TYPE_KEY) == "exact"
-        rules.append(CustomLink(link=link_value, match="exact" if exact else "domain"))
-    return rules
-
-
-def _first_matching_rule(
-    link: ParsedLink, rules: List[CustomLink]
-) -> Optional[CustomLink]:
-    for rule in rules:
-        stored = parse_link(rule.link)
-        if rule.match == "exact":
-            if matches_exact(link, stored):
-                return rule
-        elif matches_domain(link, stored.host):
-            return rule
-    return None
-
-
-def link_verdicts(links: List[str], config: Mapping[str, Any]) -> List[LinkVerdict]:
+def link_verdicts(links: list[str], config: Mapping[str, Any]) -> list[LinkVerdict]:
     """Per-link decision under this normalized config, with the deciding rule."""
     saved = document_values(config)
     mode = saved.get(constants.BLOCK_LINKS_MODE_KEY) or "block_all"
@@ -248,20 +225,31 @@ def link_verdicts(links: List[str], config: Mapping[str, Any]) -> List[LinkVerdi
     return verdicts
 
 
-def _envelope(
-    config: Mapping[str, Any], key: str, style: Optional[str]
-) -> Dict[str, Any]:
-    current = config.get(key)
-    if isinstance(current, dict):
-        return {**current, "values": ensure_list(current.get("values"))}
+def _first_matching_rule(
+    link: ParsedLink, rules: list[CustomLink]
+) -> CustomLink | None:
+    for rule in rules:
+        stored = parse_link(rule.link)
+        if rule.match == "exact":
+            if matches_exact(link, stored):
+                return rule
+        elif matches_domain(link, stored.host):
+            return rule
+    return None
 
-    envelope: Dict[str, Any] = {"values": ensure_list(current)}
-    if style:
-        envelope["style"] = style
-    return envelope
+
+def _custom_entry_rules(config: Mapping[str, Any]) -> list[CustomLink]:
+    rules = []
+    for entry in list_values(config, constants.BLOCK_LINKS_CUSTOM_LINKS_KEY):
+        link_value = entry.get(constants.BLOCK_LINKS_LINK_KEY)
+        if not link_value:
+            continue
+        exact = entry.get(constants.BLOCK_LINKS_MATCH_TYPE_KEY) == "exact"
+        rules.append(CustomLink(link=link_value, match="exact" if exact else "domain"))
+    return rules
 
 
-def normalize_block_links_config(cogs: Optional[Mapping[str, Any]]) -> Dict[str, Any]:
+def normalize_block_links_config(cogs: Mapping[str, Any] | None) -> dict[str, Any]:
     """A copy of the saved document with its legacy labels and envelopes upgraded."""
     config = dict(cogs or {})
 
@@ -306,8 +294,19 @@ def normalize_block_links_config(cogs: Optional[Mapping[str, Any]]) -> Dict[str,
     return config
 
 
+def _envelope(config: Mapping[str, Any], key: str, style: str | None) -> dict[str, Any]:
+    current = config.get(key)
+    if isinstance(current, dict):
+        return {**current, "values": ensure_list(current.get("values"))}
+
+    envelope: dict[str, Any] = {"values": ensure_list(current)}
+    if style:
+        envelope["style"] = style
+    return envelope
+
+
 def evaluate_message(
-    subject: MessageSubject, cogs: Optional[Mapping[str, Any]], *, full: bool = False
+    subject: MessageSubject, cogs: Mapping[str, Any] | None, *, full: bool = False
 ) -> BlockLinksEvaluation:
     """The message through every gate, stopping at the first failure unless `full`."""
     config = normalize_block_links_config(cogs)
@@ -315,8 +314,8 @@ def evaluate_message(
     mode = saved.get(constants.BLOCK_LINKS_MODE_KEY) or "block_all"
     answer = saved.get(constants.BLOCK_LINKS_ANSWER_KEY) or ""
 
-    gates: List[GateOutcome] = []
-    verdicts: List[LinkVerdict] = []
+    gates: list[GateOutcome] = []
+    verdicts: list[LinkVerdict] = []
 
     def finish() -> BlockLinksEvaluation:
         blocked = tuple(verdict.raw for verdict in verdicts if verdict.blocked)
@@ -538,41 +537,9 @@ async def check_edited_message(
     await check_message(str(payload.guild_id), message)
 
 
-def _mode_label(mode: str, locale: str) -> str:
-    for step in registry.get("block_links").steps:
-        if not isinstance(step, CardStep):
-            continue
-
-        for section in step.sections:
-            if section.key != constants.BLOCK_LINKS_MODE_KEY:
-                continue
-            for option in section.choices():
-                if str(option.value) == mode:
-                    return option.label.get(locale)
-    return mode
-
-
-def _link_reason_key(verdict: LinkVerdict) -> str:
-    if verdict.reason in (
-        "allowed-by-custom",
-        "blocked-by-custom",
-    ):
-        return f"{verdict.reason}-{verdict.match or 'domain'}"
-    return verdict.reason
-
-
-def _check_copy() -> Response:
-    return i18n.block("block_links.ui.responses.check", Response)
-
-
-def _line(copy: Response, field: str, reason: str, locale: str, **values: Any) -> str:
-    written = copy.fields[field].lines[reason.replace("-", "_")]
-    return fill(written.get(locale), **values)
-
-
 def parse_evaluation_to_fields(
     evaluation: BlockLinksEvaluation, locale: str
-) -> Dict[str, str]:
+) -> dict[str, str]:
     """The value of the diagnostic's fields the code fills, the exemptions and each
     link's fate; the feature's field is the copy's, chosen by the facts."""
     copy = _check_copy()
@@ -625,6 +592,24 @@ def parse_evaluation_to_fields(
     }
 
 
+def _line(copy: Response, field: str, reason: str, locale: str, **values: Any) -> str:
+    written = copy.fields[field].lines[reason.replace("-", "_")]
+    return fill(written.get(locale), **values)
+
+
+def _check_copy() -> Response:
+    return i18n.block("block_links.ui.responses.check", Response)
+
+
+def _link_reason_key(verdict: LinkVerdict) -> str:
+    if verdict.reason in (
+        "allowed-by-custom",
+        "blocked-by-custom",
+    ):
+        return f"{verdict.reason}-{verdict.match or 'domain'}"
+    return verdict.reason
+
+
 def link_check_embed(evaluation: BlockLinksEvaluation, locale: str) -> discord.Embed:
     """The diagnostic of one message: whether it would be blocked, the feature's
     state, the exemptions and each link's fate."""
@@ -639,6 +624,20 @@ def link_check_embed(evaluation: BlockLinksEvaluation, locale: str) -> discord.E
         ),
         fields=parse_evaluation_to_fields(evaluation, locale),
     )
+
+
+def _mode_label(mode: str, locale: str) -> str:
+    for step in registry.get("block_links").steps:
+        if not isinstance(step, CardStep):
+            continue
+
+        for section in step.sections:
+            if section.key != constants.BLOCK_LINKS_MODE_KEY:
+                continue
+            for option in section.choices():
+                if str(option.value) == mode:
+                    return option.label.get(locale)
+    return mode
 
 
 async def send_link_check_message(
@@ -661,8 +660,8 @@ async def send_link_check_message(
 
 
 async def get_blocked_link_records(
-    guild_id: str, user_id: Optional[str] = None
-) -> List[Dict[str, Any]]:
+    guild_id: str, user_id: str | None = None
+) -> list[dict[str, Any]]:
     """The server's latest blocked links, or one member's, newest first."""
     return await data().events_activity.find_by_guild(
         guild_id,
@@ -675,7 +674,7 @@ async def get_blocked_link_records(
 
 def parse_blocked_link_records(
     records: Sequence[Mapping[str, Any]], locale: str
-) -> Dict[str, str]:
+) -> dict[str, str]:
     """Records as the {field name: field value} dict PaginationView renders."""
     record_copy = i18n.block("block_links.ui.records.blocked_list", Records).lines
     fields = {}
@@ -725,14 +724,14 @@ async def get_blocked_links_stats(guild_id: str) -> BlockedLinksStats:
 
 
 async def _blocks_by(
-    guild_id: str, field: str, since: Optional[datetime] = None
-) -> List[Tuple[Any, int]]:
+    guild_id: str, field: str, since: datetime | None = None
+) -> list[tuple[Any, int]]:
     return await data().events_activity.count_by_field(
         guild_id, "block_links", field, types=["link.blocked"], since=since
     )
 
 
-async def blocked_links_stats_lines(guild_id: str, locale: str) -> List[str]:
+async def blocked_links_stats_lines(guild_id: str, locale: str) -> list[str]:
     """The link blocker's own figures for its statistics."""
     stats = await get_blocked_links_stats(guild_id)
     if not stats.total:
@@ -756,7 +755,7 @@ async def blocked_links_stats_lines(guild_id: str, locale: str) -> List[str]:
 
 
 async def send_blocked_links_message(
-    interaction: discord.Interaction, user_id: Optional[str] = None
+    interaction: discord.Interaction, user_id: str | None = None
 ) -> None:
     """The server's blocked links, browsable and filtered by member."""
     browser = RecordsBrowser(

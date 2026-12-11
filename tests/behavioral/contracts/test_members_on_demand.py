@@ -108,8 +108,9 @@ async def test_the_events_keep_their_member_at_hand(deps):
 def test_the_history_names_its_actors_without_a_lookup():
     """The audit history is drawn synchronously: the mention of an id is the same
     `<@id>` a member's mention is, so no member is looked up at all."""
-    from app.core.manager import parse_history_data
     from datetime import datetime
+
+    from app.core.manager import parse_history_data
 
     guild = create_guild()
     interaction = SimpleNamespace(
@@ -209,10 +210,10 @@ async def test_a_picked_member_has_a_picture_without_a_request():
 
 
 async def test_a_birthday_of_a_member_nobody_cached_is_celebrated(deps, monkeypatch):
+    from app.commands.birthdays import celebration as birthday_handler
     from app.commands.birthdays.service import save_birthday_config
     from app.core.servers import set_feature_enabled
     from tests.generators.birthdays import saved_birthday
-    from app.commands.birthdays import celebration as birthday_handler
     from tests.generators.moderations import recorded_server
 
     guild = create_guild(id=1001, channels=["birthdays"])
@@ -247,9 +248,7 @@ def _roles_server(**counted):
 async def test_the_default_roles_counts_read_the_server_page_by_page(monkeypatch):
     from app.commands.roles import service as default_roles
 
-    monkeypatch.setattr(
-        default_roles, "givable_role_ids", lambda guild: {"202"}
-    )
+    monkeypatch.setattr(default_roles, "givable_role_ids", lambda guild: {"202"})
     guild = _roles_server()
     document = {"default_roles": {"values": ["202"]}}
 
@@ -263,9 +262,7 @@ async def test_past_the_counted_bound_no_count_is_guessed(monkeypatch):
     from app.commands.roles import service as default_roles
 
     monkeypatch.setattr(Commands, "DEFAULT_ROLES_COUNTED_MEMBERS_MAX", 1)
-    monkeypatch.setattr(
-        default_roles, "givable_role_ids", lambda guild: {"202"}
-    )
+    monkeypatch.setattr(default_roles, "givable_role_ids", lambda guild: {"202"})
     guild = _roles_server()
     document = {"default_roles": {"values": ["202"]}}
 
@@ -282,9 +279,7 @@ async def test_past_the_counted_bound_the_screens_say_more_than_the_bound(
     from app.commands.roles import service
     from app.commands.roles import service as default_roles
 
-    monkeypatch.setattr(
-        service, "givable_role_ids", lambda guild: {"202"}
-    )
+    monkeypatch.setattr(service, "givable_role_ids", lambda guild: {"202"})
     guild = _roles_server()
     for index in range(Commands.DEFAULT_ROLES_COUNTED_MEMBERS_MAX):
         guild.server_members[10_000 + index] = guild.server_members[11]
@@ -298,7 +293,11 @@ async def test_past_the_counted_bound_the_screens_say_more_than_the_bound(
 
 @pytest.mark.parametrize(
     "bound,locale,label",
-    [(10_000, "pt-br", "10 mil+"), (10_000, "en-us", "10,000+"), (5000, "en-us", "5,000+")],
+    [
+        (10_000, "pt-br", "10 mil+"),
+        (10_000, "en-us", "10,000+"),
+        (5000, "en-us", "5,000+"),
+    ],
 )
 def test_the_floor_label_follows_its_number(bound, locale, label):
     from app.core.utils import at_least
@@ -329,11 +328,15 @@ async def test_the_sync_gives_the_roles_page_by_page_and_caches_nobody(
     assert member_role in ana._add_roles.await_args.args
     assert guild.pages_fetched == 1
     assert [m.id for m in guild.members] == [1], "the sync filled no cache"
-    synced = copy_text("default_roles.ui.responses.synced.description", "pt-br", members=1, bots=0)
+    synced = copy_text(
+        "default_roles.ui.responses.synced.description", "pt-br", members=1, bots=0
+    )
     assert synced in "\n".join(card_texts(message.edit.await_args.kwargs["view"]))
 
 
-async def test_a_joiner_gets_the_roles_without_any_request(deps, mock_cache, monkeypatch):
+async def test_a_joiner_gets_the_roles_without_any_request(
+    deps, mock_cache, monkeypatch
+):
     from app.commands.roles import service as default_roles
 
     guild = _roles_server()
@@ -355,7 +358,9 @@ async def test_a_joiner_gets_the_roles_without_any_request(deps, mock_cache, mon
 async def test_a_logged_user_discord_py_never_cached_is_asked_to_the_api():
     """The user a log or a report names (the admin's inspection, a report's author)."""
     user = SimpleNamespace(id=777, name="Amiga")
-    bot = SimpleNamespace(get_user=lambda _id: None, fetch_user=AsyncMock(return_value=user))
+    bot = SimpleNamespace(
+        get_user=lambda _id: None, fetch_user=AsyncMock(return_value=user)
+    )
 
     assert await find_user(bot, 777) is user
 
@@ -393,7 +398,9 @@ async def test_an_edit_by_an_exempt_member_nobody_cached_stays(deps, mock_cache)
         data={"content": message.content},
     )
 
-    await check_edited_message(SimpleNamespace(get_channel=lambda _id: channel), payload)
+    await check_edited_message(
+        SimpleNamespace(get_channel=lambda _id: channel), payload
+    )
 
     message.assert_not_deleted()
     assert guild.fetched == [31]

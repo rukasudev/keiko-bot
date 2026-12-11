@@ -121,6 +121,7 @@ class Model:
         `in_order` keeps every key in schema order."""
         if name == first:
             return (-1, 0)
+
         for index, field in enumerate(self.fields):
             if field.name == name:
                 return (0 if self.in_order else int(field.shape.opens()), index)
@@ -234,15 +235,19 @@ class Schema:
             inner = shape.children[0]
         if inner.kind == "kinds":
             return Target("kinds", (inner.name,))
+
         if inner.kind == "model":
             if self.models[inner.name].bilingual():
                 return None
             return Target("model", (inner.name,))
+
         if inner.kind != "one_of":
             return None
+
         options = [child for child in inner.children if self._opens(child)]
         if len(options) == 1:
             return self.target(options[0])
+
         if len(options) > 1 and all(child.kind == "model" for child in options):
             return Target("shapes", tuple(child.name for child in options))
         return None
@@ -282,14 +287,19 @@ class _Builder:
     def shape(self, node: Json) -> Shape:
         if "$ref" in node:
             return self._ref(str(node["$ref"]))
+
         if "discriminator" in node and "oneOf" in node:
             return self._union(node)
+
         if "allOf" in node and len(node["allOf"]) == 1:
             return self.shape(node["allOf"][0])
+
         if "anyOf" in node or "oneOf" in node:
             return self._options(node.get("anyOf") or node.get("oneOf") or [])
+
         if "const" in node:
             return Shape("const", values=(node["const"],))
+
         if "enum" in node:
             return Shape("enum", values=tuple(node["enum"]))
         return self._typed(node)
@@ -302,16 +312,20 @@ class _Builder:
         kind = node.get("type")
         if isinstance(kind, list):
             return self._options([{"type": item} for item in kind])
+
         if kind == "array":
             items = node.get("items")
             child = self.shape(items) if isinstance(items, Mapping) else Shape("any")
             return Shape("list", children=(child,))
+
         if kind == "object":
             if "properties" in node or node.get("additionalProperties") is False:
                 return self._model(str(node.get("title", "Object")), node)
+
             extra = node.get("additionalProperties", True)
             child = self.shape(extra) if isinstance(extra, Mapping) else Shape("any")
             return Shape("open", children=(child,))
+
         if isinstance(kind, str):
             return Shape("scalar", name=kind)
         return Shape("any")
@@ -323,6 +337,7 @@ class _Builder:
         ]
         if len(rest) == 1:
             return replace(rest[0], nullable=nullable)
+
         if not rest:
             return Shape("scalar", name="null")
         return Shape("one_of", children=tuple(rest), nullable=nullable)
@@ -340,6 +355,7 @@ class _Builder:
     def _model(self, name: str, node: Json) -> Shape:
         if name in self.models or name in self._building:
             return Shape("model", name=name)
+
         self._building.add(name)
         required = set(node.get("required", ()))
         fields = []

@@ -2,10 +2,11 @@
 back online when it restarts within the hour and marked ended with how long it ran;
 one Kick subscription per followed streamer, kept by a daily resync."""
 
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from functools import partial
 from http import HTTPStatus
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any
 
 import discord
 from dateutil import parser
@@ -60,7 +61,7 @@ async def count_servers_following(streamer: str) -> int:
     return len(following) - await data().guild_settings.count_absent(following)
 
 
-async def following_guilds(streamer: str, enabled_only: bool = True) -> List[Document]:
+async def following_guilds(streamer: str, enabled_only: bool = True) -> list[Document]:
     """The live notices of every server that follows the streamer, only those on
     unless told otherwise."""
     return list(
@@ -73,7 +74,7 @@ async def following_guilds(streamer: str, enabled_only: bool = True) -> List[Doc
     )
 
 
-def moment(written: Any) -> Optional[datetime]:
+def moment(written: Any) -> datetime | None:
     """A time Kick wrote, in UTC, or None when it wrote none."""
     if not written:
         return None
@@ -82,6 +83,7 @@ def moment(written: Any) -> Optional[datetime]:
         parsed: datetime = parser.isoparse(str(written))
     except ValueError:
         return None
+
     if parsed.tzinfo is None:
         return parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
@@ -216,7 +218,7 @@ def create_live_embed(
 
 
 async def send_notification_preview(
-    interaction: discord.Interaction, responses: List[Document]
+    interaction: discord.Interaction, responses: list[Document]
 ) -> None:
     """The live announcement as it will arrive, under the embed drawn for the
     streamer."""
@@ -257,7 +259,7 @@ async def broadcaster_of(streamer: str) -> int:
     return int(user_id)
 
 
-async def held_by_kick(subscription_id: Any, broadcaster_user_id: int) -> Optional[str]:
+async def held_by_kick(subscription_id: Any, broadcaster_user_id: int) -> str | None:
     """The id of a live subscription Kick holds for a broadcaster, the one Keiko kept
     when Kick still holds it; None when Kick holds none."""
     held = [
@@ -272,7 +274,7 @@ async def held_by_kick(subscription_id: Any, broadcaster_user_id: int) -> Option
 
 
 async def subscribe_streamer(
-    interaction: Optional[discord.Interaction], response: Mapping[str, Any]
+    interaction: discord.Interaction | None, response: Mapping[str, Any]
 ) -> None:
     """Ask Kick to tell Keiko when a streamer goes live and when the live ends, unless
     Kick still holds a live subscription for it, whose id Keiko then keeps; a refusal
@@ -293,6 +295,7 @@ async def subscribe_streamer(
                 log_type=logconstants.COMMAND_INFO_TYPE,
             )
             return
+
         subscription_id = held or await to_thread(
             bot.kick.subscribe_live_status, user_id
         )
@@ -322,7 +325,7 @@ async def subscribe_streamer(
 
 
 async def unsubscribe_streamer(
-    interaction: Optional[discord.Interaction], notification: Mapping[str, Any]
+    interaction: discord.Interaction | None, notification: Mapping[str, Any]
 ) -> None:
     """Drop the streamer's Kick subscription once no server follows it; one Kick
     refuses is left to the daily resync."""
@@ -372,12 +375,12 @@ async def find_streamer(slug: str) -> Account:
     )
 
 
-async def broadcasters(streamers: Sequence[str]) -> Dict[int, str]:
+async def broadcasters(streamers: Sequence[str]) -> dict[int, str]:
     """The streamer behind each broadcaster id: the id Keiko kept, else read from
     Kick and kept."""
     subscriptions = data().keiko_subscriptions
-    found: Dict[int, str] = {}
-    unknown: List[str] = []
+    found: dict[int, str] = {}
+    unknown: list[str] = []
     for streamer in streamers:
         state = await subscriptions.subscription_state("kick", streamer)
         if state.get("broadcaster_user_id") is None:

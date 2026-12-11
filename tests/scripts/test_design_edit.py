@@ -27,12 +27,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from app.core.commands import REPOSITORY, copy_files, form_files, strict_yaml  # noqa: E402
+from app.forms.form.form_yaml import compile_form  # noqa: E402
 from scripts.keiko.designdoc import edit, screens, source  # noqa: E402
 from scripts.keiko.designdoc.assets import Assets  # noqa: E402
 from scripts.keiko.designdoc.render import record  # noqa: E402
-
-from app.core.commands import REPOSITORY, copy_files, form_files, strict_yaml  # noqa: E402
-from app.forms.form.form_yaml import compile_form  # noqa: E402
 
 pytestmark = pytest.mark.unit
 

@@ -263,6 +263,12 @@ async def test_what_a_forgotten_key_gathered_is_never_written():
     assert sorted(store.written()) == [("1", "11")]
 
 
+def _sample(name, **labels):
+    from prometheus_client import REGISTRY
+
+    return REGISTRY.get_sample_value(name, labels) or 0.0
+
+
 async def test_each_write_is_measured_by_its_keys_and_its_time():
     store = Store()
     counts = Tallies("measured", store.write, bulk=2)
@@ -277,9 +283,3 @@ async def test_each_write_is_measured_by_its_keys_and_its_time():
     assert _sample("keiko_tallies_flush_keys_count", tally="measured") == before + 1
     assert _sample("keiko_tallies_flush_keys_sum", tally="measured") == keys + 3
     assert _sample("keiko_tallies_flush_seconds_count", tally="measured") == before + 1
-
-
-def _sample(name, **labels):
-    from prometheus_client import REGISTRY
-
-    return REGISTRY.get_sample_value(name, labels) or 0.0

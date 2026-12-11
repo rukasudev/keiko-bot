@@ -52,6 +52,7 @@ def decode(custom_id: str | None) -> ComponentId | None:
     """The parts of a custom_id, None when it is not one of ours."""
     if not custom_id:
         return None
+
     parts = custom_id.split(":", 4)
     revision, _, copy = parts[2].partition(".") if len(parts) > 2 else ("", "", "")
     if len(parts) < 4 or parts[0] != PREFIX or not revision.isdigit():
@@ -59,6 +60,7 @@ def decode(custom_id: str | None) -> ComponentId | None:
 
     if copy and not copy.isdigit():
         return None
+
     arg = parts[4] if len(parts) == 5 else None
     return ComponentId(parts[1], int(revision), parts[3], arg)
 
@@ -108,14 +110,19 @@ def to_event(
 
     if on_one is not None:
         return on_one
+
     if action in SIMPLE:
         return SIMPLE[action](event_id, revision)
+
     if action in ("confirm", "modal"):
         return ev.Answered(event_id, revision, arg or "", payload)
+
     if action == "done":
         return ev.Answered(event_id, revision, arg or "", None)
+
     if action in ("pick", "design"):
         return ev.Answered(event_id, revision, section or cursor or "", arg)
+
     if action in ("draft", "set"):
         picked = payload if isinstance(payload, Picked) else Picked((), ())
         reported = list(payload.kept) if isinstance(payload, Picked) else payload
@@ -127,12 +134,14 @@ def to_event(
             picked.refused,
             picked.warned,
         )
+
     if action in SECTIONS:
         index, entry = ev.section_of(arg or "0")
         return SECTIONS[action](event_id, revision, cursor or "", index, entry)
 
     if action in CHOSEN:
         return CHOSEN[action](event_id, revision, _first(payload))
+
     if action == "targets":
         return ev.TargetsChosen(event_id, revision, _every(payload))
     return _named(action, arg, event_id, revision)
@@ -152,9 +161,11 @@ def _on_one_item(
     """What a button beside one item of a screen means, None for anything else."""
     if action == "remove_this":
         return ev.ItemRemovalRequested(event_id, revision, arg or "")
+
     if action in ("turn_on", "turn_off"):
         key, _, chosen = (arg or "").rpartition("=")
         return OptionToggled(event_id, revision, key, chosen, action == "turn_on")
+
     if action == "page":
         number = arg or "0"
         return PageTurned(event_id, revision, int(number) if number.isdigit() else 0)
@@ -166,10 +177,13 @@ def _named(
 ) -> ev.Event:
     if action == "edit":
         return ev.EditRequested(event_id, revision, arg)
+
     if action == "lifecycle":
         return Lifecycle(event_id, revision, arg or "")
+
     if action == "confirm_lifecycle":
         return LifecycleConfirmed(event_id, revision, arg or "")
+
     name, _, target = (arg or action).partition(":")
     return ev.Aside(event_id, revision, name, target)
 

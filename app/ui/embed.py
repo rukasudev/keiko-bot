@@ -1174,6 +1174,7 @@ def card_header(
             discord.ui.Section(*lines, accessory=discord.ui.Thumbnail(thumbnail))
         )
         return
+
     for line in lines:
         frame.add_item(discord.ui.TextDisplay(line))
 
@@ -1202,6 +1203,7 @@ def card_row(
     if accessory is None:
         frame.add_item(discord.ui.TextDisplay(body))
         return
+
     frame.add_item(discord.ui.Section(body, accessory=accessory))
 
 

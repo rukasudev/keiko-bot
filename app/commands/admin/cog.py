@@ -3,7 +3,6 @@
 import os
 import shutil
 from datetime import datetime
-from typing import Optional
 
 import discord
 from discord import app_commands
@@ -133,11 +132,10 @@ class Admin(GroupCog, name="admin"):  # noqa: D101 - discord.py sends a Group's 
     async def show_bot_logs(
         self,
         interaction: discord.Interaction[DiscordBot],
-        year: Optional[
-            app_commands.Range[int, datetime.now().year - 99, datetime.now().year]
-        ] = None,
-        month: Optional[int] = None,
-        day: Optional[app_commands.Range[int, 1, 31]] = None,
+        year: app_commands.Range[int, datetime.now().year - 99, datetime.now().year]
+        | None = None,
+        month: int | None = None,
+        day: app_commands.Range[int, 1, 31] | None = None,
     ) -> None:
         """Send the log file of a date, today's by default."""
         await interaction.response.defer()

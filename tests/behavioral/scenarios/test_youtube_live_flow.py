@@ -129,7 +129,9 @@ async def test_turning_lives_off_lets_the_hub_go_only_once_no_youtube_command_fo
         if videos_follow:
             _videos_follow_pewdiepie(deps_)
 
-    scenario = await open_manager(scenario_factory, deps, LOCALE, youtube_live.FORM, seed)
+    scenario = await open_manager(
+        scenario_factory, deps, LOCALE, youtube_live.FORM, seed
+    )
 
     await scenario.click("disable")
     await scenario.click("delete_all")

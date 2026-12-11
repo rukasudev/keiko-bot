@@ -203,6 +203,7 @@ def validated(document: Mapping[str, Any], prefix: str, shared: bool) -> BaseMod
         if prefix not in SHARED_FILES:
             raise ValueError(f"no schema names a shared copy file {prefix}.yml")
         return SHARED_FILES[prefix].model_validate(document)
+
     copy = CommandCopy.model_validate(document)
     command = next((found for found in commands() if found.key == prefix), None)
     missing = _missing(command, copy) if command is not None else []

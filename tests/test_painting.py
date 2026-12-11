@@ -198,8 +198,12 @@ def test_a_badge_is_at_least_as_wide_as_it_is_tall():
     canvas = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
     style = {"height": 50, "pad": 0, "border": 5, "border_colour": (8, 9, 12, 255)}
 
-    one = painting.badge(canvas, (100, 100), "1", 30, ((255, 204, 77), (0, 0, 0)), **style)
-    many = painting.badge(canvas, (100, 100), "1234", 30, ((255, 204, 77), (0, 0, 0)), **style)
+    one = painting.badge(
+        canvas, (100, 100), "1", 30, ((255, 204, 77), (0, 0, 0)), **style
+    )
+    many = painting.badge(
+        canvas, (100, 100), "1234", 30, ((255, 204, 77), (0, 0, 0)), **style
+    )
 
     assert one == (60, 60)
     assert many[0] > many[1] == 60
@@ -219,7 +223,9 @@ def test_a_glow_past_the_edge_paints_only_what_falls_on_the_canvas():
 def test_a_backdrop_covers_its_size_with_or_without_a_picture(picture):
     """Without a picture the backdrop is a gradient of the colour it falls back to;
     either way it covers the whole canvas, solid."""
-    canvas = painting.backdrop(picture, (720, 300), (79, 151, 249), (150, 235), 14, (14, 16, 20))
+    canvas = painting.backdrop(
+        picture, (720, 300), (79, 151, 249), (150, 235), 14, (14, 16, 20)
+    )
 
     assert canvas.size == (720, 300)
     assert canvas.getchannel("A").getextrema() == (255, 255)
@@ -230,7 +236,9 @@ def test_a_backdrop_covers_its_size_with_or_without_a_picture(picture):
 def test_spaced_text_is_wider_the_more_space_between_its_letters():
     face = painting.font(28)
 
-    widths = [painting.spaced_width("DESDE SEMPRE", face, spacing) for spacing in (0, 4)]
+    widths = [
+        painting.spaced_width("DESDE SEMPRE", face, spacing) for spacing in (0, 4)
+    ]
 
     assert widths[1] - widths[0] == 4 * (len("DESDE SEMPRE") - 1)
 

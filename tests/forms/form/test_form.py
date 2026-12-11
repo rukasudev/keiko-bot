@@ -70,9 +70,6 @@ TWITCH_CARD = REGISTRY.get("notifications_twitch").composition.steps[0]
 YOUTUBE_CARD = REGISTRY.get("notifications_youtube_video").composition.steps[0]
 
 
-# ---------------------------------------------------------------- setup flow
-
-
 def test_started_renders_the_intro_and_reports_the_opening():
     definition, decision = start("block_links")
     assert decision.session.cursor == "form"
@@ -315,9 +312,6 @@ def test_the_document_of_a_default_setup_keeps_the_stored_shape():
     assert "add_custom" not in document, "the gate left with bl-7"
 
 
-# ------------------------------------------------------------ hostile events
-
-
 def test_a_second_confirm_while_committing_is_refused():
     definition, session = _to_review()
     committing = decide(definition, session, evt(ev.Answered, step_key="confirm"))
@@ -355,9 +349,6 @@ def test_a_closed_session_refuses_everything_but_says_when_it_expired():
     late = decide(definition, expired.session, evt(ev.Answered, step_key="confirm"))
     assert late.rejected == "closed"
     assert late.effects[0].kind == "expired"
-
-
-# --------------------------------------------------------------- navigation
 
 
 def _gated_review():
@@ -612,7 +603,12 @@ def test_back_on_the_first_step_shows_the_intro_again_and_forgets_the_card():
     assert ("setup.step_back", {"step_key": "link_settings"}) in back.analytics
 
 
-# --------------------------------------------------------------------- back
+def _twitch_card():
+    definition = REGISTRY.get("notifications_twitch")
+    child = new_session(
+        (definition.key, 1), AddItem(), ORIGIN, ttl_seconds=60, now=NOW, parent_id="p"
+    )
+    return definition, decide(definition, child, evt(ev.Started)).session
 
 
 def test_back_on_a_childs_first_screen_hands_its_parent_nothing():
@@ -686,9 +682,6 @@ def test_back_on_the_review_of_a_walked_list_reopens_its_last_item():
     assert back.session.cursor == "notifications"
 
 
-# ---------------------------------------------------------------- validation
-
-
 def test_a_refused_value_shows_the_error_and_keeps_the_screen():
     definition = REGISTRY.get("stream_elements_commands")
     _, decision = start("stream_elements_commands")
@@ -714,9 +707,6 @@ def test_a_refused_value_shows_the_error_and_keeps_the_screen():
     assert accepted.session.cursor == "streamer", "the card shows what was typed"
     moved = decide(definition, accepted.session, evt(ev.Answered, step_key="streamer"))
     assert moved.session.cursor == "confirm"
-
-
-# --------------------------------------------------------------------- card
 
 
 def test_card_done_refuses_missing_required_fields_with_their_labels():
@@ -993,14 +983,6 @@ def test_an_item_edit_never_changes_the_member_it_belongs_to():
     assert picked.session.answers["birthday_member_config"].part("user") == "777"
 
 
-def _twitch_card():
-    definition = REGISTRY.get("notifications_twitch")
-    child = new_session(
-        (definition.key, 1), AddItem(), ORIGIN, ttl_seconds=60, now=NOW, parent_id="p"
-    )
-    return definition, decide(definition, child, evt(ev.Started)).session
-
-
 def test_a_card_with_a_preview_leads_its_buttons_with_it():
     """P1 (beta.2): Preview comes first, then Done, Back when there is one; on a
     setup's middle step too since step 52 round 2, where release/v1 had it (the
@@ -1059,6 +1041,21 @@ def test_a_preview_with_nothing_declared_always_runs():
     aside = decide(welcome_definition, card.session, evt(ev.Aside, name="preview"))
 
     assert kinds(aside) == ["RunAside"]
+
+
+def _customized(definition, session):
+    """The card's messages turned to the admin's own on the mode select."""
+    picked = {"notification_messages_mode": ["custom"]}
+    drafted = evt(ev.Drafted, step_key="notification", changes=picked)
+    return decide(definition, session, drafted).session
+
+
+def _messages_screen(definition, session):
+    """The panel of the messages' own screen, opened from the card's button."""
+    card = definition.composition.steps[0]
+    index = index_of(card, "messages")
+    opened = evt(ev.SectionOpened, step_key="notification", index=index)
+    return screen(decide(definition, session, opened)).components[0]
 
 
 def test_the_variables_are_explained_on_the_screen_of_the_messages():
@@ -1171,21 +1168,6 @@ def _messages(session):
 
 
 MESSAGES = index_of(TWITCH_CARD, "messages")
-
-
-def _customized(definition, session):
-    """The card's messages turned to the admin's own on the mode select."""
-    picked = {"notification_messages_mode": ["custom"]}
-    drafted = evt(ev.Drafted, step_key="notification", changes=picked)
-    return decide(definition, session, drafted).session
-
-
-def _messages_screen(definition, session):
-    """The panel of the messages' own screen, opened from the card's button."""
-    card = definition.composition.steps[0]
-    index = index_of(card, "messages")
-    opened = evt(ev.SectionOpened, step_key="notification", index=index)
-    return screen(decide(definition, session, opened)).components[0]
 
 
 def _written(definition, session, entry, text):
@@ -1577,7 +1559,15 @@ def test_a_refused_text_step_keeps_its_card_and_tells_why_apart():
     assert screen(again).components[0].inputs[0].default == "nobody"
 
 
-# ------------------------------------------------------------- compositions
+def _card_actions(review):
+    """What the buttons inside the review's card report, in the order drawn."""
+    found = []
+    for group in review.components[0].groups:
+        for part in group.parts:
+            found.append(part.button)
+            found += [button.action for button in part.actions]
+        found += [button.action for button in group.actions]
+    return found
 
 
 def test_a_composition_opens_a_child_and_its_result_lands_on_the_review():
@@ -1607,17 +1597,6 @@ def test_a_composition_opens_a_child_and_its_result_lands_on_the_review():
     ]
     lines = [line for group in review.components[0].groups for line in group.lines]
     assert any("gaules" in line for line in lines)
-
-
-def _card_actions(review):
-    """What the buttons inside the review's card report, in the order drawn."""
-    found = []
-    for group in review.components[0].groups:
-        for part in group.parts:
-            found.append(part.button)
-            found += [button.action for button in part.actions]
-        found += [button.action for button in group.actions]
-    return found
 
 
 def test_the_review_removes_items_by_index_and_offers_remove_only_with_two():
@@ -1857,6 +1836,20 @@ def test_confirming_the_member_picker_on_the_review_does_not_save():
     assert kinds(confirmed) == ["OpenChild"]
 
 
+def _youtube_typed(external, items=()):
+    definition = REGISTRY.get("notifications_youtube_video")
+    child = new_session(
+        (definition.key, 1), AddItem(), ORIGIN, ttl_seconds=60, now=NOW, parent_id="p"
+    )
+    at_card = decide(definition, child, evt(ev.Started)).session
+    typed = evt(
+        ev.Answered,
+        step_key=section(YOUTUBE_CARD, "youtuber"),
+        payload={"inputs": ["ghost"]},
+    )
+    return decide(definition, at_card, typed, Context(external=external, items=items))
+
+
 def test_a_youtube_refusal_names_the_error_block_of_its_copy():
     """The YouTube channel errors live in its copy, in snake_case like every key of
     a schema-checked copy."""
@@ -1884,20 +1877,6 @@ def _twitch_typed(external, items=()):
         ev.Answered,
         step_key=section(TWITCH_CARD, "streamer"),
         payload={"inputs": ["gaules"]},
-    )
-    return decide(definition, at_card, typed, Context(external=external, items=items))
-
-
-def _youtube_typed(external, items=()):
-    definition = REGISTRY.get("notifications_youtube_video")
-    child = new_session(
-        (definition.key, 1), AddItem(), ORIGIN, ttl_seconds=60, now=NOW, parent_id="p"
-    )
-    at_card = decide(definition, child, evt(ev.Started)).session
-    typed = evt(
-        ev.Answered,
-        step_key=section(YOUTUBE_CARD, "youtuber"),
-        payload={"inputs": ["ghost"]},
     )
     return decide(definition, at_card, typed, Context(external=external, items=items))
 
@@ -2560,9 +2539,6 @@ def test_the_roles_card_has_no_toggle_to_give_the_roles_now():
         "the members', the bots' and the time roles, the order of the review and "
         "the panel too (round 3)"
     )
-
-
-# ------------------------------------------------------- names of the YAML keys
 
 
 def test_a_list_step_is_recorded_under_the_action_every_release_recorded():

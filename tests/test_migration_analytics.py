@@ -56,7 +56,9 @@ def test_the_admins_cap_is_the_one_the_sink_keeps():
 
 
 def test_a_profile_becomes_a_lifetime_with_the_new_names():
-    lifetime, cleared = MIGRATION.lifetime_document(profile("1001"), {"welcome_messages"})
+    lifetime, cleared = MIGRATION.lifetime_document(
+        profile("1001"), {"welcome_messages"}
+    )
 
     assert cleared == 1
     assert lifetime == {
@@ -90,7 +92,8 @@ def test_the_admins_are_capped_and_counted_up_to_the_cap():
 
 def test_keikos_totals_take_the_ids_the_sink_counts_by():
     assert MIGRATION.keiko_total({"_id": "total", "blocked": 9}) == {
-        "_id": "blocked:total", "blocked": 9,
+        "_id": "blocked:total",
+        "blocked": 9,
     }
     assert MIGRATION.keiko_total(
         {"_id": "site:spam-site.com", "host": "spam-site.com", "blocked": 4}
@@ -103,7 +106,9 @@ def test_a_blocked_link_counted_as_an_action_is_counted_as_link_blocked():
     server's blocks over two names. Guaranteed: the old name lands under the new one,
     added to it when a day holds both, and every other metric is copied as it is."""
     bucket = {
-        "_id": "1001|2026-10", "guild_id": "1001", "month": "2026-10",
+        "_id": "1001|2026-10",
+        "guild_id": "1001",
+        "month": "2026-10",
         "days": {
             "03": {"feature_action_performed|block_links": 4, "guild_joined": 1},
             "04": {
@@ -161,7 +166,9 @@ def server():
     client[MARKER].owner.replace_one(
         {"_id": "owner"}, {"_id": "owner", "suite": __name__}, upsert=True
     )
-    for name in set(client.list_database_names()) - Migrations.SYSTEM_DATABASES - {MARKER}:
+    for name in (
+        set(client.list_database_names()) - Migrations.SYSTEM_DATABASES - {MARKER}
+    ):
         client.drop_database(name)
     yield client
     client.close()
@@ -177,42 +184,54 @@ def migrate(client):
 
 
 def production_shaped(client):
-    client.guild.analytics_guild_month.insert_many([
+    client.guild.analytics_guild_month.insert_many(
+        [
+            {
+                "_id": "1001|2026-10",
+                "guild_id": "1001",
+                "month": "2026-10",
+                "days": {
+                    "03": {"value_delivered|welcome_messages": 5, "guild_joined": 1}
+                },
+                "updated_at": DISABLED,
+            },
+            {
+                "_id": "1002|2026-11",
+                "guild_id": "1002",
+                "month": "2026-11",
+                "days": {
+                    "12": {
+                        "command_invoked|block_links": 2,
+                        "feature_action_performed|block_links": 6,
+                    }
+                },
+                "updated_at": DISABLED,
+            },
+        ]
+    )
+    client.guild.analytics_guild_profile.insert_many(
+        [
+            profile("1001"),
+            profile("1002", removed_at=DISABLED, admins=[]),
+        ]
+    )
+    client.guild.cogs.insert_one(
         {
-            "_id": "1001|2026-10",
+            "_id": "1001:welcome_messages",
             "guild_id": "1001",
-            "month": "2026-10",
-            "days": {"03": {"value_delivered|welcome_messages": 5, "guild_joined": 1}},
-            "updated_at": DISABLED,
-        },
-        {
-            "_id": "1002|2026-11",
-            "guild_id": "1002",
-            "month": "2026-11",
-            "days": {"12": {
-                "command_invoked|block_links": 2,
-                "feature_action_performed|block_links": 6,
-            }},
-            "updated_at": DISABLED,
-        },
-    ])
-    client.guild.analytics_guild_profile.insert_many([
-        profile("1001"),
-        profile("1002", removed_at=DISABLED, admins=[]),
-    ])
-    client.guild.cogs.insert_one({
-        "_id": "1001:welcome_messages",
-        "guild_id": "1001",
-        "cog": "welcome_messages",
-        "enabled": True,
-        "options": {},
-        "state": {},
-    })
-    client.guild.block_links_totals.insert_many([
-        {"_id": "total", "blocked": 12, "updated_at": DISABLED},
-        {"_id": "site:spam-site.com", "host": "spam-site.com", "blocked": 9},
-        {"_id": "site:x.io", "host": "x.io", "blocked": 3},
-    ])
+            "cog": "welcome_messages",
+            "enabled": True,
+            "options": {},
+            "state": {},
+        }
+    )
+    client.guild.block_links_totals.insert_many(
+        [
+            {"_id": "total", "blocked": 12, "updated_at": DISABLED},
+            {"_id": "site:spam-site.com", "host": "spam-site.com", "blocked": 9},
+            {"_id": "site:x.io", "host": "x.io", "blocked": 3},
+        ]
+    )
 
 
 @pytest.mark.mongo
@@ -247,7 +266,8 @@ def test_production_numbers_land_in_the_analytics_database(server):
         server.guild.analytics_guild_month.find_one({"_id": "1001|2026-10"})
     )
     assert server.analytics.counts.find_one({"_id": "1002|2026-11"})["days"]["12"] == {
-        "command_invoked|block_links": 2, "link_blocked|block_links": 6,
+        "command_invoked|block_links": 2,
+        "link_blocked|block_links": 6,
     }
     first = server.analytics.lifetime.find_one({"_id": "1001"})
     assert first["features"]["welcome_messages"]["opened_at"] == OPENED
@@ -256,7 +276,8 @@ def test_production_numbers_land_in_the_analytics_database(server):
     assert (first["admins"], first["admins_count"]) == (["9", "8"], 2)
     assert server.analytics.lifetime.find_one({"_id": "1002"})["admins_count"] == 0
     assert {
-        document["_id"]: document["blocked"] for document in server.analytics.keiko.find({})
+        document["_id"]: document["blocked"]
+        for document in server.analytics.keiko.find({})
     } == {"blocked:total": 12, "blocked:site:spam-site.com": 9, "blocked:site:x.io": 3}
     assert server.guild.analytics_guild_profile.count_documents({}) == 2, (
         "the old documents stay a release"

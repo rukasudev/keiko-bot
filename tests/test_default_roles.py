@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.core.design import colour, picture
 from app.commands.roles.service import (
     DefaultRoles,
     filter_roles,
@@ -17,6 +16,7 @@ from app.commands.roles.service import (
     get_roles_to_add,
     set_on_member_join,
 )
+from app.core.design import colour, picture
 from app.core.jobs import hand_due_schedules
 from app.core.utils import fill, ml
 from app.data import data
@@ -38,7 +38,9 @@ class TestDefaultRolesOnMemberJoin:
     """A member or a bot who joins gets the roles saved for its kind."""
 
     async def test_a_new_member_gets_the_member_roles(self, deps, guild):
-        await moderations.default_roles(deps.mongo_client, str(guild.id), user_roles=["202"])
+        await moderations.default_roles(
+            deps.mongo_client, str(guild.id), user_roles=["202"]
+        )
         new_member = create_member(guild, id=999, name="NewUser", roles=[])
 
         await set_on_member_join(new_member)
@@ -52,7 +54,9 @@ class TestDefaultRolesOnMemberJoin:
 
         assert roles_of(new_member) == []
 
-    async def test_a_new_bot_gets_the_bot_roles_and_not_the_member_ones(self, deps, guild):
+    async def test_a_new_bot_gets_the_bot_roles_and_not_the_member_ones(
+        self, deps, guild
+    ):
         guild.roles.append(MockRole(id=300, name="BotRole", position=2, guild=guild))
         await moderations.default_roles(
             deps.mongo_client, str(guild.id), user_roles=["202"], bot_roles=["300"]
@@ -265,7 +269,9 @@ class TestDefaultRolesSync:
         from app.ui.embed import standard_footer
         from tests.helpers.components import card_texts
 
-        await moderations.default_roles(deps.mongo_client, str(guild.id), user_roles=["202"])
+        await moderations.default_roles(
+            deps.mongo_client, str(guild.id), user_roles=["202"]
+        )
         create_member(guild, id=1, name="Ana")
         create_member(guild, id=2, name="Bia")
         create_member(guild, id=3, name="Helper", bot=True)
@@ -297,7 +303,9 @@ async def open_panel(deps, locale, **saved):
     RUNTIME.reset()
     guild = create_guild()
     admin = create_member(guild, id=555, name="Tester")
-    scenario = FormScenario(guild=guild, user=admin, locale=locale, mongo=deps.mongo_client)
+    scenario = FormScenario(
+        guild=guild, user=admin, locale=locale, mongo=deps.mongo_client
+    )
     await moderations.default_roles(deps.mongo_client, str(guild.id), **saved)
     await scenario.start_command("default_roles")
     return scenario.rendered_summary
@@ -321,7 +329,9 @@ class TestThePanelWarnsOnlyAboutSavedRoles:
         )
 
     @pytest.mark.parametrize("locale", ["en-us", "pt-br"])
-    async def test_a_role_keiko_lost_is_the_panel_warning_with_no_title(self, deps, locale):
+    async def test_a_role_keiko_lost_is_the_panel_warning_with_no_title(
+        self, deps, locale
+    ):
         """The warning is the panel's closing paragraph, worded as its copy says."""
         panel = await open_panel(deps, locale, user_roles=["999"])
 
@@ -406,7 +416,9 @@ class TestTheRolesByTime:
         await moderations.default_roles(
             deps.mongo_client, str(guild.id), rungs=[(1, "202")]
         )
-        robot = create_member(guild, id=703, name="Robo", bot=True, joined_at=joined(400))
+        robot = create_member(
+            guild, id=703, name="Robo", bot=True, joined_at=joined(400)
+        )
 
         await climb_now(guild.id)
 
@@ -477,7 +489,9 @@ class TestTheRolesByTime:
         [
             pytest.param(datetime(2025, 2, 27, 12), [], id="a day short of a month"),
             pytest.param(datetime(2025, 2, 28, 12), ["Member"], id="Feb 28 is a month"),
-            pytest.param(datetime(2026, 1, 30, 12), ["Member"], id="a day short of a year"),
+            pytest.param(
+                datetime(2026, 1, 30, 12), ["Member"], id="a day short of a year"
+            ),
             pytest.param(datetime(2026, 1, 31, 12), ["Moderator"], id="a year"),
         ],
     )
@@ -526,7 +540,9 @@ class TestTheRolesByTime:
         second = (await saved_pass(guild.id))["due_at"].replace(tzinfo=timezone.utc)
 
         assert first.astimezone(santiago) == datetime(2026, 9, 6, 1, 0, tzinfo=santiago)
-        assert second.astimezone(santiago) == datetime(2026, 9, 7, 0, 0, tzinfo=santiago)
+        assert second.astimezone(santiago) == datetime(
+            2026, 9, 7, 0, 0, tzinfo=santiago
+        )
 
     async def test_the_pass_is_due_again_at_the_next_midnight_of_the_server(
         self, deps, guild

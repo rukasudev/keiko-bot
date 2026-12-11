@@ -21,14 +21,6 @@ from app.forms.form.form_yaml import SingleChoiceStep
 from app.forms.form.looks import option_style
 
 
-def _selected(step: SingleChoiceStep, session: FormSession) -> list[str]:
-    answer = session.answers.get(step.key)
-    if answer is None or answer.raw is None:
-        return []
-    raw = answer.raw
-    return [str(value) for value in (raw if isinstance(raw, (list, tuple)) else [raw])]
-
-
 def render(step: Any, session: FormSession, context: Context) -> Screen:
     """The step's subtitle and line, its options as buttons with the chosen one
     blue, or one block per option over its sentence when every option declares
@@ -64,11 +56,13 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
     )
 
 
-def _option_value(step: SingleChoiceStep, value: Any) -> Any:
-    for option in step.options:
-        if str(option.value) == str(value):
-            return option.value
-    return None
+def _selected(step: SingleChoiceStep, session: FormSession) -> list[str]:
+    answer = session.answers.get(step.key)
+    if answer is None or answer.raw is None:
+        return []
+
+    raw = answer.raw
+    return [str(value) for value in (raw if isinstance(raw, (list, tuple)) else [raw])]
 
 
 def parse(
@@ -84,6 +78,14 @@ def parse(
         if step.required:
             return Refusal("command_required_interaction")
         return {step.key: Answer([])}
+
     if len(typed) == 1:
         return {step.key: Answer(typed[0])}
     return {step.key: Answer(typed)}
+
+
+def _option_value(step: SingleChoiceStep, value: Any) -> Any:
+    for option in step.options:
+        if str(option.value) == str(value):
+            return option.value
+    return None

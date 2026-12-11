@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from functools import partial
-from typing import Dict, List
 
 import discord
 
@@ -17,11 +16,11 @@ from app.ui.buttons import GenericButton
 class ReminderOverview:
     """The YouTube renewals on the reminders API, with their youtubers and followers."""
 
-    guilds_by_reminder: Dict[str, int]
-    streamers_by_reminder: Dict[str, str]
-    reminders_count_by_streamers: Dict[str, int]
-    guilds_by_streamer: Dict[str, int]
-    untracked: List[str]
+    guilds_by_reminder: dict[str, int]
+    streamers_by_reminder: dict[str, str]
+    reminders_count_by_streamers: dict[str, int]
+    guilds_by_streamer: dict[str, int]
+    untracked: list[str]
 
 
 class SubscriptionsView(discord.ui.View):
@@ -41,9 +40,9 @@ async def _reminder_overview() -> ReminderOverview:
     youtube = subscription_feature("notifications_youtube_video")
     answer = await to_thread(bot.reminder.get_reminders)
     tracked = await youtube.renewals()
-    streamers_by_reminder: Dict[str, str] = {}
-    reminders_count_by_streamers: Dict[str, int] = {}
-    untracked: List[str] = []
+    streamers_by_reminder: dict[str, str] = {}
+    reminders_count_by_streamers: dict[str, int] = {}
+    untracked: list[str] = []
 
     for reminder in answer["data"]:
         reminder_id = str(reminder["id"])
@@ -107,7 +106,7 @@ async def remove_duplicated_reminders(
     await interaction.response.defer(thinking=True)
 
     removed_reminders = 0
-    removed_by_streamers: Dict[str, int] = {}
+    removed_by_streamers: dict[str, int] = {}
     for streamer, count in overview.reminders_count_by_streamers.items():
         if count == 1:
             continue
@@ -138,7 +137,7 @@ async def remove_duplicated_reminders(
 
 
 async def sync_subscriptions(
-    guilds_by_streamer: Dict[str, int], interaction: discord.Interaction
+    guilds_by_streamer: dict[str, int], interaction: discord.Interaction
 ) -> None:
     """Unsubscribe from every Twitch streamer no server follows any more."""
     await interaction.response.defer(thinking=True)
@@ -208,7 +207,7 @@ async def get_twitch_subscriptions() -> SubscriptionsView:
 
 
 def generate_guilds_by_twitch_subscription_view(
-    subscriptions: Dict[str, int],
+    subscriptions: dict[str, int],
 ) -> SubscriptionsView:
     """The Twitch screen: one field per streamer, and the sync button."""
     embed = discord.Embed(title="Twitch subscriptions", color=discord.Color.purple())

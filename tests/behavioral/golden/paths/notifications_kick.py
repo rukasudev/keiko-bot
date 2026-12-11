@@ -1,6 +1,7 @@
 """Kick lives: the Twitch shape for Kick, up to three streamers, each set up on one
 card with the Kick channel lookup as validator and its own Edit on the panel.
 """
+
 from tests.behavioral.flows.common import abandon, back_to_intro, open_manager
 from tests.behavioral.flows.kick import (
     FORM,
@@ -88,7 +89,9 @@ async def manager_add_item(scenario_factory, deps, locale):
 
 @golden_path(FORM, "manager_remove_item")
 async def manager_remove_item(scenario_factory, deps, locale):
-    scenario = await open_manager(scenario_factory, deps, locale, FORM, seed_two_entries)
+    scenario = await open_manager(
+        scenario_factory, deps, locale, FORM, seed_two_entries
+    )
     await scenario.click("remove_this:notifications$0")
     await scenario.click("remove_items")
     return scenario

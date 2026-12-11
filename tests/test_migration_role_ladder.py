@@ -13,8 +13,8 @@ import importlib
 import pytest
 
 from tests.generators.moderations import ladder_rung
-from tests.helpers.migrations import migrate as migrated
 from tests.helpers.migrations import forget_from, run_offline, throwaway_mongo
+from tests.helpers.migrations import migrate as migrated
 from tests.mocks.database import MockMongoClient
 
 MIGRATION = importlib.import_module("app.migrations.data.0009_role_ladder")
@@ -70,7 +70,8 @@ def test_a_document_from_before_the_ladder_gets_the_empty_one(offline):
     MIGRATION.up(client)
 
     assert options(client, BEFORE_THE_LADDER["_id"])["role_ladder"] == {
-        "style": "composition", "values": [],
+        "style": "composition",
+        "values": [],
     }
     assert options(client, WITH_A_RUNG["_id"]) == WITH_A_RUNG["options"]
     assert options(client, ANOTHER_FEATURE["_id"]) == ANOTHER_FEATURE["options"]

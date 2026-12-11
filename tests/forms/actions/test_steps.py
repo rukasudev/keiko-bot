@@ -79,9 +79,6 @@ def _on(definition, *events):
     return replay(definition, opened.session, walked)[-1]
 
 
-# ------------------------------------------------------------- single choice
-
-
 def test_a_single_choice_is_a_card_of_its_options_then_next_and_back():
     """P9: the choice's subtitle (its emoji after its title) and line, its options
     as buttons, none picked yet, then Next and Back below."""
@@ -151,9 +148,6 @@ def test_back_on_the_first_step_after_the_intro_shows_the_intro():
 
     assert back.session.cursor == "form"
     assert _drawn(screen(back).buttons) == [("confirm", "primary")]
-
-
-# ------------------------------------------------------------------ text step
 
 
 def _item(decision):
@@ -263,9 +257,6 @@ def test_the_text_step_first_in_a_child_goes_back_to_its_parent():
 
     [handed] = back.effects
     assert isinstance(handed, ResumeParent) and handed.cancelled
-
-
-# --------------------------------------------------------------------- review
 
 
 def test_the_review_closes_with_preview_where_declared_confirm_and_back():

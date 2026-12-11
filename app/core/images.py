@@ -6,10 +6,10 @@ import hashlib
 import os
 import time
 import warnings
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from io import BytesIO
-from typing import Dict, List, Optional, Sequence, Tuple, Union
 from urllib.parse import parse_qs, urlparse
 
 import discord
@@ -23,11 +23,11 @@ from app.constants import DBConfigs, DiscordLimits, ViewConstants
 from app.constants import LogTypes as logconstants
 from app.core.threads import to_thread
 
-_downloads: Dict[str, "asyncio.Task[Image.Image]"] = {}
-_shelf: Dict[str, Tuple[str, float]] = {}
-_assets: Dict[str, "Asset"] = {}
-_failed: Dict[str, float] = {}
-_uploading: Dict[str, "asyncio.Future[str]"] = {}
+_downloads: dict[str, "asyncio.Task[Image.Image]"] = {}
+_shelf: dict[str, tuple[str, float]] = {}
+_assets: dict[str, "Asset"] = {}
+_failed: dict[str, float] = {}
+_uploading: dict[str, "asyncio.Future[str]"] = {}
 
 
 class ImageRefused(ValueError):
@@ -108,7 +108,7 @@ def is_attachment(url: str) -> bool:
     )
 
 
-async def upload(data: Union[BytesIO, str], filename: Optional[str] = None) -> str:
+async def upload(data: BytesIO | str, filename: str | None = None) -> str:
     """Send a file to the dump channel and return its CDN url."""
     channel = app.bot.get_channel(app.bot.config.ADMIN_DUMP_CHANNEL_ID)
     message = await channel.send(file=discord.File(data, filename=filename))
@@ -122,7 +122,7 @@ class Asset:
 
     key: str
     filename: str
-    source: Union[bytes, str]
+    source: bytes | str
 
     def file(self) -> discord.File:
         """A fresh upload of it, since discord.py consumes a file once it is sent."""
@@ -148,7 +148,7 @@ class Asset:
             return hashlib.sha256(content.read()).hexdigest()
 
 
-async def upload_files(assets: Sequence[Asset]) -> List[str]:
+async def upload_files(assets: Sequence[Asset]) -> list[str]:
     """Send `assets` to the dump channel in one message and return their CDN urls, in
     the order Discord keeps them, the order they were sent."""
     channel = app.bot.get_channel(app.bot.config.ADMIN_DUMP_CHANNEL_ID)
@@ -264,8 +264,8 @@ def forget_shelved() -> None:
     _failed.clear()
 
 
-def _batches(assets: Sequence[Asset]) -> List[List[Asset]]:
-    batches: List[List[Asset]] = []
+def _batches(assets: Sequence[Asset]) -> list[list[Asset]]:
+    batches: list[list[Asset]] = []
     for asset in assets:
         last = batches[-1] if batches else None
         if (
@@ -310,7 +310,7 @@ async def _recalled(assets: Sequence[Asset]) -> None:
             _keep(asset.key, url)
 
 
-def _kept_links(assets: Sequence[Asset]) -> List[Optional[str]]:
+def _kept_links(assets: Sequence[Asset]) -> list[str | None]:
     from app.core import cache
 
     return cache.kept_links([asset.digest() for asset in assets])
@@ -321,7 +321,7 @@ async def _remember(assets: Sequence[Asset]) -> None:
     await to_thread(_keep_links, assets, shelved)
 
 
-def _keep_links(assets: Sequence[Asset], shelved: Dict[str, Tuple[str, float]]) -> None:
+def _keep_links(assets: Sequence[Asset], shelved: dict[str, tuple[str, float]]) -> None:
     from app.core import cache
 
     now = time.time()
@@ -379,7 +379,7 @@ async def refresh_attachment_url(url: str) -> str:
         return url
 
 
-Box = Tuple[float, float, float, float]
+Box = tuple[float, float, float, float]
 
 
 @dataclass(frozen=True)
@@ -387,14 +387,14 @@ class EmojiText:
     """A text laid out in its font, its emoji drawn by a colour emoji font."""
 
     font: ImageFont.FreeTypeFont
-    words: Tuple[Tuple[Tuple[int, int], str], ...]
-    emoji: Tuple[Tuple[Tuple[int, int], Image.Image], ...]
+    words: tuple[tuple[tuple[int, int], str], ...]
+    emoji: tuple[tuple[tuple[int, int], Image.Image], ...]
     box: Box
 
     def draw(
         self,
         image: Image.Image,
-        xy: Tuple[float, float],
+        xy: tuple[float, float],
         fill: str,
         stroke_fill: str,
         stroke_width: int,
@@ -421,7 +421,7 @@ class EmojiText:
 @dataclass(frozen=True)
 class _Drawer:
     font: ImageFont.FreeTypeFont
-    missing: Tuple[object, ...]
+    missing: tuple[object, ...]
 
     def draws(self, char: str) -> bool:
         return _glyph(self.font, char) != self.missing
@@ -442,7 +442,7 @@ def emoji_text(text: str, font: ImageFont.FreeTypeFont) -> EmojiText:
     return _laid_out(lines, font)
 
 
-def _glyph(font: ImageFont.FreeTypeFont, char: str) -> Tuple[object, ...]:
+def _glyph(font: ImageFont.FreeTypeFont, char: str) -> tuple[object, ...]:
     return (font.getbbox(char), font.getlength(char), bytes(font.getmask(char)))
 
 
@@ -450,7 +450,7 @@ def _drawer(font: ImageFont.FreeTypeFont) -> _Drawer:
     return _Drawer(font, _glyph(font, DBConfigs.IMAGE_UNMAPPED_CHARACTER))
 
 
-def _emoji_fonts() -> List[ImageFont.FreeTypeFont]:
+def _emoji_fonts() -> list[ImageFont.FreeTypeFont]:
     fonts = []
     for path, size in DBConfigs.IMAGE_EMOJI_FONTS:
         try:
@@ -462,8 +462,8 @@ def _emoji_fonts() -> List[ImageFont.FreeTypeFont]:
 
 def _runs(
     line: str, drawers: Sequence[_Drawer]
-) -> List[Tuple[str, ImageFont.FreeTypeFont]]:
-    runs: List[Tuple[str, ImageFont.FreeTypeFont]] = []
+) -> list[tuple[str, ImageFont.FreeTypeFont]]:
+    runs: list[tuple[str, ImageFont.FreeTypeFont]] = []
     for char in line:
         font = next((drawer.font for drawer in drawers if drawer.draws(char)), None)
         if font is None:
@@ -476,13 +476,13 @@ def _runs(
 
 
 def _laid_out(
-    lines: Sequence[Sequence[Tuple[str, ImageFont.FreeTypeFont]]],
+    lines: Sequence[Sequence[tuple[str, ImageFont.FreeTypeFont]]],
     font: ImageFont.FreeTypeFont,
 ) -> EmojiText:
     ascent, descent = font.getmetrics()
-    words: List[Tuple[Tuple[int, int], str]] = []
-    emoji: List[Tuple[Tuple[int, int], Image.Image]] = []
-    boxes: List[Box] = []
+    words: list[tuple[tuple[int, int], str]] = []
+    emoji: list[tuple[tuple[int, int], Image.Image]] = []
+    boxes: list[Box] = []
     for index, line in enumerate(lines):
         top = index * (ascent + descent)
         cursor = 0
@@ -515,7 +515,7 @@ def _laid_out(
 
 def _emoji_picture(
     run: str, font: ImageFont.FreeTypeFont, size: float
-) -> Optional[Image.Image]:
+) -> Image.Image | None:
     left, top, right, bottom = (round(edge) for edge in font.getbbox(run, "RGBA"))
     if right <= left or bottom <= top:
         return None

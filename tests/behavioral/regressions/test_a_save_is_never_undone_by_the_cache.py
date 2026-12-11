@@ -19,31 +19,30 @@ is running, never after it; Disable is seen by the next reader; a paused feature
 being disabled is never on in between; and a cache entry lives minutes, not a
 month.
 """
+
 import asyncio
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 import pytest
 
-from app.data import data, wait
 from app.core import cache, journey
+from app.core.utils import ml
+from app.data import data, wait
 from app.forms.features import feature_for
 from app.forms.features.feature import CommitContext
 from app.forms.form.form_state import Answer
-import json
-from app.core.utils import ml
-from tests.helpers.activation import card_lines
-from tests.behavioral.flows import block_links
-from tests.behavioral.flows import twitch
-from tests.behavioral.flows import youtube
+from tests.behavioral.flows import block_links, twitch, youtube
 from tests.behavioral.flows.common import (
     remove_item,
     seed_document,
     told_listed_again,
     two_panels,
 )
-from tests.generators.moderations import seed_cog, stored_cog
 from tests.generators.events import lifecycle
+from tests.generators.moderations import seed_cog, stored_cog
+from tests.helpers.activation import card_lines
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.regression]
 
@@ -112,7 +111,9 @@ async def test_disable_is_seen_by_the_next_message(deps, monkeypatch):
     collection = deps.mongo_client.guild.cogs
     collection.insert_one(stored_cog("block_links", BLOCK_LINKS))
     await cache.read_cog_data(GUILD_ID, "block_links")
-    a_reader_arrives_during(collection, "find_one_and_delete", monkeypatch, "block_links")
+    a_reader_arrives_during(
+        collection, "find_one_and_delete", monkeypatch, "block_links"
+    )
 
     await feature_for("block_links").commit("disable", {}, context(BLOCK_LINKS))
 
@@ -127,7 +128,9 @@ async def test_a_paused_feature_is_never_on_while_it_is_being_disabled(
     paused = {**BLOCK_LINKS, "enabled": False}
     collection = deps.mongo_client.guild.cogs
     collection.insert_one(stored_cog("block_links", paused))
-    seen = a_reader_arrives_during(collection, "find_one_and_delete", monkeypatch, "block_links")
+    seen = a_reader_arrives_during(
+        collection, "find_one_and_delete", monkeypatch, "block_links"
+    )
 
     await feature_for("block_links").commit("disable", {}, context(paused))
 
@@ -233,7 +236,8 @@ def _never_showed_a_copy_key(scenario):
 
 def _last_screen(scenario):
     drawn = [
-        event for event in scenario.outputs
+        event
+        for event in scenario.outputs
         if event.get("actor") == "bot" and event.get("components_v2")
     ]
     return json.dumps(drawn[-1], ensure_ascii=False)
@@ -241,7 +245,8 @@ def _last_screen(scenario):
 
 def _closed_in_place(scenario):
     drawn = [
-        event for event in scenario.outputs
+        event
+        for event in scenario.outputs
         if event.get("actor") == "bot"
         and (event.get("components_v2") or event.get("embed"))
     ]
@@ -284,7 +289,8 @@ async def _add_link(screen, link):
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_a_streamer_added_on_one_panel_survives_a_removal_on_another(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     """A list edited from two panels keeps each change, and its subscriptions follow what is saved.
 
@@ -350,7 +356,8 @@ async def test_a_streamer_added_on_one_panel_survives_a_removal_on_another(
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_a_streamer_removed_on_one_panel_never_comes_back_from_another(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     first, second = await twitch.two_panels(scenario_factory, deps, LOCALE)
 
@@ -364,7 +371,9 @@ async def test_a_streamer_removed_on_one_panel_never_comes_back_from_another(
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_an_edit_of_a_streamer_another_panel_removed_redraws_the_saved_list(
-    scenario_factory, deps, story,
+    scenario_factory,
+    deps,
+    story,
 ):
     first, second = await twitch.two_panels(scenario_factory, deps, LOCALE)
 
@@ -381,14 +390,18 @@ async def test_an_edit_of_a_streamer_another_panel_removed_redraws_the_saved_lis
 
     await _add_streamer(second, "shroud")
 
-    assert _streamers(deps) == ["gaules", "shroud"], "the panel now edits the saved list"
+    assert _streamers(deps) == ["gaules", "shroud"], (
+        "the panel now edits the saved list"
+    )
     assert told.last_action == "added", "the story goes on with what the admin did next"
 
 
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_an_addition_after_another_panel_disabled_the_feature_subscribes_nothing(
-    scenario_factory, deps, story,
+    scenario_factory,
+    deps,
+    story,
 ):
     first, second = await twitch.two_panels(scenario_factory, deps, LOCALE)
 
@@ -407,7 +420,8 @@ async def test_an_addition_after_another_panel_disabled_the_feature_subscribes_n
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_a_save_that_fails_after_the_subscription_lets_the_new_streamer_go(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     twitch.known_streamers(deps)
     seed_document(deps, twitch.FORM, twitch.ENABLED)
@@ -429,7 +443,8 @@ async def test_a_save_that_fails_after_the_subscription_lets_the_new_streamer_go
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_a_link_removed_on_both_exceptions_screens_redraws_the_saved_list(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     first, second = await _two_exceptions_screens(scenario_factory, deps)
 
@@ -446,7 +461,9 @@ async def test_a_link_removed_on_both_exceptions_screens_redraws_the_saved_list(
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_a_link_added_on_both_exceptions_screens_is_already_registered(
-    scenario_factory, deps, story,
+    scenario_factory,
+    deps,
+    story,
 ):
     first, second = await _two_exceptions_screens(scenario_factory, deps)
 
@@ -457,13 +474,16 @@ async def test_a_link_added_on_both_exceptions_screens_is_already_registered(
     assert _never_showed_a_copy_key(second)
     assert _told_it_is_already_registered(second)
     assert "spam.example.com" in _last_screen(second)
-    assert not _story_of(story, HELPER).finished_at, "the screen stays, so does its story"
+    assert not _story_of(story, HELPER).finished_at, (
+        "the screen stays, so does its story"
+    )
 
 
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_a_link_edited_onto_a_link_already_listed_is_refused(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     seed_document(deps, block_links.FORM, block_links.ENABLED)
     scenario = await scenario_factory(locale=LOCALE).start_command(block_links.FORM)
@@ -473,13 +493,16 @@ async def test_a_link_edited_onto_a_link_already_listed_is_refused(
     await block_links.type_link(scenario, "meusite.com.br", LOCALE)
 
     assert _links(deps) == ["meusite.com.br", "docs.example.org"]
-    assert told_listed_again(scenario, "block_links.form.steps.custom_links.steps.link.title", LOCALE), "refused where it is typed"
+    assert told_listed_again(
+        scenario, "block_links.form.steps.custom_links.steps.link.title", LOCALE
+    ), "refused where it is typed"
 
 
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_two_websites_turned_on_from_two_panels_both_stay_on(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     first, second = await _two_exceptions_screens(scenario_factory, deps)
 
@@ -510,7 +533,8 @@ async def test_a_website_turned_on_from_two_panels_stays_on(scenario_factory, de
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_a_refusal_whose_new_read_fails_keeps_the_panel_answering(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     from app.commands.twitch.service import FEATURE
 
@@ -539,7 +563,10 @@ async def test_a_refusal_whose_new_read_fails_keeps_the_panel_answering(
     ids=["pause", "unpause"],
 )
 async def test_a_pause_after_another_panel_disabled_the_feature_changes_nothing(
-    scenario_factory, deps, seeded, action,
+    scenario_factory,
+    deps,
+    seeded,
+    action,
 ):
     seed_document(deps, block_links.FORM, seeded)
     first, second = await two_panels(scenario_factory, block_links.FORM, LOCALE)
@@ -556,7 +583,8 @@ async def test_a_pause_after_another_panel_disabled_the_feature_changes_nothing(
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_an_edit_after_another_panel_disabled_the_feature_changes_nothing(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     seed_document(deps, block_links.FORM, block_links.ENABLED)
     first, second = await two_panels(scenario_factory, block_links.FORM, LOCALE)
@@ -576,7 +604,8 @@ async def test_an_edit_after_another_panel_disabled_the_feature_changes_nothing(
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_a_removal_whose_save_fails_never_unsubscribes_the_youtuber(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     youtube.known_channels(deps)
     seed_document(deps, youtube.FORM, youtube.TWO_ENTRIES)
@@ -597,7 +626,8 @@ async def test_a_removal_whose_save_fails_never_unsubscribes_the_youtuber(
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_an_edit_whose_new_youtuber_fails_never_unsubscribes_the_old_one(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     youtube.known_channels(deps)
     seed_document(deps, youtube.FORM, youtube.ENABLED)
@@ -615,13 +645,17 @@ async def test_an_edit_whose_new_youtuber_fails_never_unsubscribes_the_old_one(
     await scenario.click("done")
 
     assert _youtubers(deps) == ["pewdiepie"]
-    assert deps.youtube.unsubscribe_calls == [], "the youtuber still followed stays subscribed"
+    assert deps.youtube.unsubscribe_calls == [], (
+        "the youtuber still followed stays subscribed"
+    )
 
 
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_disable_lets_every_streamer_go_even_when_the_flag_write_fails(
-    scenario_factory, deps, monkeypatch,
+    scenario_factory,
+    deps,
+    monkeypatch,
 ):
     from app.forms.features import feature as feature_module
 
@@ -695,7 +729,8 @@ async def test_a_list_is_written_only_while_it_is_saved_exactly_as_read(deps):
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_an_item_change_keeps_the_shape_the_previous_release_reads(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     """v0.9.0 reads `{style, values}` and items of `{value, title, style, hidden,
     _raw_value}` entries, and rebuilds the whole list on its own saves: a change
@@ -738,7 +773,8 @@ async def test_an_item_change_keeps_the_shape_the_previous_release_reads(
 @pytest.mark.usefixtures("outside_dev")
 @pytest.mark.shared_contract("manager_form")
 async def test_removing_several_links_after_another_panel_removed_one_saves_none(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     """Removing several items at once is all or nothing (P4, beta.2).
 

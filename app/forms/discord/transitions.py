@@ -100,6 +100,7 @@ class Answering:
             # discord.py sets is_done() only once the answer's round trip returns.
             if self.interaction.response.is_done():
                 return False
+
             await answer()
             metrics.record_first_answer(self.interaction)
             return True
@@ -353,12 +354,14 @@ class Executor:
             lambda: self.response.edit_message(**payload)
         ):
             return
+
         await self.ack()
         await self.followup.edit_message(self.surface.message_id, **payload)
 
     async def _delete(self, message_id: int | None) -> None:
         if message_id is None:
             return
+
         try:
             await self.followup.delete_message(message_id)
         except discord.HTTPException as error:
@@ -547,9 +550,11 @@ class Executor:
         if kind in ("expired", "closed"):
             await self._close_with(kind)
             return
+
         if kind == "preview":
             await self._strip_controls()
             return
+
         if kind in ("error", "duplicate"):
             error_key = "item_already_registered" if kind == "duplicate" else "generic"
             card = response_error_card(error_key, self.locale)
@@ -581,6 +586,7 @@ class Executor:
             told = await self._send(view=closing.view())
             self.surface.closing, self.surface.closing_id = closing, told.id
             return
+
         await self._final(closing.view())
         self.surface.closing = closing
         self.surface.closing_id = self.surface.message_id
@@ -612,12 +618,14 @@ async def hold(surface: Surface, answering: Answering) -> None:
     if message is None or message.id != surface.message_id or surface.view is None:
         await answering.first(interaction.response.defer)
         return
+
     view = surface.view
     items = views.disable(view)
 
     if await answering.first(lambda: interaction.response.edit_message(view=view)):
         answering.held = Hold(view, items)
         return
+
     views.enable(items)
 
 
@@ -674,6 +682,7 @@ async def release(surface: Surface, answering: Answering) -> None:
     answering.held = Hold()
     if not held.items or surface.view is not held.view or surface.message_id is None:
         return
+
     views.enable(held.items)
     try:
         await answering.interaction.followup.edit_message(
@@ -712,10 +721,12 @@ def closed_payload(
             view.timeout = None
             view.add_item(discord.ui.ActionRow(button))
         return {"view": view}
+
     embed = surface.embed or base_embed("", "")
     embed.description = f"{embed.description or ''}\n\n{notice}".strip()
     if button is None:
         return {"embed": embed, "view": None}
+
     view_with_button = discord.ui.View(timeout=None)
     view_with_button.add_item(button)
     return {"embed": embed, "view": view_with_button}
@@ -744,9 +755,11 @@ async def expire_surface(
     """Close the message of a session that expired, while Discord still allows it."""
     if surface.message_id is None or surface.view is None:
         return
+
     age = time.monotonic() - (surface.touched_at or 0.0)
     if surface.webhook is None or age >= DiscordLimits.INTERACTION_TOKEN_SECONDS:
         return
+
     try:
         payload = closed_payload(surface, "expired", locale, feature, ids)
         await surface.webhook.edit_message(surface.message_id, **payload)

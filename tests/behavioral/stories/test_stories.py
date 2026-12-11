@@ -3,6 +3,7 @@ draws it: each story walks the real flows to its variant in both locales and sho
 the states it ends on, every variant of the catalog is a story or is listed as
 unshown with its reason, and two runs of the stories write the same payloads, custom
 ids left out, so the page shows the same screens on every build."""
+
 import os
 import subprocess
 import sys
@@ -34,8 +35,9 @@ CASES = [
 
 
 @pytest.mark.parametrize("story,locale", CASES)
-async def test_a_story_draws_its_variant(story, locale, scenario_factory, deps,
-                                         monkeypatch, story_writer):
+async def test_a_story_draws_its_variant(
+    story, locale, scenario_factory, deps, monkeypatch, story_writer
+):
     trace = CopyTrace().install(monkeypatch)
     walk = Walk(story, scenario_factory, deps, locale, monkeypatch)
     await story.run(walk)
@@ -81,16 +83,31 @@ def test_two_runs_of_the_stories_write_the_same_payloads(tmp_path):
     for run in ("first", "second"):
         folder = tmp_path / run
         done = subprocess.run(
-            [sys.executable, "-m", "pytest", "tests/behavioral/stories", "-q",
-             "-p", "no:cacheprovider", "-m", "not slow", "--stories", str(folder)],
-            cwd=ROOT, capture_output=True, text=True,
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "tests/behavioral/stories",
+                "-q",
+                "-p",
+                "no:cacheprovider",
+                "-m",
+                "not slow",
+                "--stories",
+                str(folder),
+            ],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
             env={**os.environ, "PYTHONHASHSEED": run == "first" and "1" or "2"},
         )
         assert done.returncode == 0, done.stdout[-2000:]
-        runs.append({
-            path.relative_to(folder): path.read_bytes()
-            for path in sorted(folder.rglob("*.json"))
-        })
+        runs.append(
+            {
+                path.relative_to(folder): path.read_bytes()
+                for path in sorted(folder.rglob("*.json"))
+            }
+        )
 
     first, second = runs
     assert len(first) == len(STORIES) * len(LOCALES) + 1

@@ -97,6 +97,7 @@ def keiko_admin_only(
         if not await may_configure(interaction):
             await refuse_member(interaction, _feature_of(self))
             return
+
         await func(self, interaction, *args, **kwargs)
 
     functools.update_wrapper(wrapper, func)

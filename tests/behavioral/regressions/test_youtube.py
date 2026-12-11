@@ -3,6 +3,7 @@
 per video, and never leaks the key or the secret; a renewal that ends itself ends whole
 however slow reminders-api is; and removing a youtuber or turning YouTube off never waits
 on YouTube."""
+
 import asyncio
 import base64
 import importlib
@@ -51,7 +52,6 @@ from app.integrations.youtube.hub import (
     insert_renewal_reminder,
     renew_youtube_subscription,
 )
-from tests.helpers.components import shown_titles
 from tests.behavioral.flows.common import GUILD_ID, open_manager, remove_item
 from tests.behavioral.flows.youtube import (
     FORM,
@@ -63,6 +63,7 @@ from tests.behavioral.flows.youtube import (
     submit_youtuber,
 )
 from tests.generators.moderations import recorded_server, seed_cog
+from tests.helpers.components import shown_titles
 from tests.helpers.youtube import (
     API_KEY,
     MRBEAST,
@@ -92,13 +93,19 @@ STRANGER = "UC-stranger-channel-0000"
 VIDEO_LINK = "https://www.youtube.com/watch?v=video-1"
 CLAIM = "claim:youtube:video:video-1"
 HOSTILE_BODY = (
-    "<yt:videoId></yt:videoId><yt:channelId></yt:channelId><published></published>" * 1000
+    "<yt:videoId></yt:videoId><yt:channelId></yt:channelId><published></published>"
+    * 1000
 ).encode()[: 64 * 1024]
-QUOTA_EXCEEDED = (403, {"error": {
-    "code": 403,
-    "message": "The request cannot be completed because you have exceeded your quota.",
-    "errors": [{"reason": "quotaExceeded"}],
-}})
+QUOTA_EXCEEDED = (
+    403,
+    {
+        "error": {
+            "code": 403,
+            "message": "The request cannot be completed because you have exceeded your quota.",
+            "errors": [{"reason": "quotaExceeded"}],
+        }
+    },
+)
 
 
 class FakeSSM:
@@ -146,31 +153,42 @@ def boot(monkeypatch):
 
 def follow(deps, guild_id, *youtubers, enabled=True):
     recorded_server(deps.mongo_client, guild_id)
-    seed_cog(deps.mongo_client, "notifications_youtube_video", {
-        "guild_id": str(guild_id),
-        "enabled": enabled,
-        "notifications": {"values": [
-            {
-                "youtuber": {"value": youtuber},
-                "channel": {"value": "100"},
-                "notification_messages": {"value": "{youtuber} posted: {video_link}"},
-            }
-            for youtuber in youtubers
-        ]},
-    })
+    seed_cog(
+        deps.mongo_client,
+        "notifications_youtube_video",
+        {
+            "guild_id": str(guild_id),
+            "enabled": enabled,
+            "notifications": {
+                "values": [
+                    {
+                        "youtuber": {"value": youtuber},
+                        "channel": {"value": "100"},
+                        "notification_messages": {
+                            "value": "{youtuber} posted: {video_link}"
+                        },
+                    }
+                    for youtuber in youtubers
+                ]
+            },
+        },
+    )
 
 
 def verify(hub, mode, topic, challenge="hub-challenge", url=URL, extra=None):
     """A GET shaped like the hub's verification (WebSub 5.3), from anyone, on any callback."""
     path, _, query = url.partition("?")
-    return hub.client.get(path, query_string={
-        **dict(parse_qsl(query)),
-        "hub.mode": mode,
-        "hub.topic": topic,
-        "hub.challenge": challenge,
-        "hub.lease_seconds": "432000",
-        **(extra or {}),
-    })
+    return hub.client.get(
+        path,
+        query_string={
+            **dict(parse_qsl(query)),
+            "hub.mode": mode,
+            "hub.topic": topic,
+            "hub.challenge": challenge,
+            "hub.lease_seconds": "432000",
+            **(extra or {}),
+        },
+    )
 
 
 def hub_verifies(hub, post, challenge="hub-challenge"):
@@ -194,7 +212,8 @@ def errors_in(caplog):
 def errors_of(caplog, flow):
     """The error records a flow logged with its context, whatever else was logged."""
     return [
-        record for record in errors_in(caplog)
+        record
+        for record in errors_in(caplog)
         if getattr(getattr(record, "context", None), "flow", None) == flow
     ]
 
@@ -208,6 +227,7 @@ def logged_text(caplog, traces):
 @contextmanager
 def time_limit(seconds):
     """Interrupt the block when it runs longer: a catastrophic regex would never return."""
+
     def interrupt(signum, frame):
         raise TimeoutError(f"still running after {seconds} s")
 
@@ -317,12 +337,16 @@ async def test_an_unsigned_notice_posts_nothing(hub):
     assert hub.channel.get_all_messages() == []
 
 
-@pytest.mark.parametrize("signature_of", [
-    lambda body: sign(body, secret="someone-else"),
-    lambda body: sign(body, method="sha256").replace("sha256=", "md5="),
-    lambda body: "sha1=",
-    lambda body: "sha1=ünicode",
-], ids=["another-secret", "unknown-method", "empty-digest", "non-ascii-digest"])
+@pytest.mark.parametrize(
+    "signature_of",
+    [
+        lambda body: sign(body, secret="someone-else"),
+        lambda body: sign(body, method="sha256").replace("sha256=", "md5="),
+        lambda body: "sha1=",
+        lambda body: "sha1=ünicode",
+    ],
+    ids=["another-secret", "unknown-method", "empty-digest", "non-ascii-digest"],
+)
 async def test_a_wrongly_signed_notice_posts_nothing(hub, signature_of):
     hub.google.videos["video-1"] = PEWDIEPIE
     body = atom()
@@ -349,7 +373,11 @@ async def test_a_video_is_announced_once(hub, second_notice):
     """A replay, or YouTube's own second notice when a title is edited minutes later."""
     hub.google.videos["video-1"] = PEWDIEPIE
     first = atom()
-    second = first if second_notice == "replayed" else atom(edited_after=timedelta(minutes=3))
+    second = (
+        first
+        if second_notice == "replayed"
+        else atom(edited_after=timedelta(minutes=3))
+    )
 
     notify(hub, first, sign(first))
     notify(hub, second, sign(second))
@@ -375,7 +403,10 @@ def live_details(state):
     """What YouTube says of a live that is scheduled, on air or over."""
     now = datetime.now(timezone.utc).replace(microsecond=0)
     if state == "scheduled":
-        return "upcoming", {"scheduledStartTime": (now + timedelta(hours=2)).isoformat()}
+        return "upcoming", {
+            "scheduledStartTime": (now + timedelta(hours=2)).isoformat()
+        }
+
     if state == "live-now":
         return "live", {"actualStartTime": (now - timedelta(minutes=1)).isoformat()}
     return "none", {
@@ -435,7 +466,9 @@ async def test_a_video_youtube_cannot_see_yet_is_left_for_the_hub_to_retry(hub):
 
     assert first.status_code == 503
     assert retry.status_code == 204
-    assert len(hub.channel.get_all_messages()) == 1, "the retry is not mistaken for a replay"
+    assert len(hub.channel.get_all_messages()) == 1, (
+        "the retry is not mistaken for a replay"
+    )
 
 
 async def test_a_video_youtube_never_shows_is_left_for_the_hub_to_retry_a_few_times(
@@ -461,6 +494,7 @@ async def test_a_video_youtube_does_not_show_while_redis_is_down_is_left_to_the_
     hub, deps, monkeypatch
 ):
     """Without Redis the deliveries cannot be counted, so the hub delivers again."""
+
     def redis_is_down(*args, **kwargs):
         raise redis.exceptions.ConnectionError("Connection refused")
 
@@ -473,7 +507,9 @@ async def test_a_video_youtube_does_not_show_while_redis_is_down_is_left_to_the_
 
 
 @pytest.mark.parametrize("endpoint", ["channels", "videos"])
-async def test_a_notice_youtube_fails_to_describe_is_left_for_the_hub_to_retry(hub, endpoint):
+async def test_a_notice_youtube_fails_to_describe_is_left_for_the_hub_to_retry(
+    hub, endpoint
+):
     """The claim waits for the channel, the video and the followers, so a retry still counts."""
     hub.google.videos["video-1"] = PEWDIEPIE
     hub.google.outages[endpoint] = 1
@@ -489,7 +525,9 @@ async def test_a_notice_youtube_fails_to_describe_is_left_for_the_hub_to_retry(h
 
 
 async def test_a_notice_that_cannot_reach_the_bot_is_left_for_the_hub_to_retry(
-    hub, deps, caplog,
+    hub,
+    deps,
+    caplog,
 ):
     """A claim taken for an announcement that was never handed over is given back."""
     hub.google.videos["video-1"] = PEWDIEPIE
@@ -531,7 +569,9 @@ async def test_a_server_keiko_cannot_reach_does_not_stop_the_others(hub, deps, c
     deps.mongo_client.guild.notifications_youtube_video.delete_many({})
     follow(deps, 4004, "pewdiepie")
     follow(deps, deps.guild.id, "pewdiepie")
-    deps.bot.get_guild = lambda guild_id: deps.guild if int(guild_id) == deps.guild.id else None
+    deps.bot.get_guild = lambda guild_id: (
+        deps.guild if int(guild_id) == deps.guild.id else None
+    )
     hub.google.videos["video-1"] = PEWDIEPIE
     body = atom()
 
@@ -540,12 +580,17 @@ async def test_a_server_keiko_cannot_reach_does_not_stop_the_others(hub, deps, c
         await settle()
 
     assert response.status_code == 204
-    assert len(hub.channel.get_all_messages()) == 1, "the server after the missing one still hears"
+    assert len(hub.channel.get_all_messages()) == 1, (
+        "the server after the missing one still hears"
+    )
     assert errors_in(caplog) == [], "a server Keiko left is a warning, not an error"
 
 
 async def test_a_server_that_refuses_the_announcement_is_counted(
-    hub, deps, analytics_events, caplog,
+    hub,
+    deps,
+    analytics_events,
+    caplog,
 ):
     closed = create_guild(id=5005, name="Closed", channels=["news"])
     closed.text_channels[0]._send.side_effect = discord.Forbidden(
@@ -562,8 +607,11 @@ async def test_a_server_that_refuses_the_announcement_is_counted(
         await settle()
 
     assert len(hub.channel.get_all_messages()) == 1
-    refused = [event["guild_id"] for event in analytics_events
-               if event["type"] == "value.blocked_by_permission"]
+    refused = [
+        event["guild_id"]
+        for event in analytics_events
+        if event["type"] == "value.blocked_by_permission"
+    ]
     assert refused == [str(closed.id)]
     assert errors_in(caplog) == [], "a missing permission is a warning, not an error"
 
@@ -582,7 +630,9 @@ async def test_an_unexpected_delivery_failure_is_an_error_with_its_context(hub, 
     assert errors[0].exc_info is not None, "the traceback travels with the error"
 
 
-async def test_an_unexpected_error_inside_the_send_is_an_error_not_a_missing_server(hub, caplog):
+async def test_an_unexpected_error_inside_the_send_is_an_error_not_a_missing_server(
+    hub, caplog
+):
     """A real `KeyError` used to be caught as `LookupError` and read as a missing server."""
     hub.channel._send.side_effect = KeyError("embed")
     hub.google.videos["video-1"] = PEWDIEPIE
@@ -607,7 +657,9 @@ async def test_an_announcement_waits_until_the_bot_is_ready(hub, deps):
     await asyncio.sleep(0.05)
 
     assert response.status_code == 204
-    assert hub.channel.get_all_messages() == [], "nothing is sent before the bot sees its guilds"
+    assert hub.channel.get_all_messages() == [], (
+        "nothing is sent before the bot sees its guilds"
+    )
 
     ready.set()
     await settle()
@@ -617,6 +669,7 @@ async def test_an_announcement_waits_until_the_bot_is_ready(hub, deps):
 
 async def test_the_claim_and_its_expiry_are_one_command(hub, deps, monkeypatch):
     """A Redis error between INCRBY and EXPIRE left a claim that never expired, and no video."""
+
     def expire_times_out(*args, **kwargs):
         raise redis.exceptions.TimeoutError("Timeout reading from socket")
 
@@ -662,10 +715,14 @@ async def test_a_notice_without_a_token_is_gone(hub):
     assert hub.channel.get_all_messages() == []
 
 
-@pytest.mark.parametrize("url", [
-    callback(MRBEAST),
-    f"{URL}?token={'0' * 32}",
-], ids=["another-channels-token", "made-up-token"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        callback(MRBEAST),
+        f"{URL}?token={'0' * 32}",
+    ],
+    ids=["another-channels-token", "made-up-token"],
+)
 async def test_a_notice_on_a_callback_that_is_not_its_channels_is_refused(hub, url):
     hub.google.videos["video-1"] = PEWDIEPIE
     body = atom()
@@ -687,13 +744,19 @@ async def test_the_hub_challenge_is_echoed_as_plain_text(hub):
     assert response.mimetype == "text/plain"
 
 
-@pytest.mark.parametrize("keiko_asked", [False, True], ids=["nothing-asked", "keiko-just-asked"])
-@pytest.mark.parametrize("topic", [
-    TOPIC.format(PEWDIEPIE),
-    TOPIC.format(STRANGER),
-    "https://example.com/anything",
-    "http://[",
-], ids=["followed-channel", "unfollowed-channel", "foreign-topic", "malformed-topic"])
+@pytest.mark.parametrize(
+    "keiko_asked", [False, True], ids=["nothing-asked", "keiko-just-asked"]
+)
+@pytest.mark.parametrize(
+    "topic",
+    [
+        TOPIC.format(PEWDIEPIE),
+        TOPIC.format(STRANGER),
+        "https://example.com/anything",
+        "http://[",
+    ],
+    ids=["followed-channel", "unfollowed-channel", "foreign-topic", "malformed-topic"],
+)
 async def test_a_subscription_without_keikos_token_is_refused(hub, topic, keiko_asked):
     """The takeover path: someone asks the hub to subscribe Keiko's bare callback with their
     own secret, and the hub verifies it there, without the token."""
@@ -706,13 +769,19 @@ async def test_a_subscription_without_keikos_token_is_refused(hub, topic, keiko_
     assert "take-over" not in response.get_data(as_text=True)
 
 
-@pytest.mark.parametrize("stranger_url", [
-    URL,
-    f"{URL}?token={'0' * 32}",
-    callback(MRBEAST),
-], ids=["no-token", "made-up-token", "another-channels-token"])
+@pytest.mark.parametrize(
+    "stranger_url",
+    [
+        URL,
+        f"{URL}?token={'0' * 32}",
+        callback(MRBEAST),
+    ],
+    ids=["no-token", "made-up-token", "another-channels-token"],
+)
 @pytest.mark.parametrize("mode", ["subscribe", "unsubscribe"])
-async def test_a_stranger_cannot_confirm_or_spend_keikos_verification(hub, mode, stranger_url):
+async def test_a_stranger_cannot_confirm_or_spend_keikos_verification(
+    hub, mode, stranger_url
+):
     """A stranger's own GET used to spend Keiko's pending mark, so the hub's real
     verification was refused and the channel went silent when its lease ended."""
     keiko_asks(hub, mode, PEWDIEPIE)
@@ -728,7 +797,9 @@ async def test_a_stranger_cannot_confirm_or_spend_keikos_verification(hub, mode,
 async def test_a_topic_that_is_not_the_channels_feed_is_refused_on_its_callback(hub):
     """The token names a channel; the topic must still be that channel's own feed."""
     response = verify(
-        hub, "subscribe", f"https://example.com/feed?channel_id={PEWDIEPIE}",
+        hub,
+        "subscribe",
+        f"https://example.com/feed?channel_id={PEWDIEPIE}",
         url=callback(PEWDIEPIE),
     )
 
@@ -736,24 +807,32 @@ async def test_a_topic_that_is_not_the_channels_feed_is_refused_on_its_callback(
 
 
 async def test_a_denial_from_the_hub_is_an_error_naming_the_channel_never_the_reason(
-    hub, caplog,
+    hub,
+    caplog,
 ):
     """Only the hub knows the token, so a denial on it is the hub's, like a renewal it refuses."""
     with caplog.at_level("INFO"):
         denied = verify(
-            hub, "denied", TOPIC.format(PEWDIEPIE), url=callback(PEWDIEPIE),
+            hub,
+            "denied",
+            TOPIC.format(PEWDIEPIE),
+            url=callback(PEWDIEPIE),
             extra={"hub.reason": "**pwned-reason** [click](https://evil.test)"},
         )
         forged = verify(
-            hub, "denied", TOPIC.format(PEWDIEPIE),
+            hub,
+            "denied",
+            TOPIC.format(PEWDIEPIE),
             extra={"hub.reason": "**pwned-reason** without the token"},
         )
 
-    assert denied.status_code == 404 and forged.status_code == 404, "nothing is confirmed"
-    denials = errors_of(caplog, "youtube_subscription")
-    assert [record.context.extra["youtube_channel_id"] for record in denials] == [PEWDIEPIE], (
-        "the hub's own denial is one error; a stranger's, without the token, is none"
+    assert denied.status_code == 404 and forged.status_code == 404, (
+        "nothing is confirmed"
     )
+    denials = errors_of(caplog, "youtube_subscription")
+    assert [record.context.extra["youtube_channel_id"] for record in denials] == [
+        PEWDIEPIE
+    ], "the hub's own denial is one error; a stranger's, without the token, is none"
     assert "pwned" not in logged_text(caplog, hub.traces)
 
 
@@ -765,7 +844,9 @@ async def test_a_token_confirms_only_its_own_channel(hub):
     assert response.status_code == 404
 
 
-@pytest.mark.parametrize("mode", ["denied", "**everyone**", ""], ids=["denied", "made-up", "empty"])
+@pytest.mark.parametrize(
+    "mode", ["denied", "**everyone**", ""], ids=["denied", "made-up", "empty"]
+)
 async def test_only_a_subscribe_or_an_unsubscribe_is_confirmed(hub, mode):
     response = verify(hub, mode, TOPIC.format(PEWDIEPIE), url=callback(PEWDIEPIE))
 
@@ -801,20 +882,34 @@ async def test_a_request_that_timed_out_can_still_be_confirmed(hub):
 
 
 async def test_a_refused_verification_names_its_mode_and_channel_never_what_a_stranger_wrote(
-    hub, caplog,
+    hub,
+    caplog,
 ):
     """The refusal reaches the log channel, so nothing a stranger chose is written there."""
     with caplog.at_level("INFO"):
         verify(hub, "subscribe", TOPIC.format(PEWDIEPIE), "first-secret-challenge")
-        verify(hub, "unsubscribe", "https://example.com/anything", "second-secret-challenge")
-        verify(hub, "subscribe", TOPIC.format(PEWDIEPIE), url=f"{URL}?token=made-up-token-text")
-        verify(hub, "**pwned-mode** [click](https://evil.test)", TOPIC.format(PEWDIEPIE))
+        verify(
+            hub,
+            "unsubscribe",
+            "https://example.com/anything",
+            "second-secret-challenge",
+        )
+        verify(
+            hub,
+            "subscribe",
+            TOPIC.format(PEWDIEPIE),
+            url=f"{URL}?token=made-up-token-text",
+        )
+        verify(
+            hub, "**pwned-mode** [click](https://evil.test)", TOPIC.format(PEWDIEPIE)
+        )
         verify(hub, "subscribe", TOPIC.format("UC **pwned-channel** @here"))
         verify(hub, "subscribe", TOPIC.format("UC_[click](https://evil.test)"))
         verify(hub, "subscribe", TOPIC.format("UC" + "LongStrangerChosenId" * 3))
 
     refusals = [
-        record.getMessage() for record in caplog.records
+        record.getMessage()
+        for record in caplog.records
         if "verification refused" in record.getMessage()
     ]
     assert len(refusals) == 7
@@ -824,10 +919,19 @@ async def test_a_refused_verification_names_its_mode_and_channel_never_what_a_st
     assert f"an unknown mode of channel {PEWDIEPIE}" in refusals[3]
     assert "subscribe of an unknown channel" in refusals[4]
     assert "subscribe of an unknown channel" in refusals[5]
-    assert "subscribe of an unknown channel" in refusals[6], "a channel id is UC and 22 more"
+    assert "subscribe of an unknown channel" in refusals[6], (
+        "a channel id is UC and 22 more"
+    )
     written = logged_text(caplog, hub.traces)
-    for stranger_text in ("secret-challenge", "made-up-token-text", "pwned", "@here",
-                          "evil.test", "[click]", "LongStrangerChosenId"):
+    for stranger_text in (
+        "secret-challenge",
+        "made-up-token-text",
+        "pwned",
+        "@here",
+        "evil.test",
+        "[click]",
+        "LongStrangerChosenId",
+    ):
         assert stranger_text not in written
 
 
@@ -882,11 +986,15 @@ async def test_every_call_to_youtube_gives_up_after_a_timeout(hub):
     assert hub.google.timeouts == [Commands.YOUTUBE_TIMEOUT_SECONDS] * 5
 
 
-@pytest.mark.parametrize("lookup", [
-    lambda youtube: youtube.get_channel_id_from_username("pewdiepie"),
-    lambda youtube: youtube.get_channel_info(PEWDIEPIE),
-    lambda youtube: youtube.get_video_info("video-1"),
-], ids=["channel-id", "channel", "video"])
+@pytest.mark.parametrize(
+    "lookup",
+    [
+        lambda youtube: youtube.get_channel_id_from_username("pewdiepie"),
+        lambda youtube: youtube.get_channel_info(PEWDIEPIE),
+        lambda youtube: youtube.get_video_info("video-1"),
+    ],
+    ids=["channel-id", "channel", "video"],
+)
 async def test_a_data_api_error_is_raised_never_read_as_not_found(hub, lookup):
     hub.google.videos["video-1"] = PEWDIEPIE
     hub.google.errors.update(channels=QUOTA_EXCEEDED, videos=QUOTA_EXCEEDED)
@@ -917,7 +1025,9 @@ async def test_a_channel_or_video_youtube_does_not_have_is_not_an_error(hub):
     assert hub.youtube.get_video_info("missing") is None
 
 
-async def test_a_renewal_youtube_answers_with_an_error_is_tried_again_in_an_hour(hub, deps):
+async def test_a_renewal_youtube_answers_with_an_error_is_tried_again_in_an_hour(
+    hub, deps
+):
     """Read as a missing channel, a quota error moved the renewal four days on without
     subscribing; Keiko now tries again itself an hour later."""
     await insert_renewal_reminder(7001, "pewdiepie")
@@ -945,7 +1055,9 @@ async def test_a_data_api_failure_holds_no_trace_of_the_api_key(hub):
         hub.youtube.get_channel_id_from_username("pewdiepie")
 
     error = raised.value
-    assert API_KEY not in repr(error.__cause__) and API_KEY not in repr(error.__context__)
+    assert API_KEY not in repr(error.__cause__) and API_KEY not in repr(
+        error.__context__
+    )
     assert API_KEY not in "".join(traceback.format_exception(error))
 
 
@@ -965,7 +1077,9 @@ async def test_the_api_key_never_reaches_the_logs(hub, caplog, endpoint):
 
 
 async def test_the_start_subscribes_every_followed_channel_again_with_the_secret(
-    hub, deps, caplog,
+    hub,
+    deps,
+    caplog,
 ):
     """Subscriptions made before the secret existed are unsigned until renewed."""
     follow(deps, 2002, "pewdiepie", "mrbeast")
@@ -976,15 +1090,20 @@ async def test_the_start_subscribes_every_followed_channel_again_with_the_secret
     with caplog.at_level("INFO"):
         await YoutubeRenewals(deps.bot).resubscribe_youtube()
 
-    assert sorted(post["hub.topic"] for post in hub.google.hub_posts) == sorted([
-        TOPIC.format(MRBEAST), TOPIC.format(PEWDIEPIE),
-    ])
+    assert sorted(post["hub.topic"] for post in hub.google.hub_posts) == sorted(
+        [
+            TOPIC.format(MRBEAST),
+            TOPIC.format(PEWDIEPIE),
+        ]
+    )
     assert {post["hub.secret"] for post in hub.google.hub_posts} == {SECRET}
     assert {post["hub.callback"] for post in hub.google.hub_posts} == {
         f"{WEBHOOK_URL}/youtube?token={token_of(MRBEAST)}",
         f"{WEBHOOK_URL}/youtube?token={token_of(PEWDIEPIE)}",
     }, "the start moves every followed channel to its tokened callback"
-    assert "**ghost**" in caplog.text, "a youtuber is named in bold, like the rest of the log"
+    assert "**ghost**" in caplog.text, (
+        "a youtuber is named in bold, like the rest of the log"
+    )
 
 
 async def test_the_start_counts_only_the_channels_the_hub_accepted(hub, deps, caplog):
@@ -998,7 +1117,9 @@ async def test_the_start_counts_only_the_channels_the_hub_accepted(hub, deps, ca
     assert "renewed — 1 of 2" in caplog.text
 
 
-async def test_the_start_stamps_every_youtuber_the_hub_took_again(hub, deps, monkeypatch):
+async def test_the_start_stamps_every_youtuber_the_hub_took_again(
+    hub, deps, monkeypatch
+):
 
     moment = datetime(2026, 10, 1, 15, 0, tzinfo=timezone(timedelta(hours=-3)))
 
@@ -1015,12 +1136,20 @@ async def test_the_start_stamps_every_youtuber_the_hub_took_again(hub, deps, mon
 
     await youtube_hub.resubscribe_followed_channels()
 
-    stamped = (await data().keiko_subscriptions.subscription_state("youtube", "pewdiepie")).get("hub_confirmed_at")
-    assert stamped is not None and stamped.astimezone(timezone.utc) == moment.astimezone(timezone.utc)
-    assert await data().keiko_subscriptions.subscription_state("youtube", "mrbeast") == {}, "the hub said 503"
+    stamped = (
+        await data().keiko_subscriptions.subscription_state("youtube", "pewdiepie")
+    ).get("hub_confirmed_at")
+    assert stamped is not None and stamped.astimezone(
+        timezone.utc
+    ) == moment.astimezone(timezone.utc)
+    assert (
+        await data().keiko_subscriptions.subscription_state("youtube", "mrbeast") == {}
+    ), "the hub said 503"
 
 
-async def test_an_answer_from_the_hub_keeps_neither_the_exception_nor_the_secrets_it_held(hub):
+async def test_an_answer_from_the_hub_keeps_neither_the_exception_nor_the_secrets_it_held(
+    hub,
+):
     """`requests` keeps the request on its exceptions, and the request's body holds the hub
     secret and the callback token."""
     hub.google.outages["hub"] = 1
@@ -1034,7 +1163,9 @@ async def test_an_answer_from_the_hub_keeps_neither_the_exception_nor_the_secret
         assert secret not in repr(answer)
 
 
-async def test_the_youtube_renewals_cog_renews_the_subscriptions_once_when_it_loads(hub, deps):
+async def test_the_youtube_renewals_cog_renews_the_subscriptions_once_when_it_loads(
+    hub, deps
+):
     from app.commands.youtube.cog import YoutubeRenewals
 
     deps.bot.wait_until_ready = AsyncMock()
@@ -1047,7 +1178,9 @@ async def test_the_youtube_renewals_cog_renews_the_subscriptions_once_when_it_lo
         await asyncio.sleep(0.01)
     await cog.cog_unload()
 
-    assert [post["hub.topic"] for post in hub.google.hub_posts] == [TOPIC.format(PEWDIEPIE)]
+    assert [post["hub.topic"] for post in hub.google.hub_posts] == [
+        TOPIC.format(PEWDIEPIE)
+    ]
 
 
 async def test_nothing_subscribes_at_start_in_dev(hub, deps):
@@ -1126,12 +1259,16 @@ class SlowReminders(ReminderWebhook):
     """The real credential check, with a reminders-api slower than the webhook waits."""
 
     def __init__(self):
-        super().__init__(SimpleNamespace(config=SimpleNamespace(
-            WEBHOOK_URL="https://keiko.test/v1/webhooks",
-            REMINDER_APPLICATION_ID="1",
-            REMINDER_API_KEY="api-key",
-            REMINDER_AUTH_PASSWORD=PASSWORD,
-        )))
+        super().__init__(
+            SimpleNamespace(
+                config=SimpleNamespace(
+                    WEBHOOK_URL="https://keiko.test/v1/webhooks",
+                    REMINDER_APPLICATION_ID="1",
+                    REMINDER_API_KEY="api-key",
+                    REMINDER_AUTH_PASSWORD=PASSWORD,
+                )
+            )
+        )
         self.created = []
         self.deleted = []
 
@@ -1165,9 +1302,15 @@ def renewal_fired(keiko):
     token = base64.b64encode(f"{REMINDER_AUTH_USER}:{PASSWORD}".encode()).decode()
     return keiko.client.post(
         REMINDER_URL,
-        json={"reminders_notified": [
-            {"id": RENEWAL_REMINDER, "title": "youtube_notification", "notes": "pewdiepie"},
-        ]},
+        json={
+            "reminders_notified": [
+                {
+                    "id": RENEWAL_REMINDER,
+                    "title": "youtube_notification",
+                    "notes": "pewdiepie",
+                },
+            ]
+        },
         headers={"Authorization": f"Basic {token}"},
     )
 
@@ -1219,11 +1362,15 @@ async def test_a_renewal_slower_than_the_webhook_waits_still_forgets_its_row(kei
 async def test_a_renewal_waiting_behind_a_slow_subscribe_ends_whole_when_sent_again(
     keiko,
 ):
-    seed_cog(keiko.mongo, "notifications_youtube_video", {
-        "guild_id": "4343",
-        "enabled": True,
-        "notifications": {"values": [{"youtuber": {"value": "mrbeast"}}]},
-    })
+    seed_cog(
+        keiko.mongo,
+        "notifications_youtube_video",
+        {
+            "guild_id": "4343",
+            "enabled": True,
+            "notifications": {"values": [{"youtuber": {"value": "mrbeast"}}]},
+        },
+    )
     taken = HubAnswer(HubOutcome.DONE, "the hub answered 202", 202)
     subscribing = asyncio.ensure_future(ensure_renewal("mrbeast", taken))
     await asyncio.sleep(0.05)
@@ -1249,6 +1396,7 @@ CLOCK = datetime(2026, 10, 1, 15, 0, tzinfo=ZoneInfo("America/Sao_Paulo"))
 @pytest.fixture
 def clock(monkeypatch):
     """The moment a new renewal is scheduled from, where reminders-api reads it."""
+
     class Clock:
         @classmethod
         def now(cls, tz=None):
@@ -1260,15 +1408,17 @@ def clock(monkeypatch):
 def youtube_answers(deps, trouble):
     """YouTube timing out, refusing with a quota error, or its hub answering 503."""
     if trouble == "hub-503":
-        deps.youtube.unsubscribe_from_new_video_event = (
-            lambda channel_id: SimpleNamespace(status_code=503)
+        deps.youtube.unsubscribe_from_new_video_event = lambda channel_id: (
+            SimpleNamespace(status_code=503)
         )
         return
 
     def fail(*args, **kwargs):
         if trouble == "timeout":
             raise requests.Timeout("YouTube did not answer in 10 s")
-        raise youtube_integration.YoutubeAPIError("YouTube's channels answered 403 (quotaExceeded)")
+        raise youtube_integration.YoutubeAPIError(
+            "YouTube's channels answered 403 (quotaExceeded)"
+        )
 
     deps.youtube.get_channel_id_from_username = fail
 
@@ -1282,9 +1432,11 @@ async def followed(deps):
 
 def unsubscribe_errors(caplog):
     return [
-        record.context.extra["youtuber"] for record in caplog.records
+        record.context.extra["youtuber"]
+        for record in caplog.records
         if record.levelno >= logging.ERROR
-        and getattr(getattr(record, "context", None), "flow", None) == "youtube_unsubscribe"
+        and getattr(getattr(record, "context", None), "flow", None)
+        == "youtube_unsubscribe"
     ]
 
 
@@ -1295,7 +1447,10 @@ def told_it_could_not_be_processed(scenario):
 
 @pytest.mark.parametrize("trouble", ["timeout", "data-api-error", "hub-503"])
 async def test_removing_a_youtuber_completes_whatever_youtube_answers(
-    scenario_factory, deps, caplog, trouble,
+    scenario_factory,
+    deps,
+    caplog,
+    trouble,
 ):
     """Removing a youtuber completes whatever YouTube answers.
 
@@ -1325,7 +1480,9 @@ async def test_removing_a_youtuber_completes_whatever_youtube_answers(
     the change is saved: a hub that cannot take it now gets Keiko's renewal an hour later, with
     a warning, and one that refuses it is an error with its context.
     """
-    scenario = await open_manager(scenario_factory, deps, "en-us", FORM, seed_two_entries)
+    scenario = await open_manager(
+        scenario_factory, deps, "en-us", FORM, seed_two_entries
+    )
     await insert_renewal_reminder(7001, "pewdiepie")
     youtube_answers(deps, trouble)
 
@@ -1334,21 +1491,31 @@ async def test_removing_a_youtuber_completes_whatever_youtube_answers(
 
     assert await followed(deps) == ["mrbeast"]
     assert unsubscribe_errors(caplog) == ["pewdiepie"]
-    assert await find_reminder_by_value("pewdiepie") is not None, "kept until it finds nobody follows"
+    assert await find_reminder_by_value("pewdiepie") is not None, (
+        "kept until it finds nobody follows"
+    )
 
 
-@pytest.mark.parametrize("trouble", [None, "data-api-error"], ids=["hub-takes-it", "data-api-error"])
+@pytest.mark.parametrize(
+    "trouble", [None, "data-api-error"], ids=["hub-takes-it", "data-api-error"]
+)
 async def test_the_renewal_an_unsubscribe_leaves_behind_drops_itself(
-    scenario_factory, deps, trouble,
+    scenario_factory,
+    deps,
+    trouble,
 ):
     """The unsubscribe never deletes the renewal, whatever the hub says; the renewal does."""
-    scenario = await open_manager(scenario_factory, deps, "en-us", FORM, seed_two_entries)
+    scenario = await open_manager(
+        scenario_factory, deps, "en-us", FORM, seed_two_entries
+    )
     await insert_renewal_reminder(7001, "pewdiepie")
     if trouble:
         youtube_answers(deps, trouble)
     await remove_item(scenario, "notifications$0")
 
-    assert await find_reminder_by_value("pewdiepie") is not None, "the unsubscribe leaves it"
+    assert await find_reminder_by_value("pewdiepie") is not None, (
+        "the unsubscribe leaves it"
+    )
     await asyncio.to_thread(renew_youtube_subscription, 7001)
 
     assert await find_reminder_by_id(7001) is None
@@ -1358,7 +1525,10 @@ async def test_the_renewal_an_unsubscribe_leaves_behind_drops_itself(
 
 @pytest.mark.parametrize("trouble", ["timeout", "data-api-error", "hub-503"])
 async def test_turning_youtube_off_completes_whatever_youtube_answers(
-    scenario_factory, deps, caplog, trouble,
+    scenario_factory,
+    deps,
+    caplog,
+    trouble,
 ):
     scenario = await open_manager(scenario_factory, deps, "en-us", FORM, seed)
     youtube_answers(deps, trouble)
@@ -1402,7 +1572,10 @@ SAVED_BEFORE = {"setup": None, "add": ["pewdiepie"], "edit": ["pewdiepie"]}
 @pytest.mark.parametrize("trouble", ["timeout", "data-api-error"])
 @pytest.mark.parametrize("change", ["setup", "add", "edit"])
 async def test_a_change_that_needs_the_channel_fails_as_a_timeout_does(
-    scenario_factory, deps, change, trouble,
+    scenario_factory,
+    deps,
+    change,
+    trouble,
 ):
     deps.bot.config.is_dev = lambda: False
     scenario, commit = await CHANGES[change](scenario_factory, deps)
@@ -1420,7 +1593,9 @@ async def test_a_change_that_needs_the_channel_fails_as_a_timeout_does(
 
 @pytest.mark.parametrize("trouble", ["timeout", "data-api-error"])
 async def test_a_failed_edit_leaves_the_youtuber_still_followed_with_its_renewal(
-    scenario_factory, deps, trouble,
+    scenario_factory,
+    deps,
+    trouble,
 ):
     """The new youtuber is subscribed before the edit is saved; its lookup fails here."""
     deps.bot.config.is_dev = lambda: False
@@ -1437,7 +1612,8 @@ async def test_a_failed_edit_leaves_the_youtuber_still_followed_with_its_renewal
 
 
 async def test_an_edit_that_fails_after_the_old_name_was_unsubscribed_keeps_its_renewal(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
     """The new name is subscribed before the edit is saved and the old one is let go only
     after it; here the lookup of the new name failed, so neither happened."""
@@ -1448,7 +1624,9 @@ async def test_an_edit_that_fails_after_the_old_name_was_unsubscribed_keeps_its_
 
     def only_the_old_name(username):
         if username.lower().lstrip("@") == "mrbeast":
-            raise youtube_integration.YoutubeAPIError("YouTube's channels did not answer: ReadTimeout")
+            raise youtube_integration.YoutubeAPIError(
+                "YouTube's channels did not answer: ReadTimeout"
+            )
         return look_up(username)
 
     deps.youtube.get_channel_id_from_username = only_the_old_name
@@ -1462,20 +1640,29 @@ async def test_an_edit_that_fails_after_the_old_name_was_unsubscribed_keeps_its_
 
 
 async def test_removing_a_youtuber_a_paused_server_still_follows_keeps_the_hub_subscribed(
-    scenario_factory, deps,
+    scenario_factory,
+    deps,
 ):
-    scenario = await open_manager(scenario_factory, deps, "en-us", FORM, seed_two_entries)
-    seed_cog(deps.mongo_client, FORM, {
-        "guild_id": "999",
-        "enabled": False,
-        "notifications": {"values": [{"youtuber": {"value": "pewdiepie"}}]},
-    })
+    scenario = await open_manager(
+        scenario_factory, deps, "en-us", FORM, seed_two_entries
+    )
+    seed_cog(
+        deps.mongo_client,
+        FORM,
+        {
+            "guild_id": "999",
+            "enabled": False,
+            "notifications": {"values": [{"youtuber": {"value": "pewdiepie"}}]},
+        },
+    )
     await insert_renewal_reminder(7001, "pewdiepie")
 
     await remove_item(scenario, "notifications$0")
 
     assert await followed(deps) == ["mrbeast"]
-    assert deps.youtube.unsubscribe_calls == [], "the paused server unpauses still subscribed"
+    assert deps.youtube.unsubscribe_calls == [], (
+        "the paused server unpauses still subscribed"
+    )
     assert await find_reminder_by_value("pewdiepie") is not None
 
 
@@ -1512,7 +1699,9 @@ def other_youtube_feature(monkeypatch):
 
 
 async def test_a_channel_another_youtube_command_follows_keeps_its_hub_subscription(
-    scenario_factory, deps, other_youtube_feature,
+    scenario_factory,
+    deps,
+    other_youtube_feature,
 ):
     """Letting a youtuber go from the videos never ends the hub subscription another
     YouTube command still needs.
@@ -1529,7 +1718,9 @@ async def test_a_channel_another_youtube_command_follows_keeps_its_hub_subscript
     follows it.
     """
     other_youtube_feature.names.add("pewdiepie")
-    scenario = await open_manager(scenario_factory, deps, "en-us", FORM, seed_two_entries)
+    scenario = await open_manager(
+        scenario_factory, deps, "en-us", FORM, seed_two_entries
+    )
     await insert_renewal_reminder(7001, "pewdiepie")
 
     await remove_item(scenario, "notifications$0")
@@ -1540,16 +1731,21 @@ async def test_a_channel_another_youtube_command_follows_keeps_its_hub_subscript
 
 
 async def test_the_start_subscribes_the_channels_every_youtube_command_follows(
-    hub, deps, other_youtube_feature,
+    hub,
+    deps,
+    other_youtube_feature,
 ):
     other_youtube_feature.names.add("mrbeast")
     from app.commands.youtube.cog import YoutubeRenewals
 
     await YoutubeRenewals(deps.bot).resubscribe_youtube()
 
-    assert sorted(post["hub.topic"] for post in hub.google.hub_posts) == sorted([
-        TOPIC.format(MRBEAST), TOPIC.format(PEWDIEPIE),
-    ])
+    assert sorted(post["hub.topic"] for post in hub.google.hub_posts) == sorted(
+        [
+            TOPIC.format(MRBEAST),
+            TOPIC.format(PEWDIEPIE),
+        ]
+    )
 
 
 def renewal_created(deps):
@@ -1565,18 +1761,28 @@ def renewal_created(deps):
 
 @pytest.mark.parametrize("status", [503, 429])
 async def test_a_youtuber_added_while_the_hub_cannot_take_it_is_saved_and_tried_again_in_an_hour(
-    scenario_factory, deps, caplog, clock, status,
+    scenario_factory,
+    deps,
+    caplog,
+    clock,
+    status,
 ):
     deps.bot.config.is_dev = lambda: False
     deps.bot.reminder.create_reminder.return_value = {"id": 8001}
     scenario, commit = await _add(scenario_factory, deps)
-    deps.youtube.subscribe_to_new_video_event = lambda channel_id: SimpleNamespace(status_code=status)
+    deps.youtube.subscribe_to_new_video_event = lambda channel_id: SimpleNamespace(
+        status_code=status
+    )
 
     with caplog.at_level("INFO"):
         await scenario.click("done")
 
-    assert await followed(deps) == ["pewdiepie", "mrbeast"], "the hub's answer does not undo the save"
-    assert renewal_created(deps) - CLOCK == timedelta(hours=1), "Keiko's own retry covers it"
+    assert await followed(deps) == ["pewdiepie", "mrbeast"], (
+        "the hub's answer does not undo the save"
+    )
+    assert renewal_created(deps) - CLOCK == timedelta(hours=1), (
+        "Keiko's own retry covers it"
+    )
     assert await find_reminder_by_value("mrbeast") is not None
     assert any(
         record.levelno == logging.WARNING and "**mrbeast**" in record.getMessage()
@@ -1585,23 +1791,31 @@ async def test_a_youtuber_added_while_the_hub_cannot_take_it_is_saved_and_tried_
 
 
 async def test_a_youtuber_added_while_the_hub_refuses_it_is_saved_with_an_error(
-    scenario_factory, deps, caplog, clock,
+    scenario_factory,
+    deps,
+    caplog,
+    clock,
 ):
     deps.bot.config.is_dev = lambda: False
     deps.bot.reminder.create_reminder.return_value = {"id": 8001}
     scenario, commit = await _add(scenario_factory, deps)
-    deps.youtube.subscribe_to_new_video_event = lambda channel_id: SimpleNamespace(status_code=400)
+    deps.youtube.subscribe_to_new_video_event = lambda channel_id: SimpleNamespace(
+        status_code=400
+    )
 
     with caplog.at_level("INFO"):
         await scenario.click("done")
 
     assert await followed(deps) == ["pewdiepie", "mrbeast"]
     refusals = [
-        record for record in caplog.records
+        record
+        for record in caplog.records
         if record.levelno >= logging.ERROR
-        and getattr(getattr(record, "context", None), "flow", None) == "youtube_subscribe"
+        and getattr(getattr(record, "context", None), "flow", None)
+        == "youtube_subscribe"
     ]
-    assert [(record.context.extra["youtuber"], record.context.extra["status"]) for record in refusals] == [
-        ("mrbeast", 400)
-    ]
+    assert [
+        (record.context.extra["youtuber"], record.context.extra["status"])
+        for record in refusals
+    ] == [("mrbeast", 400)]
     assert renewal_created(deps) - CLOCK == timedelta(days=4), "the normal cadence"

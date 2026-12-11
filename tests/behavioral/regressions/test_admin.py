@@ -1,6 +1,7 @@
 """The operator's `/admin` command: `/admin configs` (Keiko's own operator ids and
 presence), `/admin subscriptions` (the reminder and Twitch sync buttons) and the
 inspection of a log message (its pages, its commands status and its History)."""
+
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -15,7 +16,6 @@ from app.commands.admin.groups.configs import Configs
 from app.commands.admin.log_inspection import LogInspectionView
 from app.commands.birthdays.service import birthday_schedule_id
 from app.commands.config.service import update_status
-from app.integrations.youtube.hub import youtube_renewal_id
 from app.config import AppConfig
 from app.core import analytics
 from app.core.commands import command_for
@@ -23,6 +23,7 @@ from app.core.trace import trace_scope
 from app.core.utils import format_relative_time, ml
 from app.data import data, wait
 from app.forms.features.subscriptions import subscription_feature
+from app.integrations.youtube.hub import youtube_renewal_id
 from app.ui.buttons import HistoryButton
 from tests.behavioral.flows.common import seed_history
 from tests.generators.events import event
@@ -71,15 +72,17 @@ async def booted_config():
 @pytest.fixture
 def keiko(deps):
     """Keiko's own settings saved with its operator ids, and the config it runs on."""
-    deps.mongo_client.keiko.settings.insert_one({
-        "_id": "keiko",
-        "options": {
-            "presence": {"status": "online", "activity": 0, "description": "/help"},
-            "prefix": "ke!",
-            "owner_id": None,
-            "operator": dict(OPERATOR),
-        },
-    })
+    deps.mongo_client.keiko.settings.insert_one(
+        {
+            "_id": "keiko",
+            "options": {
+                "presence": {"status": "online", "activity": 0, "description": "/help"},
+                "prefix": "ke!",
+                "owner_id": None,
+                "operator": dict(OPERATOR),
+            },
+        }
+    )
     deps.mongo_client.keiko.integrations.insert_one(
         {"_id": "notion", "options": {"enabled": False}}
     )
@@ -102,7 +105,9 @@ def operator_asking():
 
 
 def keiko_changes(deps):
-    return list(deps.mongo_client.events.changes.find({"type": "keiko.settings_changed"}))
+    return list(
+        deps.mongo_client.events.changes.find({"type": "keiko.settings_changed"})
+    )
 
 
 async def presence_changed(**kwargs):
@@ -113,28 +118,38 @@ async def presence_changed(**kwargs):
 def api(deps, monkeypatch):
     """reminders-api with two birthday reminders of one date in two servers and three
     YouTube renewals, two of them for the same youtuber; one server follows mrbeast."""
-    reminders = ReminderList([
-        {"id": 1, "title": BIRTHDAY, "notes": "05-12"},
-        {"id": 2, "title": BIRTHDAY, "notes": "05-12"},
-        {"id": 3, "title": RENEWAL, "notes": "pewdiepie"},
-        {"id": 4, "title": RENEWAL, "notes": "mrbeast"},
-        {"id": 5, "title": RENEWAL, "notes": "mrbeast"},
-    ])
+    reminders = ReminderList(
+        [
+            {"id": 1, "title": BIRTHDAY, "notes": "05-12"},
+            {"id": 2, "title": BIRTHDAY, "notes": "05-12"},
+            {"id": 3, "title": RENEWAL, "notes": "pewdiepie"},
+            {"id": 4, "title": RENEWAL, "notes": "mrbeast"},
+            {"id": 5, "title": RENEWAL, "notes": "mrbeast"},
+        ]
+    )
     deps.bot.reminder = reminders
     monkeypatch.setattr(app_package, "bot", deps.bot)
     for guild_id, reminder_id in (("1001", "1"), ("1002", "2")):
-        wait(data().keiko_schedules.upsert_schedule(
-            birthday_schedule_id(guild_id, "05-12"), "birthday", reminder_id
-        ))
+        wait(
+            data().keiko_schedules.upsert_schedule(
+                birthday_schedule_id(guild_id, "05-12"), "birthday", reminder_id
+            )
+        )
     for youtuber, reminder_id in (("pewdiepie", "3"), ("mrbeast", "4")):
-        wait(data().keiko_schedules.upsert_schedule(
-            youtube_renewal_id(youtuber), "youtube_renewal", reminder_id
-        ))
-    seed_cog(deps.mongo_client, "notifications_youtube_video", {
-        "guild_id": "1001",
-        "enabled": True,
-        "notifications": {"values": [{"youtuber": {"value": "mrbeast"}}]},
-    })
+        wait(
+            data().keiko_schedules.upsert_schedule(
+                youtube_renewal_id(youtuber), "youtube_renewal", reminder_id
+            )
+        )
+    seed_cog(
+        deps.mongo_client,
+        "notifications_youtube_video",
+        {
+            "guild_id": "1001",
+            "enabled": True,
+            "notifications": {"values": [{"youtuber": {"value": "mrbeast"}}]},
+        },
+    )
     return reminders
 
 
@@ -153,7 +168,9 @@ async def press(view, label):
 
 
 def history_asking(guild):
-    interaction = MockInteraction(user=create_member(guild), guild=guild, locale="pt-BR")
+    interaction = MockInteraction(
+        user=create_member(guild), guild=guild, locale="pt-BR"
+    )
     interaction.client = SimpleNamespace(user=SimpleNamespace(id=999))
     interaction.edit_original_response = AsyncMock()
     return interaction
@@ -198,7 +215,9 @@ async def test_an_updated_channel_is_the_one_keiko_uses_now_and_after_a_restart(
     assert saved["operator"]["admin_logs_channel_id"] == 999
 
 
-async def test_an_id_that_is_not_a_number_is_refused_and_nothing_changes(keiko, configs):
+async def test_an_id_that_is_not_a_number_is_refused_and_nothing_changes(
+    keiko, configs
+):
     interaction = operator_asking()
 
     await Configs.update_config.callback(
@@ -240,7 +259,8 @@ async def test_an_operator_change_is_recorded_as_a_change_of_keiko_naming_no_ser
     assert change["guild_id"] is None
     assert change["actor"] == {"kind": "user", "id": str(interaction.user.id)}
     assert change["props"] == {
-        "group": "operator", "changed_keys": ["admin_logs_channel_id"]
+        "group": "operator",
+        "changed_keys": ["admin_logs_channel_id"],
     }
 
 
@@ -278,10 +298,14 @@ async def test_the_sync_deletes_only_a_renewal_no_server_follows(api):
     the renewals Keiko does not track, never the one its schedule points at; the Twitch
     sync drops only the streamers no server follows; the three buttons keep their labels.
     """
-    await press(await subscriptions.get_reminder_subscriptions(), "Syncronize Reminders")
+    await press(
+        await subscriptions.get_reminder_subscriptions(), "Syncronize Reminders"
+    )
 
     assert api.deleted == ["3"], "the birthdays of 05-12 stay scheduled"
-    assert await data().keiko_schedules.find_schedule("youtube_renewal:pewdiepie") is None
+    assert (
+        await data().keiko_schedules.find_schedule("youtube_renewal:pewdiepie") is None
+    )
     birthday = await data().keiko_schedules.find_schedule("birthday:1001:05-12")
     assert birthday["reminder_id"] == "1"
 
@@ -302,11 +326,15 @@ async def test_the_list_names_only_youtube_renewals(api):
 
 
 async def test_the_list_counts_only_the_servers_announcing_while_on(api, deps):
-    seed_cog(deps.mongo_client, "notifications_youtube_video", {
-        "guild_id": "1002",
-        "enabled": False,
-        "notifications": {"values": [{"youtuber": {"value": "mrbeast"}}]},
-    })
+    seed_cog(
+        deps.mongo_client,
+        "notifications_youtube_video",
+        {
+            "guild_id": "1002",
+            "enabled": False,
+            "notifications": {"values": [{"youtuber": {"value": "mrbeast"}}]},
+        },
+    )
 
     view = await subscriptions.get_reminder_subscriptions()
 
@@ -314,7 +342,9 @@ async def test_the_list_counts_only_the_servers_announcing_while_on(api, deps):
     assert counts == {"pewdiepie (1)": "0", "mrbeast (2)": "1"}, "a paused server waits"
 
 
-async def test_the_twitch_sync_unsubscribes_only_streamers_no_server_follows(monkeypatch):
+async def test_the_twitch_sync_unsubscribes_only_streamers_no_server_follows(
+    monkeypatch,
+):
     unsubscribed = []
 
     async def unsubscribe(_interaction, notification):
@@ -331,22 +361,34 @@ async def test_the_twitch_sync_unsubscribes_only_streamers_no_server_follows(mon
 
 
 async def test_the_twitch_list_counts_the_servers_announcing_each_streamer(deps):
-    seed_cog(deps.mongo_client, "notifications_twitch", {
-        "guild_id": "1001",
-        "enabled": True,
-        "notifications": {"values": [{"streamer": {"value": "gaules"}}]},
-    })
-    seed_cog(deps.mongo_client, "notifications_twitch", {
-        "guild_id": "1002",
-        "enabled": False,
-        "notifications": {"values": [{"streamer": {"value": "gaules"}}]},
-    })
+    seed_cog(
+        deps.mongo_client,
+        "notifications_twitch",
+        {
+            "guild_id": "1001",
+            "enabled": True,
+            "notifications": {"values": [{"streamer": {"value": "gaules"}}]},
+        },
+    )
+    seed_cog(
+        deps.mongo_client,
+        "notifications_twitch",
+        {
+            "guild_id": "1002",
+            "enabled": False,
+            "notifications": {"values": [{"streamer": {"value": "gaules"}}]},
+        },
+    )
     deps.bot.twitch = SimpleNamespace(
-        get_subscriptions=lambda: {"data": [
-            {"condition": {"broadcaster_user_id": "1"}},
-            {"condition": {"broadcaster_user_id": "2"}},
-        ]},
-        get_user_info_by_id=lambda user_id: {"login": {"1": "gaules", "2": "alanzoka"}[user_id]},
+        get_subscriptions=lambda: {
+            "data": [
+                {"condition": {"broadcaster_user_id": "1"}},
+                {"condition": {"broadcaster_user_id": "2"}},
+            ]
+        },
+        get_user_info_by_id=lambda user_id: {
+            "login": {"1": "gaules", "2": "alanzoka"}[user_id]
+        },
     )
 
     view = await subscriptions.get_twitch_subscriptions()
@@ -424,15 +466,17 @@ async def test_a_feature_that_is_on_is_dated_from_its_latest_enable(deps, guild)
     """
     now = datetime.now(timezone.utc)
     unpaused = now - timedelta(days=1)
-    deps.mongo_client.events.changes.insert_many([
-        event(event_type, guild_id=INSPECTED_GUILD, cog="block_links", ts=moment)
-        for event_type, moment in (
-            ("feature.enabled", now - timedelta(days=90)),
-            ("feature.paused", now - timedelta(days=2)),
-            ("feature.unpaused", unpaused),
-            ("config.changed", now - timedelta(hours=1)),
-        )
-    ])
+    deps.mongo_client.events.changes.insert_many(
+        [
+            event(event_type, guild_id=INSPECTED_GUILD, cog="block_links", ts=moment)
+            for event_type, moment in (
+                ("feature.enabled", now - timedelta(days=90)),
+                ("feature.paused", now - timedelta(days=2)),
+                ("feature.unpaused", unpaused),
+                ("config.changed", now - timedelta(hours=1)),
+            )
+        ]
+    )
     recorded_server(deps.mongo_client, INSPECTED_GUILD)
     seed_cog(
         deps.mongo_client, "block_links", {"guild_id": INSPECTED_GUILD, "enabled": True}
@@ -442,7 +486,8 @@ async def test_a_feature_that_is_on_is_dated_from_its_latest_enable(deps, guild)
     await LogInspectionView(None, None, INSPECTED_GUILD).callback(interaction)
 
     [status] = [
-        field for field in interaction.get_last_embed().fields
+        field
+        for field in interaction.get_last_embed().fields
         if field.name.startswith("Bot Online")
     ]
     [line] = [line for line in status.value.split("\n") if "block_links" in line]

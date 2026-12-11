@@ -2,6 +2,7 @@
 activation card, a feature's row on its /setup category page, a scenario on a server
 of a given id, and the events, story and audit record a setup leaves, compared without
 what varies between runs."""
+
 import pytest
 
 from app.commands.setup.service import command_facts
@@ -58,6 +59,7 @@ def activation_cards(scenario, locale):
 
 def in_guild(scenario_factory, guild_id):
     """A scenario factory whose server has the id `guild_id`."""
+
     def factory(locale="pt-br", guild=None, user=None):
         guild = guild or create_guild()
         guild.id = guild_id

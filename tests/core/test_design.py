@@ -306,6 +306,21 @@ def test_a_picture_colour_is_read_solid_or_laid_over_as_tokens_yml_writes_it():
         design.paint_over("canvas")
 
 
+def _calls() -> Iterator[tuple[Path, ast.Call]]:
+    """Every call written in `app/`, with its file."""
+    for path in sorted(APP.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call):
+                yield path, node
+
+
+def _called(node: ast.Call) -> str:
+    called = node.func
+    if isinstance(called, ast.Attribute):
+        return called.attr
+    return called.id if isinstance(called, ast.Name) else ""
+
+
 def test_every_picture_colour_is_read_by_the_painter():
     """A colour of the pictures that no `paint` or `paint_over` of `app/` reads is a
     colour nothing paints."""
@@ -340,40 +355,6 @@ def test_every_copy_key_a_component_names_reads_in_both_locales(path: Path):
     assert missing == [], f"{path.name} names copy no file writes"
 
 
-@pytest.mark.parametrize("path", COMPONENT_FILES, ids=_ids(COMPONENT_FILES))
-def test_every_function_a_component_names_draws_in_the_code(path: Path):
-    found = design.component(path.stem)
-
-    files = found.interface.source.files
-    missing = [where for where in files if not _defined(*where.split(":", 1))]
-    assert missing == [], f"{path.name} names code that does not exist"
-
-
-@pytest.mark.parametrize("path", RULED_FILES, ids=_ids(RULED_FILES))
-def test_every_test_a_rule_names_exists(path: Path):
-    rules = _rules(path)
-
-    missing = [
-        test
-        for rule in rules
-        for test in rule.by
-        if "::" not in test or not _defined(*test.split("::", 1))
-    ]
-    assert missing == [], f"{path.name} pins its rules on tests that do not exist"
-
-
-def _rules(path: Path) -> list[design.Rule]:
-    catalog = design.catalog()
-    if path == design.TOKENS:
-        return list(catalog.tokens.interface.tests)
-
-    if path == design.FLOWS:
-        return [
-            rule for flow in catalog.flows.values() for rule in flow.interface.tests
-        ]
-    return list(design.component(path.stem).interface.tests)
-
-
 def _defined(module: str, name: str) -> bool:
     """Whether the file `module` defines `name`: a function or a class, `Class.method`
     or `Class::method`, a test's parameters in brackets left out."""
@@ -390,6 +371,40 @@ def _defined(module: str, name: str) -> bool:
 
         scope = found.body if isinstance(found, ast.ClassDef) else []
     return True
+
+
+@pytest.mark.parametrize("path", COMPONENT_FILES, ids=_ids(COMPONENT_FILES))
+def test_every_function_a_component_names_draws_in_the_code(path: Path):
+    found = design.component(path.stem)
+
+    files = found.interface.source.files
+    missing = [where for where in files if not _defined(*where.split(":", 1))]
+    assert missing == [], f"{path.name} names code that does not exist"
+
+
+def _rules(path: Path) -> list[design.Rule]:
+    catalog = design.catalog()
+    if path == design.TOKENS:
+        return list(catalog.tokens.interface.tests)
+
+    if path == design.FLOWS:
+        return [
+            rule for flow in catalog.flows.values() for rule in flow.interface.tests
+        ]
+    return list(design.component(path.stem).interface.tests)
+
+
+@pytest.mark.parametrize("path", RULED_FILES, ids=_ids(RULED_FILES))
+def test_every_test_a_rule_names_exists(path: Path):
+    rules = _rules(path)
+
+    missing = [
+        test
+        for rule in rules
+        for test in rule.by
+        if "::" not in test or not _defined(*test.split("::", 1))
+    ]
+    assert missing == [], f"{path.name} pins its rules on tests that do not exist"
 
 
 def _named(node: ast.stmt) -> str:
@@ -444,21 +459,6 @@ def _reads() -> list[tuple[str, int, tuple[str, ...]]]:
         for combination in _combinations(parts):
             found.append((*where, combination))
     return found
-
-
-def _calls() -> Iterator[tuple[Path, ast.Call]]:
-    """Every call written in `app/`, with its file."""
-    for path in sorted(APP.rglob("*.py")):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call):
-                yield path, node
-
-
-def _called(node: ast.Call) -> str:
-    called = node.func
-    if isinstance(called, ast.Attribute):
-        return called.attr
-    return called.id if isinstance(called, ast.Name) else ""
 
 
 def _combinations(parts: list[list[str]]) -> list[tuple[str, ...]]:

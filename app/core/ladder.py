@@ -88,6 +88,7 @@ class Ladder:
         value = item_values(item).get(self.threshold)
         if self.measure is Measure.TIME:
             return str(value) if span_parts(value) else None
+
         number = whole_number(value)
         return None if number is None else str(number)
 
@@ -96,6 +97,7 @@ class Ladder:
         days), or one number."""
         if threshold is None or other is None:
             return threshold is other
+
         if self.measure is Measure.TIME:
             return calendar_span(threshold) == calendar_span(other)
         return whole_number(threshold) == whole_number(other)
@@ -104,6 +106,7 @@ class Ladder:
         """Where a threshold sits on the ladder, the lowest first."""
         if self.measure is Measure.TIME:
             return span_days(threshold)
+
         number = whole_number(threshold)
         return float(number) if number is not None else float("inf")
 
@@ -263,6 +266,7 @@ def climbers_question[Record](
     to count, and none when nobody is past a rung."""
     if found is not None and not found:
         return None
+
     if found is None:
         uncut: dict[str, str | bool] = {
             "groups": uncounted,

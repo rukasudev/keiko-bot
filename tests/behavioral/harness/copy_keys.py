@@ -17,13 +17,15 @@ an admin's sentence stays as the admin wrote it. The whitespace around a copy
 is layout, never part of it. The trace never changes what the app renders:
 every patch returns what the original returns.
 """
+
 import bisect
 import re
 import sys
+from collections.abc import Callable, Iterable, Iterator
 from functools import lru_cache
 from string import Template
 from types import ModuleType
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
+from typing import Any
 
 import i18n.translations as translations
 from pydantic import BaseModel, RootModel
@@ -50,7 +52,7 @@ SEPARATORS = tuple(
     )
 )
 
-Table = List[Tuple[str, str]]
+Table = list[tuple[str, str]]
 
 
 def _segment(node: Any, index: int) -> str:
@@ -61,12 +63,14 @@ def _segment(node: Any, index: int) -> str:
     return str(index)
 
 
-def _walk(node: Any, path: str, seen: set) -> Iterator[Tuple[str, Text]]:
+def _walk(node: Any, path: str, seen: set) -> Iterator[tuple[str, Text]]:
     if isinstance(node, Text):
         yield path, node
         return
+
     if id(node) in seen:
         return
+
     seen.add(id(node))
     if isinstance(node, RootModel):
         yield from _walk(node.root, path, seen)
@@ -81,21 +85,21 @@ def _walk(node: Any, path: str, seen: set) -> Iterator[Tuple[str, Text]]:
             yield from _walk(value, f"{path}.{_segment(value, index)}", seen)
 
 
-def _sources() -> List[Tuple[str, Any]]:
+def _sources() -> list[tuple[str, Any]]:
     from app.core.i18n import typed
     from app.forms.form.form_yaml import DiskSource, registry, shared_vocabulary
 
-    sources: List[Tuple[str, Any]] = list(typed().items())
+    sources: list[tuple[str, Any]] = list(typed().items())
     sources.append(("vocabulary", shared_vocabulary()))
     sources += [(f"{key}.form", registry.get(key)) for key in DiskSource().list()]
     return sources
 
 
 @lru_cache(maxsize=1)
-def text_keys() -> Dict[Tuple[str, str], str]:
+def text_keys() -> dict[tuple[str, str], str]:
     """Every `Text` the app loads, by its two locales, named by where it is written:
     the copy files first, then the shared vocabulary, then each form."""
-    named: Dict[Tuple[str, str], str] = {}
+    named: dict[tuple[str, str], str] = {}
     for prefix, root in _sources():
         for path, text in _walk(root, prefix, set()):
             named.setdefault((text.en_us, text.pt_br), path)
@@ -103,9 +107,9 @@ def text_keys() -> Dict[Tuple[str, str], str]:
 
 
 @lru_cache(maxsize=1)
-def texts_by_key() -> Dict[str, Text]:
+def texts_by_key() -> dict[str, Text]:
     """Every `Text` the app loads, by the key a golden book writes it under."""
-    named: Dict[str, Text] = {}
+    named: dict[str, Text] = {}
     for prefix, root in _sources():
         for path, text in _walk(root, prefix, set()):
             named.setdefault(path, text)
@@ -151,7 +155,7 @@ def _longest_first(pairs: Table) -> Table:
     return sorted(pairs, key=lambda pair: (-len(pair[0]), pair[0]))
 
 
-def _bounds(rendered: str) -> List[int]:
+def _bounds(rendered: str) -> list[int]:
     found = {0, len(rendered)}
     for separator in SEPARATORS:
         for match in separator.finditer(rendered):
@@ -159,7 +163,7 @@ def _bounds(rendered: str) -> List[int]:
     return sorted(found)
 
 
-def _whole(rendered: str, index: int, table: Table, bounds: List[int]):
+def _whole(rendered: str, index: int, table: Table, bounds: list[int]):
     for text, keyed in table:
         end = index + len(text)
         if rendered.startswith(text, index) and _is_bound(end, bounds):
@@ -167,7 +171,7 @@ def _whole(rendered: str, index: int, table: Table, bounds: List[int]):
     return None
 
 
-def _is_bound(index: int, bounds: List[int]) -> bool:
+def _is_bound(index: int, bounds: list[int]) -> bool:
     position = bisect.bisect_left(bounds, index)
     return position < len(bounds) and bounds[position] == index
 
@@ -176,15 +180,15 @@ def _word_end(segment: str, end: int) -> bool:
     return end == len(segment) or segment[end] == " "
 
 
-def _number_after_copy(segment: str, index: int, out: List[str]) -> Optional[int]:
+def _number_after_copy(segment: str, index: int, out: list[str]) -> int | None:
     found = NUMBER.match(segment, index)
     if found is None or not any(piece.startswith(OPEN) for piece in out):
         return None
     return found.end() if _word_end(segment, found.end()) else None
 
 
-def _covered(segment: str, table: Table) -> Optional[str]:
-    out: List[str] = []
+def _covered(segment: str, table: Table) -> str | None:
+    out: list[str] = []
     index = 0
     while index < len(segment):
         if segment[index] == " ":
@@ -201,6 +205,7 @@ def _covered(segment: str, table: Table) -> Optional[str]:
             end = _number_after_copy(segment, index, out)
             if end is None:
                 return None
+
             out.append(segment[index:end])
             index = end
     return "".join(out)
@@ -209,7 +214,7 @@ def _covered(segment: str, table: Table) -> Optional[str]:
 def replaced(rendered: str, table: Table) -> str:
     """`rendered` with each text of `table` that fills whole segments replaced."""
     bounds = _bounds(rendered)
-    out: List[str] = []
+    out: list[str] = []
     index = 0
     while index < len(rendered):
         if _is_bound(index, bounds):
@@ -238,9 +243,9 @@ class CopyTrace:
     """The copy one scenario read, and the values each fill passed."""
 
     def __init__(self) -> None:
-        self.read: Dict[str, set] = {}
-        self.fills: List[Tuple[str, str, Dict[str, str]]] = []
-        self._table: Optional[Table] = None
+        self.read: dict[str, set] = {}
+        self.fills: list[tuple[str, str, dict[str, str]]] = []
+        self._table: Table | None = None
 
     def install(self, monkeypatch) -> "CopyTrace":
         """Watch the copy seams until the test ends."""
@@ -263,7 +268,7 @@ class CopyTrace:
             return value
 
         def resolved(text, value, last=True):
-            answered: Dict[str, str] = {}
+            answered: dict[str, str] = {}
 
             def spy(token):
                 given = value(token)
@@ -301,7 +306,7 @@ class CopyTrace:
         monkeypatch.setattr(Template, "safe_substitute", safe_substitute)
         _patch_everywhere(monkeypatch, original_templated, templated)
 
-    def filled(self, template: str, output: str, values: Dict[str, Any]) -> None:
+    def filled(self, template: str, output: str, values: dict[str, Any]) -> None:
         """Note a fill that changed `template`, with every value the code passed."""
         if output != template and values:
             given = {name: str(value) for name, value in values.items()}
@@ -334,7 +339,7 @@ class CopyTrace:
     def _built(self) -> Table:
         texts = self._texts()
         lowered = self._texts(lowercase=True)
-        found: Dict[str, str] = {}
+        found: dict[str, str] = {}
         for template, output, values in self.fills:
             if template not in self.read or len(output.strip()) < SHORTEST:
                 continue

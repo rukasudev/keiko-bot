@@ -13,6 +13,7 @@ the holder of the private key opens them. Right after the backup, Keiko's own fi
 their kind's age are deleted: backups after 30 days, daily logs after 90
 (`DAILY_LOGS_RETENTION_DAYS`), the monthly archive never.
 """
+
 import gzip
 import heapq
 import io
@@ -22,10 +23,11 @@ import secrets
 import shutil
 import zipfile
 from collections import Counter
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from hashlib import blake2b
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
+from typing import Any
 
 import discord
 import pyrage
@@ -58,7 +60,7 @@ def files_channel(bot: Any, job: str) -> Any:
     return channel
 
 
-def sealing_key(bot: Any, job: str) -> Optional[x25519.Recipient]:
+def sealing_key(bot: Any, job: str) -> x25519.Recipient | None:
     """Who `job`'s files are sealed to, or None, and a warning, without a valid key."""
     recipient = age_recipient(bot.config.BACKUP_AGE_PUBLIC_KEY)
     if recipient is None:
@@ -71,11 +73,11 @@ def sealing_key(bot: Any, job: str) -> Optional[x25519.Recipient]:
     return recipient
 
 
-def previous_day(now: Optional[datetime] = None) -> datetime:
+def previous_day(now: datetime | None = None) -> datetime:
     return (now or datetime.now(timezone.utc)) - timedelta(days=1)
 
 
-def serialize(document: Dict[str, Any]) -> str:
+def serialize(document: dict[str, Any]) -> str:
     """Line-oriented and tool-friendly: no `_id`, timestamps as ISO-8601."""
     record = {key: value for key, value in document.items() if key != "_id"}
     timestamp = record.get("ts")
@@ -84,13 +86,13 @@ def serialize(document: Dict[str, Any]) -> str:
     return json.dumps(record, ensure_ascii=False, default=str)
 
 
-def build_archive(day: datetime) -> Tuple[Optional[bytes], int]:
+def build_archive(day: datetime) -> tuple[bytes | None, int]:
     """Stream one day into a gzip buffer. Returns (payload, record count)."""
     documents = iterate(data().guild_logs.iter_logs_for_day(day))
     return gzip_lines(serialize(document) for document in documents)
 
 
-def gzip_lines(lines: Iterable[str]) -> Tuple[Optional[bytes], int]:
+def gzip_lines(lines: Iterable[str]) -> tuple[bytes | None, int]:
     """Stream lines into one gzip buffer. Returns (payload, line count), (None, 0) for none."""
     buffer = io.BytesIO()
     written = 0
@@ -106,7 +108,7 @@ def gzip_lines(lines: Iterable[str]) -> Tuple[Optional[bytes], int]:
     return buffer.getvalue(), written
 
 
-def part_names(stem: str, extension: str, total: int) -> List[str]:
+def part_names(stem: str, extension: str, total: int) -> list[str]:
     """The names of a file sent in `total` parts: `stem.ext`, or `stem_1-of-3.ext` and on."""
     if total == 1:
         return [f"{stem}{extension}"]
@@ -118,7 +120,9 @@ def build_file(filename: str, payload: bytes) -> discord.File:
     return discord.File(io.BytesIO(payload), filename=filename)
 
 
-async def send_files(channel: Any, content: str, files: List[Tuple[str, bytes]]) -> None:
+async def send_files(
+    channel: Any, content: str, files: list[tuple[str, bytes]]
+) -> None:
     """`content` with the first file, then every other file in a message of its own."""
     attachments = [build_file(filename, payload) for filename, payload in files]
     await channel.send(content, file=attachments[0] if attachments else None)
@@ -127,7 +131,7 @@ async def send_files(channel: Any, content: str, files: List[Tuple[str, bytes]])
         await channel.send(file=attachment)
 
 
-def build_daily_file(day: datetime) -> Tuple[Optional[discord.File], int]:
+def build_daily_file(day: datetime) -> tuple[discord.File | None, int]:
     payload, written = build_archive(day)
     if not payload:
         return None, 0
@@ -145,7 +149,7 @@ def build_message(day: datetime, written: int, locale: str = ADMIN_LOCALE) -> st
     )
 
 
-def age_recipient(public_key: Optional[str]) -> Optional[x25519.Recipient]:
+def age_recipient(public_key: str | None) -> x25519.Recipient | None:
     """Who a file is sealed to; None without a valid age public key."""
     try:
         return x25519.Recipient.from_str((public_key or "").strip())
@@ -187,7 +191,7 @@ async def is_archived(month: datetime) -> bool:
     return await archives.find_archived_month(month.strftime("%Y-%m")) is not None
 
 
-async def months_to_archive(now: datetime) -> List[datetime]:
+async def months_to_archive(now: datetime) -> list[datetime]:
     """Every complete month never posted whose start the events still reach, oldest first."""
     reached = now - timedelta(seconds=constants.EVENTS_INTERACTIONS_TTL_SECONDS)
     months = []
@@ -202,7 +206,7 @@ async def months_to_archive(now: datetime) -> List[datetime]:
 
 def build_month_files(
     month: datetime, limit: int, recipient: x25519.Recipient
-) -> List[ArchiveFile]:
+) -> list[ArchiveFile]:
     """The month's events as gzipped Extended JSON Lines sealed to `recipient`, in halves
     of the month until every file fits in `limit` bytes; none when nothing was recorded.
     Sessions are hashed with a key drawn for this pass alone and never kept."""
@@ -217,7 +221,7 @@ def build_month_files(
 
 
 def build_month_message(
-    month: datetime, files: List[ArchiveFile], locale: str = ADMIN_LOCALE
+    month: datetime, files: list[ArchiveFile], locale: str = ADMIN_LOCALE
 ) -> str:
     """The month in one message: what it holds, and in how many files."""
     lines = [
@@ -232,7 +236,9 @@ def build_month_message(
     return "\n".join(lines)
 
 
-async def mark_archived(month: datetime, files: List[ArchiveFile], now: datetime) -> None:
+async def mark_archived(
+    month: datetime, files: list[ArchiveFile], now: datetime
+) -> None:
     """Remember the month went out, so no later pass posts it again."""
     await data().guild_analytics_archives.mark_month_archived(
         month.strftime("%Y-%m"),
@@ -244,12 +250,14 @@ async def mark_archived(month: datetime, files: List[ArchiveFile], now: datetime
     )
 
 
-def without_identity(event: Mapping[str, Any], key: bytes) -> Dict[str, Any]:
+def without_identity(event: Mapping[str, Any], key: bytes) -> dict[str, Any]:
     """An event with no server, member or other Discord id: only the envelope fields the
     archive keeps, the actor's kind without its id, no property named after an id or
     declared private, and its session hashed under `key`."""
     kept = {
-        field: event[field] for field in constants.ANALYTICS_ARCHIVE_FIELDS if field in event
+        field: event[field]
+        for field in constants.ANALYTICS_ARCHIVE_FIELDS
+        if field in event
     }
 
     if "actor" in kept:
@@ -259,7 +267,8 @@ def without_identity(event: Mapping[str, Any], key: bytes) -> Dict[str, Any]:
         declaration = events_catalog().get(event.get("type"))
         private = set(declaration.private_props if declaration else ())
         kept["props"] = {
-            name: value for name, value in (kept["props"] or {}).items()
+            name: value
+            for name, value in (kept["props"] or {}).items()
             if not name.endswith("_id") and name not in private
         }
 
@@ -273,7 +282,7 @@ def without_identity(event: Mapping[str, Any], key: bytes) -> Dict[str, Any]:
 
 def _parts(
     start: datetime, end: datetime, limit: int, key: bytes
-) -> List[Tuple[bytes, int]]:
+) -> list[tuple[bytes, int]]:
     payload, count = gzip_lines(
         json_util.dumps(
             without_identity(event, key), json_options=json_util.RELAXED_JSON_OPTIONS
@@ -303,17 +312,17 @@ class BackupFile:
 
     filename: str
     payload: bytes
-    counts: Dict[str, int]
+    counts: dict[str, int]
 
 
 @dataclass(frozen=True)
 class _Single:
-    pair: Tuple[str, str]
+    pair: tuple[str, str]
     payload: bytes
-    counts: Dict[str, int]
+    counts: dict[str, int]
 
 
-def backed_up_collections() -> List[Tuple[str, str]]:
+def backed_up_collections() -> list[tuple[str, str]]:
     """Every (database, collection) the backup copies: settings first, and last the
     collections whose documents expire a fixed time after they are written."""
     expiring = {
@@ -326,7 +335,9 @@ def backed_up_collections() -> List[Tuple[str, str]]:
 
     for database, wanted in DBConfigs.BACKUP_COLLECTIONS.items():
         present = wait(data().databases.collection_names(database))
-        names = present if wanted is None else [name for name in present if name in wanted]
+        names = (
+            present if wanted is None else [name for name in present if name in wanted]
+        )
         for collection in sorted(names):
             skipped = f"{database}.{collection}" in DBConfigs.BACKUP_SKIPPED_COLLECTIONS
             if not skipped and not collection.startswith("system."):
@@ -337,12 +348,12 @@ def backed_up_collections() -> List[Tuple[str, str]]:
 
 def build_backup(
     now: datetime, limit: int, recipient: x25519.Recipient
-) -> Tuple[List[BackupFile], List[str]]:
+) -> tuple[list[BackupFile], list[str]]:
     """Sealed zips of at most `limit` bytes, packed one collection at a time in order,
     and the collections too large on their own."""
     budget = plaintext_limit(limit)
-    singles: List[_Single] = []
-    skipped: List[str] = []
+    singles: list[_Single] = []
+    skipped: list[str] = []
 
     for pair in backed_up_collections():
         zipped = _zipped(pair, now, budget)
@@ -351,7 +362,7 @@ def build_backup(
         else:
             singles.append(_Single(pair, *zipped))
 
-    sealed: List[Tuple[bytes, Dict[str, int]]] = []
+    sealed: list[tuple[bytes, dict[str, int]]] = []
     for pack in _packs(singles, budget):
         payload, counts = _merged(pack, now)
         encrypted = seal(payload, recipient)
@@ -370,8 +381,8 @@ def build_backup(
 
 def build_summary(
     now: datetime,
-    files: List[BackupFile],
-    skipped: List[str],
+    files: list[BackupFile],
+    skipped: list[str],
     locale: str = ADMIN_LOCALE,
 ) -> str:
     """The pass in one message: what went, in how many files, and what was left out."""
@@ -386,9 +397,7 @@ def build_summary(
     ]
 
     if len(files) > 1:
-        lines.append(
-            fill(ml("texts.admin_logs.files_parts", locale), files=len(files))
-        )
+        lines.append(fill(ml("texts.admin_logs.files_parts", locale), files=len(files)))
     if skipped:
         names = ", ".join(f"`{name}`" for name in skipped)
         lines.append(
@@ -401,9 +410,9 @@ def build_summary(
     return "\n".join(lines)
 
 
-def _packs(singles: List[_Single], limit: int) -> List[List[_Single]]:
-    packs: List[List[_Single]] = []
-    current: List[_Single] = []
+def _packs(singles: list[_Single], limit: int) -> list[list[_Single]]:
+    packs: list[list[_Single]] = []
+    current: list[_Single] = []
     size = 0
 
     for single in singles:
@@ -418,8 +427,8 @@ def _packs(singles: List[_Single], limit: int) -> List[List[_Single]]:
     return packs
 
 
-def _merged(pack: List[_Single], now: datetime) -> Tuple[bytes, Dict[str, int]]:
-    counts: Dict[str, int] = {}
+def _merged(pack: list[_Single], now: datetime) -> tuple[bytes, dict[str, int]]:
+    counts: dict[str, int] = {}
     buffer = io.BytesIO()
 
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -437,15 +446,17 @@ def _merged(pack: List[_Single], now: datetime) -> Tuple[bytes, Dict[str, int]]:
 
 
 def _zipped(
-    pair: Tuple[str, str], now: datetime, limit: int
-) -> Optional[Tuple[bytes, Dict[str, int]]]:
+    pair: tuple[str, str], now: datetime, limit: int
+) -> tuple[bytes, dict[str, int]] | None:
     database, collection = pair
     written = 0
     buffer = io.BytesIO()
 
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         with archive.open(f"{database}/{collection}.jsonl", "w") as stream:
-            for document in iterate(data().databases.iter_documents(database, collection)):
+            for document in iterate(
+                data().databases.iter_documents(database, collection)
+            ):
                 line = json_util.dumps(
                     document, json_options=json_util.CANONICAL_JSON_OPTIONS
                 )
@@ -477,8 +488,8 @@ class Cleared:
 
     deleted: int
     left: int
-    failures: Dict[str, int]
-    stopped: Optional[str]
+    failures: dict[str, int]
+    stopped: str | None
 
     def report(self) -> str:
         """The pass in one line for the log channel."""
@@ -494,7 +505,9 @@ class Cleared:
             line += f", {self.left} left for the next passes"
 
         if self.failures:
-            errors = "; ".join(f"{error} ({count})" for error, count in self.failures.items())
+            errors = "; ".join(
+                f"{error} ({count})" for error, count in self.failures.items()
+            )
             line += f"; {sum(self.failures.values())} could not be deleted: {errors}"
 
         return line
@@ -513,7 +526,7 @@ def is_daily_log(filename: str) -> bool:
     return re.fullmatch(daily_logs().pattern, filename) is not None
 
 
-def expiring_kinds(with_backups: bool) -> List[Kind]:
+def expiring_kinds(with_backups: bool) -> list[Kind]:
     """What a pass deletes once old: the daily logs, and the backups on a day one went out."""
     kinds = [daily_logs()]
 
@@ -528,14 +541,18 @@ def expiring_kinds(with_backups: bool) -> List[Kind]:
     return kinds
 
 
-def kind_of(message: Any, author_id: int, kinds: List[Kind]) -> Optional[Kind]:
+def kind_of(message: Any, author_id: int, kinds: list[Kind]) -> Kind | None:
     """The kind of a message `author_id` posted whose files all belong to it, else none."""
     names = [attachment.filename for attachment in message.attachments]
     if message.author.id != author_id or not names:
         return None
 
     return next(
-        (kind for kind in kinds if all(re.fullmatch(kind.pattern, name) for name in names)),
+        (
+            kind
+            for kind in kinds
+            if all(re.fullmatch(kind.pattern, name) for name in names)
+        ),
         None,
     )
 
@@ -580,7 +597,9 @@ async def delete_old_files(
 
         if with_backups and not beyond_cap and not failures:
             cleared_until = now - timedelta(days=max(kind.days for kind in kinds))
-            await data().guild_logs_files.update_retention({"cleared_until": cleared_until})
+            await data().guild_logs_files.update_retention(
+                {"cleared_until": cleared_until}
+            )
     except Exception as error:
         stopped = f"{type(error).__name__}: {error}"
 

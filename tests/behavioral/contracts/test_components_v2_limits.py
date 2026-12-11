@@ -11,7 +11,6 @@ import discord
 import pytest
 
 from app.core.utils import ml
-
 from tests.behavioral.flows import birthdays, block_links
 from tests.behavioral.golden.paths import all_paths
 from tests.behavioral.harness.locators import walk_items
@@ -21,6 +20,7 @@ from tests.helpers.discord_limits import (
 )
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("form_engine")]
+
 
 async def test_a_panel_whose_list_is_empty_has_no_duplicated_custom_id(
     scenario_factory, deps
@@ -79,7 +79,9 @@ async def test_birthday_global_card_is_within_discord_limits(scenario_factory):
 
 async def test_birthday_member_card_is_within_discord_limits(scenario_factory):
     setup = await birthdays.setup(scenario_factory, "pt-br")
-    scenario = await birthdays.to_member_card_from_the_panel(scenario_factory, setup, "pt-br")
+    scenario = await birthdays.to_member_card_from_the_panel(
+        scenario_factory, setup, "pt-br"
+    )
     assert_within_limits(scenario.current_message.view, "birthday_member_config card")
     await scenario.finish()
 
@@ -325,8 +327,8 @@ def test_every_modal_input_label_fits_discord(locale):
     from app.constants import DiscordLimits
     from app.forms.form.form_yaml import (
         CardStep,
-        ListStep,
         DefinitionRegistry,
+        ListStep,
         ModalInputSection,
         TextStep,
     )
@@ -369,7 +371,10 @@ async def test_a_panel_with_a_full_list_drawn_in_the_card_is_within_discord_limi
     from tests.behavioral.flows.block_links import ENABLED
     from tests.behavioral.flows.common import seed_document
 
-    crowded = {**ENABLED, "custom_links": {"style": "composition", "values": CROWDED_LINKS}}
+    crowded = {
+        **ENABLED,
+        "custom_links": {"style": "composition", "values": CROWDED_LINKS},
+    }
     seed_document(deps, "block_links", crowded)
     scenario = await scenario_factory(locale="pt-br").start_command("block_links")
 
@@ -377,8 +382,11 @@ async def test_a_panel_with_a_full_list_drawn_in_the_card_is_within_discord_limi
     assert_within_limits(view, "block_links panel with 25 links")
     assert_ids_are_unique(view, "block_links panel with 25 links")
     await scenario.click("remove:custom_links")
-    select = next(item for item in walk_items(scenario.current_message.view)
-                  if isinstance(item, discord.ui.Select))
+    select = next(
+        item
+        for item in walk_items(scenario.current_message.view)
+        if isinstance(item, discord.ui.Select)
+    )
     assert len(select.options) == 25 and select.max_values == 25
     await scenario.finish()
 
@@ -407,7 +415,9 @@ def test_a_review_with_a_full_list_is_within_discord_limits():
     ).at(definition.steps[-1].key)
 
     decision = decide(definition, session, ev.ScreenRequested("e1", None))
-    view = layout_of(decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None)
+    view = layout_of(
+        decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None
+    )
     assert_within_limits(view, "block_links review with 25 links")
 
 
@@ -441,7 +451,9 @@ def test_an_auto_roles_review_with_a_full_ladder_is_within_discord_limits():
     ).at(definition.steps[-1].key)
 
     decision = decide(definition, session, ev.ScreenRequested("e1", None))
-    view = layout_of(decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None)
+    view = layout_of(
+        decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None
+    )
     assert_within_limits(view, "default_roles review with 5 rungs")
 
 
@@ -462,7 +474,9 @@ async def test_an_auto_roles_panel_with_a_full_ladder_is_within_discord_limits(
     }
     seed_document(deps, roles.FORM, full)
     guild = roles.server_where_keiko_gives_every_role()
-    scenario = await scenario_factory(locale="pt-br", guild=guild).start_command(roles.FORM)
+    scenario = await scenario_factory(locale="pt-br", guild=guild).start_command(
+        roles.FORM
+    )
 
     view = scenario.current_message.view
     assert_within_limits(view, "default_roles panel with 5 rungs")
@@ -600,14 +614,14 @@ async def test_a_birthday_panel_with_a_full_list_is_within_discord_limits(
     from app.core.servers import set_feature_enabled
     from tests.generators.birthdays import saved_birthday
 
-    await save_birthday_config(
-        "123456789", "100", False, notification_time="08:00"
-    )
+    await save_birthday_config("123456789", "100", False, notification_time="08:00")
     for index in range(25):
         month = index % months + 1
         saved_birthday("123456789", str(1000 + index), f"{month:02d}-{index + 1:02d}")
     await set_feature_enabled("123456789", "reminders_birthday", True)
-    scenario = await scenario_factory(locale="pt-br").start_command("reminders_birthday")
+    scenario = await scenario_factory(locale="pt-br").start_command(
+        "reminders_birthday"
+    )
 
     view = scenario.current_message.view
     assert_within_limits(view, f"birthday panel, 25 birthdays over {months} months")
@@ -669,7 +683,10 @@ LARGEST_CARDS = {
         "roles": [str(role) for role in range(1, 11)],
     },
     ("default_roles", "rung"): {
-        "time": "P521W", "amount": "521", "unit": "weeks", "role": "1",
+        "time": "P521W",
+        "amount": "521",
+        "unit": "weeks",
+        "role": "1",
     },
     ("reminders_birthday", "birthday_config"): {
         "channel": "1",
@@ -812,8 +829,10 @@ def test_every_card_with_its_controls_at_its_largest_fits_discord(
             "level_roles": Answer(level_rungs),
         },
     ).at(card_key)
-    designs = {design.value: f"https://cdn.example/{design.value}.png"
-               for design in definition.designs()}
+    designs = {
+        design.value: f"https://cdn.example/{design.value}.png"
+        for design in definition.designs()
+    }
     context = Context(
         definition=definition,
         steps=definition.steps,
@@ -926,9 +945,13 @@ async def test_a_full_notification_panel_with_its_item_buttons_is_within_discord
 
     paths = module_of(form)
     most = registry.get(form).composition.items.max
-    items = [paths.notification(str(100 + index), f"name{index}") for index in range(most)]
+    items = [
+        paths.notification(str(100 + index), f"name{index}") for index in range(most)
+    ]
     seed_document(
-        deps, form, {**paths.ENABLED, "notifications": {"style": "composition", "values": items}}
+        deps,
+        form,
+        {**paths.ENABLED, "notifications": {"style": "composition", "values": items}},
     )
     scenario = await scenario_factory(locale="pt-br").start_command(form)
 

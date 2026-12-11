@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from app.core.commands import YAML_TYPES, YamlType  # noqa: E402
 from scripts.keiko.yamldoc import DOCS, current, documented, reference  # noqa: E402
 from scripts.keiko.yamldoc.files import read_file  # noqa: E402
 from scripts.keiko.yamldoc.index import REFERENCE  # noqa: E402
@@ -44,8 +45,6 @@ from scripts.keiko.yamldoc.translations import (  # noqa: E402
     read_translations,
     texts,
 )
-
-from app.core.commands import YAML_TYPES, YamlType  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
