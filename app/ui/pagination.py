@@ -2,7 +2,7 @@
 a Components V2 card drawn one page at a time with its arrows and controls under it."""
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
-from typing import Any, Optional
+from typing import Any
 
 import discord
 
@@ -34,14 +34,14 @@ class PaginationView(discord.ui.View):
 
     def __init__(
         self,
-        interaction: Optional[discord.Interaction],
+        interaction: discord.Interaction | None,
         title: str,
         description: str,
         data: Mapping[str, str],
         sep: int = 2,
         current_page: int = 1,
         *,
-        thumbnail: Optional[str] = None,
+        thumbnail: str | None = None,
         locale: str = "",
         named: bool = True,
     ) -> None:
@@ -51,14 +51,14 @@ class PaginationView(discord.ui.View):
         self.interaction = interaction
         self.current_page = current_page
         self.sep = sep
-        self.select: Optional[PageSelect] = None
+        self.select: PageSelect | None = None
         self.thumbnail = design.picture("nerd") if thumbnail is None else thumbnail
         self.locale = locale
-        self.message: Optional[discord.Message] = None
+        self.message: discord.Message | None = None
 
         self.data = data
         self.separated_data = [
-            list(data)[i : i + sep] for i in range(0, len(list(data)), sep)
+            list(data)[start : start + sep] for start in range(0, len(list(data)), sep)
         ]
 
         super().__init__(timeout=view_constants.LONG_TIMEOUT_SECONDS)
@@ -142,6 +142,7 @@ class PaginationView(discord.ui.View):
         if self.message is not None:
             await self.message.edit(embed=embed, view=self)
             return
+
         await self._answered().edit_original_response(embed=embed, view=self)
 
     def update_buttons(self) -> None:

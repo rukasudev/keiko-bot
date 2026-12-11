@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.forms.form import events as ev
+from app.forms.form import events
 from app.forms.form.form_state import AddItem, Origin, Setup, new_session
 from app.forms.form.form_yaml import DefinitionRegistry, compile_form
 from app.forms.form.lookups import Lookup, lookup_for
@@ -25,13 +25,13 @@ def _session(definition, mode, cursor, **kwargs):
         ttl_seconds=60,
         now=NOW,
         **kwargs,
-    ).at(cursor)
+    ).moved_to(cursor)
 
 
 def test_a_list_item_card_asks_for_the_lookup_of_its_streamer_modal():
     definition = REGISTRY.get("notifications_twitch")
     session = _session(definition, AddItem(), "notification", parent_id="p")
-    event = ev.Answered("e1", None, "section:1", {"inputs": [" @Gaules "]})
+    event = events.Answered("e1", None, "section:1", {"inputs": [" @Gaules "]})
 
     assert lookup_for(definition, session, event) == Lookup(("twitch",), "gaules")
 
@@ -39,7 +39,7 @@ def test_a_list_item_card_asks_for_the_lookup_of_its_streamer_modal():
 def test_a_card_modal_asks_for_the_services_its_validator_needs():
     definition = streamer_card()
     session = _session(definition, Setup(), "streamer_card")
-    event = ev.Answered("e1", None, "section:0", {"inputs": ["@Shroud"]})
+    event = events.Answered("e1", None, "section:0", {"inputs": ["@Shroud"]})
 
     assert lookup_for(definition, session, event) == Lookup(("twitch",), "shroud")
 
@@ -47,8 +47,8 @@ def test_a_card_modal_asks_for_the_services_its_validator_needs():
 def test_a_modal_without_external_needs_asks_for_nothing():
     definition = REGISTRY.get("block_links")
     session = _session(definition, Setup(), "link_settings")
-    answer = ev.Answered("e1", None, "section:2", {"inputs": ["no links"]})
-    pick = ev.Answered("e2", None, "section:0", "1")
+    answer = events.Answered("e1", None, "section:2", {"inputs": ["no links"]})
+    pick = events.Answered("e2", None, "section:0", "1")
 
     assert lookup_for(definition, session, answer) is None
     assert lookup_for(definition, session, pick) is None
@@ -66,7 +66,7 @@ def test_an_answer_naming_a_section_that_opens_no_modal_looks_nothing_up():
         for position, section in enumerate(card.sections)
         if section.opened_modal() is None
     )
-    event = ev.Answered("e1", None, f"section:{index}", {"inputs": ["youtube.com"]})
+    event = events.Answered("e1", None, f"section:{index}", {"inputs": ["youtube.com"]})
 
     assert lookup_for(definition, session, event) is None
 
@@ -99,7 +99,7 @@ def test_a_text_modal_asks_for_the_services_its_lookup_answers_name():
     }
     definition = compile_form("counting", raw)
     session = _session(definition, Setup(), "streamer")
-    event = ev.Answered("e1", None, "streamer", {"inputs": ["Shroud"]})
+    event = events.Answered("e1", None, "streamer", {"inputs": ["Shroud"]})
 
     lookup = lookup_for(definition, session, event)
 

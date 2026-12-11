@@ -377,6 +377,7 @@ class GenericCogFeature:
         document = await read_cog_data(context.guild_id, self.key, True)
         if not document:
             return Opened()
+
         enabled = is_feature_on(document)
         return Opened(
             document=document,
@@ -446,6 +447,7 @@ class GenericCogFeature:
         panel = i18n.block(f"{self.key}.command.panel", Panel, required=False)
         if panel is None or panel.info is None:
             return "", ""
+
         info, values = i18n.resolved(f"{self.key}.command.panel.info", PanelInfo, facts)
         language = normalize_locale(locale)
         heading = fill(info.title.get(language), **values) if info.title else ""
@@ -574,6 +576,7 @@ class GenericCogFeature:
         """Extra properties of the audit event: what an edit changed, what went."""
         if kind == "remove_item":
             return {"item_count": len(removed_indexes(payload))}
+
         if kind == "toggle":
             keys = [str(payload["key"])]
         elif kind == "edit":

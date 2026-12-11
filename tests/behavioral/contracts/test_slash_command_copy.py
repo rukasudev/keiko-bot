@@ -18,6 +18,7 @@ tree build time, so the tree also carries every context menu as its cog register
 what configures Keiko shows to every member (a Tutor do Keiko holds no permission of
 its own), and /moderação only to whoever may manage messages.
 """
+
 import discord
 import pytest
 
@@ -25,12 +26,14 @@ from tests.helpers.slash_tree import built_tree, synced_tree
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("command_copy")]
 
-DESCRIPTION_LIMIT = 100   # Discord: command/group/option descriptions are 1..100
-NAME_LIMIT = 32           # Discord: command/group/option names are 1..32, no spaces
-CHOICE_LIMIT = 100        # Discord: choice names are 1..100
-# Context-menu commands (see app/commands/translate/cog.py, block_links/cog.py):
-# Discord allows mixed case and spaces in THEIR names, and no description.
-CONTEXT_MENUS = {discord.AppCommandType.user.value, discord.AppCommandType.message.value}
+DESCRIPTION_LIMIT = 100  # Discord: command/group/option descriptions are 1..100
+NAME_LIMIT = 32  # Discord: command/group/option names are 1..32, no spaces
+CHOICE_LIMIT = 100  # Discord: choice names are 1..100
+# Discord allows mixed case, spaces and no description in a context menu.
+CONTEXT_MENUS = {
+    discord.AppCommandType.user.value,
+    discord.AppCommandType.message.value,
+}
 
 
 def _localized(node, field):
@@ -56,8 +59,10 @@ def _entries(node, path, menu):
 def _broken(kind, text):
     if kind == "description":
         return not 1 <= len(text) <= DESCRIPTION_LIMIT
+
     if kind == "choice":
         return not 1 <= len(text) <= CHOICE_LIMIT
+
     too_long = not 1 <= len(text) <= NAME_LIMIT
     return too_long or (kind == "name" and " " in text)
 
@@ -83,9 +88,7 @@ async def test_a_members_birthday_is_added_only_from_the_panel(payloads):
     groups = [payload for payload in payloads if payload.get("options")]
 
     assert not any(
-        option["name"] == "birthdays"
-        for group in groups
-        for option in group["options"]
+        option["name"] == "birthdays" for group in groups for option in group["options"]
     )
 
 
@@ -93,7 +96,9 @@ async def test_every_name_and_description_fits_discord_limits(payloads):
     violations = [
         (where, kind, text)
         for payload in payloads
-        for where, kind, text in _entries(payload, "", payload.get("type") in CONTEXT_MENUS)
+        for where, kind, text in _entries(
+            payload, "", payload.get("type") in CONTEXT_MENUS
+        )
         if _broken(kind, text)
     ]
 

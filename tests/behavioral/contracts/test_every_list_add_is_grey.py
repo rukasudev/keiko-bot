@@ -44,7 +44,7 @@ def _assert_grey(scenario, locale, where):
 
 @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
 @pytest.mark.parametrize(
-    "paths", [twitch, youtube, block_links], ids=lambda m: m.FORM
+    "paths", [twitch, youtube, block_links], ids=lambda module: module.FORM
 )
 async def test_the_add_beside_a_list_on_the_panel_is_grey(
     scenario_factory, deps, paths, locale

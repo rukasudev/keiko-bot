@@ -18,6 +18,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 import yaml
+
 from scripts.keiko.yamldoc.files import OPEN_COMMENT, read_file
 from scripts.keiko.yamldoc.schema import Model, Schema, Shape
 
@@ -269,15 +270,15 @@ def replaced(text: str, steps: Sequence[Step], values: Mapping[str, str]) -> str
     return out
 
 
-def reordered(text: str, steps: Sequence[Step], moved: int, to: int) -> str:
+def reordered(text: str, steps: Sequence[Step], moved: int, target: int) -> str:
     """`text` with item `moved` of the block list at `steps` moved to place `to`, each
     item's lines kept as they were and the blank lines between items left in place."""
     node = _node(yaml.compose(text), steps)
     if not isinstance(node, yaml.SequenceNode) or node.flow_style:
         raise LayoutError(f"{_where(steps)} is no block list")
     items = node.value
-    if not (0 <= moved < len(items) and 0 <= to < len(items)):
-        raise LayoutError(f"{_where(steps)} has no place {moved} or {to}")
+    if not (0 <= moved < len(items) and 0 <= target < len(items)):
+        raise LayoutError(f"{_where(steps)} has no place {moved} or {target}")
     lines = text.splitlines(keepends=True)
     starts = [item.start_mark.line for item in items]
     last = node.end_mark
@@ -297,14 +298,14 @@ def reordered(text: str, steps: Sequence[Step], moved: int, to: int) -> str:
         chunks.append(chunk[:body])
         gaps.append(chunk[body:])
     order = list(range(len(items)))
-    order.insert(to, order.pop(moved))
+    order.insert(target, order.pop(moved))
     middle = [
         line for place, item in enumerate(order) for line in chunks[item] + gaps[place]
     ]
     out = "".join(lines[: starts[0]] + middle + lines[stop:])
     expected = copy.deepcopy(yaml.safe_load(text))
     listed = _at(expected, steps)
-    listed.insert(to, listed.pop(moved))
+    listed.insert(target, listed.pop(moved))
     if yaml.safe_load(out) != expected:
         raise LayoutError(f"{_where(steps)}: the list could not be moved in place")
     return out
@@ -314,7 +315,7 @@ def _node(root: yaml.Node | None, steps: Sequence[Step]) -> yaml.Node:
     node = root
     for step in steps:
         if isinstance(node, yaml.MappingNode):
-            node = next((v for k, v in node.value if k.value == step), None)
+            node = next((value for key, value in node.value if key.value == step), None)
         elif isinstance(node, yaml.SequenceNode) and isinstance(step, int):
             node = node.value[step] if 0 <= step < len(node.value) else None
         else:

@@ -43,6 +43,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from app.core.design import COMMENTS, Styles  # noqa: E402
+from app.core.utils import ml  # noqa: E402
 from scripts.keiko.designdoc import edit, source, writer  # noqa: E402
 from scripts.keiko.designdoc.assets import (  # noqa: E402
     MissingEmoji,
@@ -65,9 +67,6 @@ from scripts.keiko.designdoc.writer import rewritten  # noqa: E402
 from scripts.keiko.yamldoc import DOCS, current, main, write  # noqa: E402
 from scripts.keiko.yamldoc.files import read_file  # noqa: E402
 from scripts.keiko.yamldoc.schema import read_schema  # noqa: E402
-
-from app.core.design import COMMENTS, Styles  # noqa: E402
-from app.core.utils import ml  # noqa: E402
 
 pytestmark = pytest.mark.unit
 

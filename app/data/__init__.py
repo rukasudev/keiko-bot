@@ -4,8 +4,9 @@ reached through `data()`."""
 import asyncio
 import concurrent.futures
 import threading
+from collections.abc import AsyncGenerator, Coroutine, Iterator
 from dataclasses import dataclass
-from typing import Any, AsyncGenerator, Coroutine, Iterator, List, Optional, TypeVar
+from typing import Any, TypeVar
 
 from app.constants import DBConfigs
 from app.data.analytics.counts import Counts
@@ -95,8 +96,8 @@ def build(client: Client) -> Data:
     )
 
 
-_INSTALLED: Optional[Data] = None
-_LOOP: Optional[asyncio.AbstractEventLoop] = None
+_INSTALLED: Data | None = None
+_LOOP: asyncio.AbstractEventLoop | None = None
 _LOOP_EXPECTED = threading.Event()
 _LOOP_BOUND = threading.Event()
 _THREAD = threading.local()
@@ -142,6 +143,7 @@ def wait(awaitable: Coroutine[Any, Any, Answer]) -> Answer:
     loop = _LOOP
     if loop is None or not loop.is_running():
         return _own_loop().run_until_complete(awaitable)
+
     if _running_loop() is loop:
         awaitable.close()
         raise RuntimeError("wait() on the loop's own thread would never return")
@@ -163,13 +165,14 @@ def iterate(source: AsyncGenerator[Answer, None]) -> Iterator[Answer]:
             batch = wait(_next_batch(source, DBConfigs.MONGO_THREAD_BATCH))
             if not batch:
                 return
+
             yield from batch
     finally:
         wait(source.aclose())
 
 
-async def _next_batch(source: AsyncGenerator[Answer, None], size: int) -> List[Answer]:
-    batch: List[Answer] = []
+async def _next_batch(source: AsyncGenerator[Answer, None], size: int) -> list[Answer]:
+    batch: list[Answer] = []
     async for item in source:
         batch.append(item)
         if len(batch) == size:
@@ -177,7 +180,7 @@ async def _next_batch(source: AsyncGenerator[Answer, None], size: int) -> List[A
     return batch
 
 
-def _running_loop() -> Optional[asyncio.AbstractEventLoop]:
+def _running_loop() -> asyncio.AbstractEventLoop | None:
     try:
         return asyncio.get_running_loop()
     except RuntimeError:
@@ -185,7 +188,7 @@ def _running_loop() -> Optional[asyncio.AbstractEventLoop]:
 
 
 def _own_loop() -> asyncio.AbstractEventLoop:
-    loop: Optional[asyncio.AbstractEventLoop] = getattr(_THREAD, "loop", None)
+    loop: asyncio.AbstractEventLoop | None = getattr(_THREAD, "loop", None)
     if loop is None or loop.is_closed():
         loop = asyncio.new_event_loop()
         _THREAD.loop = loop

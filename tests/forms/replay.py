@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import datetime, timezone
 
-from app.forms.form import events as ev
+from app.forms.form import events as form_events
 from app.forms.form import manager
 from app.forms.form.actions.action import Context
 from app.forms.form.effects import OpenModal, Render
@@ -53,7 +53,9 @@ def start(form, mode=Setup(), answers=None, context=None, parent_id=None, panel=
         answers=answers,
         parent_id=parent_id,
     )
-    return definition, decided(definition, session, evt(ev.Started), context, panel)
+    return definition, decided(
+        definition, session, evt(form_events.Started), context, panel
+    )
 
 
 def kinds(decision):
@@ -68,9 +70,11 @@ def screen(decision):
 
 
 def open_part(definition, parent, context, target):
-    opened = decided(definition, parent, evt(ev.EditRequested, target=target), context)
+    opened = decided(
+        definition, parent, evt(form_events.EditRequested, target=target), context
+    )
     child = opened.effects[0].session
-    return opened, decided(definition, child, evt(ev.Started), context)
+    return opened, decided(definition, child, evt(form_events.Started), context)
 
 
 def replay(

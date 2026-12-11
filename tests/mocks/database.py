@@ -1,29 +1,16 @@
-"""
-Mocks de banco de dados para testes.
-
-Este modulo contem:
-- Early patching: `app.bot` e `app.redis_client` antes que modulos do app sejam importados
-- MockRedisClient, MockMongoClient: mocks completos para testes unitarios
-- FakeAsyncMongoClient: o lado async do mesmo store, que os repositorios de
-  `app.data` recebem (find devolve um cursor async, aggregate e awaited, o resto tambem)
-
-IMPORTANTE: Importar este modulo executa o early patching como side-effect.
-Isso e intencional - o conftest.py importa este modulo antes de qualquer
-modulo da app.
-"""
+"""In-memory Redis and Mongo for tests; importing it replaces `app.bot` and
+`app.redis_client` before any app module is imported."""
 
 import asyncio
 import threading
 from unittest.mock import MagicMock
 
-
-# ============================================================================
-# EARLY PATCHING - Before any app modules are imported
-# ============================================================================
 # Services bind `app.bot` and `app.redis_client` at import time.
+
 
 class _EarlyMockRedisClient:
     """Early mock for redis_client before tests configure it properly."""
+
     def get(self, key):
         return None
 
@@ -44,16 +31,13 @@ class _EarlyMockRedisClient:
 
 
 import app
+
 app.redis_client = _EarlyMockRedisClient()
 app.bot = MagicMock()
 
 
-# ============================================================================
-# MOCK CLASSES - For unit tests
-# ============================================================================
-
 class MockRedisClient:
-    """Mock do cliente Redis para testes unitarios."""
+    """An in-memory Redis client."""
 
     def __init__(self):
         self._data = {}
@@ -66,6 +50,7 @@ class MockRedisClient:
         """redis-py's answer: True when the key was written, None when NX found it."""
         if nx and key in self._data:
             return None
+
         self._data[key] = value
         if ex is not None:
             self._expirations[key] = ex
@@ -84,10 +69,12 @@ class MockRedisClient:
 
     def keys(self, pattern):
         import fnmatch
-        return [k for k in self._data.keys() if fnmatch.fnmatch(k, pattern)]
+
+        return [key for key in self._data.keys() if fnmatch.fnmatch(key, pattern)]
 
     def scan_iter(self, match="*", count=None):
         import fnmatch
+
         for key in list(self._data.keys()):
             if fnmatch.fnmatchcase(key, match):
                 yield key
@@ -159,7 +146,7 @@ class MockRedisPipeline:
 
 
 class MockCursor:
-    """Mock de um cursor MongoDB."""
+    """An in-memory MongoDB cursor."""
 
     def __init__(self, data):
         self._data = data
@@ -202,13 +189,14 @@ def _resolve_path(doc, dotted_key, create=False):
         if not isinstance(nested, dict):
             if not create:
                 return None, parts[-1]
+
             nested = {}
             current[part] = nested
         current = nested
     return current, parts[-1]
 
 
-def _apply_update(doc, update, inserted):
+def _apply_update(doc, update, inserted):  # noqa: C901
     """The update operators the app actually uses, dotted paths included."""
     for key, value in (update.get("$set") or {}).items():
         owner, leaf = _resolve_path(doc, key, create=True)
@@ -262,42 +250,52 @@ def _apply_pipeline(doc, stages):
     """An update made of `$set` stages, each read against the document as the stage
     before left it, with the expression operators the app sends."""
     for stage in stages:
-        (operator, fields), = stage.items()
+        ((operator, fields),) = stage.items()
         if operator != "$set":
             raise NotImplementedError(operator)
-        values = {key: _evaluated(expression, doc) for key, expression in fields.items()}
+        values = {
+            key: _evaluated(expression, doc) for key, expression in fields.items()
+        }
         for key, value in values.items():
             owner, leaf = _resolve_path(doc, key, create=True)
             owner[leaf] = value
 
 
-def _evaluated(expression, doc):
+def _evaluated(expression, doc):  # noqa: C901
     """An aggregation expression's value: a `$path`, an operator or a literal."""
     if isinstance(expression, str) and expression.startswith("$"):
         found = _field_values(doc, expression[1:])
         return found[0]
+
     if isinstance(expression, list):
         return [_evaluated(item, doc) for item in expression]
+
     if not isinstance(expression, dict):
         return expression
+
     if len(expression) != 1 or not next(iter(expression)).startswith("$"):
         return {key: _evaluated(value, doc) for key, value in expression.items()}
 
-    (operator, argument), = expression.items()
+    ((operator, argument),) = expression.items()
     if operator == "$literal":
         return argument
+
     values = _evaluated(argument, doc)
     if operator == "$ifNull":
         return next((value for value in values if value is not None), None)
+
     if operator == "$cond":
         condition, then, otherwise = argument
         chosen = then if _evaluated(condition, doc) else otherwise
         return _evaluated(chosen, doc)
+
     if operator == "$add":
         return None if None in values else sum(values)
+
     if operator == "$max":
         present = [value for value in values if value is not None]
         return max(present) if present else None
+
     comparisons = {
         "$eq": lambda one, other: one == other,
         "$gt": lambda one, other: _bson_order(one) > _bson_order(other),
@@ -307,6 +305,7 @@ def _evaluated(expression, doc):
     }
     if operator in comparisons:
         return comparisons[operator](*values)
+
     raise NotImplementedError(operator)
 
 
@@ -314,6 +313,7 @@ def _bson_order(value):
     """Null below numbers below strings, as Mongo compares values of mixed types."""
     if value is None:
         return (0, 0)
+
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return (1, value)
     return (2, str(value))
@@ -325,8 +325,11 @@ def _same_document(actual, expected):
         return (
             isinstance(actual, dict)
             and list(actual) == list(expected)
-            and all(_same_document(actual[key], value) for key, value in expected.items())
+            and all(
+                _same_document(actual[key], value) for key, value in expected.items()
+            )
         )
+
     if isinstance(expected, list):
         return (
             isinstance(actual, list)
@@ -340,25 +343,31 @@ def _matches_value(actual, expected):
     """Equality, plus the comparison operators a range query needs."""
     if not isinstance(expected, dict):
         return actual == expected
+
     if not expected or not all(str(key).startswith("$") for key in expected):
         return _same_document(actual, expected)
 
     operators = {
-        "$gte": lambda a, b: a is not None and a >= b,
-        "$gt": lambda a, b: a is not None and a > b,
-        "$lte": lambda a, b: a is not None and a <= b,
-        "$lt": lambda a, b: a is not None and a < b,
-        "$ne": lambda a, b: b not in a if isinstance(a, list) else a != b,
-        "$in": lambda a, b: a in b,
-        "$exists": lambda a, b: (a is not None) == b,
-        "$elemMatch": lambda a, b: isinstance(a, list)
-        and any(isinstance(item, dict) and _matches(item, b) for item in a),
+        "$gte": lambda left, right: left is not None and left >= right,
+        "$gt": lambda left, right: left is not None and left > right,
+        "$lte": lambda left, right: left is not None and left <= right,
+        "$lt": lambda left, right: left is not None and left < right,
+        "$ne": lambda left, right: (
+            right not in left if isinstance(left, list) else left != right
+        ),
+        "$in": lambda left, right: left in right,
+        "$exists": lambda left, right: (left is not None) == right,
+        "$elemMatch": lambda left, right: (
+            isinstance(left, list)
+            and any(isinstance(item, dict) and _matches(item, right) for item in left)
+        ),
     }
 
     for operator, argument in expected.items():
         check = operators.get(operator)
         if check is None:
             return actual == expected
+
         if not check(actual, argument):
             return False
     return True
@@ -375,7 +384,9 @@ def _field_values(doc, dotted_key):
                     reached.append(current[part])
             elif isinstance(current, list):
                 reached.extend(
-                    item[part] for item in current if isinstance(item, dict) and part in item
+                    item[part]
+                    for item in current
+                    if isinstance(item, dict) and part in item
                 )
         found = reached
     return found or [None]
@@ -387,12 +398,16 @@ def _matches(doc, filter_dict):
         if key == "$or":
             if not any(_matches(doc, branch) for branch in expected):
                 return False
+
             continue
         if "." not in key:
             if not _matches_value(doc.get(key), expected):
                 return False
+
             continue
-        if not any(_matches_value(value, expected) for value in _field_values(doc, key)):
+        if not any(
+            _matches_value(value, expected) for value in _field_values(doc, key)
+        ):
             return False
     return True
 
@@ -423,7 +438,7 @@ def _grouped(rows, specification):
 
 
 class MockMongoCollection:
-    """Mock de uma collection MongoDB."""
+    """An in-memory MongoDB collection."""
 
     def __init__(self):
         self._data = []
@@ -436,7 +451,9 @@ class MockMongoCollection:
 
     def find(self, filter_dict=None, projection=None):
         filter_dict = filter_dict or {}
-        return MockCursor([doc.copy() for doc in self._data if _matches(doc, filter_dict)])
+        return MockCursor(
+            [doc.copy() for doc in self._data if _matches(doc, filter_dict)]
+        )
 
     def count_documents(self, filter_dict=None):
         return len(list(self.find(filter_dict or {})))
@@ -503,7 +520,7 @@ class MockMongoCollection:
         """The stages the event counts send: $match, $group by one path, $sort, $limit."""
         rows = [doc.copy() for doc in self._data]
         for stage in pipeline:
-            (operator, argument), = stage.items()
+            ((operator, argument),) = stage.items()
             if operator == "$match":
                 rows = [row for row in rows if _matches(row, argument)]
             elif operator == "$group":
@@ -523,9 +540,9 @@ class MockMongoCollection:
         return None
 
     def delete_one(self, filter_dict):
-        for i, doc in enumerate(self._data):
+        for index, doc in enumerate(self._data):
             if _matches(doc, filter_dict):
-                self._data.pop(i)
+                self._data.pop(index)
                 return MagicMock(deleted_count=1)
         return MagicMock(deleted_count=0)
 
@@ -536,18 +553,18 @@ class MockMongoCollection:
             return MagicMock(deleted_count=count)
 
         to_delete = []
-        for i, doc in enumerate(self._data):
+        for index, doc in enumerate(self._data):
             if _matches(doc, filter_dict):
-                to_delete.append(i)
+                to_delete.append(index)
 
-        for i in reversed(to_delete):
-            self._data.pop(i)
+        for index in reversed(to_delete):
+            self._data.pop(index)
 
         return MagicMock(deleted_count=len(to_delete))
 
 
 class MockMongoDatabase:
-    """Mock de um database MongoDB."""
+    """An in-memory MongoDB database."""
 
     def __init__(self):
         self._collections = {}
@@ -565,7 +582,7 @@ class MockMongoDatabase:
 
 
 class MockMongoClient:
-    """Mock do cliente MongoDB para testes unitarios."""
+    """An in-memory MongoDB client."""
 
     def __init__(self):
         self._databases = {}
@@ -693,6 +710,7 @@ def settled(coroutine):
         coroutine.send(None)
     except StopIteration as finished:
         return finished.value
+
     coroutine.close()
     raise RuntimeError("a coroutine over the fake Mongo waited on something real")
 
@@ -732,6 +750,7 @@ def fake_store():
 def answering(value):
     """A stand-in for a coroutine function: awaited with any arguments, it answers
     `value`."""
+
     async def call(*_args, **_kwargs):
         return value
 

@@ -1,12 +1,17 @@
 """A server as Keiko's permission report reads it: what Keiko may do in the server and
 in each channel, and the roles with their positions."""
+
 from types import SimpleNamespace
 
 from tests.behavioral.flows.common import GUILD_ID
 
 EVERYTHING = {
-    "view_channel", "send_messages", "embed_links", "attach_files",
-    "manage_roles", "manage_messages",
+    "view_channel",
+    "send_messages",
+    "embed_links",
+    "attach_files",
+    "manage_roles",
+    "manage_messages",
 }
 
 
@@ -27,6 +32,7 @@ def guild(channels, roles=None, top_role=10, server=EVERYTHING):
     def get_channel(channel_id):
         if channel_id not in channels:
             return None
+
         granted = channels[channel_id]
         return SimpleNamespace(
             id=channel_id,
@@ -34,7 +40,9 @@ def guild(channels, roles=None, top_role=10, server=EVERYTHING):
         )
 
     role_objects = [
-        SimpleNamespace(id=role_id, name=f"role-{role_id}", position=position, managed=False)
+        SimpleNamespace(
+            id=role_id, name=f"role-{role_id}", position=position, managed=False
+        )
         for role_id, position in (roles or {}).items()
     ]
 

@@ -363,6 +363,7 @@ def block(key: str, kind: type[Block], required: bool = True) -> Block | None:
         if required:
             raise CopyError(f"{key}: no copy file writes it")
         return None
+
     if not isinstance(node, kind):
         raise CopyError(f"{key} is a {type(node).__name__}, not a {kind.__name__}")
     return node
@@ -382,6 +383,7 @@ def fact_specs(owner: str) -> Mapping[str, FactSpec]:
     """The facts `owner` declares: a command's in its `copy.yml`, or the global ones."""
     if owner == GLOBAL:
         return global_catalog().facts
+
     copy = typed().get(owner)
     declared: Mapping[str, FactSpec] = getattr(copy, "facts", None) or {}
     return declared
@@ -502,15 +504,18 @@ def checked_tokens(document: Mapping[str, Any], owner: str, name: str) -> None:
 def _token_problem(token: Token, names: list[str], where: str) -> str:
     if token.kind == "fact" and token.name not in names:
         return f"{token.written} is no fact of {where}{fact_hint(token.name, names)}"
+
     if token.kind == "context" and context_entry(token.name) is None:
         declared = global_catalog().context
         closest = hint(token.name, declared, lambda close: f"${{context.{close}}}")
         return f"{token.written} is no context entry of app/core/global.yml{closest}"
+
     if token.kind == "context":
         return (
             f"{token.written} is no context a copy reads (only a family known at "
             "load: commands, groups)"
         )
+
     if token.kind in ("answer", "plural"):
         return f"{token.written}: a copy reads no answer, only a form does"
     return ""
@@ -520,6 +525,7 @@ def _leaf_problem(leaf: Any, owner: str, own: Mapping[str, FactSpec]) -> str:
     named = fact_owner(leaf.key)
     if named not in (owner, GLOBAL):
         return f"a copy rule reads a fact of {owner} or global (`<owner>.facts.<name>`)"
+
     specs = global_catalog().facts if named == GLOBAL else own
     spec = specs.get(short_name(leaf.key))
     if spec is None:
@@ -562,8 +568,10 @@ def _child(node: Any, part: str, key: str) -> Any:
         node = node.root
     if isinstance(node, dict):
         return node.get(part)
+
     if isinstance(node, BaseModel) and part in type(node).model_fields:
         return getattr(node, part)
+
     raise CopyError(f"{key}: {type(node).__name__} has no {part}")
 
 
@@ -585,6 +593,7 @@ def _vocabulary() -> Mapping[str, Text]:
 def _snake_keys(node: dict[str, Any], name: str, where: str) -> None:
     if set(node) <= set(locales()):
         return
+
     for key, value in node.items():
         full = f"{where}.{key}" if where else str(key)
         if not SNAKE_KEY.fullmatch(str(key)):

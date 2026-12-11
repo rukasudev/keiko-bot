@@ -1,18 +1,18 @@
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 @dataclass
 class ErrorContext:
-    """Contexto estruturado para erros, facilitando debug e investigação."""
+    """Structured context attached to an error so it can be investigated."""
 
     flow: str
-    guild_id: Optional[str] = None
-    user_id: Optional[str] = None
-    channel_id: Optional[str] = None
-    extra: Dict[str, Any] = field(default_factory=dict)
+    guild_id: str | None = None
+    user_id: str | None = None
+    channel_id: str | None = None
+    extra: dict[str, Any] = field(default_factory=dict)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         result = {
             "flow": self.flow,
             "guild_id": self.guild_id,
@@ -20,11 +20,11 @@ class ErrorContext:
             "channel_id": self.channel_id,
         }
         result.update(self.extra)
-        return {k: v for k, v in result.items() if v is not None}
+        return {key: value for key, value in result.items() if value is not None}
 
     @classmethod
     def from_member(cls, flow: str, member, **extra) -> "ErrorContext":
-        """Cria contexto a partir de um discord.Member."""
+        """Build the context from a discord.Member."""
         return cls(
             flow=flow,
             guild_id=str(member.guild.id),
@@ -38,7 +38,7 @@ class ErrorContext:
 
     @classmethod
     def from_message(cls, flow: str, message, **extra) -> "ErrorContext":
-        """Cria contexto a partir de um discord.Message, sem o texto que o membro escreveu."""
+        """Build the context from a discord.Message, without its text."""
         return cls(
             flow=flow,
             guild_id=str(message.guild.id),
@@ -53,7 +53,7 @@ class ErrorContext:
 
     @classmethod
     def from_interaction(cls, flow: str, interaction, **extra) -> "ErrorContext":
-        """Cria contexto a partir de um discord.Interaction."""
+        """Build the context from a discord.Interaction."""
         return cls(
             flow=flow,
             guild_id=str(interaction.guild.id) if interaction.guild else None,

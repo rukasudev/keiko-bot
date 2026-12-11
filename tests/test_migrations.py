@@ -63,11 +63,17 @@ OLD_BASELINE = {
             "session_id_1_ts_1": {"key": [["session_id", 1], ["ts", 1]]},
         },
         "analytics_guild_month": {
-            "updated_at_1": {"key": [["updated_at", 1]], "expireAfterSeconds": 34560000},
+            "updated_at_1": {
+                "key": [["updated_at", 1]],
+                "expireAfterSeconds": 34560000,
+            },
             "guild_id_1_month_-1": {"key": [["guild_id", 1], ["month", -1]]},
         },
         "analytics_guild_profile": {
-            "removed_at_1": {"key": [["removed_at", 1]], "expireAfterSeconds": 31536000},
+            "removed_at_1": {
+                "key": [["removed_at", 1]],
+                "expireAfterSeconds": 31536000,
+            },
             "last_value_at_-1": {"key": [["last_value_at", -1]]},
         },
         "block_links": "one per guild",
@@ -373,9 +379,13 @@ def test_insert_missing_writes_only_the_ids_the_collection_lacks_and_counts_them
 
 
 def test_the_baseline_declares_exactly_what_the_old_baseline_declared():
-    baseline = [found for found in runner.read_folder("schema")[0] if found.number == "0001"]
+    baseline = [
+        found for found in runner.read_folder("schema")[0] if found.number == "0001"
+    ]
 
-    assert runner._sorted(runner.declared(baseline)[0]) == runner._sorted(old_baseline())
+    assert runner._sorted(runner.declared(baseline)[0]) == runner._sorted(
+        old_baseline()
+    )
 
 
 def test_an_index_as_mongo_lists_it_equals_the_one_declared():
@@ -437,9 +447,18 @@ def test_a_live_index_renders_as_the_same_text_as_its_declaration():
                     SON(
                         [
                             ("v", 2),
-                            ("key", SON([(field, float(way)) for field, way in spec["key"]])),
+                            (
+                                "key",
+                                SON(
+                                    [(field, float(way)) for field, way in spec["key"]]
+                                ),
+                            ),
                             ("name", name),
-                            *[(option, value) for option, value in spec.items() if option != "key"],
+                            *[
+                                (option, value)
+                                for option, value in spec.items()
+                                if option != "key"
+                            ],
                         ]
                     )
                 )
@@ -508,7 +527,9 @@ def test_the_committed_snapshot_is_what_the_schema_files_declare():
     assert problems == [] and conflicts == []
     assert runner.SNAPSHOT.read_text() == runner.render(
         runner.expected_structure(versions)
-    ), "run: python -m app.migrations snapshot --declared > app/migrations/snapshot.json"
+    ), (
+        "run: python -m app.migrations snapshot --declared > app/migrations/snapshot.json"
+    )
 
 
 def test_the_snapshot_holds_one_line_per_collection_with_the_ledger_included():
@@ -603,7 +624,10 @@ def test_the_import_rule_allows_the_standard_library_and_refuses_the_app():
 def test_the_baseline_keeps_the_retention_the_constants_name():
     guild = runner.declared_structure()["guild"]
 
-    assert guild["blocked_links"]["created_at_1"]["expireAfterSeconds"] == 60 * 60 * 24 * 90
+    assert (
+        guild["blocked_links"]["created_at_1"]["expireAfterSeconds"]
+        == 60 * 60 * 24 * 90
+    )
     assert guild["analytics_events"]["ts_1"]["expireAfterSeconds"] == (
         Commands.ANALYTICS_EVENTS_TTL_SECONDS
     )
@@ -652,7 +676,8 @@ def test_no_discord_id_is_written_in_the_migrations():
 def test_the_boot_check_names_every_file_the_ledger_lacks_in_both_folders():
     with pytest.raises(runner.MigrationsPending) as raised:
         runner.require_recorded(
-            {"schema/0001"}, [version(1), version(2, "indexes"), data_version(1, "seed")]
+            {"schema/0001"},
+            [version(1), version(2, "indexes"), data_version(1, "seed")],
         )
 
     assert "schema/0002_indexes, data/0001_seed" in str(raised.value)
@@ -727,16 +752,14 @@ def mongo(monkeypatch):
 
 
 def _run(client, dry_run=False, budget=Migrations.TRANSACTION_BUDGET_SECONDS):
-    return helpers.DataRun(
-        client, data_version(1, "seed").identity(), dry_run, budget
-    )
+    return helpers.DataRun(client, data_version(1, "seed").identity(), dry_run, budget)
 
 
 def _write(run):
-    with helpers.begin(run) as tx:
-        tx.configs.data.insert_one({"_id": "bot"})
-        tx.count("bots", True)
-        tx.count("bots", 2)
+    with helpers.begin(run) as transaction:
+        transaction.configs.data.insert_one({"_id": "bot"})
+        transaction.count("bots", True)
+        transaction.count("bots", 2)
 
 
 def test_begin_commits_the_writes_and_the_ledger_entry_in_one_transaction(mongo):
@@ -759,8 +782,8 @@ def test_begin_aborts_and_reraises_when_the_block_fails(mongo):
     client = mongo()
 
     with pytest.raises(RuntimeError, match="broke"):
-        with helpers.begin(_run(client)) as tx:
-            tx.configs.data.insert_one({"_id": "bot"})
+        with helpers.begin(_run(client)) as transaction:
+            transaction.configs.data.insert_one({"_id": "bot"})
             raise RuntimeError("broke")
 
     assert client.log == ["start", "configs.data bot with the session", "abort", "end"]
@@ -801,9 +824,11 @@ def _commit_error(label):
 def test_a_collection_reached_through_options_still_writes_in_the_transaction(mongo):
     client = mongo()
 
-    with helpers.begin(_run(client)) as tx:
-        tx.configs.get_collection("data").insert_one({"_id": "named"})
-        tx.configs.data.with_options(write_concern=None).insert_one({"_id": "tuned"})
+    with helpers.begin(_run(client)) as transaction:
+        transaction.configs.get_collection("data").insert_one({"_id": "named"})
+        transaction.configs.data.with_options(write_concern=None).insert_one(
+            {"_id": "tuned"}
+        )
 
     assert "configs.data named with the session" in client.log
     assert "configs.data tuned with the session" in client.log
@@ -831,9 +856,9 @@ def test_a_commit_that_failed_for_another_reason_is_not_sent_again(mongo):
 def test_a_data_file_that_enters_begin_twice_fails_and_writes_nothing(mongo):
     client = mongo()
 
-    def twice(db):
-        with helpers.begin(db):
-            with helpers.begin(db):
+    def twice(database):
+        with helpers.begin(database):
+            with helpers.begin(database):
                 pass
 
     with pytest.raises(helpers.TransactionMisuse, match="data/0001 entered begin"):
@@ -844,7 +869,7 @@ def test_a_data_file_that_enters_begin_twice_fails_and_writes_nothing(mongo):
 
 def test_a_data_file_that_never_enters_begin_fails(mongo):
     client = mongo()
-    lazy = data_version(1, "lazy", up=lambda db: None)
+    lazy = data_version(1, "lazy", up=lambda database: None)
 
     with pytest.raises(helpers.TransactionMisuse, match="data/0001_lazy returned"):
         runner.apply_data(client, lazy)
@@ -864,11 +889,11 @@ def test_a_dry_run_rehearses_each_data_file_and_reports_its_counts(mongo):
 
 
 def _note(run):
-    with helpers.begin(run) as tx:
-        tx.count("bots", 1)
-        tx.note("servers", 1002)
-        tx.note("servers", "1002")
-        tx.note("servers", 1001)
+    with helpers.begin(run) as transaction:
+        transaction.count("bots", 1)
+        transaction.note("servers", 1002)
+        transaction.note("servers", "1002")
+        transaction.note("servers", 1001)
 
 
 def test_a_dry_run_lists_what_a_data_file_noted_once_each(mongo):
@@ -944,11 +969,17 @@ def test_the_hub_state_of_a_youtuber_keeps_the_newest_stamp_of_its_rows():
     early, late = datetime(2026, 10, 1), datetime(2026, 10, 5)
 
     states = dict(
-        hub_states([
-            {"value": "pewdiepie", "hub_confirmed_at": early, "lapse_reported_at": None},
-            {"value": "pewdiepie", "hub_confirmed_at": late},
-            {"value": "mrbeast", "lapse_reported_at": late},
-        ])
+        hub_states(
+            [
+                {
+                    "value": "pewdiepie",
+                    "hub_confirmed_at": early,
+                    "lapse_reported_at": None,
+                },
+                {"value": "pewdiepie", "hub_confirmed_at": late},
+                {"value": "mrbeast", "lapse_reported_at": late},
+            ]
+        )
     )
 
     assert states == {
@@ -962,9 +993,15 @@ def test_a_lapse_report_older_than_the_hub_confirmation_is_not_copied():
     early, late = datetime(2026, 10, 1), datetime(2026, 10, 5)
 
     states = dict(
-        hub_states([
-            {"value": "pewdiepie", "hub_confirmed_at": late, "lapse_reported_at": early},
-        ])
+        hub_states(
+            [
+                {
+                    "value": "pewdiepie",
+                    "hub_confirmed_at": late,
+                    "lapse_reported_at": early,
+                },
+            ]
+        )
     )
 
     assert states == {"pewdiepie": {"hub_confirmed_at": late}}

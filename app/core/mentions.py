@@ -28,6 +28,7 @@ class Mention:
             return discord.AllowedMentions(
                 everyone=True, users=False, roles=False, replied_user=False
             )
+
         if not self.roles:
             return discord.AllowedMentions.none()
         return discord.AllowedMentions(
@@ -48,6 +49,7 @@ def mention_of(kind: Any, roles: Any = None) -> Mention:
     """The mention a saved choice names; an unknown or empty one pings nobody."""
     if kind in ("everyone", "here"):
         return Mention(str(kind))
+
     if kind != "roles":
         return Mention()
 

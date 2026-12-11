@@ -36,8 +36,8 @@ from tests.helpers.migrations import migrate as migrated
 from tests.mocks.database import MockMongoClient
 
 MIGRATION = importlib.import_module("app.migrations.data.0012_reaction_roles_reply")
-PT = "Parabéns, {user}! Você recebeu o cargo {role}! 🐶"
-EN = "Congrats, {user}! You got the {role} role! 🐶"
+PORTUGUESE_TEXT = "Parabéns, {user}! Você recebeu o cargo {role}! 🐶"
+ENGLISH_TEXT = "Congrats, {user}! You got the {role} role! 🐶"
 WRITTEN_PT = "Parabéns, {usuario}! Você recebeu o cargo {cargo}! 🐶"
 
 
@@ -71,24 +71,36 @@ OWN = "Bem-vindo ao time, {user}; pegue mais cargos!"
 MIGRATED = {
     "reply": {"value": ["Oi!"], "title": "Mensagem para o usuário", "style": "quote"},
     "reply_mode": {
-        "value": "custom", "title": "Mensagem para o usuário", "hidden": True,
+        "value": "custom",
+        "title": "Mensagem para o usuário",
+        "hidden": True,
     },
 }
-BRAZIL = cog("2001", [
-    menu("a1", reply=reply(PT)),
-    menu("a2", reply=reply(OWN)),
-    menu("a3", reply=reply("")),
-    menu("a4"),
-    menu("a5", **MIGRATED),
-])
-ENGLISH = cog("2002", [
-    menu("b1", reply=reply(
-        "  congrats, {user}!   you got the {role} ROLE! 🐶", "Message to the user"
-    )),
-    menu("b2", reply=reply(None, "Message to the user")),
-    menu("b3", reply=reply(PT)),
-    menu("b4"),
-])
+BRAZIL = cog(
+    "2001",
+    [
+        menu("a1", reply=reply(PORTUGUESE_TEXT)),
+        menu("a2", reply=reply(OWN)),
+        menu("a3", reply=reply("")),
+        menu("a4"),
+        menu("a5", **MIGRATED),
+    ],
+)
+ENGLISH = cog(
+    "2002",
+    [
+        menu(
+            "b1",
+            reply=reply(
+                "  congrats, {user}!   you got the {role} ROLE! 🐶",
+                "Message to the user",
+            ),
+        ),
+        menu("b2", reply=reply(None, "Message to the user")),
+        menu("b3", reply=reply(PORTUGUESE_TEXT)),
+        menu("b4"),
+    ],
+)
 WELCOME = {
     "_id": "2001:welcome_messages",
     "guild_id": "2001",
@@ -146,10 +158,10 @@ def test_each_menu_gets_the_mode_its_message_shows(offline):
         (MIGRATED["reply"], MIGRATED["reply_mode"]),
     ]
     assert replies(client, ENGLISH) == [
-        moded([EN], "default", "Message to the user"),
+        moded([ENGLISH_TEXT], "default", "Message to the user"),
         moded([], "none", "Message to the user"),
-        moded([EN], "default"),
-        moded([EN], "default", "Message to the member"),
+        moded([ENGLISH_TEXT], "default"),
+        moded([ENGLISH_TEXT], "default", "Message to the member"),
     ]
 
 
@@ -161,9 +173,14 @@ def test_nothing_else_of_a_menu_and_no_other_command_changes(offline):
     for document in (BRAZIL, ENGLISH):
         before = document["options"]["menus"]["values"]
         for after, saved in zip(menus(client, document), before, strict=True):
-            assert {key: value for key, value in after.items()
-                    if not key.startswith("reply")} == {
-                key: value for key, value in saved.items() if not key.startswith("reply")
+            assert {
+                key: value
+                for key, value in after.items()
+                if not key.startswith("reply")
+            } == {
+                key: value
+                for key, value in saved.items()
+                if not key.startswith("reply")
             }
     assert client.guild.cogs.find_one({"_id": WELCOME["_id"]}) == WELCOME
 
@@ -175,7 +192,10 @@ def test_the_dry_run_counts_each_mode_and_the_menus_kept(offline):
 
     [run] = offline
     assert run.counts == {
-        "menus_default": 5, "menus_custom": 1, "menus_none": 2, "menus_kept": 1,
+        "menus_default": 5,
+        "menus_custom": 1,
+        "menus_none": 2,
+        "menus_kept": 1,
     }
 
 
@@ -192,16 +212,20 @@ def test_a_second_run_changes_nothing(offline):
 
 def test_the_texts_and_the_title_the_file_writes_are_the_cards():
     definition = DefinitionRegistry().get("reaction_roles")
-    item = {"reply": Answer([PT]), "reply_mode": Answer("default")}
+    item = {"reply": Answer([PORTUGUESE_TEXT]), "reply_mode": Answer("default")}
     for language in MIGRATION.LANGUAGES:
-        [saved] = to_document(
-            definition.steps, {"menus": Answer((item,))}, language
-        )["menus"]["values"]
+        [saved] = to_document(definition.steps, {"menus": Answer((item,))}, language)[
+            "menus"
+        ]["values"]
 
-        assert MIGRATION.REPLIES[language] == ml("reaction_roles.ui.announcement.message", language)
+        assert MIGRATION.REPLIES[language] == ml(
+            "reaction_roles.ui.announcement.message", language
+        )
         assert MIGRATION.TITLES[language] == saved["reply"]["title"]
         assert saved["reply_mode"] == {
-            "value": "default", "title": MIGRATION.TITLES[language], "hidden": True,
+            "value": "default",
+            "title": MIGRATION.TITLES[language],
+            "hidden": True,
         }
         assert saved["reply"]["style"] == MIGRATION.STYLE
 
@@ -263,6 +287,9 @@ def test_production_menus_get_their_mode(server):
     counts = migrate(server)
 
     assert counts == {
-        "menus_default": 5, "menus_custom": 1, "menus_none": 2, "menus_kept": 1,
+        "menus_default": 5,
+        "menus_custom": 1,
+        "menus_none": 2,
+        "menus_kept": 1,
     }
     assert replies(server, BRAZIL)[1] == moded([OWN], "custom")

@@ -11,6 +11,7 @@ cannot find and on a read that hangs; Mongo, Redis, Discord and the translation'
 language detection are timed under their own names. The metric's only label is the
 dependency, from a closed list, never an id.
 """
+
 import ast
 import os
 from types import SimpleNamespace
@@ -26,7 +27,6 @@ from pymongo import AsyncMongoClient
 from pymongo.errors import ServerSelectionTimeoutError
 
 import app as app_module
-from tests.mocks.database import FakeAsyncMongoClient, MockMongoClient
 from app import integrations
 from app.bot import DiscordBot, discord_latency
 from app.constants import DBConfigs, Dependencies
@@ -37,6 +37,7 @@ from app.integrations.reminders.client import ReminderWebhook
 from app.integrations.twitch.client import TwitchClient
 from app.integrations.youtube.client import YoutubeClient
 from app.migrations import runner
+from tests.mocks.database import FakeAsyncMongoClient, MockMongoClient
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared_contract("outside_calls")]
 
@@ -59,14 +60,26 @@ DEFAULT_TIMEOUT = (
     Dependencies.HTTP_CONNECT_TIMEOUT_SECONDS,
     Dependencies.HTTP_READ_TIMEOUT_SECONDS,
 )
-REQUEST_FUNCTIONS = {"get", "post", "put", "delete", "patch", "head", "options", "request"}
+REQUEST_FUNCTIONS = {
+    "get",
+    "post",
+    "put",
+    "delete",
+    "patch",
+    "head",
+    "options",
+    "request",
+}
 TOKEN_PATHS = ("/oauth2/token", "/oauth/token")
 
 
 def calls(dependency):
-    return REGISTRY.get_sample_value(
-        "keiko_dependency_latency_seconds_count", {"dependency": dependency}
-    ) or 0.0
+    return (
+        REGISTRY.get_sample_value(
+            "keiko_dependency_latency_seconds_count", {"dependency": dependency}
+        )
+        or 0.0
+    )
 
 
 class Answer:
@@ -91,6 +104,7 @@ def web(monkeypatch):
             if url.endswith(TOKEN_PATHS):
                 return Answer({"access_token": "token", "expires_in": 3600})
             return Answer({"items": [], "data": [], "id": 1}, status=200)
+
         return send
 
     for method in ("get", "post", "put", "patch", "delete"):
@@ -127,7 +141,9 @@ def test_a_call_waits_at_most_the_default_timeouts(web):
 
 
 def test_a_call_that_names_its_own_timeout_keeps_it(web):
-    integrations.http_post("youtube", "https://pubsubhubbub.appspot.com/subscribe", timeout=3.0)
+    integrations.http_post(
+        "youtube", "https://pubsubhubbub.appspot.com/subscribe", timeout=3.0
+    )
 
     assert web[0].options["timeout"] == 3.0
 
@@ -153,21 +169,39 @@ def test_a_dependency_keiko_does_not_name_is_refused_before_anything_is_sent(web
     assert web == []
 
 
-@pytest.mark.parametrize("dependency, call", [
-    ("twitch", lambda bot: TwitchClient(bot).get_stream_info("gaules")),
-    ("youtube", lambda bot: YoutubeClient(bot).get_video_info("video-1")),
-    ("reminders", lambda bot: ReminderWebhook(bot).get_reminders()),
-    ("notion", lambda bot: NotionIntegration(bot.config).create_report("t", "d", "c", "1", None)),
-    ("notion", lambda bot: NotionIntegration(bot.config).update_status("0" * 32, "Resolvido")),
-    ("kick", lambda bot: KickClient(bot).channels(["xqcow"])),
-], ids=["twitch", "youtube", "reminders", "notion", "notion-status", "kick"])
-def test_every_integration_sends_through_the_shared_client(web, config, dependency, call):
+@pytest.mark.parametrize(
+    "dependency, call",
+    [
+        ("twitch", lambda bot: TwitchClient(bot).get_stream_info("gaules")),
+        ("youtube", lambda bot: YoutubeClient(bot).get_video_info("video-1")),
+        ("reminders", lambda bot: ReminderWebhook(bot).get_reminders()),
+        (
+            "notion",
+            lambda bot: NotionIntegration(bot.config).create_report(
+                "t", "d", "c", "1", None
+            ),
+        ),
+        (
+            "notion",
+            lambda bot: NotionIntegration(bot.config).update_status(
+                "0" * 32, "Resolvido"
+            ),
+        ),
+        ("kick", lambda bot: KickClient(bot).channels(["xqcow"])),
+    ],
+    ids=["twitch", "youtube", "reminders", "notion", "notion-status", "kick"],
+)
+def test_every_integration_sends_through_the_shared_client(
+    web, config, dependency, call
+):
     before = calls(dependency)
 
     call(SimpleNamespace(config=config))
 
     assert web, "the integration reached the web"
-    assert all(request.options.get("timeout") for request in web), "every request is bounded"
+    assert all(request.options.get("timeout") for request in web), (
+        "every request is bounded"
+    )
     assert calls(dependency) == before + len(web)
 
 
@@ -201,7 +235,10 @@ def test_the_language_detection_is_bounded_and_timed(monkeypatch):
 
     assert GoogleTranslate.detect("olá") == "pt"
     assert calls("translate") == before + 1
-    assert detectlanguage.configuration.timeout == Dependencies.LANGUAGE_DETECTION_TIMEOUT_SECONDS
+    assert (
+        detectlanguage.configuration.timeout
+        == Dependencies.LANGUAGE_DETECTION_TIMEOUT_SECONDS
+    )
 
 
 def test_a_translation_google_does_not_answer_is_no_translation_and_names_no_text(
@@ -228,8 +265,13 @@ def test_the_mongo_client_gives_up_on_a_server_and_on_a_read_and_times_commands(
     options = client.options
     listeners = options.event_listeners
 
-    assert options.server_selection_timeout == DBConfigs.MONGO_SERVER_SELECTION_TIMEOUT_SECONDS
-    assert options.pool_options.connect_timeout == DBConfigs.MONGO_CONNECT_TIMEOUT_SECONDS
+    assert (
+        options.server_selection_timeout
+        == DBConfigs.MONGO_SERVER_SELECTION_TIMEOUT_SECONDS
+    )
+    assert (
+        options.pool_options.connect_timeout == DBConfigs.MONGO_CONNECT_TIMEOUT_SECONDS
+    )
     assert options.pool_options.socket_timeout == DBConfigs.MONGO_SOCKET_TIMEOUT_SECONDS
     assert [type(listener) for listener in listeners] == [app_module.MongoLatency]
 
@@ -245,7 +287,9 @@ def test_a_mongo_command_is_timed_whether_it_succeeded_or_failed():
 
 
 def test_a_redis_command_is_timed(monkeypatch):
-    monkeypatch.setattr(redis.Redis, "execute_command", lambda self, *args, **options: True)
+    monkeypatch.setattr(
+        redis.Redis, "execute_command", lambda self, *args, **options: True
+    )
     client = app_module.connect_redis("redis://127.0.0.1:1/0")
     before = calls("redis")
 
@@ -274,10 +318,14 @@ def boot(monkeypatch):
     import app.data as data_module
 
     for name in ("redis_client", "bot"):
-        monkeypatch.setattr(app_module, name, getattr(app_module, name, None), raising=False)
+        monkeypatch.setattr(
+            app_module, name, getattr(app_module, name, None), raising=False
+        )
     monkeypatch.setattr(app_module, "_CONFIG", None)
     monkeypatch.setattr(data_module, "_INSTALLED", data_module._INSTALLED)
-    monkeypatch.setattr(app_module, "connect_redis", lambda url: SimpleNamespace(ping=lambda: True))
+    monkeypatch.setattr(
+        app_module, "connect_redis", lambda url: SimpleNamespace(ping=lambda: True)
+    )
     monkeypatch.setattr(app_module, "DiscordBot", lambda config: "the bot")
     monkeypatch.setattr("app.migrations.runner.require_recorded", lambda recorded: None)
     monkeypatch.setattr("app.core.analytics.configure", lambda config: None)
@@ -390,15 +438,17 @@ async def test_a_discord_request_is_counted_for_the_interaction_that_sent_it():
 
 
 def test_the_bot_hands_discord_py_the_request_timer(config):
-    bot = DiscordBot(SimpleNamespace(
-        **vars(config),
-        PREFIX="ke!",
-        APPLICATION_ID=1,
-        OWNER_ID=2,
-        STATUS=discord.Status.online,
-        ACTIVITY=discord.ActivityType.playing,
-        DESCRIPTION="Keiko",
-    ))
+    bot = DiscordBot(
+        SimpleNamespace(
+            **vars(config),
+            PREFIX="ke!",
+            APPLICATION_ID=1,
+            OWNER_ID=2,
+            STATUS=discord.Status.online,
+            ACTIVITY=discord.ActivityType.playing,
+            DESCRIPTION="Keiko",
+        )
+    )
 
     assert bot.http.http_trace is not None
     assert bot.http.http_trace.on_request_start and bot.http.http_trace.on_request_end
@@ -407,7 +457,14 @@ def test_the_bot_hands_discord_py_the_request_timer(config):
 def test_the_latency_label_is_the_dependency_from_a_closed_list():
     assert metrics.DEPENDENCY_LATENCY._labelnames == ("dependency",)
     assert set(Dependencies.NAMES) >= {
-        "mongo", "redis", "discord", "twitch", "youtube", "reminders", "notion", "translate",
+        "mongo",
+        "redis",
+        "discord",
+        "twitch",
+        "youtube",
+        "reminders",
+        "notion",
+        "translate",
         "kick",
     }
     with pytest.raises(ValueError):
@@ -436,7 +493,12 @@ NOTION_TOKEN = "notion-token-0042"
 
 
 SECRETS = (
-    TWITCH_SECRET, KICK_SECRET, YOUTUBE_KEY, HUB_SECRET, REMINDERS_KEY, REMINDERS_PASSWORD,
+    TWITCH_SECRET,
+    KICK_SECRET,
+    YOUTUBE_KEY,
+    HUB_SECRET,
+    REMINDERS_KEY,
+    REMINDERS_PASSWORD,
     NOTION_TOKEN,
 )
 
@@ -451,12 +513,16 @@ class Web:
         self.sent.append(SimpleNamespace(method=method, url=url, options=options))
         if url.endswith(TOKEN_PATHS):
             return Answer({"access_token": "token", "expires_in": 3600})
+
         if "api.kick.com" in url:
             return Answer({"data": [{"subscription_id": "kick-sub-1"}]})
+
         if "googleapis" in url:
             return Answer({"items": [{"id": "UC-channel", "snippet": {}}]})
+
         if "notion" in url:
             return Answer({"url": "https://notion.so/ticket"})
+
         if "reminders-api" in url:
             return Answer({"id": 7001})
         return Answer({"data": []}, status=202)
@@ -479,7 +545,9 @@ def recording_web(monkeypatch):
         monkeypatch.setattr(
             requests,
             method,
-            lambda url, _method=method.upper(), **options: sent.answer(_method, url, **options),
+            lambda url, _method=method.upper(), **options: sent.answer(
+                _method, url, **options
+            ),
         )
     return sent
 
@@ -506,7 +574,9 @@ def secrets_config():
 
 @pytest.mark.behavioral
 @pytest.mark.regression
-def test_the_twitch_secret_travels_in_the_body_of_the_token_request(recording_web, secrets_config):
+def test_the_twitch_secret_travels_in_the_body_of_the_token_request(
+    recording_web, secrets_config
+):
     """A secret Keiko holds never travels in the URL of a request it sends.
 
     Reported in the v1 review: the Twitch client asked for its token with the client
@@ -554,7 +624,9 @@ def test_a_twitch_error_answer_is_raised_never_read_as_no_such_user(
     monkeypatch.setattr(
         requests,
         "get",
-        lambda url, **options: Answer({"error": "Unavailable", "status": status}, status),
+        lambda url, **options: Answer(
+            {"error": "Unavailable", "status": status}, status
+        ),
     )
 
     with pytest.raises(requests.HTTPError) as raised:
@@ -579,7 +651,9 @@ def test_the_youtube_key_travels_in_a_header(recording_web, secrets_config):
 
 @pytest.mark.behavioral
 @pytest.mark.regression
-def test_no_secret_reaches_a_url_any_integration_requests(recording_web, secrets_config):
+def test_no_secret_reaches_a_url_any_integration_requests(
+    recording_web, secrets_config
+):
     bot = SimpleNamespace(config=secrets_config)
     twitch = TwitchClient(bot)
     youtube = YoutubeClient(bot)
@@ -595,7 +669,9 @@ def test_no_secret_reaches_a_url_any_integration_requests(recording_web, secrets
     reminders.create_reminder({"title": "birthday_reminder", "date_tz": "2026-05-12"})
     reminders.update_reminder("7001", "2026-05-12", time_tz="08:00")
     reminders.delete_reminder("7001")
-    NotionIntegration(secrets_config).create_report("title", "description", "command", "1", None)
+    NotionIntegration(secrets_config).create_report(
+        "title", "description", "command", "1", None
+    )
     NotionIntegration(secrets_config).update_status("0" * 32, "Resolvido")
     kick.channels(["xqcow"])
     kick.subscribe_live_status(676)

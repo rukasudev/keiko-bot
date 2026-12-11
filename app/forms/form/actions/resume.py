@@ -50,41 +50,6 @@ from app.forms.form.responses.summary import (
 )
 
 
-def _previewed(step: ReviewStep, groups: Sequence[PanelGroup]) -> bool:
-    actions = {part.button for group in groups for part in group.parts}
-    actions |= {button.action for group in groups for button in group.actions}
-    return step.preview and not any(
-        action.startswith("aside:preview:") for action in actions
-    )
-
-
-def _looked_up(step: Any, session: FormSession, locale: str) -> PanelGroup | None:
-    """The step's own lines, read from answers the document never keeps."""
-    lines = []
-    for line in step.lines:
-        value = session.raw(line.answer)
-        if value in (None, "", [], (), {}):
-            continue
-        lines.append(valued(line.emoji, line.label.get(locale), str(value)))
-    return PanelGroup(None, "", tuple(lines)) if lines else None
-
-
-def _with_media(
-    groups: Sequence[PanelGroup], steps: Sequence[Step], session: FormSession
-) -> tuple[PanelGroup, ...]:
-    pictures = {
-        step.key: str(session.raw(step.image) or "")
-        for step in steps
-        if isinstance(step, TextStep) and step.image
-    }
-    return tuple(
-        replace(group, thumbnail=pictures[group.key])
-        if group.key in pictures and not group.media
-        else group
-        for group in groups
-    )
-
-
 def render(step: Any, session: FormSession, context: Context) -> Screen:
     """The review: its own title and line heading the frame, every answer in its
     blocks, each block's own buttons inside it, a collapsed group's list beside the
@@ -138,6 +103,41 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
     )
 
 
+def _with_media(
+    groups: Sequence[PanelGroup], steps: Sequence[Step], session: FormSession
+) -> tuple[PanelGroup, ...]:
+    pictures = {
+        step.key: str(session.raw(step.image) or "")
+        for step in steps
+        if isinstance(step, TextStep) and step.image
+    }
+    return tuple(
+        replace(group, thumbnail=pictures[group.key])
+        if group.key in pictures and not group.media
+        else group
+        for group in groups
+    )
+
+
+def _looked_up(step: Any, session: FormSession, locale: str) -> PanelGroup | None:
+    """The step's own lines, read from answers the document never keeps."""
+    lines = []
+    for line in step.lines:
+        value = session.raw(line.answer)
+        if value in (None, "", [], (), {}):
+            continue
+        lines.append(valued(line.emoji, line.label.get(locale), str(value)))
+    return PanelGroup(None, "", tuple(lines)) if lines else None
+
+
+def _previewed(step: ReviewStep, groups: Sequence[PanelGroup]) -> bool:
+    actions = {part.button for group in groups for part in group.parts}
+    actions |= {button.action for group in groups for button in group.actions}
+    return step.preview and not any(
+        action.startswith("aside:preview:") for action in actions
+    )
+
+
 def parse(
     step: Any, payload: Any, session: FormSession, context: Context
 ) -> Mapping[str, Answer] | Refusal:
@@ -145,11 +145,13 @@ def parse(
     review: ReviewStep = step
     if not review.required.named():
         return {}
+
     values, hidden, labels = _settings(session, context)
     missing, alternatives = unfilled(review.required, values, hidden)
 
     if alternatives:
         return Refusal("fill_one_field", missing=alternatives)
+
     if missing:
         named = [labels.get(key, key) for key in missing]
         return Refusal(
@@ -190,6 +192,7 @@ def kept(
     review = definition.steps[-1] if definition.steps else None
     if not isinstance(review, ReviewStep) or not review.required.named():
         return None
+
     scope = Scope(dict(values))
     gates = section_gates(definition.steps)
     hidden = {key for key, gate in gates.items() if not evaluate(gate, scope)}
@@ -209,6 +212,7 @@ def kept(
     named = [labels.get(key, key) for key in alternatives or missing]
     if not named:
         return None
+
     fields = {"fields": joined_labels(named, locale)}
     if alternatives:
         return Refusal("commands.responses.keep_one_field", fields, warning=True)

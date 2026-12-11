@@ -8,11 +8,13 @@ serves each on its own: a server Keiko cannot reach (it left, the channel is
 gone, Discord refuses) is a warning, any other failure an error with its
 context, and neither stops the next server. Reference: docs/analytics.md
 """
+
 import asyncio
 import logging
 import queue
 import threading
 import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -20,15 +22,7 @@ from datetime import datetime, timezone
 from enum import Enum
 from typing import (
     Any,
-    AsyncIterator,
-    Awaitable,
-    Callable,
-    Dict,
-    Iterable,
-    Iterator,
-    List,
     Optional,
-    Tuple,
 )
 
 import discord
@@ -39,9 +33,9 @@ from app.exceptions import DestinationNotFound, ErrorContext
 
 _logger = logging.getLogger(__name__)
 _current_trace: ContextVar[Optional["Trace"]] = ContextVar("keiko_trace", default=None)
-_sinks: List[Callable[["Trace"], None]] = []
+_sinks: list[Callable[["Trace"], None]] = []
 _owners_lock = threading.Lock()
-_runs: "queue.Queue[Dict[str, Any]]" = queue.Queue(
+_runs: "queue.Queue[dict[str, Any]]" = queue.Queue(
     maxsize=commands_constants.TRACE_RUNS_QUEUE_MAXSIZE
 )
 
@@ -73,7 +67,7 @@ def new_trace_id() -> str:
     return uuid.uuid4().hex[:6]
 
 
-def as_utc(moment: Optional[datetime]) -> Optional[datetime]:
+def as_utc(moment: datetime | None) -> datetime | None:
     """Mongo hands timestamps back without a timezone; the clock here is aware.
 
     Every timestamp entering a trace passes through this, so a stored event and
@@ -91,15 +85,15 @@ class Trace:
         self,
         name: str,
         *,
-        source: Optional[str] = None,
-        guild_id: Optional[Any] = None,
-        user_id: Optional[Any] = None,
-        feature: Optional[str] = None,
-        session_id: Optional[str] = None,
+        source: str | None = None,
+        guild_id: Any | None = None,
+        user_id: Any | None = None,
+        feature: str | None = None,
+        session_id: str | None = None,
         silent_when_clean: bool = False,
         quiet: bool = False,
-        is_admin: Optional[bool] = None,
-        command: Optional[str] = None,
+        is_admin: bool | None = None,
+        command: str | None = None,
     ) -> None:
         self.id = new_trace_id()
         self.name = name
@@ -113,32 +107,27 @@ class Trace:
         self.quiet = quiet
         self.is_admin = is_admin
         self.started_at = datetime.now(timezone.utc)
-        self.finished_at: Optional[datetime] = None
-        self.result: Optional[str] = None
-        self.lines: List[Dict[str, Any]] = []
+        self.finished_at: datetime | None = None
+        self.result: str | None = None
+        self.lines: list[dict[str, Any]] = []
         self.truncated = 0
         self.max_level = logging.NOTSET
-        self.footnote: Optional[str] = None
-        # What was last *done*, kept apart from `result`, which is the
-        # lifecycle. A manager adds several items before it saves; the title
-        # wants the action, the session wants to stay open.
-        self.last_action: Optional[str] = None
+        self.footnote: str | None = None
+        self.last_action: str | None = None
         self.is_journey = False
         self.superseded = False
-        self.successor: Optional["Trace"] = None
+        self.successor: "Trace" | None = None
         self.owners = 1
-        self.message_id: Optional[int] = None
-        # The lifecycle event this trace reported, if any. It decides both
-        # whether a silent trace is published and what the message is called.
-        self.reported_event: Optional[str] = None
+        self.message_id: int | None = None
+        self.reported_event: str | None = None
 
     def add(
         self,
         message: str,
         levelno: int = logging.INFO,
-        timestamp: Optional[datetime] = None,
-        log_type: Optional[str] = None,
-        kind: Optional[str] = None,
+        timestamp: datetime | None = None,
+        log_type: str | None = None,
+        kind: str | None = None,
     ) -> None:
         if self.successor is not None:
             self.successor.add(message, levelno, timestamp, log_type, kind)
@@ -147,9 +136,7 @@ class Trace:
         self.max_level = max(self.max_level, levelno)
 
         if log_type in constants.REPORTED_EVENT_TYPES:
-            # Kept even when the line itself is truncated away: what decides
-            # whether this trace is published is that the event happened, not
-            # whether its line fit.
+            # Kept even when its line is cut: publishing reads the event, not the line.
             self.reported_event = log_type
 
         if len(self.lines) >= constants.TRACE_MAX_LINES:
@@ -160,17 +147,20 @@ class Trace:
         if len(text) > constants.TRACE_LINE_MAX_LENGTH:
             text = text[: constants.TRACE_LINE_MAX_LENGTH - 1] + "…"
 
-        self.lines.append({
-            "ts": as_utc(timestamp) or datetime.now(timezone.utc),
-            "message": text,
-            "levelno": levelno,
-            "log_type": log_type,
-            "kind": kind,
-        })
+        self.lines.append(
+            {
+                "ts": as_utc(timestamp) or datetime.now(timezone.utc),
+                "message": text,
+                "levelno": levelno,
+                "log_type": log_type,
+                "kind": kind,
+            }
+        )
 
-    def finish(self, result: Optional[str] = None) -> None:
+    def finish(self, result: str | None = None) -> None:
         if self.finished_at:
             return
+
         self.finished_at = datetime.now(timezone.utc)
         if result:
             self.result = result
@@ -199,13 +189,16 @@ class Trace:
         """
         if self.superseded or self.quiet:
             return False
+
         if not self.silent_when_clean:
             return True
-        return bool(self.reported_event) or self.has_error or (
-            self.result == constants.TRACE_RESULT_FAILURE
+        return (
+            bool(self.reported_event)
+            or self.has_error
+            or (self.result == constants.TRACE_RESULT_FAILURE)
         )
 
-    def publishing(self) -> Dict[str, Any]:
+    def publishing(self) -> dict[str, Any]:
         """When this trace reaches Discord, for the work that carries it on."""
         return {"silent_when_clean": self.silent_when_clean, "quiet": self.quiet}
 
@@ -270,11 +263,11 @@ class trace_scope:
     fragment its own timeline.
     """
 
-    def __init__(self, name: str, opening: Optional[str] = None, **kwargs: Any) -> None:
+    def __init__(self, name: str, opening: str | None = None, **kwargs: Any) -> None:
         self.name = name
         self.opening = opening
         self.kwargs = kwargs
-        self.trace: Optional[Trace] = None
+        self.trace: Trace | None = None
         self._token = None
         self._owns_trace = False
 
@@ -289,16 +282,12 @@ class trace_scope:
         self._owns_trace = True
 
         if self.opening:
-            # Logged, never `trace.add`. The Discord handler folds this into the
-            # timeline and suppresses the separate embed, so one call reaches the
-            # channel, the file and Mongo at once. Emitting it here, and only
-            # when the trace is created, is also what keeps a command reached
-            # through a button from announcing itself twice.
+            # Logged, never `trace.add`: the Discord handler folds it into the timeline.
             _logger.info(self.opening)
 
         return self.trace
 
-    def _exit(self, exc: Optional[BaseException]) -> None:
+    def _exit(self, exc: BaseException | None) -> None:
         if not self._owns_trace or not self.trace:
             return
 
@@ -310,20 +299,20 @@ class trace_scope:
     def __enter__(self) -> Trace:
         return self._enter()
 
-    def __exit__(self, exc_type, exc, tb) -> bool:
+    def __exit__(self, exc_type, exc, exc_traceback) -> bool:
         self._exit(exc)
         return False
 
     async def __aenter__(self) -> Trace:
         return self._enter()
 
-    async def __aexit__(self, exc_type, exc, tb) -> bool:
+    async def __aexit__(self, exc_type, exc, exc_traceback) -> bool:
         self._exit(exc)
         return False
 
 
 async def run_traced(
-    coroutine: Any, name: str, *, trace: Optional[Trace] = None, **kwargs: Any
+    coroutine: Any, name: str, *, trace: Trace | None = None, **kwargs: Any
 ) -> None:
     """Await background work under its own trace, or `trace`, recording a failure."""
     trace = trace or Trace(name, **kwargs)
@@ -358,7 +347,9 @@ def emit_to_sinks(trace: Trace) -> None:
             pass
 
 
-def keep_run(trace: Trace, slow_ms: int = commands_constants.TRACE_RUNS_SLOW_MS) -> None:
+def keep_run(
+    trace: Trace, slow_ms: int = commands_constants.TRACE_RUNS_SLOW_MS
+) -> None:
     """The sink of what outlives a closed trace: a command's latency, measured on the
     trace that closes it, and the run itself when it failed, logged an error or took
     longer than `slow_ms`. A superseded trace's lines live on in its successor."""
@@ -383,7 +374,7 @@ def keep_run(trace: Trace, slow_ms: int = commands_constants.TRACE_RUNS_SLOW_MS)
         pass
 
 
-def run_document(trace: Trace) -> Dict[str, Any]:
+def run_document(trace: Trace) -> dict[str, Any]:
     """A closed trace as `traces.runs` keeps it."""
     return {
         "trace_id": trace.id,
@@ -403,9 +394,9 @@ def run_document(trace: Trace) -> Dict[str, Any]:
 
 def drain_runs(
     limit: int = commands_constants.TRACE_RUNS_QUEUE_MAXSIZE,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Take what `keep_run` queued, oldest first."""
-    drained: List[Dict[str, Any]] = []
+    drained: list[dict[str, Any]] = []
     while len(drained) < limit:
         try:
             drained.append(_runs.get_nowait())
@@ -417,13 +408,14 @@ def drain_runs(
 def add_line(
     message: str,
     levelno: int = logging.INFO,
-    log_type: Optional[str] = None,
-    guild_id: Optional[Any] = None,
+    log_type: str | None = None,
+    guild_id: Any | None = None,
 ) -> bool:
     """Record a line on the active trace, if any; a reported event names its guild."""
     trace = _current_trace.get()
     if not trace:
         return False
+
     if guild_id and not trace.guild_id and log_type in constants.REPORTED_EVENT_TYPES:
         trace.guild_id = str(guild_id)
     trace.add(message, levelno, log_type=log_type)
@@ -459,7 +451,7 @@ class Served:
 
 
 async def serve(
-    share: Awaitable[Any], context: ErrorContext, subject: Optional[str] = None
+    share: Awaitable[Any], context: ErrorContext, subject: str | None = None
 ) -> Served:
     """Await one server's share on its own: a failure is logged with `context`, never raised."""
     from app import logger
@@ -488,11 +480,11 @@ async def serve(
 
 async def fan_out(
     flow: str,
-    shares: Iterable[Tuple[Any, Awaitable[Any]]],
+    shares: Iterable[tuple[Any, Awaitable[Any]]],
     *,
-    at_once: Optional[int] = None,
+    at_once: int | None = None,
     **extra: Any,
-) -> List[Served]:
+) -> list[Served]:
     """Serve every server, each on its own and at most `at_once` of them together when
     given, and say how each one went."""
     gate = asyncio.Semaphore(at_once) if at_once else None
@@ -501,12 +493,13 @@ async def fan_out(
         context = ErrorContext(flow=flow, guild_id=str(guild_id), extra=dict(extra))
         if gate is None:
             return await serve(share, context)
+
         async with gate:
             return await serve(share, context)
 
-    return list(await asyncio.gather(*(
-        served(guild_id, share) for guild_id, share in shares
-    )))
+    return list(
+        await asyncio.gather(*(served(guild_id, share) for guild_id, share in shares))
+    )
 
 
 class GuildWork:

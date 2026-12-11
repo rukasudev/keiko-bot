@@ -1,6 +1,7 @@
 """Welcome messages (`welcome_messages`): the design gallery shows light examples and
 downloads nothing from outside Discord, and a banner is drawn, sent and counted correctly
 whatever fails."""
+
 import asyncio
 import os
 import socket
@@ -17,10 +18,10 @@ import pytest
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
-from app.constants import Commands, DBConfigs
-from app.core.design import colour
 from app.commands.welcome import service as welcome_messages
+from app.constants import Commands, DBConfigs
 from app.core import images
+from app.core.design import colour
 from app.core.utils import ml
 from app.ui.embed import standard_footer
 from tests.helpers.components import card_texts
@@ -75,7 +76,9 @@ def _attached_banner(channel):
     banner = channel._send.await_args.kwargs.get("file")
     assert banner is not None, "the welcome carried no banner"
     assert channel.get_last_embed().image.url == f"attachment://{banner.filename}"
-    assert Image.open(BytesIO(banner.fp.getvalue())).size == Commands.WELCOME_BANNER_SIZE
+    assert (
+        Image.open(BytesIO(banner.fp.getvalue())).size == Commands.WELCOME_BANNER_SIZE
+    )
     return banner
 
 
@@ -85,7 +88,8 @@ def _recorded_outcomes(monkeypatch):
 
     recorded = []
     monkeypatch.setattr(
-        analytics, "record_value",
+        analytics,
+        "record_value",
         lambda guild_id, feature, outcome="ok": recorded.append(outcome),
     )
     return recorded
@@ -111,7 +115,7 @@ def _white_pixels(picture):
     return {
         (index // 3 % rgb.width, index // 3 // rgb.width)
         for index in range(0, len(data), 3)
-        if data[index:index + 3] == b"\xff\xff\xff"
+        if data[index : index + 3] == b"\xff\xff\xff"
     }
 
 
@@ -124,7 +128,10 @@ def _paints_an_empty_box(banner, font):
     first_x, first_y = outline[0]
     white = _white_pixels(banner)
     return any(
-        all((x + dx - first_x, y + dy - first_y) in white for dx, dy in outline)
+        all(
+            (x + offset_x - first_x, y + offset_y - first_y) in white
+            for offset_x, offset_y in outline
+        )
         for x, y in white
     )
 
@@ -195,7 +202,8 @@ async def test_the_custom_image_example_is_a_light_file_discord_serves_itself(
         example = f"app/assets/welcome/custom_only_preview.{locale}.gif"
         assert os.path.getsize(example) < DISCORD_EMBED_LIMIT_BYTES
     gif_uploads = [
-        call for call in dump_channel.send.await_args_list
+        call
+        for call in dump_channel.send.await_args_list
         if str(getattr(call.kwargs.get("file"), "filename", "")).endswith(".gif")
     ]
     assert len(gif_uploads) <= 1, "the example is uploaded once and reused"
@@ -206,9 +214,13 @@ async def test_the_gallery_downloads_nothing_from_outside_discord(
 ):
     member = _newcomer(guild, 7002)
 
-    previews = await welcome_messages.generate_design_previews(member, DESIGNS, "Welcome")
+    previews = await welcome_messages.generate_design_previews(
+        member, DESIGNS, "Welcome"
+    )
 
-    outside = [url for url in web.requested if urlparse(url).hostname not in DISCORD_HOSTS]
+    outside = [
+        url for url in web.requested if urlparse(url).hostname not in DISCORD_HOSTS
+    ]
     assert outside == []
     assert set(previews) == {"server_blur", "custom_blur", "custom_only"}
 
@@ -229,7 +241,9 @@ async def test_the_previews_are_drawn_at_the_same_time(
 
     monkeypatch.setattr(welcome_messages, "create_banner", slow_banner)
 
-    await welcome_messages.generate_design_previews(_newcomer(guild, 7003), DESIGNS, "Welcome")
+    await welcome_messages.generate_design_previews(
+        _newcomer(guild, 7003), DESIGNS, "Welcome"
+    )
 
     assert peak == 2, "the server and blur banners wait for each other"
 
@@ -264,7 +278,9 @@ async def test_an_expired_custom_background_is_refreshed_before_drawing(
 async def test_a_background_that_cannot_be_downloaded_still_gets_a_banner(
     deps, guild, channel, dump_channel, real_banners, web, mock_cache
 ):
-    mock_cache.return_value = _welcome(channel, "custom_blur", "https://example.com/gone.png")
+    mock_cache.return_value = _welcome(
+        channel, "custom_blur", "https://example.com/gone.png"
+    )
 
     await welcome_messages.send_welcome_message(_newcomer(guild, 7006))
 
@@ -284,10 +300,13 @@ async def test_a_banner_drawn_plain_says_so_where_it_can_be_counted(
 
     recorded = []
     monkeypatch.setattr(
-        analytics, "record_value",
+        analytics,
+        "record_value",
         lambda guild_id, feature, outcome="ok": recorded.append(outcome),
     )
-    mock_cache.return_value = _welcome(channel, "custom_blur", "https://example.com/gone.png")
+    mock_cache.return_value = _welcome(
+        channel, "custom_blur", "https://example.com/gone.png"
+    )
 
     await welcome_messages.send_welcome_message(_newcomer(guild, 7007))
 
@@ -348,7 +367,9 @@ async def test_a_plain_background_is_counted_before_a_banner_sent_by_link(
     only as `no_attach_files`, hiding the design that stopped being drawn."""
     recorded = _recorded_outcomes(monkeypatch)
     channel.denied.add("attach_files")
-    mock_cache.return_value = _welcome(channel, "custom_blur", "https://example.com/gone.png")
+    mock_cache.return_value = _welcome(
+        channel, "custom_blur", "https://example.com/gone.png"
+    )
 
     await welcome_messages.send_welcome_message(_newcomer(guild, 7011))
 
@@ -440,8 +461,16 @@ async def test_a_banner_drawn_before_the_title_is_written_reads_the_welcome_copy
 @pytest.mark.parametrize("locale", ["en-us", "pt-br"])
 @pytest.mark.parametrize("emoji_font", ["installed", "missing"])
 async def test_an_emoji_on_a_banner_is_drawn_in_colour_never_as_an_empty_box(
-    deps, guild, channel, dump_channel, real_banners, web, mock_cache, monkeypatch,
-    locale, emoji_font,
+    deps,
+    guild,
+    channel,
+    dump_channel,
+    real_banners,
+    web,
+    mock_cache,
+    monkeypatch,
+    locale,
+    emoji_font,
 ):
     """Broke as: the banner drew its title with Poppins, which holds no emoji, so
     every server on Keiko's default title ("Um novo membro chegou! 🎉") got an
@@ -503,7 +532,8 @@ async def test_the_step_preview_waits_for_the_picture_its_design_is_drawn_from(
     seen, drawn = len(scenario.outputs), len(backgrounds)
     await scenario.click("preview")
     told = [
-        event for event in scenario.outputs[seen:]
+        event
+        for event in scenario.outputs[seen:]
         if event["actor"] == "bot" and event["kind"] != "defer"
     ]
     needs = ml("welcome_messages.ui.errors.preview_needs_image.message", "pt-br")
@@ -512,7 +542,9 @@ async def test_the_step_preview_waits_for_the_picture_its_design_is_drawn_from(
     assert len(backgrounds) == drawn, "no banner drawn"
 
     await scenario.click("customize:image")
-    await scenario.submit_file_upload(filename="custom-banner.png", content=b"\x89PNG-fake")
+    await scenario.submit_file_upload(
+        filename="custom-banner.png", content=b"\x89PNG-fake"
+    )
     await scenario.click("preview")
     (preview,) = scenario.live_messages[-1].embeds[:1]
     assert common.UPLOADED_URL in preview.image.url
@@ -541,7 +573,8 @@ async def test_the_preview_that_waits_for_a_picture_answers_on_a_warning_card(
     await scenario.click("preview")
 
     told = [
-        event for event in scenario.outputs[seen:]
+        event
+        for event in scenario.outputs[seen:]
         if event["actor"] == "bot" and event["kind"] != "defer"
     ]
     assert len(told) == 1, scenario.transcript

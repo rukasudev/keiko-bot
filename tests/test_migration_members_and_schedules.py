@@ -68,14 +68,16 @@ def test_a_birthday_row_becomes_a_member_with_its_year_as_the_last_celebrated():
         "_id": "1:7",
         "guild_id": "1",
         "user_id": "7",
-        "options": {"reminders_birthday": {
-            "date": "05-12",
-            "month": 5,
-            "day": 12,
-            "message": row["message"],
-            "image": row["image"],
-            "self_edit_count": 0,
-        }},
+        "options": {
+            "reminders_birthday": {
+                "date": "05-12",
+                "month": 5,
+                "day": 12,
+                "message": row["message"],
+                "image": row["image"],
+                "self_edit_count": 0,
+            }
+        },
         "state": {"reminders_birthday": {"last_celebrated_year": 2025}},
         "created_at": CREATED,
         "updated_at": CREATED,
@@ -167,8 +169,18 @@ def test_the_check_refuses_what_it_cannot_copy():
         ],
         [
             {"_id": 4, "title": "something_else", "value": "x", "reminder_id": "1"},
-            {"_id": 5, "title": "youtube_notification", "value": "", "reminder_id": "2"},
-            {"_id": 6, "title": "youtube_notification", "value": "a", "reminder_id": "3"},
+            {
+                "_id": 5,
+                "title": "youtube_notification",
+                "value": "",
+                "reminder_id": "2",
+            },
+            {
+                "_id": 6,
+                "title": "youtube_notification",
+                "value": "a",
+                "reminder_id": "3",
+            },
         ],
     )
 
@@ -194,7 +206,9 @@ def server():
     client[MARKER].owner.replace_one(
         {"_id": "owner"}, {"_id": "owner", "suite": __name__}, upsert=True
     )
-    for name in set(client.list_database_names()) - Migrations.SYSTEM_DATABASES - {MARKER}:
+    for name in (
+        set(client.list_database_names()) - Migrations.SYSTEM_DATABASES - {MARKER}
+    ):
         client.drop_database(name)
     yield client
     client.close()
@@ -203,22 +217,28 @@ def server():
 def migrate(client):
     versions, problems = runner.read_versions()
     out = io.StringIO()
-    assert not problems and runner.migrate(client, versions, runner.Report(out)), out.getvalue()
+    assert not problems and runner.migrate(client, versions, runner.Report(out)), (
+        out.getvalue()
+    )
     return client.migrations.changelog.find_one({"_id": "data/0004"})["counts"]
 
 
 def production_shaped(client):
-    client.reminders.birthdays.insert_many([
-        birthday("1", "7", "05-12", "4001", celebrated_year=2025),
-        birthday("1", "8", "05-12", "4002"),
-        birthday("2", "7", "05-12", "4001"),
-        birthday("2", "9", "11-30", None),
-        birthday("2", "9", "11-30", None, celebrated_year=2026),
-    ])
-    client.audit.reminders.insert_many([
-        renewal("pewdiepie", 7001),
-        renewal("mrbeast", "7002", expires_at=EXPIRES, hub_confirmed_at=CREATED),
-    ])
+    client.reminders.birthdays.insert_many(
+        [
+            birthday("1", "7", "05-12", "4001", celebrated_year=2025),
+            birthday("1", "8", "05-12", "4002"),
+            birthday("2", "7", "05-12", "4001"),
+            birthday("2", "9", "11-30", None),
+            birthday("2", "9", "11-30", None, celebrated_year=2026),
+        ]
+    )
+    client.audit.reminders.insert_many(
+        [
+            renewal("pewdiepie", 7001),
+            renewal("mrbeast", "7002", expires_at=EXPIRES, hub_confirmed_at=CREATED),
+        ]
+    )
 
 
 @pytest.mark.mongo
@@ -251,18 +271,25 @@ def test_production_rows_land_in_their_new_homes(server):
     assert counts["birthday_reminders_left_out"] == 1
     assert counts["birthday_schedules_without_reminder"] == 1
     assert counts["renewal_schedules_created"] == 2
-    assert server.guild.members.find_one({"_id": "1:7"})["state"] == {"reminders_birthday": {"last_celebrated_year": 2025}}
-    assert server.guild.members.find_one({"_id": "2:9"})["state"] == {"reminders_birthday": {"last_celebrated_year": 2026}}
+    assert server.guild.members.find_one({"_id": "1:7"})["state"] == {
+        "reminders_birthday": {"last_celebrated_year": 2025}
+    }
+    assert server.guild.members.find_one({"_id": "2:9"})["state"] == {
+        "reminders_birthday": {"last_celebrated_year": 2026}
+    }
     schedules = {found["_id"]: found for found in server.keiko.schedules.find({})}
     assert schedules["birthday:1:05-12"]["reminder_id"] == "4001"
     assert schedules["birthday:2:05-12"]["reminder_id"] == "4001"
     assert schedules["birthday:2:11-30"]["reminder_id"] is None
     assert schedules["youtube_renewal:pewdiepie"]["reminder_id"] == "7001"
     assert "expires_at" not in schedules["youtube_renewal:pewdiepie"]
-    assert schedules["youtube_renewal:mrbeast"]["expires_at"].replace(
-        tzinfo=timezone.utc
-    ) == EXPIRES
-    assert server.reminders.birthdays.count_documents({}) == 5, "the old rows stay a release"
+    assert (
+        schedules["youtube_renewal:mrbeast"]["expires_at"].replace(tzinfo=timezone.utc)
+        == EXPIRES
+    )
+    assert server.reminders.birthdays.count_documents({}) == 5, (
+        "the old rows stay a release"
+    )
 
 
 @pytest.mark.mongo
@@ -270,18 +297,24 @@ def test_a_second_run_over_the_same_rows_writes_nothing_new(server):
     production_shaped(server)
     migrate(server)
     forget_from(server, "data/0004")
-    server.guild.members.update_one({"_id": "1:7"}, {"$set": {"state.display_name": "Ana"}})
+    server.guild.members.update_one(
+        {"_id": "1:7"}, {"$set": {"state.display_name": "Ana"}}
+    )
 
     counts = migrate(server)
 
     assert counts["members_created"] == 0 and counts["birthday_schedules_created"] == 0
     assert counts["renewal_schedules_created"] == 0
-    assert server.guild.members.find_one({"_id": "1:7"})["state"]["display_name"] == "Ana"
+    assert (
+        server.guild.members.find_one({"_id": "1:7"})["state"]["display_name"] == "Ana"
+    )
 
 
 @pytest.mark.mongo
 def test_a_row_it_cannot_copy_stops_the_run_before_any_write(server):
-    server.reminders.birthdays.insert_one(birthday("1", "7", "05-12") | {"date": "13-01"})
+    server.reminders.birthdays.insert_one(
+        birthday("1", "7", "05-12") | {"date": "13-01"}
+    )
     versions, _ = runner.read_versions()
     out = io.StringIO()
 

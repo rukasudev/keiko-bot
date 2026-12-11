@@ -9,25 +9,24 @@ Lines come from the product events that are already emitted, through
 line in the log can never disagree with a number in a dashboard.
 Reference: docs/releasing.md, "The journey"
 """
+
 import asyncio
 import logging
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Dict, Optional, Set
+from typing import Any
 
 import discord
 
 from app.constants import Commands as constants
 from app.core.trace import Trace, keep_run
 
-_JOURNEYS: Dict[str, Trace] = {}
-_PUBLISHER: Optional[Callable[[Trace], None]] = None
-_RECOVERY_LISTENER: Optional[Callable[[str], None]] = None
-_READS: Set["asyncio.Task[Optional[str]]"] = set()
+_JOURNEYS: dict[str, Trace] = {}
+_PUBLISHER: Callable[[Trace], None] | None = None
+_RECOVERY_LISTENER: Callable[[str], None] | None = None
+_READS: set["asyncio.Task[str | None]"] = set()
 
 OUTCOME_ICONS = {
-    # The one vocabulary for "what happened". The log embed titles read from
-    # here rather than keeping their own copy, which is how `edited` once ended
-    # up as 📝 in one place and 🔧 in another.
     "added": "➕",
     "removed": "➖",
     "enabled": "🎉",
@@ -51,78 +50,6 @@ HISTORY_ICONS = {
 }
 
 
-def _line_for(event: str, props: Dict[str, Any], feature: str = None) -> Optional[str]:
-    """Event name and properties to the sentence a human reads.
-
-    Step keys are YAML identifiers — `custom_links` means nothing to a reader —
-    so they are resolved to the title the user actually saw on screen.
-    """
-    from app.core.utils import describe_step
-
-    step = describe_step(feature, props.get("step_key")) if feature else props.get("step_key")
-
-    lines = {
-        "feature.setup_opened": "setup opened",
-        "feature.manager_opened": "manager opened",
-        "setup.step_viewed": f"step: {step} ({props.get('step_action')})",
-        "setup.step_back": f"↩️ went back from `{step}`",
-        "setup.validation_failed": (
-            f"⚠️ `{step}` rejected — {props.get('error_key')}"
-            f" (try {props.get('attempt_n', 1)})"
-        ),
-        "setup.required_missing": (
-            f"⚠️ confirmed with {props.get('missing_count')} required field(s) empty"
-        ),
-        "setup.discard_recovered": "↩️ chose to keep the setup",
-        "setup.completed": _saved(props, feature),
-        "setup.discarded": f"🚫 discarded at `{step}`",
-        "setup.abandoned": f"⌛ expired at `{step}`",
-        "config.changed": f"🔧 edited — {_changed(props)}",
-        "feature.enabled": "🟢 feature enabled",
-        "feature.paused": "⏸️ feature paused",
-        "feature.unpaused": "▶️ feature resumed",
-        "feature.disabled": "🛑 feature disabled",
-        "feature.item_added": "➕ item added",
-        "feature.item_removed": "➖ item removed",
-        "feature.tested": f"👁️ tested via {props.get('surface')}",
-        "value.blocked_by_permission": "🚷 Discord refused the action",
-        "command.failed": f"❌ {props.get('error_type')}",
-        "feature.commit_failed": (
-            f"❌ {props.get('commit_kind')} failed at `{step}`:"
-            f" {props.get('error_type')}"
-        ),
-    }
-    return lines.get(event)
-
-
-def _saved(props: Dict[str, Any], feature: str = None) -> str:
-    """What a save configured: step titles and counts, never the values."""
-    from app.core.utils import describe_step
-
-    parts = []
-    steps = props.get("configured_steps")
-    if isinstance(steps, (list, tuple)) and steps:
-        parts.append(", ".join(
-            describe_step(feature, key) if feature else str(key) for key in steps
-        ))
-    items = props.get("item_count")
-    if isinstance(items, int) and not isinstance(items, bool) and items:
-        parts.append(f"{items} item" if items == 1 else f"{items} items")
-    timing = f"{props.get('steps_viewed')} steps, {props.get('duration_bucket')}"
-    if not parts:
-        return f"✅ saved ({timing})"
-    return "✅ saved: " + " · ".join(parts + [timing])
-
-
-def _changed(props: Dict[str, Any]) -> str:
-    """Which settings changed — the names only, never the values."""
-    keys = props.get("changed_keys")
-    if isinstance(keys, (list, tuple)) and keys:
-        return ", ".join(f"`{key}`" for key in keys)
-    count = props.get("changed_count")
-    return f"{count} field(s)" if count else "no field"
-
-
 TERMINAL_OUTCOMES = {
     "feature.commit_failed": "failure",
     "setup.completed": "saved",
@@ -131,8 +58,7 @@ TERMINAL_OUTCOMES = {
     "feature.disabled": "disabled",
 }
 
-# Steps, not endings: a panel stays open after each of them. They name the last
-# action so the log embed can be titled by it, without closing the session.
+# Steps, not endings: a panel stays open after each of them.
 ACTIONS = {
     "feature.item_added": "added",
     "feature.item_removed": "removed",
@@ -143,19 +69,19 @@ ACTIONS = {
 }
 
 
-def set_publisher(publisher: Optional[Callable[[Trace], None]]) -> None:
+def set_publisher(publisher: Callable[[Trace], None] | None) -> None:
     """The logger registers how a journey reaches Discord."""
     global _PUBLISHER
     _PUBLISHER = publisher
 
 
-def set_recovery_listener(listener: Optional[Callable[[str], None]]) -> None:
+def set_recovery_listener(listener: Callable[[str], None] | None) -> None:
     """The logger registers how the errors of someone who carried on are marked."""
     global _RECOVERY_LISTENER
     _RECOVERY_LISTENER = listener
 
 
-def recovery_key(guild_id: Optional[str], user_id: Optional[str], flow: Optional[str]) -> str:
+def recovery_key(guild_id: str | None, user_id: str | None, flow: str | None) -> str:
     """The same person using the same feature in the same server."""
     return f"{guild_id}:{user_id}:{flow}"
 
@@ -171,13 +97,7 @@ CONDENSED_OUTCOMES = frozenset({"saved", "edited"})
 FAILURE_EVENTS = frozenset({"command.failed", "feature.commit_failed"})
 
 
-def _condense(story: Trace) -> None:
-    """A saved session is read for what it configured, not step by step."""
-    story.lines = [line for line in story.lines if line.get("kind") != "step"]
-    story.truncated = 0
-
-
-def get(session_id: str) -> Optional[Trace]:
+def get(session_id: str) -> Trace | None:
     return _JOURNEYS.get(session_id)
 
 
@@ -198,8 +118,8 @@ def open_journey(
     user_id: Any = None,
     feature: str = None,
     source: str = None,
-    inherit: Optional[Trace] = None,
-    is_admin: Optional[bool] = None,
+    inherit: Trace | None = None,
+    is_admin: bool | None = None,
 ) -> Trace:
     """Start (or reuse) the message that will follow this session to its end.
 
@@ -242,7 +162,7 @@ def _read_recent_attempts(journey: Trace) -> None:
         journey.footnote = wait(recent_attempts(*arguments))
         return
 
-    def noted(reading: "asyncio.Task[Optional[str]]") -> None:
+    def noted(reading: "asyncio.Task[str | None]") -> None:
         _READS.discard(reading)
         if not reading.cancelled() and reading.exception() is None:
             journey.footnote = reading.result()
@@ -252,20 +172,16 @@ def _read_recent_attempts(journey: Trace) -> None:
     reading.add_done_callback(noted)
 
 
-def record(envelope: Dict[str, Any]) -> None:
+def record(envelope: dict[str, Any]) -> None:
     """Observer entry point: turn a recorded event into a line, if it has one."""
     journey = _JOURNEYS.get(envelope.get("session_id"))
     if not journey or journey.finished_at:
         return
 
-    line = _line_for(
-        envelope["type"], envelope.get("props") or {}, envelope.get("cog")
-    )
+    line = _line_for(envelope["type"], envelope.get("props") or {}, envelope.get("cog"))
     if not line:
         return
 
-    # The sentences carry their own icon, and a rejected value is ordinary
-    # friction — only a real failure should colour the whole message red.
     failed = envelope["type"] in FAILURE_EVENTS
     level = logging.ERROR if failed else logging.INFO
     outcome = TERMINAL_OUTCOMES.get(envelope["type"])
@@ -283,12 +199,94 @@ def record(envelope: Dict[str, Any]) -> None:
         finalize(envelope["session_id"], outcome)
         return
 
-    # The message is not rewritten on every step: the edit bucket is per
-    # channel, and every session shares one. It is published when the session
-    # opens, when it ends, and immediately on a failure — the refresh button
-    # covers anyone who wants the middle of the story before it is over.
+    # Discord's edit bucket is per channel: publish at the opening, the end and a failure.
     if failed:
         _publish(journey)
+
+
+def _condense(story: Trace) -> None:
+    """A saved session is read for what it configured, not step by step."""
+    story.lines = [line for line in story.lines if line.get("kind") != "step"]
+    story.truncated = 0
+
+
+def _line_for(event: str, props: dict[str, Any], feature: str = None) -> str | None:
+    """Event name and properties to the sentence a human reads.
+
+    Step keys are YAML identifiers — `custom_links` means nothing to a reader —
+    so they are resolved to the title the user actually saw on screen.
+    """
+    from app.core.utils import describe_step
+
+    step = (
+        describe_step(feature, props.get("step_key"))
+        if feature
+        else props.get("step_key")
+    )
+
+    lines = {
+        "feature.setup_opened": "setup opened",
+        "feature.manager_opened": "manager opened",
+        "setup.step_viewed": f"step: {step} ({props.get('step_action')})",
+        "setup.step_back": f"↩️ went back from `{step}`",
+        "setup.validation_failed": (
+            f"⚠️ `{step}` rejected — {props.get('error_key')}"
+            f" (try {props.get('attempt_n', 1)})"
+        ),
+        "setup.required_missing": (
+            f"⚠️ confirmed with {props.get('missing_count')} required field(s) empty"
+        ),
+        "setup.discard_recovered": "↩️ chose to keep the setup",
+        "setup.completed": _saved(props, feature),
+        "setup.discarded": f"🚫 discarded at `{step}`",
+        "setup.abandoned": f"⌛ expired at `{step}`",
+        "config.changed": f"🔧 edited — {_changed(props)}",
+        "feature.enabled": "🟢 feature enabled",
+        "feature.paused": "⏸️ feature paused",
+        "feature.unpaused": "▶️ feature resumed",
+        "feature.disabled": "🛑 feature disabled",
+        "feature.item_added": "➕ item added",
+        "feature.item_removed": "➖ item removed",
+        "feature.tested": f"👁️ tested via {props.get('surface')}",
+        "value.blocked_by_permission": "🚷 Discord refused the action",
+        "command.failed": f"❌ {props.get('error_type')}",
+        "feature.commit_failed": (
+            f"❌ {props.get('commit_kind')} failed at `{step}`:"
+            f" {props.get('error_type')}"
+        ),
+    }
+    return lines.get(event)
+
+
+def _changed(props: dict[str, Any]) -> str:
+    """Which settings changed — the names only, never the values."""
+    keys = props.get("changed_keys")
+    if isinstance(keys, (list, tuple)) and keys:
+        return ", ".join(f"`{key}`" for key in keys)
+
+    count = props.get("changed_count")
+    return f"{count} field(s)" if count else "no field"
+
+
+def _saved(props: dict[str, Any], feature: str = None) -> str:
+    """What a save configured: step titles and counts, never the values."""
+    from app.core.utils import describe_step
+
+    parts = []
+    steps = props.get("configured_steps")
+    if isinstance(steps, (list, tuple)) and steps:
+        parts.append(
+            ", ".join(
+                describe_step(feature, key) if feature else str(key) for key in steps
+            )
+        )
+    items = props.get("item_count")
+    if isinstance(items, int) and not isinstance(items, bool) and items:
+        parts.append(f"{items} item" if items == 1 else f"{items} items")
+    timing = f"{props.get('steps_viewed')} steps, {props.get('duration_bucket')}"
+    if not parts:
+        return f"✅ saved ({timing})"
+    return "✅ saved: " + " · ".join(parts + [timing])
 
 
 def acted(session_id: str, event_type: str) -> None:
@@ -299,7 +297,7 @@ def acted(session_id: str, event_type: str) -> None:
         story.last_action = action
 
 
-def finalize(session_id: str, outcome: str) -> Optional[Trace]:
+def finalize(session_id: str, outcome: str) -> Trace | None:
     """Close the message. Safe to call twice — a timeout fires even after a save."""
     journey = _JOURNEYS.get(session_id)
     if not journey or journey.finished_at:
@@ -312,7 +310,7 @@ def finalize(session_id: str, outcome: str) -> Optional[Trace]:
     return journey
 
 
-async def rebuild(session_id: str) -> Optional[Trace]:
+async def rebuild(session_id: str) -> Trace | None:
     """Rebuild a session's story from the events, for the refresh button.
 
     The steps were never only in memory — every line came from an event that is
@@ -352,7 +350,9 @@ async def rebuild(session_id: str) -> Optional[Trace]:
             envelope["type"], envelope.get("props") or {}, envelope.get("cog")
         )
         if line:
-            level = logging.ERROR if envelope["type"] in FAILURE_EVENTS else logging.INFO
+            level = (
+                logging.ERROR if envelope["type"] in FAILURE_EVENTS else logging.INFO
+            )
             entries.append(
                 (line, level, envelope.get("ts"), LINE_KINDS.get(envelope["type"]))
             )
@@ -367,8 +367,10 @@ async def rebuild(session_id: str) -> Optional[Trace]:
 
     live = _JOURNEYS.get(session_id)
     story.name = live.name if live else story.name
-    story.footnote = live.footnote if live else await recent_attempts(
-        story.guild_id, story.feature, session_id
+    story.footnote = (
+        live.footnote
+        if live
+        else await recent_attempts(story.guild_id, story.feature, session_id)
     )
 
     if outcome:
@@ -390,12 +392,15 @@ def _open_or_expired(last_seen: Any) -> str:
 
     if not isinstance(last_seen, datetime):
         return "in progress"
-    reference = last_seen if last_seen.tzinfo else last_seen.replace(tzinfo=timezone.utc)
+
+    reference = (
+        last_seen if last_seen.tzinfo else last_seen.replace(tzinfo=timezone.utc)
+    )
     quiet = (datetime.now(timezone.utc) - reference).total_seconds()
     return "abandoned" if quiet > view_constants.LONG_TIMEOUT_SECONDS else "in progress"
 
 
-async def recent_attempts(guild_id: Any, feature: str, session_id: str) -> Optional[str]:
+async def recent_attempts(guild_id: Any, feature: str, session_id: str) -> str | None:
     """What this guild already tried on this feature, from its own events of the window."""
     if not guild_id or not feature:
         return None
@@ -424,10 +429,15 @@ async def recent_attempts(guild_id: Any, feature: str, session_id: str) -> Optio
     lines = [f"**Last 24h · {feature} · this guild**"]
     for session in previous[: constants.ANALYTICS_JOURNEY_HISTORY_LIMIT]:
         icon = HISTORY_ICONS.get(session["outcome"], "•")
-        stamp = session["last_seen"].strftime("%H:%M") if session.get("last_seen") else "--:--"
+        stamp = (
+            session["last_seen"].strftime("%H:%M")
+            if session.get("last_seen")
+            else "--:--"
+        )
         detail = (
             f"at `{describe_step(feature, session['last_step'])}`"
-            if session.get("last_step") else ""
+            if session.get("last_step")
+            else ""
         )
         lines.append(f"`{stamp}` {icon} {session['outcome']} {detail}".rstrip())
 
@@ -437,6 +447,7 @@ async def recent_attempts(guild_id: Any, feature: str, session_id: str) -> Optio
 def _publish(journey: Trace) -> None:
     if not _PUBLISHER:
         return
+
     try:
         _PUBLISHER(journey)
     except Exception:
@@ -450,7 +461,7 @@ def install() -> None:
     analytics.register_observer(record)
 
 
-def outcome_icon(outcome: Optional[str]) -> str:
+def outcome_icon(outcome: str | None) -> str:
     return OUTCOME_ICONS.get(outcome, "•")
 
 

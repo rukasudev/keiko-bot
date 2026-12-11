@@ -3,6 +3,7 @@ celebrations and the `notifications_youtube_video` renewals reach: it obeys remi
 alone, only for reminders Keiko created, and keeps every YouTube renewal on schedule.
 These tests run on the production log bus (the trace folding handler installed), and pick
 the errors they check by their context, so a line another layer adds cannot break them."""
+
 import asyncio
 import base64
 import logging
@@ -18,14 +19,16 @@ from zoneinfo import ZoneInfo
 import pytest
 import requests
 
-from app.data import bind_loop, data, wait
 from app import logger as logger_module
-from app.integrations.http import create_api
+from app.commands.birthdays import celebration as birthday_handler
+from app.commands.birthdays.service import save_birthday_config
+from app.commands.youtube import service as notifications_youtube_video
+from app.commands.youtube.service import unsubscribe_youtube_new_video
 from app.constants import Commands
 from app.core import trace as trace_service
 from app.core.servers import set_feature_enabled
-from app.integrations.youtube.hub import find_reminder_by_id, insert_renewal_reminder
-from tests.generators.birthdays import saved_birthday
+from app.data import bind_loop, data, wait
+from app.integrations.http import create_api
 from app.integrations.reminders import client as reminder_webhook
 from app.integrations.reminders.client import (
     REMINDER_API_URL,
@@ -34,13 +37,14 @@ from app.integrations.reminders.client import (
     ReminderAPIError,
     ReminderWebhook,
 )
-from app.migrations.runner import declared_structure
-from app.commands.youtube import service as notifications_youtube_video
-from app.commands.youtube.service import unsubscribe_youtube_new_video
 from app.integrations.youtube import hub as youtube_hub
-from app.integrations.youtube.hub import record_hub_confirmation
-from app.commands.birthdays.service import save_birthday_config
-from app.commands.birthdays import celebration as birthday_handler
+from app.integrations.youtube.hub import (
+    find_reminder_by_id,
+    insert_renewal_reminder,
+    record_hub_confirmation,
+)
+from app.migrations.runner import declared_structure
+from tests.generators.birthdays import saved_birthday
 from tests.generators.moderations import recorded_server, seed_cog
 from tests.mocks.discord import create_member
 
@@ -63,18 +67,24 @@ class RecordingReminders(ReminderWebhook):
     """The real credential check, with every call to reminders-api recorded instead."""
 
     def __init__(self):
-        super().__init__(SimpleNamespace(config=SimpleNamespace(
-            WEBHOOK_URL="https://keiko.test/v1/webhooks",
-            REMINDER_APPLICATION_ID="1",
-            REMINDER_API_KEY="api-key",
-            REMINDER_AUTH_PASSWORD=PASSWORD,
-        )))
+        super().__init__(
+            SimpleNamespace(
+                config=SimpleNamespace(
+                    WEBHOOK_URL="https://keiko.test/v1/webhooks",
+                    REMINDER_APPLICATION_ID="1",
+                    REMINDER_API_KEY="api-key",
+                    REMINDER_AUTH_PASSWORD=PASSWORD,
+                )
+            )
+        )
         self.updated = []
         self.moves = []
         self.deleted = []
         self.refusals = 0
 
-    def update_reminder(self, reminder_id, date_tz, rrule=None, timezone=None, time_tz=None):
+    def update_reminder(
+        self, reminder_id, date_tz, rrule=None, timezone=None, time_tz=None
+    ):
         if self.refusals:
             self.refusals -= 1
             raise ReminderAPIError(503, "reminders-api is down")
@@ -90,6 +100,7 @@ class RecordingReminders(ReminderWebhook):
 @pytest.fixture(autouse=True)
 def clock(monkeypatch):
     """The moment every renewal is moved from: 15:00 on 2026-10-01 where reminders-api reads it."""
+
     class Clock:
         moment = CLOCK_START
 
@@ -123,7 +134,9 @@ async def keiko(deps, monkeypatch, traces):
     channel = deps.guild.text_channels[0]
     create_member(deps.guild, id=MEMBER_ID, name="Tester")
     await save_birthday_config(guild_id, str(channel.id), "everyone")
-    saved_birthday(guild_id, str(MEMBER_ID), "05-12", reminder_id=str(BIRTHDAY_REMINDER))
+    saved_birthday(
+        guild_id, str(MEMBER_ID), "05-12", reminder_id=str(BIRTHDAY_REMINDER)
+    )
     await set_feature_enabled(guild_id, "reminders_birthday", True)
     follow_youtuber(deps, guild_id, "pewdiepie")
 
@@ -137,11 +150,15 @@ async def keiko(deps, monkeypatch, traces):
 
 
 def follow_youtuber(deps, guild_id, youtuber, enabled=True):
-    seed_cog(deps.mongo_client, "notifications_youtube_video", {
-        "guild_id": guild_id,
-        "enabled": enabled,
-        "notifications": {"values": [{"youtuber": {"value": youtuber}}]},
-    })
+    seed_cog(
+        deps.mongo_client,
+        "notifications_youtube_video",
+        {
+            "guild_id": guild_id,
+            "enabled": enabled,
+            "notifications": {"values": [{"youtuber": {"value": youtuber}}]},
+        },
+    )
 
 
 def basic(user, password):
@@ -150,7 +167,11 @@ def basic(user, password):
 
 
 def birthday(reminder_id=BIRTHDAY_REMINDER, notes="05-12"):
-    return {"id": reminder_id, "title": Commands.REMINDER_API_TITLE_BIRTHDAY, "notes": notes}
+    return {
+        "id": reminder_id,
+        "title": Commands.REMINDER_API_TITLE_BIRTHDAY,
+        "notes": notes,
+    }
 
 
 def renewal(reminder_id=RENEWAL_REMINDER, notes="pewdiepie"):
@@ -169,7 +190,9 @@ async def settle():
     """Let every job the request handed to the loop run to its end."""
     for _ in range(100):
         await asyncio.sleep(0.01)
-        if not [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]:
+        if not [
+            task for task in asyncio.all_tasks() if task is not asyncio.current_task()
+        ]:
             return
 
 
@@ -237,17 +260,25 @@ async def test_a_reminder_without_the_password_is_refused_and_celebrates_nothing
     await settle()
 
     assert response.status_code == 401
-    assert keiko.channel.get_all_messages() == [], "an anonymous POST must not reach a server"
+    assert keiko.channel.get_all_messages() == [], (
+        "an anonymous POST must not reach a server"
+    )
 
 
-@pytest.mark.parametrize("user, password", [
-    (REMINDER_AUTH_USER, "guessed"),
-    ("someone", PASSWORD),
-    (REMINDER_AUTH_USER, ""),
-    (REMINDER_AUTH_USER, "sénha"),
-], ids=["wrong-password", "wrong-user", "empty-password", "non-ascii-password"])
+@pytest.mark.parametrize(
+    "user, password",
+    [
+        (REMINDER_AUTH_USER, "guessed"),
+        ("someone", PASSWORD),
+        (REMINDER_AUTH_USER, ""),
+        (REMINDER_AUTH_USER, "sénha"),
+    ],
+    ids=["wrong-password", "wrong-user", "empty-password", "non-ascii-password"],
+)
 async def test_a_reminder_with_wrong_credentials_is_refused_and_celebrates_nothing(
-    keiko, user, password,
+    keiko,
+    user,
+    password,
 ):
     response = notify(keiko, birthday(), headers=basic(user, password))
     await settle()
@@ -266,7 +297,9 @@ async def test_a_birthday_reminder_keiko_did_not_create_does_nothing(keiko):
     )
 
 
-async def test_a_youtube_reminder_keiko_did_not_create_never_reaches_the_reminders_api(keiko):
+async def test_a_youtube_reminder_keiko_did_not_create_never_reaches_the_reminders_api(
+    keiko,
+):
     await insert_renewal_reminder(RENEWAL_REMINDER, "pewdiepie")
     keiko.youtube.add_channel("UC-pewdiepie", "PewDiePie", custom_url="@pewdiepie")
 
@@ -282,7 +315,8 @@ async def test_a_youtube_reminder_keiko_did_not_create_never_reaches_the_reminde
 def errors_of(caplog, flow):
     """The error records a flow logged with its context, whatever else was logged."""
     return [
-        record for record in caplog.records
+        record
+        for record in caplog.records
         if record.levelno >= logging.ERROR
         and getattr(getattr(record, "context", None), "flow", None) == flow
     ]
@@ -293,7 +327,9 @@ def moved_by(move, clock):
     date_tz, time_tz = move
     assert time_tz, "every move sends the hour as well as the date"
     moment = datetime.combine(
-        date.fromisoformat(date_tz), time.fromisoformat(time_tz), ZoneInfo(REMINDER_TIMEZONE)
+        date.fromisoformat(date_tz),
+        time.fromisoformat(time_tz),
+        ZoneInfo(REMINDER_TIMEZONE),
     )
     return moment - clock.moment
 
@@ -302,14 +338,16 @@ def hub_answers(keiko, monkeypatch, status):
     """The hub answering every subscribe with `status`, which the test may change."""
     keiko.youtube.add_channel("UC-pewdiepie", "PewDiePie", custom_url="@pewdiepie")
     monkeypatch.setattr(
-        keiko.youtube, "subscribe_to_new_video_event",
+        keiko.youtube,
+        "subscribe_to_new_video_event",
         lambda channel_id: SimpleNamespace(status_code=status["code"]),
     )
 
 
 def lapse_errors(caplog):
     return [
-        record for record in errors_of(caplog, "youtube_renewal")
+        record
+        for record in errors_of(caplog, "youtube_renewal")
         if "lease_lapses_at" in record.context.extra
     ]
 
@@ -318,13 +356,17 @@ def posted_errors(traces):
     """The error lines of every trace that reaches the log channel."""
     return [
         line["message"]
-        for trace in traces if trace.is_noteworthy
-        for line in trace.lines if line["levelno"] >= logging.ERROR
+        for trace in traces
+        if trace.is_noteworthy
+        for line in trace.lines
+        if line["levelno"] >= logging.ERROR
     ]
 
 
 async def test_a_renewal_whose_channel_is_gone_is_an_error_and_still_moves_ahead(
-    keiko, caplog, clock,
+    keiko,
+    caplog,
+    clock,
 ):
     """A one-shot renewal that is not moved ahead never fires again: the chain would end."""
     await insert_renewal_reminder(RENEWAL_REMINDER, "pewdiepie")
@@ -332,22 +374,31 @@ async def test_a_renewal_whose_channel_is_gone_is_an_error_and_still_moves_ahead
     with caplog.at_level("INFO"):
         response = notify(keiko, renewal())
 
-    assert response.status_code == 200, "sending it again cannot find the channel either"
+    assert response.status_code == 200, (
+        "sending it again cannot find the channel either"
+    )
     assert keiko.reminders.updated == [str(RENEWAL_REMINDER)]
     assert moved_by(keiko.reminders.moves[-1], clock) == timedelta(days=4)
     renewal_errors = errors_of(caplog, "youtube_renewal")
-    assert [record.context.extra["youtuber"] for record in renewal_errors] == ["pewdiepie"]
+    assert [record.context.extra["youtuber"] for record in renewal_errors] == [
+        "pewdiepie"
+    ]
 
 
 @pytest.mark.parametrize("trouble", ["timeout", "hub-503", "hub-429"])
 async def test_a_renewal_youtube_or_the_hub_cannot_take_now_is_tried_again_in_an_hour(
-    keiko, monkeypatch, caplog, clock, trouble,
+    keiko,
+    monkeypatch,
+    caplog,
+    clock,
+    trouble,
 ):
     """Keiko owns the retry: whether reminders-api resends a callback that answered 500 is
     not known, and without it one hub 5xx ended the renewal chain for good."""
     await insert_renewal_reminder(RENEWAL_REMINDER, "pewdiepie")
     keiko.youtube.add_channel("UC-pewdiepie", "PewDiePie", custom_url="@pewdiepie")
     if trouble == "timeout":
+
         def times_out(username):
             raise requests.Timeout("YouTube did not answer in 10 s")
 
@@ -355,42 +406,53 @@ async def test_a_renewal_youtube_or_the_hub_cannot_take_now_is_tried_again_in_an
     else:
         status = int(trouble.split("-")[1])
         monkeypatch.setattr(
-            keiko.youtube, "subscribe_to_new_video_event",
+            keiko.youtube,
+            "subscribe_to_new_video_event",
             lambda channel_id: SimpleNamespace(status_code=status),
         )
 
     with caplog.at_level("INFO"):
         response = notify(keiko, renewal())
 
-    assert response.status_code == 200, "the callback did its part, and Keiko tries again"
+    assert response.status_code == 200, (
+        "the callback did its part, and Keiko tries again"
+    )
     assert moved_by(keiko.reminders.moves[-1], clock) == timedelta(hours=1)
     assert errors_of(caplog, "reminder_webhook") == []
     warnings = [
-        record.getMessage() for record in caplog.records
+        record.getMessage()
+        for record in caplog.records
         if record.levelno == logging.WARNING and "**pewdiepie**" in record.getMessage()
     ]
     assert len(warnings) == 1, "the retry is a warning that names the youtuber"
 
 
 async def test_a_hub_that_refuses_the_renewal_is_an_error_and_does_not_loop(
-    keiko, monkeypatch, caplog, clock,
+    keiko,
+    monkeypatch,
+    caplog,
+    clock,
 ):
     await insert_renewal_reminder(RENEWAL_REMINDER, "pewdiepie")
     keiko.youtube.add_channel("UC-pewdiepie", "PewDiePie", custom_url="@pewdiepie")
     monkeypatch.setattr(
-        keiko.youtube, "subscribe_to_new_video_event",
+        keiko.youtube,
+        "subscribe_to_new_video_event",
         lambda channel_id: SimpleNamespace(status_code=400),
     )
 
     with caplog.at_level("INFO"):
         response = notify(keiko, renewal())
 
-    assert response.status_code == 200, "a refusal for good would only come back refused"
+    assert response.status_code == 200, (
+        "a refusal for good would only come back refused"
+    )
     assert keiko.reminders.updated == [str(RENEWAL_REMINDER)]
     assert moved_by(keiko.reminders.moves[-1], clock) == timedelta(days=4)
-    assert [record.context.extra["status"] for record in errors_of(caplog, "youtube_renewal")] == [
-        400
-    ]
+    assert [
+        record.context.extra["status"]
+        for record in errors_of(caplog, "youtube_renewal")
+    ] == [400]
 
 
 async def test_a_renewal_keeps_on_its_schedule_when_it_fires_next(keiko, deps, clock):
@@ -400,8 +462,12 @@ async def test_a_renewal_keeps_on_its_schedule_when_it_fires_next(keiko, deps, c
 
     notify(keiko, renewal())
 
-    schedule = deps.mongo_client.keiko.schedules.find_one({"_id": "youtube_renewal:pewdiepie"})
-    assert schedule["due_at"] == (CLOCK_START + timedelta(days=4)).astimezone(timezone.utc)
+    schedule = deps.mongo_client.keiko.schedules.find_one(
+        {"_id": "youtube_renewal:pewdiepie"}
+    )
+    assert schedule["due_at"] == (CLOCK_START + timedelta(days=4)).astimezone(
+        timezone.utc
+    )
 
 
 async def test_a_youtube_renewal_renews_the_youtuber_keiko_stored(keiko):
@@ -417,24 +483,32 @@ async def test_a_youtube_renewal_renews_the_youtuber_keiko_stored(keiko):
 
 
 async def test_a_renewal_that_times_out_does_not_stop_the_birthday_after_it(
-    keiko, monkeypatch, clock,
+    keiko,
+    monkeypatch,
+    clock,
 ):
     await insert_renewal_reminder(RENEWAL_REMINDER, "pewdiepie")
 
     def youtube_times_out(username):
         raise requests.Timeout("YouTube did not answer in 10 s")
 
-    monkeypatch.setattr(keiko.youtube, "get_channel_id_from_username", youtube_times_out)
+    monkeypatch.setattr(
+        keiko.youtube, "get_channel_id_from_username", youtube_times_out
+    )
 
     response = notify(keiko, renewal(), birthday())
     await settle()
 
     assert response.status_code == 200
-    assert len(keiko.channel.get_all_messages()) == 1, "the birthday after the renewal still runs"
+    assert len(keiko.channel.get_all_messages()) == 1, (
+        "the birthday after the renewal still runs"
+    )
     assert moved_by(keiko.reminders.moves[-1], clock) == timedelta(hours=1)
 
 
-async def test_a_renewal_reminders_api_refuses_to_move_fails_the_callback(keiko, caplog):
+async def test_a_renewal_reminders_api_refuses_to_move_fails_the_callback(
+    keiko, caplog
+):
     """The one renewal failure Keiko cannot retry by itself: the reminder did not move."""
     await insert_renewal_reminder(RENEWAL_REMINDER, "pewdiepie")
     keiko.youtube.add_channel("UC-pewdiepie", "PewDiePie", custom_url="@pewdiepie")
@@ -445,10 +519,12 @@ async def test_a_renewal_reminders_api_refuses_to_move_fails_the_callback(keiko,
         await settle()
 
     assert response.status_code >= 500
-    assert len(keiko.channel.get_all_messages()) == 1, "the birthday after the renewal still runs"
-    assert [record.context.extra for record in errors_of(caplog, "reminder_webhook")] == [
-        {"reminder_id": RENEWAL_REMINDER, "title": "youtube_notification"}
-    ]
+    assert len(keiko.channel.get_all_messages()) == 1, (
+        "the birthday after the renewal still runs"
+    )
+    assert [
+        record.context.extra for record in errors_of(caplog, "reminder_webhook")
+    ] == [{"reminder_id": RENEWAL_REMINDER, "title": "youtube_notification"}]
     assert any(
         f"reminder {RENEWAL_REMINDER} (youtube_notification) failed" in line
         for line in posted_errors(keiko.traces)
@@ -472,9 +548,14 @@ async def test_a_callback_sent_again_celebrates_no_one_twice_and_renews_again(ke
     assert len(keiko.channel.get_all_messages()) == 1, "nobody is celebrated twice"
 
 
-@pytest.mark.parametrize("given_id", [RENEWAL_REMINDER, str(RENEWAL_REMINDER)],
-                         ids=["given-as-a-number", "given-as-text"])
-async def test_a_renewal_for_a_youtuber_no_server_follows_drops_itself(keiko, deps, given_id):
+@pytest.mark.parametrize(
+    "given_id",
+    [RENEWAL_REMINDER, str(RENEWAL_REMINDER)],
+    ids=["given-as-a-number", "given-as-text"],
+)
+async def test_a_renewal_for_a_youtuber_no_server_follows_drops_itself(
+    keiko, deps, given_id
+):
     """The one place a renewal is deleted: the unsubscribe leaves it, and it ends here."""
     from app.integrations.youtube.hub import find_reminder_by_id
 
@@ -486,7 +567,9 @@ async def test_a_renewal_for_a_youtuber_no_server_follows_drops_itself(keiko, de
 
     assert response.status_code == 200
     assert keiko.reminders.deleted == [str(RENEWAL_REMINDER)], "the id is kept as text"
-    assert await find_reminder_by_id(RENEWAL_REMINDER) is None, "that id stops being Keiko's"
+    assert await find_reminder_by_id(RENEWAL_REMINDER) is None, (
+        "that id stops being Keiko's"
+    )
     assert keiko.youtube.subscribe_calls == [] and keiko.reminders.updated == []
 
 
@@ -499,22 +582,31 @@ async def test_a_paused_server_keeps_its_youtuber_renewed(keiko, deps, clock):
     response = notify(keiko, renewal())
 
     assert response.status_code == 200
-    assert keiko.youtube.subscribe_calls == ["UC-pewdiepie"], "unpausing finds it still subscribed"
+    assert keiko.youtube.subscribe_calls == ["UC-pewdiepie"], (
+        "unpausing finds it still subscribed"
+    )
     assert moved_by(keiko.reminders.moves[-1], clock) == timedelta(days=4)
 
 
-async def test_a_renewal_the_hub_takes_stamps_the_youtubers_record(keiko, monkeypatch, clock):
+async def test_a_renewal_the_hub_takes_stamps_the_youtubers_record(
+    keiko, monkeypatch, clock
+):
     await insert_renewal_reminder(RENEWAL_REMINDER, "pewdiepie")
     hub_answers(keiko, monkeypatch, {"code": 202})
 
     notify(keiko, renewal())
 
-    stamped = (await data().keiko_subscriptions.subscription_state("youtube", "pewdiepie"))["hub_confirmed_at"]
+    stamped = (
+        await data().keiko_subscriptions.subscription_state("youtube", "pewdiepie")
+    )["hub_confirmed_at"]
     assert stamped.astimezone(timezone.utc) == CLOCK_START.astimezone(timezone.utc)
 
 
 async def test_renewals_that_keep_failing_tell_the_error_channel_once_before_the_lease_ends(
-    keiko, monkeypatch, caplog, clock,
+    keiko,
+    monkeypatch,
+    caplog,
+    clock,
 ):
     """Hourly retries are warnings; a hub that never comes back would lapse every channel."""
     await insert_renewal_reminder(RENEWAL_REMINDER, "pewdiepie")
@@ -528,14 +620,19 @@ async def test_renewals_that_keep_failing_tell_the_error_channel_once_before_the
             notify(keiko, renewal())
             reported.append(len(lapse_errors(caplog)))
 
-    assert reported == [0, 1, 1, 1], "warnings until half a day before, then one error, once"
+    assert reported == [0, 1, 1, 1], (
+        "warnings until half a day before, then one error, once"
+    )
     [error] = lapse_errors(caplog)
     assert error.context.extra["lease_lapses_at"] == "2026-10-06T18:00:00+00:00"
     assert error.context.extra["youtuber"] == "pewdiepie"
 
 
 async def test_the_hub_taking_a_renewal_again_clears_the_lapse_report(
-    keiko, monkeypatch, caplog, clock,
+    keiko,
+    monkeypatch,
+    caplog,
+    clock,
 ):
     await insert_renewal_reminder(RENEWAL_REMINDER, "pewdiepie")
     await record_hub_confirmation("pewdiepie", CLOCK_START.astimezone(timezone.utc))
@@ -554,14 +651,20 @@ async def test_the_hub_taking_a_renewal_again_clears_the_lapse_report(
 
 
 async def test_a_renewal_written_before_the_stamp_counts_from_its_creation(
-    keiko, deps, monkeypatch, caplog, clock,
+    keiko,
+    deps,
+    monkeypatch,
+    caplog,
+    clock,
 ):
-    deps.mongo_client.keiko.schedules.insert_one({
-        "_id": "youtube_renewal:pewdiepie",
-        "kind": "youtube_renewal",
-        "reminder_id": str(RENEWAL_REMINDER),
-        "created_at": CLOCK_START.astimezone(timezone.utc),
-    })
+    deps.mongo_client.keiko.schedules.insert_one(
+        {
+            "_id": "youtube_renewal:pewdiepie",
+            "kind": "youtube_renewal",
+            "reminder_id": str(RENEWAL_REMINDER),
+            "created_at": CLOCK_START.astimezone(timezone.utc),
+        }
+    )
     hub_answers(keiko, monkeypatch, {"code": 503})
     reported = []
 
@@ -641,7 +744,11 @@ def youtube(deps):
 def a_renewal(deps, reminder_id, youtuber):
     """The schedule a renewal reminder Keiko created keeps in `keiko.schedules`."""
     deps.mongo_client.keiko.schedules.insert_one(
-        {"_id": f"youtube_renewal:{youtuber}", "kind": RENEWAL_KIND, "reminder_id": str(reminder_id)}
+        {
+            "_id": f"youtube_renewal:{youtuber}",
+            "kind": RENEWAL_KIND,
+            "reminder_id": str(reminder_id),
+        }
     )
 
 
@@ -657,7 +764,9 @@ async def a_server_adds(youtuber):
     )
 
 
-async def test_a_followed_youtuber_without_a_renewal_gets_one_when_a_server_adds_it(youtube):
+async def test_a_followed_youtuber_without_a_renewal_gets_one_when_a_server_adds_it(
+    youtube,
+):
     """A youtuber a server follows always has its renewal, and never two.
 
     Reported in the v1 review of the loop and runtime PR: a youtuber followed only by a server
@@ -687,7 +796,9 @@ async def test_a_followed_youtuber_without_a_renewal_gets_one_when_a_server_adds
 
     assert renewals_of(youtube, "pewdiepie") == 1
     assert youtube.bot.reminder.created == ["pewdiepie"]
-    assert youtube.youtube.subscribe_calls == ["UC-pewdiepie"], "its lease may have lapsed"
+    assert youtube.youtube.subscribe_calls == ["UC-pewdiepie"], (
+        "its lease may have lapsed"
+    )
 
 
 async def test_a_followed_youtuber_with_its_renewal_is_already_subscribed(youtube):
@@ -706,11 +817,15 @@ async def test_a_youtuber_nobody_follows_keeps_the_renewal_it_still_has(youtube)
 
     await a_server_adds("pewdiepie")
 
-    assert renewals_of(youtube, "pewdiepie") == 1, "the renewal still running is the one"
+    assert renewals_of(youtube, "pewdiepie") == 1, (
+        "the renewal still running is the one"
+    )
     assert youtube.youtube.subscribe_calls == ["UC-pewdiepie"]
 
 
-async def test_the_start_gives_every_followed_youtuber_without_a_renewal_its_renewal(youtube):
+async def test_the_start_gives_every_followed_youtuber_without_a_renewal_its_renewal(
+    youtube,
+):
     follow_youtuber(youtube, "4343", "pewdiepie")
     follow_youtuber(youtube, "4444", "mrbeast")
     a_renewal(youtube, 7001, "mrbeast")
@@ -735,11 +850,15 @@ async def test_a_youtuber_asked_for_from_everywhere_at_once_gets_one_renewal(you
     assert sorted(youtube.bot.reminder.created) == ["mrbeast", "pewdiepie"]
 
 
-async def test_a_server_adding_a_youtuber_while_its_renewal_ends_gets_one(youtube, monkeypatch):
+async def test_a_server_adding_a_youtuber_while_its_renewal_ends_gets_one(
+    youtube, monkeypatch
+):
     from app.integrations.youtube.hub import renew_youtube_subscription
 
     bind_loop(asyncio.get_running_loop())
-    youtube.mongo_client.guild.settings.insert_one({"_id": "4242", "state": {"present": False}})
+    youtube.mongo_client.guild.settings.insert_one(
+        {"_id": "4242", "state": {"present": False}}
+    )
     follow_youtuber(youtube, "4242", "pewdiepie")
     a_renewal(youtube, 7001, "pewdiepie")
     reminders = youtube.bot.reminder
@@ -759,8 +878,9 @@ async def test_a_server_adding_a_youtuber_while_its_renewal_ends_gets_one(youtub
     assert reminders.created == ["pewdiepie"]
 
 
-
-async def test_renewals_of_one_youtuber_take_turns_on_the_loop_without_a_thread_lock(youtube):
+async def test_renewals_of_one_youtuber_take_turns_on_the_loop_without_a_thread_lock(
+    youtube,
+):
     """Renewals asked for at once take turns on the event loop, never on a thread lock.
 
     Reported in the design pass of v1: the renewals of a youtuber were serialized by a
@@ -777,7 +897,8 @@ async def test_renewals_of_one_youtuber_take_turns_on_the_loop_without_a_thread_
     """
     thread_locks = (type(threading.Lock()), type(threading.RLock()))
     assert not [
-        name for name, value in vars(notifications_youtube_video).items()
+        name
+        for name, value in vars(notifications_youtube_video).items()
         if isinstance(value, thread_locks)
     ], "the renewals take turns on an asyncio lock"
 
@@ -794,9 +915,12 @@ async def test_renewals_of_one_youtuber_take_turns_on_the_loop_without_a_thread_
     taken = youtube_hub.HubAnswer(
         youtube_hub.HubOutcome.DONE, "the hub answered 202", 202
     )
-    await asyncio.wait_for(asyncio.gather(*(
-        youtube_hub.ensure_renewal("pewdiepie", taken) for _ in range(3)
-    )), timeout=5)
+    await asyncio.wait_for(
+        asyncio.gather(
+            *(youtube_hub.ensure_renewal("pewdiepie", taken) for _ in range(3))
+        ),
+        timeout=5,
+    )
     renewing = False
     await beat
 
@@ -825,9 +949,9 @@ async def in_a_server_keiko_left(deps, guild_id=LEFT):
 
     recorded_server(deps.mongo_client, str(guild_id))
     follow_youtuber(deps, str(guild_id), "pewdiepie")
-    await Events(SimpleNamespace(user=SimpleNamespace(id=99), guilds=[])).on_guild_remove(
-        SimpleNamespace(id=guild_id, owner=None, owner_id=313)
-    )
+    await Events(
+        SimpleNamespace(user=SimpleNamespace(id=99), guilds=[])
+    ).on_guild_remove(SimpleNamespace(id=guild_id, owner=None, owner_id=313))
 
 
 def notify_renewal(renewal_api):
@@ -838,7 +962,9 @@ def notify_renewal(renewal_api):
     )
 
 
-async def test_the_renewal_of_a_youtuber_only_servers_keiko_left_follow_ends(renewal_api, deps):
+async def test_the_renewal_of_a_youtuber_only_servers_keiko_left_follow_ends(
+    renewal_api, deps
+):
     """A youtuber only servers Keiko left still follow is let go: no more renewals.
 
     Reported in the v1 review: leaving a server pauses its documents (`leave_guild`), and a
@@ -911,12 +1037,16 @@ def reminders_api(monkeypatch):
 
 
 def reminders_client():
-    return ReminderWebhook(SimpleNamespace(config=SimpleNamespace(
-        WEBHOOK_URL="https://keiko.test/v1/webhooks",
-        REMINDER_APPLICATION_ID="1",
-        REMINDER_API_KEY="api-key",
-        REMINDER_AUTH_PASSWORD=PASSWORD,
-    )))
+    return ReminderWebhook(
+        SimpleNamespace(
+            config=SimpleNamespace(
+                WEBHOOK_URL="https://keiko.test/v1/webhooks",
+                REMINDER_APPLICATION_ID="1",
+                REMINDER_API_KEY="api-key",
+                REMINDER_AUTH_PASSWORD=PASSWORD,
+            )
+        )
+    )
 
 
 @pytest.fixture
@@ -999,7 +1129,11 @@ def test_a_new_renewal_row_expires_once_nothing_has_renewed_it(deps):
     wait(insert_renewal_reminder(7001, "pewdiepie"))
 
     row = wait(find_reminder_by_id(7001))
-    assert before + ROW_SECONDS <= row.expires_at <= datetime.now(timezone.utc) + ROW_SECONDS
+    assert (
+        before + ROW_SECONDS
+        <= row.expires_at
+        <= datetime.now(timezone.utc) + ROW_SECONDS
+    )
     assert declared_structure()["keiko"]["schedules"]["expires_at_1"] == {
         "expireAfterSeconds": 0,
         "key": [["expires_at", 1]],
@@ -1014,7 +1148,12 @@ def test_a_renewal_the_hub_takes_keeps_its_row_alive(deps):
     wait(record_hub_confirmation("pewdiepie", later))
 
     row = wait(find_reminder_by_id(7001))
-    assert wait(data().keiko_subscriptions.subscription_state("youtube", "pewdiepie"))["hub_confirmed_at"] == later
+    assert (
+        wait(data().keiko_subscriptions.subscription_state("youtube", "pewdiepie"))[
+            "hub_confirmed_at"
+        ]
+        == later
+    )
     assert row.expires_at == later + ROW_SECONDS
 
 
@@ -1022,11 +1161,17 @@ def test_a_renewal_the_hub_takes_keeps_its_row_alive(deps):
 def test_a_row_v090_wrote_never_gets_an_expiry(deps):
     """The migration copies a v0.9.0 row without `expires_at` into a schedule without one."""
     deps.mongo_client.keiko.schedules.insert_one(
-        {"_id": "youtube_renewal:pewdiepie", "kind": "youtube_renewal", "reminder_id": "6001"}
+        {
+            "_id": "youtube_renewal:pewdiepie",
+            "kind": "youtube_renewal",
+            "reminder_id": "6001",
+        }
     )
 
     wait(record_hub_confirmation("pewdiepie", datetime.now(timezone.utc)))
 
     row = wait(find_reminder_by_id(6001))
-    assert wait(data().keiko_subscriptions.subscription_state("youtube", "pewdiepie"))["hub_confirmed_at"]
+    assert wait(data().keiko_subscriptions.subscription_state("youtube", "pewdiepie"))[
+        "hub_confirmed_at"
+    ]
     assert row.expires_at is None, "a row without the field must never expire"

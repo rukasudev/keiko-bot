@@ -33,7 +33,7 @@ from tests.mocks.discord import MockRole
 
 pytestmark = pytest.mark.unit
 
-XP = Ladder(key="level_roles", threshold="xp", measure=Measure.NUMBER)
+XP_LADDER = Ladder(key="level_roles", threshold="xp", measure=Measure.NUMBER)
 TIME = Ladder(key="role_ladder", threshold="time", measure=Measure.TIME)
 QUESTION = LadderCopy(
     question="default_roles.ui.responses.ladder_confirm",
@@ -53,7 +53,7 @@ def _plan(*rungs, givable=("1", "2", "3")):
 
 
 def test_a_number_ladder_reads_its_rungs_lowest_first_as_typed_or_stored():
-    config = XP.holding(
+    config = XP_LADDER.holding(
         {},
         [
             _rung(("xp", "1500"), "3"),
@@ -63,14 +63,14 @@ def test_a_number_ladder_reads_its_rungs_lowest_first_as_typed_or_stored():
         ],
     )
 
-    rungs = XP.rungs(config)
+    rungs = XP_LADDER.rungs(config)
 
     assert [(rung.threshold, rung.role) for rung in rungs] == [
         ("100", "1"),
         ("700", "2"),
         ("1500", "3"),
     ]
-    assert XP.same("0700", "700") and not XP.same("700", "701")
+    assert XP_LADDER.same("0700", "700") and not XP_LADDER.same("700", "701")
     assert config == {"level_roles": list_answer(config["level_roles"]["values"])}
 
 
@@ -176,12 +176,12 @@ def test_the_question_is_asked_only_when_someone_is_past_a_rung():
 
 def test_a_rung_s_start_is_cleared_for_one_threshold_or_every_one():
     since = datetime(2026, 5, 1, tzinfo=timezone.utc)
-    config = XP.holding(
+    config = XP_LADDER.holding(
         {}, [_rung(("xp", "100"), "1", since), _rung(("xp", "700"), "2", since)]
     )
 
-    one = XP.started_over(config, "100")
-    every = XP.started_over(config, None)
+    one = XP_LADDER.started_over(config, "100")
+    every = XP_LADDER.started_over(config, None)
 
     assert [item["state"]["since"] for item in one] == [None, since]
     assert [item["state"]["since"] for item in every] == [None, None]

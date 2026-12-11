@@ -127,7 +127,9 @@ class PaintToken(Node):
     def channels(self) -> tuple[int, ...]:
         """The red, green and blue of the colour, and its cover when it has one."""
         digits = self.value.removeprefix("#")
-        return tuple(int(digits[at : at + 2], 16) for at in range(0, len(digits), 2))
+        return tuple(
+            int(digits[start : start + 2], 16) for start in range(0, len(digits), 2)
+        )
 
 
 class Colors(Node):

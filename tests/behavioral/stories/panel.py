@@ -1,9 +1,8 @@
 """The stories of what a feature already set up shows: its panel and the pickers it
 opens, the Disable and Remove dialogs, the history, the questions an operation
 asks, the notices beside a screen, and how a screen expires or refuses."""
-from types import SimpleNamespace
 
-import discord
+from types import SimpleNamespace
 
 from app.commands.birthdays.cog import Birthday
 from app.commands.birthdays.service import save_birthday_config
@@ -21,25 +20,59 @@ from tests.behavioral.flows.common import (
 from tests.behavioral.stories import golden, walk
 from tests.generators.birthdays import saved_birthday
 
-HISTORY = ("enabled", "edited", "paused", "unpaused", "edited", "edited", "paused",
-           "unpaused", "edited", "edited", "edited", "edited")
+HISTORY = (
+    "enabled",
+    "edited",
+    "paused",
+    "unpaused",
+    "edited",
+    "edited",
+    "paused",
+    "unpaused",
+    "edited",
+    "edited",
+    "edited",
+    "edited",
+)
 
 golden("panel", "active", block_links.FORM, "manager_add_item", "form.panel")
 golden("panel", "paused", block_links.FORM, "manager_pause", "form.panel+pause")
 golden("panel", "with_actions", roles.FORM, "manager_add_rung", "form.panel")
-golden("panel", "paged", birthdays.FORM, "manager_month_pages",
-       first="form.panel+start_command", next="form.panel+page:1")
+golden(
+    "panel",
+    "paged",
+    birthdays.FORM,
+    "manager_month_pages",
+    first="form.panel+start_command",
+    next="form.panel+page:1",
+)
 golden("panel", "searched", birthdays.FORM, "manager_add_item", "form.panel")
-golden("panel", "saved", block_links.FORM, "manager_edit_one_step",
-       "form.panel+done@manager_edit_one_step")
+golden(
+    "panel",
+    "saved",
+    block_links.FORM,
+    "manager_edit_one_step",
+    "form.panel+done@manager_edit_one_step",
+)
 
-golden("picker", "part_edit", roles.FORM, "manager_edit_one_step",
-       "roles_for_members.editing")
+golden(
+    "picker",
+    "part_edit",
+    roles.FORM,
+    "manager_edit_one_step",
+    "roles_for_members.editing",
+)
 golden("picker", "which_one", block_links.FORM, "manager_remove_item", "form+remove")
 
 
-golden("member_picker", "find", birthdays.FORM, "manager_search",
-       pick="search_member", found="screen.date+Amiga")
+golden(
+    "member_picker",
+    "find",
+    birthdays.FORM,
+    "manager_search",
+    pick="search_member",
+    found="screen.date+Amiga",
+)
 
 
 @walk("dialog_delete", "active", birthdays.FORM)
@@ -70,14 +103,20 @@ async def dialog_delete_paused(walk):
 
 
 golden("dialog_remove", "one", block_links.FORM, "manager_remove_item", "remove")
-golden("dialog_remove", "many", block_links.FORM, "manager_remove_several",
-       "remove+custom_links$0,custom_links$1")
+golden(
+    "dialog_remove",
+    "many",
+    block_links.FORM,
+    "manager_remove_several",
+    "remove+custom_links$0,custom_links$1",
+)
 
 
 @walk("dialog_remove", "last", kick.FORM)
 async def dialog_remove_last(walk):
-    scenario = await open_manager(walk.factory, walk.deps, walk.locale, kick.FORM,
-                                  kick.seed)
+    scenario = await open_manager(
+        walk.factory, walk.deps, walk.locale, kick.FORM, kick.seed
+    )
     await scenario.click("remove_this:notifications$0")
     walk.shoot(scenario)
 
@@ -91,8 +130,9 @@ async def records_paged(walk):
         block_links.seed(deps)
         seed_history(deps, block_links.FORM, *HISTORY)
 
-    scenario = await open_manager(walk.factory, walk.deps, walk.locale, block_links.FORM,
-                                  seed)
+    scenario = await open_manager(
+        walk.factory, walk.deps, walk.locale, block_links.FORM, seed
+    )
     await scenario.click("history")
     walk.shoot(scenario, "first")
     await scenario.click(ml("buttons.next_page.label", walk.locale))
@@ -101,8 +141,9 @@ async def records_paged(walk):
 
 @walk("records", "empty", block_links.FORM)
 async def records_empty(walk):
-    scenario = await open_manager(walk.factory, walk.deps, walk.locale, block_links.FORM,
-                                  block_links.seed)
+    scenario = await open_manager(
+        walk.factory, walk.deps, walk.locale, block_links.FORM, block_links.seed
+    )
     await scenario.click("history")
     walk.shoot(scenario)
 
@@ -112,8 +153,9 @@ golden("question", "answered", roles.FORM, "setup_happy", "give_now")
 
 @walk("question", "progress", roles.FORM)
 async def question_progress(walk):
-    scenario = await open_manager(walk.factory, walk.deps, walk.locale, roles.FORM,
-                                  roles.seed)
+    scenario = await open_manager(
+        walk.factory, walk.deps, walk.locale, roles.FORM, roles.seed
+    )
     await scenario.click("aside:sync")
     walk.shoot(scenario, "question")
     await scenario.confirm()
@@ -149,8 +191,13 @@ async def expired_closed(walk):
     walk.shoot(first)
 
 
-golden("error_card", "beside_a_screen", kick.FORM, "setup_validation_error_and_recover",
-       "streamer_not_found")
+golden(
+    "error_card",
+    "beside_a_screen",
+    kick.FORM,
+    "setup_validation_error_and_recover",
+    "streamer_not_found",
+)
 
 
 async def _a_setup_that_cannot_save(walk):

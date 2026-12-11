@@ -20,25 +20,25 @@ import importlib
 import inspect
 import io
 import os
+from collections.abc import Iterator
 from dataclasses import dataclass, fields
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterator, List, Set, Tuple
+from typing import Any
 
 import pytest
-
-from app.core.commands import setup_features
 from pymongo import AsyncMongoClient, MongoClient, monitoring
 
 import app.data as data_layer
+from app.commands.admin import service as admin_service
 from app.constants import DBConfigs, Migrations
 from app.core import analytics_reports
+from app.core.commands import setup_features
 from app.data import Data, build, data
 from app.data.analytics.counts import count_id
 from app.data.analytics.lifetime import admin_operation, lifetime_operation
 from app.data.guild.levels import Gain, ProfileChoices, period_on
 from app.data.keiko.schedules import schedule_id
 from app.migrations import runner
-from app.commands.admin import service as admin_service
 
 MARKER = "keiko_query_plans_test"
 THROWAWAY_MARKERS = {MARKER, "keiko_migrations_test"}
@@ -90,9 +90,9 @@ NOT_A_QUERY = {
     "databases.collection_names",
 }
 
-Shape = Tuple[str, Tuple[str, ...]]
+Shape = tuple[str, tuple[str, ...]]
 
-BY_DESIGN: Dict[Shape, str] = {
+BY_DESIGN: dict[Shape, str] = {
     ("analytics.lifetime", ()): "find_lifetimes reads every server's lifetime",
     ("migrations.changelog", ()): "the boot reads the whole ledger of applied files",
     ("guild.logs", ()): "iter_documents streams a whole collection to the backup",
@@ -103,7 +103,7 @@ BY_DESIGN: Dict[Shape, str] = {
 
 BASELINE = importlib.import_module("app.migrations.schema.0001_baseline")
 
-LEGACY: Dict[Shape, str] = {
+LEGACY: dict[Shape, str] = {
     **{
         (f"events.{collection}", ("guild_id",)): (
             "the schema file that drops the audits of before PR 2"
@@ -118,23 +118,23 @@ class Plan:
     """One explained statement: its shape, what was sent and what reads it all."""
 
     shape: Shape
-    statement: Dict[str, Any]
-    whole_reads: Tuple[str, ...]
+    statement: dict[str, Any]
+    whole_reads: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class Recording:
     """What the driver reached: the repository methods it called and every plan."""
 
-    driven: Set[str]
-    plans: List[Plan]
+    driven: set[str]
+    plans: list[Plan]
 
 
 class Recorder(monitoring.CommandListener):
     """Keeps every command that selects documents, exactly as the driver sent it."""
 
     def __init__(self) -> None:
-        self.commands: List[Tuple[str, Dict[str, Any]]] = []
+        self.commands: list[tuple[str, dict[str, Any]]] = []
 
     def started(self, event: monitoring.CommandStartedEvent) -> None:
         """Record a command the explain step reads."""
@@ -148,7 +148,7 @@ class Recorder(monitoring.CommandListener):
         """Nothing to keep from a failure."""
 
 
-def repositories(store: Data) -> Dict[str, Any]:
+def repositories(store: Data) -> dict[str, Any]:
     """Every repository of `store`, by its name in `Data`."""
     return {
         field.name: getattr(store, field.name)
@@ -157,12 +157,14 @@ def repositories(store: Data) -> Dict[str, Any]:
     }
 
 
-def public_methods(store: Data) -> Dict[str, Tuple[Any, str]]:
+def public_methods(store: Data) -> dict[str, tuple[Any, str]]:
     """Every public method of every repository, by `repository.method`."""
     return {
         f"{name}.{method}": (repository, method)
         for name, repository in repositories(store).items()
-        for method, _function in inspect.getmembers(type(repository), inspect.isfunction)
+        for method, _function in inspect.getmembers(
+            type(repository), inspect.isfunction
+        )
         if not method.startswith("_")
     }
 
@@ -206,7 +208,7 @@ class Driven:
     """The repositories over the recording client, and the methods called so far."""
 
     store: Data
-    names: Set[str]
+    names: set[str]
 
 
 @pytest.fixture(scope="module")
@@ -237,7 +239,9 @@ async def drive_recorded(
     store = build(AsyncMongoClient(url, event_listeners=[recorder]))
     driven = Driven(store=store, names=set())
     for name, (repository, method) in public_methods(store).items():
-        patch.setattr(repository, method, marking(name, getattr(repository, method), driven))
+        patch.setattr(
+            repository, method, marking(name, getattr(repository, method), driven)
+        )
     data_layer.install(store)
 
     try:
@@ -267,7 +271,7 @@ def marking(name: str, method: Any, driven: Driven) -> Any:
     return call
 
 
-async def read_all(stream: Any) -> List[Any]:
+async def read_all(stream: Any) -> list[Any]:
     return [document async for document in stream]
 
 
@@ -370,7 +374,9 @@ async def drive_guild_settings(now: datetime) -> None:
 async def drive_members() -> None:
     cog, field = "reminders_birthday", "last_celebrated_year"
     members = data().guild_members
-    await members.set_member_option(GUILD, MEMBER, cog, {"date": DATE}, display_name="Ana")
+    await members.set_member_option(
+        GUILD, MEMBER, cog, {"date": DATE}, display_name="Ana"
+    )
     await members.find_member_option(GUILD, MEMBER, cog)
     await members.find_members_by_option(GUILD, cog)
     await members.find_members_by_option(GUILD, cog, {"date": DATE})
@@ -449,23 +455,33 @@ async def drive_subscriptions_and_messages(now: datetime) -> None:
 
 async def drive_analytics(now: datetime) -> None:
     store = data()
-    await store.analytics_counts.increment({count_id(GUILD, MONTH): {"days.12.value": 1}}, now)
+    await store.analytics_counts.increment(
+        {count_id(GUILD, MONTH): {"days.12.value": 1}}, now
+    )
     await store.analytics_counts.find_by_guild(GUILD)
     await store.analytics_counts.find_by_guild(GUILD, MONTH)
     await store.analytics_counts.find_by_month(MONTH)
-    await store.analytics_lifetime.update([
-        lifetime_operation(GUILD, inc={"totals.value_events": 1}),
-        admin_operation(GUILD, MEMBER, 25),
-    ])
+    await store.analytics_lifetime.update(
+        [
+            lifetime_operation(GUILD, inc={"totals.value_events": 1}),
+            admin_operation(GUILD, MEMBER, 25),
+        ]
+    )
     await store.analytics_lifetime.find_lifetime(GUILD)
     await store.analytics_lifetime.find_lifetimes()
     await store.analytics_lifetime.find_quiet(now)
     day = f"day:{MONTH}"
-    await store.analytics_keiko.increment({day: {"days.12.value": 1}}, now, {day: {"month": MONTH}})
+    await store.analytics_keiko.increment(
+        {day: {"days.12.value": 1}}, now, {day: {"month": MONTH}}
+    )
     await store.analytics_keiko.find_counters([f"day:{MONTH}", f"commands:{MONTH}"])
-    await store.traces_runs.insert_runs([{"trace_id": "abc123", "ts": now, "guild_id": GUILD}])
+    await store.traces_runs.insert_runs(
+        [{"trace_id": "abc123", "ts": now, "guild_id": GUILD}]
+    )
     await store.guild_analytics_archives.find_archived_month(MONTH)
-    await store.guild_analytics_archives.mark_month_archived(MONTH, {"archived_at": now})
+    await store.guild_analytics_archives.mark_month_archived(
+        MONTH, {"archived_at": now}
+    )
     await admin_service.forget_guild(OTHER_GUILD)
 
 
@@ -491,7 +507,7 @@ async def drive_logs_and_backup(now: datetime) -> None:
 
 
 def create_collections_read(
-    client: MongoClient, commands: List[Tuple[str, Dict[str, Any]]]
+    client: MongoClient, commands: list[tuple[str, dict[str, Any]]]
 ) -> None:
     """Create each collection a command named, so no explain answers EOF."""
     for database, command in commands:
@@ -500,7 +516,7 @@ def create_collections_read(
             client[database].create_collection(collection)
 
 
-def statements(command: Dict[str, Any]) -> List[Dict[str, Any]]:
+def statements(command: dict[str, Any]) -> list[dict[str, Any]]:
     """The command as one explainable command per statement, with no session fields."""
     name = next(iter(command))
     bare = {
@@ -514,7 +530,7 @@ def statements(command: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [{**bare, listed: [statement]} for statement in bare[listed]]
 
 
-def filter_keys(statement: Dict[str, Any]) -> Tuple[str, ...]:
+def filter_keys(statement: dict[str, Any]) -> tuple[str, ...]:
     """The sorted top-level fields the statement selects documents by."""
     name = next(iter(statement))
     if name == "aggregate":
@@ -527,7 +543,7 @@ def filter_keys(statement: Dict[str, Any]) -> Tuple[str, ...]:
     return tuple(sorted(selection))
 
 
-def explained(client: MongoClient, database: str, statement: Dict[str, Any]) -> Plan:
+def explained(client: MongoClient, database: str, statement: dict[str, Any]) -> Plan:
     """The statement's winning plan, reduced to the stages that read everything."""
     answer = client[database].command(
         {"explain": statement, "verbosity": "queryPlanner"}
@@ -546,6 +562,7 @@ def whole_reads(node: Any, winning: bool = False) -> Iterator[str]:
         for item in node:
             yield from whole_reads(item, winning)
         return
+
     if not isinstance(node, dict):
         return
 
@@ -560,7 +577,7 @@ def whole_reads(node: Any, winning: bool = False) -> Iterator[str]:
             yield from whole_reads(value, winning or key == "winningPlan")
 
 
-def _covers_whole_index(stage: Dict[str, Any]) -> bool:
+def _covers_whole_index(stage: dict[str, Any]) -> bool:
     bounds = (stage.get("indexBounds") or {}).values()
     return bool(bounds) and all(set(ranges) <= WHOLE_RANGES for ranges in bounds)
 
@@ -572,6 +589,13 @@ def listed_as(shape: Shape) -> str:
     return f"legacy, removed in {LEGACY[shape]}"
 
 
+class _Unreached:
+    """A client the repositories are built over only to be listed."""
+
+    def __getitem__(self, name: str) -> "_Unreached":
+        return self
+
+
 def test_every_repository_method_is_driven(recording: Recording) -> None:
     public = set(public_methods(build(_Unreached())))
 
@@ -579,13 +603,6 @@ def test_every_repository_method_is_driven(recording: Recording) -> None:
         "drive these in tests/test_query_plans.py, or name them in NOT_A_QUERY"
     )
     assert NOT_A_QUERY - public == set(), "NOT_A_QUERY names methods app/data lost"
-
-
-class _Unreached:
-    """A client the repositories are built over only to be listed."""
-
-    def __getitem__(self, name: str) -> "_Unreached":
-        return self
 
 
 def test_no_query_reads_a_whole_collection_unless_listed(recording: Recording) -> None:
@@ -617,6 +634,29 @@ def test_every_listed_shape_is_still_sent_and_still_reads_everything(
     assert stale == {}, "remove these shapes from BY_DESIGN or LEGACY"
 
 
+def winning_nodes(node: Any, winning: bool = False) -> Iterator[dict[str, Any]]:
+    """Every stage of the winning plan of an explain answer."""
+    if isinstance(node, list):
+        for item in node:
+            yield from winning_nodes(item, winning)
+        return
+
+    if not isinstance(node, dict):
+        return
+
+    if winning and "stage" in node:
+        yield node
+    for key, value in node.items():
+        if key != "rejectedPlans":
+            yield from winning_nodes(value, winning or key == "winningPlan")
+
+
+def winning_stages(answer: dict[str, Any]) -> Iterator[str]:
+    """The name of every stage of the winning plan of an explain answer."""
+    for node in winning_nodes(answer):
+        yield str(node["stage"])
+
+
 @pytest.mark.parametrize("field", ["week", "month"])
 def test_the_ranking_of_a_period_walks_its_index_in_order(
     recording: Recording, migrated: MongoClient, field: str
@@ -644,27 +684,6 @@ def test_the_ranking_of_a_period_walks_its_index_in_order(
         f"guild_id_1_{field}.key_1_{field}.xp_-1_user_id_1" in indexes
         for _sent, indexes in stages
     ), stages
-
-
-def winning_nodes(node: Any, winning: bool = False) -> Iterator[Dict[str, Any]]:
-    """Every stage of the winning plan of an explain answer."""
-    if isinstance(node, list):
-        for item in node:
-            yield from winning_nodes(item, winning)
-        return
-    if not isinstance(node, dict):
-        return
-    if winning and "stage" in node:
-        yield node
-    for key, value in node.items():
-        if key != "rejectedPlans":
-            yield from winning_nodes(value, winning or key == "winningPlan")
-
-
-def winning_stages(answer: Dict[str, Any]) -> Iterator[str]:
-    """The name of every stage of the winning plan of an explain answer."""
-    for node in winning_nodes(answer):
-        yield str(node["stage"])
 
 
 def test_the_allowlists_do_not_overlap() -> None:

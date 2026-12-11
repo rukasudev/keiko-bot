@@ -12,8 +12,6 @@ import pytest
 from dateutil import parser
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.constants import Commands
-from app.core.design import platform_colour
 from app.commands.twitch import service as notifications_twitch
 from app.commands.twitch.service import (
     LIVES,
@@ -21,7 +19,9 @@ from app.commands.twitch.service import (
     handle_send_streamer_notification,
     handle_send_streamer_offline_notification,
 )
+from app.constants import Commands
 from app.core import lives
+from app.core.design import platform_colour
 from app.core.lives import is_more_than_one_hour
 from app.core.utils import invite_url, ml
 from app.data import data
@@ -53,22 +53,34 @@ def servers(deps):
 
 def follow(deps, guild_id, *channels):
     recorded_server(deps.mongo_client, guild_id)
-    seed_cog(deps.mongo_client, "notifications_twitch", {
-        "guild_id": str(guild_id),
-        "enabled": True,
-        "notifications": {"values": [
-            {
-                "streamer": {"value": "gaules"},
-                "channel": {"value": str(channel)},
-                "notification_messages": {"value": "{streamer} is live! {stream_link}"},
-            }
-            for channel in channels
-        ]},
-    })
+    seed_cog(
+        deps.mongo_client,
+        "notifications_twitch",
+        {
+            "guild_id": str(guild_id),
+            "enabled": True,
+            "notifications": {
+                "values": [
+                    {
+                        "streamer": {"value": "gaules"},
+                        "channel": {"value": str(channel)},
+                        "notification_messages": {
+                            "value": "{streamer} is live! {stream_link}"
+                        },
+                    }
+                    for channel in channels
+                ]
+            },
+        },
+    )
 
 
 def notices(guild):
-    return [message for channel in guild.text_channels for message in channel.get_all_messages()]
+    return [
+        message
+        for channel in guild.text_channels
+        for message in channel.get_all_messages()
+    ]
 
 
 def footers(guild):
@@ -77,7 +89,8 @@ def footers(guild):
 
 def errors(caplog, flow="twitch_notification"):
     return [
-        record for record in caplog.records
+        record
+        for record in caplog.records
         if record.levelno >= logging.ERROR
         and getattr(getattr(record, "context", None), "flow", None) == flow
     ]
@@ -94,7 +107,9 @@ def footer(status, locale="en-us", duration=None):
     if status == "online":
         line = copy_text("commands.live_notice.footer", locale)
     elif duration:
-        line = copy_text("commands.live_notice.overrides.0.footer", locale, duration=duration)
+        line = copy_text(
+            "commands.live_notice.overrides.0.footer", locale, duration=duration
+        )
     else:
         line = copy_text("commands.live_notice.overrides.1.footer", locale)
     return line
@@ -104,7 +119,9 @@ def started_at(deps):
     return parser.parse(deps.twitch.get_stream_info("gaules")["started_at"])
 
 
-async def test_a_live_is_announced_in_the_followed_channel_and_remembered(deps, servers):
+async def test_a_live_is_announced_in_the_followed_channel_and_remembered(
+    deps, servers
+):
     """A new live is posted in the channel the server chose, with its category, and
     Keiko keeps the message and when the live started."""
     channel = servers.first.text_channels[0]
@@ -113,7 +130,9 @@ async def test_a_live_is_announced_in_the_followed_channel_and_remembered(deps, 
     await handle_send_streamer_notification("gaules")
 
     [notice] = notices(servers.first)
-    assert (field("game"), "CS2") in [(f.name, f.value) for f in notice.embeds[0].fields]
+    assert (field("game"), "CS2") in [
+        (embed_field.name, embed_field.value) for embed_field in notice.embeds[0].fields
+    ]
     saved = await data().guild_messages.find_message(
         servers.first.id, channel.id, "notifications_twitch", "gaules"
     )
@@ -125,7 +144,9 @@ async def test_a_live_is_announced_in_the_followed_channel_and_remembered(deps, 
 async def test_a_live_twitch_never_shows_is_not_announced(deps, servers, monkeypatch):
     """When Twitch never shows the live, nothing is posted and nothing remembered."""
     follow(deps, servers.first.id, servers.first.text_channels[0].id)
-    monkeypatch.setattr(notifications_twitch, "wait_for_stream_info", lambda streamer: None)
+    monkeypatch.setattr(
+        notifications_twitch, "wait_for_stream_info", lambda streamer: None
+    )
 
     await handle_send_streamer_notification("gaules")
 
@@ -150,58 +171,35 @@ async def test_a_reconnect_within_the_hour_posts_no_second_notice(deps, servers)
 
 
 class TestTwitchTimeValidation:
-    """Testes da validacao de tempo entre streams."""
+    """Whether a live started more than an hour after the previous one."""
 
     def test_is_more_than_one_hour_returns_true(self):
-        """
-        Verifica que retorna True quando diferenca e maior que 1 hora.
-
-        Input: Tempo atual e tempo de 2 horas atras
-        Output: True
-        """
-        # Arrange
+        """Two hours between two lives is more than an hour."""
         now = datetime.now(timezone.utc)
         two_hours_ago = now - timedelta(hours=2)
 
-        # Act
         result = is_more_than_one_hour(now, two_hours_ago)
 
-        # Assert
         assert result is True
 
     def test_is_more_than_one_hour_returns_false(self):
-        """
-        Verifica que retorna False quando diferenca e menor que 1 hora.
-
-        Input: Tempo atual e tempo de 30 minutos atras
-        Output: False
-        """
-        # Arrange
+        """Thirty minutes between two lives is less than an hour."""
         now = datetime.now(timezone.utc)
         thirty_min_ago = now - timedelta(minutes=30)
 
-        # Act
         result = is_more_than_one_hour(now, thirty_min_ago)
 
-        # Assert
         assert result is False
 
 
 class TestTwitchMessageComposition:
-    """Testes da composicao de mensagens de notificacao."""
+    """The message a live notice posts."""
 
     def test_compose_notification_message_replaces_placeholders(self):
-        """
-        Verifica que placeholders sao substituidos corretamente.
-
-        Input: Mensagem com {streamer} e {stream_link}
-        Output: Mensagem com valores reais
-        """
-        # Arrange
+        """`{streamer}` and `{stream_link}` become the streamer's name and link."""
         notice = {"notification_messages": "{streamer} esta ao vivo! {stream_link}"}
         streamer = "gaules"
 
-        # Act
         result = lives.one_message(
             LIVES,
             notice=notice,
@@ -210,7 +208,6 @@ class TestTwitchMessageComposition:
             locale="pt-br",
         )
 
-        # Assert
         assert result == "gaules esta ao vivo! https://www.twitch.tv/gaules"
 
     def test_a_notice_that_keeps_the_default_posts_keiko_s_message(self):
@@ -232,26 +229,20 @@ class TestTwitchMessageComposition:
         assert result == "gaules is live! https://www.twitch.tv/gaules"
 
     def test_compose_notification_message_adds_link_if_missing(self):
-        """
-        Verifica que link e adicionado se nao estiver no template.
-
-        Input: Mensagem sem {stream_link}
-        Output: Mensagem com link adicionado ao final
-        """
-        # Arrange
+        """A link missing from the template is appended at its end."""
         message = "{streamer} esta ao vivo!"
         streamer = "gaules"
         stream_link = "https://www.twitch.tv/gaules"
 
-        # Act
         result = lives.notice_message(
             LIVES, message=message, name=streamer, link=stream_link
         )
 
-        # Assert
         assert "twitch.tv/gaules" in result
 
-    def test_a_capitalised_stream_link_is_printed_as_typed_and_the_link_still_added(self):
+    def test_a_capitalised_stream_link_is_printed_as_typed_and_the_link_still_added(
+        self,
+    ):
         """A placeholder in capitals is text: it used to stop the link from being added."""
         stream_link = "https://www.twitch.tv/gaules"
 
@@ -260,7 +251,6 @@ class TestTwitchMessageComposition:
         )
 
         assert result == f"{{STREAM_LINK}}\n{stream_link}"
-
 
     @pytest.mark.parametrize(
         "written",
@@ -297,50 +287,38 @@ class TestTwitchMessageComposition:
 
         assert result.endswith(f"\n{stream_link}")
 
+
 class TestTwitchStreamEmbed:
-    """Testes da criacao de embeds de notificacao."""
+    """The embed of a live notice."""
 
     def test_create_stream_notification_embed_has_required_fields(self, twitch):
-        """
-        Verifica que o embed tem todos os campos necessarios.
-
-        Input: Informacoes de stream e usuario
-        Output: Embed com o streamer acima do titulo, game e thumbnail
-        """
-        # Arrange
+        """The notice names the streamer above the live's title and shows its
+        category."""
         twitch.add_user("gaules", user_id="123")
         twitch.set_stream_online("gaules", game="CS2", title="Live Test!")
 
         stream_info = twitch.get_stream_info("gaules")
         user_info = twitch.get_user_info("gaules")
 
-        # Act
         embed = create_stream_notification_embed("gaules", stream_info, user_info)
 
-        # Assert
         assert embed is not None
         assert embed.title == "Live Test!"
         assert embed.author.name == "Gaules"
-        assert [(f.name, f.value) for f in embed.fields] == [(field("game"), "CS2")]
+        assert [
+            (embed_field.name, embed_field.value) for embed_field in embed.fields
+        ] == [(field("game"), "CS2")]
 
     def test_embed_has_correct_color(self, twitch):
-        """
-        Verifica que o embed tem o roxo da marca da Twitch.
-
-        Input: Stream info valido
-        Output: Embed com o roxo da Twitch
-        """
-        # Arrange
+        """The notice is drawn in Twitch's purple."""
         twitch.add_user("streamer", user_id="123")
         twitch.set_stream_online("streamer")
 
         stream_info = twitch.get_stream_info("streamer")
         user_info = twitch.get_user_info("streamer")
 
-        # Act
         embed = create_stream_notification_embed("streamer", stream_info, user_info)
 
-        # Assert
         assert embed.color.value == int(platform_colour("twitch"), 16)
 
 
@@ -464,7 +442,9 @@ async def test_a_live_already_claimed_never_reads_who_follows_the_streamer(
         return read(streamer_name)
 
     monkeypatch.setattr(
-        notifications_twitch, "find_guilds_by_streamer_name", find_guilds_by_streamer_name
+        notifications_twitch,
+        "find_guilds_by_streamer_name",
+        find_guilds_by_streamer_name,
     )
 
     await handle_send_streamer_notification("gaules")
@@ -504,10 +484,12 @@ async def test_a_server_keiko_left_does_not_stop_the_live_notice_of_the_next(
     with caplog.at_level("INFO"):
         await handle_send_streamer_notification("gaules")
 
-    assert len(notices(servers.second)) == 1, "the server after the missing one still hears"
-    assert [record for record in caplog.records if record.levelno >= logging.ERROR] == [], (
-        "a server Keiko left is a warning, not an error"
+    assert len(notices(servers.second)) == 1, (
+        "the server after the missing one still hears"
     )
+    assert [
+        record for record in caplog.records if record.levelno >= logging.ERROR
+    ] == [], "a server Keiko left is a warning, not an error"
 
 
 @pytest.mark.behavioral
@@ -524,8 +506,11 @@ async def test_a_server_that_refuses_the_notice_does_not_stop_the_next(
         await handle_send_streamer_notification("gaules")
 
     assert len(notices(servers.second)) == 1
-    refused = [event["guild_id"] for event in analytics_events
-               if event["type"] == "value.blocked_by_permission"]
+    refused = [
+        event["guild_id"]
+        for event in analytics_events
+        if event["type"] == "value.blocked_by_permission"
+    ]
     assert refused == [str(servers.first.id)]
     assert errors(caplog) == [], "a missing permission is a warning, not an error"
 
@@ -559,7 +544,11 @@ async def test_an_unexpected_failure_is_an_error_with_its_context_and_the_next_s
 async def test_a_streamer_followed_in_several_channels_gets_its_status_once_per_message(
     deps, servers
 ):
-    follow(deps, servers.second.id, *(channel.id for channel in servers.second.text_channels))
+    follow(
+        deps,
+        servers.second.id,
+        *(channel.id for channel in servers.second.text_channels),
+    )
     await handle_send_streamer_notification("gaules")
 
     await handle_send_streamer_offline_notification("gaules")
@@ -582,7 +571,9 @@ async def test_the_status_speaks_the_servers_language(deps, servers):
     assert footers(servers.second) == [footer("online", "pt-br")]
 
     await handle_send_streamer_offline_notification("gaules")
-    assert footers(servers.second)[0].startswith(footer("offline", "pt-br", duration="2h"))
+    assert footers(servers.second)[0].startswith(
+        footer("offline", "pt-br", duration="2h")
+    )
 
 
 @pytest.mark.behavioral
@@ -594,13 +585,17 @@ async def test_the_offline_edit_skips_a_server_keiko_left_and_reaches_the_next(
     follow(deps, GONE, 100)
     follow(deps, servers.second.id, servers.second.text_channels[0].id)
     await handle_send_streamer_notification("gaules")
-    await data().guild_messages.save_message(GONE, 100, "notifications_twitch", "gaules", 1)
+    await data().guild_messages.save_message(
+        GONE, 100, "notifications_twitch", "gaules", 1
+    )
 
     with caplog.at_level("INFO"):
         await handle_send_streamer_offline_notification("gaules")
 
     assert footers(servers.second)[0].startswith(footer("offline"))
-    assert [record for record in caplog.records if record.levelno >= logging.ERROR] == []
+    assert [
+        record for record in caplog.records if record.levelno >= logging.ERROR
+    ] == []
 
 
 @pytest.mark.behavioral
@@ -636,7 +631,9 @@ async def test_a_live_that_ends_takes_its_watch_button_off_the_notice(deps, serv
 
 
 @pytest.mark.behavioral
-@pytest.mark.parametrize(("drawn", "invited"), [(0.05, True), (0.1, False), (0.5, False)])
+@pytest.mark.parametrize(
+    ("drawn", "invited"), [(0.05, True), (0.1, False), (0.5, False)]
+)
 async def test_now_and_then_a_live_notice_carries_keikos_invite_beside_its_watch_button(
     deps, servers, monkeypatch, drawn, invited
 ):
@@ -674,7 +671,10 @@ def test_a_live_notice_names_its_fields_in_the_servers_language(twitch, locale):
     twitch.set_stream_online("gaules", game="CS2", title="Live Test!")
 
     embed = create_stream_notification_embed(
-        "gaules", twitch.get_stream_info("gaules"), twitch.get_user_info("gaules"), locale
+        "gaules",
+        twitch.get_stream_info("gaules"),
+        twitch.get_user_info("gaules"),
+        locale,
     )
 
     assert [name.name for name in embed.fields] == [field("game", locale)]
@@ -686,7 +686,11 @@ async def test_a_streamer_saved_by_the_old_pause_is_still_announced(deps, server
     """N1 (round 3) took the per-item pause off: an item a dev panel saved with
     `enabled: false` is announced like any other, the field ignored."""
     follow(deps, servers.first.id, servers.first.text_channels[0].id)
-    follow(deps, servers.second.id, *(channel.id for channel in servers.second.text_channels))
+    follow(
+        deps,
+        servers.second.id,
+        *(channel.id for channel in servers.second.text_channels),
+    )
     collection = deps.mongo_client.guild.cogs
     second = {"_id": f"{servers.second.id}:notifications_twitch"}
     stored = collection.find_one(second)
@@ -706,7 +710,9 @@ async def test_a_streamer_saved_by_the_old_pause_is_still_announced(deps, server
 @pytest.mark.behavioral
 @pytest.mark.regression
 @pytest.mark.parametrize("game", [None, ""], ids=["no-category", "empty-category"])
-async def test_a_live_without_a_category_announces_no_category_field(deps, servers, game):
+async def test_a_live_without_a_category_announces_no_category_field(
+    deps, servers, game
+):
     """A live with no category is announced without a category field.
 
     Broke as: a live Twitch sent with no category (`game_name` missing, or empty) was

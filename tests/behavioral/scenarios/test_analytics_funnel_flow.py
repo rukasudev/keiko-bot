@@ -4,6 +4,7 @@ These drive the real engine and assert the product events that come out of it.
 The point of the architecture is that no command was instrumented — every event
 below is produced by shared code, so a new YAML command inherits all of it.
 """
+
 import pytest
 
 from app.core import analytics
@@ -55,7 +56,8 @@ async def test_every_event_of_one_attempt_shares_a_session_id(
     await scenario.confirm()
 
     sessions = {
-        event["session_id"] for event in analytics_events
+        event["session_id"]
+        for event in analytics_events
         if event["type"].startswith(("setup.", "feature.setup"))
     }
     assert len(sessions) == 1
@@ -129,11 +131,13 @@ async def test_each_step_reports_how_long_it_was_on_screen(
         assert event["props"]["step_key"]
         assert event["props"]["step_action"]
 
-    measured = [e for e in completed if "ms_on_step" in e["props"]]
+    measured = [
+        completion for completion in completed if "ms_on_step" in completion["props"]
+    ]
     assert measured, "at least the steps after the first must be measured"
-    assert all(e["props"]["ms_on_step"] >= 0 for e in measured)
+    assert all(completion["props"]["ms_on_step"] >= 0 for completion in measured)
 
-    steps_seen = {e["props"]["step_key"] for e in completed}
+    steps_seen = {completion["props"]["step_key"] for completion in completed}
     assert "link_settings" in steps_seen
     await scenario.finish()
 
@@ -146,7 +150,9 @@ async def test_a_declared_option_is_recorded_but_a_typed_answer_is_not(
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
     await scenario.click("customize:answer")
-    await scenario.submit_modal({block_links.ANSWER_FIELD["pt-br"]: "texto que ninguem deve ver"})
+    await scenario.submit_modal(
+        {block_links.ANSWER_FIELD["pt-br"]: "texto que ninguem deve ver"}
+    )
     await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
@@ -212,17 +218,18 @@ async def test_the_manager_reports_an_opening_not_a_setup(
     analytics_events.clear()
 
     cog_data = {"guild_id": GUILD_ID, "enabled": True, "mode": "block_all"}
-    manager = await scenario_factory(locale="pt-br").start_manager("block_links", cog_data)
+    manager = await scenario_factory(locale="pt-br").start_manager(
+        "block_links", cog_data
+    )
     assert events_named(analytics_events, "feature.manager_opened")
     assert not events_named(analytics_events, "feature.setup_opened")
     await manager.finish()
 
 
-async def test_analytics_failure_never_breaks_the_flow(
-    scenario_factory, monkeypatch
-):
+async def test_analytics_failure_never_breaks_the_flow(scenario_factory, monkeypatch):
     """The requirement that made the queue lossy: a broken analytics writer costs an
     event, never a configuration."""
+
     def explode(*args, **kwargs):
         raise RuntimeError("analytics is down")
 

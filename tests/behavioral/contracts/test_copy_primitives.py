@@ -78,7 +78,9 @@ def test_a_response_draws_the_colour_of_its_tone():
 def test_a_response_fills_its_values_and_closes_with_the_standard_line(
     sample, locale, title, message
 ):
-    embed = response_embed("sample.ui.responses.saved", locale, facts=_facts(item="`a`"))
+    embed = response_embed(
+        "sample.ui.responses.saved", locale, facts=_facts(item="`a`")
+    )
 
     assert embed.title == title
     assert embed.description.startswith(f"{message} `a`.")
@@ -174,16 +176,20 @@ def test_a_card_shows_the_picture_its_message_sends_under_its_header():
             if not isinstance(item, discord.ui.MediaGallery)
         ]
 
-    [at] = [
+    [position] = [
         index
         for index, item in enumerate(card.children)
         if isinstance(item, discord.ui.MediaGallery)
     ]
-    gallery = card.children[at]
+    gallery = card.children[position]
     assert [item.media.url for item in gallery.items] == ["attachment://profile.png"]
     assert drawn(card.children) == drawn(plain.children), "the rest is drawn as before"
-    assert drawn(card.children[:at]) == drawn(plain.children)[:at], "under the header"
-    assert not any(isinstance(item, discord.ui.Separator) for item in card.children[:at])
+    assert drawn(card.children[:position]) == drawn(plain.children)[:position], (
+        "under the header"
+    )
+    assert not any(
+        isinstance(item, discord.ui.Separator) for item in card.children[:position]
+    )
 
 
 def test_a_fact_the_block_reads_and_the_code_does_not_pass_is_refused(sample):
@@ -197,7 +203,9 @@ def test_a_state_text_reads_the_words_its_facts_choose(sample):
     let_through = state_text(
         "sample.ui.texts.verdict", "en-us", _facts(blocked=False, count=3)
     )
-    blocked = state_text("sample.ui.texts.verdict", "pt-br", _facts(blocked=True, count=3))
+    blocked = state_text(
+        "sample.ui.texts.verdict", "pt-br", _facts(blocked=True, count=3)
+    )
 
     assert (let_through, blocked) == ("I let 3 samples through", "Bloqueei a amostra")
     with pytest.raises(CopyError, match="reads global.facts.count"):

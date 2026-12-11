@@ -19,6 +19,7 @@ failing ping never stops the loop, never posts to Discord and never writes the
 URL (it carries the monitor's token) into a log, not even at DEBUG; loading the
 cog exposes the running version.
 """
+
 import asyncio
 import logging
 import time
@@ -31,9 +32,9 @@ import requests
 from prometheus_client import REGISTRY
 
 from app import logger as logger_module
-from app.core import monitoring as prometheus_cog
 from app.constants import Commands
 from app.core import debug_logs, metrics
+from app.core import monitoring as prometheus_cog
 
 pytestmark = [
     pytest.mark.behavioral,
@@ -181,7 +182,9 @@ async def test_with_a_url_each_tick_pings_it_with_a_timeout(monkeypatch):
 async def test_a_disconnected_gateway_is_never_reported_alive(monkeypatch):
     pinged = []
     monkeypatch.setattr(
-        requests, "get", lambda url, timeout: pinged.append(url) or answered(url, timeout)
+        requests,
+        "get",
+        lambda url, timeout: pinged.append(url) or answered(url, timeout),
     )
     cog = heartbeat(url=URL)
 
@@ -215,7 +218,11 @@ async def test_a_failing_ping_never_stops_the_loop_nor_reaches_discord(
     finally:
         logging.getLogger().removeHandler(stored)
 
-    posted = log_channels.logs.embeds + log_channels.errors.embeds + log_channels.calls.embeds
+    posted = (
+        log_channels.logs.embeds
+        + log_channels.errors.embeds
+        + log_channels.calls.embeds
+    )
     assert posted == [], "the monitor alerts on a missing ping; the channel need not"
     lines = [document["message"] for document in debug_logs.drain()]
     assert any("Heartbeat ping failed: ConnectionError" in line for line in lines)
@@ -246,7 +253,9 @@ def test_debug_logging_never_writes_the_heartbeat_url():
     level = root.level
     root.setLevel(logging.DEBUG)
     try:
-        assert not logging.getLogger("urllib3.connectionpool").isEnabledFor(logging.DEBUG)
+        assert not logging.getLogger("urllib3.connectionpool").isEnabledFor(
+            logging.DEBUG
+        )
     finally:
         root.setLevel(level)
 
@@ -256,7 +265,9 @@ async def test_loading_the_cog_exposes_the_running_version():
 
     await cog.cog_load()
     try:
-        assert REGISTRY.get_sample_value("keiko_build_info", {"version": "v9.8.7"}) == 1.0
+        assert (
+            REGISTRY.get_sample_value("keiko_build_info", {"version": "v9.8.7"}) == 1.0
+        )
     finally:
         await cog.cog_unload()
         await asyncio.sleep(0)

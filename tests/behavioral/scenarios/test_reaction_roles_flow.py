@@ -123,7 +123,7 @@ async def test_the_panel_adds_menus_each_posted_at_once_up_to_three(
 
     assert len(flows.posted(scenario, "cargos")) == 2
     assert len(flows.posted(scenario, "cores")) == 1
-    assert scenario.component("add", on=flows.admin_screen(scenario)).disabled
+    assert scenario.component("add", on_message=flows.admin_screen(scenario)).disabled
     await scenario.finish()
 
 
@@ -467,7 +467,9 @@ async def test_choose_emojis_opens_one_modal_with_a_field_per_role(
     assert {child.description for child in offered.children[1:]} == {described}
     note = _emojis("modal.note", each_locale, server_emoji=":valorant:")
     assert [child.content for child in offered.children[:1]] == [note]
-    assert not any(isinstance(child, discord.ui.TextDisplay) for child in plain.children)
+    assert not any(
+        isinstance(child, discord.ui.TextDisplay) for child in plain.children
+    )
     await scenario.finish()
 
 
@@ -489,15 +491,20 @@ async def test_a_menu_of_more_roles_than_a_modal_holds_gets_a_button_per_modal(
     await flows.pick_kind(scenario, "reactions")
     choose = _emojis("button.label", "pt-br")
 
-    labels = [label for label in button_labels(scenario.current_message)
-              if label.startswith(choose)]
+    labels = [
+        label
+        for label in button_labels(scenario.current_message)
+        if label.startswith(choose)
+    ]
     await scenario.click("customize:emojis")
     first = scenario.pending_modal
     scenario.dismiss_modal()
     await scenario.click("customize:emojis$1")
 
-    places = [copy_text("texts.setup_frame.value_places", "pt-br", first=start, last=end)
-              for start, end in ((1, 5), (6, 6))]
+    places = [
+        copy_text("texts.setup_frame.value_places", "pt-br", first=start, last=end)
+        for start, end in ((1, 5), (6, 6))
+    ]
     assert labels == [f"{choose} {place}" for place in places]
     assert [len(first.children), len(scenario.pending_modal_fields())] == [5, 1]
     note = _emojis("modal.note", "pt-br", server_emoji=":valorant:")
@@ -529,13 +536,18 @@ async def test_a_long_role_name_is_cut_to_the_length_a_modal_label_holds(
     await scenario.finish()
 
 
-@pytest.mark.parametrize(("typed", "error"), [
-    pytest.param(":valrant:", "emoji_not_found", id="no_such_server_emoji"),
-    pytest.param("abc", "emoji_not_found", id="not_an_emoji"),
-    pytest.param(":so_vip:", "emoji_not_usable", id="emoji_keiko_cannot_use"),
-    pytest.param("🎮", "emoji_repeated", id="worn_by_another_role"),
-    pytest.param(Emojis.KEYCAPS[2], "emoji_repeated", id="number_another_role_wears"),
-])
+@pytest.mark.parametrize(
+    ("typed", "error"),
+    [
+        pytest.param(":valrant:", "emoji_not_found", id="no_such_server_emoji"),
+        pytest.param("abc", "emoji_not_found", id="not_an_emoji"),
+        pytest.param(":so_vip:", "emoji_not_usable", id="emoji_keiko_cannot_use"),
+        pytest.param("🎮", "emoji_repeated", id="worn_by_another_role"),
+        pytest.param(
+            Emojis.KEYCAPS[2], "emoji_repeated", id="number_another_role_wears"
+        ),
+    ],
+)
 async def test_a_refused_emoji_keeps_what_was_typed_and_says_which_role_and_why(
     scenario_factory, deps, typed, error
 ):
@@ -595,6 +607,7 @@ async def test_chosen_emojis_lead_their_roles_on_the_card_the_review_and_the_pan
     assert block in panel, panel
     saved = scenario.get_persisted("guild", flows.FORM, {})["menus"]["values"][0]
     assert saved["emojis"]["value"] == {
-        str(flows.ROLES["Gamer"]): "🎮", str(flows.ROLES["Artista"]): valorant,
+        str(flows.ROLES["Gamer"]): "🎮",
+        str(flows.ROLES["Artista"]): valorant,
     }
     await scenario.finish()

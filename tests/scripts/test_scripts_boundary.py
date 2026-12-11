@@ -5,6 +5,7 @@ product's own constants and shapes. The reverse would put developer tooling on
 the production import path and into the deploy image, and the failure mode is
 silent: everything works locally, and the container dies on an import error.
 """
+
 import os
 import re
 

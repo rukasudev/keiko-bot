@@ -11,28 +11,30 @@ Rules:
 - the word joiner that keeps a heading's hyphenated word whole is dropped, as
   invisible as an id.
 """
+
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import discord
 
 from app.constants import Style
 
 
-def _basename(url: Optional[str]) -> Optional[str]:
+def _basename(url: str | None) -> str | None:
     if not url:
         return None
     return os.path.basename(url.split("?")[0])
 
 
-def normalize_embed(embed: Optional[discord.Embed]) -> Optional[Dict[str, Any]]:
+def normalize_embed(embed: discord.Embed | None) -> dict[str, Any] | None:
     if embed is None:
         return None
     return {
         "title": embed.title,
         "description": embed.description,
         "fields": [
-            {"name": f.name, "value": f.value, "inline": f.inline} for f in embed.fields
+            {"name": field.name, "value": field.value, "inline": field.inline}
+            for field in embed.fields
         ],
         "footer": embed.footer.text if embed.footer else None,
         "color": embed.colour.value if embed.colour else None,
@@ -44,11 +46,11 @@ def normalize_embed(embed: Optional[discord.Embed]) -> Optional[Dict[str, Any]]:
 SESSION_ID_PREFIX = "k:"
 
 
-def is_session_coded(custom_id: Optional[str]) -> bool:
+def is_session_coded(custom_id: str | None) -> bool:
     return bool(custom_id) and custom_id.startswith(SESSION_ID_PREFIX)
 
 
-def named_custom_id(item: Any, custom_id: Optional[str]) -> Optional[str]:
+def named_custom_id(item: Any, custom_id: str | None) -> str | None:
     """`custom_id` without the `:<view id>` the view of `item` ends it with to make
     it its own, a part as random as a generated id."""
     view = getattr(item, "view", None)
@@ -58,7 +60,7 @@ def named_custom_id(item: Any, custom_id: Optional[str]) -> Optional[str]:
     return custom_id.removesuffix(f":{view.id}")
 
 
-def _provided_custom_id(item: Any) -> Optional[str]:
+def _provided_custom_id(item: Any) -> str | None:
     if not getattr(item, "_provided_custom_id", False):
         return None
 
@@ -85,8 +87,8 @@ def _select_kind(item: Any) -> str:
     return type(item).__name__.lower()
 
 
-def _normalize_select(item: Any) -> Dict[str, Any]:
-    normalized: Dict[str, Any] = {
+def _normalize_select(item: Any) -> dict[str, Any]:
+    normalized: dict[str, Any] = {
         "type": _select_kind(item),
         "placeholder": item.placeholder,
         "action": _provided_custom_id(item),
@@ -96,15 +98,16 @@ def _normalize_select(item: Any) -> Dict[str, Any]:
     }
     if isinstance(item, discord.ui.Select):
         normalized["options"] = [
-            {"label": o.label, "value": o.value, "default": o.default}
-            for o in item.options
+            {"label": option.label, "value": option.value, "default": option.default}
+            for option in item.options
         ]
     return normalized
 
 
-def normalize_item(item: Any) -> Optional[Dict[str, Any]]:
+def normalize_item(item: Any) -> dict[str, Any] | None:  # noqa: C901
     if isinstance(item, discord.ui.DynamicItem):
         return normalize_item(item.item)  # drawn as the component it wraps
+
     if isinstance(item, discord.ui.Button):
         return {
             "type": "button",
@@ -113,23 +116,42 @@ def normalize_item(item: Any) -> Optional[Dict[str, Any]]:
             "style": item.style.name,
             "disabled": item.disabled,
         }
-    if isinstance(item, (discord.ui.Select, discord.ui.ChannelSelect,
-                         discord.ui.RoleSelect, discord.ui.UserSelect,
-                         discord.ui.MentionableSelect)):
+
+    if isinstance(
+        item,
+        (
+            discord.ui.Select,
+            discord.ui.ChannelSelect,
+            discord.ui.RoleSelect,
+            discord.ui.UserSelect,
+            discord.ui.MentionableSelect,
+        ),
+    ):
         return _normalize_select(item)
+
     if isinstance(item, discord.ui.TextDisplay):
         return {"type": "text", "content": item.content.replace(Style.WORD_JOINER, "")}
 
     if isinstance(item, discord.ui.MediaGallery):
-        return {"type": "media", "media": [_basename(entry.media.url) for entry in item.items]}
+        return {
+            "type": "media",
+            "media": [_basename(entry.media.url) for entry in item.items],
+        }
 
     if isinstance(item, discord.ui.Separator):
         return None  # purely visual
+
     if isinstance(item, discord.ui.Thumbnail):
-        return {"type": "thumbnail", "media": _basename(getattr(item.media, "url", None))}
+        return {
+            "type": "thumbnail",
+            "media": _basename(getattr(item.media, "url", None)),
+        }
+
     children = getattr(item, "children", None)
     if children is not None:
-        normalized_children = [n for n in (normalize_item(c) for c in children) if n]
+        normalized_children = [
+            drawn for drawn in (normalize_item(child) for child in children) if drawn
+        ]
         accessory = getattr(item, "accessory", None)
         if accessory is not None:
             accessory_normalized = normalize_item(accessory)
@@ -139,13 +161,15 @@ def normalize_item(item: Any) -> Optional[Dict[str, Any]]:
     return {"type": type(item).__name__.lower()}
 
 
-def normalize_components(view: Any) -> List[Dict[str, Any]]:
+def normalize_components(view: Any) -> list[dict[str, Any]]:
     if view is None:
         return []
-    return [n for n in (normalize_item(item) for item in view.children) if n]
+    return [
+        drawn for drawn in (normalize_item(item) for item in view.children) if drawn
+    ]
 
 
-def normalize_modal(modal: discord.ui.Modal) -> Dict[str, Any]:
+def normalize_modal(modal: discord.ui.Modal) -> dict[str, Any]:
     fields = []
     for child in modal.children:
         inner = child
@@ -153,13 +177,15 @@ def normalize_modal(modal: discord.ui.Modal) -> Dict[str, Any]:
         if hasattr(child, "component"):
             inner = child.component
         if isinstance(inner, discord.ui.TextInput):
-            fields.append({
-                "label": getattr(child, "text", None) or inner.label,
-                "required": inner.required,
-                "style": inner.style.name,
-                "max_length": inner.max_length,
-                "default": inner.default or "",
-            })
+            fields.append(
+                {
+                    "label": getattr(child, "text", None) or inner.label,
+                    "required": inner.required,
+                    "style": inner.style.name,
+                    "max_length": inner.max_length,
+                    "default": inner.default or "",
+                }
+            )
         elif isinstance(inner, discord.ui.TextDisplay):
             fields.append({"type": "textdisplay", "content": inner.content})
         else:

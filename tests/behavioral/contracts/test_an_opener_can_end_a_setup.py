@@ -30,6 +30,7 @@ own, with no Voltar, as ever. The open path once also took a lifecycle
 round 2), so the open path takes the feature, its source, its ending and its
 `back`, nothing else.
 """
+
 import inspect
 
 import discord
@@ -67,6 +68,7 @@ async def _back():
 
 def _opened_from_a_card(factory, *, back=None):
     """`factory`'s scenarios open every command from a card, as /setup's rows do."""
+
     def opened(locale="pt-br", guild=None, user=None):
         return factory(locale=locale, guild=guild, user=user).open_from(
             _card("launcher"), source="setup_dashboard", ending=_ending, back=back
@@ -115,7 +117,11 @@ async def test_a_setup_with_an_ending_gives_its_message_back_drawn_by_it(
 
 @pytest.mark.parametrize("path", [param.values[0] for param in SETUPS[::2]])
 async def test_a_setup_with_an_ending_records_what_any_setup_records(
-    path, scenario_factory, deps, analytics_events, stories  # noqa: F811
+    path,
+    scenario_factory,
+    deps,
+    analytics_events,
+    stories,  # noqa: F811
 ):
     form = path.form
     ended = await path.run(
@@ -149,7 +155,8 @@ async def test_the_intro_offers_a_grey_voltar_after_configurar(
         ml("buttons.back.label", locale),
     ]
     back = [
-        item for item in walk_items(scenario.current_message.view)
+        item
+        for item in walk_items(scenario.current_message.view)
         if isinstance(item, discord.ui.Button) and item.label == labels[-1]
     ]
     assert [item.style for item in back] == [discord.ButtonStyle.secondary]
@@ -158,7 +165,10 @@ async def test_the_intro_offers_a_grey_voltar_after_configurar(
 
 @pytest.mark.parametrize("form", FORMS)
 async def test_voltar_draws_the_screen_it_came_from_and_closes_the_setup_quietly(
-    scenario_factory, form, analytics_events, stories  # noqa: F811
+    scenario_factory,
+    form,
+    analytics_events,
+    stories,  # noqa: F811
 ):
     opened = _opened_from_a_card(in_guild(scenario_factory, int(GUILD_ID)), back=_back)
     scenario = await opened().start_command(form)
@@ -220,7 +230,9 @@ async def test_a_manager_opened_from_a_card_draws_its_panel_over_that_card(
 
 
 async def test_a_managers_voltar_draws_the_screen_it_came_from_and_closes_it_quietly(
-    scenario_factory, deps, stories  # noqa: F811
+    scenario_factory,
+    deps,
+    stories,  # noqa: F811
 ):
     seed_document(deps, "default_roles", ENABLED)
     opened = _opened_from_a_card(in_guild(scenario_factory, int(GUILD_ID)), back=_back)
@@ -260,11 +272,20 @@ async def test_a_manager_with_an_ending_gives_its_message_back_once_disabled(
     assert any(title in text for text in _texts(told)), "the deactivation card"
 
 
-@pytest.mark.parametrize("opener,expected", [
-    (open_feature, ["interaction", "key", "source", "ending", "back"]),
-    (Runtime.open_feature, ["self", "interaction", "key", "source", "ending", "back"]),
-    (run_feature_command, ["interaction", "command_key", "source", "ending", "back"]),
-])
+@pytest.mark.parametrize(
+    "opener,expected",
+    [
+        (open_feature, ["interaction", "key", "source", "ending", "back"]),
+        (
+            Runtime.open_feature,
+            ["self", "interaction", "key", "source", "ending", "back"],
+        ),
+        (
+            run_feature_command,
+            ["interaction", "command_key", "source", "ending", "back"],
+        ),
+    ],
+)
 def test_the_open_path_takes_the_feature_its_source_its_ending_and_its_back_only(
     opener, expected
 ):

@@ -1,5 +1,6 @@
 """The admin log channels as the real handler pair fills them, detached from the
 global logger: one fake channel per admin channel, recording what each was sent."""
+
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -53,8 +54,6 @@ def discord_logs():
     )
 
     trace_service.clear_sinks()
-    # Folding lives on the bus now, not inside DiscordLogsHandler, so the wiring
-    # under test is the same pair `LoggerHooks.start` installs.
     folding = logger_module.TraceFoldingHandler()
     logger_module.logger.addHandler(folding)
     handler = logger_module.DiscordLogsHandler(bot)
@@ -71,7 +70,10 @@ def discord_logs():
         handler.emit(record)
 
     yield SimpleNamespace(
-        handler=handler, channels=channels, sends=sends, routed=routed,
+        handler=handler,
+        channels=channels,
+        sends=sends,
+        routed=routed,
         emit=dispatch,
     )
 

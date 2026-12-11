@@ -37,36 +37,6 @@ from app.forms.form.responses.transforms import told as normalizer_notices
 from app.forms.form.responses.validations import ValidationContext, validator
 
 
-def _typed(step: TextStep, session: FormSession) -> str | None:
-    refused = session.refused_on(step.key)
-    if refused is not None and refused.inputs:
-        return refused.typed_into(1)[0]
-    answer = session.answers.get(step.key)
-    if answer is None or answer.raw is None and not answer.parts:
-        return None
-    return str(answer.raw)
-
-
-def _answered(step: TextStep, session: FormSession) -> Any:
-    value = session.raw(step.key)
-    return None if value in (None, "") else value
-
-
-def _name(step: TextStep, context: Context) -> str:
-    if step.label:
-        return step.label.get(context.locale)
-
-    return step_title(step, context.locale, context.scope)
-
-
-def _shown(step: TextStep, session: FormSession, locale: str) -> str:
-    value = _answered(step, session)
-    if value is None:
-        return empty_value(locale)
-
-    return format_value(value, step.value_style(), locale)
-
-
 def render(step: Any, session: FormSession, context: Context) -> Screen:
     """The step as a card of one item: its value as a quote, marked while it is
     empty, with the button that opens its input (holding what a refusal kept), the
@@ -112,6 +82,26 @@ def render(step: Any, session: FormSession, context: Context) -> Screen:
     )
 
 
+def _answered(step: TextStep, session: FormSession) -> Any:
+    value = session.raw(step.key)
+    return None if value in (None, "") else value
+
+
+def _shown(step: TextStep, session: FormSession, locale: str) -> str:
+    value = _answered(step, session)
+    if value is None:
+        return empty_value(locale)
+
+    return format_value(value, step.value_style(), locale)
+
+
+def _name(step: TextStep, context: Context) -> str:
+    if step.label:
+        return step.label.get(context.locale)
+
+    return step_title(step, context.locale, context.scope)
+
+
 def modal_screen(step: Any, session: FormSession, context: Context) -> Screen:
     """The modal the step's button opens, titled by its item's emoji and name as a
     card section's modal is: one text input, holding what was typed or answered
@@ -132,40 +122,15 @@ def modal_screen(step: Any, session: FormSession, context: Context) -> Screen:
     )
 
 
-def _validate(
-    step: TextStep, value: Any, session: FormSession, context: Context
-) -> Refusal | None:
-    declared = step.validation
-    check = validator(declared.name) if declared else None
-    if declared is None or check is None:
+def _typed(step: TextStep, session: FormSession) -> str | None:
+    refused = session.refused_on(step.key)
+    if refused is not None and refused.inputs:
+        return refused.typed_into(1)[0]
+
+    answer = session.answers.get(step.key)
+    if answer is None or answer.raw is None and not answer.parts:
         return None
-    error = check.check(
-        value,
-        ValidationContext(
-            answers=session.values(),
-            items=other_items(session, context.items),
-            external=context.external,
-            params=declared.params,
-        ),
-    )
-    return Refusal(error, {**check.facts, "typed": str(value)}) if error else None
-
-
-def _looked_up(step: TextStep, context: Context) -> dict[str, Answer]:
-    found: dict[str, Answer] = {}
-    for key, path in step.lookup_answers.items():
-        service, _, field = path.partition(".")
-        found[key] = Answer(context.external.get(service, {}).get(field))
-    return found
-
-
-def _scalar(step: TextStep, values: Sequence[str]) -> Any:
-    value = values[0] if values else ""
-    rule = transform(step.transform.name) if step.transform else None
-    if rule and rule.value_key == step.key:
-        transformed = rule.serialize({step.key: value})
-        return transformed if transformed is not None else value
-    return value
+    return str(answer.raw)
 
 
 def told(step: TextStep, payload: Any) -> tuple[str, ...]:
@@ -204,3 +169,40 @@ def parse(
     if refusal:
         return replace(refusal, inputs=typed, target=step.key)
     return {step.key: Answer(_scalar(step, values)), **_looked_up(step, context)}
+
+
+def _scalar(step: TextStep, values: Sequence[str]) -> Any:
+    value = values[0] if values else ""
+    rule = transform(step.transform.name) if step.transform else None
+    if rule and rule.value_key == step.key:
+        transformed = rule.serialize({step.key: value})
+        return transformed if transformed is not None else value
+    return value
+
+
+def _looked_up(step: TextStep, context: Context) -> dict[str, Answer]:
+    found: dict[str, Answer] = {}
+    for key, path in step.lookup_answers.items():
+        service, _, field = path.partition(".")
+        found[key] = Answer(context.external.get(service, {}).get(field))
+    return found
+
+
+def _validate(
+    step: TextStep, value: Any, session: FormSession, context: Context
+) -> Refusal | None:
+    declared = step.validation
+    check = validator(declared.name) if declared else None
+    if declared is None or check is None:
+        return None
+
+    error = check.check(
+        value,
+        ValidationContext(
+            answers=session.values(),
+            items=other_items(session, context.items),
+            external=context.external,
+            params=declared.params,
+        ),
+    )
+    return Refusal(error, {**check.facts, "typed": str(value)}) if error else None

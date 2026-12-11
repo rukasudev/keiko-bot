@@ -4,10 +4,11 @@ the key Kick signs its webhooks with."""
 import base64
 import binascii
 import threading
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from http import HTTPStatus
 from time import monotonic
-from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any
 
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
@@ -23,7 +24,7 @@ from app.integrations import http_delete, http_get, http_post
 class KickAPIError(RuntimeError):
     """Kick refused a call or did not answer, or Keiko holds no Kick credentials."""
 
-    def __init__(self, message: str, status: Optional[int] = None) -> None:
+    def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
         self.status = status
 
@@ -42,9 +43,9 @@ class KickResync:
     """What one resync left on Kick: the subscription it kept or created for each
     followed broadcaster, and the ones it deleted."""
 
-    kept: Tuple[KickSubscription, ...]
-    created: Tuple[KickSubscription, ...]
-    deleted: Tuple[KickSubscription, ...]
+    kept: tuple[KickSubscription, ...]
+    created: tuple[KickSubscription, ...]
+    deleted: tuple[KickSubscription, ...]
 
 
 class KickClient:
@@ -52,15 +53,15 @@ class KickClient:
 
     def __init__(self, bot: Any) -> None:
         self.bot = bot
-        self.token: Optional[str] = None
+        self.token: str | None = None
         self.token_expires_at = 0.0
-        self._public_key: Optional[rsa.RSAPublicKey] = None
-        self._key_read_at: Optional[float] = None
+        self._public_key: rsa.RSAPublicKey | None = None
+        self._key_read_at: float | None = None
         self._token_lock = threading.Lock()
         self._key_lock = threading.Lock()
         self._warned_unconfigured = False
 
-    def channels(self, slugs: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+    def channels(self, slugs: Iterable[str]) -> dict[str, dict[str, Any]]:
         """Each channel Kick knows among `slugs`, by its lowercased slug."""
         wanted = sorted(
             {
@@ -70,7 +71,7 @@ class KickClient:
             }
         )
 
-        found: Dict[str, Dict[str, Any]] = {}
+        found: dict[str, dict[str, Any]] = {}
         size = Commands.KICK_CHANNELS_PER_REQUEST
         for start in range(0, len(wanted), size):
             answer = self._authorized(
@@ -112,7 +113,7 @@ class KickClient:
             )
         return str(subscription_id)
 
-    def subscriptions(self) -> List[KickSubscription]:
+    def subscriptions(self) -> list[KickSubscription]:
         """Every event subscription Kick holds for Keiko's app."""
         answer = self._authorized(
             http_get, "subscriptions", Commands.KICK_SUBSCRIPTIONS_URL
@@ -136,10 +137,10 @@ class KickClient:
             params={"id": subscription_id},
         )
 
-    def resync(self, followed: Set[int]) -> KickResync:
+    def resync(self, followed: set[int]) -> KickResync:
         """Leave Kick one live subscription per followed broadcaster, and no other."""
-        kept: Dict[int, KickSubscription] = {}
-        surplus: List[KickSubscription] = []
+        kept: dict[int, KickSubscription] = {}
+        surplus: list[KickSubscription] = []
         for subscription in self.subscriptions():
             if subscription.event != Commands.KICK_LIVE_STATUS_EVENT:
                 continue
@@ -171,6 +172,7 @@ class KickClient:
         read, or not again yet."""
         if not message_id or not timestamp or not signature:
             return False
+
         try:
             signed = base64.b64decode(signature, validate=True)
         except (binascii.Error, ValueError):
@@ -180,14 +182,16 @@ class KickClient:
         key, read_now = self._held_key()
         if _signed_by(key, message, signed):
             return True
+
         if read_now:
             return False
         return _signed_by(self._key_after(key), message, signed)
 
-    def _held_key(self) -> Tuple[rsa.RSAPublicKey, bool]:
+    def _held_key(self) -> tuple[rsa.RSAPublicKey, bool]:
         with self._key_lock:
             if self._public_key is not None:
                 return self._public_key, False
+
             self._public_key = self._read_public_key()
             return self._public_key, True
 
@@ -195,6 +199,7 @@ class KickClient:
         with self._key_lock:
             if self._public_key is not None and self._public_key is not refused:
                 return self._public_key
+
             self._public_key = self._read_public_key()
             return self._public_key
 
@@ -228,7 +233,7 @@ class KickClient:
 
     def _subscribed_in_resync(
         self, broadcaster_user_id: int
-    ) -> Optional[KickSubscription]:
+    ) -> KickSubscription | None:
         try:
             subscription_id = self.subscribe_live_status(broadcaster_user_id)
         except KickAPIError as error:
@@ -256,7 +261,7 @@ class KickClient:
 
     def _authorized(
         self, verb: Callable[..., Response], what: str, url: str, **options: Any
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         token = self._token()
         response = self._send(verb, what, url, self._bearer(token), **options)
         if response.status_code == HTTPStatus.UNAUTHORIZED:
@@ -264,10 +269,10 @@ class KickClient:
             response = self._send(verb, what, url, self._bearer(token), **options)
         return self._answer(what, response)
 
-    def _bearer(self, token: str) -> Dict[str, str]:
+    def _bearer(self, token: str) -> dict[str, str]:
         return {**self._headers(), "Authorization": f"Bearer {token}"}
 
-    def _token(self, refused: Optional[str] = None) -> str:
+    def _token(self, refused: str | None = None) -> str:
         with self._token_lock:
             if refused is not None and self.token == refused:
                 self.token = None
@@ -302,7 +307,7 @@ class KickClient:
             monotonic() + lifetime - Commands.KICK_TOKEN_MARGIN_SECONDS
         )
 
-    def _credentials(self) -> Tuple[str, str]:
+    def _credentials(self) -> tuple[str, str]:
         client_id = self.bot.config.KICK_CLIENT_ID
         client_secret = self.bot.config.KICK_CLIENT_SECRET
         if client_id and client_secret:
@@ -316,7 +321,7 @@ class KickClient:
             )
         raise KickAPIError("Kick has no client id or secret configured")
 
-    def _headers(self) -> Dict[str, str]:
+    def _headers(self) -> dict[str, str]:
         return {"User-Agent": Commands.KICK_USER_AGENT, "Accept": "application/json"}
 
     def _send(
@@ -324,7 +329,7 @@ class KickClient:
         verb: Callable[..., Response],
         what: str,
         url: str,
-        headers: Dict[str, str],
+        headers: dict[str, str],
         **options: Any,
     ) -> Response:
         try:
@@ -340,7 +345,7 @@ class KickClient:
                 f"Kick's {what} did not answer: {type(error).__name__}"
             ) from error
 
-    def _answer(self, what: str, response: Response) -> Dict[str, Any]:
+    def _answer(self, what: str, response: Response) -> dict[str, Any]:
         status = response.status_code
         if not 200 <= status < 300:
             raise KickAPIError(f"Kick's {what} answered {status}", status=status)

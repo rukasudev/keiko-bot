@@ -1,6 +1,7 @@
 """Welcome messages: the saved document, the banner renderer faked, and the card's
 steps (the channel, the title and footer)."""
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 from tests.behavioral.flows.common import (  # noqa: F401
@@ -30,6 +31,26 @@ PAUSED = {**ENABLED, "enabled": False}
 
 TITLE_FIELD = {"pt-br": "Título", "en-us": "Title"}
 FOOTER_FIELD = {"pt-br": "Rodapé", "en-us": "Footer"}
+
+
+def slow_previews(monkeypatch):
+    """The design previews drawn only once the returned event is set, as a slow
+    renderer draws them."""
+    drawn = asyncio.Event()
+
+    async def previews(
+        member, designs, title="WELCOME", background=None, *, locale="pt-br"
+    ):
+        await drawn.wait()
+        return {
+            design: f"https://cdn.discordapp.com/attachments/1/2/{design}.png"
+            for design in designs
+        }
+
+    from app.commands.welcome import service as welcome
+
+    monkeypatch.setattr(welcome, "generate_design_previews", previews)
+    return drawn
 
 
 def banner_stub():

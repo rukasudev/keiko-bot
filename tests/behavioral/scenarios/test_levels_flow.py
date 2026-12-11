@@ -27,21 +27,19 @@ from discord import app_commands
 from app.bot import flush_queues
 from app.commands.admin.groups.debug import Debug
 from app.commands.levels import service
-from app.constants import Commands, Emojis, Style, ViewConstants
-from app.ui import painting
+from app.constants import Commands, Emojis, ViewConstants
 from app.core.calendar import month_key
+from app.core.dates import full_date_label, next_day_start, utc_now
 from app.core.design import colour
-from app.core.dates import full_date_label, next_day_start
 from app.core.events import Events
-from app.core.dates import utc_now
 from app.core.utils import ml, number_label
 from app.data.guild.levels import period_on
 from app.data.keiko.schedules import schedule_id
 from app.forms import card_default, document_values
 from app.forms.form.form_yaml import registry
+from app.ui import painting
 from tests.behavioral.flows.common import GUILD_ID
 from tests.behavioral.flows.levels import (
-    filled_message,
     ANNOUNCED,
     ENABLED,
     FORM,
@@ -51,6 +49,7 @@ from tests.behavioral.flows.levels import (
     CallClock,
     add_rung,
     announcing,
+    asks_for_the_reset,
     asks_profile,
     asks_ranking,
     chatty_server,
@@ -59,6 +58,8 @@ from tests.behavioral.flows.levels import (
     drawn_profiles,
     edit_profile_button,
     edits_profile,
+    filled_message,
+    give_now_button,
     in_calls,
     joins,
     keiko_restarts,
@@ -68,8 +69,6 @@ from tests.behavioral.flows.levels import (
     open_card,
     open_optional,
     pair,
-    asks_for_the_reset,
-    give_now_button,
     reset_button,
     reset_phrase,
     resets_the_xp,
@@ -80,8 +79,9 @@ from tests.behavioral.flows.levels import (
     the_day_ends,
     today,
 )
-from tests.behavioral.harness.copy_keys import copy_text
 from tests.behavioral.flows.roles import server_where_keiko_gives_every_role
+from tests.behavioral.harness.copy_keys import copy_text
+from tests.behavioral.harness.locators import walk_items
 from tests.generators.levels import period_xp, seed_member_xp, stored_xp
 from tests.generators.moderations import recorded_server
 from tests.helpers.components import (
@@ -90,11 +90,11 @@ from tests.helpers.components import (
     row_custom_ids,
     rows_under_the_card,
 )
-from tests.behavioral.harness.locators import walk_items
 from tests.helpers.pictures import opened, pixels
 from tests.mocks.discord import create_member, member_removed, voice_change
 
 pytestmark = pytest.mark.behavioral
+
 
 def contents(channel):
     return [message.content for message in channel.get_all_messages()]
@@ -342,11 +342,11 @@ async def test_the_review_reads_in_three_blocks_and_previews_the_announcement(
     profile = texts.index(f"### {card.title.get('pt-br')}")
     ladder = texts.index(f"**{titles['ladder']}:**")
     assert profile < ladder < texts.index(f"### {titles['no_xp']}")
-    scenario.expect_message(
-        ephemeral=True, files=[Commands.LEVELS_LEVEL_UP_FILENAME]
-    )
+    scenario.expect_message(ephemeral=True, files=[Commands.LEVELS_LEVEL_UP_FILENAME])
     preview = card_texts(scenario.live_messages[-1].view)
-    assert preview[0] == "## " + copy_text("levels.ui.responses.level_up.title", "pt-br")
+    assert preview[0] == "## " + copy_text(
+        "levels.ui.responses.level_up.title", "pt-br"
+    )
     assert role_line("<@&202>") in preview
     await scenario.finish()
 
@@ -386,7 +386,10 @@ async def test_a_member_earns_xp_once_a_minute_and_every_message_counts(
     assert 15 <= first["xp"] <= 25
     assert first["messages"] == 3
     assert first["chat"] == {
-        "days": 1, "streak": 1, "best": 1, "last_day": today().isoformat()
+        "days": 1,
+        "streak": 1,
+        "best": 1,
+        "last_day": today().isoformat(),
     }
     assert 30 <= second["xp"] <= 50
     assert second["messages"] == 4
@@ -432,7 +435,10 @@ async def test_a_bot_never_earns_xp(deps):
     ("every", "reached", "announced"),
     [
         *(pytest.param("at_once", level, True, id=f"{level}") for level in ANNOUNCED),
-        *(pytest.param("at_once", level, False, id=f"{level}") for level in (2, 4, 6, 11)),
+        *(
+            pytest.param("at_once", level, False, id=f"{level}")
+            for level in (2, 4, 6, 11)
+        ),
         pytest.param("daily", 5, False, id="once a day waits for the digest"),
     ],
 )
@@ -765,7 +771,9 @@ async def test_the_digest_mentions_up_to_fifty_the_highest_level_first(deps, cou
         more = "levels.ui.texts.digest_more_people.other"
         mentions += " " + copy_text(more, "pt-br", count=count - shown)
         labels.append(ml("buttons.see_all.label", "pt-br"))
-    caption = copy_text("levels.ui.responses.digest.caption", "pt-br", mentions=mentions)
+    caption = copy_text(
+        "levels.ui.responses.digest.caption", "pt-br", mentions=mentions
+    )
     assert card_parts(digest.view)[:3] == [
         "## " + copy_text("levels.ui.responses.digest.title", "pt-br"),
         "picture",
@@ -865,9 +873,11 @@ def period_words(period):
     day = today()
     if period == "all":
         return copy_text(f"{texts}.all", "pt-br")
+
     if period == "month":
         month = ml(f"texts.months.{month_key(day.month)}", "pt-br")
         return copy_text(f"{texts}.month", "pt-br", month_name=month, year=day.year)
+
     first = day - timedelta(days=day.weekday())
     last = first + timedelta(days=6)
     first_month = ml(f"texts.months.{month_key(first.month)}", "pt-br")
@@ -941,12 +951,16 @@ async def test_a_profile_alone_is_the_members_own_answered_only_to_them(
     assert shown[0] == "## " + copy_text(
         "levels.ui.responses.profile.title", "pt-br", member_name="Tester"
     )
-    assert copy_text(
-        "levels.ui.responses.profile.overrides.0.info",
-        "pt-br",
-        profile_command="/" + ml("levels.command.slash.commands.profile.name", "pt-br"),
-        user="<@555>",
-    ) in shown
+    assert (
+        copy_text(
+            "levels.ui.responses.profile.overrides.0.info",
+            "pt-br",
+            profile_command="/"
+            + ml("levels.command.slash.commands.profile.name", "pt-br"),
+            user="<@555>",
+        )
+        in shown
+    )
     assert shown[-1] == "-# " + counted_since(SEEDED_DAY)
     assert edit_profile_button(scenario.current_message) is not None
 
@@ -960,8 +974,10 @@ async def test_a_profile_naming_a_member_is_for_the_whole_channel_with_no_edit(
     guild = chatty_server(deps)
     seed(deps)
     scenario = scenario_factory(guild=guild)
-    named = scenario.user if whose == "their own" else create_member(
-        guild, id=772, name="Bia"
+    named = (
+        scenario.user
+        if whose == "their own"
+        else create_member(guild, id=772, name="Bia")
     )
 
     await asks_profile(scenario, deps.bot, named)
@@ -1155,7 +1171,10 @@ async def test_the_member_edits_their_profile_and_their_card_is_drawn_again(
         rank is not False,
     )
     assert (before.about, after.about) == ("Oi!", kept or "")
-    assert (after.tiles is None, after.rank) == (info is False, "" if rank is False else "#2")
+    assert (after.tiles is None, after.rank) == (
+        info is False,
+        "" if rank is False else "#2",
+    )
     scenario.expect_message(ephemeral=True, files=[Commands.LEVELS_PROFILE_FILENAME])
     assert scenario.current_message is profile
     shorter = opened(scenario.attachment(Commands.LEVELS_PROFILE_FILENAME)).height
@@ -1175,7 +1194,9 @@ async def test_an_about_me_past_its_limit_is_refused_privately_and_nothing_is_ke
 
     await clicks_edit_profile(scenario)
     about = scenario.pending_modal_inputs()[0]
-    await edits_profile(scenario, about="x" * (Commands.LEVELS_ABOUT_MAX + 1), info=False)
+    await edits_profile(
+        scenario, about="x" * (Commands.LEVELS_ABOUT_MAX + 1), info=False
+    )
 
     assert about.max_length == Commands.LEVELS_ABOUT_MAX
     stored = stored_xp(deps.mongo_client, GUILD_ID, "555")
@@ -1234,7 +1255,9 @@ async def test_after_a_reset_the_profile_and_the_ranking_count_from_that_day(
     assert profile == "-# " + counted_since(today())
 
 
-@pytest.mark.parametrize("asks", [asks_profile, asks_ranking], ids=["profile", "ranking"])
+@pytest.mark.parametrize(
+    "asks", [asks_profile, asks_ranking], ids=["profile", "ranking"]
+)
 @pytest.mark.parametrize("saved", [None, seed_paused], ids=["never set up", "paused"])
 async def test_while_xp_is_off_the_profile_and_the_ranking_apologize_privately(
     scenario_factory, deps, asks, saved
@@ -1254,7 +1277,9 @@ async def test_while_xp_is_off_the_profile_and_the_ranking_apologize_privately(
     )
 
 
-@pytest.mark.parametrize("asks", [asks_profile, asks_ranking], ids=["profile", "ranking"])
+@pytest.mark.parametrize(
+    "asks", [asks_profile, asks_ranking], ids=["profile", "ranking"]
+)
 @pytest.mark.parametrize("server", ["pt-br", "en-us"])
 async def test_the_profile_and_the_ranking_speak_the_servers_language(
     scenario_factory, deps, asks, server
@@ -1274,6 +1299,7 @@ async def test_the_profile_and_the_ranking_speak_the_servers_language(
     if asks is asks_ranking:
         assert title == "## " + copy_text("levels.ui.responses.ranking.title", server)
         return
+
     assert title == "## " + copy_text(
         "levels.ui.responses.profile.title", server, member_name="Tester"
     )
@@ -1335,7 +1361,9 @@ async def test_the_ranking_shows_the_podium_then_ten_members_a_page(
 
     for index in range(23):
         xp = 2_000 - 100 * index
-        seed_member_xp(deps.mongo_client, GUILD_ID, str(1000 + index), xp=xp, **earned(xp))
+        seed_member_xp(
+            deps.mongo_client, GUILD_ID, str(1000 + index), xp=xp, **earned(xp)
+        )
     seed_member_xp(deps.mongo_client, GUILD_ID, "555", xp=950, **earned(950))
     scenario = scenario_factory(guild=guild)
 
@@ -1368,9 +1396,14 @@ async def test_the_ranking_shows_the_podium_then_ten_members_a_page(
         ranking_line(12, 555, 950, in_period=in_period),
     ]
     assert len(second[2]) == 10
-    pages = copy_text("texts.page_footer", "pt-br", page_number=2, page_count=3, closing="")
+    pages = copy_text(
+        "texts.page_footer", "pt-br", page_number=2, page_count=3, closing=""
+    )
     assert pages.strip() in second[3]
-    turns = [copy_text(f"buttons.{name}.label", "pt-br") for name in ("previous_page", "next_page")]
+    turns = [
+        copy_text(f"buttons.{name}.label", "pt-br")
+        for name in ("previous_page", "next_page")
+    ]
     assert rows == [["select"], turns]
 
 
@@ -1576,8 +1609,12 @@ async def test_the_afk_call_never_counts(deps, monkeypatch, mode):
     assert in_calls(deps, "771") == in_calls(deps, "772") == (0, 0, 0)
 
 
-@pytest.mark.parametrize("goes_to", [None, 301], ids=["leaves", "moves to another call"])
-async def test_a_member_who_goes_away_leaves_the_other_alone(deps, monkeypatch, goes_to):
+@pytest.mark.parametrize(
+    "goes_to", [None, 301], ids=["leaves", "moves to another call"]
+)
+async def test_a_member_who_goes_away_leaves_the_other_alone(
+    deps, monkeypatch, goes_to
+):
     """Whoever goes away is credited at once, and the one left behind stops earning
     from that moment, alone in the call."""
     guild = chatty_server(deps)
@@ -1701,7 +1738,12 @@ async def test_after_a_restart_keiko_follows_who_was_already_in_a_call(
     caio = create_member(guild, id=773, name="Caio")
     robot = create_member(guild, id=880, name="Robo", bot=True)
     lounge, games = guild.get_channel(300), guild.get_channel(301)
-    for member, channel in ((ana, lounge), (bia, lounge), (caio, games), (robot, games)):
+    for member, channel in (
+        (ana, lounge),
+        (bia, lounge),
+        (caio, games),
+        (robot, games),
+    ):
         voice_change(member, channel)
 
     await keiko_restarts()
@@ -1758,7 +1800,9 @@ async def test_the_calls_can_be_kept_without_xp_too(scenario_factory):
 def nothing_written(deps, analytics_events):
     """No member's XP, level or day stored, and nothing counted as delivered."""
     assert deps.mongo_client.guild.levels.count_documents({}) == 0
-    assert not [event for event in analytics_events if event["type"].startswith("value")]
+    assert not [
+        event for event in analytics_events if event["type"].startswith("value")
+    ]
 
 
 async def test_the_operators_level_up_preview_posts_the_real_card_and_writes_nothing(
@@ -1810,7 +1854,9 @@ async def test_the_operators_digest_preview_posts_the_real_card_and_writes_nothi
     (digest,) = guild.get_channel(100).get_all_messages()
     humans = sorted(guild.members, key=lambda member: bool(member.bot))
     shown = Commands.LEVELS_DIGEST_MENTIONS
-    mentions = " ".join(f"<@{humans[index % len(humans)].id}>" for index in range(shown))
+    mentions = " ".join(
+        f"<@{humans[index % len(humans)].id}>" for index in range(shown)
+    )
     mentions += " " + copy_text(
         "levels.ui.texts.digest_more_people.other", "pt-br", count=60 - shown
     )
@@ -1819,7 +1865,10 @@ async def test_the_operators_digest_preview_posts_the_real_card_and_writes_nothi
         copy_text("levels.ui.responses.digest.caption", "pt-br", mentions=mentions),
     ]
     assert rows_under_the_card(digest.view) == [
-        [ml("levels.ui.buttons.see_ranking.label", "pt-br"), ml("buttons.see_all.label", "pt-br")]
+        [
+            ml("levels.ui.buttons.see_ranking.label", "pt-br"),
+            ml("buttons.see_all.label", "pt-br"),
+        ]
     ]
     assert digest.allowed_mentions.to_dict() == discord.AllowedMentions.none().to_dict()
     nothing_written(deps, analytics_events)
@@ -1854,4 +1903,3 @@ async def test_the_operators_podium_preview_posts_the_rankings_first_page(
     ]
     assert controls and all(item.disabled for item in controls)
     nothing_written(deps, analytics_events)
-

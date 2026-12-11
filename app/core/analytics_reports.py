@@ -14,21 +14,23 @@ Two kinds of read, and only the first one is cheap by construction:
 
 Reference: docs/releasing.md, "Reading the analytics"
 """
+
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any
 
 from app.constants import Commands as constants
 from app.constants import ViewConstants as view_constants
-from app.data import data
 from app.core import analytics
 from app.core import cogs as cogs_service
 from app.core.analytics_writer import metric_key
 from app.core.commands import setup_features
 from app.core.trace import as_utc
 from app.core.utils import ensure_list
+from app.data import data
 
 
-def configurable_fields(feature: str) -> List[Dict[str, Any]]:
+def configurable_fields(feature: str) -> list[dict[str, Any]]:
     """Every key a form can store, with the kind of the step or section that
     produces it.
 
@@ -37,7 +39,7 @@ def configurable_fields(feature: str) -> List[Dict[str, Any]]:
     """
     from app.forms.form.form_yaml import CardStep, ContentStep, registry
 
-    fields: List[Dict[str, Any]] = []
+    fields: list[dict[str, Any]] = []
 
     for step in registry.get(feature).steps:
         if not isinstance(step, ContentStep):
@@ -48,28 +50,27 @@ def configurable_fields(feature: str) -> List[Dict[str, Any]]:
         for key, node, kind in _value_nodes(step):
             if any(field["key"] == key for field in fields):
                 continue
-            fields.append({
-                "key": key,
-                "step_key": step.key,
-                "kind": kind,
-                "closed_vocabulary": analytics.records_raw_choice(
-                    node.model_dump(by_alias=True)
-                ),
-                # What an unset field means. A setting the YAML gives a default
-                # is *in effect* everywhere, whether or not a document stores
-                # it, so a fill rate of zero is "nobody changed it", not
-                # "nobody uses it" — a difference that decides whether the
-                # setting is a candidate for removal.
-                "default": _default_label(defaults.get(key)),
-            })
+            fields.append(
+                {
+                    "key": key,
+                    "step_key": step.key,
+                    "kind": kind,
+                    "closed_vocabulary": analytics.records_raw_choice(
+                        node.model_dump(by_alias=True)
+                    ),
+                    # A fill rate of 0 means nobody changed the YAML default, not that nobody uses it.
+                    "default": _default_label(defaults.get(key)),
+                }
+            )
 
     return fields
 
 
-def _default_label(value: Any) -> Optional[str]:
+def _default_label(value: Any) -> str | None:
     """A default worth showing: the localized ones say nothing to an operator."""
     if isinstance(value, bool) or isinstance(value, (int, float)):
         return str(value)
+
     if isinstance(value, str) and value:
         return value
     return None
@@ -88,7 +89,7 @@ def _value_nodes(step: Any):
         yield step.key, step, step.type
         return
 
-    sections: Dict[str, Any] = {}
+    sections: dict[str, Any] = {}
     for section in step.sections:
         sections[section.key] = section
         for state_key in section.keys.written():
@@ -103,12 +104,13 @@ def is_filled(value: Any) -> bool:
     """A saved setting counts as used only when it actually holds something."""
     if isinstance(value, bool):
         return True
+
     if isinstance(value, (list, tuple, dict)):
         return bool(value)
     return value not in (None, "")
 
 
-async def config_usage(feature: str) -> Dict[str, Any]:
+async def config_usage(feature: str) -> dict[str, Any]:
     """Which settings of a feature are actually used, across every guild.
 
     Needs no event: the answer is already sitting in the saved configuration, so
@@ -129,8 +131,7 @@ async def config_usage(feature: str) -> Dict[str, Any]:
 
     for field in configurable_fields(feature):
         filled = [
-            document for document in documents
-            if is_filled(document.get(field["key"]))
+            document for document in documents if is_filled(document.get(field["key"]))
         ]
         row = {
             **field,
@@ -141,10 +142,10 @@ async def config_usage(feature: str) -> Dict[str, Any]:
         }
 
         if field["closed_vocabulary"]:
-            counts: Dict[str, int] = {}
+            counts: dict[str, int] = {}
             for document in filled:
                 for value in ensure_list(document.get(field["key"])):
-                    label = str(value)[:constants.ANALYTICS_MAX_VALUE_LENGTH]
+                    label = str(value)[: constants.ANALYTICS_MAX_VALUE_LENGTH]
                     counts[label] = counts.get(label, 0) + 1
             row["values"] = dict(
                 sorted(counts.items(), key=lambda item: item[1], reverse=True)
@@ -155,7 +156,7 @@ async def config_usage(feature: str) -> Dict[str, Any]:
     return {"feature": feature, "guilds": total, "fields": rows}
 
 
-async def unused_settings(threshold: int = 10) -> List[Dict[str, Any]]:
+async def unused_settings(threshold: int = 10) -> list[dict[str, Any]]:
     """Settings almost nobody fills in — candidates for removal or better copy."""
     rows = []
     for command in setup_features():
@@ -165,25 +166,28 @@ async def unused_settings(threshold: int = 10) -> List[Dict[str, Any]]:
             continue
         for field in usage["fields"]:
             if field["share"] <= threshold:
-                rows.append({
-                    "feature": feature,
-                    "key": field["key"],
-                    "filled": field["filled"],
-                    "total": field["total"],
-                    "share": field["share"],
-                    "default": field["default"],
-                })
+                rows.append(
+                    {
+                        "feature": feature,
+                        "key": field["key"],
+                        "filled": field["filled"],
+                        "total": field["total"],
+                        "share": field["share"],
+                        "default": field["default"],
+                    }
+                )
     return sorted(rows, key=lambda row: (row["share"], -row["total"]))
 
 
-def days_since(moment: Optional[datetime]) -> Optional[int]:
+def days_since(moment: datetime | None) -> int | None:
     if not isinstance(moment, datetime):
         return None
+
     reference = moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
     return (datetime.now(timezone.utc) - reference).days
 
 
-def value_metrics() -> Dict[str, str]:
+def value_metrics() -> dict[str, str]:
     """Every counter that means "the feature did its job", mapped to its feature."""
     return {
         metric_key(event, command.key): command.key
@@ -192,7 +196,7 @@ def value_metrics() -> Dict[str, str]:
     }
 
 
-def window_days(since: datetime) -> Set[str]:
+def window_days(since: datetime) -> set[str]:
     """The whole days since `since`, today the last of them, as `month|day` the month
     buckets key them: seven for a week ago."""
     return {
@@ -202,13 +206,13 @@ def window_days(since: datetime) -> Set[str]:
 
 
 def window_totals(
-    buckets: Iterable[Dict[str, Any]], since: datetime, wanted: Dict[str, str]
-) -> Dict[str, int]:
+    buckets: Iterable[dict[str, Any]], since: datetime, wanted: dict[str, str]
+) -> dict[str, int]:
     """The counts of the metrics `wanted` names since `since`, summed under the label
     each maps to, from month documents shaped `{month, days: {dd: {metric: n}}}`."""
     days = window_days(since)
 
-    totals: Dict[str, int] = {}
+    totals: dict[str, int] = {}
     for bucket in buckets:
         month = bucket.get("month")
         for day, metrics in (bucket.get("days") or {}).items():
@@ -221,21 +225,21 @@ def window_totals(
     return totals
 
 
-def value_counts(buckets: Iterable[Dict[str, Any]], since: datetime) -> Dict[str, int]:
+def value_counts(buckets: Iterable[dict[str, Any]], since: datetime) -> dict[str, int]:
     """Deliveries per feature since `since`, summed from the month documents given."""
     return window_totals(buckets, since, value_metrics())
 
 
-def window_months(since: datetime) -> List[str]:
+def window_months(since: datetime) -> list[str]:
     """Every month from `since` to this one, as `YYYY-MM`."""
     return sorted({day.split("|", 1)[0] for day in window_days(since)})
 
 
-async def command_usage(since: datetime) -> Tuple[Dict[str, int], Dict[str, int]]:
+async def command_usage(since: datetime) -> tuple[dict[str, int], dict[str, int]]:
     """Each command's calls and failures since `since`, from Keiko's monthly counters."""
     days = window_days(since)
-    calls: Dict[str, int] = {}
-    failures: Dict[str, int] = {}
+    calls: dict[str, int] = {}
+    failures: dict[str, int] = {}
 
     counter_ids = [f"commands:{month}" for month in window_months(since)]
     for document in await data().analytics_keiko.find_counters(counter_ids):
@@ -249,13 +253,14 @@ async def command_usage(since: datetime) -> Tuple[Dict[str, int], Dict[str, int]
     return calls, failures
 
 
-async def guild_snapshot(guild_id: str) -> Dict[str, Any]:
+async def guild_snapshot(guild_id: str) -> dict[str, Any]:
     """The frozen lifetime a removal event reports, read as one document."""
     profile = await data().analytics_lifetime.find_lifetime(guild_id) or {}
     features = profile.get("features") or {}
 
     active = [
-        key for key, stats in features.items()
+        key
+        for key, stats in features.items()
         if stats.get("completed_at") and not stats.get("disabled_at")
     ]
     first_feature = min(
@@ -265,7 +270,9 @@ async def guild_snapshot(guild_id: str) -> Dict[str, Any]:
     )
 
     declared = {
-        prop: (_at_path(profile, path) or 0) if counted else bool(_at_path(profile, path))
+        prop: (_at_path(profile, path) or 0)
+        if counted
+        else bool(_at_path(profile, path))
         for prop, (path, counted) in analytics.lifetime_snapshot().items()
     }
     return {
@@ -280,7 +287,7 @@ async def guild_snapshot(guild_id: str) -> Dict[str, Any]:
     }
 
 
-def _at_path(document: Dict[str, Any], path: str) -> Any:
+def _at_path(document: dict[str, Any], path: str) -> Any:
     value: Any = document
     for part in path.split("."):
         value = value.get(part) if isinstance(value, dict) else None
@@ -288,8 +295,8 @@ def _at_path(document: Dict[str, Any], path: str) -> Any:
 
 
 async def funnel(
-    feature: str, lifetimes: Optional[List[Dict[str, Any]]] = None
-) -> Dict[str, int]:
+    feature: str, lifetimes: list[dict[str, Any]] | None = None
+) -> dict[str, int]:
     """Servers that opened the setup -> completed it -> got a first value -> got value
     on a second day, every step counted on the same lifetimes, so no step can hold a
     server the step before it lost."""
@@ -321,7 +328,7 @@ async def funnel(
     }
 
 
-def _different_days(first: datetime, last: Optional[datetime]) -> bool:
+def _different_days(first: datetime, last: datetime | None) -> bool:
     return isinstance(last, datetime) and last.date() != first.date()
 
 
@@ -337,11 +344,11 @@ SETUP_SESSION_EVENTS = (
 )
 
 
-async def setup_sessions(
-    feature: Optional[str] = None,
-    guild_id: Optional[str] = None,
-    since: Optional[datetime] = None,
-) -> List[Dict[str, Any]]:
+async def setup_sessions(  # noqa: C901
+    feature: str | None = None,
+    guild_id: str | None = None,
+    since: datetime | None = None,
+) -> list[dict[str, Any]]:
     """Every configuration attempt, rebuilt from its events by session id.
 
     A session whose last event is older than the view timeout can never finish:
@@ -349,28 +356,31 @@ async def setup_sessions(
     into a fact, and the last step it reached is where they stopped. Given a
     guild and a moment, only that guild's events since then are read.
     """
-    sessions: Dict[str, Dict[str, Any]] = {}
+    sessions: dict[str, dict[str, Any]] = {}
 
     for event in await _setup_events(feature, guild_id, since):
         session_id = event.get("session_id")
         if not session_id:
             continue
 
-        session = sessions.setdefault(session_id, {
-            "session_id": session_id,
-            "guild_id": event.get("guild_id"),
-            "user_id": (event.get("actor") or {}).get("id"),
-            "feature": event.get("cog"),
-            "source": (event.get("props") or {}).get("source"),
-            "last_step": None,
-            "last_step_index": -1,
-            "last_seen": None,
-            "validation_failures": 0,
-            "required_misses": 0,
-            "back_count": 0,
-            "outcome": None,
-            "failed_keys": [],
-        })
+        session = sessions.setdefault(
+            session_id,
+            {
+                "session_id": session_id,
+                "guild_id": event.get("guild_id"),
+                "user_id": (event.get("actor") or {}).get("id"),
+                "feature": event.get("cog"),
+                "source": (event.get("props") or {}).get("source"),
+                "last_step": None,
+                "last_step_index": -1,
+                "last_seen": None,
+                "validation_failures": 0,
+                "required_misses": 0,
+                "back_count": 0,
+                "outcome": None,
+                "failed_keys": [],
+            },
+        )
 
         timestamp = event.get("ts")
         if timestamp and (not session["last_seen"] or timestamp > session["last_seen"]):
@@ -401,19 +411,23 @@ async def setup_sessions(
             session["last_step"] = props.get("step_key") or session["last_step"]
 
     for session in sessions.values():
-        session["outcome"] = session["outcome"] or _expired_or_open(session["last_seen"])
+        session["outcome"] = session["outcome"] or _expired_or_open(
+            session["last_seen"]
+        )
         session["reason"] = _dropoff_reason(session)
 
     return sorted(
         sessions.values(),
-        key=lambda session: session["last_seen"] or datetime.min.replace(tzinfo=timezone.utc),
+        key=lambda session: (
+            session["last_seen"] or datetime.min.replace(tzinfo=timezone.utc)
+        ),
         reverse=True,
     )
 
 
 async def _setup_events(
-    feature: Optional[str], guild_id: Optional[str], since: Optional[datetime]
-) -> List[Dict[str, Any]]:
+    feature: str | None, guild_id: str | None, since: datetime | None
+) -> list[dict[str, Any]]:
     """One read of the events sessions are rebuilt from, in the order they are read."""
     limit = constants.ANALYTICS_REPORT_READ_LIMIT
     if guild_id:
@@ -427,47 +441,63 @@ async def _setup_events(
     return sorted(events, key=lambda event: SETUP_SESSION_EVENTS.index(event["type"]))
 
 
-def _expired_or_open(last_seen: Optional[datetime]) -> str:
+def _expired_or_open(last_seen: datetime | None) -> str:
     """A session that recorded no end: the view dies after LONG_TIMEOUT_SECONDS, so it
     cannot finish after that."""
     if not isinstance(last_seen, datetime):
         return "open"
-    reference = last_seen if last_seen.tzinfo else last_seen.replace(tzinfo=timezone.utc)
+
+    reference = (
+        last_seen if last_seen.tzinfo else last_seen.replace(tzinfo=timezone.utc)
+    )
     quiet_seconds = (datetime.now(timezone.utc) - reference).total_seconds()
     return "expired" if quiet_seconds > view_constants.LONG_TIMEOUT_SECONDS else "open"
 
 
-def _dropoff_reason(session: Dict[str, Any]) -> Optional[str]:
+def _dropoff_reason(session: dict[str, Any]) -> str | None:
     """What the recorded facts support, and nothing beyond them."""
     if session["outcome"] == "completed":
         return None
+
     if session["validation_failures"] >= 2:
         return "repeated-validation-failure"
+
     if session["required_misses"]:
         return "required-field-missing"
+
     if session["validation_failures"]:
         return "validation-failure"
+
     if session["back_count"] >= 2:
         return "navigated-back-repeatedly"
+
     if session["outcome"] == "discarded":
         return "discarded-without-error"
     return "left-without-a-recorded-problem"
 
 
-async def dropoff(feature: Optional[str] = None) -> List[Dict[str, Any]]:
+async def dropoff(feature: str | None = None) -> list[dict[str, Any]]:
     """Steps ranked by how many attempts died on them, with why."""
     unfinished = [
-        session for session in await setup_sessions(feature)
+        session
+        for session in await setup_sessions(feature)
         if session["outcome"] in ("discarded", "expired")
     ]
 
-    by_step: Dict[tuple, Dict[str, Any]] = {}
+    by_step: dict[tuple, dict[str, Any]] = {}
     for session in unfinished:
         key = (session["feature"], session["last_step"])
-        row = by_step.setdefault(key, {
-            "feature": key[0], "step_key": key[1],
-            "lost": 0, "discarded": 0, "expired": 0, "reasons": {},
-        })
+        row = by_step.setdefault(
+            key,
+            {
+                "feature": key[0],
+                "step_key": key[1],
+                "lost": 0,
+                "discarded": 0,
+                "expired": 0,
+                "reasons": {},
+            },
+        )
         row["lost"] += 1
         row[session["outcome"]] += 1
         reason = session["reason"]
@@ -476,37 +506,41 @@ async def dropoff(feature: Optional[str] = None) -> List[Dict[str, Any]]:
     return sorted(by_step.values(), key=lambda row: row["lost"], reverse=True)
 
 
-async def step_durations(feature: Optional[str] = None) -> List[Dict[str, Any]]:
+async def step_durations(feature: str | None = None) -> list[dict[str, Any]]:
     """Median time on each step, slowest first.
 
     Measures the interval between two interactions, not attention: a long gap
     can be doubt, distraction, or the admin reading another tab. Read it to
     find candidates to look at, never as proof of confusion.
     """
-    samples: Dict[tuple, List[int]] = {}
+    samples: dict[tuple, list[int]] = {}
     for event in await _report_events("setup.step_completed", feature):
-        ms = (event.get("props") or {}).get("ms_on_step")
-        if not isinstance(ms, int):
+        milliseconds = (event.get("props") or {}).get("ms_on_step")
+        if not isinstance(milliseconds, int):
             continue
-        samples.setdefault((event.get("cog"), event["props"].get("step_key")), []).append(ms)
+        samples.setdefault(
+            (event.get("cog"), event["props"].get("step_key")), []
+        ).append(milliseconds)
 
     rows = []
     for (feature_key, step_key), values in samples.items():
         values.sort()
-        rows.append({
-            "feature": feature_key,
-            "step_key": step_key,
-            "samples": len(values),
-            "median_ms": values[len(values) // 2],
-            "slowest_ms": values[-1],
-        })
+        rows.append(
+            {
+                "feature": feature_key,
+                "step_key": step_key,
+                "samples": len(values),
+                "median_ms": values[len(values) // 2],
+                "slowest_ms": values[-1],
+            }
+        )
 
     return sorted(rows, key=lambda row: row["median_ms"], reverse=True)
 
 
-async def choice_distribution(feature: Optional[str] = None) -> Dict[str, Dict[str, int]]:
+async def choice_distribution(feature: str | None = None) -> dict[str, dict[str, int]]:
     """What people picked on steps whose options the YAML declares."""
-    counts: Dict[str, Dict[str, int]] = {}
+    counts: dict[str, dict[str, int]] = {}
     for event in await _report_events("setup.step_completed", feature):
         props = event.get("props") or {}
         choice = props.get("choice")
@@ -518,16 +552,22 @@ async def choice_distribution(feature: Optional[str] = None) -> Dict[str, Dict[s
     return counts
 
 
-async def friction(feature: Optional[str] = None) -> List[Dict[str, Any]]:
+async def friction(feature: str | None = None) -> list[dict[str, Any]]:
     """Steps ranked by how often they reject a user, worst first."""
-    by_step: Dict[tuple, Dict[str, Any]] = {}
+    by_step: dict[tuple, dict[str, Any]] = {}
     for event in await _report_events("setup.validation_failed", feature):
         props = event.get("props") or {}
         key = (event.get("cog"), props.get("step_key"), props.get("error_key"))
-        row = by_step.setdefault(key, {
-            "feature": key[0], "step_key": key[1], "error_key": key[2],
-            "failures": 0, "sessions": set(),
-        })
+        row = by_step.setdefault(
+            key,
+            {
+                "feature": key[0],
+                "step_key": key[1],
+                "error_key": key[2],
+                "failures": 0,
+                "sessions": set(),
+            },
+        )
         row["failures"] += 1
         row["sessions"].add(event.get("session_id"))
 
@@ -542,8 +582,8 @@ async def friction(feature: Optional[str] = None) -> List[Dict[str, Any]]:
 
 
 async def abandoned_features(
-    days: int = 14, lifetimes: Optional[List[Dict[str, Any]]] = None
-) -> List[Dict[str, Any]]:
+    days: int = 14, lifetimes: list[dict[str, Any]] | None = None
+) -> list[dict[str, Any]]:
     """Configured and never delivered anything — the actionable failure."""
     rows = []
     if lifetimes is None:
@@ -553,15 +593,17 @@ async def abandoned_features(
             age = days_since(stats.get("completed_at"))
             if age is None or age < days or stats.get("first_value_at"):
                 continue
-            rows.append({
-                "guild_id": profile.get("_id"),
-                "feature": feature,
-                "days_since_setup": age,
-            })
+            rows.append(
+                {
+                    "guild_id": profile.get("_id"),
+                    "feature": feature,
+                    "days_since_setup": age,
+                }
+            )
     return sorted(rows, key=lambda row: row["days_since_setup"], reverse=True)
 
 
-async def guilds_at_risk(quiet_days: int = 14) -> List[Dict[str, Any]]:
+async def guilds_at_risk(quiet_days: int = 14) -> list[dict[str, Any]]:
     """Servers Keiko is in with no value for `quiet_days`: quiet since their last value,
     or since they added Keiko when none ever came (an unknown arrival is kept, last)."""
     cutoff = datetime.now(timezone.utc) - timedelta(days=quiet_days)
@@ -570,12 +612,14 @@ async def guilds_at_risk(quiet_days: int = 14) -> List[Dict[str, Any]]:
         quiet = days_since(profile.get("last_value_at") or profile.get("joined_at"))
         if quiet is not None and quiet < quiet_days:
             continue
-        rows.append({
-            "guild_id": profile.get("_id"),
-            "days_quiet": quiet,
-            "never_delivered": not profile.get("last_value_at"),
-            "value_events": (profile.get("totals") or {}).get("value_events") or 0,
-        })
+        rows.append(
+            {
+                "guild_id": profile.get("_id"),
+                "days_quiet": quiet,
+                "never_delivered": not profile.get("last_value_at"),
+                "value_events": (profile.get("totals") or {}).get("value_events") or 0,
+            }
+        )
     return sorted(
         rows,
         key=lambda row: (row["days_quiet"] is not None, row["days_quiet"] or 0),
@@ -583,14 +627,14 @@ async def guilds_at_risk(quiet_days: int = 14) -> List[Dict[str, Any]]:
     )
 
 
-async def _report_events(event_type: str, feature: Optional[str]) -> List[Dict[str, Any]]:
+async def _report_events(event_type: str, feature: str | None) -> list[dict[str, Any]]:
     """The newest interactions of one type a report reads, one feature's when given."""
     return await data().events_interactions.find_by_type(
         [event_type], feature, limit=constants.ANALYTICS_REPORT_READ_LIMIT
     )
 
 
-async def session_events(session_id: str) -> List[Dict[str, Any]]:
+async def session_events(session_id: str) -> list[dict[str, Any]]:
     """Everything one configuration attempt recorded, its changes too, oldest first."""
     limit = constants.ANALYTICS_REPORT_READ_LIMIT
     events = await data().events_interactions.find_by_session(session_id, limit)
@@ -605,11 +649,11 @@ async def session_events(session_id: str) -> List[Dict[str, Any]]:
     return sorted(events, key=_when)
 
 
-def _when(event: Dict[str, Any]) -> datetime:
+def _when(event: dict[str, Any]) -> datetime:
     return as_utc(event.get("ts")) or datetime.min.replace(tzinfo=timezone.utc)
 
 
-async def guild_timeline(guild_id: str, limit: int = None) -> List[Dict[str, Any]]:
+async def guild_timeline(guild_id: str, limit: int = None) -> list[dict[str, Any]]:
     """A server's latest events of the three collections, newest first."""
     limit = limit or constants.ANALYTICS_TIMELINE_READ_LIMIT
     events = [
@@ -621,7 +665,7 @@ async def guild_timeline(guild_id: str, limit: int = None) -> List[Dict[str, Any
     return events[:limit]
 
 
-async def churn_comparison() -> Dict[str, Dict[str, Any]]:
+async def churn_comparison() -> dict[str, dict[str, Any]]:
     """Removed versus retained, always reported with the population size."""
     removed, retained = [], []
     for profile in await data().analytics_lifetime.find_lifetimes():
@@ -633,7 +677,7 @@ async def churn_comparison() -> Dict[str, Dict[str, Any]]:
     }
 
 
-def _population(profiles: List[Dict[str, Any]]) -> Dict[str, Any]:
+def _population(profiles: list[dict[str, Any]]) -> dict[str, Any]:
     total = len(profiles)
     if not total:
         return {"count": 0}

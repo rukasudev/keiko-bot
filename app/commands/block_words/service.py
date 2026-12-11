@@ -91,6 +91,22 @@ async def at_rule_limit(guild: Any) -> bool:
     return held >= DiscordLimits.AUTOMOD_KEYWORD_RULES
 
 
+async def create_rule(guild: Any, rule: Rule, context: CommitContext) -> str:
+    """Create the AutoMod rule `rule` describes; the id Discord gave it."""
+    created = await guild.create_automod_rule(
+        event_type=discord.AutoModRuleEventType.message_send,
+        reason=_reason(guild, context.user_id, context.locale),
+        **_rule_fields(rule, context.locale),
+    )
+    return str(created.id)
+
+
+def _reason(guild: Any, user_id: str, locale: str) -> str:
+    member = guild.get_member(int(user_id)) if user_id.isdigit() else None
+    name = member.display_name if member is not None else user_id
+    return fill(ml("block_words.ui.texts.reason", locale), user=name)
+
+
 def _rule_fields(rule: Rule, locale: str) -> dict[str, Any]:
     action = discord.AutoModRuleAction(custom_message=rule.message or None)
     return {
@@ -104,22 +120,6 @@ def _rule_fields(rule: Rule, locale: str) -> dict[str, Any]:
         "exempt_channels": [discord.Object(id=channel) for channel in rule.channels],
         "exempt_roles": [discord.Object(id=role) for role in rule.roles],
     }
-
-
-def _reason(guild: Any, user_id: str, locale: str) -> str:
-    member = guild.get_member(int(user_id)) if user_id.isdigit() else None
-    name = member.display_name if member is not None else user_id
-    return fill(ml("block_words.ui.texts.reason", locale), user=name)
-
-
-async def create_rule(guild: Any, rule: Rule, context: CommitContext) -> str:
-    """Create the AutoMod rule `rule` describes; the id Discord gave it."""
-    created = await guild.create_automod_rule(
-        event_type=discord.AutoModRuleEventType.message_send,
-        reason=_reason(guild, context.user_id, context.locale),
-        **_rule_fields(rule, context.locale),
-    )
-    return str(created.id)
 
 
 async def kept_rule(guild: Any, rule_id: int | None) -> Any:

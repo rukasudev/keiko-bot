@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from app.core.commands import YamlType
 from scripts.keiko.yamldoc.files import Reading, Tag, Use
 from scripts.keiko.yamldoc.schema import (
     Field,
@@ -24,8 +25,6 @@ from scripts.keiko.yamldoc.schema import (
     Target,
 )
 from scripts.keiko.yamldoc.translations import Translations, plain
-
-from app.core.commands import YamlType
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates" / "yamldoc"
 TEMPLATE = TEMPLATES / "page.html"
@@ -177,6 +176,7 @@ class _Type:
     def text(self, key: str, english: str) -> list[str]:
         if not english:
             return []
+
         portuguese = self.translations.portuguese(key, english)
         return [plain(english), portuguese] if portuguese else [plain(english)]
 
@@ -263,6 +263,7 @@ class _Type:
         files = self.document.files
         if not files:
             return None
+
         written: Counter[str] = Counter()
         for uses in self.uses.values():
             written.update({use.path for use in uses})
@@ -399,16 +400,22 @@ def _shape(shape: Shape) -> Payload:
 def _mark(schema: Schema, shape: Shape) -> str:
     if shape.kind == "list":
         return "list"
+
     if shape.kind == "open":
         return "map"
+
     if shape.kind == "model":
         return "i18n" if schema.models[shape.name].bilingual() else "object"
+
     if shape.kind == "kinds":
         return "object"
+
     if shape.kind in ("enum", "const"):
         return "enum"
+
     if shape.kind == "scalar":
         return SCALARS.get(shape.name, "value")
+
     structural = all(child.kind in ("model", "kinds") for child in shape.children)
     if shape.kind == "one_of" and structural and schema.target(shape) is not None:
         return "object"
@@ -418,6 +425,7 @@ def _mark(schema: Schema, shape: Shape) -> str:
 def _target(target: Target | None) -> Payload | None:
     if target is None:
         return None
+
     found: Payload = {"k": target.kind, "n": target.name}
     if target.kind == "shapes":
         found["m"] = list(target.names)
@@ -428,6 +436,7 @@ def _example(found: Iterable[Use | Tag]) -> Payload | None:
     items = list(found)
     if not items:
         return None
+
     best = min(
         items,
         key=lambda item: (

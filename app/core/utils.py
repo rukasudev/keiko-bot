@@ -2,10 +2,11 @@ import datetime
 import functools
 import hashlib
 import hmac
+from collections.abc import Iterable
 from importlib import import_module
 from io import BytesIO
 from re import finditer, fullmatch
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, TypeVar
+from typing import Any, TypeVar
 from urllib.parse import urlencode
 
 import discord
@@ -30,15 +31,15 @@ from app.core.i18n import CopyBlock, CopyText, Plural, block
 from app.core.tokens import admin_names, fact_names, plain, templated
 from app.exceptions import DestinationNotFound
 
-T = TypeVar("T")
+Value = TypeVar("Value")
 
 
-def format_relative_time(dt: datetime.datetime) -> str:
+def format_relative_time(moment: datetime.datetime) -> str:
     now = datetime.datetime.now(tz=datetime.timezone.utc)
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=datetime.timezone.utc)
 
-    delta = now - dt
+    delta = now - moment
     total_seconds = int(delta.total_seconds())
 
     if total_seconds < 60:
@@ -93,7 +94,7 @@ SCHEMELESS_LINK_PATTERN = (
 )
 
 
-def get_message_links(message: str) -> List[str]:
+def get_message_links(message: str) -> list[str]:
     text = message.lower()
     http_matches = list(finditer(HTTP_LINK_PATTERN, text))
     links = [match.group(0) for match in http_matches]
@@ -117,7 +118,7 @@ def verify_hmac_sha256(
     return hmac.compare_digest(expected.encode("utf-8"), signature.encode("utf-8"))
 
 
-def givable_role_ids(guild: discord.Guild) -> Set[str]:
+def givable_role_ids(guild: discord.Guild) -> set[str]:
     """The ids of the roles Keiko can give: below its own top role, managed by no bot
     or integration, and not @everyone."""
     return {
@@ -151,16 +152,18 @@ def ensure_list(value: Any) -> list:
     stored as bare scalars, which breaks membership checks downstream."""
     if value is None:
         return []
+
     if isinstance(value, (list, tuple, set)):
         return list(value)
     return [value]
 
 
-def whole_number(value: Any) -> Optional[int]:
+def whole_number(value: Any) -> int | None:
     """A stored or typed whole number as one; None for anything else, a yes or no
     included."""
     if isinstance(value, bool) or value is None:
         return None
+
     if isinstance(value, int):
         return value
 
@@ -173,7 +176,7 @@ def check_two_lists_intersection(x: list, y: list) -> bool:
 
 
 @functools.lru_cache(maxsize=64)
-def step_titles(command_key: str, locale: str = "en-us") -> Dict[str, str]:
+def step_titles(command_key: str, locale: str = "en-us") -> dict[str, str]:
     """Every step key of a form mapped to the title a human reads.
 
     Goes into what a step owns: a composition runs its own sub-steps and a card
@@ -184,7 +187,7 @@ def step_titles(command_key: str, locale: str = "en-us") -> Dict[str, str]:
     """
     from app.forms.form.form_yaml import CardStep, ListStep, registry
 
-    titles: Dict[str, str] = {}
+    titles: dict[str, str] = {}
 
     def walk(steps: Iterable[Any]) -> None:
         for step in steps:
@@ -208,7 +211,7 @@ def describe_step(command_key: str, step_key: str, locale: str = "en-us") -> str
     return step_titles(command_key, locale).get(step_key, step_key)
 
 
-def describe_default(row: Dict[str, Any]) -> str:
+def describe_default(row: dict[str, Any]) -> str:
     """The note that every guild runs a setting's declared default, or nothing."""
     if row.get("filled") or not row.get("default"):
         return ""
@@ -239,9 +242,10 @@ async def get_translated_qualified_name(
 
 def parse_locale(locale: str | discord.Locale) -> str:
     locale_str = str(locale).lower()
-    lowered_supported = [s.lower() for s in supported_locales]
+    lowered_supported = [locale_name.lower() for locale_name in supported_locales]
     if locale_str in lowered_supported:
         return locale_str
+
     lang_prefix = locale_str.split("-")[0]
     for supported in lowered_supported:
         if supported.startswith(lang_prefix):
@@ -249,7 +253,7 @@ def parse_locale(locale: str | discord.Locale) -> str:
     return "en-us"
 
 
-def destination(guild_id: Any, channel_id: Any) -> Tuple[Any, Any]:
+def destination(guild_id: Any, channel_id: Any) -> tuple[Any, Any]:
     """The server and the channel a delivery goes to, or DestinationNotFound for either."""
     from app import bot
 
@@ -285,12 +289,13 @@ def invite_url(source: str) -> str:
     return f"{commands_constants.INVITE_URL}?{urlencode({'source': source})}"
 
 
-async def find_user(client: Any, user_id: int) -> Optional[discord.User]:
+async def find_user(client: Any, user_id: int) -> discord.User | None:
     """The user from the client's cache, else from Discord's API, or None when Discord
     names no such user or does not answer."""
     cached = client.get_user(user_id)
     if cached is not None:
         return cached
+
     try:
         return await client.fetch_user(user_id)
     except discord.HTTPException:
@@ -298,13 +303,14 @@ async def find_user(client: Any, user_id: int) -> Optional[discord.User]:
 
 
 async def send_dm(
-    user: Any, embed: discord.Embed, *, view: Optional[discord.ui.View] = None
+    user: Any, embed: discord.Embed, *, view: discord.ui.View | None = None
 ) -> bool:
     """Send `embed` to `user` by DM, with `view` under it when given: False when there
     is no user or Discord refuses it, as it does when their DMs are closed."""
     if user is None:
         return False
-    sent: Dict[str, Any] = {"embed": embed}
+
+    sent: dict[str, Any] = {"embed": embed}
     if view is not None:
         sent["view"] = view
     try:
@@ -314,11 +320,12 @@ async def send_dm(
     return True
 
 
-async def postable_file(attachment: Any, channel: Any) -> Optional[discord.File]:
+async def postable_file(attachment: Any, channel: Any) -> discord.File | None:
     """A file someone uploaded, as one Keiko can post on `channel`: None over the
     channel's upload cap, or when Discord does not hand its bytes."""
     if attachment is None or attachment.size > channel.guild.filesize_limit:
         return None
+
     try:
         content = await attachment.read()
     except discord.HTTPException:
@@ -411,7 +418,7 @@ def get_command_display_name(bot: Any, key: str, locale: str | discord.Locale) -
     return str(key).replace("_", " ")
 
 
-def stored_value(entry: Dict[str, Any]) -> Any:
+def stored_value(entry: dict[str, Any]) -> Any:
     """The value a saved entry holds, machine-readable when it kept both."""
     return entry.get("_raw_value", entry.get("value"))
 
@@ -442,7 +449,7 @@ def quoted_lines(text: str) -> str:
     )
 
 
-def join_names(names: List[str], locale: str) -> str:
+def join_names(names: list[str], locale: str) -> str:
     """The names as one phrase in `locale`: "A, B e C", "A, B and C"."""
     if len(names) <= 1:
         return "".join(names)
@@ -486,7 +493,7 @@ def rounded_count(count: int, locale: str) -> str:
 
 
 def fill_placeholders(
-    template: str, values: Dict[str, str], required: Optional[str] = None
+    template: str, values: dict[str, str], required: str | None = None
 ) -> str:
     """Fill each `{name}` of a user's template in one pass, adding `{required}` if
     missing under each of its names."""
@@ -501,20 +508,20 @@ def format_traceback_message(traceback: str) -> str:
     if traceback == "NoneType: None\n":
         return None
 
-    tb = traceback
-    if len(tb.split("\n")) > 15:
-        tb = "\n".join(tb.split("\n")[-15:])
-        tb_formatted = tb
+    kept = traceback
+    if len(kept.split("\n")) > 15:
+        kept = "\n".join(kept.split("\n")[-15:])
+        tb_formatted = kept
         if len(tb_formatted) > 3000:
             tb_formatted = "...\n" + tb_formatted[-3000:]
         return tb_formatted
-    return tb
+    return kept
 
 
-def command_extensions(command: Command) -> List[str]:
+def command_extensions(command: Command) -> list[str]:
     """The modules of a command's cogs that load as extensions: every cog that is no
     slash subgroup, in the declared order; a module without `setup(bot)` is refused."""
-    found: List[str] = []
+    found: list[str] = []
     for cog in command.cogs:
         module = cog.__module__
         if issubclass(cog, discord.app_commands.Group) or module in found:
@@ -528,23 +535,24 @@ def command_extensions(command: Command) -> List[str]:
     return found
 
 
-def extension_paths(name: str) -> List[str]:
+def extension_paths(name: str) -> list[str]:
     """The modules of the cog extension `name`: a module, a core cog or a command."""
     if name.startswith("app."):
         return [name]
+
     if name in cogconstants.CORE_COGS:
         return [f"app.core.{name}"]
     return command_extensions(command_for(name))
 
 
-def extension_names() -> List[str]:
+def extension_names() -> list[str]:
     """The names `extension_paths` turns into modules: the core cogs, then the key of
     every command with a cog that loads as an extension, in the declared order."""
     keys = [command.key for command in commands() if command_extensions(command)]
     return [*cogconstants.CORE_COGS, *keys]
 
 
-def startup_extensions() -> List[str]:
+def startup_extensions() -> list[str]:
     """The core cogs, then the extensions of every command that is not lazy, in the
     declared order."""
     found = [f"app.core.{name}" for name in cogconstants.CORE_COGS]
@@ -556,7 +564,7 @@ def startup_extensions() -> List[str]:
     return found
 
 
-def lazy_commands() -> List[str]:
+def lazy_commands() -> list[str]:
     """The keys of the commands whose cogs load once Keiko is ready."""
     return [command.key for command in commands() if command.lazy]
 
@@ -604,8 +612,8 @@ def format_datetime_output(datetime) -> str:
 
 
 def parse_log_filename_with_date(
-    filename: str, year: Optional[int], month: Optional[int], day: Optional[int]
-) -> Tuple[str, str]:
+    filename: str, year: int | None, month: int | None, day: int | None
+) -> tuple[str, str]:
     if not (day and month and year):
         return filename, ""
 
@@ -613,7 +621,7 @@ def parse_log_filename_with_date(
     return filename, date
 
 
-def split_messages(stored: Any) -> List[str]:
+def split_messages(stored: Any) -> list[str]:
     """The messages a saved value holds, as a list or `;`-joined, blanks left out."""
     entries = (
         stored if isinstance(stored, (list, tuple)) else str(stored or "").split(";")
@@ -621,7 +629,7 @@ def split_messages(stored: Any) -> List[str]:
     return [str(entry).lstrip() for entry in entries if str(entry).strip()]
 
 
-def kept_messages(stored: Any, mode: Any, default: str) -> List[str]:
+def kept_messages(stored: Any, mode: Any, default: str) -> list[str]:
     """The messages a sender picks from: none while the saved `mode` chose none,
     Keiko's `default` while it keeps it or nothing is saved, the saved messages
     otherwise."""
@@ -633,8 +641,8 @@ def kept_messages(stored: Any, mode: Any, default: str) -> List[str]:
 
 
 def values_of(
-    responses: List[Dict[str, Any]], keys: Optional[Iterable[str]] = None
-) -> Dict[str, Any]:
+    responses: list[dict[str, Any]], keys: Iterable[str] | None = None
+) -> dict[str, Any]:
     """A preview's answers as `{key: machine value}`, envelopes unwrapped.
 
     The shape belongs to the platform's `responses_for_preview`, so every

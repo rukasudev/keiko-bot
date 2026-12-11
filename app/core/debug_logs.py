@@ -27,11 +27,12 @@ Two invariants the tests pin:
   go to stderr via `report_flush_failure`, and a record that cannot even be
   built goes out through `logging.Handler.handleError`.
 """
+
 import asyncio
 import queue
 import sys
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
 
 from app.config import app_version
 from app.constants import Commands as constants
@@ -39,12 +40,12 @@ from app.core.trace import current_trace
 
 SCHEMA_VERSION = 1
 
-_QUEUE: "queue.Queue[Dict[str, Any]]" = queue.Queue(
+_QUEUE: "queue.Queue[dict[str, Any]]" = queue.Queue(
     maxsize=constants.DEBUG_LOGS_QUEUE_MAXSIZE
 )
 _ENABLED = True
 _ENVIRONMENT = "dev"
-_STATS: Dict[str, int] = {"recorded": 0, "dropped": 0, "flushed": 0, "failed": 0}
+_STATS: dict[str, int] = {"recorded": 0, "dropped": 0, "flushed": 0, "failed": 0}
 _writer: Optional["_Writer"] = None
 
 
@@ -58,11 +59,11 @@ def is_enabled() -> bool:
     return _ENABLED
 
 
-def stats() -> Dict[str, int]:
+def stats() -> dict[str, int]:
     return {**_STATS, "queue_depth": _QUEUE.qsize()}
 
 
-def record(document: Dict[str, Any]) -> bool:
+def record(document: dict[str, Any]) -> bool:
     """Queue one already-built log document. Returns False when it was dropped."""
     if not _ENABLED:
         return False
@@ -82,17 +83,17 @@ def build_document(
     *,
     level: str,
     message: str,
-    log_type: Optional[str] = None,
-    module: Optional[str] = None,
-    function: Optional[str] = None,
-    line: Optional[int] = None,
-    traceback_text: Optional[str] = None,
-    guild_id: Optional[Any] = None,
-    user_id: Optional[Any] = None,
-    interaction_id: Optional[Any] = None,
-    channel_id: Optional[Any] = None,
-    ts: Optional[datetime] = None,
-) -> Dict[str, Any]:
+    log_type: str | None = None,
+    module: str | None = None,
+    function: str | None = None,
+    line: int | None = None,
+    traceback_text: str | None = None,
+    guild_id: Any | None = None,
+    user_id: Any | None = None,
+    interaction_id: Any | None = None,
+    channel_id: Any | None = None,
+    ts: datetime | None = None,
+) -> dict[str, Any]:
     """One log line as a document, correlated to the trace that produced it.
 
     `session_id` is what makes this worth querying: filtering by it returns the
@@ -117,20 +118,22 @@ def build_document(
         "module": module,
         "function": function,
         "line": line,
-        "traceback": clip_tail(traceback_text, constants.DEBUG_LOGS_TRACEBACK_MAX_LENGTH),
+        "traceback": clip_tail(
+            traceback_text, constants.DEBUG_LOGS_TRACEBACK_MAX_LENGTH
+        ),
         "env": _ENVIRONMENT,
         "app_version": app_version(),
     }
 
 
-def _as_id(value: Any) -> Optional[str]:
+def _as_id(value: Any) -> str | None:
     return str(value) if value not in (None, "") else None
 
 
 ELLIPSIS = "…\n"
 
 
-def clip_tail(value: Optional[str], limit: int) -> Optional[str]:
+def clip_tail(value: str | None, limit: int) -> str | None:
     """Keep the end: the last frames of a traceback are what explain it.
 
     The counterpart is `logger.clip_head`, which keeps the beginning because an
@@ -139,13 +142,14 @@ def clip_tail(value: Optional[str], limit: int) -> Optional[str]:
     """
     if not value:
         return None
+
     if len(value) <= limit:
         return value
-    return ELLIPSIS + value[-(limit - len(ELLIPSIS)):]
+    return ELLIPSIS + value[-(limit - len(ELLIPSIS)) :]
 
 
-def drain(limit: int = constants.DEBUG_LOGS_FLUSH_BATCH) -> List[Dict[str, Any]]:
-    batch: List[Dict[str, Any]] = []
+def drain(limit: int = constants.DEBUG_LOGS_FLUSH_BATCH) -> list[dict[str, Any]]:
+    batch: list[dict[str, Any]] = []
     while len(batch) < limit:
         try:
             batch.append(_QUEUE.get_nowait())
@@ -186,7 +190,7 @@ async def flush(on_error=report_flush_failure) -> int:
     return flushed
 
 
-async def _write(batch: List[Dict[str, Any]], on_error=None) -> int:
+async def _write(batch: list[dict[str, Any]], on_error=None) -> int:
     """Imported lazily: `app.logger` imports this module before the data layer."""
     if not batch:
         return 0

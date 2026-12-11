@@ -5,8 +5,8 @@ nothing at all when the welcome is not set up or its channel is gone."""
 import logging
 import os
 from types import SimpleNamespace
-from urllib.parse import urlparse
 from unittest.mock import AsyncMock
+from urllib.parse import urlparse
 
 import pytest
 
@@ -25,11 +25,17 @@ BANNER = f"attachment://{Commands.WELCOME_BANNER_FILENAME}"
 async def set_up_welcome(deps, guild, **saved):
     """Save the server's welcome, in the shape the card saves it."""
     saved.setdefault("channel_id", str(guild.text_channels[0].id))
-    await moderations.welcome_messages(deps.mongo_client, guild_id=str(guild.id), **saved)
+    await moderations.welcome_messages(
+        deps.mongo_client, guild_id=str(guild.id), **saved
+    )
 
 
 def sent(guild):
-    return [message for channel in guild.text_channels for message in channel.get_all_messages()]
+    return [
+        message
+        for channel in guild.text_channels
+        for message in channel.get_all_messages()
+    ]
 
 
 class TestWelcomeMessagesSend:
@@ -134,20 +140,12 @@ class TestWelcomeMessagesDesign:
 
 
 class TestGenerateDesignPreviews:
-    """Testes para geracao de previews de design."""
-
     async def test_generates_preview_for_each_design(
         self, mock_banner, guild, bot, monkeypatch
     ):
-        """
-        Verifica que previews sao gerados para cada design.
-
-        Input: Lista de 3 designs
-        Output: Dict com preview URL para cada design
-        """
+        """Each design gets a preview link."""
         from app.commands.welcome.service import generate_design_previews
 
-        # Arrange
         monkeypatch.setattr(welcome_messages, "create_banner", REAL_CREATE_BANNER)
         monkeypatch.setattr(images, "upload_asset", REAL_UPLOAD_ASSET)
         member = create_member(guild, id=999, name="TestUser")
@@ -157,10 +155,8 @@ class TestGenerateDesignPreviews:
             return_value=SimpleNamespace(attachments=[SimpleNamespace(url=uploaded)])
         )
 
-        # Act
         previews = await generate_design_previews(member, designs, "Welcome")
 
-        # Assert
         assert "server_blur" in previews
         assert "custom_blur" in previews
         assert "custom_only" in previews
@@ -174,11 +170,15 @@ class TestGenerateDesignPreviews:
         the same picture with its words translated."""
         from app.commands.welcome.service import generate_design_previews
 
-        upload = AsyncMock(return_value="https://cdn.discordapp.com/attachments/1/2/x.gif")
+        upload = AsyncMock(
+            return_value="https://cdn.discordapp.com/attachments/1/2/x.gif"
+        )
         monkeypatch.setattr(images, "upload_asset", upload)
         member = create_member(guild, id=999, name="TestUser")
 
-        await generate_design_previews(member, ["custom_only"], "Welcome", locale=locale)
+        await generate_design_previews(
+            member, ["custom_only"], "Welcome", locale=locale
+        )
 
         [path] = upload.await_args.args
         assert path.endswith(f"app/assets/welcome/custom_only_preview.{locale}.gif")
@@ -194,25 +194,15 @@ class TestGenerateDesignPreviews:
         ]
         assert all(os.path.isfile(path) for path in pictures)
 
-    async def test_handles_unknown_design_key(
-        self, mock_banner, guild
-    ):
-        """
-        Verifica que design desconhecido e ignorado sem erro.
-
-        Input: Design com key desconhecido
-        Output: Preview nao incluido, sem excecao
-        """
+    async def test_handles_unknown_design_key(self, mock_banner, guild):
+        """An unknown design gets no preview and raises nothing."""
         from app.commands.welcome.service import generate_design_previews
 
-        # Arrange
         member = create_member(guild, id=999, name="TestUser")
         designs = ["unknown_design"]
 
-        # Act
         previews = await generate_design_previews(member, designs, "Welcome")
 
-        # Assert
         assert "unknown_design" not in previews
 
     async def test_a_design_whose_banner_fails_is_left_out_with_a_warning(
@@ -230,7 +220,9 @@ class TestGenerateDesignPreviews:
         member = create_member(guild, id=999, name="TestUser")
 
         with caplog.at_level("INFO"):
-            previews = await generate_design_previews(member, ["server_blur"], "Welcome")
+            previews = await generate_design_previews(
+                member, ["server_blur"], "Welcome"
+            )
 
         assert "server_blur" not in previews
         assert any(
@@ -276,7 +268,10 @@ async def test_a_server_named_with_braces_is_welcomed_as_it_is_named(deps):
 
     await send_welcome_message(member)
 
-    assert channel.get_last_embed().description == "Welcome to {member_count} fans, <@!999>!"
+    assert (
+        channel.get_last_embed().description
+        == "Welcome to {member_count} fans, <@!999>!"
+    )
 
 
 @pytest.mark.behavioral
@@ -322,5 +317,4 @@ class TestParseWelcomeMessages:
         results = {parse_welcome_messages(messages, member) for _ in range(50)}
 
         assert len(results) > 1
-        assert results <= {f"Msg{n} <@!123>" for n in (1, 2, 3)}
-
+        assert results <= {f"Msg{number} <@!123>" for number in (1, 2, 3)}

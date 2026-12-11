@@ -5,6 +5,7 @@ allowed to be born. This suite fails the build when the code and the catalog
 disagree, so nobody has to remember to keep them in sync — the point of having
 a catalog at all.
 """
+
 import ast
 import os
 import re
@@ -19,8 +20,12 @@ from app.forms.features import feature_keys
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("analytics")]
 
-APP_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.dirname(os.path.abspath(__file__))))), "app")
+APP_ROOT = os.path.join(
+    os.path.dirname(
+        os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    ),
+    "app",
+)
 
 MINIMAL_DECLARATION = {
     "version": 1,
@@ -50,7 +55,11 @@ def _emit_literals():
                 if not isinstance(node, ast.Call) or not node.args:
                     continue
                 func = node.func
-                called = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+                called = (
+                    func.attr
+                    if isinstance(func, ast.Attribute)
+                    else getattr(func, "id", None)
+                )
                 if called not in ("record", "emit", "emit_event"):
                     continue
                 first = node.args[0]
@@ -87,29 +96,54 @@ def test_the_catalog_file_is_read_through_its_schema():
         ({"description": "  "}, "string_too_short"),
         ({"version": 0}, "greater_than_equal"),
         ({"private_props": ["link"]}, "keeps private a prop it does not declare"),
-        ({"collection": "none", "props": ["link"], "private_props": ["link"]},
-         "keeps a prop private but writes no document"),
-        ({"tally": {"name": "blocked", "by": "link", "label": "site"}},
-         "tallies a prop it does not declare"),
+        (
+            {"collection": "none", "props": ["link"], "private_props": ["link"]},
+            "keeps a prop private but writes no document",
+        ),
+        (
+            {"tally": {"name": "blocked", "by": "link", "label": "site"}},
+            "tallies a prop it does not declare",
+        ),
         ({"tally": {"name": "blocked", "label": "site"}}, "missing"),
         ({"scope": "guild"}, "literal_error"),
-        ({"lifetime": {"when": {"found": True}, "inc": {"totals.errors": 1}}},
-         "advances its lifetime on a prop it does not declare"),
-        ({"counts_as_value": True, "lifetime": {"inc": {"totals.errors": 1}}},
-         "writes a lifetime and counts as value"),
-        ({"scope": "keiko", "lifetime": {"inc": {"totals.errors": 1}}},
-         "writes a lifetime but names no server"),
+        (
+            {"lifetime": {"when": {"found": True}, "inc": {"totals.errors": 1}}},
+            "advances its lifetime on a prop it does not declare",
+        ),
+        (
+            {"counts_as_value": True, "lifetime": {"inc": {"totals.errors": 1}}},
+            "writes a lifetime and counts as value",
+        ),
+        (
+            {"scope": "keiko", "lifetime": {"inc": {"totals.errors": 1}}},
+            "writes a lifetime but names no server",
+        ),
         ({"lifetime": {"inc": {"totals.errors": 0}}}, "greater_than"),
         ({"lifetime": {"inc": {"totals.errors": True}}}, "int_type"),
         ({"lifetime": {"set": {"removed_at": "now"}}}, "literal_error"),
         ({"lifetime": {"min": {"joined_at": None}}}, "literal_error"),
         ({"lifetime": {"counts_admin": "yes"}}, "bool_type"),
-        ({"lifetime": {"removed_props": {"setups_completed": "totals.setups_completed"}}},
-         "which this block does not write once per server"),
-        ({"lifetime": {"inc": {"features.{feature}.reports": 1},
-                       "removed_props": {"reports": "features.{feature}.reports"}}},
-         "which this block does not write once per server"),
-        ({"lifetime": {"inc": {"totals.errors": 1}, "every": {"x": 1}}}, "extra_forbidden"),
+        (
+            {
+                "lifetime": {
+                    "removed_props": {"setups_completed": "totals.setups_completed"}
+                }
+            },
+            "which this block does not write once per server",
+        ),
+        (
+            {
+                "lifetime": {
+                    "inc": {"features.{feature}.reports": 1},
+                    "removed_props": {"reports": "features.{feature}.reports"},
+                }
+            },
+            "which this block does not write once per server",
+        ),
+        (
+            {"lifetime": {"inc": {"totals.errors": 1}, "every": {"x": 1}}},
+            "extra_forbidden",
+        ),
     ],
 )
 def test_the_schema_refuses_a_declaration_it_cannot_honour(change, refusal):
@@ -140,7 +174,8 @@ def test_a_result_prop_is_dropped_as_undeclared_like_any_other():
     analytics.reset()
 
     envelope = analytics.record(
-        "command.invoked", props={"command": "ping", "source": "slash", "result": "success"}
+        "command.invoked",
+        props={"command": "ping", "source": "slash", "result": "success"},
     )
 
     assert envelope is not None and "result" not in envelope["props"]
@@ -148,8 +183,22 @@ def test_a_result_prop_is_dropped_as_undeclared_like_any_other():
 
 
 def test_event_names_follow_the_domain_dot_fact_convention():
-    domains = {"command", "feature", "setup", "config", "guild", "value", "help",
-               "dashboard", "report", "link", "keiko", "level", "messages", "invite"}
+    domains = {
+        "command",
+        "feature",
+        "setup",
+        "config",
+        "guild",
+        "value",
+        "help",
+        "dashboard",
+        "report",
+        "link",
+        "keiko",
+        "level",
+        "messages",
+        "invite",
+    }
     for name in analytics.events_catalog():
         domain, _, fact = name.partition(".")
         assert fact, f"{name} must be <domain>.<fact>"
@@ -163,6 +212,13 @@ def test_every_emit_in_the_code_uses_a_catalog_name():
         (event, path) for event, path in _emit_literals() if event not in declared
     ]
     assert not unknown, f"record() calls outside the catalog: {unknown}"
+
+
+def _lifecycle_events():
+    """Lifecycle events reach `record` through the commit's map, not literally."""
+    from app.core.cogs import LIFECYCLE_ANALYTICS_EVENTS
+
+    return LIFECYCLE_ANALYTICS_EVENTS.values()
 
 
 def test_every_declared_event_is_actually_emitted_somewhere():
@@ -196,13 +252,6 @@ def test_every_file_a_declaration_cites_exists():
     )
     assert cited, "no declaration cites a file, so the pattern no longer matches"
     assert not missing, f"recorded_in cites files that do not exist: {missing}"
-
-
-def _lifecycle_events():
-    """Lifecycle events reach `record` through the commit's map, not literally."""
-    from app.core.cogs import LIFECYCLE_ANALYTICS_EVENTS
-
-    return LIFECYCLE_ANALYTICS_EVENTS.values()
 
 
 def test_lifecycle_events_are_changes_kept_for_good():
@@ -244,8 +293,12 @@ def test_each_collection_keeps_its_events_as_long_as_its_ttl_says():
 
 def test_the_analytics_writer_rules_only_reference_catalog_events():
     declared = analytics.events_catalog()
-    unknown = [name for name in analytics_writer.COMMAND_TALLIES if name not in declared]
-    assert not unknown, f"the analytics writer's rules reference undeclared events: {unknown}"
+    unknown = [
+        name for name in analytics_writer.COMMAND_TALLIES if name not in declared
+    ]
+    assert not unknown, (
+        f"the analytics writer's rules reference undeclared events: {unknown}"
+    )
 
 
 def test_every_removed_prop_is_one_guild_removed_declares():
@@ -263,7 +316,9 @@ def test_every_removed_prop_is_one_guild_removed_declares():
     assert "guild.joined" in blocks and "report.submitted" in blocks
     for name, block in blocks.items():
         for prop in block.removed_props:
-            assert prop in removal_props, f"{name} reports {prop}, which guild.removed lacks"
+            assert prop in removal_props, (
+                f"{name} reports {prop}, which guild.removed lacks"
+            )
 
 
 def test_the_value_and_the_tallies_the_sink_reads_are_declared_on_their_events():
@@ -303,18 +358,22 @@ def test_record_never_raises_when_the_envelope_is_hostile():
     assert analytics.record(
         "command.invoked", props={"command": Exploding(), "source": "slash"}
     )
-    assert analytics.record("command.invoked", props={"command": "ping", "source": "slash"})
+    assert analytics.record(
+        "command.invoked", props={"command": "ping", "source": "slash"}
+    )
 
 
 def test_free_text_never_survives_sanitization():
     typed = "my server invite is discord.gg/secret and my token is abc"
-    clean = analytics.sanitize_props({
-        "error_key": "link-not-recognized",
-        "typed_value": typed,
-        "payload": {"nested": "object"},
-        "count": 3,
-        "flag": True,
-    })
+    clean = analytics.sanitize_props(
+        {
+            "error_key": "link-not-recognized",
+            "typed_value": typed,
+            "payload": {"nested": "object"},
+            "count": 3,
+            "flag": True,
+        }
+    )
 
     assert clean["error_key"] == "link-not-recognized"
     assert clean["count"] == 3
@@ -324,7 +383,7 @@ def test_free_text_never_survives_sanitization():
 
 
 def test_props_are_capped_so_one_call_cannot_explode_a_document():
-    clean = analytics.sanitize_props({f"key_{i}": i for i in range(50)})
+    clean = analytics.sanitize_props({f"key_{index}": index for index in range(50)})
     assert len(clean) == 12
 
 
@@ -333,11 +392,17 @@ def test_only_values_the_yaml_itself_lists_may_be_recorded():
     field is safe to tabulate exactly when the YAML declares where its value
     comes from. Channels and roles resolve to ids at runtime and never qualify.
     """
-    assert analytics.records_raw_choice({"type": "value_select", "options": [{"value": "block_all"}]})
-    assert analytics.records_raw_choice({"type": "design_select", "options": [{"value": "server_blur"}]})
+    assert analytics.records_raw_choice(
+        {"type": "value_select", "options": [{"value": "block_all"}]}
+    )
+    assert analytics.records_raw_choice(
+        {"type": "design_select", "options": [{"value": "server_blur"}]}
+    )
 
     assert not analytics.records_raw_choice({"type": "modal_input"})
-    assert not analytics.records_raw_choice({"type": "channels", "key": "allowed_chats"})
+    assert not analytics.records_raw_choice(
+        {"type": "channels", "key": "allowed_chats"}
+    )
     assert not analytics.records_raw_choice({"type": "assignable_roles"})
     assert not analytics.records_raw_choice({"type": "text"})
     assert not analytics.records_raw_choice(None)
@@ -352,21 +417,15 @@ def test_no_free_text_or_id_field_of_any_form_is_ever_tabulated():
             if not field["closed_vocabulary"]:
                 continue
             assert field["kind"] not in (
-                "text", "modal-input", "title-content", "file-upload",
-                "channel-select", "user-select", "selects", "composition",
+                "text",
+                "modal-input",
+                "title-content",
+                "file-upload",
+                "channel-select",
+                "user-select",
+                "selects",
+                "composition",
             ), f"{feature}.{field['key']} ({field['kind']}) must not expose values"
-
-
-def test_disabling_analytics_makes_record_a_no_op():
-    analytics.reset()
-    analytics.configure(_FakeConfig(enabled=False))
-    try:
-        assert analytics.record(
-            "command.invoked", props={"command": "ping", "source": "slash"}
-        ) is None
-        assert analytics.drain() == []
-    finally:
-        analytics.configure(_FakeConfig(enabled=True))
 
 
 class _FakeConfig:
@@ -375,3 +434,18 @@ class _FakeConfig:
 
     def is_prod(self):
         return False
+
+
+def test_disabling_analytics_makes_record_a_no_op():
+    analytics.reset()
+    analytics.configure(_FakeConfig(enabled=False))
+    try:
+        assert (
+            analytics.record(
+                "command.invoked", props={"command": "ping", "source": "slash"}
+            )
+            is None
+        )
+        assert analytics.drain() == []
+    finally:
+        analytics.configure(_FakeConfig(enabled=True))

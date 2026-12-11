@@ -7,10 +7,10 @@ smallest text a phone still reads, and the thread a picture is painted on, timed
 import math
 import random
 import time
+from collections.abc import Callable, Sequence
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
-from typing import Callable, Optional, Sequence, Tuple
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
@@ -19,11 +19,11 @@ from app.constants import ViewConstants as view_constants
 from app.core import metrics
 from app.core.threads import to_thread
 
-RGB = Tuple[int, int, int]
-Colour = Tuple[int, ...]
+RGB = tuple[int, int, int]
+Colour = tuple[int, ...]
 Shapes = Callable[[ImageDraw.ImageDraw, int], None]
-Box = Tuple[float, float, float, float]
-Lines = Tuple[Tuple[ImageFont.FreeTypeFont, str], ...]
+Box = tuple[float, float, float, float]
+Lines = tuple[tuple[ImageFont.FreeTypeFont, str], ...]
 
 
 async def painted(picture: str, paint: Callable[[], bytes]) -> bytes:
@@ -78,6 +78,7 @@ def visible(colour: RGB, floor: float = 96) -> RGB:
     so it shows on a dark picture otherwise."""
     if brightness(colour) >= floor:
         return colour
+
     red, green, blue = (int(channel + (255 - channel) * 0.45) for channel in colour)
     return red, green, blue
 
@@ -88,7 +89,7 @@ def ink_on(colour: RGB, dark: RGB, light: RGB, threshold: float = 135) -> RGB:
     return dark if brightness(colour) > threshold else light
 
 
-def cover(picture: Image.Image, size: Tuple[int, int]) -> Image.Image:
+def cover(picture: Image.Image, size: tuple[int, int]) -> Image.Image:
     """`picture` scaled to fill `size` and cropped around its center, in RGBA."""
     width, height = size
     aspect_ratio_canvas = width / height
@@ -111,17 +112,17 @@ def cover(picture: Image.Image, size: Tuple[int, int]) -> Image.Image:
 
 
 def blurred_cover(
-    picture: Image.Image, size: Tuple[int, int], radius: float
+    picture: Image.Image, size: tuple[int, int], radius: float
 ) -> Image.Image:
     """`picture` covering `size`, blurred by `radius` pixels."""
     return cover(picture, size).filter(ImageFilter.GaussianBlur(radius))
 
 
 def backdrop(
-    picture: Optional[Image.Image],
-    size: Tuple[int, int],
+    picture: Image.Image | None,
+    size: tuple[int, int],
     fallback: RGB,
-    veil: Tuple[int, int],
+    veil: tuple[int, int],
     blur: float,
     shade: Colour,
 ) -> Image.Image:
@@ -153,7 +154,7 @@ def backdrop(
 
 
 def gradient(
-    size: Tuple[int, int], start: Colour, end: Colour, angle: float = 0.0
+    size: tuple[int, int], start: Colour, end: Colour, angle: float = 0.0
 ) -> Image.Image:
     """A canvas of `size` going from `start` to `end`, top to bottom, or turned by
     `angle` degrees, in RGBA."""
@@ -212,7 +213,7 @@ def round_picture(
     return rounded
 
 
-def smooth(size: Tuple[int, int], paint: Shapes) -> Image.Image:
+def smooth(size: tuple[int, int], paint: Shapes) -> Image.Image:
     """A transparent picture of `size` with the shapes `paint` draws at the scale it
     is handed, four times the size, scaled down so their edges come out smooth."""
     scale = 4
@@ -223,7 +224,7 @@ def smooth(size: Tuple[int, int], paint: Shapes) -> Image.Image:
 
 
 def rounded_box(
-    canvas: Image.Image, box: Tuple[int, int, int, int], radius: int, fill: Colour
+    canvas: Image.Image, box: tuple[int, int, int, int], radius: int, fill: Colour
 ) -> None:
     """A smooth box with rounded corners from the top left to the bottom right of
     `box`, its `fill` blended over `canvas`, see-through where it has alpha."""
@@ -242,7 +243,7 @@ def rounded_box(
 
 def pill_size(
     text: str, size: int, pad: int, dot: bool = False, face: str = Style.FONT
-) -> Tuple[int, int]:
+) -> tuple[int, int]:
     """How wide and tall a pill of `text` at `size` pixels is, with `pad` pixels on
     each side and a dot before the text when `dot`."""
     dot_width = _dot(size) + 10 if dot else 0
@@ -252,15 +253,15 @@ def pill_size(
 
 def pill(
     canvas: Image.Image,
-    corner: Tuple[int, int],
+    corner: tuple[int, int],
     text: str,
     size: int,
-    colours: Tuple[Colour, RGB],
+    colours: tuple[Colour, RGB],
     *,
     pad: int,
-    dot: Optional[RGB] = None,
+    dot: RGB | None = None,
     face: str = Style.FONT,
-) -> Tuple[int, int]:
+) -> tuple[int, int]:
     """A rounded pill with its top left at `corner`, filled with the first of
     `colours`, and `text` at `size` pixels in the second, after a dot of the colour
     `dot` when given; its width and height."""
@@ -294,7 +295,7 @@ def _dot(size: int) -> int:
 
 def ring(
     canvas: Image.Image,
-    center: Tuple[int, int],
+    center: tuple[int, int],
     diameter: int,
     width: int,
     colour: Colour,
@@ -318,7 +319,7 @@ def ring(
 
 def halo(
     canvas: Image.Image,
-    center: Tuple[float, float],
+    center: tuple[float, float],
     diameter: int,
     colour: Colour,
     blur: float,
@@ -343,7 +344,7 @@ def halo(
     )
 
 
-def paste(canvas: Image.Image, layer: Image.Image, corner: Tuple[int, int]) -> None:
+def paste(canvas: Image.Image, layer: Image.Image, corner: tuple[int, int]) -> None:
     """`layer` blended over `canvas` with its top left at `corner`, the part outside
     the canvas left out."""
     left, top = corner
@@ -353,6 +354,7 @@ def paste(canvas: Image.Image, layer: Image.Image, corner: Tuple[int, int]) -> N
     bottom = min(shown.height, canvas.height - max(top, 0))
     if right <= 0 or bottom <= 0:
         return
+
     canvas.alpha_composite(
         shown.crop((0, 0, right, bottom)), dest=(max(left, 0), max(top, 0))
     )
@@ -360,12 +362,12 @@ def paste(canvas: Image.Image, layer: Image.Image, corner: Tuple[int, int]) -> N
 
 def ring_badge(
     canvas: Image.Image,
-    center: Tuple[float, float],
+    center: tuple[float, float],
     diameter: int,
-    dome: Tuple[int, int],
+    dome: tuple[int, int],
     text: str,
     size: int,
-    colours: Tuple[Colour, Colour],
+    colours: tuple[Colour, Colour],
     face: str = Style.FONT,
 ) -> None:
     """A badge growing from the bottom of the circle `diameter` pixels across centred
@@ -400,7 +402,7 @@ def ring_badge(
     )
 
 
-def pendant_size(size: int, stroke: int, face: str = Style.FONT) -> Tuple[int, int]:
+def pendant_size(size: int, stroke: int, face: str = Style.FONT) -> tuple[int, int]:
     """How tall a pendant with its text at `size` pixels is, from the ring's inner
     edge down, and how far it hangs past a ring `stroke` pixels thick."""
     capital = cap_height(font(size, face))
@@ -410,11 +412,11 @@ def pendant_size(size: int, stroke: int, face: str = Style.FONT) -> Tuple[int, i
 
 def pendant(
     canvas: Image.Image,
-    center: Tuple[float, float],
-    ring: Tuple[int, int],
+    center: tuple[float, float],
+    ring: tuple[int, int],
     text: str,
     size: int,
-    colours: Tuple[Colour, Colour],
+    colours: tuple[Colour, Colour],
     face: str = Style.FONT,
 ) -> None:
     """A tab hanging from the bottom of a ring (its outer diameter and its stroke)
@@ -481,17 +483,17 @@ def pendant(
 
 def badge(
     canvas: Image.Image,
-    center: Tuple[float, float],
+    center: tuple[float, float],
     text: str,
     size: int,
-    colours: Tuple[Colour, Colour],
+    colours: tuple[Colour, Colour],
     *,
     height: int,
     pad: int,
     border: int,
     border_colour: Colour,
     face: str = Style.FONT,
-) -> Tuple[int, int]:
+) -> tuple[int, int]:
     """A pill `height` pixels tall and at least as wide, centred on `center`, filled
     with the first of `colours` inside a ring `border` pixels wide of
     `border_colour`, `text` at `size` pixels centred on it in the second: a number
@@ -531,7 +533,7 @@ def badge(
 
 def bar(
     canvas: Image.Image,
-    box: Tuple[int, int, int, int],
+    box: tuple[int, int, int, int],
     share: float,
     fill: Colour,
     track: Colour,
@@ -558,7 +560,7 @@ def bar(
 
 
 def icon(
-    canvas: Image.Image, paint: Shapes, size: int, corner: Tuple[int, int]
+    canvas: Image.Image, paint: Shapes, size: int, corner: tuple[int, int]
 ) -> None:
     """The icon `paint` draws on a grid 26 units wide, at `size` pixels with its top
     left at `corner`."""
@@ -616,8 +618,8 @@ def _clear_of(x: float, y: float, reach: float, boxes: Sequence[Box]) -> bool:
 
 def _piece(
     draw: ImageDraw.ImageDraw,
-    center: Tuple[float, float],
-    shape: Tuple[float, float, float, int],
+    center: tuple[float, float],
+    shape: tuple[float, float, float, int],
     colour: Colour,
 ) -> None:
     x, y = center
@@ -656,14 +658,14 @@ def _piece(
 
 def tile(
     canvas: Image.Image,
-    box: Tuple[int, int, int, int],
+    box: tuple[int, int, int, int],
     paint: Shapes,
-    words: Tuple[str, str],
+    words: tuple[str, str],
     *,
     size: int,
     fill: Colour,
-    inks: Tuple[RGB, RGB],
-    faces: Tuple[str, str] = (Style.FONT, Style.FONT),
+    inks: tuple[RGB, RGB],
+    faces: tuple[str, str] = (Style.FONT, Style.FONT),
 ) -> None:
     """A rounded tile of `fill` in `box` (left, top, width, height): the icon `paint`
     and the first of `words` on its first line, the second under them, each in its
@@ -696,7 +698,7 @@ def tile(
 
 
 def initials(
-    name: str, diameter: int, colours: Tuple[RGB, RGB], face: str = Style.FONT
+    name: str, diameter: int, colours: tuple[RGB, RGB], face: str = Style.FONT
 ) -> Image.Image:
     """A disc of the first of `colours` with the first letter of each word of
     `name`, four at most, in the second: what stands in for a picture a server or a
@@ -731,7 +733,7 @@ def drawable(text: str, face: str = Style.FONT) -> str:
 
 def fit_text(
     text: str, width: float, largest: int, smallest: int, face: str = Style.FONT
-) -> Tuple[ImageFont.FreeTypeFont, str]:
+) -> tuple[ImageFont.FreeTypeFont, str]:
     """The drawable part of `text` in the largest size from `largest` down to
     `smallest` that fits in `width` pixels, cut with an ellipsis at `smallest`."""
     shown = drawable(text, face)
@@ -747,7 +749,7 @@ def fit_text(
 
 def wrap_text(
     text: str, width: float, size: int, lines: int, face: str = Style.FONT
-) -> Tuple[ImageFont.FreeTypeFont, Tuple[str, ...]]:
+) -> tuple[ImageFont.FreeTypeFont, tuple[str, ...]]:
     """The drawable part of `text` at `size` pixels, broken between words into
     `lines` lines at most of `width` pixels at most, a word too long for a line
     broken where the line ends, and the last line cut with an ellipsis when the rest
@@ -766,6 +768,7 @@ def wrap_text(
         wrapped.append(current)
     if len(wrapped) <= lines:
         return chosen, tuple(wrapped)
+
     kept = wrapped[:lines]
     kept[-1] = _cut(f"{kept[-1]} {wrapped[lines]}", chosen, width)
     return chosen, tuple(kept)
@@ -777,7 +780,7 @@ def fit_lines(
     largest: int,
     smallest: int,
     face: str = Style.FONT,
-    one_line_smallest: Optional[int] = None,
+    one_line_smallest: int | None = None,
 ) -> Lines:
     """The drawable part of `text` on one line, at the largest size from `largest`
     down to `one_line_smallest` that fits `width`; else on two lines broken between
@@ -833,7 +836,7 @@ def lines_height(lines: Lines, leading: float = 1.12) -> int:
 
 def draw_lines(
     canvas: Image.Image,
-    corner: Tuple[float, float],
+    corner: tuple[float, float],
     lines: Lines,
     ink: Colour,
     align: str = "l",
@@ -860,7 +863,7 @@ def spaced_width(text: str, face: ImageFont.FreeTypeFont, spacing: float) -> flo
 
 def spaced_text(
     canvas: Image.Image,
-    baseline: Tuple[float, float],
+    baseline: tuple[float, float],
     text: str,
     face: ImageFont.FreeTypeFont,
     ink: Colour,
@@ -879,7 +882,7 @@ def spaced_text(
 def centered_lines(
     canvas: Image.Image,
     lines: Sequence[str],
-    center: Tuple[int, int],
+    center: tuple[int, int],
     line_height: int,
     face: ImageFont.FreeTypeFont,
     ink: RGB,
@@ -925,7 +928,7 @@ def _has_glyph(char: str, face: str) -> bool:
 
 
 @lru_cache(maxsize=4096)
-def _glyph(char: str, face: str) -> Tuple[Tuple[float, ...], bytes]:
+def _glyph(char: str, face: str) -> tuple[tuple[float, ...], bytes]:
     probe = font(32, face)
     left, top, right, bottom = probe.getbbox(char)
     canvas = Image.new("L", (max(int(right - left), 1), max(int(bottom - top), 1)))

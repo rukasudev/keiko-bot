@@ -5,7 +5,6 @@ import sys
 import time
 import traceback
 from dataclasses import dataclass, field
-from typing import Optional
 from datetime import datetime, timedelta
 from logging.handlers import TimedRotatingFileHandler
 
@@ -27,7 +26,7 @@ logger.setLevel(logging.INFO)
 logging.getLogger("discord.gateway").setLevel(logging.WARNING)
 logging.getLogger("discord.client").setLevel(logging.WARNING)
 logging.getLogger("httpx").disabled = True
-logging.getLogger('werkzeug').setLevel(logging.ERROR)
+logging.getLogger("werkzeug").setLevel(logging.ERROR)
 logging.getLogger("urllib3").setLevel(logging.INFO)
 
 
@@ -81,7 +80,11 @@ RESERVED_LOG_PARAMS = {"exc_info", "stack_info", "stacklevel"}
 
 
 def build_extra_params(**kwargs):
-    return {key: value for key, value in kwargs.items() if value and key not in RESERVED_LOG_PARAMS}
+    return {
+        key: value
+        for key, value in kwargs.items()
+        if value and key not in RESERVED_LOG_PARAMS
+    }
 
 
 def log(level, message, **kwargs):
@@ -107,7 +110,9 @@ def record_identity(record: logging.LogRecord) -> dict:
     field on `ErrorContext` reaches the embed and the stored document together,
     instead of one of them quietly falling behind.
     """
-    identity = {key: None for key in ("guild_id", "user_id", "channel_id", "interaction_id")}
+    identity = {
+        key: None for key in ("guild_id", "user_id", "channel_id", "interaction_id")
+    }
 
     guild_id = getattr(record, "guild_id", None)
     if guild_id:
@@ -125,7 +130,11 @@ def record_identity(record: logging.LogRecord) -> dict:
     if interaction is not None:
         if getattr(interaction, "id", None) is not None:
             identity["interaction_id"] = str(interaction.id)
-        for attribute, key in (("guild", "guild_id"), ("user", "user_id"), ("channel", "channel_id")):
+        for attribute, key in (
+            ("guild", "guild_id"),
+            ("user", "user_id"),
+            ("channel", "channel_id"),
+        ):
             value = getattr(interaction, attribute, None)
             if value is not None and getattr(value, "id", None) is not None:
                 identity[key] = str(value.id)
@@ -189,12 +198,10 @@ class TraceFoldingHandler(logging.Handler):
         try:
             if is_noise(record):
                 return
+
             trace_service.add_line(
                 record.getMessage(),
                 record.levelno,
-                # The record's own classification travels with the line: it is
-                # what tells a silent listener trace that it reported an event,
-                # and it is where the message gets its title from.
                 log_type=getattr(record, "log_type", None),
                 guild_id=record_identity(record)["guild_id"],
             )
@@ -258,11 +265,12 @@ def format_duration(milliseconds: int) -> str:
     seconds = milliseconds / 1000
     if seconds < 60:
         return f"{seconds:.1f}s"
+
     minutes, seconds = divmod(int(seconds), 60)
     return f"{minutes}m{seconds:02d}s"
 
 
-def outcome_title(outcome) -> Optional[str]:
+def outcome_title(outcome) -> str | None:
     """Label from TraceTitles, emoji from the vocabulary the journey owns."""
     label = titles.OUTCOME_LABELS.get(outcome)
     if not label:
@@ -349,7 +357,8 @@ def build_trace_embed(trace) -> discord.Embed:
         title=trace_title(trace),
         description=clip_head(trace_subject(trace), limits.EMBED_DESCRIPTION),
         color=(
-            discord.Colour(int(design.colour("danger"), base=16)) if trace.has_error
+            discord.Colour(int(design.colour("danger"), base=16))
+            if trace.has_error
             else trace_colour(trace)
         ),
     )
@@ -361,9 +370,13 @@ def build_trace_embed(trace) -> discord.Embed:
     if trace.source:
         embed.add_field(name="Source", value=f"`{trace.source}`", inline=True)
     if trace.is_admin is not None:
-        embed.add_field(name="Admin", value="yes" if trace.is_admin else "no", inline=True)
+        embed.add_field(
+            name="Admin", value="yes" if trace.is_admin else "no", inline=True
+        )
 
-    embed.add_field(name="Duration", value=format_duration(trace.duration_ms), inline=True)
+    embed.add_field(
+        name="Duration", value=format_duration(trace.duration_ms), inline=True
+    )
     if trace.result:
         embed.add_field(name="Result", value=trace.result, inline=True)
     embed.add_field(name="Version", value=f"`{app_version()}`", inline=True)
@@ -378,7 +391,9 @@ def build_trace_embed(trace) -> discord.Embed:
 
     if trace.footnote:
         embed.add_field(
-            name="Note", value=clip_head(trace.footnote, limits.EMBED_FIELD_VALUE), inline=False
+            name="Note",
+            value=clip_head(trace.footnote, limits.EMBED_FIELD_VALUE),
+            inline=False,
         )
 
     label = "session" if trace.is_journey else "trace"
@@ -481,8 +496,6 @@ class DiscordLogsHandler(logging.Handler):
         if self.is_muted(record):
             return
 
-        # The folding itself is done by TraceFoldingHandler on the bus; here we
-        # only decide whether this record already has a home in a timeline.
         if trace_service.has_open_trace() and record.levelno < logging.ERROR:
             return
 
@@ -508,6 +521,7 @@ class DiscordLogsHandler(logging.Handler):
         """Who hit a form error in which feature, when the error names a form session."""
         if record.levelno < logging.ERROR:
             return None
+
         context = getattr(record, "context", None)
         values = context.to_dict() if hasattr(context, "to_dict") else context
         if not isinstance(values, dict) or not values.get("session_id"):
@@ -536,6 +550,7 @@ class DiscordLogsHandler(logging.Handler):
         pending = self._session_errors.pop(key, None)
         if pending is None:
             return
+
         pending.recovered = True
         if pending.messages:
             self.schedule_send(self._react_recovered(pending.messages))
@@ -565,7 +580,10 @@ class DiscordLogsHandler(logging.Handler):
         if log_type == constants.COMMAND_CALL_TYPE:
             return self.bot.get_channel(self.bot.config.ADMIN_LOGS_COMMAND_CALL_ID)
 
-        if log_type in self.BOT_ACTIONS_LOG_TYPES and self.bot.config.ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID:
+        if (
+            log_type in self.BOT_ACTIONS_LOG_TYPES
+            and self.bot.config.ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID
+        ):
             return self.bot.get_channel(
                 self.bot.config.ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID
             )
@@ -663,8 +681,7 @@ class DiscordLogsHandler(logging.Handler):
 
         embed = discord.Embed(
             title=title,
-            # Discord rejects the whole message over the limit, so an oversized
-            # error used to cost the very log that explained it.
+            # Discord refuses the whole message over the limit.
             description=clip_head(str(description), limits.EMBED_DESCRIPTION),
             color=color,
         )
@@ -685,12 +702,12 @@ class DiscordLogsHandler(logging.Handler):
         return log_types.get(log_type, (None, None))
 
     def parse_application_error_desc(self, record: logging.LogRecord):
-        tb = traceback.format_exc()
-        tb_formatted = format_traceback_message(tb)
+        raw_traceback = traceback.format_exc()
+        tb_formatted = format_traceback_message(raw_traceback)
         exception = record.exc_info[1] if record.exc_info else record.getMessage()
         return f"Unexpected error raised an exception: ```{exception}```\n**Path** ```{record.pathname}```\n**Traceback**```{tb_formatted or record.msg}```"
 
-    def add_fields(self, embed: discord.Embed, record: logging.LogRecord):
+    def add_fields(self, embed: discord.Embed, record: logging.LogRecord):  # noqa: C901
         interaction: discord.Interaction = getattr(record, "interaction", None)
         guild_id = getattr(record, "guild_id", None)
         context = getattr(record, "context", None)
@@ -713,7 +730,9 @@ class DiscordLogsHandler(logging.Handler):
 
                 interaction_source = getattr(record, "interaction_source", None)
                 if interaction_source:
-                    embed.add_field(name="Interaction Source", value=interaction_source, inline=True)
+                    embed.add_field(
+                        name="Interaction Source", value=interaction_source, inline=True
+                    )
 
             if interaction.channel:
                 embed.add_field(name="Channel ID", value=identity["channel_id"])

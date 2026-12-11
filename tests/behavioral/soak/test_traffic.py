@@ -10,6 +10,7 @@ in en-us, right after its pt-br run, showed the pt-br modal and failed 8 steps.
 Guaranteed: two iterations in a row, the pt-br and the en-us run of a golden path
 on the same server, drive every step and every listener.
 """
+
 from tests.behavioral.soak.traffic import DRIVEN, Traffic
 
 

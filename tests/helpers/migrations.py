@@ -67,7 +67,9 @@ def throwaway_mongo(suite):
     client[MARKER].owner.replace_one(
         {"_id": "owner"}, {"_id": "owner", "suite": suite}, upsert=True
     )
-    for name in set(client.list_database_names()) - Migrations.SYSTEM_DATABASES - {MARKER}:
+    for name in (
+        set(client.list_database_names()) - Migrations.SYSTEM_DATABASES - {MARKER}
+    ):
         client.drop_database(name)
     return client
 

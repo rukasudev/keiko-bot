@@ -64,7 +64,9 @@ async def test_the_setup_screens_and_the_panel_wear_the_platform_emoji(
     await scenario.finish()
 
 
-async def test_stream_elements_wears_its_own_emoji_once_uploaded(scenario_factory, deps):
+async def test_stream_elements_wears_its_own_emoji_once_uploaded(
+    scenario_factory, deps
+):
     app_emojis.keep([STREAMELEMENTS])
     stream_elements.seed(deps)
 

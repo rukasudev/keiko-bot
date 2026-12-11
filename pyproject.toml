@@ -2,6 +2,11 @@
 target-version = "py312"
 line-length = 88
 src = ["app"]
+extend-exclude = [
+    "app/migrations/schema/000[1-9]_*.py",
+    "app/migrations/data/000[1-9]_*.py",
+    "app/migrations/data/001[0-8]_*.py",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "D1", "C901", "ARG", "RET"]
@@ -11,7 +16,7 @@ ignore = ["D105", "D107"]
 max-complexity = 10
 
 [tool.ruff.lint.isort]
-known-first-party = ["app", "tests"]
+known-first-party = ["app", "scripts", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D1", "ARG"]

@@ -28,6 +28,7 @@ import tempfile
 from collections.abc import Sequence
 from pathlib import Path
 
+from app.core.commands import REPOSITORY
 from scripts.keiko.designdoc.stories import (
     Run,
     SnapshotError,
@@ -37,8 +38,6 @@ from scripts.keiko.designdoc.stories import (
     read,
     snapshot,
 )
-
-from app.core.commands import REPOSITORY
 
 
 def main(argv: Sequence[str]) -> int:
@@ -84,7 +83,10 @@ def _page(options: argparse.Namespace) -> int:
         from scripts.keiko.designdoc.page import needed_emoji
 
         written = fetch(needed_emoji())
-        print(f"fetched {len(written)} Twemoji" + "".join(f"\n  {p}" for p in written))
+        print(
+            f"fetched {len(written)} Twemoji"
+            + "".join(f"\n  {path}" for path in written)
+        )
         return 0
 
     from scripts.keiko.designdoc.edit import serve

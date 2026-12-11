@@ -1,6 +1,7 @@
 """Twitch notifications: a list of up to three streamers, each set up on one card
 (channel, validated nick, messages already filled) with its own Edit on the panel.
 """
+
 from tests.behavioral.flows.common import abandon, back_to_intro, open_manager
 from tests.behavioral.flows.twitch import (
     FORM,
@@ -8,8 +9,8 @@ from tests.behavioral.flows.twitch import (
     pick_channel,
     seed,
     seed_paused,
-    submit_streamer,
     submit_messages,
+    submit_streamer,
 )
 from tests.behavioral.golden.paths import golden_book, golden_path
 from tests.behavioral.golden.paths.common import register_lifecycle

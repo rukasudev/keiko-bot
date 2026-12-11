@@ -3,9 +3,9 @@
 import asyncio
 import random
 import re
-from collections.abc import Mapping
+from collections.abc import Awaitable, Mapping
 from dataclasses import replace
-from typing import Any, Awaitable, Dict, Optional, TypedDict
+from typing import Any, TypedDict
 
 import discord
 
@@ -50,6 +50,7 @@ async def answer_prefix(sent: MessageSent) -> bool:
     """Answer the streamer's command a message on the server's prefix calls."""
     if sent.guild_id is None:
         return False
+
     await check_message(sent.guild_id, sent.message, sent.prefix)
     return False
 
@@ -105,9 +106,9 @@ async def check_message(guild_id: str, message: discord.Message, prefix: str) ->
                     "stream_elements_commands.ui.errors.unavailable", locale
                 )
             )
-    except Exception as e:
+    except Exception as error:
         logger.error(
-            f"Failed in stream_elements: {type(e).__name__}: {e}",
+            f"Failed in stream_elements: {type(error).__name__}: {error}",
             log_type=logconstants.COMMAND_ERROR_TYPE,
             context=context,
             exc_info=True,
@@ -115,7 +116,7 @@ async def check_message(guild_id: str, message: discord.Message, prefix: str) ->
         raise
 
 
-async def channel_of(guild_id: str, streamer: str, channel_id: Optional[str]) -> str:
+async def channel_of(guild_id: str, streamer: str, channel_id: str | None) -> str:
     """The streamer's StreamElements channel id, found and kept when not yet saved."""
     if channel_id:
         return str(channel_id)
@@ -160,7 +161,7 @@ def find_channel(streamer: str) -> str:
     return channel_id
 
 
-def channel_or_none(streamer: str) -> Optional[str]:
+def channel_or_none(streamer: str) -> str | None:
     """The StreamElements channel id of a streamer's username, None when
     StreamElements answers that it has no channel by that name."""
     try:
@@ -255,7 +256,7 @@ def command_list(streamer: str, commands: Mapping[str, str]) -> RecordsBrowser:
     """The streamer's commands as the list the panel and `ks!commands` draw."""
 
     async def fetch(
-        _interaction: discord.Interaction, _user_id: Optional[str]
+        _interaction: discord.Interaction, _user_id: str | None
     ) -> list[tuple[str, str]]:
         return list(commands.items())
 
@@ -270,7 +271,7 @@ def command_list(streamer: str, commands: Mapping[str, str]) -> RecordsBrowser:
 
 def _as_fields(
     records: list[tuple[str, str]], _interaction: discord.Interaction
-) -> Dict[str, str]:
+) -> dict[str, str]:
     return dict(records)
 
 
@@ -317,6 +318,7 @@ def _fill_random(reply: str, pattern: str) -> str:
     random_match = re.search(pattern, reply)
     if not random_match:
         return reply
+
     start = int(random_match.group(1))
     end = int(random_match.group(2))
     return reply.replace(random_match.group(0), str(random.randint(start, end)))
@@ -324,7 +326,7 @@ def _fill_random(reply: str, pattern: str) -> str:
 
 def get_commands_in_cache_or_populate(
     channel_id: str, user: discord.abc.User
-) -> Dict[str, str]:
+) -> dict[str, str]:
     """The streamer's enabled commands as `!name`, each reply in the asker's words."""
     return {
         f"!{command}": parse_placeholders(reply, user)
@@ -334,19 +336,19 @@ def get_commands_in_cache_or_populate(
 
 def get_reply_in_cache_or_populate(
     channel_id: str, command: str, user: discord.abc.User
-) -> Optional[str]:
+) -> str | None:
     """The reply to one command in the asker's words; None when there is no such one."""
     reply = _channel_commands(channel_id).get(command)
     return parse_placeholders(reply, user) if reply else None
 
 
-def _channel_commands(channel_id: str) -> Dict[str, str]:
+def _channel_commands(channel_id: str) -> dict[str, str]:
     """The streamer's enabled commands by name, with their replies as written: cached a
     day, a streamer with none for a few minutes, a failure never (it raises)."""
     cache_key = constants.CACHE_STREAM_ELEMENTS_COMMANDS.format(channel_id=channel_id)
     cached = cache.get_data_from_redis(cache_key)
     if cached:
-        kept: Dict[str, str] = cached["commands"]
+        kept: dict[str, str] = cached["commands"]
         return kept
 
     try:
@@ -385,6 +387,7 @@ class StreamElementsFeature(GenericCogFeature):
         opened = await super().open(context)
         if opened.document is None:
             return opened
+
         title, info = await self._loaded(opened.document, context)
         return Opened(
             document=opened.document,
@@ -417,6 +420,7 @@ class StreamElementsFeature(GenericCogFeature):
             return self._info(locale, streamer, None)
         except Exception:
             return self._info(locale, streamer, None)
+
         if not commands:
             title, _count = self._info(locale, streamer, 0)
             return title, command_list(streamer, commands).empty_text(locale)
@@ -446,7 +450,7 @@ class StreamElementsFeature(GenericCogFeature):
     ) -> Mapping[str, Mapping[str, Any]]:
         """The streamer's Twitch user, in one request, and how many StreamElements
         commands it has, both asked at once."""
-        asked: dict[str, Awaitable[Optional[Mapping[str, Any]]]] = {}
+        asked: dict[str, Awaitable[Mapping[str, Any] | None]] = {}
         if "twitch" in lookup.services:
             asked["twitch"] = account_answer(
                 "twitch", find_streamer, lookup.value, "user_id"
@@ -481,13 +485,14 @@ class StreamElementsFeature(GenericCogFeature):
         streamer = document_values(document).get("streamer")
         if streamer == document_values(context.document).get("streamer"):
             return written
+
         document = await _with_channel(context.guild_id, document, payload["answers"])
         return replace(written, document=document)
 
 
 async def _logged(
     asked: Awaitable[Mapping[str, Any]], context: OpenContext
-) -> Optional[Mapping[str, Any]]:
+) -> Mapping[str, Any] | None:
     try:
         return await asked
     except Exception as error:

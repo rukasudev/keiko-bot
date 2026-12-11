@@ -23,6 +23,7 @@ from tests.behavioral.flows.levels import (
     NOON,
     CallClock,
     announcing,
+    asks_for_the_reset,
     asks_ranking,
     chatty_server,
     checkpoint_passes,
@@ -35,7 +36,6 @@ from tests.behavioral.flows.levels import (
     leaves,
     open_card,
     pair,
-    asks_for_the_reset,
     reset_phrase,
     resets_the_xp,
     says,
@@ -177,6 +177,7 @@ async def test_a_message_reads_the_xp_settings_from_keikos_memory_until_a_save(
     assert key not in asked
     if saved is None:
         return
+
     await keiko_writes()
     counted = stored_xp(deps.mongo_client, GUILD_ID, "771")["messages"]
     scenario = await scenario_factory(guild=guild).start_command("levels")
@@ -292,8 +293,11 @@ async def test_a_write_that_fails_for_one_member_loses_only_that_member(
     assert stored_xp(deps.mongo_client, GUILD_ID, "771")["level"] == 1
     assert stored_xp(deps.mongo_client, GUILD_ID, "772")["xp"] == "broken"
     assert (tally.lost - lost, tally.written - written) == (1, 1)
-    assert [event["actor"]["id"] for event in analytics_events
-            if event["type"] == "level.reached"] == ["771"]
+    assert [
+        event["actor"]["id"]
+        for event in analytics_events
+        if event["type"] == "level.reached"
+    ] == ["771"]
     assert len(guild.get_channel(100).get_all_messages()) == 1
 
 
@@ -326,7 +330,9 @@ async def test_a_member_who_leaves_and_a_call_while_xp_is_off_never_go_through_t
     for index in range(1000):
         service.gathered().add((elsewhere, str(index)), {"xp": 1})
         service.calls().put(elsewhere, "300", InCall(str(index), NOON, NOON, NOON))
-    members = [create_member(guild, id=800 + index, name=f"M{index}") for index in range(5)]
+    members = [
+        create_member(guild, id=800 + index, name=f"M{index}") for index in range(5)
+    ]
     _Counted.compared = 0
 
     for member in members:
@@ -361,9 +367,14 @@ async def test_the_reset_takes_the_roles_by_level_from_every_member_who_has_one(
 
     assert member_role not in holder.roles
     assert moderator not in other.roles
-    assert copy_text(
-        "levels.ui.responses.reset_confirm.description", "pt-br", members_with_xp="1"
-    ) in question
+    assert (
+        copy_text(
+            "levels.ui.responses.reset_confirm.description",
+            "pt-br",
+            members_with_xp="1",
+        )
+        in question
+    )
 
 
 async def test_asking_for_the_ranking_again_too_soon_is_answered_privately(
@@ -433,7 +444,9 @@ async def test_a_level_up_counts_on_the_day_of_the_message_not_of_the_write(
     seed(deps)
     ana = create_member(guild, id=771, name="Ana")
     seed_member_xp(deps.mongo_client, GUILD_ID, "771", xp=LEVEL_TOTALS[1] - 1)
-    clock = CallClock(monkeypatch, datetime(2026, 11, 24, 2, 59, 58, tzinfo=timezone.utc))
+    clock = CallClock(
+        monkeypatch, datetime(2026, 11, 24, 2, 59, 58, tzinfo=timezone.utc)
+    )
 
     await says(ana, guild.get_channel(100))
     clock.minutes_later(1)
@@ -469,7 +482,9 @@ async def test_a_late_event_of_a_call_never_moves_a_member_back(deps, monkeypatc
     assert in_calls(deps, "773") == (0, 0, 0)
 
 
-async def test_the_checkpoint_follows_a_member_in_a_call_keiko_missed(deps, monkeypatch):
+async def test_the_checkpoint_follows_a_member_in_a_call_keiko_missed(
+    deps, monkeypatch
+):
     """Broke as: a member whose joining Keiko never saw (an event lost, or left out
     at the ceiling until someone left) was never followed until they changed
     something in the call, so their time and their XP were never counted. Shared
@@ -520,7 +535,9 @@ def _custom_ids(view):
     """Every custom id a message's components carry, in order."""
     from tests.behavioral.harness.locators import walk_items
 
-    return [item.custom_id for item in walk_items(view) if getattr(item, "custom_id", None)]
+    return [
+        item.custom_id for item in walk_items(view) if getattr(item, "custom_id", None)
+    ]
 
 
 def _edits(view):

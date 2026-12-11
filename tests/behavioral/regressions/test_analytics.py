@@ -2,6 +2,7 @@
 windows in Redis, what is counted (a greeting, a change with the analytics off), the
 reports that read stored configuration, and the numbers `/admin insights`, `/admin
 guild`, `/admin overview`, the weekly digest and `/admin forget` show."""
+
 import re
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -41,7 +42,7 @@ FEATURE = "welcome_messages"
 LOCALE = "pt-br"
 
 
-def greeted_guild(db, *channels):
+def greeted_guild(database, *channels):
     guild = SimpleNamespace(
         id=GREETED_GUILD,
         system_channel=None,
@@ -50,7 +51,7 @@ def greeted_guild(db, *channels):
     )
     for channel in channels:
         channel.guild = guild
-    recorded_server(db, guild.id)
+    recorded_server(database, guild.id)
     return guild
 
 
@@ -77,24 +78,38 @@ def field(usage, key):
 
 def configure_birthdays(deps, guild_id, *, birthdays=1, default_message=True):
     """A guild configured through the real birthday flow, stored as it stores."""
-    seed_cog(deps.mongo_client, "reminders_birthday", {
-        "guild_id": guild_id,
-        "channel": f"chan-{guild_id}",
-        "mention": "everyone",
-        "notification_time": "09:00",
-        **({"default_message": {
-            "mode": "custom",
-            "title": "Happy birthday!",
-            "content": "{user} is one year older today",
-        }} if default_message else {}),
-    })
-    for index in range(birthdays):
-        deps.mongo_client.guild.members.insert_one({
-            "_id": f"{guild_id}:u{index}",
+    seed_cog(
+        deps.mongo_client,
+        "reminders_birthday",
+        {
             "guild_id": guild_id,
-            "user_id": f"u{index}",
-            "options": {"reminders_birthday": {"date": "03-15", "month": 3, "day": 15}},
-        })
+            "channel": f"chan-{guild_id}",
+            "mention": "everyone",
+            "notification_time": "09:00",
+            **(
+                {
+                    "default_message": {
+                        "mode": "custom",
+                        "title": "Happy birthday!",
+                        "content": "{user} is one year older today",
+                    }
+                }
+                if default_message
+                else {}
+            ),
+        },
+    )
+    for index in range(birthdays):
+        deps.mongo_client.guild.members.insert_one(
+            {
+                "_id": f"{guild_id}:u{index}",
+                "guild_id": guild_id,
+                "user_id": f"u{index}",
+                "options": {
+                    "reminders_birthday": {"date": "03-15", "month": 3, "day": 15}
+                },
+            }
+        )
 
 
 def flush_as_of(days):
@@ -108,12 +123,22 @@ def flush_as_of(days):
 
 def opened_and_completed(guild_id, session):
     record_event(
-        "feature.setup_opened", guild_id=guild_id, user_id="9", feature=FEATURE,
-        source="slash", session_id=session,
+        "feature.setup_opened",
+        guild_id=guild_id,
+        user_id="9",
+        feature=FEATURE,
+        source="slash",
+        session_id=session,
     )
     record_event(
-        "setup.completed", guild_id=guild_id, user_id="9", feature=FEATURE,
-        source="slash", session_id=session, duration_ms=1000, steps_viewed=3,
+        "setup.completed",
+        guild_id=guild_id,
+        user_id="9",
+        feature=FEATURE,
+        source="slash",
+        session_id=session,
+        duration_ms=1000,
+        steps_viewed=3,
     )
 
 
@@ -126,9 +151,15 @@ def refusing(name):
 
 @pytest.fixture
 def overview_bot(monkeypatch):
-    monkeypatch.setattr(cache, "redis_client", SimpleNamespace(
-        scan_iter=refusing("SCAN"), get=refusing("GET"), dbsize=lambda: 7,
-    ))
+    monkeypatch.setattr(
+        cache,
+        "redis_client",
+        SimpleNamespace(
+            scan_iter=refusing("SCAN"),
+            get=refusing("GET"),
+            dbsize=lambda: 7,
+        ),
+    )
     return SimpleNamespace(
         ready_time=datetime.now() - timedelta(hours=1),
         latency=0.05,
@@ -168,7 +199,9 @@ def test_the_attempt_window_ends_a_day_after_the_first_attempt(deps):
     deps.redis_client.advance(HOUR)
     after_the_window = analytics.count_attempt(COUNTED_GUILD, COUNTED_FEATURE)
 
-    assert after_the_window == 1, "the second attempt pushed the window's end a day away"
+    assert after_the_window == 1, (
+        "the second attempt pushed the window's end a day away"
+    )
     assert analytics.describe_attempt(after_the_window, COUNTED_FEATURE) is None
 
 
@@ -185,7 +218,9 @@ def test_a_later_count_keeps_the_ttl_the_first_one_set(deps):
     assert deps.redis_client.ttl(key) == WINDOW - HOUR
 
 
-async def test_a_greeting_discord_refused_is_never_counted_as_sent(deps, analytics_events):
+async def test_a_greeting_discord_refused_is_never_counted_as_sent(
+    deps, analytics_events
+):
     """A server is counted as greeted only once its greeting is on a channel.
 
     Broke as: `GreetingsView.send` emitted `guild.greeting_sent` with
@@ -346,14 +381,27 @@ def test_the_value_a_card_draws_is_not_a_value_a_guild_chose(deps):
 def test_a_choice_nobody_touched_is_not_a_choice_somebody_made(deps):
     """A config that never saved a mention is not one that chose to ping nobody,
     the way `bool(None)` once read as a `False` someone picked."""
-    seed_cog(deps.mongo_client, "reminders_birthday", {
-        "guild_id": "1", "channel": "c1",
-    })
-    seed_cog(deps.mongo_client, "reminders_birthday", {
-        "guild_id": "2", "channel": "c2", "mention": "none",
-    })
+    seed_cog(
+        deps.mongo_client,
+        "reminders_birthday",
+        {
+            "guild_id": "1",
+            "channel": "c1",
+        },
+    )
+    seed_cog(
+        deps.mongo_client,
+        "reminders_birthday",
+        {
+            "guild_id": "2",
+            "channel": "c2",
+            "mention": "none",
+        },
+    )
 
-    mention = field(wait(analytics_reports.config_usage("reminders_birthday")), "mention")
+    mention = field(
+        wait(analytics_reports.config_usage("reminders_birthday")), "mention"
+    )
 
     assert mention["filled"] == 1
     assert mention["values"] == {"none": 1}
@@ -362,25 +410,36 @@ def test_a_choice_nobody_touched_is_not_a_choice_somebody_made(deps):
 def test_a_setting_left_on_its_yaml_default_says_so_instead_of_reading_as_dead(deps):
     """No guild stores `mode`, because block_all is the default nobody changed."""
     for guild_id in ("1", "2"):
-        seed_cog(deps.mongo_client, "block_links", {
-            "guild_id": guild_id,
-            "allowed_links": {"values": ["youtube.com"]},
-            "answer": "no links here",
-        })
+        seed_cog(
+            deps.mongo_client,
+            "block_links",
+            {
+                "guild_id": guild_id,
+                "allowed_links": {"values": ["youtube.com"]},
+                "answer": "no links here",
+            },
+        )
 
     mode = field(wait(analytics_reports.config_usage("block_links")), "mode")
 
     assert mode["filled"] == 0
     assert mode["default"] == "block_all", "the YAML declares what the silence means"
 
-    description = wait(admin_analytics.build_config_usage_embed("block_links")).description
+    description = wait(
+        admin_analytics.build_config_usage_embed("block_links")
+    ).description
     assert "block_all" in description
 
 
 def test_a_setting_with_no_declared_default_stays_a_plain_zero(deps):
-    seed_cog(deps.mongo_client, "block_links", {
-        "guild_id": "1", "answer": "no links here",
-    })
+    seed_cog(
+        deps.mongo_client,
+        "block_links",
+        {
+            "guild_id": "1",
+            "answer": "no links here",
+        },
+    )
 
     usage = wait(analytics_reports.config_usage("block_links"))
     assert field(usage, "custom_links")["default"] is None
@@ -389,8 +448,12 @@ def test_a_setting_with_no_declared_default_stays_a_plain_zero(deps):
 def test_the_digest_never_prints_none_where_a_step_belongs(deps):
     """A setup abandoned on the opening screen reached no step at all."""
     record_event(
-        "feature.setup_opened", guild_id="1", user_id="9",
-        feature="reminders_birthday", source="slash", session_id="s1",
+        "feature.setup_opened",
+        guild_id="1",
+        user_id="9",
+        feature="reminders_birthday",
+        source="slash",
+        session_id="s1",
     )
     wait(analytics.flush())
     age_events(deps.mongo_client, datetime.now(timezone.utc) - timedelta(days=1))
@@ -448,8 +511,12 @@ def test_no_step_of_the_funnel_holds_more_servers_than_the_setups_opened(deps):
     wait(analytics.flush())
     deps.mongo_client.guild.analytics_events.delete_many({})
     record_event(
-        "feature.setup_opened", guild_id="103", user_id="9", feature=FEATURE,
-        source="slash", session_id="s103",
+        "feature.setup_opened",
+        guild_id="103",
+        user_id="9",
+        feature=FEATURE,
+        source="slash",
+        session_id="s103",
     )
     wait(analytics.flush())
 
@@ -487,8 +554,12 @@ def test_a_session_the_engine_closed_as_abandoned_is_counted_where_it_died(deps)
     session = dict(guild_id="131", user_id="9", feature=FEATURE, source="slash")
     record_event("feature.setup_opened", session_id="s131", **session)
     record_event(
-        "setup.step_viewed", session_id="s131", step_key="channel",
-        step_action="select", step_index=1, **session,
+        "setup.step_viewed",
+        session_id="s131",
+        step_key="channel",
+        step_action="select",
+        step_index=1,
+        **session,
     )
     record_event("setup.abandoned", session_id="s131", step_key="channel", **session)
     wait(analytics.flush())
@@ -504,8 +575,12 @@ async def test_the_overview_counts_commands_from_their_events_and_twitch_from_ke
 ):
     monkeypatch.setattr(admin, "servers_overview", answering({}))
     for _ in range(2):
-        record_event("command.invoked", guild_id="141", command="birthday", source="slash")
-    record_event("command.failed", guild_id="141", command="birthday", error_type="KeyError")
+        record_event(
+            "command.invoked", guild_id="141", command="birthday", source="slash"
+        )
+    record_event(
+        "command.failed", guild_id="141", command="birthday", error_type="KeyError"
+    )
     await analytics.flush()
     for login in ("gaules", "alanzoka"):
         deps.mongo_client.keiko.subscriptions.insert_one(
@@ -520,7 +595,9 @@ async def test_the_overview_counts_commands_from_their_events_and_twitch_from_ke
     assert "last 30 days" in usage_name, "the usage title names its window"
     usage = fields[usage_name]
     assert "birthday: **2** calls | **1** errors (50.0%)" in usage, usage
-    integrations = next(value for name, value in fields.items() if "Integrations" in name)
+    integrations = next(
+        value for name, value in fields.items() if "Integrations" in name
+    )
     assert "Twitch subs: **2** unique streamers" in integrations, integrations
 
 
@@ -528,8 +605,13 @@ def test_the_digest_says_which_sections_cover_ninety_days(deps):
     session = dict(guild_id="151", user_id="9", feature=FEATURE, source="slash")
     record_event("feature.setup_opened", session_id="s151", **session)
     record_event(
-        "setup.step_completed", session_id="s151", step_key="channel",
-        step_action="select", step_index=1, ms_on_step=4000, **session,
+        "setup.step_completed",
+        session_id="s151",
+        step_key="channel",
+        step_action="select",
+        step_index=1,
+        ms_on_step=4000,
+        **session,
     )
     record_event("setup.discarded", session_id="s151", step_key="channel", **session)
     wait(analytics.flush())
@@ -537,14 +619,20 @@ def test_the_digest_says_which_sections_cover_ninety_days(deps):
     description = wait(admin_digest.build_weekly_digest()).description
 
     assert "**⏱️ Slowest steps** (last 90 days)" in description, description
-    assert re.search(r"died at `[^`]+` \([^)]*, last 90 days\)", description), description
+    assert re.search(r"died at `[^`]+` \([^)]*, last 90 days\)", description), (
+        description
+    )
 
 
 def test_a_servers_story_reads_only_the_events_it_shows(deps, monkeypatch):
     for index in range(60):
         record_event(
-            "feature.setup_opened", guild_id="161", user_id="9", feature=FEATURE,
-            source="slash", session_id=f"s{index}",
+            "feature.setup_opened",
+            guild_id="161",
+            user_id="9",
+            feature=FEATURE,
+            source="slash",
+            session_id=f"s{index}",
         )
     wait(analytics.flush())
     collection = deps.mongo_client.events.interactions
@@ -553,9 +641,15 @@ def test_a_servers_story_reads_only_the_events_it_shows(deps, monkeypatch):
     def counting_find(*args, **kwargs):
         cursor = find(*args, **kwargs)
         iterate = cursor.__iter__
-        cursor.__class__ = type("Counted", (cursor.__class__,), {
-            "__iter__": lambda self: (yielded.append(row) or row for row in iterate()),
-        })
+        cursor.__class__ = type(
+            "Counted",
+            (cursor.__class__,),
+            {
+                "__iter__": lambda self: (
+                    yielded.append(row) or row for row in iterate()
+                ),
+            },
+        )
         return cursor
 
     monkeypatch.setattr(collection, "find", counting_find)
@@ -571,7 +665,9 @@ async def test_forgetting_a_server_erases_its_events_numbers_traces_and_records(
     record_event("feature.paused", guild_id="171", user_id="9", feature=FEATURE)
     await analytics.written()
     await analytics.flush()
-    deps.mongo_client.guild.blocked_links.insert_one({"guild_id": "171", "host": "x.io"})
+    deps.mongo_client.guild.blocked_links.insert_one(
+        {"guild_id": "171", "host": "x.io"}
+    )
     deps.mongo_client.guild.analytics_events.insert_one({"guild_id": "171"})
     deps.mongo_client.events[FEATURE].insert_one({"guild_id": "171"})
     deps.mongo_client.traces.runs.insert_one({"trace_id": "abc123", "guild_id": "171"})
@@ -586,7 +682,8 @@ async def test_forgetting_a_server_erases_its_events_numbers_traces_and_records(
     left = {
         f"{database}.{name}": deps.mongo_client[database][name].count_documents(
             {"guild_id": "171"}
-        ) + deps.mongo_client[database][name].count_documents({"_id": "171"})
+        )
+        + deps.mongo_client[database][name].count_documents({"_id": "171"})
         for database, name in (
             ("events", "changes"),
             ("events", "activity"),

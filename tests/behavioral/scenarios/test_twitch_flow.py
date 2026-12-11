@@ -22,7 +22,6 @@ import requests
 from app.core.commands import setup_features
 from app.core.utils import command_text, ml
 from app.data import data, wait
-from tests.helpers.components import card_texts
 from tests.behavioral.flows import twitch, youtube
 from tests.behavioral.flows.common import (
     GUILD_ID,
@@ -31,6 +30,7 @@ from tests.behavioral.flows.common import (
     write_message,
 )
 from tests.behavioral.harness.copy_keys import copy_text
+from tests.helpers.components import card_texts
 
 pytestmark = pytest.mark.behavioral
 
@@ -134,7 +134,9 @@ async def test_full_setup_subscribes_streamer(scenario_factory, deps, outside_de
     document = scenario.expect_persisted(
         "guild", twitch.FORM, {"guild_id": GUILD_ID}, {"enabled": True}
     )
-    streamers = [i["streamer"]["value"] for i in document["notifications"]["values"]]
+    streamers = [
+        item["streamer"]["value"] for item in document["notifications"]["values"]
+    ]
     assert streamers == ["gaules"]
     await scenario.finish()
 
@@ -153,7 +155,9 @@ async def test_a_streamer_typed_with_an_at_sign_is_found_and_saved_without_it(
     document = scenario.expect_persisted(
         "guild", twitch.FORM, {"guild_id": GUILD_ID}, {"enabled": True}
     )
-    streamers = [i["streamer"]["value"] for i in document["notifications"]["values"]]
+    streamers = [
+        item["streamer"]["value"] for item in document["notifications"]["values"]
+    ]
     assert streamers == ["gaules"]
     await scenario.finish()
 
@@ -388,10 +392,14 @@ async def test_removing_the_only_streamer_after_another_panel_added_one_drops_no
     await scenario.click("remove_this:notifications$0")
     deps.mongo_client.guild.cogs.update_one(
         {"_id": f"{GUILD_ID}:{twitch.FORM}"},
-        {"$set": {"options.notifications.values": [
-            twitch.notification("100", "gaules"),
-            twitch.notification("102", "cellbit"),
-        ]}},
+        {
+            "$set": {
+                "options.notifications.values": [
+                    twitch.notification("100", "gaules"),
+                    twitch.notification("102", "cellbit"),
+                ]
+            }
+        },
     )
 
     await scenario.click("remove_items")

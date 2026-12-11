@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Dict, Optional
 
 import requests
 
@@ -21,7 +20,7 @@ class NotionIntegration(IntegrationBase):
         description: str,
         command: str,
         author: str,
-        attachment_url: Optional[str],
+        attachment_url: str | None,
     ) -> requests.Response:
         url = "https://api.notion.com/v1/pages"
 
@@ -59,9 +58,9 @@ class NotionIntegration(IntegrationBase):
             message = None
         return str(message or response.text[:200])
 
-    def _headers(self) -> Dict[str, str]:
+    def _headers(self) -> dict[str, str]:
         return {
             "Authorization": f"Bearer {self.notion_token}",
             "Content-Type": "application/json",
-            "Notion-Version": "2022-06-28"
+            "Notion-Version": "2022-06-28",
         }

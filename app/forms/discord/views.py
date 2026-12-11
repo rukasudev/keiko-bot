@@ -207,11 +207,6 @@ class ValuesSelect:
         await self.dispatcher.handle(interaction, select.custom_id or "", chosen)
 
 
-def _channel_types(spec: Picker) -> list[discord.ChannelType]:
-    calls = [discord.ChannelType.voice, discord.ChannelType.stage_voice]
-    return [discord.ChannelType.text, *(calls if spec.calls else [])]
-
-
 class ChannelPicker(ValuesSelect, discord.ui.ChannelSelect[Any]):
     """A native channel select."""
 
@@ -232,6 +227,11 @@ class ChannelPicker(ValuesSelect, discord.ui.ChannelSelect[Any]):
             **kwargs,
         )
         self.dispatcher = dispatcher
+
+
+def _channel_types(spec: Picker) -> list[discord.ChannelType]:
+    calls = [discord.ChannelType.voice, discord.ChannelType.stage_voice]
+    return [discord.ChannelType.text, *(calls if spec.calls else [])]
 
 
 class RolePicker(ValuesSelect, discord.ui.RoleSelect[Any]):
@@ -264,6 +264,7 @@ class RolePicker(ValuesSelect, discord.ui.RoleSelect[Any]):
         if not self.available_only or guild is None or guild.me is None:
             await super().callback(interaction)
             return
+
         givable = givable_role_ids(guild)
         withheld = await withheld_roles(interaction, self.values)
         refused = {
@@ -342,29 +343,11 @@ PICKERS = {"channel": ChannelPicker, "role": RolePicker, "user": UserPicker}
 def _fit(text: str | None) -> str | None:
     if text in (None, ""):
         return None
+
     assert text is not None
     if len(text) <= DiscordLimits.SELECT_OPTION_TEXT:
         return text
     return f"{text[: DiscordLimits.SELECT_OPTION_TEXT - 1]}…"
-
-
-def _select_item(
-    dispatcher: Dispatcher, ids: Ids, component: Any
-) -> discord.ui.Item[Any]:
-    slot = component.slot or component.step_key
-    custom_id = ids(component.action, slot)
-
-    if isinstance(component, Picker):
-        picker_type = PICKERS[component.kind]
-        return picker_type(
-            dispatcher,
-            custom_id,
-            component,
-            min_values=1 if component.required else 0,
-            max_values=component.max_values,
-        )
-    assert isinstance(component, OptionSelect)
-    return OptionsPicker(dispatcher, custom_id, component)
 
 
 ANSWERING = ("confirm", "done")
@@ -391,13 +374,6 @@ class Ids:
             return custom_id
 
         return encode(self.session_id, self.revision, action, arg, copy)
-
-
-def _button(
-    dispatcher: Dispatcher, ids: Ids, spec: Button, **kwargs: Any
-) -> ActionButton:
-    action, _, arg = spec.action.partition(":")
-    return ActionButton(dispatcher, ids(action, arg or None), spec, **kwargs)
 
 
 def embed_of(screen: Screen) -> discord.Embed:
@@ -436,324 +412,31 @@ def view_of(screen: Screen, ids: Ids, dispatcher: Dispatcher) -> discord.ui.View
     return view
 
 
-def _action_rows(
-    items: Sequence[discord.ui.Item[Any]],
-) -> list[discord.ui.ActionRow[Any]]:
-    return [
-        discord.ui.ActionRow(*items[index : index + DiscordLimits.BUTTONS_PER_ROW])
-        for index in range(0, len(items), DiscordLimits.BUTTONS_PER_ROW)
-    ]
+def _button(
+    dispatcher: Dispatcher, ids: Ids, spec: Button, **kwargs: Any
+) -> ActionButton:
+    action, _, arg = spec.action.partition(":")
+    return ActionButton(dispatcher, ids(action, arg or None), spec, **kwargs)
 
 
-def _gallery(
-    container: discord.ui.Container[Any],
-    gallery: Gallery,
-    ids: Ids,
-    dispatcher: Dispatcher,
-    framed: bool = False,
-) -> None:
-    if not framed:
-        container.add_item(discord.ui.TextDisplay(gallery.header))
-    container.add_item(discord.ui.Separator())
+def _select_item(
+    dispatcher: Dispatcher, ids: Ids, component: Any
+) -> discord.ui.Item[Any]:
+    slot = component.slot or component.step_key
+    custom_id = ids(component.action, slot)
 
-    for index, design in enumerate(gallery.designs):
-        container.add_item(
-            discord.ui.TextDisplay(
-                f"{markdown.label(design.label)}\n{design.description}"
-            )
-        )
-        if design.preview_url:
-            container.add_item(
-                discord.ui.MediaGallery(
-                    discord.MediaGalleryItem(media=design.preview_url)
-                )
-            )
-        selecting = Pressed(f"design:{design.key}", gallery.select_label)
-        button = _button(
+    if isinstance(component, Picker):
+        picker_type = PICKERS[component.kind]
+        return picker_type(
             dispatcher,
-            ids,
-            one_button("design_gallery", "design", "select", selecting),
+            custom_id,
+            component,
+            min_values=1 if component.required else 0,
+            max_values=component.max_values,
         )
-        container.add_item(discord.ui.ActionRow(button))
 
-        if index < len(gallery.designs) - 1:
-            container.add_item(discord.ui.Separator())
-    container.add_item(discord.ui.Separator())
-    container.add_item(discord.ui.TextDisplay(gallery.footer))
-    container.add_item(discord.ui.Separator())
-
-
-def _card(
-    container: discord.ui.Container[Any],
-    card: Card,
-    ids: Ids,
-    dispatcher: Dispatcher,
-    framed: bool = False,
-) -> None:
-    if not framed:
-        _card_header(container, card)
-    for section in card.sections:
-        _card_section(container, section, ids, dispatcher)
-        container.add_item(discord.ui.Separator())
-
-
-def _card_header(container: discord.ui.Container[Any], card: Card) -> None:
-    header = card.header
-    lines = [markdown.title(header.title)]
-
-    if header.description:
-        lines.append(markdown.body(header.description))
-    lines += [markdown.body(line) for line in header.lines]
-    if header.thumbnail:
-        container.add_item(
-            discord.ui.Section(
-                *lines[:3], accessory=discord.ui.Thumbnail(header.thumbnail)
-            )
-        )
-        for line in lines[3:]:
-            container.add_item(discord.ui.TextDisplay(line))
-    else:
-        for line in lines:
-            container.add_item(discord.ui.TextDisplay(line))
-    container.add_item(discord.ui.Separator())
-
-
-def _card_section(
-    container: discord.ui.Container[Any],
-    section: SectionView,
-    ids: Ids,
-    dispatcher: Dispatcher,
-) -> None:
-    texts = (section.heading, section.description, *section.preview)
-    shown = "\n".join(line for line in texts if line)
-    beside = bool(shown) and section.beside and len(section.buttons) == 1
-    beside = beside and not section.controls
-    if beside:
-        button = _button(dispatcher, ids, section.buttons[0])
-        container.add_item(discord.ui.Section(shown, accessory=button))
-    elif shown and section.thumbnail:
-        _pictured(container, (shown, "\n".join(section.about)), section.thumbnail)
-    elif shown:
-        container.add_item(discord.ui.TextDisplay(shown))
-
-    if section.media and section.preview:
-        _picture(container, section.media)
-    for control in section.controls:
-        if isinstance(control, Choice):
-            _choice(container, control, ids, dispatcher)
-            continue
-        container.add_item(discord.ui.ActionRow(_select_item(dispatcher, ids, control)))
-    if section.media and not section.preview:
-        _picture(container, section.media)
-    if section.buttons and not beside:
-        buttons = [_button(dispatcher, ids, spec) for spec in section.buttons]
-        container.add_item(discord.ui.ActionRow(*buttons))
-
-
-def _picture(container: discord.ui.Container[Any], media: str) -> None:
-    container.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem(media=media)))
-
-
-def _pictured(
-    container: discord.ui.Container[Any], texts: Sequence[str], picture: str
-) -> None:
-    shown = [text for text in texts if text]
-    beside: discord.ui.Thumbnail[Any] = discord.ui.Thumbnail(picture)
-    container.add_item(discord.ui.Section(*shown, accessory=beside))
-
-
-def _panel(
-    container: discord.ui.Container[Any], panel: Panel, ids: Ids, dispatcher: Dispatcher
-) -> None:
-    for index, group in enumerate(panel.groups):
-        accessory = _beside_heading(group, ids, dispatcher)
-        if group.parts:
-            _panel_parts(container, panel, group, ids, dispatcher)
-        elif group.actions:
-            if group.lines:
-                body = "\n".join(group.lines)
-                apart = bool(group.heading) or index == 0 or group.apart
-                _group_row(container, body, accessory, group, apart)
-        elif group.lines:
-            if accessory is None and group.key:
-                editing = Pressed(f"edit:{group.key}", panel.edit_label)
-                spec = one_button("panel", "block", "edit", editing)
-                accessory = _button(dispatcher, ids, spec)
-            body = "\n".join(group.lines)
-            _group_row(container, body, accessory, group, not group.joined)
-        _setting_select(container, group, ids, dispatcher)
-        if group.media:
-            container.add_item(
-                discord.ui.MediaGallery(discord.MediaGalleryItem(media=group.media))
-            )
-        if group.actions:
-            row = [_button(dispatcher, ids, spec) for spec in group.actions]
-            container.add_item(discord.ui.ActionRow(*row))
-        _toggles(container, group, ids, dispatcher)
-
-    if panel.info:
-        titled = f"{markdown.block_heading(panel.info_title)}\n"
-        heading = titled if panel.info_title else ""
-        action = panel.info_action
-        accessory = _button(dispatcher, ids, action) if action is not None else None
-        card_row(container, f"{heading}{panel.info}", accessory)
-    container.add_item(discord.ui.Separator())
-
-
-def _group_row(
-    container: discord.ui.Container[Any],
-    body: str,
-    accessory: ActionButton | None,
-    group: PanelGroup,
-    separated: bool = True,
-) -> None:
-    if not group.thumbnail or accessory is not None:
-        card_row(container, body, accessory, separated)
-        return
-
-    last = container.children[-1] if container.children else None
-    if separated and not isinstance(last, discord.ui.ActionRow):
-        _separated(container, separated)
-    _pictured(container, (body,), group.thumbnail)
-
-
-def _separated(container: discord.ui.Container[Any], separated: bool) -> None:
-    last = container.children[-1] if container.children else None
-    if separated and not isinstance(last, discord.ui.Separator):
-        container.add_item(discord.ui.Separator())
-
-
-def _beside_heading(
-    group: PanelGroup, ids: Ids, dispatcher: Dispatcher
-) -> ActionButton | None:
-    return _button(dispatcher, ids, group.button) if group.button else None
-
-
-def _setting_select(
-    container: discord.ui.Container[Any],
-    group: PanelGroup,
-    ids: Ids,
-    dispatcher: Dispatcher,
-) -> None:
-    if group.select is not None:
-        row = discord.ui.ActionRow(_select_item(dispatcher, ids, group.select))
-        container.add_item(row)
-
-
-def _toggles(
-    container: discord.ui.Container[Any],
-    group: PanelGroup,
-    ids: Ids,
-    dispatcher: Dispatcher,
-) -> None:
-    """One button per choice, lit when it is on and asking for the other state."""
-    items = [
-        _button(
-            dispatcher,
-            ids,
-            Button(
-                option.label,
-                f"{'turn_off' if option.selected else 'turn_on'}:"
-                f"{group.choice_target}={option.value}",
-                option_style("group", option.selected),
-            ),
-        )
-        for option in group.choices
-    ]
-    row = view_constants.CHOICE_BUTTONS_PER_ROW
-    for index in range(0, len(items), row):
-        container.add_item(discord.ui.ActionRow(*items[index : index + row]))
-
-
-def _panel_parts(
-    container: discord.ui.Container[Any],
-    panel: Panel,
-    group: PanelGroup,
-    ids: Ids,
-    dispatcher: Dispatcher,
-) -> None:
-    if group.lines:
-        accessory = _beside_heading(group, ids, dispatcher)
-        card_row(container, "\n".join(group.lines), accessory)
-    for index, part in enumerate(group.parts):
-        editing = Pressed(part.button, panel.edit_label)
-        spec = part.beside or one_button("panel", "block", "edit", editing)
-        if part.thumbnail:
-            _separated(container, index == 0 and not group.lines)
-            _pictured(container, ("\n".join(part.lines), *part.about), part.thumbnail)
-            row = [_button(dispatcher, ids, spec)]
-            row += [_button(dispatcher, ids, action) for action in part.actions]
-            container.add_item(discord.ui.ActionRow(*row))
-            continue
-        card_row(
-            container,
-            "\n".join(part.lines if part.media else (*part.lines, *part.body)),
-            _button(dispatcher, ids, spec),
-            separated=index == 0 and not group.lines,
-        )
-        if part.media:
-            _picture(container, part.media)
-        if part.body and part.media:
-            container.add_item(discord.ui.TextDisplay("\n".join(part.body)))
-        if part.actions:
-            row = [_button(dispatcher, ids, action) for action in part.actions]
-            container.add_item(discord.ui.ActionRow(*row))
-
-
-def _picker_screen(
-    container: discord.ui.Container[Any],
-    screen: Screen,
-    ids: Ids,
-    dispatcher: Dispatcher,
-) -> None:
-    if screen.frame is None:
-        shown = screen.thumbnail or (
-            component_picture(screen.component) if screen.component else ""
-        )
-        card_header(container, screen.title, screen.description, shown)
-    for field in screen.fields:
-        shown = f"{markdown.label(field.name)}\n{field.value}"
-        container.add_item(discord.ui.TextDisplay(shown))
-    for component in screen.components:
-        if isinstance(component, (Picker, OptionSelect)):
-            container.add_item(
-                discord.ui.ActionRow(_select_item(dispatcher, ids, component))
-            )
-        elif isinstance(component, Choice):
-            _choice(container, component, ids, dispatcher)
-
-
-def _choice(
-    container: discord.ui.Container[Any],
-    choice: Choice,
-    ids: Ids,
-    dispatcher: Dispatcher,
-) -> None:
-    action = f"set:{choice.slot}=" if choice.slot else "pick:"
-    if choice.button_label:
-        for option in choice.options:
-            style = option_style("single_choice", option.selected, option.style)
-            named = choice.chosen_label if option.selected else ""
-            spec = Button(
-                named or choice.button_label, f"{action}{option.value}", style
-            )
-            emoji = leading_emoji(option.label)
-            name = markdown.label(without_leading_emoji(option.label).strip())
-            named = f"{emoji} {name}" if emoji else name
-            body = f"{named}\n{option.description}"
-            card_row(container, body, _button(dispatcher, ids, spec))
-        return
-    buttons = [
-        _button(
-            dispatcher,
-            ids,
-            Button(option.label, f"{action}{option.value}", option.style),
-        )
-        for option in choice.options
-    ]
-    row = view_constants.CHOICE_BUTTONS_PER_ROW
-    for index in range(0, len(buttons), row):
-        container.add_item(discord.ui.ActionRow(*buttons[index : index + row]))
+    assert isinstance(component, OptionSelect)
+    return OptionsPicker(dispatcher, custom_id, component)
 
 
 def _colour(screen: Screen) -> str | None:
@@ -761,11 +444,6 @@ def _colour(screen: Screen) -> str | None:
     if screen.color or not screen.component:
         return screen.color
     return component_accent(screen.component)
-
-
-def _accent(screen: Screen) -> discord.Colour | None:
-    shown = _colour(screen)
-    return discord.Colour(int(shown, 16)) if shown else None
 
 
 def framed_pictures(screen: Screen) -> tuple[Asset, ...]:
@@ -818,30 +496,6 @@ def _strip(number: int, count: int) -> Asset:
     return Asset(name, name, strip_png(number, count))
 
 
-def _frame(
-    container: discord.ui.Container[Any], screen: Screen, links: Mapping[str, str]
-) -> None:
-    frame = screen.frame
-    assert frame is not None
-    card_header(container, frame.title, frame.description, frame.thumbnail)
-    for picture in framed_pictures(screen):
-        drawn = links.get(picture.key) or f"attachment://{picture.filename}"
-        container.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem(drawn)))
-    container.add_item(discord.ui.Separator())
-    title, lines = screen.title, [screen.description]
-    first = screen.components[0] if screen.components else None
-
-    if not (title or screen.description) and isinstance(first, Card):
-        title, lines = first.header.title, [first.header.description]
-        lines += list(first.header.lines)
-    elif not (title or screen.description) and isinstance(first, Panel):
-        title, lines = first.title, [first.intro]
-    shown = [markdown.subtitle(title)] if title else []
-    shown += [markdown.body(line) for line in lines if line]
-    if shown:
-        container.add_item(discord.ui.TextDisplay("\n".join(shown)))
-
-
 class Drawing(discord.ui.LayoutView):
     """A Components V2 view that keeps the `Screen` it was drawn from."""
 
@@ -892,6 +546,356 @@ def layout_of(
     for row in _action_rows(action_buttons):
         view.add_item(row)
     return view
+
+
+def _frame(
+    container: discord.ui.Container[Any], screen: Screen, links: Mapping[str, str]
+) -> None:
+    frame = screen.frame
+    assert frame is not None
+    card_header(container, frame.title, frame.description, frame.thumbnail)
+    for picture in framed_pictures(screen):
+        drawn = links.get(picture.key) or f"attachment://{picture.filename}"
+        container.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem(drawn)))
+    container.add_item(discord.ui.Separator())
+    title, lines = screen.title, [screen.description]
+    first = screen.components[0] if screen.components else None
+
+    if not (title or screen.description) and isinstance(first, Card):
+        title, lines = first.header.title, [first.header.description]
+        lines += list(first.header.lines)
+    elif not (title or screen.description) and isinstance(first, Panel):
+        title, lines = first.title, [first.intro]
+    shown = [markdown.subtitle(title)] if title else []
+    shown += [markdown.body(line) for line in lines if line]
+    if shown:
+        container.add_item(discord.ui.TextDisplay("\n".join(shown)))
+
+
+def _accent(screen: Screen) -> discord.Colour | None:
+    shown = _colour(screen)
+    return discord.Colour(int(shown, 16)) if shown else None
+
+
+def _picker_screen(
+    container: discord.ui.Container[Any],
+    screen: Screen,
+    ids: Ids,
+    dispatcher: Dispatcher,
+) -> None:
+    if screen.frame is None:
+        shown = screen.thumbnail or (
+            component_picture(screen.component) if screen.component else ""
+        )
+        card_header(container, screen.title, screen.description, shown)
+    for field in screen.fields:
+        shown = f"{markdown.label(field.name)}\n{field.value}"
+        container.add_item(discord.ui.TextDisplay(shown))
+    for component in screen.components:
+        if isinstance(component, (Picker, OptionSelect)):
+            container.add_item(
+                discord.ui.ActionRow(_select_item(dispatcher, ids, component))
+            )
+        elif isinstance(component, Choice):
+            _choice(container, component, ids, dispatcher)
+
+
+def _choice(
+    container: discord.ui.Container[Any],
+    choice: Choice,
+    ids: Ids,
+    dispatcher: Dispatcher,
+) -> None:
+    action = f"set:{choice.slot}=" if choice.slot else "pick:"
+    if choice.button_label:
+        for option in choice.options:
+            style = option_style("single_choice", option.selected, option.style)
+            named = choice.chosen_label if option.selected else ""
+            spec = Button(
+                named or choice.button_label, f"{action}{option.value}", style
+            )
+            emoji = leading_emoji(option.label)
+            name = markdown.label(without_leading_emoji(option.label).strip())
+            named = f"{emoji} {name}" if emoji else name
+            body = f"{named}\n{option.description}"
+            card_row(container, body, _button(dispatcher, ids, spec))
+        return
+
+    buttons = [
+        _button(
+            dispatcher,
+            ids,
+            Button(option.label, f"{action}{option.value}", option.style),
+        )
+        for option in choice.options
+    ]
+    row = view_constants.CHOICE_BUTTONS_PER_ROW
+    for index in range(0, len(buttons), row):
+        container.add_item(discord.ui.ActionRow(*buttons[index : index + row]))
+
+
+def _panel(
+    container: discord.ui.Container[Any], panel: Panel, ids: Ids, dispatcher: Dispatcher
+) -> None:
+    for index, group in enumerate(panel.groups):
+        accessory = _beside_heading(group, ids, dispatcher)
+        if group.parts:
+            _panel_parts(container, panel, group, ids, dispatcher)
+        elif group.actions:
+            if group.lines:
+                body = "\n".join(group.lines)
+                apart = bool(group.heading) or index == 0 or group.apart
+                _group_row(container, body, accessory, group, apart)
+        elif group.lines:
+            if accessory is None and group.key:
+                editing = Pressed(f"edit:{group.key}", panel.edit_label)
+                spec = one_button("panel", "block", "edit", editing)
+                accessory = _button(dispatcher, ids, spec)
+            body = "\n".join(group.lines)
+            _group_row(container, body, accessory, group, not group.joined)
+        _setting_select(container, group, ids, dispatcher)
+        if group.media:
+            container.add_item(
+                discord.ui.MediaGallery(discord.MediaGalleryItem(media=group.media))
+            )
+        if group.actions:
+            row = [_button(dispatcher, ids, spec) for spec in group.actions]
+            container.add_item(discord.ui.ActionRow(*row))
+        _toggles(container, group, ids, dispatcher)
+
+    if panel.info:
+        titled = f"{markdown.block_heading(panel.info_title)}\n"
+        heading = titled if panel.info_title else ""
+        action = panel.info_action
+        accessory = _button(dispatcher, ids, action) if action is not None else None
+        card_row(container, f"{heading}{panel.info}", accessory)
+    container.add_item(discord.ui.Separator())
+
+
+def _beside_heading(
+    group: PanelGroup, ids: Ids, dispatcher: Dispatcher
+) -> ActionButton | None:
+    return _button(dispatcher, ids, group.button) if group.button else None
+
+
+def _panel_parts(
+    container: discord.ui.Container[Any],
+    panel: Panel,
+    group: PanelGroup,
+    ids: Ids,
+    dispatcher: Dispatcher,
+) -> None:
+    if group.lines:
+        accessory = _beside_heading(group, ids, dispatcher)
+        card_row(container, "\n".join(group.lines), accessory)
+    for index, part in enumerate(group.parts):
+        editing = Pressed(part.button, panel.edit_label)
+        spec = part.beside or one_button("panel", "block", "edit", editing)
+        if part.thumbnail:
+            _separated(container, index == 0 and not group.lines)
+            _pictured(container, ("\n".join(part.lines), *part.about), part.thumbnail)
+            row = [_button(dispatcher, ids, spec)]
+            row += [_button(dispatcher, ids, action) for action in part.actions]
+            container.add_item(discord.ui.ActionRow(*row))
+            continue
+        card_row(
+            container,
+            "\n".join(part.lines if part.media else (*part.lines, *part.body)),
+            _button(dispatcher, ids, spec),
+            separated=index == 0 and not group.lines,
+        )
+        if part.media:
+            _picture(container, part.media)
+        if part.body and part.media:
+            container.add_item(discord.ui.TextDisplay("\n".join(part.body)))
+        if part.actions:
+            row = [_button(dispatcher, ids, action) for action in part.actions]
+            container.add_item(discord.ui.ActionRow(*row))
+
+
+def _picture(container: discord.ui.Container[Any], media: str) -> None:
+    container.add_item(discord.ui.MediaGallery(discord.MediaGalleryItem(media=media)))
+
+
+def _pictured(
+    container: discord.ui.Container[Any], texts: Sequence[str], picture: str
+) -> None:
+    shown = [text for text in texts if text]
+    beside: discord.ui.Thumbnail[Any] = discord.ui.Thumbnail(picture)
+    container.add_item(discord.ui.Section(*shown, accessory=beside))
+
+
+def _separated(container: discord.ui.Container[Any], separated: bool) -> None:
+    last = container.children[-1] if container.children else None
+    if separated and not isinstance(last, discord.ui.Separator):
+        container.add_item(discord.ui.Separator())
+
+
+def _toggles(
+    container: discord.ui.Container[Any],
+    group: PanelGroup,
+    ids: Ids,
+    dispatcher: Dispatcher,
+) -> None:
+    """One button per choice, lit when it is on and asking for the other state."""
+    items = [
+        _button(
+            dispatcher,
+            ids,
+            Button(
+                option.label,
+                f"{'turn_off' if option.selected else 'turn_on'}:"
+                f"{group.choice_target}={option.value}",
+                option_style("group", option.selected),
+            ),
+        )
+        for option in group.choices
+    ]
+    row = view_constants.CHOICE_BUTTONS_PER_ROW
+    for index in range(0, len(items), row):
+        container.add_item(discord.ui.ActionRow(*items[index : index + row]))
+
+
+def _setting_select(
+    container: discord.ui.Container[Any],
+    group: PanelGroup,
+    ids: Ids,
+    dispatcher: Dispatcher,
+) -> None:
+    if group.select is not None:
+        row = discord.ui.ActionRow(_select_item(dispatcher, ids, group.select))
+        container.add_item(row)
+
+
+def _group_row(
+    container: discord.ui.Container[Any],
+    body: str,
+    accessory: ActionButton | None,
+    group: PanelGroup,
+    separated: bool = True,
+) -> None:
+    if not group.thumbnail or accessory is not None:
+        card_row(container, body, accessory, separated)
+        return
+
+    last = container.children[-1] if container.children else None
+    if separated and not isinstance(last, discord.ui.ActionRow):
+        _separated(container, separated)
+    _pictured(container, (body,), group.thumbnail)
+
+
+def _card(
+    container: discord.ui.Container[Any],
+    card: Card,
+    ids: Ids,
+    dispatcher: Dispatcher,
+    framed: bool = False,
+) -> None:
+    if not framed:
+        _card_header(container, card)
+    for section in card.sections:
+        _card_section(container, section, ids, dispatcher)
+        container.add_item(discord.ui.Separator())
+
+
+def _card_section(
+    container: discord.ui.Container[Any],
+    section: SectionView,
+    ids: Ids,
+    dispatcher: Dispatcher,
+) -> None:
+    texts = (section.heading, section.description, *section.preview)
+    shown = "\n".join(line for line in texts if line)
+    beside = bool(shown) and section.beside and len(section.buttons) == 1
+    beside = beside and not section.controls
+    if beside:
+        button = _button(dispatcher, ids, section.buttons[0])
+        container.add_item(discord.ui.Section(shown, accessory=button))
+    elif shown and section.thumbnail:
+        _pictured(container, (shown, "\n".join(section.about)), section.thumbnail)
+    elif shown:
+        container.add_item(discord.ui.TextDisplay(shown))
+
+    if section.media and section.preview:
+        _picture(container, section.media)
+    for control in section.controls:
+        if isinstance(control, Choice):
+            _choice(container, control, ids, dispatcher)
+            continue
+        container.add_item(discord.ui.ActionRow(_select_item(dispatcher, ids, control)))
+    if section.media and not section.preview:
+        _picture(container, section.media)
+    if section.buttons and not beside:
+        buttons = [_button(dispatcher, ids, spec) for spec in section.buttons]
+        container.add_item(discord.ui.ActionRow(*buttons))
+
+
+def _card_header(container: discord.ui.Container[Any], card: Card) -> None:
+    header = card.header
+    lines = [markdown.title(header.title)]
+
+    if header.description:
+        lines.append(markdown.body(header.description))
+    lines += [markdown.body(line) for line in header.lines]
+    if header.thumbnail:
+        container.add_item(
+            discord.ui.Section(
+                *lines[:3], accessory=discord.ui.Thumbnail(header.thumbnail)
+            )
+        )
+        for line in lines[3:]:
+            container.add_item(discord.ui.TextDisplay(line))
+    else:
+        for line in lines:
+            container.add_item(discord.ui.TextDisplay(line))
+    container.add_item(discord.ui.Separator())
+
+
+def _gallery(
+    container: discord.ui.Container[Any],
+    gallery: Gallery,
+    ids: Ids,
+    dispatcher: Dispatcher,
+    framed: bool = False,
+) -> None:
+    if not framed:
+        container.add_item(discord.ui.TextDisplay(gallery.header))
+    container.add_item(discord.ui.Separator())
+
+    for index, design in enumerate(gallery.designs):
+        container.add_item(
+            discord.ui.TextDisplay(
+                f"{markdown.label(design.label)}\n{design.description}"
+            )
+        )
+        if design.preview_url:
+            container.add_item(
+                discord.ui.MediaGallery(
+                    discord.MediaGalleryItem(media=design.preview_url)
+                )
+            )
+        selecting = Pressed(f"design:{design.key}", gallery.select_label)
+        button = _button(
+            dispatcher,
+            ids,
+            one_button("design_gallery", "design", "select", selecting),
+        )
+        container.add_item(discord.ui.ActionRow(button))
+
+        if index < len(gallery.designs) - 1:
+            container.add_item(discord.ui.Separator())
+    container.add_item(discord.ui.Separator())
+    container.add_item(discord.ui.TextDisplay(gallery.footer))
+    container.add_item(discord.ui.Separator())
+
+
+def _action_rows(
+    items: Sequence[discord.ui.Item[Any]],
+) -> list[discord.ui.ActionRow[Any]]:
+    return [
+        discord.ui.ActionRow(*items[index : index + DiscordLimits.BUTTONS_PER_ROW])
+        for index in range(0, len(items), DiscordLimits.BUTTONS_PER_ROW)
+    ]
 
 
 def _whole_headings(container: discord.ui.Container[Any]) -> None:
@@ -1112,8 +1116,10 @@ def finalized_layout(view: discord.ui.LayoutView) -> discord.ui.LayoutView:
     def kept(child: Any) -> list[Any]:
         if isinstance(child, discord.ui.ActionRow):
             return []
+
         if isinstance(getattr(child, "accessory", None), discord.ui.Button):
             return list(child.children)
+
         if isinstance(child, discord.ui.Container):
             strip(child)
         return [child]

@@ -20,7 +20,7 @@ from tests.helpers.copy import SAMPLE
 ONE = SAMPLE.replace("sample.facts.", "one.facts.")
 
 LOCALES = i18n.locales()
-OK = "ok:\n  en-us: Ok\n  pt-br: Ok\n"
+OK_TEXT = "ok:\n  en-us: Ok\n  pt-br: Ok\n"
 Files = Callable[..., None]
 COMMAND = "app/commands/one/copy.yml"
 
@@ -63,8 +63,8 @@ def test_a_command_copy_loads_under_its_key(copy_files: Files) -> None:
 
 def test_a_key_defined_in_two_files_names_both(copy_files: Files) -> None:
     copy_files(
-        ("app/languages/texts.yml", "texts", OK),
-        (COMMAND, "texts", OK),
+        ("app/languages/texts.yml", "texts", OK_TEXT),
+        (COMMAND, "texts", OK_TEXT),
     )
 
     with pytest.raises(i18n.CopyError) as error:
@@ -79,7 +79,7 @@ def test_a_key_in_one_file_and_a_block_in_another_names_both(
 ) -> None:
     block = "ok:\n  label:\n    en-us: Ok\n    pt-br: Ok\n"
     copy_files(
-        ("app/languages/texts.yml", "texts", OK),
+        ("app/languages/texts.yml", "texts", OK_TEXT),
         (COMMAND, "texts", block),
     )
 
@@ -92,7 +92,7 @@ def test_a_key_in_one_file_and_a_block_in_another_names_both(
 
 
 def test_a_key_written_twice_in_one_file_is_refused(copy_files: Files) -> None:
-    copy_files((COMMAND, "one", OK + OK))
+    copy_files((COMMAND, "one", OK_TEXT + OK_TEXT))
 
     with pytest.raises(i18n.CopyError, match="ok twice"):
         i18n.collect("en-us")
@@ -106,7 +106,7 @@ def test_a_text_missing_a_locale_is_refused(copy_files: Files) -> None:
 
 
 def test_a_text_in_a_locale_keiko_does_not_speak_is_refused(copy_files: Files) -> None:
-    copy_files((COMMAND, "one", OK + "  es-es: Vale\n"))
+    copy_files((COMMAND, "one", OK_TEXT + "  es-es: Vale\n"))
 
     with pytest.raises(i18n.CopyError, match="one.ok: es-es is no locale"):
         i18n.collect("en-us")
@@ -164,8 +164,10 @@ def _one_locale_texts(node: Any, where: str = "") -> list[str]:
             for index, item in enumerate(node)
             for found in _one_locale_texts(item, f"{where}[{index}]")
         ]
+
     if not isinstance(node, dict):
         return []
+
     named = {str(key) for key in node if i18n.LOCALE_NAME.fullmatch(str(key))}
     if named and named != set(LOCALES):
         return [f"{where}: {sorted(named)}"]

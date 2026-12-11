@@ -1,6 +1,7 @@
 """The Redis cleanup of retired key families and the check that every key has a role."""
 
-from typing import Any, Iterator, List
+from collections.abc import Iterator
+from typing import Any
 
 from app.constants import Migrations as constants
 from app.migrations.runner import Report
@@ -23,8 +24,8 @@ def cleanup(client: Any, report: Report, dry_run: bool = False) -> bool:
 def check(client: Any, report: Report) -> bool:
     """Fail on a key that never expires; list, as a warning, a key outside the four
     roles that expires on its own."""
-    outside: List[str] = []
-    lasting: List[str] = []
+    outside: list[str] = []
+    lasting: list[str] = []
     for batch in _batches(client, "*"):
         pipeline = client.pipeline(transaction=False)
         for key in batch:
@@ -42,7 +43,7 @@ def check(client: Any, report: Report) -> bool:
     return not lasting
 
 
-def _tell(report: Report, status: str, keys: List[str], problem: str) -> None:
+def _tell(report: Report, status: str, keys: list[str], problem: str) -> None:
     if not keys:
         report.line("ok", f"no key {problem}")
         return
@@ -51,8 +52,8 @@ def _tell(report: Report, status: str, keys: List[str], problem: str) -> None:
     report.line(status, f"{len(keys)} key(s) {problem}: {', '.join(shown)}")
 
 
-def _batches(client: Any, pattern: str) -> Iterator[List[str]]:
-    batch: List[str] = []
+def _batches(client: Any, pattern: str) -> Iterator[list[str]]:
+    batch: list[str] = []
     for key in client.scan_iter(match=pattern, count=constants.REDIS_SCAN_BATCH):
         batch.append(key)
         if len(batch) == constants.REDIS_SCAN_BATCH:

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import cache
 from itertools import product
 from pathlib import Path
-from typing import Annotated, Any, Literal, Protocol, TypeVar, Union, get_args
+from typing import Annotated, Any, Literal, Protocol, TypeVar, get_args
 
 from pydantic import (
     BaseModel,
@@ -571,7 +571,7 @@ class PreviewContext(Node):
     )
 
 
-PreviewToken = Union[PreviewAnswer, PreviewContext]
+PreviewToken = PreviewAnswer | PreviewContext
 
 
 class SectionKeys(Node):
@@ -981,6 +981,7 @@ class SectionBase(Node):
         """True when the section belongs on a card whose answers are `saved` or not."""
         if self.appears_in == "setup":
             return not saved
+
         if self.appears_in == "panel":
             return saved
         return True
@@ -1726,21 +1727,19 @@ class ValueTextsSection(PressedSection):
 
 
 Section = Annotated[
-    Union[
-        TitleContentSection,
-        FileUploadSection,
-        ChannelSelectSection,
-        UserSelectSection,
-        ValueSelectSection,
-        ModalInputSection,
-        MultiSelectSection,
-        SelectsSection,
-        ListSection,
-        GroupSection,
-        DesignSection,
-        MessagesSection,
-        ValueTextsSection,
-    ],
+    TitleContentSection
+    | FileUploadSection
+    | ChannelSelectSection
+    | UserSelectSection
+    | ValueSelectSection
+    | ModalInputSection
+    | MultiSelectSection
+    | SelectsSection
+    | ListSection
+    | GroupSection
+    | DesignSection
+    | MessagesSection
+    | ValueTextsSection,
     Field(discriminator="type"),
 ]
 
@@ -2297,6 +2296,7 @@ class CardStep(ContentStep):
         """The style of the field's format, or the style of what owns its key."""
         if field.format is not None:
             return stored_style(field.format)
+
         owner = self._owners().get(field.key)
         return owner[1] if owner else None
 
@@ -2335,6 +2335,7 @@ class Unique(Node):
         """The value two items are told apart by, None for no value."""
         if value in (None, ""):
             return None
+
         rule = NORMALIZERS.get(self.normalize.name) if self.normalize else None
         return rule.apply(str(value)) if rule else str(value)
 
@@ -2389,6 +2390,7 @@ class ItemsSpec(Node):
         """True when two values of the unique key make one item, as it compares them."""
         if self.unique is None:
             return False
+
         compared = self.unique.compared(value)
         return compared is not None and compared == self.unique.compared(other)
 
@@ -2543,7 +2545,7 @@ class ListStep(ContentStep):
 
 
 Step = Annotated[
-    Union[IntroStep, TextStep, SingleChoiceStep, CardStep, ListStep, ReviewStep],
+    IntroStep | TextStep | SingleChoiceStep | CardStep | ListStep | ReviewStep,
     Field(discriminator="type"),
 ]
 
@@ -2573,28 +2575,6 @@ def listed_on_cards(steps: Sequence[Step]) -> frozenset[str]:
         if isinstance(step, CardStep)
         for section in step.sections
         if section.adds_to()
-    )
-
-
-def _essential(section: Section, card: CardStep, required: set[str]) -> bool:
-    keys = {*owned_keys(section), section.adds_to()} - {""}
-    conditional = {
-        key
-        for item in card.required.overrides
-        if _shown_while(section, item.when, card)
-        for key in item.named()
-    }
-    seeded = keys & set(card.defaults)
-    return bool(keys & (required | conditional) or seeded) or section.keeps_a_default()
-
-
-def _shown_while(section: Section, rule: When, card: CardStep) -> bool:
-    if section.when is None:
-        return True
-
-    return any(
-        scope is None or (evaluate(section.when, scope) and evaluate(rule, scope))
-        for scope in _branches(card, (rule,))
     )
 
 
@@ -2656,6 +2636,28 @@ def can_stay_empty(card: CardStep, review: Required | None = None) -> frozenset[
         grown = len(essential) > before
     return frozenset(
         section.key for section in card.sections if section.key not in essential
+    )
+
+
+def _essential(section: Section, card: CardStep, required: set[str]) -> bool:
+    keys = {*owned_keys(section), section.adds_to()} - {""}
+    conditional = {
+        key
+        for item in card.required.overrides
+        if _shown_while(section, item.when, card)
+        for key in item.named()
+    }
+    seeded = keys & set(card.defaults)
+    return bool(keys & (required | conditional) or seeded) or section.keeps_a_default()
+
+
+def _shown_while(section: Section, rule: When, card: CardStep) -> bool:
+    if section.when is None:
+        return True
+
+    return any(
+        scope is None or (evaluate(section.when, scope) and evaluate(rule, scope))
+        for scope in _branches(card, (rule,))
     )
 
 
@@ -2958,6 +2960,7 @@ def options_for(steps: Sequence[Step], key: str) -> tuple[Option, ...] | None:
     for step in steps:
         if isinstance(step, SingleChoiceStep) and step.key == key:
             return step.options
+
         if isinstance(step, CardStep):
             for section in step.sections:
                 choices = section.choices()
@@ -2973,41 +2976,6 @@ def option_value(options: Sequence[Option], picked: Any) -> Any:
         (option.value for option in options if str(option.value) == str(picked)),
         picked,
     )
-
-
-def _check_leaf(
-    form: str,
-    step_key: str | None,
-    leaf: Leaf,
-    scopes: Sequence[tuple[tuple[str, ...], Sequence[Step]]],
-) -> None:
-    key = leaf.key
-    depth = 0
-
-    while key.startswith("parent."):
-        key = key[len("parent.") :]
-        depth += 1
-    if key.startswith("item.") or key == "items.count":
-        return
-    if depth >= len(scopes):
-        raise CompileError(form, step_key, "when", f"{leaf.key!r} has no such scope")
-    produced, steps = scopes[-1 - depth]
-    if key not in produced:
-        raise CompileError(
-            form, step_key, "when", f"{leaf.key!r} is not produced earlier"
-        )
-    options = options_for(steps, key)
-    values = list(leaf.in_ or ()) + list(leaf.not_in or ())
-
-    if leaf.is_ is not None:
-        values.append(leaf.is_)
-    if options is None:
-        return
-    for value in values:
-        if not any(same_value(value, option.value) for option in options):
-            raise CompileError(
-                form, step_key, "when", f"{value!r} is not an option of {key!r}"
-            )
 
 
 def _check_scope(
@@ -3040,6 +3008,43 @@ def _check_scope(
                         f"{key!r} is not produced earlier",
                     )
         produced.extend(produced_keys(step))
+
+
+def _check_leaf(
+    form: str,
+    step_key: str | None,
+    leaf: Leaf,
+    scopes: Sequence[tuple[tuple[str, ...], Sequence[Step]]],
+) -> None:
+    key = leaf.key
+    depth = 0
+
+    while key.startswith("parent."):
+        key = key[len("parent.") :]
+        depth += 1
+    if key.startswith("item.") or key == "items.count":
+        return
+
+    if depth >= len(scopes):
+        raise CompileError(form, step_key, "when", f"{leaf.key!r} has no such scope")
+    produced, steps = scopes[-1 - depth]
+    if key not in produced:
+        raise CompileError(
+            form, step_key, "when", f"{leaf.key!r} is not produced earlier"
+        )
+    options = options_for(steps, key)
+    values = list(leaf.in_ or ()) + list(leaf.not_in or ())
+
+    if leaf.is_ is not None:
+        values.append(leaf.is_)
+    if options is None:
+        return
+
+    for value in values:
+        if not any(same_value(value, option.value) for option in options):
+            raise CompileError(
+                form, step_key, "when", f"{value!r} is not an option of {key!r}"
+            )
 
 
 def _check_rules(
@@ -3104,11 +3109,14 @@ def _check_texts(
 def _token_problem(token: Token, known: Sequence[str]) -> str:
     if token.kind == "fact":
         return _fact_problem(token)
+
     if token.kind == "context":
         return _context_problem(token)
+
     if token.name not in known:
         closest = hint(token.name, known, lambda key: f"${{{token.kind}.{key}}}")
         return f"{token.written}: {token.name!r} is not produced earlier{closest}"
+
     if token.format and token.format not in TOKEN_FORMATS:
         closest = hint(token.format, TOKEN_FORMATS, lambda name: f":{name}")
         return (
@@ -3131,6 +3139,7 @@ def _fact_problem(token: Token) -> str:
 def _context_problem(token: Token) -> str:
     if token.kind != "context" or context_entry(token.name) is not None:
         return ""
+
     closest = hint(
         token.name, global_catalog().context, lambda name: f"${{context.{name}}}"
     )
@@ -3142,22 +3151,6 @@ def panel_group_of(step: Step) -> str | None:
     if isinstance(step, (CardStep, ListStep)):
         return step.group
     return None
-
-
-def _group_members(steps: Sequence[Step]) -> list[tuple[str, str]]:
-    found: list[tuple[str, str]] = []
-    for step in steps:
-        named = panel_group_of(step)
-        if named:
-            found.append((step.key, named))
-        if isinstance(step, CardStep):
-            found += [(step.key, field.group) for field in step.fields if field.group]
-            found += [
-                (step.key, held)
-                for section in step.sections
-                if (held := section.panel_group())
-            ]
-    return found
 
 
 def card_screens_of(
@@ -3235,50 +3228,20 @@ def _check_panel_groups(definition: FormDefinition) -> None:
             )
 
 
-def _check_modal(definition: FormDefinition, card: CardStep, section: Section) -> None:
-    fields = section.inputs()
-    if section.modal_components() > DiscordLimits.MODAL_INPUTS:
-        raise CompileError(
-            definition.key,
-            card.key,
-            "modal",
-            f"a modal holds at most {DiscordLimits.MODAL_INPUTS} inputs",
-        )
-    if any(field.key is None for field in fields) and not section.keys.value:
-        raise CompileError(
-            definition.key,
-            card.key,
-            "keys",
-            "inputs without a key need keys.value",
-        )
-    keyed = [field.key for field in fields if field.key]
-    rule = TRANSFORMS.get(card.transform.name) if card.transform else None
-    derived = rule is not None and rule.value_key == section.keys.value
-
-    if (
-        fields
-        and len(keyed) == len(fields)
-        and section.keys.value not in keyed
-        and not derived
-    ):
-        raise CompileError(
-            definition.key,
-            card.key,
-            "keys",
-            "keys.value names none of the inputs",
-        )
-
-
-def _check_lists(definition: FormDefinition, card: CardStep) -> None:
-    lists = {step.key for step in definition.steps if isinstance(step, ListStep)}
-    for section in card.sections:
-        if section.adds_to() and section.adds_to() not in lists:
-            raise CompileError(
-                definition.key,
-                card.key,
-                "list",
-                f"{section.adds_to()!r} is no list of the form",
-            )
+def _group_members(steps: Sequence[Step]) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    for step in steps:
+        named = panel_group_of(step)
+        if named:
+            found.append((step.key, named))
+        if isinstance(step, CardStep):
+            found += [(step.key, field.group) for field in step.fields if field.group]
+            found += [
+                (step.key, held)
+                for section in step.sections
+                if (held := section.panel_group())
+            ]
+    return found
 
 
 def _check_card(definition: FormDefinition, card: CardStep) -> None:
@@ -3316,6 +3279,52 @@ def _check_card(definition: FormDefinition, card: CardStep) -> None:
             f"{key!r} is owned by no section, so it writes its own label",
         )
     _check_section_keys(definition, card, state_keys)
+
+
+def _check_lists(definition: FormDefinition, card: CardStep) -> None:
+    lists = {step.key for step in definition.steps if isinstance(step, ListStep)}
+    for section in card.sections:
+        if section.adds_to() and section.adds_to() not in lists:
+            raise CompileError(
+                definition.key,
+                card.key,
+                "list",
+                f"{section.adds_to()!r} is no list of the form",
+            )
+
+
+def _check_modal(definition: FormDefinition, card: CardStep, section: Section) -> None:
+    fields = section.inputs()
+    if section.modal_components() > DiscordLimits.MODAL_INPUTS:
+        raise CompileError(
+            definition.key,
+            card.key,
+            "modal",
+            f"a modal holds at most {DiscordLimits.MODAL_INPUTS} inputs",
+        )
+    if any(field.key is None for field in fields) and not section.keys.value:
+        raise CompileError(
+            definition.key,
+            card.key,
+            "keys",
+            "inputs without a key need keys.value",
+        )
+    keyed = [field.key for field in fields if field.key]
+    rule = TRANSFORMS.get(card.transform.name) if card.transform else None
+    derived = rule is not None and rule.value_key == section.keys.value
+
+    if (
+        fields
+        and len(keyed) == len(fields)
+        and section.keys.value not in keyed
+        and not derived
+    ):
+        raise CompileError(
+            definition.key,
+            card.key,
+            "keys",
+            "keys.value names none of the inputs",
+        )
 
 
 def _check_groups(definition: FormDefinition, card: CardStep) -> None:
@@ -3434,49 +3443,36 @@ def _walk(steps: Sequence[Step]) -> list[Step]:
     return found
 
 
-def _check_field_edit(definition: FormDefinition) -> None:
-    for outer in definition.steps:
-        if not isinstance(outer, ListStep):
-            continue
-        for inner in outer.steps:
-            if isinstance(inner, CardStep) and inner.edit == "field":
-                raise CompileError(
-                    definition.key,
-                    inner.key,
-                    "edit",
-                    "a card inside a list is edited whole, not by field",
-                )
-
-
-def _check_lookup_answers(definition: FormDefinition) -> None:
+def _check_registries(definition: FormDefinition) -> None:
+    _check_field_edit(definition)
+    _check_lookup_answers(definition)
+    _check_item_keys(definition)
     for step in _walk(definition.steps):
-        if not isinstance(step, TextStep):
-            continue
-        for path in step.lookup_answers.values():
-            service, _, field = path.partition(".")
-            if not service or not field or "." in field:
-                raise CompileError(
-                    definition.key,
-                    step.key,
-                    "lookup_answers",
-                    "lookup_answers names service.field",
-                )
-        if step.image and step.image not in step.lookup_answers:
-            raise CompileError(
+        validations = list(_card_validations(step))
+        if isinstance(step, TextStep) and step.validation:
+            validations.append(step.validation)
+        for validation in validations:
+            registered = VALIDATORS.get(validation.name)
+            declared = registered.params if registered else None
+            _check_extension(
                 definition.key,
                 step.key,
-                "image",
-                f"{step.image!r} is no lookup answer of the step",
+                ("validation", "validator"),
+                validation,
+                declared,
             )
-        about = step.about.keys() if step.about else ()
-        unknown = [key for key in about if key not in step.lookup_answers]
-        if unknown or (about and not step.image):
-            raise CompileError(
-                definition.key,
-                step.key,
-                "about",
-                f"{unknown or about!r} needs a picture and lookup answers of the step",
+        transform = step.transform if isinstance(step, (TextStep, CardStep)) else None
+        if transform:
+            known = () if transform.name in TRANSFORMS else None
+            _check_extension(
+                definition.key, step.key, ("transform", "transform"), transform, known
             )
+        for normalize in _normalizers(step):
+            known = () if normalize.name in NORMALIZERS else None
+            _check_extension(
+                definition.key, step.key, ("normalize", "normalizer"), normalize, known
+            )
+        _check_uploads(definition.key, step)
 
 
 def _check_item_keys(definition: FormDefinition) -> None:
@@ -3513,36 +3509,49 @@ def _check_item_keys(definition: FormDefinition) -> None:
             )
 
 
-def _check_registries(definition: FormDefinition) -> None:
-    _check_field_edit(definition)
-    _check_lookup_answers(definition)
-    _check_item_keys(definition)
+def _check_lookup_answers(definition: FormDefinition) -> None:
     for step in _walk(definition.steps):
-        validations = list(_card_validations(step))
-        if isinstance(step, TextStep) and step.validation:
-            validations.append(step.validation)
-        for validation in validations:
-            registered = VALIDATORS.get(validation.name)
-            declared = registered.params if registered else None
-            _check_extension(
+        if not isinstance(step, TextStep):
+            continue
+        for path in step.lookup_answers.values():
+            service, _, field = path.partition(".")
+            if not service or not field or "." in field:
+                raise CompileError(
+                    definition.key,
+                    step.key,
+                    "lookup_answers",
+                    "lookup_answers names service.field",
+                )
+        if step.image and step.image not in step.lookup_answers:
+            raise CompileError(
                 definition.key,
                 step.key,
-                ("validation", "validator"),
-                validation,
-                declared,
+                "image",
+                f"{step.image!r} is no lookup answer of the step",
             )
-        transform = step.transform if isinstance(step, (TextStep, CardStep)) else None
-        if transform:
-            known = () if transform.name in TRANSFORMS else None
-            _check_extension(
-                definition.key, step.key, ("transform", "transform"), transform, known
+        about = step.about.keys() if step.about else ()
+        unknown = [key for key in about if key not in step.lookup_answers]
+        if unknown or (about and not step.image):
+            raise CompileError(
+                definition.key,
+                step.key,
+                "about",
+                f"{unknown or about!r} needs a picture and lookup answers of the step",
             )
-        for normalize in _normalizers(step):
-            known = () if normalize.name in NORMALIZERS else None
-            _check_extension(
-                definition.key, step.key, ("normalize", "normalizer"), normalize, known
-            )
-        _check_uploads(definition.key, step)
+
+
+def _check_field_edit(definition: FormDefinition) -> None:
+    for outer in definition.steps:
+        if not isinstance(outer, ListStep):
+            continue
+        for inner in outer.steps:
+            if isinstance(inner, CardStep) and inner.edit == "field":
+                raise CompileError(
+                    definition.key,
+                    inner.key,
+                    "edit",
+                    "a card inside a list is edited whole, not by field",
+                )
 
 
 def _check_uploads(form: str, step: Step) -> None:
@@ -3610,22 +3619,11 @@ def _check_extension(
 def _card_validations(step: Step) -> list[Extension]:
     if not isinstance(step, CardStep):
         return []
+
     validations: list[Extension] = []
     for section in step.sections:
         validations += section.validators()
     return validations
-
-
-def _section_components(section: Section) -> int:
-    return 2 + section.controls_drawn() + int(section.pictured())
-
-
-def _held_components(card: CardStep, group: Section) -> int:
-    return sum(
-        _section_components(section)
-        for section in card.sections
-        if section.key in group.holds()
-    )
 
 
 def _branches(card: CardStep, rules: Sequence[When] = ()) -> list[Scope | None]:
@@ -3646,21 +3644,6 @@ def _branches(card: CardStep, rules: Sequence[When] = ()) -> list[Scope | None]:
         return [None]
 
     return [Scope(dict(zip(keys, combination))) for combination in combinations]
-
-
-def _shown(card: CardStep, saved: bool, scope: Scope | None) -> list[Section]:
-    return [
-        section
-        for section in card.sections
-        if section.drawn(saved) and (scope is None or evaluate(section.when, scope))
-    ]
-
-
-def _page_components(page: Sequence[Section]) -> int:
-    held = {key for group in page for key in group.holds()}
-    return sum(
-        _section_components(section) for section in page if section.key not in held
-    )
 
 
 def card_components(card: CardStep, back: bool = True) -> int:
@@ -3684,13 +3667,23 @@ def card_components(card: CardStep, back: bool = True) -> int:
     return frame + sections + rows + buttons
 
 
-def _panel_block_components(listed: ListStep | None) -> int:
-    if listed is None:
-        return 4
-    previewed = any(
-        isinstance(step, CardStep) and step.previewed() for step in listed.steps
+def _page_components(page: Sequence[Section]) -> int:
+    held = {key for group in page for key in group.holds()}
+    return sum(
+        _section_components(section) for section in page if section.key not in held
     )
-    return 4 + listed.items.max * (4 + int(previewed))
+
+
+def _section_components(section: Section) -> int:
+    return 2 + section.controls_drawn() + int(section.pictured())
+
+
+def _shown(card: CardStep, saved: bool, scope: Scope | None) -> list[Section]:
+    return [
+        section
+        for section in card.sections
+        if section.drawn(saved) and (scope is None or evaluate(section.when, scope))
+    ]
 
 
 def group_components(
@@ -3710,6 +3703,24 @@ def group_components(
         if section.key in group.holds()
     )
     return frame + drawn + 1 + 2
+
+
+def _panel_block_components(listed: ListStep | None) -> int:
+    if listed is None:
+        return 4
+
+    previewed = any(
+        isinstance(step, CardStep) and step.previewed() for step in listed.steps
+    )
+    return 4 + listed.items.max * (4 + int(previewed))
+
+
+def _held_components(card: CardStep, group: Section) -> int:
+    return sum(
+        _section_components(section)
+        for section in card.sections
+        if section.key in group.holds()
+    )
 
 
 def cards_with_back(steps: Sequence[Step]) -> Iterator[tuple[CardStep, bool]]:

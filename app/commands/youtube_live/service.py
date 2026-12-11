@@ -2,10 +2,11 @@
 starts, a scheduled one read again at its time, and the notice marked ended with how
 long it ran once YouTube says it is over."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import partial
-from typing import Any, List, Mapping, Optional, Sequence
+from typing import Any
 
 import discord
 from dateutil import parser
@@ -59,7 +60,7 @@ async def count_servers_following(youtuber: str) -> int:
     return len(following) - await data().guild_settings.count_absent(following)
 
 
-async def following_guilds(youtuber: str, enabled_only: bool = True) -> List[Document]:
+async def following_guilds(youtuber: str, enabled_only: bool = True) -> list[Document]:
     """The live notices of every server that follows the channel, only those on
     unless told otherwise."""
     return list(
@@ -77,7 +78,7 @@ def live_schedule_id(video_id: str) -> str:
     return schedules.schedule_id("youtube_live", video_id)
 
 
-def moment(video: Mapping[str, Any], name: str) -> Optional[datetime]:
+def moment(video: Mapping[str, Any], name: str) -> datetime | None:
     """A time of the video's live (`scheduledStartTime`, `actualStartTime`,
     `actualEndTime`), in UTC, or None while YouTube gives none."""
     written = (video.get("liveStreamingDetails") or {}).get(name)
@@ -284,6 +285,7 @@ def end_live(event: WebhookEvent) -> WebhookReply:
 
     if not announced:
         return WebhookReply(204, "No notice to end")
+
     if not lives.claim_the_live(claim, LIVES.claim_seconds, notice.video_id):
         return WebhookReply(204, "Live already ended")
 
@@ -375,7 +377,7 @@ async def read_due_lives(due: Sequence[Mapping[str, Any]]) -> None:
 async def follow_up(
     entry: Mapping[str, Any],
     video_id: str,
-    video: Optional[Mapping[str, Any]],
+    video: Mapping[str, Any] | None,
     now: datetime,
 ) -> None:
     """Announce a due live that is on air, wait again for one still to come, and
@@ -387,9 +389,11 @@ async def follow_up(
         if event == "youtube.live.started":
             await announce_due_live(entry, video_id, video, now)
             return
+
         if event == "youtube.live.scheduled":
             await wait_again(entry, video_id, video, now)
             return
+
         reason = event.removeprefix("youtube.")
 
     await data().keiko_schedules.delete_schedule(live_schedule_id(video_id))
@@ -479,7 +483,7 @@ def create_live_embed(live: LiveVideo, locale: str = "en-us") -> discord.Embed:
 
 
 async def send_notification_preview(
-    interaction: discord.Interaction, responses: List[Document]
+    interaction: discord.Interaction, responses: list[Document]
 ) -> None:
     """The live announcement as it will arrive, under the embed drawn for the
     channel."""
@@ -515,14 +519,14 @@ async def build_preview_embed(youtuber: str, locale: str) -> lives.LivePreview:
 
 
 async def subscribe_channel(
-    interaction: Optional[discord.Interaction], response: Mapping[str, Any]
+    interaction: discord.Interaction | None, response: Mapping[str, Any]
 ) -> None:
     """Follow on YouTube's hub the channel a server starts announcing the lives of."""
     await hub.follow_channel(item_values(response)["youtuber"], interaction)
 
 
 async def unsubscribe_channel(
-    interaction: Optional[discord.Interaction], notification: Mapping[str, Any]
+    interaction: discord.Interaction | None, notification: Mapping[str, Any]
 ) -> None:
     """Let go on YouTube's hub of a channel no server follows any more."""
     await hub.unfollow_channel(item_values(notification)["youtuber"], interaction)

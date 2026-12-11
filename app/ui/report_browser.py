@@ -4,12 +4,14 @@ Built for `/admin insights`, but nothing here knows about analytics: any
 command that would otherwise become a handful of sibling commands can compose
 it instead. Reference: docs/releasing.md, "Reading the analytics"
 """
-from typing import Any, Awaitable, Callable, List, Mapping, Optional, Sequence
+
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Any
 
 import discord
 
-from app.ui.select import Select
 from app.constants import ViewConstants as view_constants
+from app.ui.select import Select
 
 
 class ReportSection:
@@ -20,8 +22,8 @@ class ReportSection:
         key: str,
         label: str,
         build: Callable[[], Awaitable[discord.Embed]],
-        emoji: Optional[str] = None,
-        description: Optional[str] = None,
+        emoji: str | None = None,
+        description: str | None = None,
     ) -> None:
         self.key = key
         self.label = label
@@ -37,21 +39,23 @@ class ReportSection:
 class ReportBrowserView(discord.ui.View):
     """Holds the menu and edits its own message when the choice changes."""
 
-    def __init__(self, sections: List[ReportSection], placeholder: str) -> None:
+    def __init__(self, sections: list[ReportSection], placeholder: str) -> None:
         super().__init__(timeout=view_constants.LONG_TIMEOUT_SECONDS)
         self.sections = {section.key: section for section in sections}
-        self.add_item(Select(
-            placeholder=placeholder,
-            options={
-                section.key: {
-                    "label": section.menu_label,
-                    "description": section.description,
-                }
-                for section in sections
-            },
-            custom_callback=self.show_selected,
-            unique=1,
-        ))
+        self.add_item(
+            Select(
+                placeholder=placeholder,
+                options={
+                    section.key: {
+                        "label": section.menu_label,
+                        "description": section.description,
+                    }
+                    for section in sections
+                },
+                custom_callback=self.show_selected,
+                unique=1,
+            )
+        )
 
     async def show_selected(self, interaction: discord.Interaction) -> None:
         selected = self.selected_options[0] if self.selected_options else None

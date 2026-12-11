@@ -1,23 +1,25 @@
 """Block links (`block_links`): the panel over legacy documents, the
 redesign's form steps, the Stats from 90 days of activity, the answer to a blocked link
 and the "Check Link Blocking" message command."""
-import pytest
 
-from app.core.utils import ml
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+
+import discord
+import pytest
+
 from app.commands.block_links import service as block_links
 from app.core import analytics, cache
+from app.core.utils import ml
+from tests.generators.events import insert_blocked_link
+from tests.generators.moderations import seed_cog
 from tests.helpers.loop import (
-    blocking,
     MIN_TICKS,
+    blocking,
     slow,
     ticks_while,
 )
 from tests.mocks import create_message
-import discord
-from tests.generators.events import insert_blocked_link
-from tests.generators.moderations import seed_cog
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.regression]
 
@@ -26,7 +28,8 @@ GUILD_ID = "123456789"
 
 @pytest.mark.shared_contract("manager_form")
 async def test_manager_add_works_on_documents_without_the_composition_envelope(
-        scenario_factory, deps):
+    scenario_factory, deps
+):
     """What broke (caught before release by the consumer contract): when
     block_links joined COMPOSITION_COMMANDS_LIST, Manager.handle_add_item_button
     did a raw `cogs[composition_key]["values"]` lookup that raised KeyError
@@ -36,8 +39,12 @@ async def test_manager_add_works_on_documents_without_the_composition_envelope(
     composition command whose document lacks the composition envelope."""
     from app.commands.block_links.service import normalize_block_links_config
 
-    legacy = {"guild_id": GUILD_ID, "enabled": True,
-              "allowed_links": ["Youtube"], "answer": "x"}
+    legacy = {
+        "guild_id": GUILD_ID,
+        "enabled": True,
+        "allowed_links": ["Youtube"],
+        "answer": "x",
+    }
     scenario = await scenario_factory(locale="pt-br").start_manager(
         "block_links", normalize_block_links_config(legacy)
     )
@@ -64,7 +71,7 @@ def test_options_label_mapping_keeps_boolean_gates_untouched():
 
     Guaranteed behavior: a boolean-styled gate answer stays raw, the list it
     gates is skipped, and the review never lists the gate."""
-    from app.forms.form import events as ev
+    from app.forms.form import events
     from app.forms.form.form import decide
     from app.forms.form.form_state import Origin, Setup, new_session
     from app.forms.form.responses.responses import to_document
@@ -77,9 +84,11 @@ def test_options_label_mapping_keeps_boolean_gates_untouched():
         Origin(GUILD_ID, "555", "pt-br"),
         ttl_seconds=60,
     )
-    opened = decide(definition, session, ev.Started("e1"))
-    gate = decide(definition, opened.session, ev.Answered("e2", None, "form"))
-    later = decide(definition, gate.session, ev.Answered("e3", None, "add_now", "False"))
+    opened = decide(definition, session, events.Started("e1"))
+    gate = decide(definition, opened.session, events.Answered("e2", None, "form"))
+    later = decide(
+        definition, gate.session, events.Answered("e3", None, "add_now", "False")
+    )
 
     answer = later.session.raw("add_now")
     assert answer in (False, "False"), f"boolean gate must persist raw, got {answer!r}"
@@ -90,7 +99,8 @@ def test_options_label_mapping_keeps_boolean_gates_untouched():
 
 @pytest.mark.shared_contract("form_engine")
 async def test_failed_validation_in_first_composition_step_does_not_skip_it(
-        scenario_factory):
+    scenario_factory,
+):
     """What broke (found by the behavioral suite during the redesign): when
     the FIRST step of a composition failed validation, the on-screen buttons
     still belonged to the OUTER form; clicking them saved an EMPTY
@@ -102,14 +112,14 @@ async def test_failed_validation_in_first_composition_step_does_not_skip_it(
     beta.2 (tw-10) the retry is the Edit of the card that shows the refusal."""
     scenario = await scenario_factory(locale="pt-br").start("block_links")
     await scenario.confirm()
-    await scenario.click("done")                          # the optionals page
-    await scenario.click("customize:exceptions")           # Configurar the exceptions
-    await scenario.click("customize:own_links")           # the list's Add (bl-7)
-    await scenario.click("customize:link")                # the link card's Editar
+    await scenario.click("done")  # the optionals page
+    await scenario.click("customize:exceptions")  # Configurar the exceptions
+    await scenario.click("customize:own_links")  # the list's Add (bl-7)
+    await scenario.click("customize:link")  # the link card's Editar
     await scenario.submit_modal({"Link ou site": "não é link"})
 
     scenario.expect_step("link")
-    await scenario.click("customize:link")           # retry from the refusal
+    await scenario.click("customize:link")  # retry from the refusal
     scenario.expect_modal(title_contains="Link ou site")
     defaults = [field.default for field in scenario.pending_modal.children]
     assert defaults == ["não é link"], defaults
@@ -174,7 +184,8 @@ async def test_edit_dropdown_names_a_composition_entry_by_its_configuration_titl
 
 @pytest.mark.shared_contract("form_engine")
 async def test_two_changes_in_a_row_on_the_same_screen_both_save(
-        scenario_factory, deps):
+    scenario_factory, deps
+):
     """What broke (reported from a live Discord test, 2026-09-16): on the
     Exceptions screen the first popular website turned on, and every click
     after it did nothing at all — the screen then refused even Voltar.
@@ -205,29 +216,33 @@ async def test_two_changes_in_a_row_on_the_same_screen_both_save(
 
     saved = scenario.get_persisted("guild", "block_links", {"guild_id": GUILD_ID})
     assert saved["allowed_links"]["values"] == [
-        "youtube.com", "twitch.tv", "spotify.com", "twitter.com"
+        "youtube.com",
+        "twitch.tv",
+        "spotify.com",
+        "twitter.com",
     ], "every click on the screen must save, not only the first"
 
     await scenario.click("back")
     busy = ml("texts.notices.busy", locale="pt-br")
     said_busy = [
-        event for event in scenario.outputs
+        event
+        for event in scenario.outputs
         if busy and busy in (event.get("content") or "")
     ]
     assert not said_busy, "a screen that saved must not answer the next click busy"
     targets = [codec_target(item) for item in clickable_items(scenario.current_message)]
     assert not [
-        target for target in targets
+        target
+        for target in targets
         if (target or "").startswith(("turn_on:", "turn_off:"))
-    ], (
-        "Voltar must leave the screen and draw the panel"
-    )
+    ], "Voltar must leave the screen and draw the panel"
     await scenario.finish()
 
 
 @pytest.mark.shared_contract("form_engine")
 async def test_a_change_that_keeps_its_screen_never_says_it_is_thinking(
-        scenario_factory, deps):
+    scenario_factory, deps
+):
     """What broke (same live test): every popular website clicked left an
     ephemeral "Keiko is thinking..." message stuck on screen forever.
 
@@ -251,12 +266,12 @@ async def test_a_change_that_keeps_its_screen_never_says_it_is_thinking(
     await scenario.click("turn_on:allowed_links=spotify.com")
 
     thinking = [
-        event for event in scenario.outputs
+        event
+        for event in scenario.outputs
         if event["kind"] == "defer" and event.get("thinking")
     ]
     assert not thinking, (
-        f"a click that redraws its own screen must not say it is thinking: "
-        f"{thinking}"
+        f"a click that redraws its own screen must not say it is thinking: {thinking}"
     )
     await scenario.finish()
 
@@ -292,19 +307,21 @@ def keyspace_walks(deps, monkeypatch):
 
 
 def seed_record(user_id="111", host="spam-site.com"):
-    insert_blocked_link({
-        "guild_id": GUILD_ID,
-        "user_id": user_id,
-        "channel_id": "100",
-        "message_id": "500",
-        "link": f"https://{host}/promo",
-        "host": host,
-        "mode": "block_all",
-        "reason": "blocked-no-rule",
-        "rule": None,
-        "match": None,
-        "deleted": True,
-    })
+    insert_blocked_link(
+        {
+            "guild_id": GUILD_ID,
+            "user_id": user_id,
+            "channel_id": "100",
+            "message_id": "500",
+            "link": f"https://{host}/promo",
+            "host": host,
+            "mode": "block_all",
+            "reason": "blocked-no-rule",
+            "rule": None,
+            "match": None,
+            "deleted": True,
+        }
+    )
 
 
 async def stats_description(scenario_factory):
@@ -312,7 +329,9 @@ async def stats_description(scenario_factory):
         "block_links", dict(COG)
     )
     await scenario.click(ml("buttons.stats.label", locale="pt-br"))
-    stats = scenario.expect_message(title_contains=ml("block_links.command.stats.title", locale="pt-br"))
+    stats = scenario.expect_message(
+        title_contains=ml("block_links.command.stats.title", locale="pt-br")
+    )
     await scenario.finish()
     return (stats.get("embed") or {}).get("description") or ""
 
@@ -321,9 +340,9 @@ async def leave(guild_id):
     """Keiko is removed from a server: the gateway event `Events.on_guild_remove` handles."""
     from app.core.events import Events
 
-    await Events(SimpleNamespace(user=SimpleNamespace(id=99), guilds=[])).on_guild_remove(
-        SimpleNamespace(id=int(guild_id), owner=None, owner_id=313)
-    )
+    await Events(
+        SimpleNamespace(user=SimpleNamespace(id=99), guilds=[])
+    ).on_guild_remove(SimpleNamespace(id=int(guild_id), owner=None, owner_id=313))
 
 
 @pytest.mark.shared_contract("config_cache")
@@ -373,10 +392,15 @@ async def test_the_sites_and_the_member_come_from_the_last_90_days_of_blocks(
     every block of the server. Guaranteed: a block older than the window names no
     site and no member, and the newest ones are counted by site and by member."""
     old = datetime.now(timezone.utc) - timedelta(days=120)
-    insert_blocked_link({
-        "guild_id": GUILD_ID, "user_id": "999", "host": "ancient.com",
-        "deleted": True, "created_at": old,
-    })
+    insert_blocked_link(
+        {
+            "guild_id": GUILD_ID,
+            "user_id": "999",
+            "host": "ancient.com",
+            "deleted": True,
+            "created_at": old,
+        }
+    )
     for user_id in ("111", "111", "222"):
         seed_record(user_id=user_id, host="spam-site.com")
 
@@ -389,7 +413,9 @@ async def test_the_sites_and_the_member_come_from_the_last_90_days_of_blocks(
 
 
 @pytest.mark.shared_contract("config_cache")
-async def test_forgetting_a_servers_settings_never_walks_the_keyspace(deps, monkeypatch):
+async def test_forgetting_a_servers_settings_never_walks_the_keyspace(
+    deps, monkeypatch
+):
     """The settings cache forgets its own keys, by name."""
     seed_cog(deps.mongo_client, "block_links", dict(COG))
     await cache.read_cog_data(GUILD_ID, "block_links")
@@ -489,7 +515,9 @@ async def test_the_answer_pings_only_the_member_it_names(mock_cache, channel, me
     )
     mentions = sent["allowed_mentions"]
     assert (mentions.everyone, mentions.roles, mentions.replied_user) == (
-        False, False, False,
+        False,
+        False,
+        False,
     )
     assert [user.id for user in mentions.users] == [member.id]
 
@@ -519,7 +547,8 @@ async def test_a_failed_delete_names_the_websites_never_the_links(
     assert extra["blocked_hosts"] == ["spam-site.com", "x.io"]
     assert extra["blocked_count"] == 3
     copied = {
-        key: value for key, value in extra.items()
+        key: value
+        for key, value in extra.items()
         if key != "message_preview" and "s3cr3t" in str(value)
     }
     assert copied == {}, f"the error context copied a member's link: {copied}"
@@ -561,7 +590,6 @@ async def test_the_link_check_closes_with_the_report_line_where_markdown_renders
     assert not closing.inline
 
 
-
 def _block(components, heading):
     """The texts and the button labels of the block `heading` opens, up to the next
     heading or the footer, read off a drawn card."""
@@ -576,7 +604,9 @@ def _block(components, heading):
         inside = inside or first.startswith(heading)
         if inside:
             texts += shown
-            labels += [child["label"] for child in children if child["type"] == "button"]
+            labels += [
+                child["label"] for child in children if child["type"] == "button"
+            ]
     return "\n".join(texts), labels
 
 
@@ -588,7 +618,7 @@ def _setup_lines(view):
     subtitle = [index for index, text in enumerate(texts) if text.startswith("## ")][1]
     return [
         line
-        for text in texts[subtitle + 1:]
+        for text in texts[subtitle + 1 :]
         for line in text.split("\n")
         if not line.startswith("-# ")
     ]
@@ -621,7 +651,7 @@ def _listed_under(lines, label):
     """The lines right under the line that names `label`, up to the next label."""
     start = next(index for index, line in enumerate(lines) if f"**{label}" in line)
     listed = []
-    for line in lines[start + 1:]:
+    for line in lines[start + 1 :]:
         if "**" in line:
             break
         listed.append(line)
@@ -668,7 +698,9 @@ async def test_the_review_draws_each_exception_beside_its_own_button(
     await scenario.finish()
 
     panel = await scenario_factory(locale=locale).start_manager(flow.FORM, document)
-    shown, beside = _block(panel.expect_message(components_v2=True)["components"], heading)
+    shown, beside = _block(
+        panel.expect_message(components_v2=True)["components"], heading
+    )
     assert beside[0] == edit and "- `youtube.com`" in shown, (shown, beside)
     await panel.click("edit:group:exceptions")
     lit = [
@@ -747,7 +779,10 @@ async def test_the_popular_websites_read_by_name_on_the_setup_and_by_address_aft
     sections = "block_links.form.steps.link_settings.sections"
     label = copy_text(f"{sections}.allowed_links.label", locale)
     sites = ("youtube.com", "twitch.tv")
-    names = [copy_text(f"{sections}.allowed_links.options.{site}.label", locale) for site in sites]
+    names = [
+        copy_text(f"{sections}.allowed_links.options.{site}.label", locale)
+        for site in sites
+    ]
     scenario = await flow.open_optionals(scenario_factory, locale)
     await scenario.click(flow.EXCEPTIONS)
     await scenario.select_option(list(sites), target="allowed_links")
@@ -756,7 +791,9 @@ async def test_the_popular_websites_read_by_name_on_the_setup_and_by_address_aft
     await scenario.click("done")
     scenario.expect_step("confirm")
     reviewed = _listed_under(
-        _settings_lines(scenario.expect_message(components_v2=True)["components"], locale),
+        _settings_lines(
+            scenario.expect_message(components_v2=True)["components"], locale
+        ),
         label,
     )
     await scenario.confirm()

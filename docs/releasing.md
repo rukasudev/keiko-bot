@@ -17,6 +17,12 @@ and how to read the logs and the analytics it records.
    The Release workflow runs the suite on that commit, builds the image as
    `keiko-bot:v1.0.1` (and `keiko-bot:latest`), deploys exactly that version,
    and waits for the bot to say it is connected to Discord and ready (step 5).
+3. Once the deploy applied a migration for the first time, freeze it in the next
+   pull request: its path or glob joins `FROZEN` in `scripts/keiko/style/rules.py`
+   and `extend-exclude` in `pyproject.toml`, and its path with its sha256
+   (`shasum -a 256 <file>`) joins `APPLIED_MIGRATIONS` in `tests/test_structure.py`.
+   From then on no tool rewrites it, and `test_no_applied_migration_changed` fails
+   on any byte that moves (`docs/migrations.md`, "The rules").
 
 A pre-release (`gh release create v1.1.0-beta.1 --prerelease`) never deploys:
 the check skips it, the build is skipped with the check, and the deploy only

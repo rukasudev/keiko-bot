@@ -9,9 +9,8 @@ from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 
-from scripts.keiko.yamldoc.page import TEMPLATES, slug, styled
-
 from app.core.commands import YamlType
+from scripts.keiko.yamldoc.page import TEMPLATES, slug, styled
 
 TEMPLATE = TEMPLATES / "index.html"
 CARDS = "<!--docs-->"

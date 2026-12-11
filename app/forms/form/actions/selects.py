@@ -14,6 +14,7 @@ def picked_ids(value: Any) -> tuple[str, ...]:
     """The ids a stored pick holds: none, one or several."""
     if value in (None, "", []):
         return ()
+
     if isinstance(value, (list, tuple)):
         return tuple(str(value) for value in value)
     return (str(value),)

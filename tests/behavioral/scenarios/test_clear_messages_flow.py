@@ -68,7 +68,9 @@ def _texts(scenario):
 
 
 def _drawn(scenario):
-    return "\n".join(text for drawn in scenario.drawn for text in strings(drawn.components))
+    return "\n".join(
+        text for drawn in scenario.drawn for text in strings(drawn.components)
+    )
 
 
 def _kinds_offered(scenario):
@@ -133,11 +135,17 @@ async def test_by_period_the_card_trades_how_many_for_which_period(
     shown = _texts(scenario)
 
     assert ml(f"{TEXTS}.by.period", LOCALE) in shown
-    assert copy_text(
-        f"{rows}.period.description", LOCALE, value=ml(f"{TEXTS}.periods.day", LOCALE)
-    ) in shown
+    assert (
+        copy_text(
+            f"{rows}.period.description",
+            LOCALE,
+            value=ml(f"{TEXTS}.periods.day", LOCALE),
+        )
+        in shown
+    )
     assert ml(f"{rows}.window.placeholder", LOCALE) not in [
-        select.placeholder for select in scenario.current_message.view.walk_children()
+        select.placeholder
+        for select in scenario.current_message.view.walk_children()
         if isinstance(select, discord.ui.Select)
     ]
 
@@ -146,10 +154,14 @@ NOW = datetime(2026, 12, 9, 15, 0, tzinfo=timezone.utc)
 BOUNDS = {
     "hour": (NOW - timedelta(minutes=30), NOW - timedelta(minutes=90)),
     "day": (NOW - timedelta(hours=20), NOW - timedelta(hours=26)),
-    "week": (datetime(2026, 12, 7, 6, tzinfo=timezone.utc),
-             datetime(2026, 12, 6, 12, tzinfo=timezone.utc)),
-    "month": (datetime(2026, 12, 1, 6, tzinfo=timezone.utc),
-              datetime(2026, 11, 30, 12, tzinfo=timezone.utc)),
+    "week": (
+        datetime(2026, 12, 7, 6, tzinfo=timezone.utc),
+        datetime(2026, 12, 6, 12, tzinfo=timezone.utc),
+    ),
+    "month": (
+        datetime(2026, 12, 1, 6, tzinfo=timezone.utc),
+        datetime(2026, 11, 30, 12, tzinfo=timezone.utc),
+    ),
 }
 
 
@@ -160,8 +172,8 @@ async def test_each_period_counts_only_the_messages_since_it_started(
     scenario = scenario_factory(locale=LOCALE)
     ana, _bia = chatters(scenario)
     inside, before = BOUNDS.get(period, (NOW, NOW - timedelta(days=900)))
-    channel(scenario).chat(ana, 1, at=before)
-    channel(scenario).chat(ana, 2, at=inside)
+    channel(scenario).chat(ana, 1, when=before)
+    channel(scenario).chat(ana, 2, when=inside)
 
     with clock_at(NOW):
         await asks_to_clear(scenario, deps.bot)
@@ -180,14 +192,30 @@ async def test_each_period_counts_only_the_messages_since_it_started(
 @pytest.mark.parametrize(
     "moment, monday, month",
     [
-        pytest.param(datetime(2026, 12, 7, 3, 5, tzinfo=timezone.utc),
-                     date(2026, 12, 7), 12, id="a Monday just after midnight"),
-        pytest.param(datetime(2026, 12, 7, 2, 30, tzinfo=timezone.utc),
-                     date(2026, 11, 30), 12, id="a Sunday night, Monday in UTC"),
-        pytest.param(datetime(2026, 12, 1, 2, 30, tzinfo=timezone.utc),
-                     date(2026, 11, 30), 11, id="the last night before the 1st"),
-        pytest.param(datetime(2026, 12, 1, 3, 5, tzinfo=timezone.utc),
-                     date(2026, 11, 30), 12, id="the 1st just after midnight"),
+        pytest.param(
+            datetime(2026, 12, 7, 3, 5, tzinfo=timezone.utc),
+            date(2026, 12, 7),
+            12,
+            id="a Monday just after midnight",
+        ),
+        pytest.param(
+            datetime(2026, 12, 7, 2, 30, tzinfo=timezone.utc),
+            date(2026, 11, 30),
+            12,
+            id="a Sunday night, Monday in UTC",
+        ),
+        pytest.param(
+            datetime(2026, 12, 1, 2, 30, tzinfo=timezone.utc),
+            date(2026, 11, 30),
+            11,
+            id="the last night before the 1st",
+        ),
+        pytest.param(
+            datetime(2026, 12, 1, 3, 5, tzinfo=timezone.utc),
+            date(2026, 11, 30),
+            12,
+            id="the 1st just after midnight",
+        ),
     ],
 )
 async def test_the_period_hints_name_this_weeks_monday_and_this_month_where_the_server_is(
@@ -229,11 +257,14 @@ async def test_only_bots_is_offered_only_while_the_member_picked_could_have_some
     for_a_bot, _shown = _kinds_offered(scenario)
 
     assert for_a_member == ["any", "links", "attachments"]
-    assert copy_text(
-        "clear_messages.ui.cards.filters.rows.kind.description",
-        LOCALE,
-        value=ml(f"{TEXTS}.kinds.any", LOCALE),
-    ) in shown
+    assert (
+        copy_text(
+            "clear_messages.ui.cards.filters.rows.kind.description",
+            LOCALE,
+            value=ml(f"{TEXTS}.kinds.any", LOCALE),
+        )
+        in shown
+    )
     assert for_a_bot == ["any", "bots", "links", "attachments"]
 
 
@@ -369,7 +400,9 @@ async def test_the_result_never_tells_what_the_filters_already_say(
             return ml(key, LOCALE)
         return copy_text(key, LOCALE, count=str(count), member=member.mention)
 
-    assert [name for name, count in shown.items() if line(name, count) not in told] == []
+    assert [
+        name for name, count in shown.items() if line(name, count) not in told
+    ] == []
     assert [name for name, count in left_out.items() if line(name, count) in told] == []
 
 
@@ -377,8 +410,12 @@ async def test_the_result_never_tells_what_the_filters_already_say(
     "picked, written, closing",
     [
         pytest.param(None, 4, "description", id="no filter, the channel is spotless"),
-        pytest.param("member", 3, "overrides.3.description", id="a member, they are gone"),
-        pytest.param("text", 1, "overrides.2.description", id="a text, the one is gone"),
+        pytest.param(
+            "member", 3, "overrides.3.description", id="a member, they are gone"
+        ),
+        pytest.param(
+            "text", 1, "overrides.2.description", id="a text, the one is gone"
+        ),
     ],
 )
 async def test_the_result_says_the_channel_is_clean_only_when_nothing_was_filtered(
@@ -486,14 +523,17 @@ async def test_a_cleanup_out_of_time_tells_how_far_it_got(
     await deletes(scenario)
 
     told = _texts(scenario)
-    assert copy_text(
-        f"{RESPONSES}.cleared.overrides.1.description",
-        LOCALE,
-        deleted="100",
-        total="150",
-        channel=channel(scenario).mention,
-        scope=copy_text(f"{TEXTS}.scopes.last", LOCALE, window="500"),
-    ) in told
+    assert (
+        copy_text(
+            f"{RESPONSES}.cleared.overrides.1.description",
+            LOCALE,
+            deleted="100",
+            total="150",
+            channel=channel(scenario).mention,
+            scope=copy_text(f"{TEXTS}.scopes.last", LOCALE, window="500"),
+        )
+        in told
+    )
     assert len(channel(scenario).get_all_messages()) == 50
 
 
@@ -603,7 +643,9 @@ async def test_every_cleanup_joins_the_history_with_the_months_total(
     lines = f"{records}.lines.deleted"
     for count in ("3", "4"):
         messages = copy_text(f"{TEXTS}.messages.other", LOCALE, count=count)
-        line = copy_text(lines, LOCALE, messages=messages, channel=channel(scenario).mention)
+        line = copy_text(
+            lines, LOCALE, messages=messages, channel=channel(scenario).mention
+        )
         assert line in shown
     assert scenario.user.mention in shown
     read = f"{records}.lines.scope"
@@ -683,4 +725,3 @@ async def test_a_delete_discord_refuses_is_told_with_the_report_button(
         scenario.live_messages[-1]
     )
     assert len(channel(scenario).get_all_messages()) == 3
-

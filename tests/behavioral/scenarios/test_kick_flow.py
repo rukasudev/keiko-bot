@@ -19,8 +19,8 @@ import json
 import pytest
 
 from app.core.utils import ml
-from app.integrations.kick import KickAPIError
 from app.data import data, wait
+from app.integrations.kick import KickAPIError
 from tests.behavioral.flows import kick
 from tests.behavioral.flows.common import GUILD_ID, open_manager, seed_document
 from tests.behavioral.harness.copy_keys import copy_text
@@ -52,12 +52,16 @@ def _sent(scenario):
 def _subscribed(deps, streamer):
     """`streamer` subscribed on Kick the way a server adding it left it."""
     subscription_id = deps.kick.subscribe_live_status(kick.BROADCASTERS[streamer])
-    wait(data().keiko_subscriptions.update_subscription_state(
-        "kick", streamer, {
-            "broadcaster_user_id": kick.BROADCASTERS[streamer],
-            "subscription_id": subscription_id,
-        },
-    ))
+    wait(
+        data().keiko_subscriptions.update_subscription_state(
+            "kick",
+            streamer,
+            {
+                "broadcaster_user_id": kick.BROADCASTERS[streamer],
+                "subscription_id": subscription_id,
+            },
+        )
+    )
 
 
 def _seed_subscribed(deps):
@@ -76,7 +80,8 @@ async def test_the_setup_subscribes_the_streamer_and_saves_what_the_notifier_rea
 
     assert deps.kick.subscribed() == {kick.BROADCASTERS["xqcow"]}
     assert _state("xqcow") == {
-        "broadcaster_user_id": kick.BROADCASTERS["xqcow"], "subscription_id": "sub-1",
+        "broadcaster_user_id": kick.BROADCASTERS["xqcow"],
+        "subscription_id": "sub-1",
     }
     [item] = _items()
     assert item["streamer"]["value"] == "xqcow"
@@ -167,6 +172,7 @@ async def test_turning_kick_lives_off_lets_the_subscription_go_only_once_no_serv
     scenario_factory, deps, outside_dev, follower, subscribed
 ):
     """A server Keiko left still holds its document, but it follows nobody."""
+
     def seed(deps_):
         _seed_subscribed(deps_)
         if follower:
@@ -189,6 +195,7 @@ async def test_unpausing_subscribes_the_streamer_again_when_kick_lost_its_subscr
 ):
     """While every server following a streamer is paused, the daily resync lets its
     subscription go; the one Keiko still keeps is no longer on Kick."""
+
     def seed(deps_):
         kick.seed_paused(deps_)
         _subscribed(deps_, "xqcow")
@@ -219,13 +226,16 @@ async def test_unpausing_keeps_the_one_subscription_kick_still_holds(
     Broke as: Keiko asked Kick only about the id it kept, so a subscription Kick held
     under another id (a subscribe whose answer was lost) was subscribed again, and
     Kick sent every event of the streamer twice until the daily resync."""
+
     def seed(deps_):
         kick.seed_paused(deps_)
         _subscribed(deps_, "xqcow")
         if kept != "the-one-kick-holds":
-            wait(data().keiko_subscriptions.update_subscription_state(
-                "kick", "xqcow", {"subscription_id": kept}
-            ))
+            wait(
+                data().keiko_subscriptions.update_subscription_state(
+                    "kick", "xqcow", {"subscription_id": kept}
+                )
+            )
 
     scenario = await open_manager(scenario_factory, deps, LOCALE, kick.FORM, seed)
     [held] = [subscription.id for subscription in deps.kick.subscriptions()]

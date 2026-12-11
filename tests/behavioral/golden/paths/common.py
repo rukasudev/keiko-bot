@@ -1,24 +1,28 @@
 """The lifecycle paths every panel shares: Pause, Unpause, Delete and History,
 the same clicks on every form, registered once per form."""
+
 import inspect
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from tests.behavioral.flows.common import open_manager, seed_history
 from tests.behavioral.golden.paths import golden_path
 
-
 LIFECYCLE: dict[str, tuple[Callable[[Any], None], Callable[[Any], None]]] = {}
 
 
-def register_lifecycle(form: str, seed_enabled: Callable[[Any], None],
-                       seed_paused: Callable[[Any], None]) -> None:
+def register_lifecycle(
+    form: str, seed_enabled: Callable[[Any], None], seed_paused: Callable[[Any], None]
+) -> None:
     """Pause, resume, delete and history: the same clicks on every panel; the form's
     two seeds kept in `LIFECYCLE` for the contracts every panel keeps."""
     LIFECYCLE[form] = (seed_enabled, seed_paused)
 
     @golden_path(form, "manager_pause")
     async def manager_pause(scenario_factory, deps, locale):
-        scenario = await open_manager(scenario_factory, deps, locale, form, seed_enabled)
+        scenario = await open_manager(
+            scenario_factory, deps, locale, form, seed_enabled
+        )
         await scenario.click("pause")
         return scenario
 
@@ -30,7 +34,9 @@ def register_lifecycle(form: str, seed_enabled: Callable[[Any], None],
 
     @golden_path(form, "manager_disable")
     async def manager_disable(scenario_factory, deps, locale):
-        scenario = await open_manager(scenario_factory, deps, locale, form, seed_enabled)
+        scenario = await open_manager(
+            scenario_factory, deps, locale, form, seed_enabled
+        )
         await scenario.click("disable")
         await scenario.click("delete_all")
         return scenario

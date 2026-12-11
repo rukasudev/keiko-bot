@@ -24,10 +24,12 @@ that drawn state (or the modal pending then, or a plain line it sent) with its
 `says`, the words of its `part` in that locale and why it is `away`), and
 `DIR/unshown.json` with every unshown variant and its reason.
 """
+
 import importlib
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any
 
 from app.core.design import catalog
 from tests.behavioral.golden.paths import GoldenPath, all_paths
@@ -45,7 +47,7 @@ LOCALES = ("pt-br", "en-us")
 GOLDEN_ROOT = Path(__file__).resolve().parents[1] / "golden"
 MODULES = ("setup", "panel", "posted")
 
-UNSHOWN: Dict[str, str] = {
+UNSHOWN: dict[str, str] = {
     "expired.on_an_embed": (
         "every form a shipped command opens draws a Components V2 card, so no "
         "session expires on an embed"
@@ -95,12 +97,12 @@ UNSHOWN: Dict[str, str] = {
 }
 
 
-def _said(pt_br: Tuple[str, ...], en_us: Tuple[str, ...]) -> Dict[str, Tuple[str, ...]]:
+def _said(pt_br: tuple[str, ...], en_us: tuple[str, ...]) -> dict[str, tuple[str, ...]]:
     """The words a part shows, in each locale."""
     return {"pt-br": pt_br, "en-us": en_us}
 
 
-PARTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
+PARTS: dict[str, dict[str, tuple[str, ...]]] = {
     "card.edited_by_field": _said(
         ("**Cargos para membros:**",),
         ("**Roles for members:**",),
@@ -186,7 +188,9 @@ PARTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
         ("**Message to the member**",),
     ),
     "optionals_page.edited": _said(("**Exceções**",), ("**Exceptions**",)),
-    "value_texts.one_modal": _said(("**Emoji de cada cargo**",), ("**Emoji for each role**",)),
+    "value_texts.one_modal": _said(
+        ("**Emoji de cada cargo**",), ("**Emoji for each role**",)
+    ),
     "value_texts.several_modals.card": _said(
         ("**Emoji de cada cargo**",),
         ("**Emoji for each role**",),
@@ -202,7 +206,7 @@ PARTS: Dict[str, Dict[str, Tuple[str, ...]]] = {
     ),
 }
 
-AWAY: Dict[str, str] = {
+AWAY: dict[str, str] = {
     "message_actions.under_a_card": (
         "it is the error card a setup ends on, its Reportar o problema and Suporte "
         "in the row under it"
@@ -265,9 +269,9 @@ class Shot:
     state: str
     scenario: Any
     index: int
-    modal: Optional[Dict[str, Any]] = None
-    screen: Optional[str] = None
-    said: Optional[Dict[str, Any]] = None
+    modal: dict[str, Any] | None = None
+    screen: str | None = None
+    said: dict[str, Any] | None = None
 
 
 @dataclass
@@ -281,8 +285,8 @@ class Walk:
     deps: Any
     locale: str
     monkeypatch: Any = None
-    shots: List[Shot] = field(default_factory=list)
-    scenarios: List[Any] = field(default_factory=list)
+    shots: list[Shot] = field(default_factory=list)
+    scenarios: list[Any] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         made, factory = self.scenarios, self.factory
@@ -300,7 +304,9 @@ class Walk:
 
     async def open(self, guild=None, user=None):
         """The story's form opened by its slash command."""
-        return await self.scenario(guild=guild, user=user).start_command(self.story.form)
+        return await self.scenario(guild=guild, user=user).start_command(
+            self.story.form
+        )
 
     def shoot(self, scenario, state: str = "", message=None) -> None:
         """Name the newest state `scenario` drew, of `message` when given."""
@@ -308,13 +314,16 @@ class Walk:
         alias = scenario.alias(message) if message is not None else None
         index = next(
             (
-                place for place in range(len(drawn) - 1, -1, -1)
+                place
+                for place in range(len(drawn) - 1, -1, -1)
                 if alias is None or drawn[place].event.get("message") == alias
             ),
             None,
         )
         if index is None:
-            raise AssertionError(f"{self.story.id}: nothing drawn to shoot as {state!r}")
+            raise AssertionError(
+                f"{self.story.id}: nothing drawn to shoot as {state!r}"
+            )
         self.shots.append(Shot(state, scenario, index))
 
     def shoot_said(self, scenario, state: str = "") -> None:
@@ -322,14 +331,18 @@ class Walk:
         embed, which no drawn state holds."""
         event = next(
             (
-                event for event in reversed(scenario.outputs)
-                if event.get("content") and "components" not in event
+                event
+                for event in reversed(scenario.outputs)
+                if event.get("content")
+                and "components" not in event
                 and "embed" not in event
             ),
             None,
         )
         if event is None:
-            raise AssertionError(f"{self.story.id}: no plain line to shoot as {state!r}")
+            raise AssertionError(
+                f"{self.story.id}: no plain line to shoot as {state!r}"
+            )
         said = {name: event[name] for name in SHOWN if name in event}
         self.shots.append(Shot(state, scenario, len(scenario.drawn), said=said))
 
@@ -337,7 +350,9 @@ class Walk:
         """Name the modal `scenario` has open."""
         modal = scenario.pending_modal
         if modal is None:
-            raise AssertionError(f"{self.story.id}: no modal open to shoot as {state!r}")
+            raise AssertionError(
+                f"{self.story.id}: no modal open to shoot as {state!r}"
+            )
         self.shots.append(Shot(state, scenario, len(scenario.drawn), modal.to_dict()))
 
     def shoot_screen(self, scenario, path: str, state: str, screen: str) -> None:
@@ -348,7 +363,8 @@ class Walk:
         named = book_screens(book, f"{path}.{LOCALES[0]}", scenario.outputs)
         index = next(
             (
-                place for place, drawn in enumerate(scenario.drawn)
+                place
+                for place, drawn in enumerate(scenario.drawn)
                 if named.get(drawn.event["seq"]) == screen
             ),
             None,
@@ -359,11 +375,11 @@ class Walk:
             )
         self.shots.append(Shot(state, scenario, index, screen=screen))
 
-    def records(self, trace=None) -> List[Dict[str, Any]]:
+    def records(self, trace=None) -> list[dict[str, Any]]:
         """Every state shot, as its story with its name and the variant it shows."""
         named = catalog().components[self.story.component]
         says = named.variant(self.story.variant).description
-        drawn: Dict[int, List[Dict[str, Any]]] = {}
+        drawn: dict[int, list[dict[str, Any]]] = {}
         records = []
         for number, shot in enumerate(self.shots, start=1):
             if shot.modal is not None or shot.said is not None:
@@ -372,30 +388,35 @@ class Walk:
                 key = id(shot.scenario)
                 if key not in drawn:
                     drawn[key] = stories_of(
-                        shot.scenario, GOLDEN_ROOT / f"{self.story.form}.yml",
-                        self.story.form, self.story.golden or self.story.id,
-                        self.locale, trace,
+                        shot.scenario,
+                        GOLDEN_ROOT / f"{self.story.form}.yml",
+                        self.story.form,
+                        self.story.golden or self.story.id,
+                        self.locale,
+                        trace,
                     )
                 record = dict(drawn[key][shot.index])
                 record["screen"] = shot.screen or record["screen"]
             name = ".".join(part for part in (self.story.id, shot.state) if part)
             part = PARTS.get(name) or PARTS.get(self.story.id) or {}
-            record.update({
-                "state": number,
-                "story": name,
-                "variant": {
-                    "component": self.story.component,
-                    "name": self.story.variant,
-                    "state": shot.state,
-                    "says": says,
-                    "part": list(part.get(self.locale, ())),
-                    "away": AWAY.get(name) or AWAY.get(self.story.id) or "",
-                },
-            })
+            record.update(
+                {
+                    "state": number,
+                    "story": name,
+                    "variant": {
+                        "component": self.story.component,
+                        "name": self.story.variant,
+                        "state": shot.state,
+                        "says": says,
+                        "part": list(part.get(self.locale, ())),
+                        "away": AWAY.get(name) or AWAY.get(self.story.id) or "",
+                    },
+                }
+            )
             records.append(record)
         return records
 
-    def _undrawn(self, shot: Shot, trace) -> Dict[str, Any]:
+    def _undrawn(self, shot: Shot, trace) -> dict[str, Any]:
         modal = shot.modal or {}
         components = stripped(modal.get("components") or [])
         event = shot.said or {"kind": "modal", "title": modal.get("title") or ""}
@@ -418,7 +439,7 @@ class Walk:
         }
 
 
-REGISTRY: List[Story] = []
+REGISTRY: list[Story] = []
 
 
 def walk(component: str, variant: str, form: str):
@@ -431,11 +452,20 @@ def walk(component: str, variant: str, form: str):
     return register
 
 
-def golden(component: str, variant: str, form: str, path: str,
-           screen: str = "", /, **states: str) -> None:
+def golden(
+    component: str,
+    variant: str,
+    form: str,
+    path: str,
+    screen: str = "",
+    /,
+    **states: str,
+) -> None:
     """Register as the story of `component`'s `variant` the golden path
     `<form>/<path>`, shot at `screen`, or at each named state's screen in order."""
-    shots: Tuple[Tuple[str, str], ...] = (("", screen),) if screen else tuple(states.items())
+    shots: tuple[tuple[str, str], ...] = (
+        (("", screen),) if screen else tuple(states.items())
+    )
 
     async def run(walked: Walk) -> None:
         found = golden_path(f"{form}/{path}")
@@ -452,7 +482,7 @@ def golden_path(path_id: str) -> GoldenPath:
     return next(path for path in all_paths() if path.id == path_id)
 
 
-def all_stories() -> List[Story]:
+def all_stories() -> list[Story]:
     """Every story the modules of this package register, in the catalog's order."""
     for module in MODULES:
         importlib.import_module(f"{__name__}.{module}")
@@ -460,7 +490,7 @@ def all_stories() -> List[Story]:
     return sorted(REGISTRY, key=lambda story: order.get(story.id, len(order)))
 
 
-def variants() -> List[str]:
+def variants() -> list[str]:
     """Every variant of the catalog, as `<component>.<variant>`."""
     return [
         f"{name}.{variant.name}"

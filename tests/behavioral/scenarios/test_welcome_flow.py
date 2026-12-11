@@ -7,6 +7,7 @@ design and refuses a file the banner could not draw without keeping it; the prev
 walks every written message as it will arrive, over one banner drawn and uploaded
 once, and its Next button never draws the banner again.
 """
+
 from dataclasses import replace
 from unittest.mock import AsyncMock, MagicMock
 from urllib.parse import quote
@@ -20,8 +21,8 @@ from app.core.utils import ml
 from app.ui.message_preview import MessagePreviewView
 from tests.behavioral.flows import welcome
 from tests.behavioral.flows.common import UPLOADED_URL, dump_channel
-from tests.mocks.discord import create_guild, create_member
 from tests.helpers.templates import spelt
+from tests.mocks.discord import create_guild, create_member
 
 pytestmark = pytest.mark.behavioral
 
@@ -43,11 +44,13 @@ def _gallery(scenario):
     """Every picture the card draws under the frame, its step strip left out."""
     drawn = scenario.current_message.view.children[0].children
     divider = next(
-        index for index, item in enumerate(drawn) if isinstance(item, discord.ui.Separator)
+        index
+        for index, item in enumerate(drawn)
+        if isinstance(item, discord.ui.Separator)
     )
     return [
         shown.media.url
-        for item in drawn[divider + 1:]
+        for item in drawn[divider + 1 :]
         if isinstance(item, discord.ui.MediaGallery)
         for shown in item.items
     ]
@@ -67,7 +70,9 @@ async def _card_with_its_picture(scenario_factory, design):
     scenario = await welcome.open_card(scenario_factory, "pt-br")
     await scenario.select_option(design, target="welcome_design")
     await scenario.click("customize:image")
-    await scenario.submit_file_upload(filename="custom-banner.png", content=b"\x89PNG-fake")
+    await scenario.submit_file_upload(
+        filename="custom-banner.png", content=b"\x89PNG-fake"
+    )
     return scenario
 
 
@@ -260,7 +265,9 @@ async def test_the_panel_edits_the_messages_on_the_card_and_saves_them_on_confir
         welcome.seed_document(deps, welcome.FORM, welcome.ENABLED)
 
     with welcome.banner_stub():
-        scenario = await open_manager(scenario_factory, deps, "pt-br", welcome.FORM, seed)
+        scenario = await open_manager(
+            scenario_factory, deps, "pt-br", welcome.FORM, seed
+        )
         await scenario.click("section:welcome_config/messages")
         await welcome.open_title(scenario)
         await scenario.submit_modal({welcome.TITLE_FIELD["pt-br"]: "Oi, {user}!"})
@@ -271,7 +278,9 @@ async def test_the_panel_edits_the_messages_on_the_card_and_saves_them_on_confir
         await scenario.click("back")
         await scenario.click("done")
 
-    saved = scenario.get_persisted("guild", welcome.FORM, {"guild_id": welcome.GUILD_ID})
+    saved = scenario.get_persisted(
+        "guild", welcome.FORM, {"guild_id": welcome.GUILD_ID}
+    )
     assert saved["welcome_messages_title"] == "Oi, {user}!"
     assert saved["welcome_messages_mode"] == "custom"
     assert saved["welcome_messages"]["values"] == [

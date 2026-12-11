@@ -1,23 +1,25 @@
 """How each feature did in its last days: what Keiko is missing for it, the deliveries
 it refused or made, and the statistics embed every manager panel opens."""
+
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, List, Sequence
+from typing import Any
 
 import discord
 from pydantic import Field
 
-from app.ui.embed import base_embed, standard_footer
-from app.ui.message_actions import Said, action_items, carrying, said
 from app.constants import Commands as commands_constants
 from app.core import analytics, i18n
 from app.core.analytics_reports import window_months, window_totals
 from app.core.analytics_writer import metric_key
-from app.core.i18n import CopyBlock, CopyError, CopyText, Plural
-from app.data import data
 from app.core.commands import Command, Open, setup_feature
+from app.core.i18n import CopyBlock, CopyError, CopyText, Plural
 from app.core.servers import may_configure
 from app.core.utils import command_text, fill, ml, parse_locale
+from app.data import data
+from app.ui.embed import base_embed, standard_footer
+from app.ui.message_actions import Said, action_items, carrying, said
 
 
 class Stats(CopyBlock):
@@ -58,36 +60,11 @@ class Figure:
     value: Any
 
 
-def _ids(value: Any) -> List[str]:
-    if value in (None, ""):
-        return []
-    if isinstance(value, (list, tuple, set)):
-        return [str(item) for item in value if item not in (None, "")]
-    return [str(value)]
-
-
-def _ids_by_style(views: Any, style: str) -> List[str]:
-    from app.forms.form.responses.responses import styled_values
-
-    found: List[str] = []
-    for view in views:
-        if view.style == style:
-            found.extend(_ids(view.machine_value))
-        elif view.style == "composition":
-            for item in view.value or []:
-                found += [
-                    identifier
-                    for value in styled_values(item, style)
-                    for identifier in _ids(value)
-                ]
-    return list(dict.fromkeys(found))
-
-
-def feature_problems(spec: Command, views: Any, guild: Any, locale: str) -> List[str]:
+def feature_problems(spec: Command, views: Any, guild: Any, locale: str) -> list[str]:  # noqa: C901
     """What Keiko is missing for one feature, one line each."""
     base = "texts.permissions"
     me = guild.me
-    problems: List[str] = []
+    problems: list[str] = []
 
     def name(permission: str) -> str:
         return ml(f"texts.permission_names.{permission}", locale)
@@ -101,7 +78,9 @@ def feature_problems(spec: Command, views: Any, guild: Any, locale: str) -> List
     channel_permissions = spec.channel_permissions
     if channel_permissions:
         for channel_id in _ids_by_style(views, "channel"):
-            channel = guild.get_channel(int(channel_id)) if channel_id.isdigit() else None
+            channel = (
+                guild.get_channel(int(channel_id)) if channel_id.isdigit() else None
+            )
             if channel is None:
                 problems.append(ml(f"{base}.channel_gone", locale))
                 continue
@@ -120,19 +99,39 @@ def feature_problems(spec: Command, views: Any, guild: Any, locale: str) -> List
         for role_id in _ids_by_style(views, "role"):
             role = guild.get_role(int(role_id)) if role_id.isdigit() else None
             if role is not None and role.position >= me.top_role.position:
-                problems.append(
-                    fill(ml(f"{base}.role_above", locale), role=role_id)
-                )
+                problems.append(fill(ml(f"{base}.role_above", locale), role=role_id))
 
     return problems
 
 
-def _one_or_many(count: int) -> str:
-    return "one" if count == 1 else "many"
+def _ids_by_style(views: Any, style: str) -> list[str]:
+    from app.forms.form.responses.responses import styled_values
+
+    found: list[str] = []
+    for view in views:
+        if view.style == style:
+            found.extend(_ids(view.machine_value))
+        elif view.style == "composition":
+            for item in view.value or []:
+                found += [
+                    identifier
+                    for value in styled_values(item, style)
+                    for identifier in _ids(value)
+                ]
+    return list(dict.fromkeys(found))
+
+
+def _ids(value: Any) -> list[str]:
+    if value in (None, ""):
+        return []
+
+    if isinstance(value, (list, tuple, set)):
+        return [str(item) for item in value if item not in (None, "")]
+    return [str(value)]
 
 
 def health_line(
-    spec: Command, problems: List[str], refused: int, delivered: int, locale: str
+    spec: Command, problems: list[str], refused: int, delivered: int, locale: str
 ) -> Said:
     """One feature's last days in a sentence, with the buttons it names: a problem
     first, then the deliveries it refused, then the ones it made, else a quiet
@@ -141,9 +140,11 @@ def health_line(
     days = commands_constants.FEATURE_STATS_DAYS
     if problems:
         return Said(problems[0])
+
     if refused:
         line = said(f"{base}.refused_{_one_or_many(refused)}", locale)
         return Said(fill(line.text, count=refused, days=days), line.actions)
+
     if delivered:
         stats = i18n.block(f"{spec.key}.command.stats", Stats)
         line = stats.delivered.for_count(delivered).get(parse_locale(locale))
@@ -151,17 +152,32 @@ def health_line(
     return Said(fill(ml(f"{base}.quiet", locale), days=days))
 
 
+def _one_or_many(count: int) -> str:
+    return "one" if count == 1 else "many"
+
+
 async def feature_health(
     guild: Any, guild_id: str, locale: str, spec: Command, views: Sequence[Any]
 ) -> Said:
     """How one feature did in its last days over what it saved, the problem first."""
     key = spec.key
-    since = datetime.now(timezone.utc) - timedelta(days=commands_constants.FEATURE_STATS_DAYS)
-    months = await data().analytics_counts.find_by_guild(guild_id, window_months(since)[0])
-    totals = window_totals(months, since, {
-        metric_key("value.blocked_by_permission", key): "refused",
-        **{metric_key(event, key): "delivered" for event in analytics.value_events()},
-    })
+    since = datetime.now(timezone.utc) - timedelta(
+        days=commands_constants.FEATURE_STATS_DAYS
+    )
+    months = await data().analytics_counts.find_by_guild(
+        guild_id, window_months(since)[0]
+    )
+    totals = window_totals(
+        months,
+        since,
+        {
+            metric_key("value.blocked_by_permission", key): "refused",
+            **{
+                metric_key(event, key): "delivered"
+                for event in analytics.value_events()
+            },
+        },
+    )
 
     return health_line(
         spec,
@@ -186,9 +202,7 @@ async def send_feature_stats(
     health = await feature_health(
         interaction.guild, str(interaction.guild_id), locale, spec, views
     )
-    description = "\n\n".join(
-        part for part in ("\n".join(lines), health.text) if part
-    )
+    description = "\n\n".join(part for part in ("\n".join(lines), health.text) if part)
     embed = base_embed(
         command_text(spec, "command.stats.title", locale),
         description,
@@ -198,7 +212,7 @@ async def send_feature_stats(
     await interaction.followup.send(embed=embed, ephemeral=True, **carrying(items))
 
 
-def figure_lines(command_key: str, figures: Sequence[Figure], locale: str) -> List[str]:
+def figure_lines(command_key: str, figures: Sequence[Figure], locale: str) -> list[str]:
     """The figures as a feature's statistics draw them, `emoji **label:** value` with
     the label from its `command.stats.figures`, or its `command.stats.empty` alone
     while there is none."""
@@ -206,10 +220,13 @@ def figure_lines(command_key: str, figures: Sequence[Figure], locale: str) -> Li
     language = parse_locale(locale)
     if not figures:
         return [stats.empty.get(language)] if stats.empty else []
+
     lines = []
     for figure in figures:
         if figure.name not in stats.figures:
-            raise CopyError(f"{command_key}.command.stats.figures writes no {figure.name}")
+            raise CopyError(
+                f"{command_key}.command.stats.figures writes no {figure.name}"
+            )
         label = stats.figures[figure.name].get(language)
         lines.append(f"{figure.emoji} **{label}:** {figure.value}")
     return lines

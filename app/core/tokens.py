@@ -111,6 +111,7 @@ def resolved(text: str, value: Value, last: bool = True) -> str:
 
     if not last and all(entry is None for entry in given):
         return text
+
     written = []
     for piece, entry in zip(found, given):
         if isinstance(piece, str):
@@ -160,6 +161,7 @@ def templated(template: str, values: Mapping[str, str]) -> str:
     every other brace or token stays typed."""
     if not values:
         return template
+
     named = {
         written: value
         for name, value in values.items()
@@ -175,6 +177,7 @@ def did_you_mean(name: str, known: Iterable[str]) -> str | None:
     same = [entry for entry in names if entry.lower() == name.lower()]
     if same:
         return same[0]
+
     close = get_close_matches(name, names, n=1, cutoff=0.6)
     return close[0] if close else None
 
@@ -208,9 +211,11 @@ def _piece_at(text: str, index: int, strict: bool) -> tuple[Piece, int]:
         _refuse_old(text, index)
     if char != "$":
         return char, index + 1
+
     following = text[index + 1 : index + 2]
     if following == "$":
         return "$", index + 2
+
     if following == "{":
         try:
             return _braced(text, index)
@@ -235,6 +240,7 @@ def _braced(text: str, index: int) -> tuple[Token, int]:
         raise TokenError(f"{written} holds another token: a token's text is plain")
     if NAME.fullmatch(body):
         return Token("fact", body, written), close + 1
+
     head, dot, rest = body.partition(".")
     kind = KINDS.get(head)
     if not dot:
@@ -267,6 +273,7 @@ def _refuse_old(text: str, index: int) -> None:
     old = OLD.match(text, index)
     if old is None:
         return
+
     kind = OLD_KINDS.get(old.group(1), old.group(1))
     raise TokenError(
         f"{old.group(0)} is the old spelling: write ${{{kind}.{old.group(2).strip()}}}"

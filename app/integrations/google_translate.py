@@ -1,9 +1,7 @@
-
-
 import html
 import re
 import urllib.parse
-from typing import Optional, TypedDict
+from typing import TypedDict
 
 import detectlanguage
 import discord
@@ -13,9 +11,9 @@ import app
 from app import logger
 from app.constants import Dependencies
 from app.constants import LogTypes as logconstants
-from app.integrations import http_get
 from app.core import metrics
 from app.core.utils import ml
+from app.integrations import http_get
 
 languages_with_flags = {
     "ar": "🇸🇦",  # Arabic - Saudi Arabia
@@ -71,13 +69,14 @@ languages_with_flags = {
     "vi": "🇻🇳",  # Vietnamese - Vietnam
     "cy": "🇬🇧",  # Welsh - United Kingdom (Wales)
     "yo": "🇳🇬",  # Yoruba - Nigeria
-    "zu": "🇿🇦"   # Zulu - South Africa
+    "zu": "🇿🇦",  # Zulu - South Africa
 }
 
 
 detectlanguage.configuration.api_key = app.bot.config.DETECT_LANGUAGE_API_KEY
 detectlanguage.configuration.secure = True
 detectlanguage.configuration.timeout = Dependencies.LANGUAGE_DETECTION_TIMEOUT_SECONDS
+
 
 class Translation(TypedDict):
     """A message Google translated: both languages with their flags, and both texts."""
@@ -93,7 +92,7 @@ class GoogleTranslate:
     message_validation = r"^(?=.*\S)(?:https?|ftp):\/\/[^\s/$.?#].[^\s]*$"
 
     @staticmethod
-    def translate(content: str, dest_locale: discord.Locale) -> Optional[Translation]:
+    def translate(content: str, dest_locale: discord.Locale) -> Translation | None:
         dest = GoogleTranslate.parse_destination_locale(dest_locale.value)
         full_dest = languages_with_flags.get(dest, "🌐")
 
@@ -101,14 +100,22 @@ class GoogleTranslate:
             src = GoogleTranslate.detect(content)
             full_src = languages_with_flags.get(src, "🌐")
         except (Exception, detectlanguage.DetectLanguageError) as error:
-            logger.error(f"Error while detecting language: {error}", log_type=logconstants.COMMAND_ERROR_TYPE,)
+            logger.error(
+                f"Error while detecting language: {error}",
+                log_type=logconstants.COMMAND_ERROR_TYPE,
+            )
             full_src = ml("texts.unknown_language", dest_locale)
 
         translated_message = GoogleTranslate.google_translate(content, dest)
         if not translated_message:
             return None
 
-        return {"src": full_src, "dest": full_dest, "original": content, "translated_message": translated_message}
+        return {
+            "src": full_src,
+            "dest": full_dest,
+            "original": content,
+            "translated_message": translated_message,
+        }
 
     @staticmethod
     def google_translate(content: str, dest: str) -> str:
@@ -126,6 +133,7 @@ class GoogleTranslate:
                 log_type=logconstants.COMMAND_WARN_TYPE,
             )
             return None
+
         result = response.text.encode("utf8").decode("utf8")
         result = re.findall(GoogleTranslate.pattern, response.content.decode("utf-8"))
 

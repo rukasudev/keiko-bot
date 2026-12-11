@@ -8,11 +8,13 @@ export. One index has to hold both, so both land on the same record shape.
 The text format loses what it never wrote — there is no session id in a 2023
 file — and that is expected, not a parse failure.
 """
+
 import gzip
 import json
 import re
+from collections.abc import Iterator
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any
 
 from scripts.keiko.logs import store
 
@@ -24,16 +26,14 @@ TEXT_LINE = re.compile(
     r" - (?P<message>.*)$"
 )
 
-# The store owns the column list; duplicating it here would let a new field be
-# parsed and then silently dropped on insert.
 FIELDS = store.COLUMNS
 
 
-def empty_record() -> Dict[str, Any]:
+def empty_record() -> dict[str, Any]:
     return {field: None for field in FIELDS}
 
 
-def parse_jsonl_gz(payload: bytes) -> Iterator[Dict[str, Any]]:
+def parse_jsonl_gz(payload: bytes) -> Iterator[dict[str, Any]]:
     """The structured export: already the shape the store wants."""
     for line in gzip.decompress(payload).decode("utf-8").splitlines():
         line = line.strip()
@@ -48,15 +48,15 @@ def parse_jsonl_gz(payload: bytes) -> Iterator[Dict[str, Any]]:
         yield record
 
 
-def parse_text_log(payload: bytes) -> Iterator[Dict[str, Any]]:
+def parse_text_log(payload: bytes) -> Iterator[dict[str, Any]]:
     """The legacy render. Lines that match nothing belong to the entry above.
 
     That is how a traceback survives: `logging` writes it as continuation lines
     under the record it belongs to, so appending them to the open record is what
     reassembles the thing the Discord embed had to truncate.
     """
-    current: Optional[Dict[str, Any]] = None
-    overflow: List[str] = []
+    current: dict[str, Any] | None = None
+    overflow: list[str] = []
 
     for raw in payload.decode("utf-8", errors="replace").splitlines():
         match = TEXT_LINE.match(raw)
@@ -71,11 +71,13 @@ def parse_text_log(payload: bytes) -> Iterator[Dict[str, Any]]:
             overflow = []
 
         current = empty_record()
-        current.update({
-            "ts": _parse_timestamp(match.group("ts")),
-            "level": match.group("level"),
-            "message": match.group("message"),
-        })
+        current.update(
+            {
+                "ts": _parse_timestamp(match.group("ts")),
+                "level": match.group("level"),
+                "message": match.group("message"),
+            }
+        )
         if match.group("context_key"):
             current[match.group("context_key")] = match.group("context_value")
 
@@ -83,7 +85,7 @@ def parse_text_log(payload: bytes) -> Iterator[Dict[str, Any]]:
         yield _close(current, overflow)
 
 
-def _close(record: Dict[str, Any], overflow: List[str]) -> Dict[str, Any]:
+def _close(record: dict[str, Any], overflow: list[str]) -> dict[str, Any]:
     if overflow:
         record["traceback"] = "\n".join(overflow)
     return record
@@ -97,7 +99,7 @@ def _parse_timestamp(value: str) -> str:
     )
 
 
-def parse_attachment(filename: str, payload: bytes) -> Iterator[Dict[str, Any]]:
+def parse_attachment(filename: str, payload: bytes) -> Iterator[dict[str, Any]]:
     if filename.endswith(".jsonl.gz") or filename.endswith(".jsonl.gzip"):
         return parse_jsonl_gz(payload)
     return parse_text_log(payload)

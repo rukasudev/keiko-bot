@@ -24,12 +24,12 @@ from unittest.mock import AsyncMock
 import discord
 import pytest
 
-from app.data import data
-from app.core import events as events_module
 from app.constants import Commands, DBConfigs
-from app.exceptions import InvalidServerSetting, ServerSettingsMissing
 from app.core import cache
+from app.core import events as events_module
 from app.core import servers as moderations_service
+from app.data import data
+from app.exceptions import InvalidServerSetting, ServerSettingsMissing
 from app.forms.features import feature_keys
 from tests.behavioral.harness.driver import FormScenario
 from tests.generators.moderations import recorded_server, seed_cog
@@ -87,7 +87,9 @@ def state_of(deps, guild_id):
         (discord.Locale.spain_spanish, "en-us", "UTC"),
     ],
 )
-async def test_a_new_server_gets_the_guess_once(deps, events, locale, language, timezone):
+async def test_a_new_server_gets_the_guess_once(
+    deps, events, locale, language, timezone
+):
     await events.on_guild_join(guild_double(locale=locale))
 
     assert settings_of(deps, 777) == {
@@ -128,7 +130,8 @@ async def test_a_server_joined_while_the_bot_was_offline_is_recorded_on_ready(
     queries = []
     find = servers.find
     monkeypatch.setattr(
-        servers, "find",
+        servers,
+        "find",
         lambda *args, **kwargs: (queries.append(args), find(*args, **kwargs))[1],
     )
 
@@ -159,7 +162,9 @@ async def test_leaving_a_server_flips_nothing_inside_its_settings(deps):
     assert state_of(deps, 777)["present"] is False
     assert state_of(deps, 777)["left_at"] is not None
     assert paused == ["block_links"]
-    assert (await data().guild_cogs.find_cog_by_guild_id("777", "block_links"))["enabled"] is False
+    assert (await data().guild_cogs.find_cog_by_guild_id("777", "block_links"))[
+        "enabled"
+    ] is False
 
 
 @pytest.mark.parametrize(
@@ -177,7 +182,9 @@ async def test_leaving_a_server_flips_nothing_inside_its_settings(deps):
     ],
     ids=["none", "bare", "partial"],
 )
-async def test_a_server_without_settings_raises_instead_of_guessing(deps, reader, document):
+async def test_a_server_without_settings_raises_instead_of_guessing(
+    deps, reader, document
+):
     if document:
         deps.mongo_client.guild.settings.insert_one(document)
 
@@ -233,7 +240,15 @@ async def test_the_servers_own_everyone_is_never_read_as_a_gerente(deps):
 def test_the_prefixes_a_server_may_pick_are_one_closed_list_in_order():
     """Lucas (PR15 round 2, e14): the prefix is picked from a list, not typed."""
     assert Commands.SERVER_PREFIXES == (
-        "k!", "ke!", "ke?", "ke$", "kb!", "kb?", "kb$", "k?", "k$",
+        "k!",
+        "ke!",
+        "ke?",
+        "ke$",
+        "kb!",
+        "kb?",
+        "kb$",
+        "k?",
+        "k$",
     )
 
 
@@ -291,7 +306,9 @@ async def test_a_value_its_key_holds_is_saved(deps, key, value):
         ("invite", False),
     ],
 )
-async def test_a_value_its_key_cannot_hold_is_refused_and_nothing_is_saved(deps, key, value):
+async def test_a_value_its_key_cannot_hold_is_refused_and_nothing_is_saved(
+    deps, key, value
+):
     recorded_server(deps.mongo_client, "777", **SAVED)
 
     with pytest.raises(InvalidServerSetting) as refused:
@@ -357,7 +374,8 @@ async def test_the_bot_reads_a_message_with_its_servers_prefix_and_a_dm_with_the
     assert await server_command_prefix(bot, in_a_server) == "!!"
 
     monkeypatch.setattr(
-        moderations_service, "server_settings",
+        moderations_service,
+        "server_settings",
         lambda guild_id: pytest.fail("a direct message has no server to read"),
     )
     assert await server_command_prefix(bot, SimpleNamespace(guild=None)) == "ke!"

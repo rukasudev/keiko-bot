@@ -21,12 +21,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from scripts.keiko.yamldoc.files import read_file  # noqa: E402
-from scripts.keiko.yamldoc.schema import read_schema  # noqa: E402
-
 from app.core.commands import REPOSITORY, YAML_TYPES  # noqa: E402
 from app.core.copy_schema import CommandCopy  # noqa: E402
 from app.core.design import COMMENTS, Component  # noqa: E402
+from scripts.keiko.yamldoc.files import read_file  # noqa: E402
+from scripts.keiko.yamldoc.schema import read_schema  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
@@ -125,7 +124,9 @@ def test_a_file_laid_out_by_the_standard_passes():
 def test_a_broken_layout_says_where_and_how_to_fix_it(broken, says):
     problems = read_file(read_schema(Flow), broken, "flow.yml").problems
 
-    assert any(says in str(problem) for problem in problems), [str(p) for p in problems]
+    assert any(says in str(problem) for problem in problems), [
+        str(found) for found in problems
+    ]
 
 
 @pytest.mark.parametrize(
@@ -159,7 +160,6 @@ def test_an_open_file_needs_its_comment_line():
     assert "the first key of this open file" in problems[0].message
 
 
-
 FACTS = """\
 # open: fact names -> a fact the code passes
 facts:
@@ -170,7 +170,9 @@ SETUP = (
     "  setup:\n    label: {en-us: Sample, pt-br: Amostra}\n"
     "    description: {en-us: A sample, pt-br: Uma amostra}\n"
 )
-TEXTS = "  # open: text names -> a text\n  texts:\n    hint: {en-us: Hint, pt-br: Dica}\n"
+TEXTS = (
+    "  # open: text names -> a text\n  texts:\n    hint: {en-us: Hint, pt-br: Dica}\n"
+)
 ANNOUNCEMENT = (
     "  announcement:\n    defaults:\n      title: {en-us: Hi, pt-br: Oi}\n"
     "      description: {en-us: Hello, pt-br: Olá}\n"
@@ -208,4 +210,6 @@ def test_a_copy_writes_its_facts_then_its_fixed_places_then_what_it_draws():
 def test_a_copy_out_of_its_order_says_the_order(broken, says):
     problems = read_file(read_schema(CommandCopy), broken, "copy.yml").problems
 
-    assert any(says in str(problem) for problem in problems), [str(p) for p in problems]
+    assert any(says in str(problem) for problem in problems), [
+        str(found) for found in problems
+    ]

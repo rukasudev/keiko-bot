@@ -23,7 +23,10 @@ PRESENCE = {"status": "online", "activity": 0, "description": "/help"}
 
 
 def keiko(**presence):
-    return {"_id": "keiko", "options": {"presence": {**PRESENCE, **presence}, "prefix": "ke!"}}
+    return {
+        "_id": "keiko",
+        "options": {"presence": {**PRESENCE, **presence}, "prefix": "ke!"},
+    }
 
 
 def production_shaped(document):

@@ -51,6 +51,7 @@ def uploaded(reported: Any) -> Upload | None:
     """The upload a submitted modal reported, None when it reported none."""
     if not isinstance(reported, Mapping):
         return None
+
     width, height = reported.get("width"), reported.get("height")
     return Upload(
         size=int(reported.get("size") or 0),
@@ -92,6 +93,21 @@ def _service_of(need: str) -> str:
     return f"{kind}{joint}{named.partition('.')[0]}" if joint else need
 
 
+def _registered_and_found(value: Any, context: ValidationContext) -> str | None:
+    params = context.params
+    name = str(value or "")
+    if _registered(context.items, params["item"], name):
+        return f"{params['error']}_already_registered"
+
+    found = context.external.get(params["service"], {})
+    if found.get("unavailable"):
+        return "generic"
+
+    if found.get(params["id"]) is None:
+        return f"{params['error']}_not_found"
+    return None
+
+
 def _registered(items: Sequence[Mapping[str, Any]], key: str, value: str) -> bool:
     for item in items:
         stored = item.get(key)
@@ -100,19 +116,6 @@ def _registered(items: Sequence[Mapping[str, Any]], key: str, value: str) -> boo
         if isinstance(stored, str) and stored.lower() == value.lower():
             return True
     return False
-
-
-def _registered_and_found(value: Any, context: ValidationContext) -> str | None:
-    params = context.params
-    name = str(value or "")
-    if _registered(context.items, params["item"], name):
-        return f"{params['error']}_already_registered"
-    found = context.external.get(params["service"], {})
-    if found.get("unavailable"):
-        return "generic"
-    if found.get(params["id"]) is None:
-        return f"{params['error']}_not_found"
-    return None
 
 
 def _registered_found_and_counted(value: Any, context: ValidationContext) -> str | None:
@@ -125,15 +128,11 @@ def _registered_found_and_counted(value: Any, context: ValidationContext) -> str
     return context.params["empty"] if found == 0 else None
 
 
-def _named(prefix: str, outcome: str) -> str:
-    joint = "_" if "." in prefix else "-"
-    return f"{prefix}{joint}{outcome.replace('_', joint)}"
-
-
 def _link_or_domain(value: Any, _context: ValidationContext) -> str | None:
     text = str(value or "").strip()
     if not text or " " in text:
         return "link_not_recognized"
+
     host = parse_link(text).host
     tld = host.rsplit(".", 1)[-1] if "." in host else ""
     if host and tld.isalpha() and len(tld) >= 2:
@@ -154,6 +153,7 @@ def _time_span(_value: Any, context: ValidationContext) -> str | None:
     )
     if parts is None:
         return "invalid_time_span"
+
     amount, unit = parts
     fits = (
         FormConstants.TIME_SPAN_AMOUNT_MIN
@@ -174,6 +174,11 @@ def _word_list(value: Any, context: ValidationContext) -> str | None:
         and max(map(len, words)) <= DiscordLimits.AUTOMOD_WORD_LENGTH
     )
     return None if fits else _named(context.params["error"], "refused")
+
+
+def _named(prefix: str, outcome: str) -> str:
+    joint = "_" if "." in prefix else "-"
+    return f"{prefix}{joint}{outcome.replace('_', joint)}"
 
 
 def _image(_value: Any, context: ValidationContext) -> str | None:

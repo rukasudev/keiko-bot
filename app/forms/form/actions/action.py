@@ -181,10 +181,13 @@ def apply_tokens(
     def value(token: Token) -> str | None:
         if token.kind == "answer" and token.format == OPTION_FORMAT:
             return answer_text(token, saved(token), context.steps, context.locale)
+
         if token.kind == "answer":
             return token_text(token, shown(token), context.locale)
+
         if token.kind == "plural":
             return token.many if count_of(saved(token)) > 1 else token.one
+
         if token.kind == "context":
             return str(around.get(token.name, ""))
         return None

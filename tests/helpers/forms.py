@@ -1,6 +1,7 @@
 """Forms the platform tests compile that no command ships (a card whose one
 modal asks for a Twitch streamer, validated by its lookup), and a card's
 sections found by their key."""
+
 import copy
 
 from app.forms.form.form_yaml import compile_form
@@ -80,4 +81,3 @@ def index_of(card, key):
 def section(card, key):
     """The `section:<n>` step key a modal or a picker of the section `key` answers."""
     return f"section:{index_of(card, key)}"
-

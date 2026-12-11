@@ -142,7 +142,6 @@ def test_the_container_is_told_the_version_it_runs():
     assert "inputs.version" in workflow["env"]["VERSION"]
 
 
-
 def _migration_calls(step_name):
     script = _step(step_name)["run"]
     return re.findall(r"^\s*(?:if ! )?(migrations [^;\n]+?)(?:; then)?$", script, re.M)
@@ -167,9 +166,16 @@ def test_the_new_image_checks_the_migrations_while_the_old_version_serves():
     )
     assert "docker stop" not in check["run"]
     assert "docker run --rm" in check["run"]
-    assert "${{ env.REGISTRY }}:${{ env.VERSION }} python -m app.migrations" in check["run"]
+    assert (
+        "${{ env.REGISTRY }}:${{ env.VERSION }} python -m app.migrations"
+        in check["run"]
+    )
     assert "-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION" in check["run"]
-    assert set(check["env"]) == {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION"}
+    assert set(check["env"]) == {
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_REGION",
+    }
     assert _migration_calls("Check the migrations with the new image") == [
         "migrations status",
         "migrations migrate --dry-run",
@@ -185,11 +191,15 @@ def test_the_data_migrates_only_once_the_old_version_has_stopped():
     assert _migration_calls("Stop the running container and migrate") == [
         "migrations migrate"
     ]
-    assert script.index('docker stop -t "$STOP_GRACE_SECONDS" keiko-bot') < script.index(
-        "migrations migrate"
-    )
+    assert script.index(
+        'docker stop -t "$STOP_GRACE_SECONDS" keiko-bot'
+    ) < script.index("migrations migrate")
     assert "docker rm" not in script, "the old container stays, to start it again"
-    assert set(migrate["env"]) == {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION"}
+    assert set(migrate["env"]) == {
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_REGION",
+    }
 
 
 FAKE_MIGRATING_DOCKER = r"""#!/bin/bash
@@ -225,7 +235,11 @@ def migrate_step(tmp_path):
             **{name: str(value) for name, value in scenario.items()},
         }
         result = subprocess.run(
-            ["bash", "-e", "-c", script], env=env, capture_output=True, text=True, timeout=30
+            ["bash", "-e", "-c", script],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
         calls = [call.split()[0] for call in (state / "calls").read_text().splitlines()]
         return SimpleNamespace(code=result.returncode, out=result.stdout, calls=calls)
@@ -268,13 +282,22 @@ def test_redis_is_cleaned_and_checked_once_the_old_version_has_stopped():
     assert "docker run --rm" in script
     assert "${{ env.REGISTRY }}:${{ env.VERSION }} python -m app.migrations" in script
     assert "-e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION" in script
-    assert set(redis["env"]) == {"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION"}
-    calls = [line.strip() for line in script.splitlines() if line.strip().startswith("migrations ")]
+    assert set(redis["env"]) == {
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_REGION",
+    }
+    calls = [
+        line.strip()
+        for line in script.splitlines()
+        if line.strip().startswith("migrations ")
+    ]
     assert calls == [
         "migrations redis-cleanup --dry-run",
         "migrations redis-cleanup",
         "migrations redis-check",
     ]
+
 
 FAKE_DOCKER = r"""#!/bin/bash
 polls=$(cat "$FAKE_STATE/polls")
@@ -347,7 +370,10 @@ def deploy_check(tmp_path):
         }
         result = subprocess.run(
             ["bash", *flags, "-c", step["run"]],
-            env=env, capture_output=True, text=True, timeout=30,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
         )
         return SimpleNamespace(
             code=result.returncode,

@@ -10,7 +10,7 @@ import threading
 import time
 from datetime import datetime
 from types import FrameType, SimpleNamespace
-from typing import Any, Optional
+from typing import Any
 
 import aiohttp
 import discord
@@ -21,15 +21,15 @@ from discord.ext.commands import Bot
 from app import logger
 from app.config import AppConfig
 from app.constants import DBConfigs, Dependencies, LogTypes
+from app.core import analytics, app_emojis, debug_logs, metrics, tallies, threads
+from app.core.trace import trace_scope
+from app.core.utils import cogs_manager, startup_extensions
+from app.data import bind_loop, data
 from app.integrations.kick import KickClient
 from app.integrations.notion import NotionIntegration
 from app.integrations.reminders.client import ReminderWebhook
 from app.integrations.twitch.client import TwitchClient
 from app.integrations.youtube.client import YoutubeClient
-from app.core import analytics, app_emojis, debug_logs, metrics, tallies, threads
-from app.core.trace import trace_scope
-from app.core.utils import cogs_manager, startup_extensions
-from app.data import bind_loop, data
 from app.translator import Translator
 
 
@@ -141,7 +141,7 @@ class DiscordBot(Bot):
         self.app_commands: list[
             app_commands.Command[Any, ..., Any] | app_commands.Group
         ] = []
-        self.ready_time: Optional[datetime] = None
+        self.ready_time: datetime | None = None
         intents = gateway_intents()
         member_cache = discord.MemberCacheFlags.from_intents(intents)
         member_cache.voice = False
@@ -167,8 +167,7 @@ class DiscordBot(Bot):
         bind_loop(asyncio.get_running_loop())
         debug_logs.start_writer()
 
-        # Registered as a class, not per message: a session's refresh button
-        # keeps working across restarts because its id carries the session.
+        # Registered as classes, so a session's refresh button survives a restart.
         self.add_dynamic_items(*registered_items())
 
         await cogs_manager(self, "load", startup_extensions())
@@ -210,18 +209,18 @@ def run(bot: commands.Bot, token: str) -> None:
     """Run `bot`, write its queues however it stops, and end the process when asked."""
     stop_asked = False
 
-    def close_the_bot(_signal: int, _frame: Optional[FrameType]) -> None:
+    def close_the_bot(_signal: int, _frame: FrameType | None) -> None:
         nonlocal stop_asked
         if not stop_asked:
             stop_asked = True
             stop(bot)
 
-    def note_the_stop(_signal: int, _frame: Optional[FrameType]) -> None:
+    def note_the_stop(_signal: int, _frame: FrameType | None) -> None:
         nonlocal stop_asked
         stop_asked = True
 
     _announce_ready(bot)
-    failure: Optional[Exception] = None
+    failure: Exception | None = None
     try:
         with contextlib.suppress(KeyboardInterrupt):
             try:
@@ -301,7 +300,7 @@ def _announce_ready(bot: commands.Bot) -> None:
     bot.add_listener(ready, "on_ready")
 
 
-def _refused_by_discord(failure: Optional[Exception]) -> bool:
+def _refused_by_discord(failure: Exception | None) -> bool:
     if isinstance(failure, discord.ConnectionClosed):
         return failure.code in DBConfigs.FATAL_START_CLOSE_CODES
     return isinstance(

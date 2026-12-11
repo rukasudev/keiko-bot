@@ -1,11 +1,4 @@
-"""
-Generators para criacao de dados de teste no banco.
-
-Uso:
-    from tests.generators import moderations
-
-    await moderations.welcome_messages(db, guild_id="123")
-"""
+"""Generators that write test data to the database."""
 
 from tests.generators import moderations
 

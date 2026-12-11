@@ -12,6 +12,7 @@ its slash command only in backticks (round 4, X-1). The card's one control, a gr
 it names. The activation records the setup's product events, story and audit
 record.
 """
+
 import discord
 import pytest
 
@@ -35,6 +36,7 @@ ONE_LOCALE = [
     for path in all_paths()
     if path.name == "setup_happy"
 ]
+
 
 def _drawn(scenario):
     return [
@@ -110,7 +112,9 @@ async def test_a_setup_ends_on_the_activation_card_and_nothing_follows(
         and event["message"] != activation["message"]
     ]
     assert after == [], "no panel and no other message follows the activation"
-    assert not [s for s in scenario.sessions if s.mode.kind == "manage"]
+    assert not [
+        session for session in scenario.sessions if session.mode.kind == "manage"
+    ]
 
 
 async def _panel_from_the_activation(path, scenario_factory, deps):
@@ -127,7 +131,7 @@ async def _panel_from_the_activation(path, scenario_factory, deps):
         if isinstance(item, ReopenButton)
     ]
     assert opener.item.label == ml("buttons.open_panel.label", "pt-br")
-    await scenario.click_after_restart(opener, on=activation)
+    await scenario.click_after_restart(opener, on_message=activation)
     return scenario, activation
 
 
@@ -156,7 +160,7 @@ async def test_the_panel_the_activation_opens_opens_what_its_first_edit_or_add_n
     panel = scenario.current_message
     drawn = len(_drawn(scenario))
 
-    await scenario.click(_first_opener(panel), on=panel)
+    await scenario.click(_first_opener(panel), on_message=panel)
 
     opened = scenario.pending_modal is not None or len(_drawn(scenario)) > drawn
     assert opened, "the click opens a card or a modal"

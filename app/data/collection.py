@@ -1,6 +1,7 @@
 """The narrow shape of an async Mongo client that the repositories use."""
 
-from typing import Any, AsyncIterator, Dict, List, Mapping, Optional, Protocol, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
+from typing import Any, Protocol
 
 from pymongo.results import (
     BulkWriteResult,
@@ -10,7 +11,7 @@ from pymongo.results import (
     UpdateResult,
 )
 
-Document = Dict[str, Any]
+Document = dict[str, Any]
 Query = Mapping[str, Any]
 
 
@@ -29,7 +30,7 @@ class Cursor(Protocol):
         """At most `limit` of the documents."""
         ...
 
-    async def to_list(self, length: Optional[int] = None, /) -> List[Document]:
+    async def to_list(self, length: int | None = None, /) -> list[Document]:
         """The next `length` documents, or every one left."""
         ...
 
@@ -41,7 +42,7 @@ class Cursor(Protocol):
 class Rows(Protocol):
     """The documents an aggregation returns."""
 
-    async def to_list(self, length: Optional[int] = None, /) -> List[Document]:
+    async def to_list(self, length: int | None = None, /) -> list[Document]:
         """The next `length` documents, or every one left."""
         ...
 
@@ -50,12 +51,12 @@ class Collection(Protocol):
     """The operations of one collection the repositories send."""
 
     async def find_one(
-        self, query: Query, projection: Optional[Query] = None, /
-    ) -> Optional[Document]:
+        self, query: Query, projection: Query | None = None, /
+    ) -> Document | None:
         """The first document matching `query`."""
         ...
 
-    def find(self, query: Query, projection: Optional[Query] = None, /) -> Cursor:
+    def find(self, query: Query, projection: Query | None = None, /) -> Cursor:
         """Every document matching `query`."""
         ...
 
@@ -103,7 +104,7 @@ class Collection(Protocol):
         """Delete every document matching `query`."""
         ...
 
-    async def find_one_and_delete(self, query: Query, /) -> Optional[Document]:
+    async def find_one_and_delete(self, query: Query, /) -> Document | None:
         """Delete the first document matching `query` and return it."""
         ...
 
@@ -115,7 +116,7 @@ class Database(Protocol):
         """The collection called `name`."""
         ...
 
-    async def list_collection_names(self) -> List[str]:
+    async def list_collection_names(self) -> list[str]:
         """The names of the collections the database holds."""
         ...
 

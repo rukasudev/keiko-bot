@@ -30,7 +30,7 @@ listed in `DRIFT` with the owner's question, a list that only shrinks.
 """
 
 from collections import defaultdict
-from typing import Any, DefaultDict, Dict, Set, Tuple, Union, get_args, get_origin
+from typing import Any, get_args, get_origin
 
 import pytest
 from pydantic import BaseModel
@@ -83,12 +83,12 @@ the first part the screen holds, and why; it only shrinks."""
 CARD = 17
 SECTION = 9
 THUMBNAIL = 11
-SEEN: DefaultDict[str, Set[str]] = defaultdict(set)
-WALKED: Set[Tuple[str, str]] = set()
-DRIFTED: Set[Tuple[str, str]] = set()
+SEEN: defaultdict[str, set[str]] = defaultdict(set)
+WALKED: set[tuple[str, str]] = set()
+DRIFTED: set[tuple[str, str]] = set()
 
 
-def _kind_variants() -> Set[str]:
+def _kind_variants() -> set[str]:
     """The variants of the field a section kind names: one per section `type`."""
     return {
         variant.name
@@ -97,7 +97,7 @@ def _kind_variants() -> Set[str]:
     }
 
 
-def _picked_by_kind() -> Dict[str, str]:
+def _picked_by_kind() -> dict[str, str]:
     """The component each section `type` picks, by the type."""
     return {
         prop.type: name
@@ -107,7 +107,7 @@ def _picked_by_kind() -> Dict[str, str]:
     }
 
 
-def _kind_names(kind: str) -> Set[str]:
+def _kind_names(kind: str) -> set[str]:
     """What a section kind draws of the catalog: the component it names or that
     picks it, and its variant when that is the field; nothing for another kind."""
     components = catalog().components
@@ -117,7 +117,7 @@ def _kind_names(kind: str) -> Set[str]:
     return {picked, f"{FIELD}.{kind}"} if picked == FIELD else {picked}
 
 
-def _drawn_names(screen: Any) -> Set[str]:
+def _drawn_names(screen: Any) -> set[str]:
     """What a screen shows of the catalog: its component, the setup frame it sits
     in, a looked-up value's picture, and the components and the field's variants its
     sections are drawn as."""
@@ -133,7 +133,9 @@ def _drawn_names(screen: Any) -> Set[str]:
 
 def _pictured(screen: Any) -> bool:
     """Whether a section or a panel part shows a looked-up value's picture."""
-    views = [view for item in screen.components for view in getattr(item, "sections", ())]
+    views = [
+        view for item in screen.components for view in getattr(item, "sections", ())
+    ]
     parts = [
         part
         for item in screen.components
@@ -151,14 +153,14 @@ def _kinds(screen: Any) -> list[str]:
     ]
 
 
-def _beside_title(card: Dict[str, Any]) -> str:
+def _beside_title(card: dict[str, Any]) -> str:
     """The address of the picture beside a card's title, empty when none is."""
     first = next(iter(card.get("components") or []), {})
     accessory = first.get("accessory") or {} if first.get("type") == SECTION else {}
     return accessory["media"]["url"] if accessory.get("type") == THUMBNAIL else ""
 
 
-def _worn_apart(screen: Any, card: Dict[str, Any]) -> list[str]:
+def _worn_apart(screen: Any, card: dict[str, Any]) -> list[str]:
     """What a drawn card wears that its component does not say: another accent,
     unless its screen names a colour of its own, and outside a setup frame another
     picture beside its title, unless its screen names a picture of its own."""
@@ -175,12 +177,12 @@ def _worn_apart(screen: Any, card: Dict[str, Any]) -> list[str]:
     return apart
 
 
-def _drift(screen: Any) -> Tuple[str, str]:
+def _drift(screen: Any) -> tuple[str, str]:
     parts = getattr(screen, "components", ())
     return screen.component, type(parts[0]).__name__ if parts else ""
 
 
-def _checked(scenarios: Any, locale: str) -> Tuple[list, list, list]:
+def _checked(scenarios: Any, locale: str) -> tuple[list, list, list]:
     """Each drawn screen of `scenarios` that names no catalog component, a Components
     V2 message that keeps no screen included, each section drawn as a kind the catalog
     does not hold, and each card that wears another look than its component's; what
@@ -249,7 +251,10 @@ def test_every_component_and_section_kind_is_drawn_in_both_locales():
     walks = [*CASES, *STORIES]
     if WALKED != {(case.values[0].id, case.values[1]) for case in walks}:
         pytest.skip("needs every golden path and story of this module walked first")
-    expected = {*catalog().components, *(f"{FIELD}.{name}" for name in _kind_variants())}
+    expected = {
+        *catalog().components,
+        *(f"{FIELD}.{name}" for name in _kind_variants()),
+    }
     locales = {locale for path in all_paths() for locale in path.locales} | set(LOCALES)
 
     missing = {
@@ -260,12 +265,14 @@ def test_every_component_and_section_kind_is_drawn_in_both_locales():
     shown_now = sorted(name for name in UNSHOWN if locales <= SEEN.get(name, set()))
     assert missing == {}, "drawn in no locale or one: draw it or list it in UNSHOWN"
     assert shown_now == [], "drawn now in both locales: take it out of UNSHOWN"
-    assert sorted(set(UNSHOWN) - expected) == [], "UNSHOWN names nothing the catalog has"
+    assert sorted(set(UNSHOWN) - expected) == [], (
+        "UNSHOWN names nothing the catalog has"
+    )
     worn_now = sorted(set(DRIFT) - DRIFTED)
     assert worn_now == [], "worn as its component says now: take it out of DRIFT"
 
 
-def _members(union: Any) -> Tuple[type[BaseModel], ...]:
+def _members(union: Any) -> tuple[type[BaseModel], ...]:
     """The models of an annotated union of models, or of one model."""
     found = []
     pending = [union]
@@ -278,7 +285,7 @@ def _members(union: Any) -> Tuple[type[BaseModel], ...]:
     return tuple(found)
 
 
-def _typed(union: Any) -> Dict[str, type[BaseModel]]:
+def _typed(union: Any) -> dict[str, type[BaseModel]]:
     """Each model of the union by the literal of its `type` field."""
     found = {}
     for model in _members(union):
@@ -287,7 +294,7 @@ def _typed(union: Any) -> Dict[str, type[BaseModel]]:
     return found
 
 
-def _picked_models(found: Component) -> Tuple[type[BaseModel], ...]:
+def _picked_models(found: Component) -> tuple[type[BaseModel], ...]:
     """The models a form writes the component's keys in: the step or section its
     `props` name by type (every one declaring the key when it names none), a root
     group or a Response block; a component no form picks, one the engine draws around
@@ -310,16 +317,16 @@ def _picked_models(found: Component) -> Tuple[type[BaseModel], ...]:
     return tuple(models) or tuple(steps.values())
 
 
-def _nested(annotation: Any) -> Tuple[type[BaseModel], ...]:
+def _nested(annotation: Any) -> tuple[type[BaseModel], ...]:
     if isinstance(annotation, type) and issubclass(annotation, BaseModel):
         return (annotation,)
 
-    if get_origin(annotation) is not None or isinstance(annotation, type(Union[int, str])):
+    if get_origin(annotation) is not None or isinstance(annotation, type(int | str)):
         return _members(annotation)
     return ()
 
 
-def _declares(models: Tuple[type[BaseModel], ...], dotted: str) -> bool:
+def _declares(models: tuple[type[BaseModel], ...], dotted: str) -> bool:
     """Whether some model of `models` declares the dotted key, walked through the
     models each of its parts holds."""
     reached = models

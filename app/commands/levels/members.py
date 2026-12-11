@@ -15,7 +15,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from io import BytesIO
-from typing import Any, Optional
+from typing import Any
 
 import discord
 from discord import app_commands
@@ -153,7 +153,7 @@ def _streak(document: Mapping[str, Any], activity: str) -> int:
 def is_new_member(member: Any) -> bool:
     """Whether `member` joined the server fewer than `LEVELS_NEW_MEMBER_DAYS` days
     ago."""
-    joined: Optional[datetime] = getattr(member, "joined_at", None)
+    joined: datetime | None = getattr(member, "joined_at", None)
     if joined is None:
         return False
     return utc_now() - joined < timedelta(days=constants.LEVELS_NEW_MEMBER_DAYS)
@@ -172,11 +172,13 @@ async def show_profile(interaction: discord.Interaction, member: Any = None) -> 
         error = response_error_embed("levels.ui.errors.disabled", locale)
         await _refuse(interaction, error, "xp is off")
         return
+
     whose = member or interaction.user
     if whose.bot:
         error = response_error_embed("levels.ui.errors.bot_profile", locale)
         await _refuse(interaction, error, "a bot")
         return
+
     if not await _in_turn(interaction, guild_id, locale):
         return
 
@@ -550,7 +552,7 @@ class Ranked:
     xp: int
 
 
-async def ranking_of(guild_id: str, period: Optional[Period]) -> list[Ranked]:
+async def ranking_of(guild_id: str, period: Period | None) -> list[Ranked]:
     """The first `LEVELS_RANKING_MAX` members of a server by their whole XP, or by the
     XP of `period`, in order, each with its place."""
     documents = await data().guild_levels.find_ranking(
@@ -581,6 +583,7 @@ async def show_ranking(
         error = response_error_embed("levels.ui.errors.disabled", locale)
         await _refuse(interaction, error, "xp is off")
         return
+
     if not await _in_turn(interaction, guild_id, locale):
         return
 
@@ -598,15 +601,6 @@ async def show_ranking(
     )
 
 
-async def _period_named(guild_id: str, name: str) -> Optional[Period]:
-    today = await local_day(guild_id, utc_now())
-    if name == "week":
-        return period_on("week", today)
-    if name == "month":
-        return period_on("month", today)
-    return None
-
-
 def period_label(name: str, today: date, locale: str) -> str:
     """The stretch of time `name` (`week`, `month` or `all`) counts on the server's
     local day `today`, in words: the week from its Monday to its Sunday, the month
@@ -621,6 +615,7 @@ def period_label(name: str, today: date, locale: str) -> str:
             month_name=_month(today, locale),
             year=today.year,
         )
+
     first = today - timedelta(days=today.weekday())
     last = first + timedelta(days=6)
     return fill(
@@ -646,6 +641,7 @@ def podium_period(name: str, today: date, locale: str) -> tuple[str, str]:
     if name not in ("week", "month"):
         whole = ml(f"{texts}.all", locale)
         return whole, whole
+
     if name == "month":
         whole = fill(
             ml(f"{texts}.month", locale),
@@ -699,9 +695,19 @@ async def ranking_board(
     return board_of(guild, (ranked, position), period_name, today, (locale, since))
 
 
+async def _period_named(guild_id: str, name: str) -> Period | None:
+    today = await local_day(guild_id, utc_now())
+    if name == "week":
+        return period_on("week", today)
+
+    if name == "month":
+        return period_on("month", today)
+    return None
+
+
 def board_of(
     guild: Any,
-    standings: tuple[Sequence[Ranked], Optional[int]],
+    standings: tuple[Sequence[Ranked], int | None],
     period_name: str,
     today: date,
     words: tuple[str, str],
@@ -821,6 +827,7 @@ async def _painted_podium(
         )
         if not in_period:
             return Celebrated(portrait, level_label(entry.level, locale))
+
         texts = "levels.ui.texts"
         gained = fill(
             ml(f"{texts}.podium_xp", locale), xp=number_label(entry.xp, locale)
@@ -899,6 +906,7 @@ async def send_digest(entry: Mapping[str, Any], now: datetime) -> None:
         channel, (discord.ForumChannel, discord.CategoryChannel)
     ):
         return
+
     total = await data().guild_levels.count_leveled_on(guild_id, day)
     if not total:
         return
@@ -912,6 +920,7 @@ async def send_digest(entry: Mapping[str, Any], now: datetime) -> None:
     except discord.Forbidden as error:
         analytics.record_permission_failure(guild.id, "levels", error)
         return
+
     for _member in leveled:
         analytics.record_value(guild.id, "levels")
     logger.info(
@@ -981,10 +990,11 @@ async def _painted_digest(
     faces = constants.LEVELS_DIGEST_FACES
     shown = list(leveled[:faces] if total <= faces else leveled[: faces - 1])
 
-    async def celebrated(document: Mapping[str, Any]) -> Optional[Celebrated]:
+    async def celebrated(document: Mapping[str, Any]) -> Celebrated | None:
         member = await member_or_none(guild, document["user_id"])
         if member is None:
             return None
+
         level = number_label(int(document.get("level") or 0), locale)
         return Celebrated(await portrait_of(member), level)
 
@@ -1097,7 +1107,7 @@ async def show_leveled(interaction: discord.Interaction, day: date) -> None:
     )
 
     async def fetch(
-        _interaction: discord.Interaction, _chosen: Optional[str]
+        _interaction: discord.Interaction, _chosen: str | None
     ) -> list[Any]:
         return list(leveled)
 
@@ -1141,6 +1151,7 @@ async def _in_turn(
 ) -> bool:
     if _asked.take((guild_id, str(interaction.user.id))):
         return True
+
     notice = response_embed("commands.responses.cooldown", locale)
     await _refuse(interaction, notice, "asked again too soon")
     return False
@@ -1203,7 +1214,7 @@ class LevelsMembers(Cog):
         )
     )
     async def profile(
-        self, interaction: discord.Interaction, member: Optional[discord.Member] = None
+        self, interaction: discord.Interaction, member: discord.Member | None = None
     ) -> None:
         """Show the reader's own profile only to them, or a member's to everyone."""
         await show_profile(interaction, member)
@@ -1236,7 +1247,7 @@ class LevelsMembers(Cog):
     async def ranking(
         self,
         interaction: discord.Interaction,
-        period: Optional[app_commands.Choice[str]] = None,
+        period: app_commands.Choice[str] | None = None,
     ) -> None:
         """Show the server's members by XP, of all time unless the reader picks the
         week or the month, with the reader's own place."""
@@ -1246,11 +1257,6 @@ class LevelsMembers(Cog):
 async def setup(bot: DiscordBot) -> None:
     """Add the cog of /profile and /ranking."""
     await bot.add_cog(LevelsMembers(bot))
-
-
-def _humans_first(guild: Any, count: int, fallback: Any) -> list[Any]:
-    found = sorted(guild.members, key=lambda member: bool(member.bot)) or [fallback]
-    return [found[index % len(found)] for index in range(count)]
 
 
 async def preview_level_up(
@@ -1297,6 +1303,11 @@ async def preview_digest(
     shown = leveled[: constants.LEVELS_DIGEST_MENTIONS]
     await post_digest(where, guild, (shown, len(leveled)), day, locale)
     return f"Digest of {people} member(s) posted in #{where.name}"
+
+
+def _humans_first(guild: Any, count: int, fallback: Any) -> list[Any]:
+    found = sorted(guild.members, key=lambda member: bool(member.bot)) or [fallback]
+    return [found[index % len(found)] for index in range(count)]
 
 
 async def preview_podium(

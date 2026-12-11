@@ -11,6 +11,7 @@ Edit opens the same card and keeps the saved list; and the panel offers the bloc
 list and the stats over the server's real records, filtered by member, dated by a
 timestamp each client translates.
 """
+
 import json
 
 import discord
@@ -28,8 +29,8 @@ from tests.behavioral.flows.block_links import (
 )
 from tests.behavioral.flows.common import GUILD_ID, seed_document
 from tests.behavioral.harness.copy_keys import copy_text
-from tests.helpers.components import card_texts, option_blocks
 from tests.generators.events import insert_blocked_link
+from tests.helpers.components import card_texts, option_blocks
 from tests.mocks.discord import create_guild, create_member
 
 pytestmark = pytest.mark.behavioral
@@ -105,7 +106,9 @@ async def test_happy_path_with_defaults_needs_only_done(scenario_factory):
     await scenario.confirm()
 
     document = scenario.expect_persisted(
-        "guild", block_links.FORM, {"guild_id": GUILD_ID},
+        "guild",
+        block_links.FORM,
+        {"guild_id": GUILD_ID},
         {"mode": "block_all", "answer": default_answer, "enabled": True},
     )
     assert document["custom_links"]["values"] == []
@@ -148,7 +151,9 @@ async def test_block_all_full_flow_persists_domains_and_custom_entry(scenario_fa
     await scenario.confirm()
 
     document = scenario.expect_persisted(
-        "guild", block_links.FORM, {"guild_id": GUILD_ID},
+        "guild",
+        block_links.FORM,
+        {"guild_id": GUILD_ID},
         {"mode": "block_all", "answer": "Sem links, {user}!"},
     )
     assert sorted(document["allowed_links"]["values"]) == ["twitch.tv", "youtube.com"]
@@ -177,7 +182,10 @@ async def test_bare_domain_skips_the_match_type_question(scenario_factory):
     await scenario.confirm()
 
     document = scenario.expect_persisted(
-        "guild", block_links.FORM, {"guild_id": GUILD_ID}, {"mode": "block_all"},
+        "guild",
+        block_links.FORM,
+        {"guild_id": GUILD_ID},
+        {"mode": "block_all"},
     )
     entry = document["custom_links"]["values"][0]
     assert entry["link"]["value"] == "meusite.com.br"
@@ -228,10 +236,14 @@ async def test_mode_picker_explains_each_mode_in_its_own_line(scenario_factory):
     )
     modes = ("allow_all", "block_all")
     shown = [
-        (f"{option.emoji} {option.label}", option.description) for option in mode.options
+        (f"{option.emoji} {option.label}", option.description)
+        for option in mode.options
     ]
     assert shown == [
-        (_label(f"mode.options.{key}"), _step(f"{SECTIONS}.mode.options.{key}.description"))
+        (
+            _label(f"mode.options.{key}"),
+            _step(f"{SECTIONS}.mode.options.{key}.description"),
+        )
         for key in modes
     ]
     assert all(option.description for option in mode.options)
@@ -254,7 +266,9 @@ async def test_allow_all_hides_popular_websites_and_requires_entries(scenario_fa
     from app.forms.form.form_yaml import registry
 
     card = registry.get(block_links.FORM).step("link_settings")
-    [emoji] = [section.emoji for section in card.sections if section.key == "blocked_links"]
+    [emoji] = [
+        section.emoji for section in card.sections if section.key == "blocked_links"
+    ]
     assert f"{emoji} **{blocked}**{mark}" in rendered, "the list names the mode, marked"
     await scenario.click("done")
     scenario.expect_error(blocked)
@@ -273,7 +287,10 @@ async def test_allow_all_hides_popular_websites_and_requires_entries(scenario_fa
     await scenario.confirm()
 
     document = scenario.expect_persisted(
-        "guild", block_links.FORM, {"guild_id": GUILD_ID}, {"mode": "allow_all"},
+        "guild",
+        block_links.FORM,
+        {"guild_id": GUILD_ID},
+        {"mode": "allow_all"},
     )
     entry = document["custom_links"]["values"][0]
     assert entry["link"]["value"] == "bit.ly/golpe"
@@ -329,7 +346,10 @@ async def test_block_all_exceptions_open_on_their_own_screen_and_show_on_the_car
     await scenario.confirm()
 
     document = scenario.expect_persisted(
-        "guild", block_links.FORM, {"guild_id": GUILD_ID}, {"mode": "block_all"},
+        "guild",
+        block_links.FORM,
+        {"guild_id": GUILD_ID},
+        {"mode": "block_all"},
     )
     assert document["allowed_chats"] == {"style": "channel", "values": general}
     assert document["allowed_links"]["values"] == ["youtube.com"]
@@ -373,7 +393,10 @@ async def test_block_some_exceptions_are_channels_and_roles_and_the_blocked_link
     await scenario.confirm()
 
     document = scenario.expect_persisted(
-        "guild", block_links.FORM, {"guild_id": GUILD_ID}, {"mode": "allow_all"},
+        "guild",
+        block_links.FORM,
+        {"guild_id": GUILD_ID},
+        {"mode": "allow_all"},
     )
     assert document["allowed_chats"] == {"style": "channel", "values": general}
     assert document["custom_links"]["values"][0]["link"]["value"] == "spam.com"
@@ -414,7 +437,9 @@ async def test_back_around_the_exceptions_keeps_the_draft_and_leaving_saves_noth
     scenario.expect_step("confirm")
     await scenario.leave()
 
-    assert await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, block_links.FORM) is None
+    assert (
+        await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, block_links.FORM) is None
+    )
     await scenario.finish()
 
 
@@ -424,19 +449,23 @@ async def test_the_panel_edit_opens_the_same_card_with_the_same_configure(
     """Round 5 E: the panel's Editar of "Configurações Gerais" opens the same
     card, and its Configurar the same exceptions screen; Confirmar saves what
     was picked there and keeps the saved list."""
-    seed_document(deps, block_links.FORM, {
-        "guild_id": GUILD_ID,
-        "enabled": True,
-        "mode": "block_all",
-        "answer": "Sem links!",
-        "allowed_chats": {"style": "channel", "values": []},
-        "allowed_roles": {"style": "role", "values": []},
-        "allowed_links": {"style": "bullet", "values": ["youtube.com"]},
-        "custom_links": {
-            "style": "composition",
-            "values": [{"link": {"value": "meusite.com.br", "style": "code"}}],
+    seed_document(
+        deps,
+        block_links.FORM,
+        {
+            "guild_id": GUILD_ID,
+            "enabled": True,
+            "mode": "block_all",
+            "answer": "Sem links!",
+            "allowed_chats": {"style": "channel", "values": []},
+            "allowed_roles": {"style": "role", "values": []},
+            "allowed_links": {"style": "bullet", "values": ["youtube.com"]},
+            "custom_links": {
+                "style": "composition",
+                "values": [{"link": {"value": "meusite.com.br", "style": "code"}}],
+            },
         },
-    })
+    )
     scenario = await scenario_factory(locale=LOCALE).start_command(block_links.FORM)
     sites = _label("allowed_links")
 
@@ -457,7 +486,10 @@ async def test_the_panel_edit_opens_the_same_card_with_the_same_configure(
 
     scenario.expect_component(label_or_action="pause")
     document = scenario.expect_persisted(
-        "guild", block_links.FORM, {"guild_id": GUILD_ID}, {"mode": "block_all"},
+        "guild",
+        block_links.FORM,
+        {"guild_id": GUILD_ID},
+        {"mode": "block_all"},
     )
     assert sorted(document["allowed_links"]["values"]) == ["spotify.com", "youtube.com"]
     assert document["custom_links"]["values"][0]["link"]["value"] == "meusite.com.br"
@@ -479,19 +511,21 @@ def _bm(key: str) -> str:
 
 
 def _block(user_id="111", host="spam-site.com", deleted=True):
-    insert_blocked_link({
-        "guild_id": GUILD_ID,
-        "user_id": user_id,
-        "channel_id": "100",
-        "message_id": "500",
-        "link": f"https://{host}/promo",
-        "host": host,
-        "mode": "block_all",
-        "reason": "blocked-no-rule",
-        "rule": None,
-        "match": None,
-        "deleted": deleted,
-    })
+    insert_blocked_link(
+        {
+            "guild_id": GUILD_ID,
+            "user_id": user_id,
+            "channel_id": "100",
+            "message_id": "500",
+            "link": f"https://{host}/promo",
+            "host": host,
+            "mode": "block_all",
+            "reason": "blocked-no-rule",
+            "rule": None,
+            "match": None,
+            "deleted": deleted,
+        }
+    )
 
 
 async def _records_panel(scenario_factory, guild=None):
@@ -507,15 +541,18 @@ async def _blocked_list(scenario_factory, guild=None):
 
 
 def _listing(scenario):
-    return str(scenario.expect_message(
-        title_contains=_bm("ui.records.blocked_list.title")
-    ).get("embed"))
+    return str(
+        scenario.expect_message(
+            title_contains=_bm("ui.records.blocked_list.title")
+        ).get("embed")
+    )
 
 
 def _stats(scenario):
-    return scenario.expect_message(
-        title_contains=_bm("command.stats.title")
-    ).get("embed") or {}
+    return (
+        scenario.expect_message(title_contains=_bm("command.stats.title")).get("embed")
+        or {}
+    )
 
 
 async def test_manager_offers_the_blocks_and_stats_buttons_and_the_app_command_tip(
@@ -650,9 +687,12 @@ async def test_stats_and_list_share_the_same_picture(scenario_factory):
     unrelated screens."""
     _block()
     listing = await _blocked_list(scenario_factory)
-    list_thumbnail = (listing.expect_message(
-        title_contains=_bm("ui.records.blocked_list.title")
-    ).get("embed") or {}).get("thumbnail")
+    list_thumbnail = (
+        listing.expect_message(title_contains=_bm("ui.records.blocked_list.title")).get(
+            "embed"
+        )
+        or {}
+    ).get("thumbnail")
 
     stats = await _records_panel(scenario_factory)
     await stats.click(ml("buttons.stats.label", locale=LOCALE))

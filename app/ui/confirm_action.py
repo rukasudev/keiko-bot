@@ -1,5 +1,6 @@
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Optional, Protocol, Sequence, Tuple
+from typing import Any, Protocol
 
 import discord
 
@@ -8,7 +9,7 @@ from app.core.design import look
 from app.core.trace import trace_scope
 from app.core.utils import is_guild_admin, ml, speak
 from app.ui.buttons import button_style
-from app.ui.embed import NamedCard, CardMessage
+from app.ui.embed import CardMessage, NamedCard
 
 
 class ConfirmActionView(discord.ui.View):
@@ -16,10 +17,10 @@ class ConfirmActionView(discord.ui.View):
         self,
         on_confirm: Callable[[discord.Interaction], Awaitable[None]],
         locale: str,
-        on_cancel: Optional[Callable[[discord.Interaction], Awaitable[None]]] = None,
+        on_cancel: Callable[[discord.Interaction], Awaitable[None]] | None = None,
         confirm_label_key: str = "buttons.confirm.label",
         cancel_label_key: str = "buttons.cancel.label",
-        trace_name: Optional[str] = None,
+        trace_name: str | None = None,
         more: Sequence[discord.ui.Item[Any]] = (),
     ) -> None:
         super().__init__(timeout=view_constants.SHORT_TIMEOUT_SECONDS)
@@ -40,12 +41,13 @@ class ConfirmActionView(discord.ui.View):
             self.add_item(self.cancel)
 
     async def close(
-        self, interaction: discord.Interaction, notice: Optional[discord.Embed] = None
+        self, interaction: discord.Interaction, notice: discord.Embed | None = None
     ) -> None:
         """Take the buttons off the question, its embed replaced by `notice` if given."""
         if notice is not None:
             await interaction.response.edit_message(embed=notice, view=None)
             return
+
         await interaction.response.edit_message(view=None)
 
     @discord.ui.button()
@@ -149,11 +151,11 @@ class ConfirmActionCard(CardMessage):
         on_confirm: Answered,
         locale: str,
         more: Sequence[discord.ui.Item[Any]] = (),
-        answers: Optional[Tuple[str, str]] = None,
-        on_cancel: Optional[Answered] = None,
-        on_timeout: Optional[Callable[[], Awaitable[None]]] = None,
+        answers: tuple[str, str] | None = None,
+        on_cancel: Answered | None = None,
+        on_timeout: Callable[[], Awaitable[None]] | None = None,
         danger: bool = False,
-        typed: Optional[Typed] = None,
+        typed: Typed | None = None,
     ) -> None:
         super().__init__(card, timeout=view_constants.SHORT_TIMEOUT_SECONDS)
         self._typed = typed
@@ -193,7 +195,7 @@ class ConfirmActionCard(CardMessage):
         self.add_item(self.buttons)
 
     async def close(
-        self, interaction: discord.Interaction, notice: Optional[discord.Embed] = None
+        self, interaction: discord.Interaction, notice: discord.Embed | None = None
     ) -> None:
         """Draw the card again without its buttons, and `notice` beside it if given."""
         self.remove_item(self.buttons)

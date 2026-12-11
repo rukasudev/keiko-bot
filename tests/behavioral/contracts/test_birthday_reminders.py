@@ -21,9 +21,9 @@ member was last celebrated, so turning them back on never celebrates twice in a 
 date left without a reminder gets one from a bounded pass, guild by guild, with the
 schedule its guild configured, without ever killing the loop that runs it.
 """
+
 import pytest
 
-from app.data import data, wait
 from app.commands.birthdays import service as birthdays_service
 from app.commands.birthdays.service import (
     birthday_schedule_id,
@@ -31,6 +31,7 @@ from app.commands.birthdays.service import (
     find_birthday,
     save_birthday_config,
 )
+from app.data import data, wait
 from tests.generators.birthdays import saved_birthday
 from tests.generators.moderations import recorded_server
 
@@ -40,11 +41,13 @@ pytestmark = [pytest.mark.unit, pytest.mark.shared_contract("birthday_reminders"
 @pytest.fixture
 def guild_config(deps):
     recorded_server(deps.mongo_client, "1532291713580925048", timezone="UTC")
-    wait(save_birthday_config(
-        "1532291713580925048",
-        channel_id="99",
-        notification_time="14:00",
-    ))
+    wait(
+        save_birthday_config(
+            "1532291713580925048",
+            channel_id="99",
+            notification_time="14:00",
+        )
+    )
     return "1532291713580925048"
 
 
@@ -55,18 +58,16 @@ def orphan(guild_id, user_id, date):
 def stored(guild_id, user_id):
     """The schedule of the member's date: the reminder every birthday on it shares."""
     birthday = wait(find_birthday(guild_id, user_id))
-    return wait(data().keiko_schedules.find_schedule(
-        birthday_schedule_id(guild_id, birthday["date"])
-    ))
+    return wait(
+        data().keiko_schedules.find_schedule(
+            birthday_schedule_id(guild_id, birthday["date"])
+        )
+    )
 
 
 def missing(limit=50):
     return wait(birthday_schedules_missing_reminder(limit))
 
-
-# --------------------------------------------------------------------------
-# Finding what is broken
-# --------------------------------------------------------------------------
 
 def test_a_birthday_without_a_reminder_is_findable(guild_config):
     orphan(guild_config, "7", "10-28")
@@ -83,10 +84,6 @@ def test_the_search_is_bounded_so_one_pass_cannot_run_away(guild_config):
 
     assert len(missing(limit=4)) == 4
 
-
-# --------------------------------------------------------------------------
-# Repairing it
-# --------------------------------------------------------------------------
 
 def test_the_pass_creates_the_missing_reminder_and_stores_it(guild_config, monkeypatch):
     orphan(guild_config, "7", "10-28")
@@ -112,8 +109,9 @@ def test_the_repair_uses_the_schedule_the_guild_configured(guild_config, monkeyp
     seen = {}
 
     monkeypatch.setattr(
-        birthdays_service.reminders_service, "create_reminder",
-        lambda *a, **kw: seen.update(kw) or "1",
+        birthdays_service.reminders_service,
+        "create_reminder",
+        lambda *args, **kwargs: seen.update(kwargs) or "1",
     )
 
     wait(birthdays_service.reconcile_missing_reminders())
@@ -129,8 +127,9 @@ def test_everyone_sharing_a_date_gets_the_same_reminder(guild_config, monkeypatc
     created = []
 
     monkeypatch.setattr(
-        birthdays_service.reminders_service, "create_reminder",
-        lambda *a, **kw: created.append(1) or "5150",
+        birthdays_service.reminders_service,
+        "create_reminder",
+        lambda *args, **kwargs: created.append(1) or "5150",
     )
 
     wait(birthdays_service.reconcile_missing_reminders())
@@ -144,7 +143,9 @@ def test_a_still_failing_reminder_leaves_the_birthday_alone(guild_config, monkey
     """The next pass tries again; nothing is lost and nothing is faked."""
     orphan(guild_config, "7", "10-28")
     monkeypatch.setattr(
-        birthdays_service.reminders_service, "create_reminder", lambda *a, **kw: None
+        birthdays_service.reminders_service,
+        "create_reminder",
+        lambda *args, **kwargs: None,
     )
 
     repaired = wait(birthdays_service.reconcile_missing_reminders())
@@ -176,16 +177,14 @@ def test_a_guild_that_deleted_its_config_is_released(monkeypatch):
     message with nowhere to go."""
     orphan("gone", "7", "10-28")
     monkeypatch.setattr(
-        birthdays_service.reminders_service, "create_reminder", lambda *a, **kw: "1"
+        birthdays_service.reminders_service,
+        "create_reminder",
+        lambda *args, **kwargs: "1",
     )
 
     assert wait(birthdays_service.reconcile_missing_reminders()) == 0
     assert missing() == []
 
-
-# --------------------------------------------------------------------------
-# The loop that runs it in production
-# --------------------------------------------------------------------------
 
 def run_loop(monkeypatch, outcome):
     """Drives the cog's task body without starting its loop."""
@@ -220,6 +219,7 @@ def test_a_quiet_pass_says_nothing(monkeypatch, caplog):
 
 def test_a_failing_pass_never_kills_the_loop(monkeypatch, caplog):
     """A task that raises stops rescheduling, and the repair would stop with it."""
+
     def explode(limit):
         raise ConnectionError("mongo is down")
 
@@ -228,10 +228,6 @@ def test_a_failing_pass_never_kills_the_loop(monkeypatch, caplog):
 
     assert "mongo is down" in caplog.text
 
-
-# --------------------------------------------------------------------------
-# One reminder per date
-# --------------------------------------------------------------------------
 
 @pytest.fixture
 def api(deps, monkeypatch):
@@ -252,7 +248,9 @@ def api(deps, monkeypatch):
 
 
 def schedule(guild_id, mm_dd):
-    return wait(data().keiko_schedules.find_schedule(birthday_schedule_id(guild_id, mm_dd)))
+    return wait(
+        data().keiko_schedules.find_schedule(birthday_schedule_id(guild_id, mm_dd))
+    )
 
 
 def test_members_sharing_a_date_share_one_reminder(api):

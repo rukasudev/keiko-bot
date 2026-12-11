@@ -55,23 +55,6 @@ class Community(GroupCog, name=locale_str("community", type="groups")):
         super().__init__()
 
 
-def _is_subgroup(cog: type[Any]) -> bool:
-    return issubclass(cog, app_commands.Group)
-
-
-def _attach(group: app_commands.Group, subgroup: app_commands.Group) -> None:
-    if isinstance(subgroup, Leaves):
-        for leaf in subgroup.commands:
-            group.add_command(leaf)
-        return
-    shared = group.get_command(subgroup.name)
-    if not isinstance(shared, app_commands.Group):
-        group.add_command(subgroup)
-        return
-    for leaf in subgroup.commands:
-        shared.add_command(leaf)
-
-
 async def setup(bot: DiscordBot) -> None:
     """Add each parent group that holds a subgroup, with the subgroups the commands
     declare under it, one per name, each command adding its leaves to the subgroup of
@@ -103,3 +86,22 @@ async def setup(bot: DiscordBot) -> None:
         group = parent.app_command
         if group is not None and group.commands:
             await bot.add_cog(parent)
+
+
+def _attach(group: app_commands.Group, subgroup: app_commands.Group) -> None:
+    if isinstance(subgroup, Leaves):
+        for leaf in subgroup.commands:
+            group.add_command(leaf)
+        return
+
+    shared = group.get_command(subgroup.name)
+    if not isinstance(shared, app_commands.Group):
+        group.add_command(subgroup)
+        return
+
+    for leaf in subgroup.commands:
+        shared.add_command(leaf)
+
+
+def _is_subgroup(cog: type[Any]) -> bool:
+    return issubclass(cog, app_commands.Group)

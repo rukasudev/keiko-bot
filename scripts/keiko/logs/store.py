@@ -10,10 +10,12 @@ attachment is literally `logs/keiko_log.log` — `doRollover` posts `baseFilenam
 as-is — so 745 days of history arrive under one name. A filename key skips 744 of
 them and reports success.
 """
+
 import json
 import os
 import sqlite3
-from typing import Any, Dict, Iterable, List, Optional
+from collections.abc import Iterable
+from typing import Any
 
 DEFAULT_PATH = os.path.expanduser("~/.keiko/logs.db")
 
@@ -67,9 +69,24 @@ CREATE TABLE IF NOT EXISTS synced_files (
 """
 
 COLUMNS = (
-    "ts", "level", "message", "log_type", "guild_id", "user_id", "interaction_id",
-    "channel_id", "feature", "source", "session_id", "trace_id", "module",
-    "function", "line", "traceback", "env", "app_version",
+    "ts",
+    "level",
+    "message",
+    "log_type",
+    "guild_id",
+    "user_id",
+    "interaction_id",
+    "channel_id",
+    "feature",
+    "source",
+    "session_id",
+    "trace_id",
+    "module",
+    "function",
+    "line",
+    "traceback",
+    "env",
+    "app_version",
 )
 
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
@@ -130,7 +147,7 @@ def already_synced(connection: sqlite3.Connection, message_id: str) -> bool:
 
 def insert_entries(
     connection: sqlite3.Connection,
-    records: Iterable[Dict[str, Any]],
+    records: Iterable[dict[str, Any]],
     origin: str,
 ) -> int:
     """Returns how many rows were new; re-running the same origin adds none.
@@ -167,14 +184,14 @@ def mark_synced(
 
 def query(
     connection: sqlite3.Connection,
-    text: Optional[str] = None,
-    level: Optional[str] = None,
-    guild_id: Optional[str] = None,
-    session_id: Optional[str] = None,
-    since: Optional[str] = None,
-    until: Optional[str] = None,
+    text: str | None = None,
+    level: str | None = None,
+    guild_id: str | None = None,
+    session_id: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
     limit: int = 50,
-) -> List[sqlite3.Row]:
+) -> list[sqlite3.Row]:
     clauses, params = [], []
 
     if text:
@@ -207,9 +224,9 @@ def query(
 def signatures(
     connection: sqlite3.Connection,
     level: str = "ERROR",
-    since: Optional[str] = None,
+    since: str | None = None,
     limit: int = 20,
-) -> List[sqlite3.Row]:
+) -> list[sqlite3.Row]:
     """Group repeated failures at `level` and above instead of printing the same line
     300 times.
 
@@ -218,7 +235,7 @@ def signatures(
     """
     levels = at_and_above(level)
     clauses = [f"level IN ({', '.join('?' * len(levels))})"]
-    params: List[Any] = list(levels)
+    params: list[Any] = list(levels)
     if since:
         clauses.append("ts >= ?")
         params.append(since)
@@ -233,7 +250,7 @@ def signatures(
             substr(message, 1, 160) AS signature,
             MAX(module) AS module
         FROM entries
-        WHERE {' AND '.join(clauses)}
+        WHERE {" AND ".join(clauses)}
         GROUP BY signature
         ORDER BY occurrences DESC
         LIMIT ?
@@ -242,16 +259,16 @@ def signatures(
     ).fetchall()
 
 
-def at_and_above(level: str) -> List[str]:
+def at_and_above(level: str) -> list[str]:
     """`level` and every level more severe than it; an unknown name stands alone."""
     name = level.upper()
 
     if name not in LEVELS:
         return [name]
-    return list(LEVELS[LEVELS.index(name):])
+    return list(LEVELS[LEVELS.index(name) :])
 
 
-def summary(connection: sqlite3.Connection) -> Dict[str, Any]:
+def summary(connection: sqlite3.Connection) -> dict[str, Any]:
     row = connection.execute(
         "SELECT COUNT(*) AS total, MIN(ts) AS oldest, MAX(ts) AS newest FROM entries"
     ).fetchone()

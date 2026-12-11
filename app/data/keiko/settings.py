@@ -1,8 +1,9 @@
 """keiko.settings: Keiko's one document, its presence, a new server's prefix, its owner
 and the operator's server and channels, all in `options`."""
 
+from collections.abc import Mapping
 from datetime import datetime, timezone
-from typing import Any, Mapping
+from typing import Any
 
 from app.data.collection import Document, Repository
 

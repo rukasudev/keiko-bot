@@ -6,8 +6,9 @@ removed from its panel."""
 import copy
 import datetime
 import inspect
+from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any, Callable, Dict
+from typing import Any
 
 from app.core.cogs import LIFECYCLE_ANALYTICS_EVENTS
 from app.data import data, wait
@@ -22,7 +23,7 @@ UPLOADED_URL = "https://cdn.discordapp.com/attachments/999/1/custom-banner.png"
 KEPT_DEFAULT = {"value": "default", "title": "Mensagens de Notificação", "hidden": True}
 
 
-def seed_document(deps, form: str, document: Dict[str, Any]) -> None:
+def seed_document(deps, form: str, document: dict[str, Any]) -> None:
     """Save `document` as the server's `form`, as a deep copy: the engine edits
     nested lists in place, and a shared seed would carry one test's edits into
     the next."""
@@ -46,21 +47,26 @@ def dump_channel(deps) -> SimpleNamespace:
 def seed_history(deps, form: str, *events: str) -> None:
     """Changes the history screen lists, one an hour from a fixed clock."""
     for index, event in enumerate(events):
-        wait(data().events_changes.insert({
-            "ts": FIXED_EVENT_TIME + datetime.timedelta(hours=index),
-            "type": LIFECYCLE_ANALYTICS_EVENTS[event],
-            "guild_id": GUILD_ID,
-            "cog": form,
-            "actor": {"kind": "user", "id": ADMIN_ID},
-            "trace_id": None,
-            "session_id": None,
-            "props": {"source": "manager"},
-            "v": 1,
-        }))
+        wait(
+            data().events_changes.insert(
+                {
+                    "ts": FIXED_EVENT_TIME + datetime.timedelta(hours=index),
+                    "type": LIFECYCLE_ANALYTICS_EVENTS[event],
+                    "guild_id": GUILD_ID,
+                    "cog": form,
+                    "actor": {"kind": "user", "id": ADMIN_ID},
+                    "trace_id": None,
+                    "session_id": None,
+                    "props": {"source": "manager"},
+                    "v": 1,
+                }
+            )
+        )
 
 
-async def open_manager(scenario_factory, deps, locale: str, form: str,
-                       seed: Callable[[Any], Any]):
+async def open_manager(
+    scenario_factory, deps, locale: str, form: str, seed: Callable[[Any], Any]
+):
     """Run `seed(deps)` (sync or async), then open `form` as its command does."""
     seeded = seed(deps)
     if inspect.isawaitable(seeded):

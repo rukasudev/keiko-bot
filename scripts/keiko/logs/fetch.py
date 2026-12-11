@@ -7,11 +7,13 @@ effect for a read. The REST endpoint needs none of that.
 The channel holds one message per day, so a full backfill of several years is
 roughly a dozen requests.
 """
+
 import os
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Dict, Iterator, List, Optional
+from collections.abc import Iterator
+from typing import Any
 
 API = "https://discord.com/api/v10"
 PAGE = 100
@@ -38,7 +40,35 @@ def channel_id() -> str:
     return value
 
 
-def _request(url: str, headers: Dict[str, str]) -> bytes:
+def iter_messages(channel: str | None = None) -> Iterator[dict[str, Any]]:
+    """Walks the channel backwards, newest first, one page at a time."""
+    channel = channel or channel_id()
+    headers = {
+        "Authorization": f"Bot {token()}",
+        "User-Agent": "KeikoLogTool (internal, +https://github.com/rukasudev/keiko-bot)",
+    }
+
+    import json
+
+    before = None
+    while True:
+        url = f"{API}/channels/{channel}/messages?limit={PAGE}"
+        if before:
+            url += f"&before={before}"
+
+        page: list[dict[str, Any]] = json.loads(_request(url, headers))
+        if not page:
+            return
+
+        for message in page:
+            yield message
+
+        before = page[-1]["id"]
+        if len(page) < PAGE:
+            return
+
+
+def _request(url: str, headers: dict[str, str]) -> bytes:
     """Honours Retry-After instead of hammering a rate limit."""
     for attempt in range(MAX_ATTEMPTS):
         request = urllib.request.Request(url, headers=headers)
@@ -61,35 +91,7 @@ def _request(url: str, headers: Dict[str, str]) -> bytes:
     raise FetchError("Gave up after repeated rate limits.")
 
 
-def iter_messages(channel: Optional[str] = None) -> Iterator[Dict[str, Any]]:
-    """Walks the channel backwards, newest first, one page at a time."""
-    channel = channel or channel_id()
-    headers = {
-        "Authorization": f"Bot {token()}",
-        "User-Agent": "KeikoLogTool (internal, +https://github.com/rukasudev/keiko-bot)",
-    }
-
-    import json
-
-    before = None
-    while True:
-        url = f"{API}/channels/{channel}/messages?limit={PAGE}"
-        if before:
-            url += f"&before={before}"
-
-        page: List[Dict[str, Any]] = json.loads(_request(url, headers))
-        if not page:
-            return
-
-        for message in page:
-            yield message
-
-        before = page[-1]["id"]
-        if len(page) < PAGE:
-            return
-
-
-def iter_log_attachments(channel: Optional[str] = None) -> Iterator[Dict[str, Any]]:
+def iter_log_attachments(channel: str | None = None) -> Iterator[dict[str, Any]]:
     """Every attachment that looks like a Keiko log file, newest first."""
     for message in iter_messages(channel):
         for attachment in message.get("attachments") or []:

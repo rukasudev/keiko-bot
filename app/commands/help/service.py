@@ -4,7 +4,8 @@ Keiko's own prefix commands, and the reaction to a message that mentions Keiko."
 
 import contextlib
 import random
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import discord
 
@@ -55,7 +56,7 @@ def command_facts(**values: Any) -> Facts:
 
 def command_fields(
     listed: Sequence[Listed], locale: str, *, moderates: bool, configures: bool
-) -> Dict[str, List[Listed]]:
+) -> dict[str, list[Listed]]:
     """The commands a reader is shown, by the title of the field that lists them: the
     setup's first for whoever configures Keiko, then the slash commands everyone can
     run, the ones about Keiko itself, the moderator's for whoever moderates, and the
@@ -105,7 +106,7 @@ def field_text(commands: Sequence[Listed], locale: str) -> str:
 class HelpSelect(PageSelect):
     """The commands of the page on screen, each opening its description."""
 
-    def __init__(self, placeholder: str, data: Dict[str, List[Listed]]) -> None:
+    def __init__(self, placeholder: str, data: dict[str, list[Listed]]) -> None:
         self.data = data
         super().__init__(
             placeholder=placeholder,
@@ -118,7 +119,7 @@ class HelpSelect(PageSelect):
         self.options = self.parse_options({name: name for name in self._commands(keys)})
         self.max_values = 1
 
-    def _commands(self, keys: Sequence[str]) -> Dict[str, Listed]:
+    def _commands(self, keys: Sequence[str]) -> dict[str, Listed]:
         return {command.name: command for item in keys for command in self.data[item]}
 
     async def after_callback(self, interaction: discord.Interaction) -> None:
@@ -126,6 +127,7 @@ class HelpSelect(PageSelect):
         view = self.view
         if view is None or interaction.message is None:
             return
+
         embed = interaction.message.embeds[0]
         locale = await interaction_language(interaction)
 
@@ -150,7 +152,7 @@ class HelpSelect(PageSelect):
 
 
 async def send_commands(
-    interaction: discord.Interaction[DiscordBot], source: Optional[str] = None
+    interaction: discord.Interaction[DiscordBot], source: str | None = None
 ) -> None:
     """Answer privately the paged list of the commands the reader can use in the
     server, with its command select, one field a page and two for whoever configures
@@ -214,7 +216,7 @@ def help_card(locale: str, *, configures: bool) -> NamedCard:
 
 
 async def send_help(
-    interaction: discord.Interaction[DiscordBot], source: Optional[str] = None
+    interaction: discord.Interaction[DiscordBot], source: str | None = None
 ) -> None:
     """Answer privately what Keiko does, with Configurar for whoever configures Keiko,
     then the command list, the support server and the invite under it."""
@@ -268,7 +270,7 @@ async def send_invite(interaction: discord.Interaction[DiscordBot]) -> None:
 
 def ping_message(
     bot: DiscordBot, locale: str | discord.Locale, *, pictured: bool = True
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """What the /ping answer sends: Pong and Keiko's gateway latency in ms, with its
     GIF while the message may carry its file (`pictured`)."""
     key = "help.ui.responses.ping"
@@ -280,11 +282,6 @@ def ping_message(
     }
 
 
-def _own_command(content: str, prefix: str) -> Optional[Callable[..., Dict[str, Any]]]:
-    answers = {"ping": ping_message}
-    return answers.get(content[len(prefix) :].split(" ")[0])
-
-
 async def answer_prefix_command(
     bot: DiscordBot, guild_id: str, message: discord.Message, prefix: str
 ) -> bool:
@@ -293,10 +290,16 @@ async def answer_prefix_command(
     answer = _own_command(message.content, prefix)
     if answer is None:
         return False
+
     locale = await server_language(guild_id)
     pictured = message.guild is None or takes_files(message.channel)
     await message.reply(**answer(bot, locale, pictured=pictured))
     return True
+
+
+def _own_command(content: str, prefix: str) -> Callable[..., dict[str, Any]] | None:
+    answers = {"ping": ping_message}
+    return answers.get(content[len(prefix) :].split(" ")[0])
 
 
 async def answer_own_prefix(sent: MessageSent) -> bool:
@@ -318,15 +321,18 @@ async def react_to_mention(sent: MessageSent) -> None:
     message = sent.message
     if sent.guild_id is None or bot.user is None:
         return
+
     role = message.guild.self_role
     if bot.user.id not in message.raw_mentions and (
         role is None or role.id not in message.raw_role_mentions
     ):
         return
+
     try:
         await message.add_reaction(Commands.MENTION_REACTION)
     except discord.HTTPException:
         return
+
     if random.random() < Commands.MENTION_WOOF_CHANCE:
         await _bark(message, sent.guild_id)
 

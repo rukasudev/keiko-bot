@@ -143,6 +143,7 @@ def log_decision(decision: Decision, event: Any, before: FormSession) -> None:
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
         return
+
     logger.info(
         f"form {session.key} {session.id} rev={session.revision} "
         f"cursor={session.cursor} {type(event).__name__} -> {session.status.value} "
@@ -226,6 +227,7 @@ def ended_as(session: FormSession, unsaved: str) -> str:
     """How a session's story ends: as its last saved change, or as `unsaved`."""
     if not session.changes_saved:
         return unsaved
+
     story = journey.get(story_id(session))
     return (story.last_action if story is not None else None) or "edited"
 

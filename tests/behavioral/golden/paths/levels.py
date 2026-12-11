@@ -12,6 +12,7 @@ from datetime import timedelta
 
 from app.core.dates import utc_now
 from app.data.guild.levels import period_on
+from tests.behavioral.flows.common import abandon, back_to_intro, open_manager
 from tests.behavioral.flows.levels import (
     FORM,
     RANKED_AT,
@@ -20,6 +21,7 @@ from tests.behavioral.flows.levels import (
     asks_profile,
     asks_ranking,
     clicks_edit_profile,
+    edits_profile,
     open_card,
     open_optional,
     ranked_at,
@@ -27,9 +29,7 @@ from tests.behavioral.flows.levels import (
     resets_the_xp,
     seed,
     seed_paused,
-    edits_profile,
 )
-from tests.behavioral.flows.common import abandon, back_to_intro, open_manager
 from tests.behavioral.flows.roles import server_where_keiko_gives_every_role
 from tests.behavioral.golden.paths import golden_book, golden_path
 from tests.behavioral.golden.paths.common import register_lifecycle

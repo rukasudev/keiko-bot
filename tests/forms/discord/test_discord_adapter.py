@@ -28,6 +28,7 @@ from app.forms.form.components import (
     SelectInput,
     TextInputs,
 )
+from tests.behavioral.flows import welcome as welcome_flow
 from tests.behavioral.flows.block_links import seed as seed_block_links
 from tests.behavioral.flows.common import seed_document
 from tests.behavioral.flows.welcome import ENABLED as WELCOME_ENABLED
@@ -55,7 +56,7 @@ LAYOUT_ITEMS = (
 
 
 @pytest.fixture
-def v2(deps):
+def scenario_of(deps):
     def factory(locale="pt-br", guild=None):
         guild = guild or create_guild()
         user = create_member(guild, id=555, name="Tester")
@@ -81,7 +82,7 @@ def _first_answer(events):
 
 def _notices(scenario, key):
     text = ml(f"texts.notices.{key}", locale=scenario.locale_str)
-    return [e for e in scenario.outputs if e.get("content") == text]
+    return [output for output in scenario.outputs if output.get("content") == text]
 
 
 def _controls(message):
@@ -105,9 +106,6 @@ def _http_error(status, code=None, text="refused"):
     return discord.HTTPException(
         response, {"code": code, "message": text} if code else text
     )
-
-
-# ---------------------------------------------------------------------- codec
 
 
 def test_a_custom_id_stays_within_discords_limit():
@@ -148,7 +146,7 @@ def test_the_list_buttons_become_their_events():
     """P4 and tw-8 (beta.2): a remove picker reports every value chosen, its
     confirmation, the pages, the search and a preview naming one item."""
     from app.forms.discord.interactions import to_event
-    from app.forms.form import events as ev
+    from app.forms.form import events as form_events
     from app.forms.form.manager import PageTurned, SearchRequested
 
     click = SimpleNamespace(id=42)
@@ -157,9 +155,9 @@ def test_the_list_buttons_become_their_events():
         return to_event(click, decode(encode("s", 3, action, arg)), payload)
 
     chosen = event("targets", None, ["links$0", "links$2"])
-    assert isinstance(chosen, ev.TargetsChosen)
+    assert isinstance(chosen, form_events.TargetsChosen)
     assert chosen.values == ("links$0", "links$2")
-    assert isinstance(event("remove_items"), ev.RemovalConfirmed)
+    assert isinstance(event("remove_items"), form_events.RemovalConfirmed)
     assert event("page", "2") == PageTurned("42", 3, 2)
     assert isinstance(event("search"), SearchRequested)
     preview = event("aside", "preview:notifications$1")
@@ -171,7 +169,7 @@ def test_a_button_on_the_card_sets_its_value_as_a_select_drafts_one():
     """N4 (beta.2 round 2): Sim and Não on a card report the value they set for
     their key, the same draft a select of the card reports."""
     from app.forms.discord.interactions import to_event
-    from app.forms.form import events as ev
+    from app.forms.form import events as form_events
 
     click = SimpleNamespace(id=42)
     pressed = to_event(
@@ -181,8 +179,8 @@ def test_a_button_on_the_card_sets_its_value_as_a_select_drafts_one():
         click, decode(encode("s", 3, "draft", "timezone")), ["UTC"], "card"
     )
 
-    assert pressed == ev.Drafted("42", 3, "card", {"mention_everyone": "true"})
-    assert picked == ev.Drafted("42", 3, "card", {"timezone": ["UTC"]})
+    assert pressed == form_events.Drafted("42", 3, "card", {"mention_everyone": "true"})
+    assert picked == form_events.Drafted("42", 3, "card", {"timezone": ["UTC"]})
 
 
 def test_a_button_of_one_entry_of_a_section_names_the_section_and_the_entry():
@@ -190,17 +188,19 @@ def test_a_button_of_one_entry_of_a_section_names_the_section_and_the_entry():
     the last, report the messages section and which message; the section's own
     button names no entry."""
     from app.forms.discord.interactions import to_event
-    from app.forms.form import events as ev
+    from app.forms.form import events as form_events
 
     click = SimpleNamespace(id=42)
 
     def event(action, arg):
         return to_event(click, decode(encode("s", 3, action, arg)), None, "card")
 
-    assert event("section", "4$1") == ev.SectionOpened("42", 3, "card", 4, "1")
-    assert event("reset", "4$0") == ev.SectionReset("42", 3, "card", 4, "0")
-    assert event("section", "4$title") == ev.SectionOpened("42", 3, "card", 4, "title")
-    assert event("section", "4") == ev.SectionOpened("42", 3, "card", 4, None)
+    assert event("section", "4$1") == form_events.SectionOpened("42", 3, "card", 4, "1")
+    assert event("reset", "4$0") == form_events.SectionReset("42", 3, "card", 4, "0")
+    assert event("section", "4$title") == form_events.SectionOpened(
+        "42", 3, "card", 4, "title"
+    )
+    assert event("section", "4") == form_events.SectionOpened("42", 3, "card", 4, None)
 
 
 def test_a_member_picture_is_read_from_the_server_the_session_runs_in():
@@ -286,13 +286,10 @@ def test_a_roles_select_takes_at_most_the_max_its_form_declares(declared, drawn)
     assert [item.max_values for item in drawn_selects] == [drawn]
 
 
-# ------------------------------------------------------------ hostile clicks
-
-
-async def test_a_duplicate_click_changes_nothing(v2):
-    scenario = await v2().start_command("default_roles")
+async def test_a_duplicate_click_changes_nothing(scenario_of):
+    scenario = await scenario_of().start_command("default_roles")
     message, button = _button(scenario, "continue")
-    interaction = scenario.interaction(on=message, target=button)
+    interaction = scenario.interaction(on_message=message, target=button)
     await scenario.click(button, interaction=interaction)
     after_first = len(_bot_events(scenario))
     await scenario.click(button, interaction=interaction)
@@ -300,14 +297,14 @@ async def test_a_duplicate_click_changes_nothing(v2):
     scenario.expect_step("default_roles_config")
 
 
-async def test_a_stale_click_gets_only_the_current_screen(v2):
+async def test_a_stale_click_gets_only_the_current_screen(scenario_of):
     """A notice on top of the redraw raced the late-answer clock and lost with
     40060, dropping the redraw (B5, beta.2)."""
-    scenario = await v2().start_command("default_roles")
+    scenario = await scenario_of().start_command("default_roles")
     message, old_button = _button(scenario, "continue")
     await scenario.confirm()
     screen = (scenario.rendered_summary, _controls(scenario.current_message))
-    await scenario.click(old_button, on=message)
+    await scenario.click(old_button, on_message=message)
     assert _notices(scenario, "stale") == []
     scenario.expect_step("default_roles_config")
     assert scenario.outputs[-1]["kind"] in ("edit", "followup_edit")
@@ -315,11 +312,11 @@ async def test_a_stale_click_gets_only_the_current_screen(v2):
     assert redrawn == screen, "the same screen, drawn again"
 
 
-async def test_two_concurrent_clicks_are_serialized(v2):
-    scenario = await v2().start_command("default_roles")
+async def test_two_concurrent_clicks_are_serialized(scenario_of):
+    scenario = await scenario_of().start_command("default_roles")
     message, button = _button(scenario, "continue")
-    first = scenario.interaction(on=message, target=button)
-    second = scenario.interaction(on=message, target=button)
+    first = scenario.interaction(on_message=message, target=button)
+    second = scenario.interaction(on_message=message, target=button)
     await asyncio.gather(
         scenario.click(button, interaction=first),
         scenario.click(button, interaction=second),
@@ -329,14 +326,11 @@ async def test_two_concurrent_clicks_are_serialized(v2):
     assert scenario.outputs[-1]["kind"] in ("edit", "followup_edit")
 
 
-# --------------------------------------------------------------------- expiry
-
-
-async def test_expiry_takes_the_buttons_off_the_panels_red_question(v2, deps):
+async def test_expiry_takes_the_buttons_off_the_panels_red_question(scenario_of, deps):
     """The question the panel's Desativar asks is a red card: once the form expires
     only Abrir de novo is left under it, and the card says it expired."""
     seed_block_links(deps)
-    scenario = await v2().start_command("block_links")
+    scenario = await scenario_of().start_command("block_links")
     await scenario.click("disable")
     session = scenario.session.id
     question = scenario.current_message
@@ -349,19 +343,19 @@ async def test_expiry_takes_the_buttons_off_the_panels_red_question(v2, deps):
     scenario.expect_status("expired", session)
 
 
-async def test_expiry_takes_the_buttons_off_a_card(v2):
-    scenario = await v2().start_command("block_links")
+async def test_expiry_takes_the_buttons_off_a_card(scenario_of):
+    scenario = await scenario_of().start_command("block_links")
     await scenario.confirm()
     assert scenario.current_message.flags.components_v2
     await scenario.expire()
     message = scenario.current_message
     assert _controls(message) == ["reopen:block_links"]
     items = list(locators.walk_items(message.view))
-    texts = [i.content for i in items if isinstance(i, discord.ui.TextDisplay)]
+    texts = [item.content for item in items if isinstance(item, discord.ui.TextDisplay)]
     assert ml("texts.notices.expired", locale="pt-br") in texts
 
 
-async def test_a_click_after_expiry_finalizes_the_message_again(v2):
+async def test_a_click_after_expiry_finalizes_the_message_again(scenario_of):
     """Broke as: a setup card that expired after Discord's token for it had died
     kept its buttons, and the next click closed it with an embed, which Discord
     refuses on a Components V2 message (50035), so the card never showed it had
@@ -369,38 +363,37 @@ async def test_a_click_after_expiry_finalizes_the_message_again(v2):
     `Executor.finalize`). Consumer that exposed it: the intro of every setup, once a
     card. Guaranteed: a click on a card whose form expired leaves only Abrir de
     novo on it."""
-    scenario = await v2().start_command("default_roles")
+    scenario = await scenario_of().start_command("default_roles")
     session = scenario.session.id
     message, button = _button(scenario, "continue")
     with scenario.later(16 * 60):
         await scenario.expire()
-    await scenario.click(button, on=message)
+    await scenario.click(button, on_message=message)
     assert _controls(scenario.current_message) == ["reopen:default_roles"]
     scenario.expect_status("expired", session)
 
 
-async def test_a_click_on_a_forgotten_session_draws_the_expired_message(v2):
-    scenario = await v2().start_command("default_roles")
+async def test_a_click_on_a_forgotten_session_draws_the_expired_message(scenario_of):
+    scenario = await scenario_of().start_command("default_roles")
     message, button = _button(scenario, "continue")
     scenario.restart()
-    await scenario.click(button, on=message)
+    await scenario.click(button, on_message=message)
     assert _controls(message) == ["reopen:default_roles"]
     assert ml("texts.notices.expired", locale="pt-br") in card_texts(message.view)
 
 
-# ------------------------------------------------------------- choreography
-
-
-async def test_a_replacement_survives_a_failed_delete(v2):
-    scenario = await v2().start_command("block_links")
+async def test_a_replacement_survives_a_failed_delete(scenario_of):
+    scenario = await scenario_of().start_command("block_links")
     scenario.discord_refuses("followup.delete_message", _http_error(404, 10008))
     await scenario.confirm()
     assert scenario.current_message.flags.components_v2
-    assert not any(e["kind"] == "delete" for e in scenario.outputs)
+    assert not any(output["kind"] == "delete" for output in scenario.outputs)
     scenario.expect_step("link_settings")
 
 
-async def test_a_held_card_is_usable_again_when_its_screen_fails_to_draw(v2, deps):
+async def test_a_held_card_is_usable_again_when_its_screen_fails_to_draw(
+    scenario_of, deps
+):
     """Broke as (beta.2 review, K2): a lookup disables the card while it runs,
     and the controls came back only after every effect succeeded; a Render that
     failed after the hold left every button of the card disabled for good.
@@ -410,7 +403,7 @@ async def test_a_held_card_is_usable_again_when_its_screen_fails_to_draw(v2, dep
     from tests.behavioral.flows import stream_elements
 
     stream_elements.known_streamers(deps)
-    scenario = await v2().start_command("stream_elements_commands")
+    scenario = await scenario_of().start_command("stream_elements_commands")
     await scenario.confirm()
     card = scenario.current_message
     await scenario.click("customize:streamer")
@@ -423,7 +416,7 @@ async def test_a_held_card_is_usable_again_when_its_screen_fails_to_draw(v2, dep
         for item in locators.walk_items(card.view)
         if isinstance(item, (discord.ui.Button, discord.ui.Select))
     ]
-    refused = [e for e in scenario.outputs if e["kind"] == "refused"]
+    refused = [output for output in scenario.outputs if output["kind"] == "refused"]
     assert refused, "the screen after the lookup failed to draw"
     assert controls and not [item for item in controls if item.disabled], (
         "the card the lookup held stays disabled after its screen failed"
@@ -432,8 +425,8 @@ async def test_a_held_card_is_usable_again_when_its_screen_fails_to_draw(v2, dep
     assert scenario.current_message is card
 
 
-async def test_a_layout_payload_carries_only_layout_components(v2):
-    scenario = await v2().start_command("block_links")
+async def test_a_layout_payload_carries_only_layout_components(scenario_of):
+    scenario = await scenario_of().start_command("block_links")
     await scenario.confirm()
     for item in locators.walk_items(scenario.current_message.view):
         assert isinstance(item, LAYOUT_ITEMS), type(item).__name__
@@ -468,14 +461,14 @@ async def _same_step_by_lookup(scenario, deps):
     ids=["select", "lookup"],
 )
 async def test_a_redraw_of_the_same_step_uploads_nothing_and_keeps_its_strip(
-    v2, deps, form, redraw
+    scenario_of, deps, form, redraw
 ):
     """The strip of a step is uploaded once, by the edit that first shows the step;
     an edit that draws the same step again (a select, the controls a lookup disables
     and gives back, the step drawn with what was typed) passes no `attachments`, so
     Discord keeps the files the message carries and every `attachment://` picture
     still finds its file."""
-    scenario = await v2().start_command(form)
+    scenario = await scenario_of().start_command(form)
     opened = len(scenario.requests)
 
     await redraw(scenario, deps)
@@ -487,19 +480,19 @@ async def test_a_redraw_of_the_same_step_uploads_nothing_and_keeps_its_strip(
     assert pictures == [configured.uploads[0]] and carried
 
 
-async def test_the_first_screen_is_the_message_discord_answered_with(v2):
+async def test_the_first_screen_is_the_message_discord_answered_with(scenario_of):
     """A command's first screen is read from the answer Discord sends back to its
     send, never asked for again with a second request."""
-    scenario = await v2().start_command("block_links")
+    scenario = await scenario_of().start_command("block_links")
 
     assert [request.api for request in scenario.requests] == ["response.send_message"]
     await scenario.configure()
     assert len(scenario.live_messages) == 1
 
 
-async def test_a_panel_puts_its_buttons_below_the_card(v2, deps):
+async def test_a_panel_puts_its_buttons_below_the_card(scenario_of, deps):
     seed_block_links(deps)
-    scenario = await v2().start_command("block_links")
+    scenario = await scenario_of().start_command("block_links")
     view = scenario.current_message.view
 
     card, *rows = view.children
@@ -520,8 +513,8 @@ async def test_a_panel_puts_its_buttons_below_the_card(v2, deps):
     assert (discord.ui.Separator, discord.ui.Separator) not in zip(kinds, kinds[1:])
 
 
-async def test_a_card_keeps_section_buttons_inside_and_its_own_below(v2):
-    scenario = await v2().start_command("block_links")
+async def test_a_card_keeps_section_buttons_inside_and_its_own_below(scenario_of):
+    scenario = await scenario_of().start_command("block_links")
     await scenario.confirm()
     message, back = _button(scenario, "back")
 
@@ -544,7 +537,7 @@ def test_a_file_input_modal_wraps_the_upload_in_a_label():
 
 
 async def test_an_upload_is_checked_with_the_params_its_declaration_gives(
-    v2, monkeypatch
+    scenario_of, monkeypatch
 ):
     """The adapter ran an upload's validator by its name alone, so a validator with
     params saw none there while the engine saw them: a file the adapter misjudged was
@@ -592,7 +585,7 @@ async def test_an_upload_is_checked_with_the_params_its_declaration_gives(
     modal = modal_of(
         screen, lambda action, arg=None: f"k:s:1:{action}", Dispatcher(handle), "m", "s"
     )
-    scenario = v2()
+    scenario = scenario_of()
     await scenario.interaction().response.send_modal(modal)
 
     await scenario.submit_file_upload(size=500, width=10, height=10)
@@ -603,7 +596,7 @@ async def test_an_upload_is_checked_with_the_params_its_declaration_gives(
 
 
 async def test_a_text_modal_with_an_image_reports_both_and_the_image_is_optional(
-    v2, monkeypatch
+    scenario_of, monkeypatch
 ):
     """A modal of text inputs that also takes an image draws the image last, not
     required, and reports the typed inputs with the url of the file, if any, the file
@@ -642,7 +635,7 @@ async def test_a_text_modal_with_an_image_reports_both_and_the_image_is_optional
     *_inputs, label = modal.children
     assert isinstance(label.component, discord.ui.FileUpload)
     assert label.component.required is False
-    scenario = v2()
+    scenario = scenario_of()
     await scenario.interaction().response.send_modal(modal)
     await scenario.submit_modal({"Title": "Hi", "Text": "There"})
     await scenario.interaction().response.send_modal(opened())
@@ -655,7 +648,9 @@ async def test_a_text_modal_with_an_image_reports_both_and_the_image_is_optional
     ]
 
 
-async def test_a_modal_select_is_drawn_under_its_inputs_and_reports_its_choice(v2):
+async def test_a_modal_select_is_drawn_under_its_inputs_and_reports_its_choice(
+    scenario_of,
+):
     """A modal that holds a select of declared options draws it in a Label under the
     text inputs, required and on the saved option, and reports the typed inputs with
     the option chosen, by its key."""
@@ -688,7 +683,7 @@ async def test_a_modal_select_is_drawn_under_its_inputs_and_reports_its_choice(v
     )
     assert [option.default for option in select.options] == [False, True]
 
-    scenario = v2()
+    scenario = scenario_of()
     await scenario.interaction().response.send_modal(modal)
     await scenario.submit_modal({"How long": "5", "Unit": "Days"})
 
@@ -711,17 +706,14 @@ def test_a_text_modal_carries_only_text_inputs():
     ]
 
 
-# ------------------------------------------------------------------ logging
-
-
-async def _save_block_links_with_a_failing_commit(v2, monkeypatch):
+async def _save_block_links_with_a_failing_commit(scenario_of, monkeypatch):
     from app.commands.block_links import service as block_links
 
     async def boom(self, kind, payload, context):
         raise RuntimeError("secret detail")
 
     monkeypatch.setattr(type(block_links.FEATURE), "commit", boom)
-    scenario = await v2().start_command("block_links")
+    scenario = await scenario_of().start_command("block_links")
     await scenario.confirm()
     await scenario.click("done")
     await scenario.click("done")
@@ -729,8 +721,8 @@ async def _save_block_links_with_a_failing_commit(v2, monkeypatch):
     return scenario
 
 
-async def test_a_clean_click_posts_no_message_of_its_own(v2, closed_traces):
-    scenario = await v2().start_command("default_roles")
+async def test_a_clean_click_posts_no_message_of_its_own(scenario_of, closed_traces):
+    scenario = await scenario_of().start_command("default_roles")
     await scenario.confirm()
 
     assert closed_traces, "every click still closes a trace"
@@ -745,9 +737,9 @@ async def test_a_clean_click_posts_no_message_of_its_own(v2, closed_traces):
 
 
 async def test_a_failed_commit_posts_no_raw_timeline_and_marks_the_story_failed(
-    v2, closed_traces, journeys, monkeypatch
+    scenario_of, closed_traces, journeys, monkeypatch
 ):
-    await _save_block_links_with_a_failing_commit(v2, monkeypatch)
+    await _save_block_links_with_a_failing_commit(scenario_of, monkeypatch)
 
     assert not [trace for trace in closed_traces if trace.is_noteworthy], (
         "a failed save is told by the session message and the error channel, "
@@ -757,9 +749,9 @@ async def test_a_failed_commit_posts_no_raw_timeline_and_marks_the_story_failed(
 
 
 async def test_a_raising_commit_puts_a_failure_line_on_the_story_not_the_message(
-    v2, journeys, monkeypatch
+    scenario_of, journeys, monkeypatch
 ):
-    await _save_block_links_with_a_failing_commit(v2, monkeypatch)
+    await _save_block_links_with_a_failing_commit(scenario_of, monkeypatch)
 
     lines = [line["message"] for line in list(journeys.values())[0].lines]
     assert any(line.startswith("❌") and "RuntimeError" in line for line in lines)
@@ -783,13 +775,13 @@ async def test_the_session_story_says_whether_the_person_is_an_admin(deps, journ
 
 
 async def test_an_expiry_after_the_interaction_token_died_leaves_discord_alone(
-    v2, journeys
+    scenario_of, journeys
 ):
     """Found running the local bot: every sweep expiry failed with
     `401 Invalid Webhook Token`. Discord honours an interaction token for fifteen
     minutes and a session expires later than that, so the edit could never land;
     the next click on the message closes it instead."""
-    scenario = await v2().start_command("default_roles")
+    scenario = await scenario_of().start_command("default_roles")
     before = len(_bot_events(scenario))
 
     with scenario.later(16 * 60):
@@ -801,8 +793,10 @@ async def test_an_expiry_after_the_interaction_token_died_leaves_discord_alone(
     assert [story.result for story in journeys.values()] == ["abandoned"]
 
 
-async def test_an_expiry_inside_the_token_window_edits_through_the_latest_click(v2):
-    scenario = await v2().start_command("default_roles")
+async def test_an_expiry_inside_the_token_window_edits_through_the_latest_click(
+    scenario_of,
+):
+    scenario = await scenario_of().start_command("default_roles")
     await scenario.confirm()
 
     await scenario.sweep()
@@ -812,8 +806,8 @@ async def test_an_expiry_inside_the_token_window_edits_through_the_latest_click(
     )
 
 
-async def test_a_parent_waiting_on_a_live_child_is_not_expired(v2):
-    scenario = await v2().start_command("block_links")
+async def test_a_parent_waiting_on_a_live_child_is_not_expired(scenario_of):
+    scenario = await scenario_of().start_command("block_links")
     await scenario.confirm()
     await scenario.click("done")
     await scenario.click("customize:exceptions")
@@ -829,34 +823,15 @@ async def test_a_parent_waiting_on_a_live_child_is_not_expired(v2):
     scenario.expect_status("awaiting", parent)
 
 
-# ------------------------------------------------------- background previews
-
-
-def _slow_previews(monkeypatch):
-    drawn = asyncio.Event()
-
-    async def previews(
-        member, designs, title="WELCOME", background=None, *, locale="pt-br"
-    ):
-        await drawn.wait()
-        return {
-            design: f"https://cdn.discordapp.com/attachments/1/2/{design}.png"
-            for design in designs
-        }
-
-    from app.commands.welcome import service as welcome
-
-    monkeypatch.setattr(welcome, "generate_design_previews", previews)
-    return drawn
-
-
 async def test_a_click_that_opens_the_gallery_is_answered_before_the_previews_wait(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
-    drawn = _slow_previews(monkeypatch)
+    drawn = welcome_flow.slow_previews(monkeypatch)
     monkeypatch.setattr(ViewConstants, "PREVIEW_WAIT_SECONDS", 0.05)
     seed_document(deps, "welcome_messages", WELCOME_ENABLED)
-    scenario = await asyncio.wait_for(v2().start_command("welcome_messages"), timeout=2)
+    scenario = await asyncio.wait_for(
+        scenario_of().start_command("welcome_messages"), timeout=2
+    )
     before = len(scenario.outputs)
 
     click = asyncio.create_task(scenario.click("section:welcome_config/design"))
@@ -884,7 +859,7 @@ async def test_a_click_that_opens_the_gallery_is_answered_before_the_previews_wa
 
 @pytest.mark.parametrize("saved", [False, True], ids=["setup", "panel"])
 async def test_the_first_screen_goes_out_before_the_previews_start_drawing(
-    v2, deps, monkeypatch, saved
+    scenario_of, deps, monkeypatch, saved
 ):
     """Opening a command with design previews sends its first screen before any
     banner is drawn or uploaded, so the open never shares the uplink with them, even
@@ -893,7 +868,7 @@ async def test_the_first_screen_goes_out_before_the_previews_start_drawing(
     from app.commands.welcome import service as welcome
 
     started_after = []
-    scenario = v2()
+    scenario = scenario_of()
     scenario.latency = 0.02
 
     async def previews(
@@ -912,13 +887,15 @@ async def test_the_first_screen_goes_out_before_the_previews_start_drawing(
     assert started_after == [1]
 
 
-async def test_a_card_never_waits_longer_than_the_preview_budget(v2, monkeypatch):
+async def test_a_card_never_waits_longer_than_the_preview_budget(
+    scenario_of, monkeypatch
+):
     """The card carries the banner of the chosen design, so it waits for the
     drawing, but only within a budget: previews that never arrive cost no
     screen, and the screens that show no design never wait at all."""
-    _slow_previews(monkeypatch)
+    welcome_flow.slow_previews(monkeypatch)
     monkeypatch.setattr(ViewConstants, "PREVIEW_WAIT_SECONDS", 0.05)
-    scenario = await v2().start_command("welcome_messages")
+    scenario = await scenario_of().start_command("welcome_messages")
 
     await asyncio.wait_for(scenario.confirm(), timeout=1)
     await asyncio.wait_for(
@@ -929,16 +906,15 @@ async def test_a_card_never_waits_longer_than_the_preview_budget(v2, monkeypatch
     scenario.expect_step("welcome_config")
 
 
-# ------------------------------------------------------------------ lifecycle
-
-
-async def test_deleting_from_a_card_panel_replaces_it_with_the_final_message(v2, deps):
+async def test_deleting_from_a_card_panel_replaces_it_with_the_final_message(
+    scenario_of, deps
+):
     """Broke as: followup.send(view=None) raised TypeError once a lifecycle change
     saved and its final embed replaced the panel's card. The final message is a
     card now, with no control on it, drawn over the panel's own message (step 52
     round 4: a card over a card is one edit, not a send and a delete)."""
     seed_document(deps, "welcome_messages", WELCOME_ENABLED)
-    scenario = await v2().start_command("welcome_messages")
+    scenario = await scenario_of().start_command("welcome_messages")
     panel = scenario.current_message
     assert panel.flags.components_v2
 
@@ -953,11 +929,13 @@ async def test_deleting_from_a_card_panel_replaces_it_with_the_final_message(v2,
     assert _controls(final) == []
 
 
-async def test_a_finalize_that_fails_inside_a_commit_is_reported_once(v2, deps, caplog):
+async def test_a_finalize_that_fails_inside_a_commit_is_reported_once(
+    scenario_of, deps, caplog
+):
     """Broke as: one failed finalize logged Finalize failed, a false Commit failed and
     discord.py's Ignoring exception, three error messages for one failure."""
     seed_document(deps, "welcome_messages", WELCOME_ENABLED)
-    scenario = await v2().start_command("welcome_messages")
+    scenario = await scenario_of().start_command("welcome_messages")
     await scenario.click("disable")
     scenario.discord_refuses(
         "response.edit_message", RuntimeError("drawing failed"), times=1
@@ -980,12 +958,14 @@ async def test_a_finalize_that_fails_inside_a_commit_is_reported_once(v2, deps, 
     assert "effect Finalize failed" in failures[0]
 
 
-async def test_a_command_that_answers_in_time_never_says_it_is_thinking(v2, deps):
+async def test_a_command_that_answers_in_time_never_says_it_is_thinking(
+    scenario_of, deps
+):
     """Lucas: a deferral on every command makes everyone read "thinking" for
     work that took no time. Nothing is deferred while the answer is on time."""
     seed_document(deps, "welcome_messages", WELCOME_ENABLED)
 
-    scenario = await v2().start_command("welcome_messages")
+    scenario = await scenario_of().start_command("welcome_messages")
 
     kinds = [event["kind"] for event in scenario.outputs]
     assert "defer" not in kinds, kinds
@@ -993,7 +973,7 @@ async def test_a_command_that_answers_in_time_never_says_it_is_thinking(v2, deps
 
 
 async def test_a_command_that_runs_late_is_answered_before_the_clock_runs_out(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
     """Broke as: on a slow link the command answered nothing and the log filled
     with "Unknown interaction" (10062). Discord gives three seconds, and the
@@ -1011,11 +991,11 @@ async def test_a_command_that_runs_late_is_answered_before_the_clock_runs_out(
 
     monkeypatch.setattr(GenericCogFeature, "open", slow)
 
-    scenario = await v2().start_command("welcome_messages")
+    scenario = await scenario_of().start_command("welcome_messages")
 
     kinds = [event["kind"] for event in scenario.outputs]
     answering = ("send_message", "followup_send")
-    sent = [i for i, kind in enumerate(kinds) if kind in answering]
+    sent = [index for index, kind in enumerate(kinds) if kind in answering]
     assert "defer" in kinds, kinds
     assert kinds.index("defer") < min(sent), kinds
     assert scenario.current_message is not None, "the panel still arrives"
@@ -1028,7 +1008,7 @@ def _interactions(outcome, code=""):
     return REGISTRY.get_sample_value("keiko_interactions_total", labels) or 0.0
 
 
-async def test_each_first_answer_is_timed_once(v2):
+async def test_each_first_answer_is_timed_once(scenario_of):
     """The slash command and the click are each timed once, when their first answer
     came back from Discord."""
     from prometheus_client import REGISTRY
@@ -1038,21 +1018,23 @@ async def test_each_first_answer_is_timed_once(v2):
         return REGISTRY.get_sample_value(name, {"kind": "other"}) or 0.0
 
     before = timed()
-    scenario = await v2().start_command("block_links")
+    scenario = await scenario_of().start_command("block_links")
     await scenario.configure()
 
     assert timed() == before + 2
 
 
-async def test_a_command_answered_in_time_is_counted_in_time(v2):
+async def test_a_command_answered_in_time_is_counted_in_time(scenario_of):
     before = _interactions("in_time")
 
-    await v2().start_command("default_roles")
+    await scenario_of().start_command("default_roles")
 
     assert _interactions("in_time") == before + 1
 
 
-async def test_a_command_the_clock_had_to_defer_is_counted_deferred(v2, monkeypatch):
+async def test_a_command_the_clock_had_to_defer_is_counted_deferred(
+    scenario_of, monkeypatch
+):
     from app.forms.features.feature import GenericCogFeature
 
     monkeypatch.setattr(ViewConstants, "DEFER_AFTER_SECONDS", 0.01)
@@ -1065,14 +1047,14 @@ async def test_a_command_the_clock_had_to_defer_is_counted_deferred(v2, monkeypa
     monkeypatch.setattr(GenericCogFeature, "open", slow)
     deferred, in_time = _interactions("deferred"), _interactions("in_time")
 
-    await v2().start_command("default_roles")
+    await scenario_of().start_command("default_roles")
 
     assert _interactions("deferred") == deferred + 1
     assert _interactions("in_time") == in_time, "one interaction, one outcome"
 
 
-async def test_a_click_discord_refuses_is_counted_failed_with_its_code(v2):
-    scenario = await v2().start_command("default_roles")
+async def test_a_click_discord_refuses_is_counted_failed_with_its_code(scenario_of):
+    scenario = await scenario_of().start_command("default_roles")
     message = scenario.current_message
     button = scenario.component("continue")
     unknown = discord.NotFound(
@@ -1083,14 +1065,14 @@ async def test_a_click_discord_refuses_is_counted_failed_with_its_code(v2):
     scenario.discord_refuses("response.defer", unknown)
     failed, in_time = _interactions("failed", "10062"), _interactions("in_time")
 
-    await scenario.click(button, on=message)
+    await scenario.click(button, on_message=message)
 
     assert _interactions("failed", "10062") == failed + 1
     assert _interactions("in_time") == in_time, "one interaction, one outcome"
 
 
 async def test_a_click_that_raises_is_counted_failed_and_still_raises(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
     from app.forms.features import subscriptions
 
@@ -1098,7 +1080,7 @@ async def test_a_click_that_raises_is_counted_failed_and_still_raises(
         raise RuntimeError("the Twitch lookup is gone")
 
     monkeypatch.setattr(subscriptions.SubscriptionFeature, "prefetch", broken)
-    scenario = await v2().start_command("notifications_twitch")
+    scenario = await scenario_of().start_command("notifications_twitch")
     await scenario.confirm()
     await scenario.select_option("general", target="channel")
     await scenario.click("customize:streamer")
@@ -1112,7 +1094,9 @@ async def test_a_click_that_raises_is_counted_failed_and_still_raises(
     assert _interactions("in_time") == in_time, "one interaction, one outcome"
 
 
-async def test_a_feature_a_button_opens_that_raises_is_counted_failed(v2, monkeypatch):
+async def test_a_feature_a_button_opens_that_raises_is_counted_failed(
+    scenario_of, monkeypatch
+):
     """The /setup and greeting buttons open a feature with no command error handler."""
     from app.forms import run_feature_command
     from app.forms.features.feature import GenericCogFeature
@@ -1121,7 +1105,7 @@ async def test_a_feature_a_button_opens_that_raises_is_counted_failed(v2, monkey
         raise RuntimeError("the saved document cannot be read")
 
     monkeypatch.setattr(GenericCogFeature, "open", broken)
-    scenario = v2()
+    scenario = scenario_of()
     failed = _interactions("failed")
 
     with pytest.raises(RuntimeError):
@@ -1133,7 +1117,7 @@ async def test_a_feature_a_button_opens_that_raises_is_counted_failed(v2, monkey
 
 
 async def test_an_aside_that_asks_first_spends_its_cooldown_only_when_confirmed(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
     """Broke as: Sync wrote roles to every member on one click, without a word.
 
@@ -1151,12 +1135,12 @@ async def test_an_aside_that_asks_first_spends_its_cooldown_only_when_confirmed(
     guild = create_guild(roles=["Admin", "Moderator", "Member"])
     create_member(guild, id=12, name="Bea", roles=["Member"])
     create_member(guild, id=13, name="Robo", bot=True)
-    scenario = await v2(guild=guild).start_command("default_roles")
+    scenario = await scenario_of(guild=guild).start_command("default_roles")
     panel = scenario.current_message
     sync_label = ml("default_roles.ui.buttons.sync.label", "pt-br")
     question = "default_roles.ui.responses.sync_confirm"
 
-    await scenario.click(sync_label, on=panel)
+    await scenario.click(sync_label, on_message=panel)
     ask = scenario.current_message
     assert ask is not panel
     title, described, *_rest = card_texts(ask.view)
@@ -1173,12 +1157,12 @@ async def test_an_aside_that_asks_first_spends_its_cooldown_only_when_confirmed(
     await scenario.cancel()
     assert sync.await_count == 0
 
-    await scenario.click(sync_label, on=panel)
+    await scenario.click(sync_label, on_message=panel)
     assert scenario.current_message is not ask, "a cancelled question spent nothing"
     await scenario.confirm()
     assert sync.await_count == 1
 
-    await scenario.click(sync_label, on=panel)
+    await scenario.click(sync_label, on_message=panel)
     cooling = ml("commands.responses.cooldown.title", "pt-br")
     assert scenario.outputs[-1]["embed"]["title"] == cooling
     assert sync.await_count == 1, "a confirmed sync spent its cooldown"
@@ -1186,7 +1170,7 @@ async def test_an_aside_that_asks_first_spends_its_cooldown_only_when_confirmed(
 
 @pytest.mark.parametrize("card", [True, False], ids=["card", "embed"])
 async def test_an_aside_asks_on_a_card_only_when_its_copy_says_so(
-    v2, deps, monkeypatch, card
+    scenario_of, deps, monkeypatch, card
 ):
     """The owner's mark (PR10 round 6): a question whose copy asks for a card, the
     Sincronizar of auto roles, is a Components V2 card under its title with its yes
@@ -1209,7 +1193,7 @@ async def test_an_aside_asks_on_a_card_only_when_its_copy_says_so(
     )
     monkeypatch.setattr(default_roles_feature, "set_on_default_roles_sync", AsyncMock())
     seed_document(deps, "default_roles", ROLES_ENABLED)
-    scenario = await v2().start_command("default_roles")
+    scenario = await scenario_of().start_command("default_roles")
 
     await scenario.click(ml("default_roles.ui.buttons.sync.label", "pt-br"))
 
@@ -1241,7 +1225,7 @@ async def test_an_aside_asks_on_a_card_only_when_its_copy_says_so(
 
 
 async def test_a_modal_that_needs_a_lookup_is_answered_before_the_lookup_runs(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
     """Discord gives a modal three seconds; a slow Twitch lookup ran before any
     answer."""
@@ -1256,7 +1240,7 @@ async def test_a_modal_that_needs_a_lookup_is_answered_before_the_lookup_runs(
 
     monkeypatch.setattr(subscriptions.SubscriptionFeature, "prefetch", slow)
     deps.twitch.add_user("gaules", user_id="111")
-    scenario = await v2().start_command("notifications_twitch")
+    scenario = await scenario_of().start_command("notifications_twitch")
     await scenario.confirm()
     await scenario.select_option("general", target="channel")
     await scenario.click("customize:streamer")
@@ -1278,7 +1262,7 @@ async def test_a_modal_that_needs_a_lookup_is_answered_before_the_lookup_runs(
 
 
 async def test_a_typed_name_is_looked_up_while_its_first_answer_is_on_the_way(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
     """The lookup of a name a modal submitted starts at once, beside the first
     answer that holds the card, instead of after it came back from Discord."""
@@ -1293,7 +1277,7 @@ async def test_a_typed_name_is_looked_up_while_its_first_answer_is_on_the_way(
 
     monkeypatch.setattr(subscriptions.SubscriptionFeature, "prefetch", watched)
     deps.twitch.add_user("gaules", user_id="111")
-    scenario = await v2().start_command("notifications_twitch")
+    scenario = await scenario_of().start_command("notifications_twitch")
     await scenario.confirm()
     await scenario.select_option("general", target="channel")
     await scenario.click("customize:streamer")
@@ -1309,7 +1293,7 @@ async def test_a_typed_name_is_looked_up_while_its_first_answer_is_on_the_way(
 
 
 async def test_the_saved_accounts_a_panel_pictures_are_looked_up_together(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
     """A panel that pictures several saved streamers asks for all of them at once,
     so it waits for the slowest lookup instead of their sum."""
@@ -1330,7 +1314,7 @@ async def test_the_saved_accounts_a_panel_pictures_are_looked_up_together(
 
     monkeypatch.setattr(subscriptions.SubscriptionFeature, "prefetch", counted)
     twitch.seed(deps)
-    scenario = v2()
+    scenario = scenario_of()
     scenario.restart()
 
     await scenario.start_command(twitch.FORM)
@@ -1357,13 +1341,13 @@ def test_the_accounts_a_lookup_found_stay_bounded_and_go_once_expired():
 
     assert len(kept) == size
     assert kept.get(elsewhere, "twitch", "user1") is None
-    assert kept.of(here) == {
+    assert kept.kept_for(here) == {
         "first": {"twitch": {"id": "0"}},
         "newest": {"twitch": {"id": "new"}},
     }
     kept.drop_expired(now=time.monotonic() + DBConfigs.ACCOUNT_LOOKUP_SECONDS + 1)
     assert len(kept) == 0
-    assert kept.of(here) == {}
+    assert kept.kept_for(here) == {}
 
 
 def test_a_panel_part_has_its_own_edit_beside_its_lines():
@@ -1392,7 +1376,7 @@ def test_a_panel_part_has_its_own_edit_beside_its_lines():
         if isinstance(item, discord.ui.Section)
         and isinstance(item.accessory, discord.ui.Button)
     ]
-    assert [s.accessory.custom_id for s in sections] == [
+    assert [section.accessory.custom_id for section in sections] == [
         "k:s:1:edit:card/channel",
         "k:s:1:edit:card/messages",
     ]
@@ -1597,7 +1581,7 @@ def _asked_after_the_setup(monkeypatch, feature, ran):
 
 
 async def test_the_questions_a_setup_leaves_are_asked_in_turn_on_its_own_message(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
     """Step 52 round 4, the standard after Confirmar for every command: the questions
     a setup's save leaves are asked one after the other over the setup's own
@@ -1614,7 +1598,7 @@ async def test_the_questions_a_setup_leaves_are_asked_in_turn_on_its_own_message
         monkeypatch, feature_for("stream_elements_commands"), ran
     )
     deps.twitch.add_user("gaules", user_id="111")
-    scenario = await v2().start_command("stream_elements_commands")
+    scenario = await scenario_of().start_command("stream_elements_commands")
     await scenario.confirm()
     await stream_elements.choose_streamer(scenario, "gaules")
     setup = scenario.current_message
@@ -1646,7 +1630,7 @@ async def test_the_questions_a_setup_leaves_are_asked_in_turn_on_its_own_message
 
 
 async def test_a_setup_question_nobody_answers_ends_the_setup_with_no_yes(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
     """Step 52 round 4: a question after Confirmar that waits past its time counts as
     a later for it and the ones after it, and the setup's message still turns into
@@ -1657,7 +1641,7 @@ async def test_a_setup_question_nobody_answers_ends_the_setup_with_no_yes(
     ran = []
     _asked_after_the_setup(monkeypatch, feature_for("stream_elements_commands"), ran)
     deps.twitch.add_user("gaules", user_id="111")
-    scenario = await v2().start_command("stream_elements_commands")
+    scenario = await scenario_of().start_command("stream_elements_commands")
     await scenario.confirm()
     await stream_elements.choose_streamer(scenario, "gaules")
     setup = scenario.current_message
@@ -1671,7 +1655,9 @@ async def test_a_setup_question_nobody_answers_ends_the_setup_with_no_yes(
     assert ran == []
 
 
-async def test_a_card_question_of_the_panel_answers_over_itself(v2, deps, monkeypatch):
+async def test_a_card_question_of_the_panel_answers_over_itself(
+    scenario_of, deps, monkeypatch
+):
     """Step 52 round 4, the standard for every panel question (the Ações): its yes
     draws what the action answers over the question's own message, and its Cancel
     takes the message away; nothing else is sent."""
@@ -1687,11 +1673,11 @@ async def test_a_card_question_of_the_panel_answers_over_itself(v2, deps, monkey
 
     monkeypatch.setattr(default_roles_feature, "set_on_default_roles_sync", sync)
     seed_document(deps, "default_roles", ROLES_ENABLED)
-    scenario = await v2().start_command("default_roles")
+    scenario = await scenario_of().start_command("default_roles")
     panel = scenario.current_message
     label = ml("default_roles.ui.buttons.sync.label", "pt-br")
 
-    await scenario.click(label, on=panel)
+    await scenario.click(label, on_message=panel)
     question = scenario.current_message
     await scenario.confirm()
 
@@ -1701,14 +1687,16 @@ async def test_a_card_question_of_the_panel_answers_over_itself(v2, deps, monkey
     assert button_labels(question) == []
 
 
-async def test_confirming_a_card_review_replaces_it_with_the_enabled_message(v2, deps):
+async def test_confirming_a_card_review_replaces_it_with_the_enabled_message(
+    scenario_of, deps
+):
     """Broke as: the enabled embed was edited onto the Components V2 review, which
     Discord refuses. Nothing follows it since step 52 round 4: its button opens the
     panel."""
     from tests.behavioral.flows import stream_elements
 
     deps.twitch.add_user("gaules", user_id="111")
-    scenario = await v2().start_command("stream_elements_commands")
+    scenario = await scenario_of().start_command("stream_elements_commands")
     await scenario.confirm()
     await stream_elements.choose_streamer(scenario, "gaules")
     review = scenario.current_message
@@ -1729,13 +1717,13 @@ async def test_confirming_a_card_review_replaces_it_with_the_enabled_message(v2,
 
 
 async def test_the_design_picker_opened_from_the_welcome_panel_shows_previews(
-    v2, deps, monkeypatch
+    scenario_of, deps, monkeypatch
 ):
     """Broke as: previews were drawn only for a setup, so the gallery an edit
     opened from the panel had no pictures."""
-    _slow_previews(monkeypatch).set()
+    welcome_flow.slow_previews(monkeypatch).set()
     seed_document(deps, "welcome_messages", WELCOME_ENABLED)
-    scenario = await v2().start_command("welcome_messages")
+    scenario = await scenario_of().start_command("welcome_messages")
 
     await scenario.click("section:welcome_config/design")
 
@@ -1826,7 +1814,7 @@ def test_a_panel_whose_headings_edit_one_part_draws_and_each_edit_opens_it():
     button still opens what it says."""
     from app.forms.discord.interactions import to_event
     from app.forms.discord.views import Ids, layout_of
-    from app.forms.form import events as ev
+    from app.forms.form import events as form_events
     from app.forms.form.actions.action import Context
     from app.forms.form.form_state import Manage, new_session
     from app.forms.form.manager import PanelExtras
@@ -1839,7 +1827,11 @@ def test_a_panel_whose_headings_edit_one_part_draws_and_each_edit_opens_it():
         (definition.key, definition.version), Manage(), ORIGIN, ttl_seconds=60, now=NOW
     )
     started = decided(
-        definition, session, evt(ev.Started), Context(document=ENABLED), PanelExtras()
+        definition,
+        session,
+        evt(form_events.Started),
+        Context(document=ENABLED),
+        PanelExtras(),
     )
     view = layout_of(screen(started), Ids(session.id, 1), Dispatcher(None))
 
@@ -1851,10 +1843,10 @@ def test_a_panel_whose_headings_edit_one_part_draws_and_each_edit_opens_it():
     ]
     assert len(edits) == 2
     assert {edit.target for edit in edits} == {"link_settings/exempt"}
-    assert all(isinstance(edit, ev.EditRequested) for edit in edits)
+    assert all(isinstance(edit, form_events.EditRequested) for edit in edits)
 
 
-async def test_the_card_a_setup_opens_for_its_list_counts_the_lists_step(v2):
+async def test_the_card_a_setup_opens_for_its_list_counts_the_lists_step(scenario_of):
     """The setup walks Twitch's list by opening its item's card as a child session;
     the card's footer reads the step the setup is on, the list's, of the same
     total."""
@@ -1862,7 +1854,7 @@ async def test_the_card_a_setup_opens_for_its_list_counts_the_lists_step(v2):
     from app.forms.form.form_yaml import registry
     from tests.behavioral.harness.copy_keys import copy_text
 
-    scenario = await v2().start_command("notifications_twitch")
+    scenario = await scenario_of().start_command("notifications_twitch")
     await scenario.confirm()
     item_card = registry.get("notifications_twitch").composition.steps[0]
 
@@ -1911,19 +1903,19 @@ def test_a_step_reported_done_but_never_shown_carries_no_time_on_it(analytics_ev
     assert "ms_on_step" not in completed["never_shown"]
 
 
-async def test_a_dry_run_ends_on_its_screen_without_a_control(v2):
+async def test_a_dry_run_ends_on_its_screen_without_a_control(scenario_of):
     """A dry run (the preview of a definition) never commits: its Confirmar ends the
     session with `Finalize("preview")`, which keeps every text and picture of the
     screen on the message and takes every button off it."""
     from app.forms.discord.transitions import Answering, Executor, Surface
 
-    scenario = await v2().start_command("block_links")
+    scenario = await scenario_of().start_command("block_links")
     await scenario.confirm()
     message = scenario.current_message
     texts = card_texts(message.view)
     assert button_labels(message)
 
-    interaction = scenario.interaction(on=message)
+    interaction = scenario.interaction(on_message=message)
     executor = Executor(
         interaction=interaction,
         session=None,
@@ -2039,7 +2031,7 @@ async def test_a_picture_keiko_keeps_no_link_for_is_a_file_uploaded_once():
 
 @pytest.mark.parametrize("form", ["block_links", "welcome_messages"])
 async def test_once_the_setup_pictures_are_kept_no_setup_screen_sends_a_file(
-    v2, monkeypatch, form
+    scenario_of, monkeypatch, form
 ):
     """Once the pictures the setup screens draw are uploaded (at startup, in the
     background), every setup screen draws its strip and its intro's picture from
@@ -2053,7 +2045,7 @@ async def test_once_the_setup_pictures_are_kept_no_setup_screen_sends_a_file(
 
     monkeypatch.setattr(images, "upload_files", uploaded)
     assert await keep_setup_pictures() > 0
-    scenario = await v2().start_command(form)
+    scenario = await scenario_of().start_command(form)
     await scenario.configure()
     await scenario.go_back()
     await scenario.configure()

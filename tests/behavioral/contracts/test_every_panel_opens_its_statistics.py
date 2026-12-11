@@ -13,6 +13,7 @@ titled after the feature; the last days say a missing permission first, then the
 deliveries refused, then the ones made, else a quiet line; block links and birthdays
 keep their own figures above it.
 """
+
 from types import SimpleNamespace
 
 import discord
@@ -24,8 +25,8 @@ from app.core.utils import command_text, fill, ml
 from app.forms.features import feature_for, feature_keys
 from app.forms.form.form_yaml import registry
 from app.forms.form.manager import PanelExtras, panel_buttons
-from tests.mocks.discord import create_guild
 from tests.generators.moderations import seed_cog
+from tests.mocks.discord import create_guild
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("manager_form")]
 
@@ -71,7 +72,9 @@ def _paragraphs(embed):
 def delivered_line(key, count, locale="pt-br"):
     """How `key` says it delivered `count` times in its last days, in `locale`."""
     form = "one" if count == 1 else "other"
-    return fill(ml(f"{key}.command.stats.delivered.{form}", locale), count=count, days=DAYS)
+    return fill(
+        ml(f"{key}.command.stats.delivered.{form}", locale), count=count, days=DAYS
+    )
 
 
 def refused_line(count, locale="pt-br"):
@@ -114,6 +117,18 @@ async def test_a_quiet_feature_says_so_under_its_own_title(deps):
     assert _paragraphs(embed) == [quiet_line()]
 
 
+def _delivered(deps, key, count, event, days=1, tag="delivered"):
+    moment = _days_ago(days)
+    deps.mongo_client.analytics.counts.insert_one(
+        {
+            "_id": f"777|{moment:%Y-%m}|{key}|{days}|{tag}",
+            "guild_id": "777",
+            "month": f"{moment:%Y-%m}",
+            "days": {f"{moment:%d}": {f"{event}|{key}": count}},
+        }
+    )
+
+
 async def test_the_deliveries_of_the_last_days_are_counted(deps):
     _delivered(deps, "default_roles", 3, "value_delivered")
 
@@ -130,9 +145,7 @@ async def test_a_missing_permission_comes_before_the_deliveries(deps):
 
     embed = await _stats("default_roles", guild)
 
-    assert ml("texts.permission_names.manage_roles", "pt-br") in (
-        embed.description
-    )
+    assert ml("texts.permission_names.manage_roles", "pt-br") in (embed.description)
     assert "✅" not in embed.description
 
 
@@ -141,9 +154,7 @@ async def test_block_links_keep_their_figures_above_the_last_days(deps):
 
     figures, recent = _paragraphs(embed)
     assert embed.title == ml("block_links.command.stats.title", "pt-br")
-    assert figures == ml(
-        "block_links.command.stats.empty", "pt-br"
-    )
+    assert figures == ml("block_links.command.stats.empty", "pt-br")
     assert recent == quiet_line()
 
 
@@ -152,9 +163,9 @@ async def test_birthdays_keep_their_figures_above_the_last_days(deps):
 
     figures, recent = _paragraphs(embed)
     assert embed.title == ml("reminders_birthday.command.stats.title", "pt-br")
-    assert figures.startswith("🎂 **" + ml(
-        "reminders_birthday.command.stats.figures.total", "pt-br"
-    ))
+    assert figures.startswith(
+        "🎂 **" + ml("reminders_birthday.command.stats.figures.total", "pt-br")
+    )
     assert recent == quiet_line()
 
 
@@ -191,23 +202,15 @@ def _refused(deps, key, days=1):
     _delivered(deps, key, 1, "value_blocked_by_permission", days=days, tag="refused")
 
 
-def _delivered(deps, key, count, event, days=1, tag="delivered"):
-    moment = _days_ago(days)
-    deps.mongo_client.analytics.counts.insert_one({
-        "_id": f"777|{moment:%Y-%m}|{key}|{days}|{tag}",
-        "guild_id": "777",
-        "month": f"{moment:%Y-%m}",
-        "days": {f"{moment:%d}": {f"{event}|{key}": count}},
-    })
-
-
 async def _last_days(key, guild=None):
     """The statistics' closing paragraph: how the feature did in its last days."""
     embed = await _stats(key, guild or create_guild(id=777))
     return _paragraphs(embed)[-1]
 
 
-async def test_a_missing_permission_is_told_before_the_refusals_and_the_deliveries(deps):
+async def test_a_missing_permission_is_told_before_the_refusals_and_the_deliveries(
+    deps,
+):
     _configure(deps, "block_links")
     _refused(deps, "block_links")
     _delivered(deps, "block_links", 3, "link_blocked")
@@ -236,11 +239,14 @@ async def test_the_refused_deliveries_of_the_last_days_come_before_the_ones_made
     assert line == refused_line(2)
 
 
-@pytest.mark.parametrize("key,event,count", [
-    ("block_links", "link_blocked", 3),
-    ("block_links", "link_blocked", 1),
-    ("welcome_messages", "value_delivered", 1),
-])
+@pytest.mark.parametrize(
+    "key,event,count",
+    [
+        ("block_links", "link_blocked", 3),
+        ("block_links", "link_blocked", 1),
+        ("welcome_messages", "value_delivered", 1),
+    ],
+)
 async def test_the_deliveries_of_the_last_seven_days_are_named_per_feature(
     deps, key, event, count
 ):
@@ -265,7 +271,9 @@ async def test_every_features_deliveries_read_as_a_sentence_in_both_languages(
     for key, line in lines.items():
         assert "commands." not in line and "$" not in line, (key, line)
         assert line.startswith("✅ ") and f" {count} " in line, (key, line)
-    assert lines["welcome_messages"] == delivered_line("welcome_messages", count, locale)
+    assert lines["welcome_messages"] == delivered_line(
+        "welcome_messages", count, locale
+    )
 
 
 async def test_a_feature_whose_deliveries_are_older_than_seven_days_reads_quiet(deps):

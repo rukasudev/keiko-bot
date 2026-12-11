@@ -34,8 +34,8 @@ memory budget full.
 import os
 import tracemalloc
 from dataclasses import dataclass
-from types import SimpleNamespace
 from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -137,8 +137,11 @@ async def store(request, deps):
     if request.param == "memory":
         yield Store(data().guild_levels, deps.mongo_client.guild.levels)
         return
+
     client = throwaway_mongo(__name__)
-    remote = AsyncMongoClient(os.environ["MONGO_TEST_URL"], serverSelectionTimeoutMS=5000)
+    remote = AsyncMongoClient(
+        os.environ["MONGO_TEST_URL"], serverSelectionTimeoutMS=5000
+    )
     try:
         yield Store(Levels(remote["guild"]["levels"]), client.guild.levels)
     finally:
@@ -279,7 +282,9 @@ async def test_the_xp_of_a_day_in_a_call_is_added_once_a_day(store, last_day, ad
 
 
 PERIODS = [
-    pytest.param(None, None, DAY, 20, ("2026-W48", 20), ("2026-11", 20), id="the first XP"),
+    pytest.param(
+        None, None, DAY, 20, ("2026-W48", 20), ("2026-11", 20), id="the first XP"
+    ),
     pytest.param(
         ("2026-W48", 100),
         ("2026-11", 300),
@@ -379,9 +384,7 @@ async def test_a_write_mongo_refuses_for_one_member_writes_the_others(store):
 async def test_a_streak_reads_zero_once_a_whole_day_passed_without_it(
     store, last_day, shown
 ):
-    store.collection.insert_one(
-        member_xp(GUILD, MEMBER, chat=_days(5, 3, 4, last_day))
-    )
+    store.collection.insert_one(member_xp(GUILD, MEMBER, chat=_days(5, 3, 4, last_day)))
 
     found = await store.levels.find_level(GUILD, MEMBER, DAY)
 
@@ -495,8 +498,18 @@ async def test_a_level_up_is_recorded_once_and_a_milestone_on_its_day(
 
 @pytest.mark.parametrize(
     ("before", "level", "reached"),
-    [(0, 1, 1), (1, 2, None), (2, 3, 3), (6, 7, 7), (9, 10, 10), (10, 11, None),
-     (14, 15, 15), (19, 20, 20), (2, 4, 3), (15, 19, None)],
+    [
+        (0, 1, 1),
+        (1, 2, None),
+        (2, 3, 3),
+        (6, 7, 7),
+        (9, 10, 10),
+        (10, 11, None),
+        (14, 15, 15),
+        (19, 20, 20),
+        (2, 4, 3),
+        (15, 19, None),
+    ],
 )
 def test_a_rise_reaches_the_highest_milestone_it_passes(before, level, reached):
     assert service.milestone_reached(before, level) == reached
@@ -504,10 +517,10 @@ def test_a_rise_reaches_the_highest_milestone_it_passes(before, level, reached):
 
 async def test_the_level_ups_of_a_day_come_the_highest_level_first(store):
     for user, level in (("100", 2), ("200", 9), ("300", 5), ("400", 1)):
-        store.collection.insert_one(
-            member_xp(GUILD, user, level=level, leveled_on=DAY)
-        )
-    store.collection.insert_one(member_xp(GUILD, "500", level=12, leveled_on=date(2026, 11, 22)))
+        store.collection.insert_one(member_xp(GUILD, user, level=level, leveled_on=DAY))
+    store.collection.insert_one(
+        member_xp(GUILD, "500", level=12, leveled_on=date(2026, 11, 22))
+    )
 
     leveled = await store.levels.find_leveled_on(GUILD, DAY, 2)
     counted = await store.levels.count_leveled_on(GUILD, DAY)
@@ -646,9 +659,13 @@ def test_who_is_in_a_call_stays_within_its_memory_budget_when_full():
         for index in range(Commands.LEVELS_VOICE_MEMBERS_CEILING + 100):
             guild = str(921659827523051530 + index // 50)
             moment = NOW + timedelta(seconds=index % 3600)
-            calls.put(guild, str(301 + index // 10), _in_call(str(10**17 + index), moment))
+            calls.put(
+                guild, str(301 + index // 10), _in_call(str(10**17 + index), moment)
+            )
         for index in range(Commands.LEVELS_VOICE_DAYS_CEILING + 100):
-            days.first((str(921659827523051530 + index // 50), str(10**17 + index)), DAY)
+            days.first(
+                (str(921659827523051530 + index // 50), str(10**17 + index)), DAY
+            )
         held = tracemalloc.get_traced_memory()[0] - before
     finally:
         tracemalloc.stop()

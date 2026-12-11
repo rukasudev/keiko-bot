@@ -67,13 +67,13 @@ from tests.behavioral.harness.errors import LocatorError
 from tests.generators.birthdays import saved_birthday
 from tests.generators.levels import seed_member_xp
 from tests.helpers.components import card_texts
+from tests.helpers.templates import filled_names
 from tests.mocks.discord import (
     create_guild,
     create_member,
     create_message,
     labelled_inputs_in_labels,
 )
-from tests.helpers.templates import filled_names
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("form_engine")]
 
@@ -207,7 +207,13 @@ def _card_inputs(form: str, card: CardStep, within: str | None) -> Iterator[Type
             yield from _message_inputs(form, card, section, within)
         for position, (key, checked) in enumerate(inputs):
             yield Typed(
-                form, card.key, section.key, position, key, checked, within,
+                form,
+                card.key,
+                section.key,
+                position,
+                key,
+                checked,
+                within,
                 group=holders.get(section.key),
             )
 
@@ -245,7 +251,9 @@ def _pieces(typed: Typed, spaced: bool) -> list[str]:
     everyone = sorted({name for names in VARIABLES.values() for name in names})
     others = [f"{{{name}}}" for name in everyone if name not in typed.supported]
     own = [f"{{{name}}}" for name in sorted(typed.supported)]
-    old = [spelling if spaced else spelling.replace(" ", "") for spelling in OLD_SPELLINGS]
+    old = [
+        spelling if spaced else spelling.replace(" ", "") for spelling in OLD_SPELLINGS
+    ]
     return [*KEIKO_TOKENS, *old, *STRANGERS, *others, *own]
 
 
@@ -295,6 +303,7 @@ def shown_as(text: str, values: Mapping[str, Any]) -> re.Pattern[str]:
     as `FILLED` may be anything but its own brace."""
     if not values:
         return re.compile(re.escape(text))
+
     names = "|".join(re.escape(name) for name in values)
     parts = re.split(r"\{(" + names + r")\}", text)
     written = []
@@ -331,8 +340,10 @@ def written(sent: Any) -> list[str]:
     """The texts of a message's content or of an embed."""
     if sent is None:
         return []
+
     if isinstance(sent, str):
         return [sent]
+
     footer = sent.footer.text if sent.footer else ""
     fields = [str(item.value) for item in sent.fields]
     return [sent.title or "", sent.description or "", footer or "", *fields]
@@ -348,14 +359,21 @@ def channel_texts(channel: Any) -> list[str]:
             for part in (message.content, *message.embeds)
             for text in written(part)
         ),
-        *(text for message in sent if message.view for text in card_texts(message.view)),
+        *(
+            text
+            for message in sent
+            if message.view
+            for text in card_texts(message.view)
+        ),
     ]
 
 
 def each_message(count: int) -> Iterator[int]:
     """`random.choice` patched to pick each of `count` messages in turn."""
     for index in range(count):
-        with patch.object(random, "choice", lambda options, at=index: options[at]):
+        with patch.object(
+            random, "choice", lambda options, position=index: options[position]
+        ):
             yield index
 
 
@@ -781,7 +799,9 @@ class YouTubeLives(Subscription):
             channel={"title": "PewDiePie", "customUrl": "@pewdiepie"},
         )
         for _index in each_message(len(messages)):
-            await announce_live(YOUTUBE_LIVES, live_notice(live), document, notification)
+            await announce_live(
+                YOUTUBE_LIVES, live_notice(live), document, notification
+            )
         everything = {
             "youtuber": self.shown,
             "stream_link": "https://www.youtube.com/watch?v=live-1",
@@ -804,6 +824,7 @@ class Birthdays(Journey):
         await scenario.select_option("08:00", target="notification_time")
         if run.typed.within is None:
             return
+
         await scenario.click("done")
         await scenario.confirm()
         await panel_after_the_setup(scenario)
@@ -814,9 +835,7 @@ class Birthdays(Journey):
             await scenario.click("customize:day")
             await scenario.submit_modal({scenario.pending_modal_fields()[0]: "12"})
 
-    def _values(
-        self, run: Run, mention: str, mm_dd: str | object
-    ) -> Mapping[str, Any]:
+    def _values(self, run: Run, mention: str, mm_dd: str | object) -> Mapping[str, Any]:
         named = "Amiga" if mention == f"<@{self.friend}>" else run.scenario.user.name
         day = mm_dd if mm_dd is FILLED else format_mm_dd_label(str(mm_dd), LOCALE)
         everything = {
@@ -836,6 +855,7 @@ class Birthdays(Journey):
         if run.typed.within is None:
             await super().accepted(run)
             return
+
         scenario = run.scenario
         on_card = {**self._values(run, f"<@{self.friend}>", FILLED)}
         on_card.update({"user": f"<@{self.friend}>"} if "user" in on_card else {})
@@ -893,6 +913,7 @@ class BlockLinks(Journey):
         if run.typed.key != "link":
             await super().accepted(run)
             return
+
         scenario = run.scenario
         run.check("link card")
         await scenario.click("done")
@@ -1106,7 +1127,9 @@ def test_every_typed_field_of_every_form_is_probed():
 
 @pytest.mark.regression
 @pytest.mark.parametrize("typed", MODALS)
-async def test_every_modal_a_form_opens_reaches_the_admin(scenario_factory, deps, typed):
+async def test_every_modal_a_form_opens_reaches_the_admin(
+    scenario_factory, deps, typed
+):
     """Broke as: on Cargos por Reação, "Mensagem para o usuário" in Personalizado
     never opened its modal: Discord refused it with 50035, "Cannot set label on a
     TextInput in a Label component". An input with a line under its label was put in
@@ -1135,7 +1158,9 @@ def test_each_field_names_only_variables_its_command_fills():
     for form in {typed.form for typed in TYPED}:
         path = form_file(form)
         assert path is not None
-        own = set().union(*(names for (key, _), names in VARIABLES.items() if key == form))
+        own = set().union(
+            *(names for (key, _), names in VARIABLES.items() if key == form)
+        )
         assert own == filled_names(path.parent), form
 
 

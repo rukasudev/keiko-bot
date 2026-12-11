@@ -2,7 +2,8 @@
 cog in `options` and what Keiko learned in `state`, read and written as the cog's
 document."""
 
-from typing import Any, Dict, List, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
 
 from app.data.collection import Document, Repository
 from app.data.util import parse_update_timestamp
@@ -13,15 +14,15 @@ class Members(Repository):
 
     async def find_member_option(
         self, guild_id: Any, user_id: Any, cog: str
-    ) -> Optional[Document]:
+    ) -> Document | None:
         """The member's document of `cog`, with what Keiko keeps about them under
         `state`."""
         stored = await self._collection.find_one({"_id": _member_id(guild_id, user_id)})
         return _member_document(stored, cog)
 
     async def find_members_by_option(
-        self, guild_id: Any, cog: str, filters: Optional[Mapping[str, Any]] = None
-    ) -> List[Document]:
+        self, guild_id: Any, cog: str, filters: Mapping[str, Any] | None = None
+    ) -> list[Document]:
         """The server's members whose `cog` saved each value of `filters` at its
         dotted path."""
         found = self._collection.find(_option_query(guild_id, cog, filters))
@@ -29,7 +30,7 @@ class Members(Repository):
         return [document for document in documents if document is not None]
 
     async def count_members_by_option(
-        self, guild_id: Any, cog: str, filters: Optional[Mapping[str, Any]] = None
+        self, guild_id: Any, cog: str, filters: Mapping[str, Any] | None = None
     ) -> int:
         """How many of the server's members' `cog` saved each value of `filters`."""
         query = _option_query(guild_id, cog, filters)
@@ -41,11 +42,11 @@ class Members(Repository):
         user_id: Any,
         cog: str,
         value: Mapping[str, Any],
-        display_name: Optional[str] = None,
+        display_name: str | None = None,
     ) -> Document:
         """Save what the member chose for `cog` in place of what was saved; the
         document saved."""
-        fields: Dict[str, Any] = {
+        fields: dict[str, Any] = {
             "guild_id": str(guild_id),
             "user_id": str(user_id),
             f"options.{cog}": dict(value),
@@ -63,7 +64,7 @@ class Members(Repository):
 
     async def unset_member_option(
         self, guild_id: Any, user_id: Any, cog: str
-    ) -> Optional[Document]:
+    ) -> Document | None:
         """Forget what the member chose for `cog`, keeping what Keiko learned; what
         was saved."""
         saved = await self.find_member_option(guild_id, user_id, cog)
@@ -92,11 +93,11 @@ class Members(Repository):
         cog: str,
         field: str,
         value: Any,
-        display_name: Optional[str] = None,
+        display_name: str | None = None,
     ) -> bool:
         """Set the member's `field` of `cog` to `value`; False when it held it."""
         path = f"state.{cog}.{field}"
-        fields: Dict[str, Any] = {path: value}
+        fields: dict[str, Any] = {path: value}
         if display_name:
             fields["state.display_name"] = str(display_name)
 
@@ -129,14 +130,12 @@ def _member_id(guild_id: Any, user_id: Any) -> str:
     return f"{guild_id}:{user_id}"
 
 
-def _member_document(
-    stored: Optional[Mapping[str, Any]], cog: str
-) -> Optional[Document]:
+def _member_document(stored: Mapping[str, Any] | None, cog: str) -> Document | None:
     if stored is None or not (stored.get("options") or {}).get(cog):
         return None
 
     state = stored.get("state") or {}
-    known: Dict[str, Any] = {}
+    known: dict[str, Any] = {}
     if "display_name" in state:
         known["display_name"] = state["display_name"]
     known.update(state.get(cog) or {})
@@ -151,9 +150,9 @@ def _member_document(
 
 
 def _option_query(
-    guild_id: Any, cog: str, filters: Optional[Mapping[str, Any]]
-) -> Dict[str, Any]:
-    query: Dict[str, Any] = {"guild_id": str(guild_id)}
+    guild_id: Any, cog: str, filters: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    query: dict[str, Any] = {"guild_id": str(guild_id)}
     if not filters:
         query[f"options.{cog}"] = {"$exists": True}
     for path, value in (filters or {}).items():

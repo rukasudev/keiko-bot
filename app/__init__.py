@@ -1,6 +1,7 @@
 import asyncio
 import time
-from typing import Any, Mapping, Optional, Set
+from collections.abc import Mapping
+from typing import Any
 
 import certifi
 import redis
@@ -17,7 +18,7 @@ from app.data import Data, build, expect_loop, install
 from app.data.collection import Client
 
 bot: DiscordBot
-_CONFIG: Optional[AppConfig] = None
+_CONFIG: AppConfig | None = None
 
 
 class MongoLatency(monitoring.CommandListener):
@@ -48,7 +49,9 @@ class TimedRedis(redis.Redis):
         with metrics.timed("redis"):
             return super().execute_command(*args, **options)
 
-    def pipeline(self, transaction: bool = True, shard_hint: Any = None) -> TimedPipeline:
+    def pipeline(
+        self, transaction: bool = True, shard_hint: Any = None
+    ) -> TimedPipeline:
         return TimedPipeline(
             self.connection_pool, self.response_callbacks, transaction, shard_hint
         )
@@ -60,7 +63,9 @@ def connect_mongo(client_class: Any, config: AppConfig, **options: Any) -> Any:
         config.MONGO_URL,
         tls=config.is_prod(),
         tlsCAFile=certifi.where() if config.is_prod() else None,
-        serverSelectionTimeoutMS=_milliseconds(DBConfigs.MONGO_SERVER_SELECTION_TIMEOUT_SECONDS),
+        serverSelectionTimeoutMS=_milliseconds(
+            DBConfigs.MONGO_SERVER_SELECTION_TIMEOUT_SECONDS
+        ),
         connectTimeoutMS=_milliseconds(DBConfigs.MONGO_CONNECT_TIMEOUT_SECONDS),
         socketTimeoutMS=_milliseconds(DBConfigs.MONGO_SOCKET_TIMEOUT_SECONDS),
         event_listeners=[MongoLatency()],
@@ -82,10 +87,12 @@ async def reach_mongo(client: Client) -> Mapping[str, Any]:
         except ServerSelectionTimeoutError as error:
             if time.monotonic() >= deadline:
                 raise
-            logger.warn(f"MongoDB is not answering yet, asking again: {type(error).__name__}")
+            logger.warn(
+                f"MongoDB is not answering yet, asking again: {type(error).__name__}"
+            )
 
 
-def require_migrations(recorded: Set[str]) -> None:
+def require_migrations(recorded: set[str]) -> None:
     """Stop the boot, naming each file, when the ledger lacks one this code has."""
     from app.migrations.runner import MigrationsPending, require_recorded
 

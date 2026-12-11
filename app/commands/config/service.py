@@ -3,7 +3,8 @@ activity or a description shows the saved presence with that part changed and pa
 the rotation of Keiko's status, and /config update rotation resumes it or pauses it on
 the saved status, as a restart shows it."""
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 import discord
 from discord.app_commands import Choice

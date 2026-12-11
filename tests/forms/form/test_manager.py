@@ -9,7 +9,7 @@ from app.core.commands import GLOBAL
 from app.core.emoji import without_leading_emoji
 from app.core.facts import facts
 from app.core.utils import fill, ml
-from app.forms.form import events as ev
+from app.forms.form import events
 from app.forms.form.actions.action import Context
 from app.forms.form.components import Card, Gallery, OptionSelect, Panel, Picker
 from app.forms.form.copy import block_texts
@@ -132,6 +132,12 @@ def test_a_list_with_no_item_reads_on_one_line():
     assert (text, is_block) == (empty_value("pt-br"), False)
 
 
+def _block_links_list():
+    from app.forms.form.form_yaml import registry
+
+    return registry.get("block_links").composition
+
+
 def test_an_empty_list_of_a_declared_group_offers_add_instead_of_edit():
     """Lucas: the Exceptions heading showed one button for the popular sites
     and none for his own links, because an empty list has nothing to edit."""
@@ -170,12 +176,6 @@ def test_an_empty_list_of_a_declared_group_offers_add_instead_of_edit():
     assert (
         parts[1].beside.emoji == design.button("add").emoji and not parts[1].actions
     ), "the add emoji, and nothing to remove yet"
-
-
-def _block_links_list():
-    from app.forms.form.form_yaml import registry
-
-    return registry.get("block_links").composition
 
 
 def test_an_empty_list_setting_reads_none_without_a_code_block():
@@ -333,7 +333,7 @@ def test_the_manager_renders_the_panel_with_grouped_settings():
     )
     panel = screen(decision).components[0]
     assert isinstance(panel, Panel)
-    assert [g.key for g in panel.groups] == ["link_settings", None]
+    assert [group.key for group in panel.groups] == ["link_settings", None]
     assert [part.button for part in panel.groups[1].parts] == [
         "edit:group:exceptions",
         "add:custom_links",
@@ -343,18 +343,20 @@ def test_the_manager_renders_the_panel_with_grouped_settings():
         for section in definition.step("link_settings").sections
         if section.key == "mode"
     )
-    block_all = next(o.label for o in mode.options if o.value == "block_all")
+    block_all = next(
+        option.label for option in mode.options if option.value == "block_all"
+    )
     line = f"**{mode.label.get('pt-br')}:** {without_leading_emoji(block_all.pt_br)}"
     assert line in panel.groups[0].lines[1], "its value beside its label (round 3)"
     buttons = screen(decision).buttons
-    assert [b.action for b in buttons] == [
+    assert [button.action for button in buttons] == [
         "lifecycle:pause",
         "lifecycle:disable",
         "aside:history",
         "aside:stats",
         "aside:help",
     ], "the list carries its own Add and Remove inside the card"
-    assert [b.style for b in buttons] == ["secondary"] * 5
+    assert [button.style for button in buttons] == ["secondary"] * 5
     assert (buttons[1].label, buttons[1].emoji) == (
         ml("buttons.disable.label", "pt-br"),
         "⏹️",
@@ -378,9 +380,11 @@ def test_the_block_links_lists_are_named_after_the_mode_in_force():
     panel = screen(decision).components[0]
     blocked_links = _list("block_links").overrides[0].title.get("pt-br")
     group = next(
-        g
-        for g in panel.groups
-        if any(f"**{blocked_links}" in line for part in g.parts for line in part.lines)
+        shown
+        for shown in panel.groups
+        if any(
+            f"**{blocked_links}" in line for part in shown.parts for line in part.lines
+        )
     )
     body = "\n".join(line for part in group.parts for line in part.lines)
 
@@ -414,8 +418,10 @@ def _ladder_screens(rungs=()):
         for index, section in enumerate(card.sections)
         if section.collapsed_on_card()
     ]
-    on_card = decided(definition, started.session, evt(ev.Answered, step_key="form"))
-    opened = evt(ev.SectionOpened, step_key=card.key, index=group)
+    on_card = decided(
+        definition, started.session, evt(events.Answered, step_key="form")
+    )
+    opened = evt(events.SectionOpened, step_key=card.key, index=group)
     setup = screen(decided(definition, on_card.session, opened))
 
     document = to_document(definition.steps, on_card.session.answers, "pt-br")
@@ -424,7 +430,7 @@ def _ladder_screens(rungs=()):
     document["role_ladder_accumulate"] = {"style": "boolean", "values": False}
     saved = Context(document=document)
     _, panel = start("default_roles", Manage(), context=saved)
-    edit = evt(ev.EditRequested, target="group:ladder")
+    edit = evt(events.EditRequested, target="group:ladder")
     drawn = screen(decided(definition, panel.session, edit, saved))
     return definition, setup, drawn
 
@@ -471,8 +477,13 @@ def test_a_collapsed_group_screen_is_the_panel_screen_on_the_setup_too():
         for index in range(3)
         for action in (f"edit:role_ladder${index}", f"remove_this:role_ladder${index}")
     ]
-    removes = [b for block in items for b in block.actions if "remove" in b.action]
-    assert {b.style for b in removes} == {"danger"}
+    removes = [
+        removing
+        for block in items
+        for removing in block.actions
+        if "remove" in removing.action
+    ]
+    assert {removing.style for removing in removes} == {"danger"}
 
 
 def test_an_empty_list_keeps_add_beside_its_subtitle_on_the_screen_titled_like_it():
@@ -492,12 +503,12 @@ def test_an_empty_list_keeps_add_beside_its_subtitle_on_the_screen_titled_like_i
     definition, setup, drawn = _ladder_screens()
     for shown in (setup, drawn):
         groups = shown.components[0].groups
-        at = next(
+        position = next(
             index
             for index, group in enumerate(groups)
             if group.button is not None and group.button.action == "add:role_ladder"
         )
-        head, empty = groups[at], groups[at + 1]
+        head, empty = groups[position], groups[position + 1]
         assert head.lines == (_subtitle(0, definition),)
         assert head.button is not None and head.button.action == "add:role_ladder"
         assert empty.lines == (empty_value("pt-br"),)
@@ -524,20 +535,20 @@ def test_a_section_edit_opens_a_child_over_that_step_seeded_from_the_document():
     opened = decided(
         definition,
         decision.session,
-        evt(ev.EditRequested, target="link_settings"),
+        evt(events.EditRequested, target="link_settings"),
         Context(document=BLOCK_LINKS_DOC),
     )
     child = opened.effects[0].session
     assert child.mode == Edit(("link_settings",))
     assert child.raw("answer") == "Nada de links aqui! :p"
     started = decided(
-        definition, child, evt(ev.Started), Context(document=BLOCK_LINKS_DOC)
+        definition, child, evt(events.Started), Context(document=BLOCK_LINKS_DOC)
     )
     assert started.session.cursor == "link_settings"
     done = decided(
         definition,
         started.session,
-        evt(ev.Answered, step_key="link_settings"),
+        evt(events.Answered, step_key="link_settings"),
         Context(document=BLOCK_LINKS_DOC),
     )
     assert (
@@ -547,7 +558,7 @@ def test_a_section_edit_opens_a_child_over_that_step_seeded_from_the_document():
     committed = decided(
         definition,
         opened.session,
-        evt(ev.ChildFinished, child_mode="edit", answers=done.effects[0].answers),
+        evt(events.ChildFinished, child_mode="edit", answers=done.effects[0].answers),
         Context(document=BLOCK_LINKS_DOC),
     )
     assert (
@@ -563,7 +574,7 @@ def test_a_pause_that_fails_still_ends_with_the_error():
     failed = decided(
         definition,
         asked.session,
-        evt(ev.CommitFailed, kind="pause", error="RuntimeError"),
+        evt(events.CommitFailed, kind="pause", error="RuntimeError"),
         Context(document=BLOCK_LINKS_DOC),
     )
 
@@ -593,7 +604,7 @@ def test_removing_from_the_manager_commits_the_item():
     picker = decided(
         definition,
         decision.session,
-        evt(ev.RemoveRequested),
+        evt(events.RemoveRequested),
         Context(document=BLOCK_LINKS_DOC),
     )
     select = screen(picker).components[0]
@@ -602,14 +613,14 @@ def test_removing_from_the_manager_commits_the_item():
     chosen = decided(
         definition,
         picker.session,
-        evt(ev.TargetsChosen, values=("custom_links$0", "custom_links$1")),
+        evt(events.TargetsChosen, values=("custom_links$0", "custom_links$1")),
         Context(document=BLOCK_LINKS_DOC),
     )
     assert "- `meusite.com.br`\n- `docs.example.org`" in screen(chosen).description
     removed = decided(
         definition,
         chosen.session,
-        evt(ev.RemovalConfirmed),
+        evt(events.RemovalConfirmed),
         Context(document=BLOCK_LINKS_DOC),
     )
     commit = removed.effects[0]
@@ -628,7 +639,7 @@ def test_a_removal_that_no_longer_matches_the_list_redraws_it():
     picker = decided(
         definition,
         decision.session,
-        evt(ev.RemoveRequested),
+        evt(events.RemoveRequested),
         Context(document=BLOCK_LINKS_DOC),
     )
     shorter = {
@@ -641,7 +652,7 @@ def test_a_removal_that_no_longer_matches_the_list_redraws_it():
     chosen = decided(
         definition,
         picker.session,
-        evt(ev.TargetsChosen, values=("custom_links$1",)),
+        evt(events.TargetsChosen, values=("custom_links$1",)),
         Context(document=shorter),
     )
     assert kinds(chosen) == ["Notice", "Render"]
@@ -655,14 +666,14 @@ def test_back_on_the_edit_dropdown_redraws_the_panel():
     picker = decided(
         definition,
         decision.session,
-        evt(ev.EditRequested, target="custom_links"),
+        evt(events.EditRequested, target="custom_links"),
         Context(document=BLOCK_LINKS_DOC),
     )
-    assert [b.action for b in screen(picker).buttons] == ["picker_back"]
+    assert [button.action for button in screen(picker).buttons] == ["picker_back"]
     back = decided(
         definition,
         picker.session,
-        evt(ev.PickerClosed),
+        evt(events.PickerClosed),
         Context(document=BLOCK_LINKS_DOC),
     )
     assert back.session.status is Status.ACTIVE
@@ -673,7 +684,7 @@ def test_asides_never_touch_the_session():
     definition, decision = start(
         "block_links", Manage(), context=Context(document=BLOCK_LINKS_DOC)
     )
-    aside = decided(definition, decision.session, evt(ev.Aside, name="history"))
+    aside = decided(definition, decision.session, evt(events.Aside, name="history"))
     assert kinds(aside) == ["RunAside"]
     assert aside.session.revision == decision.session.revision
 
@@ -698,7 +709,7 @@ def test_the_panel_intro_prefers_the_panel_description():
         session = new_session(
             (definition.key, definition.version), mode, ORIGIN, ttl_seconds=60, now=NOW
         )
-        return screen(decided(definition, session, evt(ev.Started), context))
+        return screen(decided(definition, session, evt(events.Started), context))
 
     panel = opened(Manage(), Context(document=BLOCK_LINKS_DOC)).components[0]
     assert panel.intro == "Estou de olho nos links."
@@ -727,7 +738,7 @@ def test_edit_beside_a_list_kept_past_its_gate_opens_that_list():
     opened = decided(
         definition,
         decision.session,
-        evt(ev.EditRequested, target="custom_links"),
+        evt(events.EditRequested, target="custom_links"),
         Context(document=document),
     )
     picker = screen(opened).components[0]
@@ -747,7 +758,7 @@ def test_edit_beside_a_member_keyed_list_opens_the_member_picker():
     opened = decided(
         definition,
         decision.session,
-        evt(ev.EditRequested, target="reminders_birthday"),
+        evt(events.EditRequested, target="reminders_birthday"),
         Context(document=BIRTHDAY_DOC),
     )
     picker = screen(opened).components[0]
@@ -771,8 +782,8 @@ def test_every_visible_step_is_a_panel_group_with_its_own_edit():
     from tests.behavioral.flows.welcome import ENABLED
 
     drawn, panel = _panel("stream_elements_commands", STREAM_ELEMENTS_DOC)
-    assert [g.key for g in panel.groups] == ["streamer"]
-    assert "edit" not in [b.action for b in drawn.buttons]
+    assert [shown.key for shown in panel.groups] == ["streamer"]
+    assert "edit" not in [button.action for button in drawn.buttons]
 
     drawn, panel = _panel("welcome_messages", ENABLED)
     [group] = panel.groups
@@ -782,7 +793,7 @@ def test_every_visible_step_is_a_panel_group_with_its_own_edit():
         "welcome_config/messages",
         "welcome_config/design",
     ]
-    assert "edit" not in [b.action for b in drawn.buttons]
+    assert "edit" not in [button.action for button in drawn.buttons]
 
 
 def test_every_panel_line_leads_with_its_icon_or_the_frisbee():
@@ -793,7 +804,10 @@ def test_every_panel_line_leads_with_its_icon_or_the_frisbee():
     lines = [
         line
         for group in panel.groups
-        for text in (*group.lines, *(line for p in group.parts for line in p.lines))
+        for text in (
+            *group.lines,
+            *(line for part in group.parts for line in part.lines),
+        )
         for line in text.split("\n")
     ]
     titles = _row_titles("block_links", BLOCK_LINKS_DOC)
@@ -839,7 +853,7 @@ def test_feature_rows_group_by_the_step_that_owns_their_key():
     assert summary.button.action == "edit:group:settings", (
         "the settings open from Configurações, beside the summary's heading"
     )
-    assert "edit" not in [b.action for b in drawn.buttons]
+    assert "edit" not in [shown_button.action for shown_button in drawn.buttons]
 
 
 def test_an_empty_list_offers_no_search():
@@ -862,7 +876,7 @@ def test_feature_rows_without_keys_keep_the_global_edit():
 
     rows = (PanelRow(key="", title="Total", value="3"),)
     drawn, _panel_component = _panel("reminders_birthday", {"guild_id": "1"}, rows)
-    assert "edit" in [b.action for b in drawn.buttons]
+    assert "edit" in [button.action for button in drawn.buttons]
 
 
 def _part_manager(definition=None, document=None):
@@ -873,7 +887,7 @@ def _part_manager(definition=None, document=None):
         (definition.key, definition.version), Manage(), ORIGIN, ttl_seconds=60, now=NOW
     )
     context = Context(document=document or WELCOME_LIKE_DOC)
-    panel = decided(definition, session, evt(ev.Started), context)
+    panel = decided(definition, session, evt(events.Started), context)
     return definition, panel.session, context
 
 
@@ -889,7 +903,7 @@ def _exceptions_screen(document):
     opened = decided(
         definition,
         panel.session,
-        evt(ev.EditRequested, target="group:exceptions"),
+        evt(events.EditRequested, target="group:exceptions"),
         context,
     )
     return definition, opened, context
@@ -927,20 +941,20 @@ def test_removing_one_link_asks_first_and_stays_on_the_screen():
     asked = decided(
         definition,
         opened.session,
-        evt(ev.ItemRemovalRequested, target="custom_links$0"),
+        evt(events.ItemRemovalRequested, target="custom_links$0"),
         context,
     )
     assert kinds(asked) == ["Render"]
     assert screen(asked).title == _removal("one")["title"]
 
-    removed = decided(definition, asked.session, evt(ev.RemovalConfirmed), context)
-    written = next(e for e in removed.effects if isinstance(e, Commit))
+    removed = decided(definition, asked.session, evt(events.RemovalConfirmed), context)
+    written = next(effect for effect in removed.effects if isinstance(effect, Commit))
     assert written.kind == "remove_item" and written.quiet
 
     saved = decided(
         definition,
         removed.session,
-        evt(ev.CommitSucceeded, kind="remove_item"),
+        evt(events.CommitSucceeded, kind="remove_item"),
         context,
     )
     exceptions = _exceptions().title.get("pt-br")
@@ -952,14 +966,14 @@ def _refused_on_the_exceptions_screen(error, document=BLOCK_LINKS_DOC):
     asked = decided(
         definition,
         opened.session,
-        evt(ev.ItemRemovalRequested, target="custom_links$0"),
+        evt(events.ItemRemovalRequested, target="custom_links$0"),
         context,
     )
-    removed = decided(definition, asked.session, evt(ev.RemovalConfirmed), context)
+    removed = decided(definition, asked.session, evt(events.RemovalConfirmed), context)
     return decided(
         definition,
         removed.session,
-        evt(ev.CommitFailed, kind="remove_item", error=error),
+        evt(events.CommitFailed, kind="remove_item", error=error),
         Context(document=document),
     )
 
@@ -1002,19 +1016,19 @@ def test_a_stale_change_from_the_panel_redraws_the_panel_and_keeps_it_open():
     picker = decided(
         definition,
         panel.session,
-        evt(ev.RemoveRequested),
+        evt(events.RemoveRequested),
         Context(document=BLOCK_LINKS_DOC),
     )
     removed = decided(
         definition,
         picker.session,
-        evt(ev.TargetChosen, value="custom_links$0"),
+        evt(events.TargetChosen, value="custom_links$0"),
         Context(document=BLOCK_LINKS_DOC),
     )
     refused = decided(
         definition,
         removed.session,
-        evt(ev.CommitFailed, kind="remove_item", error="stale"),
+        evt(events.CommitFailed, kind="remove_item", error="stale"),
         Context(document=BLOCK_LINKS_DOC),
     )
 
@@ -1036,7 +1050,7 @@ def test_the_edit_beside_a_declared_group_opens_that_part():
     opened = decided(
         definition,
         panel.session,
-        evt(ev.EditRequested, target="link_settings/allowed_links"),
+        evt(events.EditRequested, target="link_settings/allowed_links"),
         context,
     )
 
@@ -1105,7 +1119,7 @@ def test_a_part_edit_of_a_select_drawn_on_the_card_opens_the_card_on_the_saved_v
     chosen = decided(
         definition,
         started.session,
-        evt(ev.Drafted, step_key="site_card", changes={"mode": ["allow"]}),
+        evt(events.Drafted, step_key="site_card", changes={"mode": ["allow"]}),
         context,
     )
     handed = next(
@@ -1127,16 +1141,18 @@ def test_choosing_in_a_part_edit_commits_the_edit_from_the_manager():
     chosen = decided(
         definition,
         started.session,
-        evt(ev.Drafted, step_key="welcome_card", changes={"channel": ["101"]}),
+        evt(events.Drafted, step_key="welcome_card", changes={"channel": ["101"]}),
         context,
     )
-    handed = next(e for e in chosen.effects if isinstance(e, ResumeParent))
+    handed = next(
+        effect for effect in chosen.effects if isinstance(effect, ResumeParent)
+    )
     assert handed.answers["channel"].raw == "101"
 
     committed = decided(
         definition,
         opened.session,
-        evt(ev.ChildFinished, child_mode="edit", answers=handed.answers),
+        evt(events.ChildFinished, child_mode="edit", answers=handed.answers),
         context,
     )
     commit = committed.effects[0]
@@ -1147,17 +1163,19 @@ def test_choosing_in_a_part_edit_commits_the_edit_from_the_manager():
 def test_back_from_a_part_edit_redraws_the_panel_without_committing():
     definition, parent, context = _part_manager()
     opened, started = open_part(definition, parent, context, "welcome_card/channel")
-    closed = decided(definition, started.session, evt(ev.PickerClosed), context)
-    handed = next(e for e in closed.effects if isinstance(e, ResumeParent))
+    closed = decided(definition, started.session, evt(events.PickerClosed), context)
+    handed = next(
+        effect for effect in closed.effects if isinstance(effect, ResumeParent)
+    )
     assert handed.cancelled
 
     back = decided(
         definition,
         opened.session,
-        evt(ev.ChildFinished, child_mode="edit", answers={}, cancelled=True),
+        evt(events.ChildFinished, child_mode="edit", answers={}, cancelled=True),
         context,
     )
-    assert not [e for e in back.effects if isinstance(e, Commit)]
+    assert not [effect for effect in back.effects if isinstance(effect, Commit)]
     assert isinstance(screen(back).components[0], Panel)
 
 
@@ -1169,12 +1187,12 @@ def test_a_part_edit_that_leaves_the_card_incomplete_shows_the_whole_card():
     chosen = decided(
         definition,
         started.session,
-        evt(ev.Answered, step_key="section:1", payload="custom_only"),
+        evt(events.Answered, step_key="section:1", payload="custom_only"),
         context,
     )
     assert kinds(chosen) == ["Render", "ShowError"]
     assert chosen.session.refused.missing == ("image",)
-    assert not [e for e in chosen.effects if isinstance(e, ResumeParent)]
+    assert not [effect for effect in chosen.effects if isinstance(effect, ResumeParent)]
     assert isinstance(screen(chosen).components[0], Card)
 
 
@@ -1189,7 +1207,7 @@ def test_a_card_edited_from_the_panel_confirms_and_a_setup_card_moves_on():
     whole = decided(
         definition,
         started.session,
-        evt(ev.Answered, step_key="section:1", payload="custom_only"),
+        evt(events.Answered, step_key="section:1", payload="custom_only"),
         context,
     )
     done = next(button for button in screen(whole).buttons if button.action == "done")
@@ -1198,8 +1216,8 @@ def test_a_card_edited_from_the_panel_confirms_and_a_setup_card_moves_on():
     setup = welcome_like_card()
     session = new_session(
         (setup.key, setup.version), Setup(), ORIGIN, ttl_seconds=60, now=NOW
-    ).at("welcome_card")
-    drawn = decided(setup, session, evt(ev.ScreenRequested))
+    ).moved_to("welcome_card")
+    drawn = decided(setup, session, evt(events.ScreenRequested))
     done = next(button for button in screen(drawn).buttons if button.action == "done")
     assert done.label == ml("buttons.done.label", "pt-br")
 
@@ -1217,14 +1235,14 @@ def test_a_part_edit_of_a_multi_select_shows_only_that_select():
         (definition.key, definition.version), Manage(), ORIGIN, ttl_seconds=60, now=NOW
     )
     context = Context(document=ENABLED)
-    parent = decided(definition, session, evt(ev.Started), context).session
+    parent = decided(definition, session, evt(events.Started), context).session
     _opened, started = open_part(
         definition, parent, context, "default_roles_config/default_roles"
     )
 
     drawn = screen(started)
-    assert [c.slot for c in drawn.components] == ["default_roles"]
-    assert [b.action for b in drawn.buttons] == ["picker_back"]
+    assert [component.slot for component in drawn.components] == ["default_roles"]
+    assert [button.action for button in drawn.buttons] == ["picker_back"]
 
 
 def test_a_second_edit_after_a_dismissed_modal_opens_a_fresh_child():
@@ -1232,13 +1250,13 @@ def test_a_second_edit_after_a_dismissed_modal_opens_a_fresh_child():
     first = decided(
         definition,
         parent,
-        evt(ev.EditRequested, target="welcome_card/messages"),
+        evt(events.EditRequested, target="welcome_card/messages"),
         context,
     )
     second = decided(
         definition,
         first.session,
-        evt(ev.EditRequested, target="welcome_card/messages"),
+        evt(events.EditRequested, target="welcome_card/messages"),
         context,
     )
     assert kinds(second) == ["OpenChild"]
@@ -1262,7 +1280,11 @@ def _twitch_panel():
         (definition.key, definition.version), Manage(), ORIGIN, ttl_seconds=60, now=NOW
     )
     context = Context(document=ENABLED)
-    return definition, decided(definition, session, evt(ev.Started), context), context
+    return (
+        definition,
+        decided(definition, session, evt(events.Started), context),
+        context,
+    )
 
 
 def test_edit_beside_an_item_opens_that_item():
@@ -1271,7 +1293,7 @@ def test_edit_beside_an_item_opens_that_item():
     opened = decided(
         definition,
         panel.session,
-        evt(ev.EditRequested, target="notifications$1"),
+        evt(events.EditRequested, target="notifications$1"),
         context,
     )
 
@@ -1293,7 +1315,7 @@ def test_a_composition_edited_by_item_has_one_group_per_item():
     ], "Edit, Preview and Remove beside each item (N5, no pause since round 3)"
     assert first.actions[-1].style == "danger"
     assert any("gaules" in line for line in first.lines)
-    actions = [b.action for b in screen(panel).buttons]
+    actions = [drawn.action for drawn in screen(panel).buttons]
     assert "edit" not in actions and "add" not in actions and "remove" not in actions
 
 
@@ -1334,7 +1356,7 @@ def test_an_item_saved_by_the_old_pause_reads_like_any_other():
     opened = decided(
         definition,
         panel.session,
-        evt(ev.EditRequested, target="notifications$1"),
+        evt(events.EditRequested, target="notifications$1"),
         context,
     )
     child = opened.effects[0].session
@@ -1348,7 +1370,7 @@ def test_remove_beside_an_item_names_it_and_takes_it_on_confirm():
     asked = decided(
         definition,
         panel.session,
-        evt(ev.ItemRemovalRequested, target="notifications$1"),
+        evt(events.ItemRemovalRequested, target="notifications$1"),
         context,
     )
     asking = screen(asked)
@@ -1359,7 +1381,9 @@ def test_remove_beside_an_item_names_it_and_takes_it_on_confirm():
         "picker_back",
     ]
 
-    confirmed = decided(definition, asked.session, evt(ev.RemovalConfirmed), context)
+    confirmed = decided(
+        definition, asked.session, evt(events.RemovalConfirmed), context
+    )
     [commit] = [effect for effect in confirmed.effects if isinstance(effect, Commit)]
     assert commit.kind == "remove_item"
     assert commit.payload["indexes"] == [1]
@@ -1397,6 +1421,21 @@ def test_a_title_loses_its_leading_emoji_whatever_block_it_is_from(title, name):
     assert without_leading_emoji(title) == name
 
 
+def _started_in(locale, form, mode=Setup(), answers=None, context=None):
+
+    definition = REGISTRY.get(form)
+    origin = replace(ORIGIN, locale=locale)
+    session = new_session(
+        (definition.key, definition.version),
+        mode,
+        origin,
+        ttl_seconds=60,
+        now=NOW,
+        answers=answers,
+    )
+    return definition, decided(definition, session, evt(events.Started), context)
+
+
 @pytest.mark.parametrize("form,locale", ONLY_ITEM_WARNINGS)
 def test_removing_the_only_item_warns_with_the_item_and_disables_it(form, locale):
     """N4 (round 3): Remove on the only streamer or channel asks to wait, shows
@@ -1419,7 +1458,7 @@ def test_removing_the_only_item_warns_with_the_item_and_disables_it(form, locale
     asked = decided(
         definition,
         panel.session,
-        evt(ev.ItemRemovalRequested, target="notifications$0"),
+        evt(events.ItemRemovalRequested, target="notifications$0"),
         context,
     )
     asking = screen(asked)
@@ -1434,7 +1473,9 @@ def test_removing_the_only_item_warns_with_the_item_and_disables_it(form, locale
     assert block.lines[0].endswith("#1")
     assert [button.style for button in asking.buttons] == ["danger", "secondary"]
 
-    confirmed = decided(definition, asked.session, evt(ev.RemovalConfirmed), context)
+    confirmed = decided(
+        definition, asked.session, evt(events.RemovalConfirmed), context
+    )
     [commit] = [effect for effect in confirmed.effects if isinstance(effect, Commit)]
     assert commit.kind == "disable"
     assert commit.payload == {"items": document["notifications"]["values"]}
@@ -1464,7 +1505,7 @@ def test_the_only_item_warning_never_reads_the_item_it_put_in():
     asked = decided(
         definition,
         panel.session,
-        evt(ev.ItemRemovalRequested, target="notifications$0"),
+        evt(events.ItemRemovalRequested, target="notifications$0"),
         context,
     )
 
@@ -1488,8 +1529,8 @@ def test_the_review_keeps_the_list_remove():
         "notifications_twitch",
         answers={"notifications": Answer((item, second))},
     )
-    session = review.session.at(definition.steps[-1].key)
-    shown = decided(definition, session, evt(ev.ScreenRequested))
+    session = review.session.moved_to(definition.steps[-1].key)
+    shown = decided(definition, session, evt(events.ScreenRequested))
 
     actions = {
         button.action
@@ -1513,21 +1554,6 @@ def _count_line(form, locale, count):
     listed = _list(form)
     counter = fill(listed.counter.get(locale), count=count, max=listed.items.max)
     return f"{listed.emoji} **{listed.title.get(locale)}:** {counter}"
-
-
-def _started_in(locale, form, mode=Setup(), answers=None, context=None):
-
-    definition = REGISTRY.get(form)
-    origin = replace(ORIGIN, locale=locale)
-    session = new_session(
-        (definition.key, definition.version),
-        mode,
-        origin,
-        ttl_seconds=60,
-        now=NOW,
-        answers=answers,
-    )
-    return definition, decided(definition, session, evt(ev.Started), context)
 
 
 @pytest.mark.parametrize("form,locale", TITLE_COUNTS)
@@ -1564,8 +1590,8 @@ def test_the_setup_summary_counts_the_list_like_the_panel(form, locale):
     definition, review = _started_in(
         locale, form, answers={"notifications": Answer((item, second))}
     )
-    session = review.session.at(definition.steps[-1].key)
-    shown = decided(definition, session, evt(ev.ScreenRequested))
+    session = review.session.moved_to(definition.steps[-1].key)
+    shown = decided(definition, session, evt(events.ScreenRequested))
 
     lines = [
         line
@@ -1592,7 +1618,7 @@ def test_a_list_with_no_items_is_never_opened_by_an_edit():
     opened = decided(
         definition,
         panel.session,
-        evt(ev.EditRequested, target="group:exceptions"),
+        evt(events.EditRequested, target="group:exceptions"),
         context,
     )
 
@@ -1617,7 +1643,7 @@ def test_an_edit_with_nothing_to_pick_redraws_the_panel():
     asked = decided(
         definition,
         decision.session,
-        evt(ev.EditRequested, target="custom_links"),
+        evt(events.EditRequested, target="custom_links"),
         Context(document=EMPTY_LINKS_DOC),
     )
 
@@ -1683,7 +1709,7 @@ def test_the_pages_of_the_panel_turn_with_the_arrows_and_stay_on_a_redraw():
 
     first = _page(decision)
     assert first.lines[0] == "### Aniversários de Maio"
-    assert [(b.action, b.disabled) for b in first.actions] == [
+    assert [(button.action, button.disabled) for button in first.actions] == [
         ("page:0", True),
         ("page:1", False),
     ]
@@ -1692,8 +1718,10 @@ def test_the_pages_of_the_panel_turn_with_the_arrows_and_stay_on_a_redraw():
     )
     second = _page(turned)
     assert second.lines[0] == "### Aniversários de Junho"
-    assert [b.disabled for b in second.actions] == [False, True]
-    again = decided(definition, turned.session, evt(ev.ScreenRequested), context, panel)
+    assert [button.disabled for button in second.actions] == [False, True]
+    again = decided(
+        definition, turned.session, evt(events.ScreenRequested), context, panel
+    )
     assert _page(again).lines[0] == "### Aniversários de Junho"
 
 
@@ -1714,13 +1742,17 @@ def test_the_member_a_search_found_is_removed_through_the_panels_confirmation():
     definition, decision, context, panel = _birthday_panel()
     asked = decided(definition, decision.session, evt(SearchRequested), context, panel)
     found = decided(
-        definition, asked.session, evt(ev.MemberChosen, user_id="777"), context, panel
+        definition,
+        asked.session,
+        evt(events.MemberChosen, user_id="777"),
+        context,
+        panel,
     )
 
     removing = decided(
         definition,
         found.session,
-        evt(ev.ItemRemovalRequested, target="reminders_birthday$1"),
+        evt(events.ItemRemovalRequested, target="reminders_birthday$1"),
         context,
         panel,
     )
@@ -1733,13 +1765,15 @@ def test_the_member_a_search_found_is_removed_through_the_panels_confirmation():
         "picker_back",
     ]
 
-    back = decided(definition, removing.session, evt(ev.PickerClosed), context, panel)
+    back = decided(
+        definition, removing.session, evt(events.PickerClosed), context, panel
+    )
     title = screen(back).components[0].title
     found = _list("reminders_birthday").search.screen.title.get("pt-br")
     assert title == fill(found, item="<@777>")
 
     confirmed = decided(
-        definition, removing.session, evt(ev.RemovalConfirmed), context, panel
+        definition, removing.session, evt(events.RemovalConfirmed), context, panel
     )
     [commit] = [effect for effect in confirmed.effects if isinstance(effect, Commit)]
     assert commit.kind == "remove_item" and commit.payload["indexes"] == [1]
@@ -1752,13 +1786,13 @@ def test_the_edit_picker_of_a_member_list_still_asks_for_confirm():
         decided(
             definition,
             decision.session,
-            evt(ev.EditRequested, target="reminders_birthday"),
+            evt(events.EditRequested, target="reminders_birthday"),
             context,
             panel,
         )
     )
     assert asked.components[0].action == "draft"
-    assert [b.action for b in asked.buttons][-1] == "picker_back"
+    assert [button.action for button in asked.buttons][-1] == "picker_back"
     assert len(asked.buttons) == 2
 
 
@@ -1766,7 +1800,11 @@ def test_a_found_item_the_feature_adds_nothing_to_draws_its_lines_alone():
     definition, decision, context, panel = _birthday_panel()
     asked = decided(definition, decision.session, evt(SearchRequested), context, panel)
     found = decided(
-        definition, asked.session, evt(ev.MemberChosen, user_id="555"), context, panel
+        definition,
+        asked.session,
+        evt(events.MemberChosen, user_id="555"),
+        context,
+        panel,
     )
 
     [block] = screen(found).components[0].groups

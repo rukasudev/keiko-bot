@@ -4,6 +4,7 @@ This runs against production credentials on a channel holding years of history,
 so the two ways it can go wrong both cost something real: stopping early leaves
 a silent hole in the index, and ignoring a 429 gets the token rate limited.
 """
+
 import io
 import json
 import os
@@ -56,10 +57,6 @@ def fake_urlopen(pages):
     return opener
 
 
-# --------------------------------------------------------------------------
-# Pagination
-# --------------------------------------------------------------------------
-
 def test_it_walks_every_page_until_the_channel_runs_out(monkeypatch):
     first = [message(index) for index in range(fetch.PAGE)]
     second = [message(1000), message(1001)]
@@ -93,10 +90,6 @@ def test_only_log_shaped_attachments_are_offered(monkeypatch):
 
     assert names == ["keiko_log_2023_01_01.log", "keiko_logs_2026-08-20.jsonl.gz"]
 
-
-# --------------------------------------------------------------------------
-# Rate limits and refusals
-# --------------------------------------------------------------------------
 
 def test_a_rate_limit_is_waited_out_rather_than_hammered(monkeypatch):
     slept = []
@@ -142,10 +135,6 @@ def test_a_missing_token_fails_before_any_request(monkeypatch):
     assert "DISCORD_BOT_TOKEN_PROD" in str(error.value)
 
 
-# --------------------------------------------------------------------------
-# CLI argument handling
-# --------------------------------------------------------------------------
-
 def test_relative_windows_become_absolute_timestamps():
     assert cli.parse_since(None) is None
     assert cli.parse_since("2026-08-01") == "2026-08-01"
@@ -165,4 +154,6 @@ def test_the_database_flag_works_on_either_side_of_the_verb():
 def test_a_flag_given_before_the_verb_is_not_overwritten_by_the_subcommand():
     parser = cli.build_parser()
 
-    assert parser.parse_args(["--db", "/tmp/before.db", "errors"]).db == "/tmp/before.db"
+    assert (
+        parser.parse_args(["--db", "/tmp/before.db", "errors"]).db == "/tmp/before.db"
+    )

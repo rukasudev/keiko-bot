@@ -6,6 +6,7 @@ state and an optional filter-by-member round trip. The blocked-links list and
 both history screens (manager, log inspection) consume it; this suite pins the
 primitive's own contract so every consumer inherits it.
 """
+
 import discord
 import pytest
 
@@ -79,8 +80,12 @@ def _listed(locale: str = "pt-br") -> str:
 
 def _browser(**overrides) -> RecordsBrowser:
     config = dict(
-        fetch=lambda i, uid: [{"name": f"record-{n}"} for n in range(1, 7)],
-        to_fields=lambda records, i: {r["name"]: "details" for r in records},
+        fetch=lambda _asked, uid: [
+            {"name": f"record-{number}"} for number in range(1, 7)
+        ],
+        to_fields=lambda records, _asked: {
+            record["name"]: "details" for record in records
+        },
         copy="lists.ui.records.listed",
     )
     config.update(overrides)
@@ -100,7 +105,9 @@ def _filtered(listed) -> RecordsBrowser:
 
     return RecordsBrowser(
         fetch=fetch,
-        to_fields=lambda records, i: {r["name"]: "details" for r in records},
+        to_fields=lambda records, _asked: {
+            record["name"]: "details" for record in records
+        },
         copy=FILTERED,
     )
 
@@ -112,17 +119,18 @@ async def test_records_render_paginated_and_ephemeral(lists, scenario_factory):
     listing = scenario.expect_message(ephemeral=True, title_contains="Registros")
     fields = (listing.get("embed") or {}).get("fields") or []
     assert [field["name"] for field in fields] == [
-        f"record-{n}" for n in range(1, 5)
+        f"record-{number}" for number in range(1, 5)
     ], "sep=4 keeps the first four records on page one"
     assert isinstance(scenario.current_message.view, PaginationView)
 
 
 async def test_no_records_without_empty_copy_still_sends_the_pagination(
-        lists, scenario_factory):
+    lists, scenario_factory
+):
     """The history screens' shape: a Records block without `empty` sends the
     (empty) pagination, exactly as it did before the extraction."""
     scenario = scenario_factory(locale="pt-br")
-    await _browser(fetch=lambda i, uid: []).send(scenario.interaction())
+    await _browser(fetch=lambda _asked, uid: []).send(scenario.interaction())
 
     listing = scenario.expect_message(ephemeral=True)
     assert not (listing.get("embed") or {}).get("fields")
@@ -130,14 +138,16 @@ async def test_no_records_without_empty_copy_still_sends_the_pagination(
 
 
 async def test_empty_state_replaces_the_pagination_when_copy_is_provided(
-        lists, scenario_factory):
+    lists, scenario_factory
+):
     scenario = scenario_factory(locale="pt-br")
-    await _browser(fetch=lambda i, uid: [], copy="lists.ui.records.quiet").send(
+    await _browser(fetch=lambda _asked, uid: [], copy="lists.ui.records.quiet").send(
         scenario.interaction()
     )
 
     listing = scenario.expect_message(
-        title_contains="Registros", description_contains="Nada por aqui ainda!")
+        title_contains="Registros", description_contains="Nada por aqui ainda!"
+    )
     assert not listing.get("components"), "the empty state carries no pagination"
 
 
@@ -153,7 +163,9 @@ async def test_member_filter_round_trip(scenario_factory):
 
     scenario = scenario_factory(locale="pt-br", guild=guild)
     browser = _filtered(
-        lambda i, uid: [r for r in data if uid is None or r["user"] == uid]
+        lambda _asked, uid: [
+            record for record in data if uid is None or record["user"] == uid
+        ]
     )
     await browser.send(scenario.interaction())
 
@@ -177,7 +189,7 @@ async def test_filtered_empty_resolves_the_filter_copy(scenario_factory):
     create_member(guild, id=222, name="Inocente", roles=["Member"])
 
     scenario = scenario_factory(locale="pt-br", guild=guild)
-    browser = _filtered(lambda i, uid: [] if uid else [{"name": "spam"}])
+    browser = _filtered(lambda _asked, uid: [] if uid else [{"name": "spam"}])
     await browser.send(scenario.interaction())
 
     await scenario.click(_flt("label"))
@@ -197,7 +209,9 @@ async def test_a_consumer_needs_nothing_command_shaped(lists, scenario_factory):
 
     browser = RecordsBrowser(
         fetch=fetch,
-        to_fields=lambda records, i: {r["name"]: "value" for r in records},
+        to_fields=lambda records, _asked: {
+            record["name"]: "value" for record in records
+        },
         copy="lists.ui.records.bare",
     )
     await browser.send(scenario.interaction())
@@ -223,7 +237,9 @@ async def test_confirming_with_nobody_chosen_shows_every_record(scenario_factory
 
     scenario = scenario_factory(locale="pt-br", guild=guild)
     browser = _filtered(
-        lambda i, uid: [r for r in data if uid is None or r["user"] == uid]
+        lambda _asked, uid: [
+            record for record in data if uid is None or record["user"] == uid
+        ]
     )
     await browser.send(scenario.interaction())
 
@@ -244,7 +260,9 @@ async def test_cancelling_the_picker_returns_to_every_record(scenario_factory):
 
     scenario = scenario_factory(locale="pt-br", guild=guild)
     browser = _filtered(
-        lambda i, uid: [r for r in data if uid is None or r["user"] == uid]
+        lambda _asked, uid: [
+            record for record in data if uid is None or record["user"] == uid
+        ]
     )
     await browser.send(scenario.interaction())
 
@@ -315,7 +333,9 @@ async def test_a_records_block_draws_the_description_its_facts_choose(
     lists, scenario_factory, done, intro
 ):
     scenario = scenario_factory(locale="pt-br")
-    browser = _browser(copy="lists.ui.records.reviewed", facts=facts("lists", done=done))
+    browser = _browser(
+        copy="lists.ui.records.reviewed", facts=facts("lists", done=done)
+    )
 
     await browser.send(scenario.interaction())
 
@@ -335,7 +355,8 @@ def _listed_names(scenario) -> list:
 async def _pick(scenario, label: str) -> None:
     await scenario.click(_by_kind("label"))
     [select] = [
-        item for item in scenario.current_message.view.children
+        item
+        for item in scenario.current_message.view.children
         if isinstance(item, discord.ui.Select)
     ]
     await scenario.select_option(
@@ -356,7 +377,7 @@ async def test_a_filter_by_option_picks_one_of_them_or_all(lists, scenario_facto
 
     browser = RecordsBrowser(
         fetch=fetch,
-        to_fields=lambda records, i: {r["name"]: "details" for r in records},
+        to_fields=lambda records, _asked: {row["name"]: "details" for row in records},
         copy="lists.ui.records.by_kind",
         options={"a": "Alpha", "b": "Beta"},
     )
@@ -365,11 +386,14 @@ async def test_a_filter_by_option_picks_one_of_them_or_all(lists, scenario_facto
 
     await scenario.click(_by_kind("label"))
     [select] = [
-        item for item in scenario.current_message.view.children
+        item
+        for item in scenario.current_message.view.children
         if isinstance(item, discord.ui.Select)
     ]
     assert [option.label for option in select.options] == [
-        _by_kind("every"), "Alpha", "Beta"
+        _by_kind("every"),
+        "Alpha",
+        "Beta",
     ]
     await scenario.click(ml("buttons.cancel.label", locale="pt-br"))
     await _pick(scenario, "Beta")
@@ -388,7 +412,9 @@ class _Replied:
 
 
 async def _paged(thumbnail):
-    view = PaginationView(None, "T", "d", {"a": "b"}, thumbnail=thumbnail, locale="pt-br")
+    view = PaginationView(
+        None, "T", "d", {"a": "b"}, thumbnail=thumbnail, locale="pt-br"
+    )
     return view.create_embed(["a"])
 
 
@@ -412,7 +438,8 @@ async def _embedded(thumbnail):
     ],
 )
 async def test_a_list_sits_beside_keikos_nerd_picture_unless_told_otherwise(
-        lists, drawn, thumbnail, beside):
+    lists, drawn, thumbnail, beside
+):
     """A paged list, the list a prefix command answers with and the standard embed
     sit beside Keiko's nerd picture when told no picture, beside none when told an
     empty one, and beside the one they are told otherwise."""

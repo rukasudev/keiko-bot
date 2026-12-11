@@ -1,7 +1,7 @@
 """/admin debug: Keiko's events triggered by hand, and the XP announcements and the
 ranking's podium posted for a look, writing nothing."""
 
-from typing import Any, Optional
+from typing import Any
 
 import discord
 from discord import app_commands
@@ -22,7 +22,7 @@ class Debug(Group, name="debug"):  # noqa: D101 - discord.py sends a Group's doc
         description="Trigger a welcome message for testing purposes",
     )
     async def test_welcome_message(
-        self, interaction: discord.Interaction, member: Optional[discord.Member] = None
+        self, interaction: discord.Interaction, member: discord.Member | None = None
     ) -> None:
         """Send the welcome message of `member`, the caller by default."""
         target = member or interaction.user
@@ -38,9 +38,9 @@ class Debug(Group, name="debug"):  # noqa: D101 - discord.py sends a Group's doc
                 f"**{target.display_name}**!",
                 ephemeral=True,
             )
-        except Exception as e:
+        except Exception as error:
             await interaction.followup.send(
-                f":x: Failed to send welcome message: `{e}`", ephemeral=True
+                f":x: Failed to send welcome message: `{error}`", ephemeral=True
             )
 
     @keiko_command(
@@ -56,10 +56,10 @@ class Debug(Group, name="debug"):  # noqa: D101 - discord.py sends a Group's doc
     async def test_level_up(
         self,
         interaction: discord.Interaction,
-        member: Optional[discord.Member] = None,
+        member: discord.Member | None = None,
         level: app_commands.Range[int, 1, 200] = 5,
-        role: Optional[discord.Role] = None,
-        channel: Optional[discord.TextChannel] = None,
+        role: discord.Role | None = None,
+        channel: discord.TextChannel | None = None,
     ) -> None:
         """Post the real level up card of `member`, writing nothing."""
         await _preview(
@@ -83,7 +83,7 @@ class Debug(Group, name="debug"):  # noqa: D101 - discord.py sends a Group's doc
         self,
         interaction: discord.Interaction,
         people: app_commands.Range[int, 1, 60] = 14,
-        channel: Optional[discord.TextChannel] = None,
+        channel: discord.TextChannel | None = None,
     ) -> None:
         """Post the real daily digest card with made-up levels, writing nothing."""
         await _preview(interaction, "digest", people=people, channel=channel)
@@ -102,7 +102,7 @@ class Debug(Group, name="debug"):  # noqa: D101 - discord.py sends a Group's doc
     async def test_podium(
         self,
         interaction: discord.Interaction,
-        period: Optional[app_commands.Choice[str]] = None,
+        period: app_commands.Choice[str] | None = None,
         people: app_commands.Range[int, 1, 30] = 10,
     ) -> None:
         """Post the real first page of the ranking with made-up XP, writing nothing."""

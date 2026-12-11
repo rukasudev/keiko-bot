@@ -24,6 +24,10 @@ from pathlib import Path
 from typing import Any
 
 from pydantic import ValidationError
+
+from app.core.commands import REPOSITORY, RefusedFile, strict_yaml
+from app.core.emoji import without_leading_emoji
+from app.core.tokens import TokenError, pieces, tokens
 from scripts.keiko.designdoc.render import command_folders
 from scripts.keiko.designdoc.writer import (
     LayoutError,
@@ -32,10 +36,6 @@ from scripts.keiko.designdoc.writer import (
     reordered,
     replaced,
 )
-
-from app.core.commands import REPOSITORY, RefusedFile, strict_yaml
-from app.core.emoji import without_leading_emoji
-from app.core.tokens import TokenError, pieces, tokens
 
 LOCALES = ("pt-br", "en-us")
 LANGUAGES = "app/languages"
@@ -199,18 +199,21 @@ def _child(node: Any, parts: Sequence[str], index: int) -> tuple[Step, int] | No
         return None
 
     for name, end in joined:
-        at = next((i for i, item in enumerate(node) if _named(item) == name), None)
-        if at is not None:
-            return at, end
+        found = next(
+            (position for position, item in enumerate(node) if _named(item) == name),
+            None,
+        )
+        if found is not None:
+            return found, end
     part = parts[index]
     if part.isdigit() and int(part) < len(node):
         return int(part), index + 1
 
     if index + 1 == len(parts):
-        for at, item in enumerate(node):
+        for found, item in enumerate(node):
             name = _named(item)
             if name.startswith(part) and not KEY_CHARACTER.match(name[len(part) :]):
-                return at, index + 1
+                return found, index + 1
     return None
 
 
@@ -287,9 +290,6 @@ def _texts_in(
             yield from _texts_in(child, f"{key}.{named}", [*steps, index], holder)
 
 
-# provenance ---------------------------------------------------------------
-
-
 def plain(text: str) -> str:
     """`text` as provenance compares it: Discord's markdown marks left out, its
     escapes read, its spaces one, in lower case."""
@@ -297,35 +297,6 @@ def plain(text: str) -> str:
     text = EMPHASIS.sub("", LINE_MARK.sub("", text))
     text = re.sub(r"\\(.)", r"\1", text)
     return re.sub(r"\s+", " ", text).strip().casefold()
-
-
-@cache
-def _patterns(words: str) -> tuple[tuple[re.Pattern[str], int, str], ...]:
-    variants = [words, *(line for line in words.split("\n") if "\n" in words)]
-    found = {}
-    for variant in variants:
-        for shape in (variant, without_leading_emoji(variant), variant.lstrip("• ")):
-            holed = plain(VARIABLE.sub(HOLE, shape))
-            literal = holed.replace(HOLE, "")
-            if holed in found or not re.search(r"\w", literal):
-                continue
-            parts = holed.split(HOLE)
-            holes = ["(.*?)"] * (len(parts) - 1)
-            if holes and not parts[-1]:
-                holes[-1] = "(.*)"
-            body = re.escape(parts[0]) + "".join(
-                hole + re.escape(part) for hole, part in zip(holes, parts[1:])
-            )
-            if len(re.sub(r"\W", "", literal)) < SHORTEST:
-                if holes:
-                    continue
-                pattern = f"^{body}$"
-            else:
-                start = r"(?<!\w)" if re.match(r"\w", holed) else ""
-                end = r"(?!\w)" if re.search(r"\w$", holed) else ""
-                pattern = start + body + end
-            found[holed] = (re.compile(pattern), len(literal), max(parts, key=len))
-    return tuple(found.values())
 
 
 @dataclass(frozen=True)
@@ -358,6 +329,35 @@ def _shown(words: str, shown: str) -> _Shown | None:
             holes = tuple(found.span(group) for group in range(1, pattern.groups + 1))
             best = _Shown(size, found.span(), holes)
     return best
+
+
+@cache
+def _patterns(words: str) -> tuple[tuple[re.Pattern[str], int, str], ...]:
+    variants = [words, *(line for line in words.split("\n") if "\n" in words)]
+    found = {}
+    for variant in variants:
+        for shape in (variant, without_leading_emoji(variant), variant.lstrip("• ")):
+            holed = plain(VARIABLE.sub(HOLE, shape))
+            literal = holed.replace(HOLE, "")
+            if holed in found or not re.search(r"\w", literal):
+                continue
+            parts = holed.split(HOLE)
+            holes = ["(.*?)"] * (len(parts) - 1)
+            if holes and not parts[-1]:
+                holes[-1] = "(.*)"
+            body = re.escape(parts[0]) + "".join(
+                hole + re.escape(part) for hole, part in zip(holes, parts[1:])
+            )
+            if len(re.sub(r"\W", "", literal)) < SHORTEST:
+                if holes:
+                    continue
+                pattern = f"^{body}$"
+            else:
+                start = r"(?<!\w)" if re.match(r"\w", holed) else ""
+                end = r"(?!\w)" if re.search(r"\w$", holed) else ""
+                pattern = start + body + end
+            found[holed] = (re.compile(pattern), len(literal), max(parts, key=len))
+    return tuple(found.values())
 
 
 def provenance(
@@ -402,9 +402,6 @@ def _scored(line: str, locale: str, found: Sequence[Place]) -> list[Json]:
         if not any(other.covers(drawn) for other, _ in kept):
             kept.append((drawn, place))
     return [{**place.json(), "score": drawn.size} for drawn, place in kept]
-
-
-# the standard -------------------------------------------------------------
 
 
 def standard(
@@ -675,9 +672,6 @@ SAID = {
 }
 
 
-# writing ------------------------------------------------------------------
-
-
 def written_text(place: Place, proposed: Mapping[str, str]) -> str:
     """The file of `place` with its text in both locales written as `proposed`, every
     other byte as it was, refused when a locale is missing or the loader that reads
@@ -748,9 +742,6 @@ def _copy_checked(place: Place, text: str) -> None:
             else:
                 continue
             raise Refused(f"{place.relative}: {place.key}: {problem}", place.key)
-
-
-# screens ------------------------------------------------------------------
 
 
 def lines(payload: Mapping[str, Any]) -> list[Json]:
@@ -896,11 +887,11 @@ def step_of(
     return None
 
 
-def _steps(listed: Sequence[Any], at: list[Step]) -> Iterator[tuple[list[Step], Any]]:
+def _steps(listed: Sequence[Any], path: list[Step]) -> Iterator[tuple[list[Step], Any]]:
     for index, step in enumerate(listed):
         if isinstance(step, dict):
-            yield [*at, index], step
-            yield from _steps(step.get("steps") or [], [*at, index, "steps"])
+            yield [*path, index], step
+            yield from _steps(step.get("steps") or [], [*path, index, "steps"])
 
 
 def sections(
@@ -920,17 +911,17 @@ def sections(
     out = []
     for section in step.get("sections") or ():
         words = label_of(section, vocabulary)
-        at = None
+        address = None
         if words.get(locale):
             heading = f"{section.get('emoji') or ''} {words[locale]}".strip()
-            at = next((path for path, text in drawn if score(heading, text)), None)
+            address = next((path for path, text in drawn if score(heading, text)), None)
         out.append(
             {
                 "key": section.get("key") or "",
                 "type": section.get("type") or "",
                 "emoji": section.get("emoji") or "",
                 "label": words,
-                "at": at,
+                "at": address,
             }
         )
     return out
@@ -948,7 +939,7 @@ def label_of(
 
 
 def moved_sections(
-    form: str, step: str, moved: int | str, to: int, root: Path = REPOSITORY
+    form: str, step: str, moved: int | str, target: int, root: Path = REPOSITORY
 ) -> tuple[Path, str, str, list[Any]]:
     """The form file of `form` with the section `moved` (its key or its place) of the
     step `step` moved to place `to`, checked by the form compiler: its path, its
@@ -964,16 +955,16 @@ def moved_sections(
     start = keys.index(moved) if isinstance(moved, str) and moved in keys else moved
     if not isinstance(start, int) or not 0 <= start < len(listed):
         raise Refused(f"{relative}: the step {step} has no section {moved}", "from")
-    if not isinstance(to, int) or not 0 <= to < len(listed):
-        raise Refused(f"{relative}: the step {step} has no place {to}", "to")
+    if not isinstance(target, int) or not 0 <= target < len(listed):
+        raise Refused(f"{relative}: the step {step} has no place {target}", "to")
     before = path.read_text(encoding="utf-8")
     try:
-        after = reordered(before, [*steps, "sections"], start, to)
+        after = reordered(before, [*steps, "sections"], start, target)
     except LayoutError as error:
         raise Refused(f"{relative}: {error}", "sections") from None
     try:
         compile_form(form, strict_yaml(after, relative))
     except CompileError as error:
         raise Refused(f"{relative}: {error}", error.field or "sections") from None
-    listed.insert(to, listed.pop(start))
+    listed.insert(target, listed.pop(start))
     return path, relative, after, listed

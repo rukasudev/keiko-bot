@@ -7,8 +7,9 @@ import concurrent.futures
 import contextvars
 import functools
 import threading
+from collections.abc import Callable, Sequence
 from concurrent.futures import Executor, Future, ThreadPoolExecutor
-from typing import Any, Callable, Optional, Sequence, Set, Tuple, TypeVar
+from typing import Any, TypeVar
 
 from app.constants import Dependencies
 
@@ -19,14 +20,18 @@ class BlockingIO(ThreadPoolExecutor):
     """A pool of named threads; stopping it stops `stopping` too and waits for none, and
     the process gives the calls under way a short while before it ends."""
 
-    def __init__(self, threads: int, name: str, stopping: Sequence[Executor] = ()) -> None:
+    def __init__(
+        self, threads: int, name: str, stopping: Sequence[Executor] = ()
+    ) -> None:
         super().__init__(max_workers=threads, thread_name_prefix=name)
         self._stopping = tuple(stopping)
-        self._under_way: Set["Future[Any]"] = set()
+        self._under_way: set["Future[Any]"] = set()
         self._tracking = threading.Lock()
 
-    def submit(self, fn: Callable[..., Any], /, *args: Any, **kwargs: Any) -> "Future[Any]":
-        future = super().submit(fn, *args, **kwargs)
+    def submit(
+        self, function: Callable[..., Any], /, *args: Any, **kwargs: Any
+    ) -> "Future[Any]":
+        future = super().submit(function, *args, **kwargs)
         with self._tracking:
             self._under_way.add(future)
         future.add_done_callback(self._settled)
@@ -48,7 +53,7 @@ class BlockingIO(ThreadPoolExecutor):
             self._under_way.discard(future)
 
 
-_POOL: Optional[Tuple[asyncio.AbstractEventLoop, BlockingIO]] = None
+_POOL: tuple[asyncio.AbstractEventLoop, BlockingIO] | None = None
 
 
 def install() -> None:
@@ -63,11 +68,13 @@ def install() -> None:
     _POOL = (loop, pool)
 
 
-async def to_thread(fn: Callable[..., Answer], /, *args: Any, **kwargs: Any) -> Answer:
-    """`fn(*args, **kwargs)` on Keiko's pool, or on the loop's default executor where no
+async def to_thread(
+    function: Callable[..., Answer], /, *args: Any, **kwargs: Any
+) -> Answer:
+    """`function(*args, **kwargs)` on Keiko's pool, or on the loop's default executor where no
     pool was installed for the running loop."""
     loop = asyncio.get_running_loop()
-    call = functools.partial(contextvars.copy_context().run, fn, *args, **kwargs)
+    call = functools.partial(contextvars.copy_context().run, function, *args, **kwargs)
     return await loop.run_in_executor(_pool_of(loop), call)
 
 
@@ -83,7 +90,7 @@ async def under_way_ended(timeout: float) -> None:
     await asyncio.get_running_loop().run_in_executor(None, wait_under_way, timeout)
 
 
-def _pool_of(loop: asyncio.AbstractEventLoop) -> Optional[BlockingIO]:
+def _pool_of(loop: asyncio.AbstractEventLoop) -> BlockingIO | None:
     if _POOL is None or _POOL[0] is not loop:
         return None
     return _POOL[1]

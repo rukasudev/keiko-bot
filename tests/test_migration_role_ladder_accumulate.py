@@ -23,7 +23,7 @@ from tests.mocks.database import MockMongoClient
 
 MIGRATION = importlib.import_module("app.migrations.data.0014_role_ladder_accumulate")
 OFF = {"style": "boolean", "values": False}
-ON = {"style": "boolean", "values": True}
+TURNED_ON = {"style": "boolean", "values": True}
 
 
 def config(guild_id, **options):
@@ -41,7 +41,7 @@ def config(guild_id, **options):
 
 
 BEFORE = config("3001")
-STACKING = config("3002", role_ladder_accumulate=ON)
+STACKING = config("3002", role_ladder_accumulate=TURNED_ON)
 KEPT_OFF = config("3003", role_ladder_accumulate=OFF)
 BIRTHDAYS = {
     "_id": "3001:reminders_birthday",
@@ -73,7 +73,10 @@ def test_a_document_with_no_choice_keeps_only_the_highest_role(offline):
 
     MIGRATION.up(client)
 
-    assert options(client, BEFORE) == {**BEFORE["options"], "role_ladder_accumulate": OFF}
+    assert options(client, BEFORE) == {
+        **BEFORE["options"],
+        "role_ladder_accumulate": OFF,
+    }
     [run] = offline
     assert run.counts == {"choices_added": 1}
 
@@ -83,7 +86,7 @@ def test_a_choice_and_every_other_command_stay_as_they_are(offline):
 
     MIGRATION.up(client)
 
-    assert options(client, STACKING)["role_ladder_accumulate"] == ON
+    assert options(client, STACKING)["role_ladder_accumulate"] == TURNED_ON
     assert options(client, KEPT_OFF)["role_ladder_accumulate"] == OFF
     assert client.guild.cogs.find_one({"_id": BIRTHDAYS["_id"]}) == BIRTHDAYS
 
@@ -127,4 +130,4 @@ def test_production_documents_keep_only_the_highest_role(server):
 
     assert counts == {"choices_added": 1}
     assert options(server, BEFORE)["role_ladder_accumulate"] == OFF
-    assert options(server, STACKING)["role_ladder_accumulate"] == ON
+    assert options(server, STACKING)["role_ladder_accumulate"] == TURNED_ON

@@ -118,9 +118,7 @@ def next_number(versions, kind):
     return 1 + max(int(found.number) for found in versions if found.kind == kind)
 
 
-def test_from_empty_to_the_latest_files_the_database_is_the_snapshot(
-    client, versions
-):
+def test_from_empty_to_the_latest_files_the_database_is_the_snapshot(client, versions):
     passed, out = run(client, versions)
 
     assert passed, out
@@ -162,7 +160,11 @@ def test_the_ledger_names_each_file_by_its_folder_and_keeps_its_counts(
         "counts",
         "app_version",
     }
-    assert (schema["kind"], schema["number"], schema["name"]) == ("schema", 1, "baseline")
+    assert (schema["kind"], schema["number"], schema["name"]) == (
+        "schema",
+        1,
+        "baseline",
+    )
     assert schema["counts"] == {"collections_created": 31, "indexes_created": 25}
     assert (data["kind"], data["number"], data["name"]) == ("data", 1, "bot_defaults")
     assert data["counts"] == {"configs_data_created": 1, "configs_notion_created": 1}
@@ -186,18 +188,23 @@ def test_a_second_run_applies_nothing_and_changes_no_count(client, versions):
 def test_every_pending_schema_file_runs_before_the_first_data_file(client, versions):
     seen = []
 
-    def fill(db):
-        seen.append(sorted(db.client.guild.ordered.index_information()))
-        with begin(db) as tx:
-            tx.guild.ordered.insert_one({"code": "a"})
-            tx.count("inserted")
+    def fill(database):
+        seen.append(sorted(database.client.guild.ordered.index_information()))
+        with begin(database) as transaction:
+            transaction.guild.ordered.insert_one({"code": "a"})
+            transaction.count("inserted")
 
-    schema_number, data_number = next_number(versions, "schema"), next_number(versions, "data")
+    schema_number, data_number = (
+        next_number(versions, "schema"),
+        next_number(versions, "data"),
+    )
     files = [
         *versions,
         data_file(data_number, "fill", fill),
         schema_file(
-            schema_number, "ordered", {"guild": {"ordered": [index("code", unique=True)]}}
+            schema_number,
+            "ordered",
+            {"guild": {"ordered": [index("code", unique=True)]}},
         ),
     ]
 
@@ -206,9 +213,13 @@ def test_every_pending_schema_file_runs_before_the_first_data_file(client, versi
     assert passed, out
     assert seen == [["_id_", "code_1"]]
     applied = [
-        line.split(":")[0].split()[1] for line in out.splitlines() if line.startswith("apply")
+        line.split(":")[0].split()[1]
+        for line in out.splitlines()
+        if line.startswith("apply")
     ]
-    assert applied == sorted(applied, key=lambda label: (label.startswith("data"), label))
+    assert applied == sorted(
+        applied, key=lambda label: (label.startswith("data"), label)
+    )
     assert applied[-1] == f"data/{data_number:04d}_fill"
     assert f"schema/{schema_number:04d}_ordered" in applied
 
@@ -216,9 +227,9 @@ def test_every_pending_schema_file_runs_before_the_first_data_file(client, versi
 def test_a_failing_data_file_leaves_no_ledger_entry_and_none_of_its_writes(
     client, versions
 ):
-    def broken(db):
-        with begin(db) as tx:
-            tx.guild.moderations.insert_one({"guild_id": "half-written"})
+    def broken(database):
+        with begin(database) as transaction:
+            transaction.guild.moderations.insert_one({"guild_id": "half-written"})
             raise RuntimeError("the step broke")
 
     number = next_number(versions, "data")
@@ -229,9 +240,9 @@ def test_a_failing_data_file_leaves_no_ledger_entry_and_none_of_its_writes(
     assert ledger_ids(client) == shipped_ids(versions)
     assert client.guild.moderations.count_documents({"guild_id": "half-written"}) == 0
 
-    def fixed(db):
-        with begin(db) as tx:
-            tx.guild.moderations.insert_one({"guild_id": "whole"})
+    def fixed(database):
+        with begin(database) as transaction:
+            transaction.guild.moderations.insert_one({"guild_id": "whole"})
 
     passed, out = run(client, [*versions, data_file(number, "broken", fixed)])
 
@@ -242,7 +253,9 @@ def test_a_failing_data_file_leaves_no_ledger_entry_and_none_of_its_writes(
 
 def test_a_data_file_that_never_enters_begin_is_not_recorded(client, versions):
     number = next_number(versions, "data")
-    passed, out = run(client, [*versions, data_file(number, "lazy", lambda db: None)])
+    passed, out = run(
+        client, [*versions, data_file(number, "lazy", lambda database: None)]
+    )
 
     assert not passed
     assert f"data/{number:04d}_lazy not applied: TransactionMisuse" in out
@@ -462,8 +475,13 @@ FLAGS = {
 def production_shaped(client):
     """Production before v1: flags on the moderations documents and no settings."""
     client.configs.data.insert_one(
-        {"prefix": "ke!", "status": "idle", "activity": 2, "description": "/help",
-         "owner_id": None}
+        {
+            "prefix": "ke!",
+            "status": "idle",
+            "activity": 2,
+            "description": "/help",
+            "owner_id": None,
+        }
     )
     client.configs.admin.insert_one(
         {"admin_guild_id": "123", "admin_logs_channel_id": "456"}
@@ -471,12 +489,26 @@ def production_shaped(client):
     client.configs.integrations.insert_one(
         {"name": "notion", "configs": {"enabled": True, "database_id": "db"}}
     )
-    client.guild.moderations.insert_many([
-        {"guild_id": "1001", "owner_id": "9", "is_bot_online": True, **FLAGS,
-         "created_at": JOINED, "updated_at": JOINED},
-        {"guild_id": "1002", "owner_id": "9", "is_bot_online": False, **FLAGS,
-         "created_at": JOINED, "updated_at": LEFT},
-    ])
+    client.guild.moderations.insert_many(
+        [
+            {
+                "guild_id": "1001",
+                "owner_id": "9",
+                "is_bot_online": True,
+                **FLAGS,
+                "created_at": JOINED,
+                "updated_at": JOINED,
+            },
+            {
+                "guild_id": "1002",
+                "owner_id": "9",
+                "is_bot_online": False,
+                **FLAGS,
+                "created_at": JOINED,
+                "updated_at": LEFT,
+            },
+        ]
+    )
     guild = client.guild
     guild.welcome_messages.insert_one(
         {"guild_id": "1001", "enabled": True, "welcome_messages_title": "Hi"}
@@ -484,21 +516,30 @@ def production_shaped(client):
     guild.default_roles.insert_one(
         {"guild_id": "1001", "default_roles": {"style": "role", "values": ["7"]}}
     )
-    guild.block_links.insert_one({"guild_id": "1001", "enabled": False, "mode": "block_all"})
-    guild.notifications_twitch.insert_one({
-        "guild_id": "1001",
-        "enabled": True,
-        "notifications": {"style": "composition", "values": [{"streamer": {"value": "x"}}]},
-    })
+    guild.block_links.insert_one(
+        {"guild_id": "1001", "enabled": False, "mode": "block_all"}
+    )
+    guild.notifications_twitch.insert_one(
+        {
+            "guild_id": "1001",
+            "enabled": True,
+            "notifications": {
+                "style": "composition",
+                "values": [{"streamer": {"value": "x"}}],
+            },
+        }
+    )
     guild.notifications_youtube_video.insert_one({"guild_id": "1001", "enabled": True})
-    guild.reminders_birthday.insert_one({
-        "guild_id": "1001",
-        "channel_id": "400",
-        "mention_everyone": False,
-        "locale": "en-us",
-        "timezone": "Europe/Lisbon",
-        "notification_time": "09:00",
-    })
+    guild.reminders_birthday.insert_one(
+        {
+            "guild_id": "1001",
+            "channel_id": "400",
+            "mention_everyone": False,
+            "locale": "en-us",
+            "timezone": "Europe/Lisbon",
+            "notification_time": "09:00",
+        }
+    )
     guild.stream_elements_commands.insert_one(
         {"guild_id": "1001", "enabled": True, "streamer": "shroud", "channel_id": "5f"}
     )
@@ -518,7 +559,10 @@ def test_a_production_shaped_database_moves_to_the_new_collections(client, versi
         "managers": [],
     }
     assert present["state"] == {
-        "owner_id": "9", "present": True, "joined_at": JOINED, "left_at": None
+        "owner_id": "9",
+        "present": True,
+        "joined_at": JOINED,
+        "left_at": None,
     }
     absent = client.guild.settings.find_one({"_id": "1002"})
     assert absent["state"]["present"] is False and absent["state"]["left_at"] == LEFT
@@ -543,17 +587,23 @@ def test_a_production_shaped_database_moves_to_the_new_collections(client, versi
 
     keiko = client.keiko.settings.find_one({"_id": "keiko"})["options"]
     assert keiko["presence"] == {
-        "status": "idle", "activity": 2, "description": "/help", "rotates": True
+        "status": "idle",
+        "activity": 2,
+        "description": "/help",
+        "rotates": True,
     }
     assert keiko["operator"] == {"admin_guild_id": 123, "admin_logs_channel_id": 456}
     assert client.keiko.integrations.find_one({"_id": "notion"})["options"] == {
-        "enabled": True, "database_id": "db"
+        "enabled": True,
+        "database_id": "db",
     }
 
     entries = {entry["_id"]: entry["counts"] for entry in ledger(client)}
     assert entries["data/0002"] == {"settings_created": 2}
     assert entries["data/0003"] == {
-        "cogs_copied": 7, "keiko_settings_created": 1, "integrations_copied": 1
+        "cogs_copied": 7,
+        "keiko_settings_created": 1,
+        "integrations_copied": 1,
     }
     assert client.guild.moderations.count_documents({}) == 2, "the old ones stay"
 
@@ -576,10 +626,12 @@ def test_a_feature_document_whose_server_id_is_not_text_stops_the_run(client, ve
 def test_two_integrations_with_the_same_name_stop_the_run_before_writing(
     client, versions
 ):
-    client.configs.integrations.insert_many([
-        {"name": "notion", "configs": {"enabled": True}},
-        {"name": "notion", "configs": {"enabled": False}},
-    ])
+    client.configs.integrations.insert_many(
+        [
+            {"name": "notion", "configs": {"enabled": True}},
+            {"name": "notion", "configs": {"enabled": False}},
+        ]
+    )
 
     passed, out = run(client, versions)
 
@@ -611,7 +663,9 @@ def test_an_operator_id_that_is_not_a_number_stops_the_run(client, versions):
     assert "configs.admin admin_guild_id is 'the main one', not a Discord id" in out
 
 
-def test_from_empty_the_subscriptions_and_messages_file_writes_nothing(client, versions):
+def test_from_empty_the_subscriptions_and_messages_file_writes_nothing(
+    client, versions
+):
     passed, out = run(client, versions)
 
     assert passed, out
@@ -623,37 +677,59 @@ def test_from_empty_the_subscriptions_and_messages_file_writes_nothing(client, v
 def test_lives_hub_stamps_and_posted_lives_reach_their_new_homes(client, versions):
     confirmed = datetime(2026, 10, 1, 18, 0)
     reported = datetime(2026, 10, 6, 6, 0)
-    client.audit.notifications_twitch.insert_many([
-        {"streamer": "gaules", "last_stream_date": "2026-11-12T22:01:05Z"},
-        {"streamer": "gaules", "last_stream_date": "2026-11-10T20:00:00+00:00"},
-        {"streamer": "alanzoka", "last_stream_date": "2026-11-11T18:30:00Z"},
-    ])
-    client.notifications.notifications_twitch.insert_many([
-        {"guild_id": "1001", "channel_id": "2001", "streamer": "gaules", "message_id": "3001"},
-        {"guild_id": "1002", "channel_id": "2002", "streamer": "gaules", "message_id": "3002"},
-    ])
-    client.audit.reminders.insert_many([
-        {
-            "reminder_id": 7001,
-            "title": "youtube_notification",
-            "value": "pewdiepie",
-            "hub_confirmed_at": confirmed,
-            "lapse_reported_at": None,
-        },
-        {
-            "reminder_id": "7002",
-            "title": "youtube_notification",
-            "value": "mrbeast",
-            "hub_confirmed_at": confirmed,
-            "lapse_reported_at": reported,
-        },
-        {"reminder_id": "7003", "title": "youtube_notification", "value": "veritasium"},
-    ])
+    client.audit.notifications_twitch.insert_many(
+        [
+            {"streamer": "gaules", "last_stream_date": "2026-11-12T22:01:05Z"},
+            {"streamer": "gaules", "last_stream_date": "2026-11-10T20:00:00+00:00"},
+            {"streamer": "alanzoka", "last_stream_date": "2026-11-11T18:30:00Z"},
+        ]
+    )
+    client.notifications.notifications_twitch.insert_many(
+        [
+            {
+                "guild_id": "1001",
+                "channel_id": "2001",
+                "streamer": "gaules",
+                "message_id": "3001",
+            },
+            {
+                "guild_id": "1002",
+                "channel_id": "2002",
+                "streamer": "gaules",
+                "message_id": "3002",
+            },
+        ]
+    )
+    client.audit.reminders.insert_many(
+        [
+            {
+                "reminder_id": 7001,
+                "title": "youtube_notification",
+                "value": "pewdiepie",
+                "hub_confirmed_at": confirmed,
+                "lapse_reported_at": None,
+            },
+            {
+                "reminder_id": "7002",
+                "title": "youtube_notification",
+                "value": "mrbeast",
+                "hub_confirmed_at": confirmed,
+                "lapse_reported_at": reported,
+            },
+            {
+                "reminder_id": "7003",
+                "title": "youtube_notification",
+                "value": "veritasium",
+            },
+        ]
+    )
 
     passed, out = run(client, versions)
 
     assert passed, out
-    assert {document["_id"]: document for document in client.keiko.subscriptions.find({})} == {
+    assert {
+        document["_id"]: document for document in client.keiko.subscriptions.find({})
+    } == {
         "twitch:gaules": {
             "_id": "twitch:gaules",
             "platform": "twitch",
@@ -679,7 +755,9 @@ def test_lives_hub_stamps_and_posted_lives_reach_their_new_homes(client, version
             "state": {"hub_confirmed_at": confirmed, "lapse_reported_at": reported},
         },
     }
-    assert list(client.guild.messages.find({}, {"updated_at": False}).sort("_id", 1)) == [
+    assert list(
+        client.guild.messages.find({}, {"updated_at": False}).sort("_id", 1)
+    ) == [
         {
             "_id": "1001:2001:notifications_twitch:gaules",
             "message_id": "3001",
@@ -703,7 +781,9 @@ def test_lives_hub_stamps_and_posted_lives_reach_their_new_homes(client, version
         "twitch_messages_replaced": 0,
         "youtube_hub_states": 2,
     }
-    assert client.audit.reminders.count_documents({}) == 3, "the old rows stay a release"
+    assert client.audit.reminders.count_documents({}) == 3, (
+        "the old rows stay a release"
+    )
 
 
 def test_a_live_or_a_posted_live_it_cannot_read_stops_the_run_before_writing(
@@ -716,7 +796,11 @@ def test_a_live_or_a_posted_live_it_cannot_read_stops_the_run_before_writing(
         {"guild_id": "1001", "channel_id": "2001", "streamer": "gaules"}
     )
     client.audit.reminders.insert_one(
-        {"title": "youtube_notification", "value": "mrbeast", "hub_confirmed_at": "yesterday"}
+        {
+            "title": "youtube_notification",
+            "value": "mrbeast",
+            "hub_confirmed_at": "yesterday",
+        }
     )
 
     passed, out = run(client, versions)
@@ -731,8 +815,12 @@ def test_a_live_or_a_posted_live_it_cannot_read_stops_the_run_before_writing(
 
 def test_a_posted_live_whose_message_id_is_not_digits_stops_the_run(client, versions):
     client.notifications.notifications_twitch.insert_one(
-        {"guild_id": 1001, "channel_id": "2001", "streamer": "gaules",
-         "message_id": "general"}
+        {
+            "guild_id": 1001,
+            "channel_id": "2001",
+            "streamer": "gaules",
+            "message_id": "general",
+        }
     )
 
     passed, out = run(client, versions)

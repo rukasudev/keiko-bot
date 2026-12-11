@@ -1,19 +1,11 @@
 """Auto roles: the roles new members and bots get, on join and on a sync, and the
 roles by time in the server, a ladder each member climbs once a day."""
 
+from collections.abc import AsyncIterable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone, tzinfo
 from typing import (
     Any,
-    AsyncIterable,
-    Collection,
-    Dict,
-    List,
-    Mapping,
-    Optional,
-    Sequence,
-    Tuple,
-    Union,
 )
 
 import discord
@@ -81,7 +73,7 @@ from app.ui.confirm_action import Redraw, answer_with
 from app.ui.embed import response_card, response_error_card
 from app.ui.message_actions import action_row, error_items
 
-SavedRoles = Union[List[str], str, None]
+SavedRoles = list[str] | str | None
 
 
 def command_facts(**values: Any) -> Facts:
@@ -93,10 +85,10 @@ def command_facts(**values: Any) -> Facts:
 class DefaultRoles:
     """The role ids a member and a bot get, among the ones the bot can assign."""
 
-    members: Tuple[str, ...]
-    bots: Tuple[str, ...]
+    members: tuple[str, ...]
+    bots: tuple[str, ...]
 
-    def of(self, member: discord.Member) -> Tuple[str, ...]:
+    def for_member(self, member: discord.Member) -> tuple[str, ...]:
         """The role ids the kind of `member` gets."""
         return self.bots if member.bot else self.members
 
@@ -183,19 +175,6 @@ async def set_on_default_roles_sync(interaction: discord.Interaction) -> None:
         raise
 
 
-def _commit_context(
-    interaction: discord.Interaction, guild: discord.Guild, config: Mapping[str, Any]
-) -> CommitContext:
-    return CommitContext(
-        guild_id=str(guild.id),
-        user_id=str(interaction.user.id),
-        locale=str(interaction.locale),
-        document=config,
-        when=interaction.created_at,
-        guild=guild,
-    )
-
-
 async def synced_roles(interaction: discord.Interaction) -> JobDone:
     """Give everyone on the server the roles their kind gets, after a setup's yes:
     the roles synced, or that it failed and what to do."""
@@ -228,8 +207,8 @@ def assignable_roles(cogs: Mapping[str, Any], guild: discord.Guild) -> DefaultRo
 
 
 async def count_roles_receivers(
-    cogs: Mapping[str, Any], guild: Optional[discord.Guild]
-) -> Tuple[Optional[int], Optional[int]]:
+    cogs: Mapping[str, Any], guild: discord.Guild | None
+) -> tuple[int | None, int | None]:
     """How many members and bots a sync would hand a role to, None past the bound."""
     if not guild:
         return 0, 0
@@ -254,7 +233,7 @@ async def count_roles_receivers(
     return people, bots
 
 
-def count_label(count: Optional[int], locale: str) -> str:
+def count_label(count: int | None, locale: str) -> str:
     """A count as a screen shows it; one never read is the bound, as a floor."""
     if count is None:
         return at_least(constants.DEFAULT_ROLES_COUNTED_MEMBERS_MAX, locale)
@@ -294,10 +273,10 @@ async def set_default_roles(
 
 def get_roles_to_add(
     member: discord.Member, guild: discord.Guild, roles: DefaultRoles
-) -> List[discord.Role]:
+) -> list[discord.Role]:
     """The roles of the kind of `member` it does not hold yet."""
     roles_to_add = []
-    for role_id in roles.of(member):
+    for role_id in roles.for_member(member):
         role = discord.utils.get(guild.roles, id=int(role_id))
         if not role:
             continue
@@ -308,7 +287,7 @@ def get_roles_to_add(
     return roles_to_add
 
 
-def filter_roles(roles: SavedRoles, available_roles: Collection[str]) -> List[str]:
+def filter_roles(roles: SavedRoles, available_roles: Collection[str]) -> list[str]:
     """The saved role ids the bot can still assign."""
     return [role for role in ensure_list(roles) if role in available_roles]
 
@@ -388,7 +367,7 @@ class DefaultRolesFeature(GenericCogFeature):
         return {**document, "role_ladder": list_answer(ladder().lowest_first(rungs))}
 
     async def save_items(
-        self, context: CommitContext, saved: Any, items: List[dict[str, Any]]
+        self, context: CommitContext, saved: Any, items: list[dict[str, Any]]
     ) -> dict[str, Any]:
         """Store the time roles, the shortest time first."""
         return await super().save_items(context, saved, ladder().lowest_first(items))
@@ -442,7 +421,7 @@ class DefaultRolesFeature(GenericCogFeature):
         return await self.asked_about(result, time, context)
 
     async def asked_about(
-        self, result: CommitResult, time: Optional[str], context: CommitContext
+        self, result: CommitResult, time: str | None, context: CommitContext
     ) -> CommitResult:
         """The save with the question about the members already past the rung of
         `time`, one item of the list."""
@@ -458,6 +437,7 @@ class DefaultRolesFeature(GenericCogFeature):
         )
         if position is None:
             return result
+
         target = f"role_ladder${position}"
         asks = await self.best_effort(
             ladder_question(document, context, time, target), context
@@ -502,7 +482,7 @@ class DefaultRolesFeature(GenericCogFeature):
         }
 
     async def give_rungs_now(
-        self, interaction: discord.Interaction, time: Optional[str]
+        self, interaction: discord.Interaction, time: str | None
     ) -> None:
         """Say the roles by time are on their way, then, outside the click, clear the
         start of the rung of `time` (every rung when None) and give its role to the
@@ -553,7 +533,7 @@ class DefaultRolesFeature(GenericCogFeature):
         )
 
     async def climbed_from_scratch(
-        self, time: Optional[str], context: CommitContext
+        self, time: str | None, context: CommitContext
     ) -> int:
         """Clear the asked rungs' start, then give each member past them their role;
         how many climbed."""
@@ -568,7 +548,7 @@ class DefaultRolesFeature(GenericCogFeature):
     async def climb_from_scratch(
         self,
         redraw: Redraw,
-        time: Optional[str],
+        time: str | None,
         context: CommitContext,
         about: str = "",
     ) -> None:
@@ -590,6 +570,19 @@ class DefaultRolesFeature(GenericCogFeature):
             facts=command_facts(climbed=climbed),
         )
         await redraw(given)
+
+
+def _commit_context(
+    interaction: discord.Interaction, guild: discord.Guild, config: Mapping[str, Any]
+) -> CommitContext:
+    return CommitContext(
+        guild_id=str(guild.id),
+        user_id=str(interaction.user.id),
+        locale=str(interaction.locale),
+        document=config,
+        when=interaction.created_at,
+        guild=guild,
+    )
 
 
 async def _roles_of(
@@ -630,7 +623,7 @@ class Climber:
     joined: date
 
 
-def rungs_of(config: Optional[Mapping[str, Any]]) -> Tuple[Rung, ...]:
+def rungs_of(config: Mapping[str, Any] | None) -> tuple[Rung, ...]:
     """The saved rungs, the shortest time first."""
     return ladder().rungs(config)
 
@@ -638,9 +631,9 @@ def rungs_of(config: Optional[Mapping[str, Any]]) -> Tuple[Rung, ...]:
 async def ladder_question(
     document: Mapping[str, Any],
     context: CommitContext,
-    time: Optional[str] = None,
+    time: str | None = None,
     target: str = "",
-) -> Optional[FollowUp]:
+) -> FollowUp | None:
     """The question about the members already past the rung of `time`, every rung
     when None, with who a yes would give its role; none when nobody is."""
     guild = context.guild
@@ -670,7 +663,7 @@ async def ladder_question(
 
 def _uncounted(
     document: Mapping[str, Any],
-    time: Optional[str],
+    time: str | None,
     rules: Mapping[str, str],
     locale: str,
 ) -> str:
@@ -690,7 +683,7 @@ def _uncounted(
     )
 
 
-def time_rules(document: Mapping[str, Any], locale: str) -> Dict[str, str]:
+def time_rules(document: Mapping[str, Any], locale: str) -> dict[str, str]:
     """The time in the server each saved time role needs, in the reader's words, by
     the role's id."""
     return {
@@ -731,7 +724,7 @@ async def ladder_zone(guild_id: str) -> tzinfo:
 
 async def arm_ladder(
     guild_id: str, now: datetime, keep_due: bool = True
-) -> Optional[Mapping[str, Any]]:
+) -> Mapping[str, Any] | None:
     """Keep the server's pass due while its ladder is on, at its next day boundary,
     or when `keep_due` still at a time already due, so a save just after midnight
     never puts off that day's pass, and hand back its settings; drop the pass and hand
@@ -742,6 +735,7 @@ async def arm_ladder(
     if not is_feature_on(config) or not rungs_of(config):
         await data().keiko_schedules.delete_schedule(entry)
         return None
+
     if keep_due:
         armed = await data().keiko_schedules.find_schedule(entry)
         if armed is not None and _aware(armed["due_at"]) <= now:
@@ -786,8 +780,8 @@ async def climbers_by_role(
     guild: discord.Guild,
     now: datetime,
     zone: tzinfo,
-    time: Optional[str] = None,
-) -> Optional[dict[str, list[Climber]]]:
+    time: str | None = None,
+) -> dict[str, list[Climber]] | None:
     """The members a yes would give the role of the rung of `time`, of any rung when
     None, by the role they get, shortest time first; None past the bound."""
     if not _countable(guild):
@@ -842,7 +836,7 @@ async def climb_ladder(
 
 def _time_climb(
     member: discord.Member, plan: LadderPlan, today: date, zone: tzinfo
-) -> Optional[Climb]:
+) -> Climb | None:
     if member.bot or member.joined_at is None:
         return None
 
@@ -865,15 +859,15 @@ def _ladder_plan(config: Mapping[str, Any], guild: discord.Guild) -> LadderPlan:
     return ladder().plan(config, guild, stacks)
 
 
-def _time_of(item: Mapping[str, Any]) -> Optional[str]:
+def _time_of(item: Mapping[str, Any]) -> str | None:
     return ladder().threshold_of(item)
 
 
-def _same_time(time: Optional[str], other: Optional[str]) -> bool:
+def _same_time(time: str | None, other: str | None) -> bool:
     return ladder().same(time, other)
 
 
-def _time_shown(responses: Sequence[Mapping[str, Any]]) -> Optional[str]:
+def _time_shown(responses: Sequence[Mapping[str, Any]]) -> str | None:
     shown = next((row for row in responses if row.get("key") == "time"), None)
     return None if shown is None else str(unwrap(shown))
 

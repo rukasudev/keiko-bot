@@ -18,7 +18,9 @@ from tests.helpers.migrations import forget_from, run_offline, throwaway_mongo
 from tests.helpers.migrations import migrate as migrated
 from tests.mocks.database import MockMongoClient
 
-MIGRATION = importlib.import_module("app.migrations.data.0017_server_settings_without_invite")
+MIGRATION = importlib.import_module(
+    "app.migrations.data.0017_server_settings_without_invite"
+)
 
 
 def server_settings(guild_id, **options):

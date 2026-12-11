@@ -9,12 +9,11 @@ import discord
 
 from tests.behavioral.harness.locators import block_name, walk_items, wrapped
 
-
 EMOJI = re.compile(
-    "(?:[\U0001F1E6-\U0001F1FF]{2}|[#*0-9]\uFE0F?\u20E3"
-    "|(?:[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2300-\u23FF]\uFE0F?"
-    "|[\u2190-\u21FF\u25A0-\u25FF]\uFE0F)"
-    "(?:\u200D[\U0001F000-\U0001FAFF\u2600-\u27BF]\uFE0F?)*)"
+    "(?:[\U0001f1e6-\U0001f1ff]{2}|[#*0-9]\ufe0f?\u20e3"
+    "|(?:[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\u2300-\u23ff]\ufe0f?"
+    "|[\u2190-\u21ff\u25a0-\u25ff]\ufe0f)"
+    "(?:\u200d[\U0001f000-\U0001faff\u2600-\u27bf]\ufe0f?)*)"
 )
 """One emoji Discord draws as a picture: a flag, a keycap, a pictograph, or an
 arrow or a shape (▶️, ↩️) written with its emoji variation."""
@@ -23,7 +22,9 @@ arrow or a shape (▶️, ↩️) written with its emoji variation."""
 def card_texts(view):
     """The texts a Components V2 message shows, top to bottom."""
     return [
-        item.content for item in walk_items(view) if isinstance(item, discord.ui.TextDisplay)
+        item.content
+        for item in walk_items(view)
+        if isinstance(item, discord.ui.TextDisplay)
     ]
 
 
@@ -36,7 +37,8 @@ def card_rows(view):
     return [
         child.content
         for child in container.children
-        if isinstance(child, discord.ui.TextDisplay) and not child.content.startswith("-# ")
+        if isinstance(child, discord.ui.TextDisplay)
+        and not child.content.startswith("-# ")
     ]
 
 
@@ -82,7 +84,8 @@ def button_beside(message, wanted):
         for item in walk_items(message.view)
         if isinstance(item, discord.ui.Section)
         and isinstance(item.accessory, discord.ui.Button)
-        and wanted in "\n".join(
+        and wanted
+        in "\n".join(
             child.content
             for child in item.children
             if isinstance(child, discord.ui.TextDisplay)

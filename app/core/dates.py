@@ -4,7 +4,7 @@ spans of time a member spends in a server, and how long a duration lasts."""
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
-from typing import Any, List, Optional
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import discord
@@ -37,14 +37,14 @@ def utc_today() -> date:
 
 def get_month_label(
     month: int, locale: str | discord.Locale | None = None
-) -> Optional[str]:
+) -> str | None:
     key = month_key(month)
     return ml(f"texts.months.{key}", locale=locale) if key else None
 
 
 def get_month_choices(
     namespace: str = "texts",
-) -> List[app_commands.Choice[int]]:
+) -> list[app_commands.Choice[int]]:
     return [
         app_commands.Choice(
             name=locale_str(key, type=f"months.{key}", namespace=namespace),
@@ -54,13 +54,15 @@ def get_month_choices(
     ]
 
 
-def next_mm_dd_occurrence(mm_dd: str, today: Optional[date] = None) -> datetime:
+def next_mm_dd_occurrence(mm_dd: str, today: date | None = None) -> datetime:
     today = today or utc_today()
     month, day = parse_mm_dd(mm_dd)
     candidate = safe_date(today.year, month, day)
     if candidate <= today:
         candidate = safe_date(today.year + 1, month, day)
-    return datetime(candidate.year, candidate.month, candidate.day, 12, 0, 0, tzinfo=timezone.utc)
+    return datetime(
+        candidate.year, candidate.month, candidate.day, 12, 0, 0, tzinfo=timezone.utc
+    )
 
 
 def nearest_mm_dd_occurrence(mm_dd: str, today: date) -> date:
@@ -88,6 +90,7 @@ def elapsed_label(start: date, today: date, locale: Any, parts: int = 2) -> str:
             if amount
         ]
         return copy("texts.list_and").join(spans[:parts])
+
     days = max((today - start).days, 0)
     if days >= 14:
         return span_label(days // 7, "weeks", copy)
@@ -127,14 +130,18 @@ def full_date_label(day: date, locale: Any) -> str:
     )
 
 
-def zone_or_utc(name: Optional[str]) -> tzinfo:
+def zone_or_utc(name: str | None) -> tzinfo:
     """The IANA time zone `name`, or UTC when it is missing or unknown."""
     if not name:
         return timezone.utc
+
     try:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
-        logger.warn(f"Unknown time zone {name}, using UTC", log_type=logconstants.COMMAND_WARN_TYPE)
+        logger.warn(
+            f"Unknown time zone {name}, using UTC",
+            log_type=logconstants.COMMAND_WARN_TYPE,
+        )
         return timezone.utc
 
 

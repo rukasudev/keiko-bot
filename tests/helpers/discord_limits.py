@@ -1,6 +1,7 @@
 """Discord's Components V2 limits: a message holds at most 40 components and 4000
 characters of text, no custom id twice, and at most 10 files of 10 MB each; Discord
 refuses the whole message otherwise, which the fake transport would accept."""
+
 import discord
 
 from tests.behavioral.harness.locators import walk_items

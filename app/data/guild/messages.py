@@ -2,7 +2,7 @@
 channel, cog and subject."""
 
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from app.data.collection import Document, Repository
 
@@ -12,7 +12,7 @@ class Messages(Repository):
 
     async def find_message(
         self, guild_id: Any, channel_id: Any, cog: str, subject: str
-    ) -> Optional[Document]:
+    ) -> Document | None:
         """The message a cog posted about `subject` in one channel of a server."""
         return await self._collection.find_one(
             {"_id": f"{guild_id}:{channel_id}:{cog}:{subject}"}

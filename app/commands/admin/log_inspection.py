@@ -1,8 +1,9 @@
 """The /admin inspection of a log message, a server and a user."""
 
 import re
+from collections.abc import Mapping
 from datetime import datetime
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any
 
 import discord
 
@@ -25,8 +26,8 @@ class LogInspectionView(discord.ui.View):
 
     def __init__(
         self,
-        user: Optional[discord.User],
-        guild: Optional[discord.Guild],
+        user: discord.User | None,
+        guild: discord.Guild | None,
         guild_id: str,
     ) -> None:
         self.user = user
@@ -172,11 +173,11 @@ class LogInspectionView(discord.ui.View):
         )
 
     @staticmethod
-    async def _find_last_enabled_event(guild_id: str, cog: str) -> Optional[datetime]:
+    async def _find_last_enabled_event(guild_id: str, cog: str) -> datetime | None:
         found = await data().events_changes.find_by_guild(
             guild_id, cog=cog, types=["feature.enabled", "feature.unpaused"], limit=1
         )
-        moment: Optional[datetime] = found[0]["ts"] if found else None
+        moment: datetime | None = found[0]["ts"] if found else None
         return moment
 
     async def history_callback(self, interaction: discord.Interaction) -> None:
@@ -184,8 +185,8 @@ class LogInspectionView(discord.ui.View):
         guild_id = str(self.guild.id if self.guild else self.guild_id)
 
         async def fetch(
-            _interaction: discord.Interaction, _user: Optional[str]
-        ) -> List[Dict[str, Any]]:
+            _interaction: discord.Interaction, _user: str | None
+        ) -> list[dict[str, Any]]:
             return await find_changes(guild_id)
 
         browser = RecordsBrowser(

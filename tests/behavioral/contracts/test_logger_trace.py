@@ -13,25 +13,26 @@ production: the invocation line was added with `trace.add()` at two call sites, 
 `guild.logs` held eight boot records and nothing about the commands people actually
 ran, while the log channel showed the same invocation printed twice.
 """
+
 import asyncio
 import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
+import discord
 import pytest
 
 from app import logger as logger_module
 from app.constants import LogTypes as logconstants
 from app.core import debug_logs
-from app.data import wait
-from app.logger import StoredLogsHandler
-from tests.mocks.database import fake_store
 from app.core import trace as trace_service
 from app.core.trace import Outcome, Trace, trace_scope
-import discord
-from app.exceptions import DestinationNotFound
 from app.core.utils import destination
+from app.data import wait
+from app.exceptions import DestinationNotFound
+from app.logger import StoredLogsHandler
 from tests.generators.moderations import recorded_server
+from tests.mocks.database import fake_store
 from tests.mocks.discord import create_member, create_message
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("logging")]
@@ -51,8 +52,13 @@ def rendered(embed):
 
 def make_record(message, level=logging.INFO, **extra):
     record = logging.LogRecord(
-        name="keiko", level=level, pathname="app/integrations/reminders/webhook.py",
-        lineno=1, msg=message, args=(), exc_info=None,
+        name="keiko",
+        level=level,
+        pathname="app/integrations/reminders/webhook.py",
+        lineno=1,
+        msg=message,
+        args=(),
+        exc_info=None,
     )
     for key, value in extra.items():
         setattr(record, key, value)
@@ -78,8 +84,12 @@ def test_the_timeline_keeps_the_order_things_happened(discord_logs):
         discord_logs.emit(make_record("renewal scheduled"))
 
     description = rendered(discord_logs.sends[0]["embed"])
-    assert description.index("webhook received") < description.index("renewing subscription")
-    assert description.index("renewing subscription") < description.index("renewal scheduled")
+    assert description.index("webhook received") < description.index(
+        "renewing subscription"
+    )
+    assert description.index("renewing subscription") < description.index(
+        "renewal scheduled"
+    )
 
 
 def test_records_outside_a_trace_still_get_their_own_message(discord_logs):
@@ -93,8 +103,9 @@ def test_errors_keep_a_message_of_their_own_and_stay_in_the_timeline(discord_log
     with trace_scope("reminder", source="webhook"):
         discord_logs.emit(make_record("starting"))
         discord_logs.emit(
-            make_record("boom", level=logging.ERROR,
-                        log_type=logconstants.COMMAND_ERROR_TYPE)
+            make_record(
+                "boom", level=logging.ERROR, log_type=logconstants.COMMAND_ERROR_TYPE
+            )
         )
 
     assert len(discord_logs.sends) == 2
@@ -106,8 +117,9 @@ def test_errors_keep_a_message_of_their_own_and_stay_in_the_timeline(discord_log
 def test_a_failed_trace_is_marked_as_such(discord_logs):
     with trace_scope("reminder", source="webhook"):
         discord_logs.emit(
-            make_record("boom", level=logging.ERROR,
-                        log_type=logconstants.COMMAND_ERROR_TYPE)
+            make_record(
+                "boom", level=logging.ERROR, log_type=logconstants.COMMAND_ERROR_TYPE
+            )
         )
 
     trace_embed = discord_logs.sends[-1]["embed"]
@@ -124,8 +136,9 @@ def test_a_clean_silent_trace_never_reaches_discord(discord_logs):
 def test_a_silent_trace_that_fails_does_reach_discord(discord_logs):
     with trace_scope("on_message", source="internal", silent_when_clean=True):
         discord_logs.emit(
-            make_record("boom", level=logging.ERROR,
-                        log_type=logconstants.COMMAND_ERROR_TYPE)
+            make_record(
+                "boom", level=logging.ERROR, log_type=logconstants.COMMAND_ERROR_TYPE
+            )
         )
 
     assert any("embed" in send for send in discord_logs.sends)
@@ -139,10 +152,13 @@ def test_a_silent_trace_that_reported_an_event_does_reach_discord(discord_logs):
     on its way to the channel that exists for it.
     """
     with trace_scope("on_guild_remove", source="internal", silent_when_clean=True):
-        discord_logs.emit(make_record(
-            "Left guild by 313", guild_id="42",
-            log_type=logconstants.EVENT_LEFT_GUILD_TYPE,
-        ))
+        discord_logs.emit(
+            make_record(
+                "Left guild by 313",
+                guild_id="42",
+                log_type=logconstants.EVENT_LEFT_GUILD_TYPE,
+            )
+        )
 
     assert len(discord_logs.sends) == 1
     embed = discord_logs.sends[0]["embed"]
@@ -158,9 +174,12 @@ def test_an_event_line_keeps_its_trace_even_when_the_timeline_overflows(discord_
     with trace_scope("on_guild_join", source="internal", silent_when_clean=True):
         for index in range(logconstants.TRACE_MAX_LINES + 3):
             discord_logs.emit(make_record(f"noise {index}"))
-        discord_logs.emit(make_record(
-            "Joined new guild", log_type=logconstants.EVENT_JOIN_GUILD_TYPE,
-        ))
+        discord_logs.emit(
+            make_record(
+                "Joined new guild",
+                log_type=logconstants.EVENT_JOIN_GUILD_TYPE,
+            )
+        )
 
     assert len(discord_logs.sends) == 1
     assert discord_logs.sends[0]["embed"].title == logconstants.EVENT_JOIN_GUILD_TITLE
@@ -171,8 +190,9 @@ def test_a_repeated_attempt_is_called_out_on_the_message_you_already_read(
 ):
     """The "why did they run it again" question, answered in place instead of
     by correlating two log messages by hand."""
-    with trace_scope("moderations block links", user_id="9", guild_id="1",
-                     source="slash") as trace:
+    with trace_scope(
+        "moderations block links", user_id="9", guild_id="1", source="slash"
+    ) as trace:
         trace.footnote = "⚠️ 2º run of `block_links` by this guild in the last 24h"
         discord_logs.emit(make_record("`/moderations block links` started"))
 
@@ -231,7 +251,9 @@ def test_a_muted_record_never_becomes_a_trace_line(discord_logs):
 
 
 def test_user_traces_and_system_traces_go_to_different_channels(discord_logs):
-    with trace_scope("moderations block links", user_id="9", guild_id="1", source="slash"):
+    with trace_scope(
+        "moderations block links", user_id="9", guild_id="1", source="slash"
+    ):
         pass
     with trace_scope("reminder", source="webhook"):
         pass
@@ -241,8 +263,9 @@ def test_user_traces_and_system_traces_go_to_different_channels(discord_logs):
 
 def test_errors_are_routed_to_the_error_channel(discord_logs):
     discord_logs.emit(
-        make_record("boom", level=logging.ERROR,
-                    log_type=logconstants.COMMAND_ERROR_TYPE)
+        make_record(
+            "boom", level=logging.ERROR, log_type=logconstants.COMMAND_ERROR_TYPE
+        )
     )
 
     assert discord_logs.routed == ["errors"]
@@ -281,8 +304,12 @@ def test_an_error_without_a_log_type_or_exception_still_reaches_discord(discord_
 
 def test_an_interaction_without_a_guild_does_not_crash_the_handler(discord_logs):
     interaction = SimpleNamespace(
-        id=1, guild=None, user=SimpleNamespace(mention="<@9>"),
-        channel=None, message=None, command=None,
+        id=1,
+        guild=None,
+        user=SimpleNamespace(mention="<@9>"),
+        channel=None,
+        message=None,
+        command=None,
     )
     discord_logs.emit(make_record("dm interaction", interaction=interaction))
 
@@ -293,11 +320,13 @@ def test_a_quiet_trace_that_fails_posts_only_the_error_record(discord_logs):
     """A form click that fails is told by the session message and by the error
     channel; the click's raw engine timeline is not a third message."""
     with trace_scope("moderations block links:CommitFailed", quiet=True, user_id="9"):
-        discord_logs.emit(make_record(
-            "form block_links commit setup failed: RuntimeError",
-            logging.ERROR,
-            log_type=logconstants.COMMAND_ERROR_TYPE,
-        ))
+        discord_logs.emit(
+            make_record(
+                "form block_links commit setup failed: RuntimeError",
+                logging.ERROR,
+                log_type=logconstants.COMMAND_ERROR_TYPE,
+            )
+        )
 
     assert discord_logs.routed == ["errors"]
 
@@ -321,7 +350,9 @@ async def raising(error):
 
 
 def forbidden():
-    return discord.Forbidden(SimpleNamespace(status=403, reason="Forbidden"), "Missing Access")
+    return discord.Forbidden(
+        SimpleNamespace(status=403, reason="Forbidden"), "Missing Access"
+    )
 
 
 @pytest.mark.shared_contract("fan_out")
@@ -338,19 +369,27 @@ async def test_every_server_is_served_on_its_own_and_says_how_it_went(caplog):
     logged outside any trace is a message of its own, whatever trace is open.
     """
     with caplog.at_level("INFO"):
-        served = await trace_service.fan_out("probe_notice", [
-            ("1", raising(DestinationNotFound("guild 1 not found"))),
-            ("2", raising(RuntimeError("the embed is too long"))),
-            ("3", delivered(5)),
-        ], video_id="v1")
+        served = await trace_service.fan_out(
+            "probe_notice",
+            [
+                ("1", raising(DestinationNotFound("guild 1 not found"))),
+                ("2", raising(RuntimeError("the embed is too long"))),
+                ("3", delivered(5)),
+            ],
+            video_id="v1",
+        )
 
     assert [(share.guild_id, share.outcome) for share in served] == [
-        ("1", Outcome.UNREACHABLE), ("2", Outcome.FAILED), ("3", Outcome.DELIVERED),
+        ("1", Outcome.UNREACHABLE),
+        ("2", Outcome.FAILED),
+        ("3", Outcome.DELIVERED),
     ]
     assert served[2].value == 5
     errors = [record for record in caplog.records if record.levelno >= logging.ERROR]
     assert len(errors) == 1
-    assert errors[0].context.flow == "probe_notice" and errors[0].context.guild_id == "2"
+    assert (
+        errors[0].context.flow == "probe_notice" and errors[0].context.guild_id == "2"
+    )
     assert errors[0].context.extra == {"video_id": "v1"}
     assert errors[0].exc_info is not None
 
@@ -358,7 +397,9 @@ async def test_every_server_is_served_on_its_own_and_says_how_it_went(caplog):
 @pytest.mark.shared_contract("fan_out")
 async def test_a_server_discord_refuses_is_one_keiko_cannot_reach(caplog):
     with caplog.at_level("INFO"):
-        served = await trace_service.fan_out("probe_notice", [("1", raising(forbidden()))])
+        served = await trace_service.fan_out(
+            "probe_notice", [("1", raising(forbidden()))]
+        )
 
     assert served[0].outcome is Outcome.UNREACHABLE
     assert [record.levelno for record in caplog.records] == [logging.WARNING]
@@ -389,7 +430,9 @@ async def test_a_bounded_fan_out_serves_every_server_a_few_at_a_time():
 
 @pytest.mark.shared_contract("fan_out")
 def test_the_lookup_says_which_of_the_server_or_the_channel_is_missing(deps):
-    guild = SimpleNamespace(id=1, get_channel=lambda channel_id: "general" if channel_id == 10 else None)
+    guild = SimpleNamespace(
+        id=1, get_channel=lambda channel_id: "general" if channel_id == 10 else None
+    )
     deps.bot.get_guild = lambda guild_id: guild if guild_id == 1 else None
 
     assert destination("1", "10") == (guild, "general")
@@ -407,7 +450,9 @@ async def test_a_listeners_parts_run_each_on_its_own_under_one_trace(caplog):
     logger_module.logger.addHandler(folding)
     ran = []
     try:
-        async with trace_service.listener("on_probe", 7, user_id=8, channel_id=9) as unit:
+        async with trace_service.listener(
+            "on_probe", 7, user_id=8, channel_id=9
+        ) as unit:
             await unit.run("first", raising(RuntimeError("down")))
             await unit.run("second", delivered(ran.append("second")))
         async with trace_service.listener("on_probe", 7) as unit:
@@ -417,16 +462,24 @@ async def test_a_listeners_parts_run_each_on_its_own_under_one_trace(caplog):
 
     assert ran == ["second"]
     failed, clean = closed
-    assert failed.is_noteworthy and failed.has_error, "a failed part posts the listener's trace"
+    assert failed.is_noteworthy and failed.has_error, (
+        "a failed part posts the listener's trace"
+    )
     assert not clean.is_noteworthy, "a clean listener stays out of the channel"
     error = next(record for record in caplog.records if record.levelno >= logging.ERROR)
-    assert (error.context.guild_id, error.context.user_id, error.context.channel_id) == ("7", "8", "9")
+    assert (
+        error.context.guild_id,
+        error.context.user_id,
+        error.context.channel_id,
+    ) == ("7", "8", "9")
     assert error.context.extra == {"part": "first"}
 
 
 @pytest.mark.shared_contract("fan_out")
 async def test_a_line_logged_outside_any_trace_is_a_message_of_its_own(log_channels):
-    with trace_service.trace_scope("on_message", source="internal", silent_when_clean=True) as trace:
+    with trace_service.trace_scope(
+        "on_message", source="internal", silent_when_clean=True
+    ) as trace:
         with trace_service.outside_any_trace():
             logger_module.warn("Settings cache (Redis) unreachable")
         logger_module.info("checked a message")
@@ -501,7 +554,9 @@ async def test_a_new_member_is_welcomed_when_giving_roles_fails(
         "welcome_messages_title": "Welcome!",
         "welcome_messages_footer": "Enjoy your stay!",
     }
-    monkeypatch.setattr("app.commands.roles.service.givable_role_ids", lambda guild: {"202"})
+    monkeypatch.setattr(
+        "app.commands.roles.service.givable_role_ids", lambda guild: {"202"}
+    )
     monkeypatch.setattr(
         "app.commands.roles.service.set_on_member_join",
         AsyncMock(side_effect=RuntimeError("Missing Permissions")),
@@ -548,10 +603,13 @@ async def test_a_server_keiko_left_is_paused_whatever_failed_before(
         {"_id": str(guild.id), "state": {"present": True}}
     )
     if failing == "report":
-        monkeypatch.setattr("app.core.events.features_on", broken(RuntimeError("Mongo hung up")))
+        monkeypatch.setattr(
+            "app.core.events.features_on", broken(RuntimeError("Mongo hung up"))
+        )
     else:
         monkeypatch.setattr(
-            "app.core.analytics_reports.guild_snapshot", broken(RuntimeError("Mongo hung up"))
+            "app.core.analytics_reports.guild_snapshot",
+            broken(RuntimeError("Mongo hung up")),
         )
 
     with caplog.at_level("INFO"):
@@ -568,7 +626,9 @@ async def test_a_server_keiko_left_is_paused_whatever_failed_before(
 async def test_a_new_server_is_greeted_when_recording_it_fails(
     events, guild, channel, monkeypatch, caplog
 ):
-    monkeypatch.setattr("app.core.events.join_guild", broken(RuntimeError("Mongo hung up")))
+    monkeypatch.setattr(
+        "app.core.events.join_guild", broken(RuntimeError("Mongo hung up"))
+    )
 
     with caplog.at_level("INFO"):
         await events.on_guild_join(guild)
@@ -600,10 +660,14 @@ async def test_an_edited_message_check_that_fails_is_an_error_with_its_context(
 async def test_a_command_count_that_fails_is_an_error_with_its_context(
     events, guild, channel, monkeypatch, caplog
 ):
-    monkeypatch.setattr("app.core.events.is_guild_admin", broken(RuntimeError("no member")))
+    monkeypatch.setattr(
+        "app.core.events.is_guild_admin", broken(RuntimeError("no member"))
+    )
     interaction = SimpleNamespace(
         type=discord.InteractionType.application_command,
-        command=SimpleNamespace(_attr="block_links", qualified_name="moderations block links"),
+        command=SimpleNamespace(
+            _attr="block_links", qualified_name="moderations block links"
+        ),
         guild_id=guild.id,
         channel_id=channel.id,
         user=create_member(guild, id=222, name="Admin"),
@@ -618,10 +682,6 @@ async def test_a_command_count_that_fails_is_an_error_with_its_context(
     assert failed.context.user_id == "222"
     assert failed.context.channel_id == str(channel.id)
 
-
-# --------------------------------------------------------------------------
-# The logging bus: every line a trace shows is also a stored log line
-# --------------------------------------------------------------------------
 
 @pytest.fixture
 def sink():
@@ -649,15 +709,15 @@ def stored_messages():
     return [document["message"] for document in fake_store().guild.logs.find({})]
 
 
-# --------------------------------------------------------------------------
-# One invocation, one line
-# --------------------------------------------------------------------------
-
 def test_a_nested_scope_does_not_repeat_the_opening_line(sink):
     """Broke as: the decorator and the button both added the same line, and a
     command reached through a button ran both, printing the invocation twice."""
-    with trace_scope("moderations birthdays", opening="`/moderations birthdays` started") as outer:
-        with trace_scope("moderations birthdays", opening="`/moderations birthdays` started"):
+    with trace_scope(
+        "moderations birthdays", opening="`/moderations birthdays` started"
+    ) as outer:
+        with trace_scope(
+            "moderations birthdays", opening="`/moderations birthdays` started"
+        ):
             pass
 
         openings = [line for line in outer.lines if "started" in line["message"]]
@@ -678,10 +738,6 @@ def test_no_timeline_line_uses_the_word_the_style_guide_forbids(sink):
     for line in trace.lines:
         assert "invoke" not in line["message"].lower()
 
-
-# --------------------------------------------------------------------------
-# The hole this closes: the timeline must also be queryable
-# --------------------------------------------------------------------------
 
 def test_the_opening_line_reaches_the_stored_log(sink):
     """Broke as: production `guild.logs` had only boot records, because command
@@ -757,10 +813,15 @@ async def test_a_confirmation_view_can_run_its_callback_under_a_trace_of_its_own
         seen.append(trace_service.current_trace())
         logging.getLogger("app.test").info("🎂 birthday replaced")
 
-    view = ConfirmActionView(on_confirm=on_confirm, locale="pt-br", trace_name="birthday")
+    view = ConfirmActionView(
+        on_confirm=on_confirm, locale="pt-br", trace_name="birthday"
+    )
     interaction = SimpleNamespace(
         guild_id=1,
-        user=SimpleNamespace(id=9, guild_permissions=SimpleNamespace(administrator=False, manage_guild=False)),
+        user=SimpleNamespace(
+            id=9,
+            guild_permissions=SimpleNamespace(administrator=False, manage_guild=False),
+        ),
     )
     await view.confirm.callback(interaction)
 

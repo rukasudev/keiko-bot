@@ -2,6 +2,7 @@
 reads filled up, members found with no cache, and picture downloads bounded before
 they cost memory.
 """
+
 import ast
 import asyncio
 import os
@@ -144,7 +145,9 @@ def opening_a_connection_first(monkeypatch, deps):
         await asyncio.get_running_loop().getaddrinfo("localhost", 27017)
         return await find(guild_id, key)
 
-    monkeypatch.setattr(deps.data.guild_cogs, "find_cog_by_guild_id", find_cog_by_guild_id)
+    monkeypatch.setattr(
+        deps.data.guild_cogs, "find_cog_by_guild_id", find_cog_by_guild_id
+    )
 
 
 @pytest.mark.usefixtures("forget_the_pool")
@@ -169,16 +172,20 @@ def test_a_burst_of_messages_that_fills_the_pool_still_deletes_every_blocked_lin
     """
     guild_ids = [str(9000 + index) for index in range(Dependencies.BLOCKING_IO_THREADS)]
     for guild_id in guild_ids:
-        moderations.seed_cog(mongodb, "block_links", {
-            "guild_id": guild_id,
-            "enabled": True,
-            "mode": "block_all",
-            "allowed_roles": {"style": "role", "values": []},
-            "allowed_chats": {"style": "channel", "values": []},
-            "allowed_links": {"style": "bullet", "values": []},
-            "custom_links": {"style": "composition", "values": []},
-            "answer": "",
-        })
+        moderations.seed_cog(
+            mongodb,
+            "block_links",
+            {
+                "guild_id": guild_id,
+                "enabled": True,
+                "mode": "block_all",
+                "allowed_roles": {"style": "role", "values": []},
+                "allowed_chats": {"style": "channel", "values": []},
+                "allowed_links": {"style": "bullet", "values": []},
+                "custom_links": {"style": "composition", "values": []},
+                "answer": "",
+            },
+        )
     opening_a_connection_first(monkeypatch, deps)
     messages = [
         create_message(channel, member, "look https://spam-site.com") for _ in guild_ids
@@ -201,6 +208,12 @@ def test_a_burst_of_messages_that_fills_the_pool_still_deletes_every_blocked_lin
 
     assert finished, "the message checks never finished: the pool deadlocked"
     assert [message._delete.await_count for message in messages] == [1] * len(messages)
+
+
+async def _pending():
+    await asyncio.sleep(0.05)
+    current = asyncio.current_task()
+    return len([task for task in asyncio.all_tasks() if task is not current])
 
 
 def test_a_read_the_loop_never_answers_gives_its_thread_back(monkeypatch):
@@ -227,12 +240,6 @@ def test_a_read_the_loop_never_answers_gives_its_thread_back(monkeypatch):
 
     assert elapsed < 2
     assert cancelled == 0, "the read the thread gave up on still runs on the loop"
-
-
-async def _pending():
-    await asyncio.sleep(0.05)
-    current = asyncio.current_task()
-    return len([task for task in asyncio.all_tasks() if task is not current])
 
 
 def test_no_module_of_the_app_hands_a_call_to_the_loops_own_threads():
@@ -455,7 +462,9 @@ async def test_a_banner_asks_for_the_avatar_at_the_size_it_draws(
 
     [avatar] = web.requested
     assert urlparse(avatar).path == "/avatars/7201/fake.png"
-    assert parse_qs(urlparse(avatar).query)["size"] == [str(Commands.WELCOME_AVATAR_SIZE)]
+    assert parse_qs(urlparse(avatar).query)["size"] == [
+        str(Commands.WELCOME_AVATAR_SIZE)
+    ]
     assert Commands.WELCOME_AVATAR_SIZE >= min(Commands.WELCOME_BANNER_SIZE) // 2, (
         "the banner draws the avatar on a circle half its height wide"
     )
@@ -624,7 +633,9 @@ async def test_the_setup_pictures_go_up_ten_to_a_message_and_only_once(monkeypat
         return [_signed_link(asset.filename, 86400) for asset in assets]
 
     monkeypatch.setattr(images, "upload_files", upload_files)
-    assets = [images.Asset(f"k{index}", f"step-{index}.png", b"png") for index in range(12)]
+    assets = [
+        images.Asset(f"k{index}", f"step-{index}.png", b"png") for index in range(12)
+    ]
 
     first = await images.shelve_all(assets)
     again = await images.shelve_all(assets)
@@ -687,7 +698,9 @@ async def test_a_setup_picture_keeps_its_link_across_a_restart(monkeypatch, aske
 
     async def upload_files(assets):
         sent.extend(asset.filename for asset in assets)
-        return [_signed_link(f"{len(sent)}-{asset.filename}", 86400) for asset in assets]
+        return [
+            _signed_link(f"{len(sent)}-{asset.filename}", 86400) for asset in assets
+        ]
 
     monkeypatch.setattr(images, "upload_files", upload_files)
     strip = images.Asset("strip", "step-1-of-3.png", b"the strip")

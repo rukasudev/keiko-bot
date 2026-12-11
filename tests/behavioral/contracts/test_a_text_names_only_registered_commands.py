@@ -56,6 +56,7 @@ def _texts(node: Any, where: str) -> Iterator[tuple[str, dict[str, str]]]:
         if node and set(node) <= set(DISCORD_LOCALES):
             yield where, node
             return
+
         for key, value in node.items():
             yield from _texts(value, f"{where}.{key}" if where else str(key))
 

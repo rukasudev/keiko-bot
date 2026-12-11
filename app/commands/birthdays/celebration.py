@@ -3,7 +3,7 @@
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 import discord
 
@@ -57,7 +57,7 @@ def celebrate_on_reminder(fired: Reminder) -> None:
     )
 
 
-async def process_birthday_webhook(reminder_id: str, notes: Optional[str]) -> None:
+async def process_birthday_webhook(reminder_id: str, notes: str | None) -> None:
     """Celebrate the birthdays one reminder schedules, once a year, per guild."""
     await bot.wait_until_ready()
     logger.info(
@@ -99,9 +99,9 @@ async def process_birthday_webhook(reminder_id: str, notes: Optional[str]) -> No
 
 async def birthdays_of_reminder(
     reminder_id: str, mm_dd: str
-) -> Dict[str, List[Mapping[str, Any]]]:
+) -> dict[str, list[Mapping[str, Any]]]:
     """The birthdays one reminder schedules on its date, server by server."""
-    grouped: Dict[str, List[Mapping[str, Any]]] = defaultdict(list)
+    grouped: dict[str, list[Mapping[str, Any]]] = defaultdict(list)
     for schedule in await birthday_schedules_by_reminder(reminder_id):
         guild_id, date = schedules_data.schedule_subject(schedule)
         if date == mm_dd:
@@ -217,7 +217,7 @@ async def _release(guild_id: str, item: Mapping[str, Any], year: int) -> None:
     )
 
 
-def celebration_year(mm_dd: str, timezone_name: Optional[str]) -> int:
+def celebration_year(mm_dd: str, timezone_name: str | None) -> int:
     """The year of the birthday celebrated: its date nearest today in the guild."""
     today = datetime.now(zone_or_utc(timezone_name)).date()
     return nearest_mm_dd_occurrence(mm_dd, today).year

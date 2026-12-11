@@ -1,6 +1,5 @@
 import asyncio
 from datetime import datetime
-from typing import Optional
 
 import discord
 from discord.ext import commands, tasks
@@ -45,7 +44,7 @@ from app.types.cogs import Cog
 class Events(Cog, name="events"):
     def __init__(self, bot: DiscordBot) -> None:
         self.bot = bot
-        self.pictures: Optional[asyncio.Future[None]] = None
+        self.pictures: asyncio.Future[None] | None = None
         super().__init__()
 
     async def cog_load(self) -> None:
@@ -126,7 +125,9 @@ class Events(Cog, name="events"):
 
         for guild_id in missing:
             guild = guilds[guild_id]
-            await join_guild(guild.id, str(guild.owner_id), guess_server_settings(guild))
+            await join_guild(
+                guild.id, str(guild.owner_id), guess_server_settings(guild)
+            )
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):
@@ -229,7 +230,10 @@ class Events(Cog, name="events"):
             return
 
         async with trace.listener(
-            flow, payload.guild_id, user_id=payload.user_id, channel_id=payload.channel_id
+            flow,
+            payload.guild_id,
+            user_id=payload.user_id,
+            channel_id=payload.channel_id,
         ) as checked:
             await dispatch.reaction_changed(
                 checked,
@@ -254,6 +258,7 @@ class Events(Cog, name="events"):
             custom_id = (interaction.data or {}).get("custom_id")
             await RUNTIME.late(interaction, str(custom_id or ""))
             return None
+
         if interaction.type != discord.InteractionType.application_command:
             return None
 
@@ -292,7 +297,9 @@ class Events(Cog, name="events"):
 
     async def _record_join(self, guild: discord.Guild) -> None:
         owner_id = str(guild.owner_id)
-        exist, total_servers = await join_guild(guild.id, owner_id, guess_server_settings(guild))
+        exist, total_servers = await join_guild(
+            guild.id, owner_id, guess_server_settings(guild)
+        )
         action = "Joined new guild" if not exist else "Joined again"
 
         total_guilds = len(self.bot.guilds)
@@ -319,9 +326,7 @@ class Events(Cog, name="events"):
         async with trace.listener("on_guild_remove", guild.id) as left:
             await left.run("report", self._report_leaving(guild))
             await left.run("snapshot", self._snapshot_leaving(guild))
-            await left.run(
-                "leave", leave_guild(guild.id, str(self.bot.user.id))
-            )
+            await left.run("leave", leave_guild(guild.id, str(self.bot.user.id)))
             await dispatch.guild_left(left, GuildLeft(str(guild.id), guild))
 
     async def _report_leaving(self, guild: discord.Guild) -> None:
@@ -333,7 +338,11 @@ class Events(Cog, name="events"):
         if created_at:
             duration_info = f"\nLeft after {format_relative_time(created_at).replace(' ago', '')} (added_at: {created_at.strftime('%Y-%m-%d %H:%M:%S')})"
 
-        commands_info = f"\nActive commands: {', '.join(active_commands)}" if active_commands else "\nActive commands: none"
+        commands_info = (
+            f"\nActive commands: {', '.join(active_commands)}"
+            if active_commands
+            else "\nActive commands: none"
+        )
 
         logger.info(
             f"Left guild by {guild.owner_id}{commands_info}{duration_info}",

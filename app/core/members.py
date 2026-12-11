@@ -4,15 +4,16 @@ then Discord's API."""
 
 import threading
 from collections import OrderedDict
+from collections.abc import AsyncIterator, Iterable, Iterator
 from time import monotonic
-from typing import Any, AsyncIterator, Iterable, Iterator, Optional, Tuple
+from typing import Any
 
 import discord
 
 from app.constants import Commands
 
 _lock = threading.Lock()
-_recent: "OrderedDict[Tuple[int, int], Tuple[float, Any]]" = OrderedDict()
+_recent: "OrderedDict[tuple[int, int], tuple[float, Any]]" = OrderedDict()
 
 
 def remember(member: Any) -> None:
@@ -29,7 +30,7 @@ def remember(member: Any) -> None:
             _recent.popitem(last=False)
 
 
-def known(guild: Any, member_id: Any) -> Optional[Any]:
+def known(guild: Any, member_id: Any) -> Any | None:
     """The member from discord.py's cache or the recent ones, without a request."""
     if guild is None or not str(member_id).isdigit():
         return None
@@ -43,14 +44,16 @@ def known(guild: Any, member_id: Any) -> Optional[Any]:
         held = _recent.get(key)
         if held is None:
             return None
+
         if monotonic() >= held[0]:
             del _recent[key]
             return None
+
         _recent.move_to_end(key)
         return held[1]
 
 
-async def find(guild: Any, member_id: Any) -> Optional[Any]:
+async def find(guild: Any, member_id: Any) -> Any | None:
     """The member, asked to Discord when no cache has it; None when it left."""
     member = known(guild, member_id)
     if member is not None or guild is None or not str(member_id).isdigit():
@@ -65,7 +68,7 @@ async def find(guild: Any, member_id: Any) -> Optional[Any]:
     return member
 
 
-async def display_name(guild: Any, member_id: Any) -> Optional[str]:
+async def display_name(guild: Any, member_id: Any) -> str | None:
     """The member's display name, or None when no member is named or it left."""
     member = await find(guild, member_id) if member_id else None
     return str(member.display_name) if member is not None else None
@@ -87,6 +90,7 @@ def known_ids(guild: Any) -> Iterator[str]:
     """The ids of the server's members some cache holds now."""
     if guild is None:
         return iter(())
+
     cached = {str(member.id) for member in getattr(guild, "members", None) or ()}
     with _lock:
         recent = {str(user) for server, user in _recent if server == int(guild.id)}

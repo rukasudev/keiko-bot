@@ -1,7 +1,7 @@
 import hmac
 from datetime import datetime, timedelta
 from http import HTTPStatus
-from typing import Any, Dict, List, Optional, TypedDict
+from typing import Any, TypedDict
 from zoneinfo import ZoneInfo
 
 import requests
@@ -34,15 +34,10 @@ def reminder_time(wait: timedelta = timedelta(0)) -> datetime:
     return datetime.now(ZoneInfo(REMINDER_TIMEZONE)) + wait
 
 
-def _parse(response: requests.Response) -> Any:
-    if not response.ok:
-        raise ReminderAPIError(response.status_code, response.text[:RESPONSE_PREVIEW])
-    return response.json()
-
 class RemindersPage(TypedDict):
     """The reminders the reminders API lists, under its `data` envelope."""
 
-    data: List[Dict[str, Any]]
+    data: list[dict[str, Any]]
 
 
 class ReminderWebhook:
@@ -56,7 +51,7 @@ class ReminderWebhook:
             "Authorization": f"Bearer {self.bot.config.REMINDER_API_KEY}",
         }
 
-    def verify_basic_auth(self, authorization: Optional[Authorization]) -> bool:
+    def verify_basic_auth(self, authorization: Authorization | None) -> bool:
         """Whether a callback carries the credentials registered on every reminder."""
         password = self.bot.config.REMINDER_AUTH_PASSWORD
         if not password or authorization is None or authorization.type != "basic":
@@ -73,11 +68,13 @@ class ReminderWebhook:
         return user_matches and password_matches
 
     def get_reminders(self) -> RemindersPage:
-        return _parse(http_get(
-            "reminders",
-            f"{REMINDER_API_URL}/reminders/",
-            headers=self.headers,
-        ))
+        return _parse(
+            http_get(
+                "reminders",
+                f"{REMINDER_API_URL}/reminders/",
+                headers=self.headers,
+            )
+        )
 
     def create_reminder(self, reminder_data: dict) -> Any:
         body = {
@@ -89,19 +86,20 @@ class ReminderWebhook:
             "http_basic_auth_username": REMINDER_AUTH_USER,
             "http_basic_auth_password": self.bot.config.REMINDER_AUTH_PASSWORD,
         }
-        # Only when the caller has an hour to give: the API supplies its own
-        # default otherwise, which is what every working reminder relied on.
+        # Without it the API applies its own default hour.
         if reminder_data.get("time_tz"):
             body["time_tz"] = reminder_data["time_tz"]
         if reminder_data.get("rrule"):
             body["rrule"] = reminder_data["rrule"]
 
-        return _parse(http_post(
-            "reminders",
-            f"{REMINDER_API_URL}/applications/{self.reminder_application_id}/reminders/",
-            headers=self.headers,
-            data=body,
-        ))
+        return _parse(
+            http_post(
+                "reminders",
+                f"{REMINDER_API_URL}/applications/{self.reminder_application_id}/reminders/",
+                headers=self.headers,
+                data=body,
+            )
+        )
 
     def update_reminder(
         self,
@@ -109,7 +107,7 @@ class ReminderWebhook:
         date_tz: str,
         rrule: str = None,
         timezone: str = None,
-        time_tz: Optional[str] = None,
+        time_tz: str | None = None,
     ) -> None:
         body = {
             "date_tz": str(date_tz),
@@ -123,12 +121,14 @@ class ReminderWebhook:
         if rrule:
             body["rrule"] = rrule
 
-        return _parse(http_put(
-            "reminders",
-            f"{REMINDER_API_URL}/reminders/{reminder_id}",
-            headers=self.headers,
-            data=body,
-        ))
+        return _parse(
+            http_put(
+                "reminders",
+                f"{REMINDER_API_URL}/reminders/{reminder_id}",
+                headers=self.headers,
+                data=body,
+            )
+        )
 
     def delete_reminder(self, reminder_id: str) -> None:
         """Delete a reminder; one reminders-api does not have is already deleted."""
@@ -140,3 +140,9 @@ class ReminderWebhook:
         if response.status_code == HTTPStatus.NOT_FOUND:
             return None
         return _parse(response)
+
+
+def _parse(response: requests.Response) -> Any:
+    if not response.ok:
+        raise ReminderAPIError(response.status_code, response.text[:RESPONSE_PREVIEW])
+    return response.json()

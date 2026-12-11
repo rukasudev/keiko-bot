@@ -7,7 +7,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from types import MappingProxyType
-from typing import Any, Protocol, Union
+from typing import Any, Protocol
 from uuid import uuid4
 
 from app.constants import ViewConstants
@@ -112,7 +112,7 @@ class DryRun:
     kind: str = "dry_run"
 
 
-Mode = Union[Setup, Edit, AddItem, EditItem, RemoveItem, Manage, DryRun]
+Mode = Setup | Edit | AddItem | EditItem | RemoveItem | Manage | DryRun
 
 
 @dataclass(frozen=True)
@@ -219,7 +219,7 @@ class FormSession:
         }
         return self._next(answers=answers)
 
-    def at(self, cursor: str | None) -> FormSession:
+    def moved_to(self, cursor: str | None) -> FormSession:
         """The session moved to `cursor`, active again, its group and its page open
         on that step."""
         same = cursor == self.cursor

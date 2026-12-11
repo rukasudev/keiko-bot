@@ -165,11 +165,11 @@ async def test_the_author_is_answered_privately_and_gets_the_ticket_by_dm(
     assert answer["description"].startswith(
         copy_text("report.ui.responses.sent.description", each_locale)
     )
-    [dm] = report.reporter.dms
-    assert dm.title == copy_text(
+    [direct_message] = report.reporter.dms
+    assert direct_message.title == copy_text(
         "report.ui.responses.ticket.title", each_locale, ticket="KEIKO-1234"
     )
-    fields = {field.name: field.value for field in dm.fields}
+    fields = {field.name: field.value for field in direct_message.fields}
     assert fields[
         copy_text("report.ui.responses.ticket.fields.command.title", each_locale)
     ] == (modal_text("other_label", each_locale))
@@ -626,6 +626,10 @@ def no_send_messages_in_threads(report):
     report.channel.thread_posts_refused = refused()
 
 
+def warnings_logged(caplog):
+    return [record for record in caplog.records if record.levelname == "WARNING"]
+
+
 @pytest.mark.parametrize(
     "refuses",
     [
@@ -657,10 +661,6 @@ async def test_without_threads_the_answer_lands_under_the_ticket_with_one_warnin
         "report.ui.responses.answered.title", "pt-br"
     )
     assert errors_logged(caplog) == []
-
-
-def warnings_logged(caplog):
-    return [record for record in caplog.records if record.levelname == "WARNING"]
 
 
 async def the_ticket_is_deleted(report, ticket):
@@ -713,10 +713,10 @@ async def test_the_report_dms_carry_the_support_server_their_footer_names(
     await click_status(report, ticket, "review")
 
     assert len(report.reporter.inbox) == 2
-    for dm in report.reporter.inbox:
+    for direct_message in report.reporter.inbox:
         links = [
             item.url
-            for item in dm.registered_items
+            for item in direct_message.registered_items
             if isinstance(item, discord.ui.Button) and item.url
         ]
         assert links == [Commands.SUPPORT_SERVER_URL]

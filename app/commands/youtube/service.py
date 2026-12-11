@@ -2,8 +2,9 @@
 channel."""
 
 import random
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, List, Mapping, Optional, Sequence, Tuple
+from typing import Any
 
 import discord
 
@@ -58,7 +59,7 @@ async def count_servers_following(youtuber: str) -> int:
     return len(following) - await data().guild_settings.count_absent(following)
 
 
-async def find_guilds_by_youtuber(youtuber: str) -> List[Document]:
+async def find_guilds_by_youtuber(youtuber: str) -> list[Document]:
     """The notifications of every server announcing the youtuber's videos, while on."""
     return await data().guild_cogs.find_cogs_by_option(
         "notifications_youtube_video",
@@ -266,7 +267,7 @@ def watch_on_youtube(
 
 
 async def send_notification_preview(
-    interaction: discord.Interaction, responses: List[Document]
+    interaction: discord.Interaction, responses: list[Document]
 ) -> None:
     """The video announcement as it will arrive, one written message per click, its
     mention written but pinging nobody, over its embed and its link button."""
@@ -286,7 +287,7 @@ async def send_notification_preview(
 
 async def build_preview_embed(
     youtuber: str, locale: str
-) -> Tuple[Optional[discord.Embed], str]:
+) -> tuple[discord.Embed | None, str]:
     """The very embed a new video announcement carries, drawn for this channel with an
     example video, and the channel's name as YouTube shows it, the handle when it
     shows none."""
@@ -316,7 +317,7 @@ async def build_preview_embed(
     return embed, str(youtuber_info.get("title") or youtuber)
 
 
-def video_messages(notice: Mapping[str, Any], locale: str) -> List[str]:
+def video_messages(notice: Mapping[str, Any], locale: str) -> list[str]:
     """The messages a notice picks from: the admin's own, or Keiko's default in
     `locale` while the notice keeps it."""
     default = ml("notifications_youtube_video.ui.announcement.message", locale)
@@ -344,14 +345,14 @@ def parse_streamer_message(message: str, youtuber: str, video_link: str) -> str:
 
 
 async def subscribe_youtube_new_video(
-    interaction: Optional[discord.Interaction], response: Mapping[str, Any]
+    interaction: discord.Interaction | None, response: Mapping[str, Any]
 ) -> None:
     """Follow on YouTube's hub the youtuber a server starts announcing."""
     await hub.follow_channel(item_values(response)["youtuber"], interaction)
 
 
 async def unsubscribe_youtube_new_video(
-    interaction: Optional[discord.Interaction], notification: Mapping[str, Any]
+    interaction: discord.Interaction | None, notification: Mapping[str, Any]
 ) -> None:
     """Let go on YouTube's hub of a youtuber no server follows any more."""
     await hub.unfollow_channel(item_values(notification)["youtuber"], interaction)

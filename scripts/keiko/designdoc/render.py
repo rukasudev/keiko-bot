@@ -15,6 +15,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from app.core.commands import REPOSITORY, strict_yaml
 from scripts.keiko.designdoc.assets import (
     FOLDER,
     KEIKO,
@@ -34,8 +35,6 @@ from scripts.keiko.designdoc.source import (
 from scripts.keiko.yamldoc.files import Reading, read_file
 from scripts.keiko.yamldoc.page import text_file
 from scripts.keiko.yamldoc.schema import Model, Schema, read_schema
-
-from app.core.commands import REPOSITORY, strict_yaml
 
 LANGUAGES = REPOSITORY / "app" / "languages"
 VOCABULARY = REPOSITORY / "app" / "forms" / "vocabulary.yml"
@@ -160,8 +159,6 @@ class _Build:
             "payloads": self.payloads,
             "media": dict(sorted(self.media.items())),
         }
-
-    # stories -------------------------------------------------------------
 
     def stories(self) -> list[Plain]:
         groups: dict[tuple[str, str], dict[str, Plain]] = {}
@@ -295,8 +292,6 @@ class _Build:
             self.seen[text] = len(self.payloads)
             self.payloads.append(made)
         return self.seen[text]
-
-    # foundations ---------------------------------------------------------
 
     def foundations(self) -> Plain:
         tokens = self.catalog.tokens
@@ -479,8 +474,6 @@ class _Build:
                 {"style": style, "emoji": emoji, "count": count}
             )
         return found
-
-    # components ----------------------------------------------------------
 
     def component(
         self,
@@ -675,8 +668,6 @@ class _Build:
             return {"about": "part", "focus": focus}
         return {"about": "away", "focus": {}, "why": state["away"]}
 
-    # flows, screens, commands --------------------------------------------
-
     def flows(
         self, stories: Sequence[Plain], components: Sequence[Plain]
     ) -> list[Plain]:
@@ -741,12 +732,12 @@ class _Build:
         top = 0
         for _walk, places in sorted(walks.items()):
             met: list[tuple[str, int] | None] = []
-            at = 0
+            position = 0
             for component in wanted:
                 index = next(
                     (
                         index
-                        for index in range(at, len(places))
+                        for index in range(position, len(places))
                         if self.matches(
                             component, states[places[index][0]][places[index][1]]
                         )
@@ -754,7 +745,7 @@ class _Build:
                     None,
                 )
                 met.append(places[index] if index is not None else None)
-                at = index + 1 if index is not None else at
+                position = index + 1 if index is not None else position
             count = sum(1 for place in met if place is not None)
             if count > top:
                 best, top = met, count
@@ -965,6 +956,20 @@ def _command_names() -> dict[str, dict[str, str]]:
     return found
 
 
+def _schema_of(pick: Mapping[str, Any]) -> str:
+    return "copy.yml" if pick["at"] == "response" else "form.yml"
+
+
+def _kinds_name(address: str) -> str:
+    owner, field_name = PICKED_AT[address]
+    schema = _schema("form.yml")
+    field = schema.models[owner].field(field_name)
+    assert field is not None
+    target = schema.target(field.shape)
+    assert target is not None
+    return target.name
+
+
 @cache
 def _schema(kind: str) -> Schema:
     if kind == "copy.yml":
@@ -975,20 +980,6 @@ def _schema(kind: str) -> Schema:
     from app.forms.form.form_yaml import FormFile
 
     return read_schema(FormFile)
-
-
-def _schema_of(pick: Mapping[str, Any]) -> str:
-    return "copy.yml" if pick["at"] == "response" else "form.yml"
-
-
-def _kinds_name(at: str) -> str:
-    owner, field_name = PICKED_AT[at]
-    schema = _schema("form.yml")
-    field = schema.models[owner].field(field_name)
-    assert field is not None
-    target = schema.target(field.shape)
-    assert target is not None
-    return target.name
 
 
 def _picked_model(pick: Mapping[str, Any]) -> Model | None:
@@ -1005,17 +996,17 @@ def _picked_model(pick: Mapping[str, Any]) -> Model | None:
 
 
 def _picked(pick: Mapping[str, Any]) -> str:
-    at = pick["at"]
+    address = pick["at"]
     if pick["type"]:
         where = {"step": "a form's `steps`", "section": "a card's `sections`"}.get(
-            at, at
+            address, address
         )
         return f"`type: {pick['type']}` in {where}"
 
     where = {
         "group": "a root group",
         "response": "a Response block of a copy file",
-    }.get(at, at)
+    }.get(address, address)
     return f"`{pick['key']}` on {where}"
 
 
@@ -1027,6 +1018,10 @@ def _key_says(key: str, models: Sequence[Model]) -> str:
     return ""
 
 
+def _fact_says(fact: str) -> str:
+    return _facts().get(fact, "")
+
+
 @cache
 def _facts() -> dict[str, str]:
     document = strict_yaml(GLOBAL.read_text(encoding="utf-8"), GLOBAL.name)
@@ -1034,10 +1029,6 @@ def _facts() -> dict[str, str]:
         f"global.facts.{name}": str(spec.get("description", ""))
         for name, spec in (document.get("facts") or {}).items()
     }
-
-
-def _fact_says(fact: str) -> str:
-    return _facts().get(fact, "")
 
 
 @cache
@@ -1147,6 +1138,60 @@ def _buttons(node: Any) -> Iterator[Plain]:
             yield from _buttons(value)
 
 
+def located(needles: Sequence[str], payload: Plain) -> list[int] | None:
+    """Where the texts `needles` sit in `payload`: its container and the first and
+    last child of the shortest run of its blocks that shows every one, or else the
+    one component outside a container that shows them (a row of buttons)."""
+    items = payload.get("components") or []
+    if not needles:
+        return None
+
+    for index, item in enumerate(items):
+        if item.get("type") != 17:
+            continue
+        children = item.get("components") or []
+        blocks = _blocks(children)
+        texts = ["\n".join(_said(children[start : end + 1])) for start, end in blocks]
+        found = [
+            next(
+                (position for position, text in enumerate(texts) if needle in text),
+                None,
+            )
+            for needle in needles
+        ]
+        if None not in found:
+            numbers = [position for position in found if position is not None]
+            start, end = blocks[min(numbers)][0], blocks[max(numbers)][1]
+            return [index, *_trimmed(children, start, end)]
+    for index, item in enumerate(items):
+        said = "\n".join(_said([item]))
+        if item.get("type") != 17 and all(needle in said for needle in needles):
+            return [index]
+    return None
+
+
+def _trimmed(children: Sequence[Plain], start: int, end: int) -> tuple[int, int]:
+    """The run without a leading subtitle, when the run holds more than it."""
+    first = children[start]
+    content = first.get("content") if first.get("type") == 10 else None
+    if end > start and isinstance(content, str) and content.startswith("## "):
+        return start + 1, end
+    return start, end
+
+
+def _blocks(children: Sequence[Plain]) -> list[tuple[int, int]]:
+    """The runs of a container's children between its separators, first and last
+    index of each."""
+    blocks: list[tuple[int, int]] = []
+    start = 0
+    for index, child in enumerate([*children, {"type": 14}]):
+        if child.get("type") == 14:
+            if index > start:
+                blocks.append((start, index - 1))
+            start = index + 1
+    return blocks
+
+
 def _said(children: Iterable[Plain]) -> Iterator[str]:
     """Every text a part of a card shows: its texts, its buttons' labels, its selects'
     placeholders and options."""
@@ -1171,57 +1216,6 @@ def _selects(node: Any) -> Iterator[Plain]:
     elif isinstance(node, list):
         for value in node:
             yield from _selects(value)
-
-
-def _blocks(children: Sequence[Plain]) -> list[tuple[int, int]]:
-    """The runs of a container's children between its separators, first and last
-    index of each."""
-    blocks: list[tuple[int, int]] = []
-    start = 0
-    for index, child in enumerate([*children, {"type": 14}]):
-        if child.get("type") == 14:
-            if index > start:
-                blocks.append((start, index - 1))
-            start = index + 1
-    return blocks
-
-
-def _trimmed(children: Sequence[Plain], start: int, end: int) -> tuple[int, int]:
-    """The run without a leading subtitle, when the run holds more than it."""
-    first = children[start]
-    content = first.get("content") if first.get("type") == 10 else None
-    if end > start and isinstance(content, str) and content.startswith("## "):
-        return start + 1, end
-    return start, end
-
-
-def located(needles: Sequence[str], payload: Plain) -> list[int] | None:
-    """Where the texts `needles` sit in `payload`: its container and the first and
-    last child of the shortest run of its blocks that shows every one, or else the
-    one component outside a container that shows them (a row of buttons)."""
-    items = payload.get("components") or []
-    if not needles:
-        return None
-
-    for index, item in enumerate(items):
-        if item.get("type") != 17:
-            continue
-        children = item.get("components") or []
-        blocks = _blocks(children)
-        texts = ["\n".join(_said(children[start : end + 1])) for start, end in blocks]
-        found = [
-            next((at for at, text in enumerate(texts) if needle in text), None)
-            for needle in needles
-        ]
-        if None not in found:
-            numbers = [at for at in found if at is not None]
-            start, end = blocks[min(numbers)][0], blocks[max(numbers)][1]
-            return [index, *_trimmed(children, start, end)]
-    for index, item in enumerate(items):
-        said = "\n".join(_said([item]))
-        if item.get("type") != 17 and all(needle in said for needle in needles):
-            return [index]
-    return None
 
 
 def markdown(page: Plain) -> dict[str, str]:
@@ -1344,8 +1338,8 @@ def _md_styles(styles: Plain) -> list[str]:
 def _md_foundations(foundations: Plain) -> list[str]:
     out = ["### Colours", "", "| Name | Hex | Use |", "|---|---|---|"]
     out += [
-        f"| `{c['name']}` | `#{c['hex']}` | {c['use']} |"
-        for c in foundations["colours"]
+        f"| `{colour['name']}` | `#{colour['hex']}` | {colour['use']} |"
+        for colour in foundations["colours"]
     ]
     out += [
         "",
@@ -1357,8 +1351,8 @@ def _md_foundations(foundations: Plain) -> list[str]:
         "|---|---|---|",
     ]
     out += [
-        f"| `{p['name']}` | `#{p['hex']}` | {p['use']} |"
-        for p in foundations["platforms"]
+        f"| `{platform['name']}` | `#{platform['hex']}` | {platform['use']} |"
+        for platform in foundations["platforms"]
     ]
     out += [
         "",
@@ -1371,15 +1365,18 @@ def _md_foundations(foundations: Plain) -> list[str]:
         "|---|---|---|",
     ]
     out += [
-        f"| `{p['name']}` | `#{p['hex']}` | {p['use']} |" for p in foundations["paint"]
+        f"| `{paint['name']}` | `#{paint['hex']}` | {paint['use']} |"
+        for paint in foundations["paint"]
     ]
     out += ["", "### Pictures", "", "| Name | File | Use |", "|---|---|---|"]
     out += [
-        f"| `{p['name']}` | `{p['file']}` | {p['use']} |"
-        for p in foundations["pictures"]
+        f"| `{picture['name']}` | `{picture['file']}` | {picture['use']} |"
+        for picture in foundations["pictures"]
     ]
     out += ["", "### Text roles", "", "| Role | Markdown |", "|---|---|"]
-    out += [f"| `{r['role']}` | `{r['syntax']}` |" for r in foundations["text"]]
+    out += [
+        f"| `{role['role']}` | `{role['syntax']}` |" for role in foundations["text"]
+    ]
     out += [
         "",
         "### Buttons",

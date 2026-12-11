@@ -9,26 +9,25 @@ Guaranteed: each of the three writers stores the name Discord shows; a post refr
 name that changed; a member Discord no longer has is named by the stored copy in the
 log, and gets no post.
 """
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.data import wait
-from app.core.servers import set_feature_enabled
-from app.commands.birthdays.service import find_birthday, save_birthday_config
-from app.commands.birthdays import service as birthdays_service
 from app.commands.birthdays import celebration as birthday_handler
-from tests.behavioral.flows.birthdays import (
-    complete_member_card,
-    birthday_guild,
-    seed_config,
-)
+from app.commands.birthdays import service as birthdays_service
+from app.commands.birthdays.service import find_birthday, save_birthday_config
+from app.core.servers import set_feature_enabled
+from app.data import wait
 from tests.behavioral.flows.birthdays import (
     PERSONAL_GUILD_ID,
     PERSONAL_USER_ID,
+    birthday_guild,
+    complete_member_card,
     personal_interaction,
     run_birthday_command,
+    seed_config,
 )
 from tests.generators.birthdays import saved_birthday
 from tests.generators.moderations import recorded_server
@@ -57,9 +56,9 @@ async def test_the_birthday_command_keeps_the_members_name(birthday_command_on):
 
 async def test_the_panels_add_keeps_the_picked_members_name(scenario_factory, deps):
     await seed_config(deps)
-    scenario = await scenario_factory(locale="pt-br", guild=birthday_guild()).start_command(
-        "reminders_birthday"
-    )
+    scenario = await scenario_factory(
+        locale="pt-br", guild=birthday_guild()
+    ).start_command("reminders_birthday")
     await scenario.click("add")
     await scenario.select_option("Amiga", target="user")
     await complete_member_card(scenario, "pt-br")
@@ -86,7 +85,9 @@ def birthday_server(deps, monkeypatch):
 
 async def test_a_post_refreshes_a_name_that_changed(birthday_server):
     create_member(birthday_server, id=555, name="Bea")
-    saved_birthday(str(GUILD), "555", "05-12", reminder_id="4001", display_name="Beatriz")
+    saved_birthday(
+        str(GUILD), "555", "05-12", reminder_id="4001", display_name="Beatriz"
+    )
 
     await birthday_handler.process_birthday_webhook("4001", "05-12")
 

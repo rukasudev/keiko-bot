@@ -2,34 +2,34 @@
 document in guild.cogs): what /setup, its permissions report, the panel, the runtime
 cache and the guild leave read, and what every lifecycle commit, Disable included,
 writes."""
+
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import discord
 import pytest
-
-from app.core.commands import setup_features
-from app.constants import ViewConstants
 from pymongo.errors import AutoReconnect
 from redis.exceptions import ConnectionError as RedisConnectionError
 
-from app.data import data, wait
-from app.core import cache
-from app.core.servers import set_feature_enabled
-from app.core.utils import ml
 from app.commands.birthdays.service import save_birthday_config
 from app.commands.setup import service as setup_service
 from app.commands.setup.service import category_page, permissions_screen
+from app.constants import ViewConstants
+from app.core import cache
+from app.core.commands import setup_features
+from app.core.servers import set_feature_enabled
+from app.core.utils import ml
+from app.data import data, wait
 from app.forms.features import feature_for
 from app.forms.features.feature import CommitContext, OpenContext
 from app.forms.form.form_state import Answer
+from tests.behavioral.flows.common import delete_feature
+from tests.behavioral.harness.locators import walk_items
+from tests.generators.moderations import recorded_server, seed_cog, stored_cog
 from tests.helpers.activation import setup_row_text
 from tests.helpers.components import card_rows
 from tests.helpers.permissions import EVERYTHING
 from tests.helpers.permissions import guild as server
-from tests.behavioral.flows.common import delete_feature
-from tests.behavioral.harness.locators import walk_items
-from tests.generators.moderations import recorded_server, seed_cog, stored_cog
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.regression]
 
@@ -72,10 +72,10 @@ def context(document=None):
 
 async def setup_row(command_key):
     """The row of `command_key` on the /setup page that lists it, its category's."""
-    spec = next(
-        feature for feature in setup_features() if feature.key == command_key
-    )
-    siblings = [feature for feature in setup_features() if feature.category == spec.category]
+    spec = next(feature for feature in setup_features() if feature.key == command_key)
+    siblings = [
+        feature for feature in setup_features() if feature.category == spec.category
+    ]
     number = siblings.index(spec) // ViewConstants.SETUP_PAGE_SIZE
     page = await category_page(GUILD_ID, spec.category, number)
     return row_of(page, command_key)
@@ -168,13 +168,17 @@ async def test_after_pause_setup_shows_the_feature_paused_not_to_set_up(
     row = await setup_row("block_links")
 
     assert row.accessory.label == MANAGE, "a paused feature is still set up"
-    assert subtext_of(row) == setup_row_text(
-        "block_links", "pt-br", "paused"
-    ), "and it says paused"
+    assert subtext_of(row) == setup_row_text("block_links", "pt-br", "paused"), (
+        "and it says paused"
+    )
 
 
 async def test_a_feature_saved_without_the_old_flag_is_set_up(deps):
-    seed_cog(deps.mongo_client, "stream_elements_commands", {"guild_id": GUILD_ID, "enabled": True, "streamer": "shroud"})
+    seed_cog(
+        deps.mongo_client,
+        "stream_elements_commands",
+        {"guild_id": GUILD_ID, "enabled": True, "streamer": "shroud"},
+    )
 
     row = await setup_row("stream_elements_commands")
 
@@ -198,7 +202,9 @@ async def test_the_panel_reads_a_document_without_enabled_as_paused(deps):
         OpenContext(GUILD_ID, "555", "pt-br")
     )
 
-    assert opened.panel.enabled is False, "the panel offered Pause for a feature that is off"
+    assert opened.panel.enabled is False, (
+        "the panel offered Pause for a feature that is off"
+    )
 
 
 async def test_setup_reads_a_document_without_enabled_as_paused(deps):
@@ -217,11 +223,17 @@ async def test_every_change_writes_only_the_document(deps):
     key = "default_roles"
 
     await feature.commit("setup", {"answers": answers}, context())
-    assert (await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, key))["enabled"] is True
+    assert (await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, key))[
+        "enabled"
+    ] is True
     await feature.commit("pause", {}, context(AUTO_ROLES))
-    assert (await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, key))["enabled"] is False
+    assert (await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, key))[
+        "enabled"
+    ] is False
     await feature.commit("unpause", {}, context(AUTO_ROLES))
-    assert (await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, key))["enabled"] is True
+    assert (await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, key))[
+        "enabled"
+    ] is True
     await feature.commit("disable", {}, context(AUTO_ROLES))
     assert await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, key) is None
     assert deps.mongo_client.guild.moderations.count_documents({}) == 0, (
@@ -242,11 +254,11 @@ async def test_a_failed_pause_leaves_the_cache_agreeing_with_the_document(
     monkeypatch.setattr(deps.data.guild_cogs, "update_cog_by_guild", refused)
 
     with pytest.raises(AutoReconnect):
-        await feature_for("block_links").commit(
-            "pause", {}, context(BLOCK_LINKS)
-        )
+        await feature_for("block_links").commit("pause", {}, context(BLOCK_LINKS))
 
-    assert (await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, "block_links"))["enabled"] is True
+    assert (await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, "block_links"))[
+        "enabled"
+    ] is True
     assert (await cache.read_cog_data(GUILD_ID, "block_links"))["answer"], (
         "the pause was not saved and the cache said block links was off"
     )
@@ -335,7 +347,9 @@ async def test_disable_drops_the_cached_settings_once(deps, monkeypatch):
 
     await feature_for("block_links").commit("disable", {}, context(BLOCK_LINKS))
 
-    assert len(dropped) == 1, f"Disable dropped the block links cache {len(dropped)} times"
+    assert len(dropped) == 1, (
+        f"Disable dropped the block links cache {len(dropped)} times"
+    )
     assert await cache.read_cog_data(GUILD_ID, "block_links") is None
 
 
@@ -413,18 +427,19 @@ def events(monkeypatch):
 def seed_left_guild(deps):
     """Block links, welcome and StreamElements on, and Twitch already paused."""
     recorded_server(deps.mongo_client, LEFT_GUILD_ID)
-    on = {"guild_id": LEFT_GUILD_ID, "enabled": True}
+    turned_on = {"guild_id": LEFT_GUILD_ID, "enabled": True}
     for key in (
         "block_links",
         "welcome_messages",
         "stream_elements_commands",
     ):
-        seed_cog(deps.mongo_client, key, dict(on))
-    seed_cog(deps.mongo_client, "notifications_twitch", {**on, "enabled": False})
+        seed_cog(deps.mongo_client, key, dict(turned_on))
+    seed_cog(deps.mongo_client, "notifications_twitch", {**turned_on, "enabled": False})
     return SimpleNamespace(
         id=int(LEFT_GUILD_ID),
         member_count=12,
-        owner=None, owner_id=313,
+        owner=None,
+        owner_id=313,
     )
 
 
@@ -432,9 +447,9 @@ async def assert_nothing_on(deps):
     still_on = [
         key
         for key in FEATURES
-        if (
-            await data().guild_cogs.find_cog_by_guild_id(LEFT_GUILD_ID, key) or {}
-        ).get("enabled")
+        if (await data().guild_cogs.find_cog_by_guild_id(LEFT_GUILD_ID, key) or {}).get(
+            "enabled"
+        )
     ]
     assert still_on == [], f"features still on in a guild Keiko left: {still_on}"
     server = await data().guild_settings.find_settings(LEFT_GUILD_ID)
@@ -511,5 +526,8 @@ def test_a_server_holds_one_document_per_cog_by_its_id(deps):
 def test_turning_on_a_feature_a_server_never_saved_creates_nothing(deps):
     wait(set_feature_enabled(UNRECORDED_GUILD_ID, "block_links", True))
 
-    assert wait(data().guild_cogs.find_cog_by_guild_id(UNRECORDED_GUILD_ID, "block_links")) is None
+    assert (
+        wait(data().guild_cogs.find_cog_by_guild_id(UNRECORDED_GUILD_ID, "block_links"))
+        is None
+    )
     assert deps.mongo_client.guild.moderations.count_documents({}) == 0

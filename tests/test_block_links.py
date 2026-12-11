@@ -88,7 +88,10 @@ class TestBlockLinksCheckMessage:
             guild,
             mode="allow_all",
             custom_links=[
-                {"link": {"value": "bit.ly/golpe"}, "match_type": {"_raw_value": "exact"}}
+                {
+                    "link": {"value": "bit.ly/golpe"},
+                    "match_type": {"_raw_value": "exact"},
+                }
             ],
         )
         msg = create_message(channel, member, "corre em bit.ly/golpe")
@@ -97,7 +100,9 @@ class TestBlockLinksCheckMessage:
 
         msg.assert_deleted()
 
-    @pytest.mark.parametrize("saved", [None, {"enabled": False}], ids=["unset", "disabled"])
+    @pytest.mark.parametrize(
+        "saved", [None, {"enabled": False}], ids=["unset", "disabled"]
+    )
     async def test_nothing_happens_when_block_links_is_not_on(
         self, deps, guild, channel, member, saved
     ):
@@ -128,9 +133,7 @@ class TestBlockLinksEditedMessages:
     async def test_blocks_a_link_added_by_editing_the_message(
         self, deps, guild, bot, channel, member
     ):
-        """Bug reportado: mandar uma mensagem sem link e depois edita-la
-        incluindo um link burlava o bloqueio, porque so existia listener
-        de on_message."""
+        """A message sent without a link and then edited to hold one is deleted."""
         await block(deps, guild)
         msg = channel.register_message(
             create_message(channel, member, "Agora vai https://spam-site.com")
@@ -138,7 +141,10 @@ class TestBlockLinksEditedMessages:
         bot.get_channel = MagicMock(return_value=channel)
 
         await check_edited_message(
-            bot, edit(guild, channel, msg.id, {"content": "Agora vai https://spam-site.com"})
+            bot,
+            edit(
+                guild, channel, msg.id, {"content": "Agora vai https://spam-site.com"}
+            ),
         )
 
         msg.assert_deleted()
@@ -177,7 +183,7 @@ class TestBlockLinksEditedMessages:
 
 
 class TestBlockLinksRecords:
-    """O que eu bloqueei fica registrado para a listagem e as estatisticas."""
+    """What Keiko blocked is recorded for the list and the statistics."""
 
     @pytest.fixture(autouse=True)
     async def youtube_allowed(self, deps, guild):
@@ -208,10 +214,12 @@ class TestBlockLinksRecords:
     async def test_a_failed_deletion_is_recorded_as_not_deleted(
         self, guild, channel, member, monkeypatch
     ):
-        """Faltou permissao de apagar mensagens: o registro precisa existir
-        marcado como nao apagado, senao o dono do servidor nunca descobre."""
+        """A message Keiko could not delete is recorded as not deleted, so the server
+        owner can find out."""
         msg = create_message(channel, member, "https://spam-site.com")
-        monkeypatch.setattr(msg, "delete", AsyncMock(side_effect=RuntimeError("missing permissions")))
+        monkeypatch.setattr(
+            msg, "delete", AsyncMock(side_effect=RuntimeError("missing permissions"))
+        )
 
         with pytest.raises(RuntimeError):
             await check_message(str(guild.id), msg)
@@ -222,10 +230,11 @@ class TestBlockLinksRecords:
     async def test_recording_never_breaks_the_moderation(
         self, guild, channel, member, monkeypatch
     ):
-        """A escrita de auditoria e fail-soft: se o banco cair, a mensagem
-        ainda tem que ser apagada."""
+        """The message is still deleted when its record cannot be written."""
         msg = create_message(channel, member, "https://spam-site.com")
-        monkeypatch.setattr(analytics, "record", MagicMock(side_effect=RuntimeError("mongo down")))
+        monkeypatch.setattr(
+            analytics, "record", MagicMock(side_effect=RuntimeError("mongo down"))
+        )
 
         await check_message(str(guild.id), msg)
 
@@ -268,7 +277,9 @@ def _drawn(evaluation, locale):
 
 def _evaluate(content, cog=None, roles=(), channel="1"):
     return evaluate_message(
-        MessageSubject(author_role_ids=tuple(roles), channel_id=channel, content=content),
+        MessageSubject(
+            author_role_ids=tuple(roles), channel_id=channel, content=content
+        ),
         cog if cog is not None else _diagnosed_cog(),
         full=True,
     )
@@ -276,11 +287,15 @@ def _evaluate(content, cog=None, roles=(), channel="1"):
 
 def _check_copy(*, would_block=True, feature_state="active"):
     """The check's copy as the facts choose it: its title and its feature line."""
-    found, _ = i18n.resolved(CHECK, Response, {
-        "block_links.facts.would_block": would_block,
-        "global.facts.feature_state": feature_state,
-        "block_links.facts.mode": "",
-    })
+    found, _ = i18n.resolved(
+        CHECK,
+        Response,
+        {
+            "block_links.facts.would_block": would_block,
+            "global.facts.feature_state": feature_state,
+            "block_links.facts.mode": "",
+        },
+    )
     return found
 
 
@@ -304,9 +319,7 @@ def _picker_label(mode, locale):
 class TestDiagnosticFields:
     @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
     def test_always_answers_with_exactly_three_items(self, locale):
-        fields = _drawn(
-            _evaluate("https://spam.com"), locale
-        )
+        fields = _drawn(_evaluate("https://spam.com"), locale)
 
         assert list(fields) == ["feature", "exemptions", "links"]
         for name, value in fields.items():
@@ -321,8 +334,9 @@ class TestDiagnosticFields:
         exempt = _drawn(
             _evaluate(
                 "https://spam.com",
-                cog=_diagnosed_cog(allowed_roles={"values": ["77"]},
-                                   allowed_chats={"values": ["1"]}),
+                cog=_diagnosed_cog(
+                    allowed_roles={"values": ["77"]}, allowed_chats={"values": ["1"]}
+                ),
                 roles=("77",),
             ),
             locale,
@@ -345,8 +359,11 @@ class TestDiagnosticFields:
 
         assert value.splitlines() == [
             _check_line(
-                "links", "allowed_by_popular", "pt-br",
-                link="https://youtube.com/watch?v=1", rule="youtube.com",
+                "links",
+                "allowed_by_popular",
+                "pt-br",
+                link="https://youtube.com/watch?v=1",
+                rule="youtube.com",
             ),
             _check_line("links", "blocked_no_rule", "pt-br", link="https://spam.com"),
         ]
@@ -363,17 +380,15 @@ class TestDiagnosticFields:
         paused = _drawn(
             _evaluate("https://spam.com", cog=_diagnosed_cog(enabled=False)), "pt-br"
         )["feature"]
-        missing = _drawn(
-            _evaluate("https://spam.com", cog={}), "pt-br"
-        )["feature"]
+        missing = _drawn(_evaluate("https://spam.com", cog={}), "pt-br")["feature"]
 
         assert paused != missing
-        assert paused == _check_copy(feature_state="paused").fields["feature"].value.get(
-            "pt-br"
-        )
-        assert missing == _check_copy(
-            feature_state="not_configured"
-        ).fields["feature"].value.get("pt-br")
+        assert paused == _check_copy(feature_state="paused").fields[
+            "feature"
+        ].value.get("pt-br")
+        assert missing == _check_copy(feature_state="not_configured").fields[
+            "feature"
+        ].value.get("pt-br")
 
     def test_mode_is_named_with_the_same_label_the_picker_shows(self):
         value = _drawn(_evaluate("https://spam.com"), "pt-br")["feature"]

@@ -4,6 +4,7 @@ reactions) and posted in its channel, and what a member sees on a posted menu of
 kind (their own select, a reaction): the menu's message to them, or the reason it was
 refused.
 """
+
 from tests.behavioral.flows.common import abandon, back_to_intro, seed_document
 from tests.behavioral.flows.reaction_roles import (
     COLOURS_MENU,

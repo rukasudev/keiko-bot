@@ -2,10 +2,11 @@
 
 import functools
 import time
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from types import TracebackType
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Type
+from typing import Any
 
 from pymongo import ReadPreference
 from pymongo.client_session import ClientSession
@@ -18,14 +19,14 @@ from pymongo.write_concern import WriteConcern
 from app.config import app_version
 from app.constants import Migrations as constants
 
-Spec = Dict[str, Any]
+Spec = dict[str, Any]
 
 
 def index(
     *fields: str,
     unique: bool = False,
-    partial: Optional[Mapping[str, Any]] = None,
-    name: Optional[str] = None,
+    partial: Mapping[str, Any] | None = None,
+    name: str | None = None,
 ) -> Spec:
     """An index on `fields` in order, a field written `-field` sorting descending."""
     spec: Spec = {
@@ -43,7 +44,7 @@ def index(
     return spec
 
 
-def ttl(field_name: str, days: Optional[int] = None, seconds: int = 0) -> Spec:
+def ttl(field_name: str, days: int | None = None, seconds: int = 0) -> Spec:
     """An index removing a document `days` plus `seconds` after its `field_name`."""
     expire_after = (days or 0) * constants.DAY_SECONDS + seconds
     return {"key": [[field_name, 1]], "expireAfterSeconds": expire_after}
@@ -63,7 +64,7 @@ class BudgetExceeded(Exception):
 
 
 class TransactionMisuse(Exception):
-    """A data file entered `begin(db)` twice, or returned without entering it."""
+    """A data file entered `begin(run)` twice, or returned without entering it."""
 
 
 @dataclass
@@ -72,21 +73,21 @@ class DataRun:
     budget, and what its transaction counted and listed."""
 
     client: Any
-    entry: Dict[str, Any]
+    entry: dict[str, Any]
     dry_run: bool
     budget_seconds: float
     began: float = field(default_factory=time.monotonic)
     entered: int = 0
-    counts: Dict[str, int] = field(default_factory=dict)
-    notes: Dict[str, List[str]] = field(default_factory=dict)
+    counts: dict[str, int] = field(default_factory=dict)
+    notes: dict[str, list[str]] = field(default_factory=dict)
 
 
 def ledger_entry(
     identity: Mapping[str, Any],
     counts: Mapping[str, int],
     seconds: float,
-    notes: Optional[Mapping[str, Sequence[str]]] = None,
-) -> Dict[str, Any]:
+    notes: Mapping[str, Sequence[str]] | None = None,
+) -> dict[str, Any]:
     """The ledger document of one applied file: its identity and how the run went."""
     entry = {
         **identity,
@@ -111,6 +112,7 @@ class Bound:
         found = getattr(self._target, name)
         if isinstance(found, (Database, Collection)):
             return Bound(found, self._session)
+
         if not callable(found):
             return found
 
@@ -136,8 +138,8 @@ class Transaction:
         self,
         client: Any,
         session: ClientSession,
-        counts: Dict[str, int],
-        notes: Dict[str, List[str]],
+        counts: dict[str, int],
+        notes: dict[str, list[str]],
     ) -> None:
         self._client = client
         self._session = session
@@ -163,7 +165,7 @@ class Transaction:
             listed.append(str(value))
 
 
-def transaction_options() -> Dict[str, Any]:
+def transaction_options() -> dict[str, Any]:
     """How every migration transaction reads, writes and bounds its commit."""
     return {
         "read_concern": ReadConcern("snapshot"),
@@ -179,13 +181,13 @@ class TransactionBlock:
 
     def __init__(self, run: DataRun) -> None:
         self.run = run
-        self.session: Optional[ClientSession] = None
+        self.session: ClientSession | None = None
         self.started = 0.0
 
     def __enter__(self) -> Transaction:
         if self.run.entered:
             raise TransactionMisuse(
-                f"{self.run.entry['_id']} entered begin(db) twice:"
+                f"{self.run.entry['_id']} entered begin(run) twice:"
                 " a data file is one transaction"
             )
         self.run.entered += 1
@@ -198,9 +200,9 @@ class TransactionBlock:
 
     def __exit__(
         self,
-        kind: Optional[Type[BaseException]],
-        error: Optional[BaseException],
-        trace: Optional[TracebackType],
+        kind: type[BaseException] | None,
+        error: BaseException | None,
+        trace: TracebackType | None,
     ) -> None:
         session = self.session
         assert session is not None
@@ -208,6 +210,7 @@ class TransactionBlock:
             if error is not None:
                 session.abort_transaction()
                 return
+
             self._finish(session)
         finally:
             session.end_session()
@@ -231,6 +234,7 @@ class TransactionBlock:
         if self.run.dry_run:
             session.abort_transaction()
             return
+
         commit(session)
 
     def _check_budget(self) -> None:
@@ -243,9 +247,9 @@ class TransactionBlock:
             )
 
 
-def begin(db: DataRun) -> TransactionBlock:
-    """The one transaction of a data file, as `with begin(db) as tx:`."""
-    return TransactionBlock(db)
+def begin(run: DataRun) -> TransactionBlock:
+    """The one transaction of a data file, as `with begin(run) as transaction:`."""
+    return TransactionBlock(run)
 
 
 def insert_missing(collection: Any, documents: Sequence[Mapping[str, Any]]) -> int:

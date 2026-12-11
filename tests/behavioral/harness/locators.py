@@ -8,13 +8,15 @@ docs/form-configuration.md and the harness self-tests):
 4. no item callback at all — LayoutViews route clicks through
    `View.interaction_check` reading `interaction.data["custom_id"]`.
 """
+
 import re
-from typing import Any, Callable, Iterator, List, Optional
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import discord
 
-from app.forms.discord.interactions import decode
 from app.core.utils import ml
+from app.forms.discord.interactions import decode
 from tests.behavioral.harness.errors import LocatorError
 from tests.behavioral.harness.normalizer import named_custom_id
 
@@ -61,8 +63,11 @@ _CODEC_TARGETS = {
 }
 
 _SELECT_TYPES = (
-    discord.ui.Select, discord.ui.ChannelSelect, discord.ui.RoleSelect,
-    discord.ui.UserSelect, discord.ui.MentionableSelect,
+    discord.ui.Select,
+    discord.ui.ChannelSelect,
+    discord.ui.RoleSelect,
+    discord.ui.UserSelect,
+    discord.ui.MentionableSelect,
 )
 
 
@@ -70,6 +75,7 @@ def walk_items(view: Any) -> Iterator[Any]:
     """Depth-first over classic Views and LayoutView containers/sections."""
     if view is None:
         return
+
     for item in view.children:
         yield item
         for child in walk_items(item) if hasattr(item, "children") else []:
@@ -79,7 +85,7 @@ def walk_items(view: Any) -> Iterator[Any]:
             yield accessory
 
 
-def clickable_items(surface: Any) -> List[Any]:
+def clickable_items(surface: Any) -> list[Any]:
     """The items a user can actually interact with on `surface`.
 
     A FakeMessage carries `registered_items`, the snapshot taken when the
@@ -92,7 +98,7 @@ def clickable_items(surface: Any) -> List[Any]:
     return list(walk_items(surface))
 
 
-def clickable_targets(surface: Any) -> List[str]:
+def clickable_targets(surface: Any) -> list[str]:
     """Human-readable list of what could be clicked, for error messages."""
     targets = []
     for item in map(wrapped, clickable_items(surface)):
@@ -111,6 +117,7 @@ def _resolve_alias(target: str, locale) -> tuple:
     parts = target.split(":", 1)
     if parts[0] == "option" and len(parts) == 2:
         return [parts[1]], [], []
+
     alias = _ALIASES.get(target.lower())
     if alias:
         label_key, ids = alias
@@ -121,13 +128,11 @@ def _resolve_alias(target: str, locale) -> tuple:
         custom_ids.extend(ids)
     codecs = list(_CODEC_TARGETS.get(target.lower(), ()))
     if ":" in target and target not in codecs:
-        # A target that names an action and its argument matches the component
-        # carrying it, without an alias for every one of them.
         codecs.append(target)
     return labels, custom_ids, codecs
 
 
-def codec_target(item: Any) -> Optional[str]:
+def codec_target(item: Any) -> str | None:
     """`action[:arg]` of a component the new engine drew, else None."""
     component = decode(getattr(item, "custom_id", None) or "")
     return component.target if component else None
@@ -141,13 +146,13 @@ def codec_matches(item: Any, targets) -> bool:
     return component.target in targets or component.action in targets
 
 
-SectionKey = Callable[[Any], Optional[str]]
+SectionKey = Callable[[Any], str | None]
 
 # A card section is named by its key, never by its position on the card.
 SECTION_TARGETS = {"customize": "section", "reset": "reset"}
 
 
-def section_target(target: str) -> Optional[tuple]:
+def section_target(target: str) -> tuple | None:
     """(codec action, section key) of a card-section target, else None."""
     kind, _, key = target.partition(":")
     if kind in SECTION_TARGETS and key:
@@ -155,8 +160,9 @@ def section_target(target: str) -> Optional[tuple]:
     return None
 
 
-def _find_section_button(surface: Any, action: str, key: str,
-                         section_key: SectionKey) -> discord.ui.Button:
+def _find_section_button(
+    surface: Any, action: str, key: str, section_key: SectionKey
+) -> discord.ui.Button:
     sections = []
     for item in clickable_items(surface):
         component = decode(getattr(item, "custom_id", None) or "")
@@ -174,8 +180,9 @@ def _find_section_button(surface: Any, action: str, key: str,
     )
 
 
-def find_button(surface: Any, target: str, locale,
-                section_key: Optional[SectionKey] = None) -> discord.ui.Button:
+def find_button(  # noqa: C901
+    surface: Any, target: str, locale, section_key: SectionKey | None = None
+) -> discord.ui.Button:
     """The button `target` names on `surface`.
 
     `customize:<key>` / `reset:<key>` name a card section by its key, which
@@ -185,13 +192,14 @@ def find_button(surface: Any, target: str, locale,
     section = section_target(target)
     if section is not None:
         if section_key is None:
-            raise LocatorError(f"{target!r} names a card section: click it through "
-                               "the scenario, which knows the card on screen")
+            raise LocatorError(
+                f"{target!r} names a card section: click it through "
+                "the scenario, which knows the card on screen"
+            )
         return _find_section_button(surface, *section, section_key)
 
     if target.startswith("section:"):
-        # The manager panel gives every section its own edit button, all with
-        # the same label — the step it opens is what tells them apart.
+        # Every section's edit has the same label: the step it opens tells them apart.
         step_key = target.split(":", 1)[1]
         for item in items:
             if getattr(item, "step_key", None) == step_key:
@@ -222,7 +230,10 @@ def find_button(surface: Any, target: str, locale,
             return item
     if target.startswith("option:"):
         for item in items:
-            if isinstance(item, discord.ui.Button) and block_name(item).lower() in lowered:
+            if (
+                isinstance(item, discord.ui.Button)
+                and block_name(item).lower() in lowered
+            ):
                 return item
     raise LocatorError(
         f"no button matches target {target!r} "
@@ -240,9 +251,13 @@ def block_name(button: Any) -> str:
     section = getattr(button, "parent", None)
     if not isinstance(section, discord.ui.Section):
         return ""
+
     first = next(
-        (child.content for child in section.children
-         if isinstance(child, discord.ui.TextDisplay)),
+        (
+            child.content
+            for child in section.children
+            if isinstance(child, discord.ui.TextDisplay)
+        ),
         "",
     ).split("\n", 1)[0]
     found = BLOCK_NAME.fullmatch(first)
@@ -256,41 +271,48 @@ def wrapped(item: Any) -> Any:
     return item.item if isinstance(item, discord.ui.DynamicItem) else item
 
 
-def find_select(surface: Any, target: Optional[str]) -> Any:
+def find_select(surface: Any, target: str | None) -> Any:
     """The select `target` names on `surface` (its YAML key, custom id or
     placeholder), or the one select on it; a select Keiko routes by its custom id
     alone is returned as its dynamic item."""
     selects = [
-        item for item in clickable_items(surface) if isinstance(wrapped(item), _SELECT_TYPES)
+        item
+        for item in clickable_items(surface)
+        if isinstance(wrapped(item), _SELECT_TYPES)
     ]
     if not selects:
-        raise LocatorError(f"no select on screen. On screen: {clickable_targets(surface)}")
+        raise LocatorError(
+            f"no select on screen. On screen: {clickable_targets(surface)}"
+        )
     if target is None:
         if len(selects) == 1:
             return selects[0]
+
         raise LocatorError(
             f"{len(selects)} selects on screen, pass target= "
-            f"(placeholders: {[wrapped(s).placeholder for s in selects]})"
+            f"(placeholders: {[wrapped(candidate).placeholder for candidate in selects]})"
         )
     for select in selects:
         shown = wrapped(select)
         provided = getattr(shown, "_provided_custom_id", False)
         if provided and named_custom_id(shown, shown.custom_id) == target:
             return select
+
         if codec_target(shown) == f"draft:{target}":
             return select
+
         if (shown.placeholder or "").lower() == target.lower():
             return select
     raise LocatorError(
         f"no select matches target {target!r} "
-        f"(placeholders: {[wrapped(s).placeholder for s in selects]})"
+        f"(placeholders: {[wrapped(candidate).placeholder for candidate in selects]})"
     )
 
 
 def _has_custom_callback(item: Any) -> bool:
-    if "callback" in item.__dict__:            # pattern 1 (shadowed) and 3 (decorator wrapper)
+    if "callback" in item.__dict__:  # pattern 1 (shadowed) and 3 (decorator wrapper)
         return True
-    return type(item).callback is not discord.ui.Item.callback   # pattern 2 (subclass)
+    return type(item).callback is not discord.ui.Item.callback  # pattern 2 (subclass)
 
 
 async def dispatch_click(view: Any, button: discord.ui.Button, interaction) -> None:
@@ -311,14 +333,21 @@ async def dispatch_click(view: Any, button: discord.ui.Button, interaction) -> N
     if _has_custom_callback(button):
         await button.callback(interaction)
         return
+
     owner = button.view or view
     check = type(owner).interaction_check
-    base_checks = (discord.ui.View.interaction_check,
-                   getattr(discord.ui.LayoutView, "interaction_check",
-                           discord.ui.View.interaction_check))
+    base_checks = (
+        discord.ui.View.interaction_check,
+        getattr(
+            discord.ui.LayoutView,
+            "interaction_check",
+            discord.ui.View.interaction_check,
+        ),
+    )
     if check not in base_checks:
         await owner.interaction_check(interaction)
         return
+
     raise LocatorError(
         f"button {button.label!r} has no callback and its view "
         f"{type(owner).__name__} has no interaction_check router"

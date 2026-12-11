@@ -21,8 +21,8 @@ from app.core.calendar import span_label
 from app.core.dates import elapsed_label, full_date_label
 from app.core.jobs import hand_due_schedules
 from app.core.utils import ml
-from tests.behavioral.flows import roles
 from app.data import data
+from tests.behavioral.flows import roles
 from tests.behavioral.flows.common import (
     GUILD_ID,
     delete_feature,
@@ -31,8 +31,8 @@ from tests.behavioral.flows.common import (
     told_listed_again,
 )
 from tests.behavioral.harness.copy_keys import copy_text
-from tests.helpers.components import button_labels, card_texts
 from tests.generators import moderations
+from tests.helpers.components import button_labels, card_texts
 from tests.mocks.discord import create_guild, create_member
 
 pytestmark = pytest.mark.behavioral
@@ -93,7 +93,10 @@ async def test_after_confirmar_the_setup_asks_whether_to_give_the_roles_now(
     *_card, row = question.view.children
     assert [(button.label, button.style) for button in row.children] == [
         (copy_text(f"{QUESTION}.answers.now", "pt-br"), discord.ButtonStyle.primary),
-        (copy_text(f"{QUESTION}.answers.later", "pt-br"), discord.ButtonStyle.secondary),
+        (
+            copy_text(f"{QUESTION}.answers.later", "pt-br"),
+            discord.ButtonStyle.secondary,
+        ),
     ]
     assert _member_role(guild) not in friend.roles, "nothing is given before the yes"
     await scenario.confirm()
@@ -126,6 +129,10 @@ async def test_the_question_leaves_out_the_bots_when_they_get_no_role(scenario_f
     )
     assert body == members_only, body
     await scenario.finish()
+
+
+def _stored(scenario, guild):
+    return scenario.get_persisted("guild", roles.FORM, {"guild_id": str(guild.id)})
 
 
 async def test_a_setup_whose_question_is_turned_down_gives_the_roles_only_to_whoever_joins(
@@ -280,6 +287,10 @@ async def test_a_setup_with_a_rung_asks_before_giving_it_to_who_is_already_past_
     assert _member_role(guild) not in new.roles
 
 
+def _role(guild, name):
+    return next(role for role in guild.roles if role.name == name)
+
+
 async def test_a_setup_asks_its_questions_on_its_own_message_then_turns_on_there(
     scenario_factory,
 ):
@@ -348,13 +359,13 @@ async def test_sync_answers_on_its_own_question(scenario_factory, deps):
     panel = scenario.current_message
     sync = ml("default_roles.ui.buttons.sync.label", "pt-br")
 
-    await scenario.click(sync, on=panel)
+    await scenario.click(sync, on_message=panel)
     question = scenario.current_message
     await scenario.cancel()
 
     assert question.deleted
     assert scenario.live_messages == [panel]
-    await scenario.click(sync, on=panel)
+    await scenario.click(sync, on_message=panel)
     question = scenario.current_message
     await scenario.confirm()
     await scenario.finish()
@@ -404,10 +415,6 @@ async def test_the_first_rung_added_on_the_panel_asks_the_same_question(
 def _member_roles_needed(locale="pt-br"):
     label = copy_text("vocabulary.texts.roles_for_members", locale)
     return copy_text("errors.required_fields.message", locale, fields=f"**{label}**")
-
-
-def _stored(scenario, guild):
-    return scenario.get_persisted("guild", roles.FORM, {"guild_id": str(guild.id)})
 
 
 @pytest.mark.parametrize("chosen", ["nothing", "a rung", "bot roles"])
@@ -470,6 +477,11 @@ async def test_a_setup_saved_without_member_roles_asks_for_them_on_an_edit(
     await scenario.finish()
 
 
+def _stored_times(scenario, guild):
+    stored = scenario.get_persisted("guild", roles.FORM, {"guild_id": str(guild.id)})
+    return [item["time"]["value"] for item in stored["role_ladder"]["values"]]
+
+
 async def test_the_last_time_role_comes_off_a_setup_that_has_nothing_else(
     scenario_factory, deps
 ):
@@ -524,10 +536,6 @@ async def test_an_edit_of_the_join_roles_keeps_the_rungs(scenario_factory, deps)
     stored = scenario.get_persisted("guild", roles.FORM, {"guild_id": str(guild.id)})
     assert stored["role_ladder"] == roles.LADDER_ONLY["role_ladder"]
     await scenario.finish()
-
-
-def _role(guild, name):
-    return next(role for role in guild.roles if role.name == name)
 
 
 @pytest.mark.parametrize("answer", ["yes", "no"])
@@ -695,6 +703,20 @@ def _ladder_item(value):
     return f"⏳ **{label}**{optional}\n{value}"
 
 
+def _ladder_list(guild, amount, unit="days"):
+    """The time roles' title, and the one time role of `amount` `unit` for the member
+    role as the question after Confirmar words its rule."""
+    label = copy_text("default_roles.form.steps.role_ladder.title", "pt-br")
+    rule = span_label(amount, unit, lambda key: ml(key, "pt-br"))
+    line = copy_text(
+        "default_roles.ui.texts.ladder_rule",
+        "pt-br",
+        role=_member_role(guild).id,
+        rule=rule,
+    )
+    return label, line
+
+
 async def test_the_card_keeps_the_ladder_on_a_screen_of_its_own(scenario_factory):
     """The owner's marks (PR10 rounds 1 and 2, step 52): the card's optionals page
     shows the roles by time as one item beside Configurar, the empty value or each
@@ -725,20 +747,6 @@ async def test_the_card_keeps_the_ladder_on_a_screen_of_its_own(scenario_factory
         label_or_action=copy_text("vocabulary.texts.configure", "pt-br")
     )
     await scenario.finish()
-
-
-def _ladder_list(guild, amount, unit="days"):
-    """The time roles' title, and the one time role of `amount` `unit` for the member
-    role as the question after Confirmar words its rule."""
-    label = copy_text("default_roles.form.steps.role_ladder.title", "pt-br")
-    rule = span_label(amount, unit, lambda key: ml(key, "pt-br"))
-    line = copy_text(
-        "default_roles.ui.texts.ladder_rule",
-        "pt-br",
-        role=_member_role(guild).id,
-        rule=rule,
-    )
-    return label, line
 
 
 async def test_the_time_roles_read_the_same_list_on_the_card_the_review_and_the_panel(
@@ -837,9 +845,12 @@ async def test_the_question_names_the_first_members_and_the_success_only_counts(
     deps.bot.get_guild = lambda guild_id: guild
     veterans = [
         create_member(
-            guild, id=800 + n, name=f"V{n}", joined_at=NOW - timedelta(days=10)
+            guild,
+            id=800 + number,
+            name=f"V{number}",
+            joined_at=NOW - timedelta(days=10),
         )
-        for n in range(limit + 2)
+        for number in range(limit + 2)
     ]
     scenario = await _set_up_with_a_rung(scenario_factory, guild)
 
@@ -885,8 +896,10 @@ def _veterans(guild, count, days, first_id):
     """`count` members in the server for `days` days, their ids from `first_id`."""
     joined = NOW - timedelta(days=days)
     return [
-        create_member(guild, id=first_id + n, name=f"V{first_id + n}", joined_at=joined)
-        for n in range(count)
+        create_member(
+            guild, id=first_id + number, name=f"V{first_id + number}", joined_at=joined
+        )
+        for number in range(count)
     ]
 
 
@@ -1178,11 +1191,6 @@ async def test_the_card_ladder_screen_edits_a_time_role_in_place(scenario_factor
     assert "2 meses" in scenario.rendered_summary
     scenario.expect_component(label_or_action="edit:role_ladder$0")
     await scenario.finish()
-
-
-def _stored_times(scenario, guild):
-    stored = scenario.get_persisted("guild", roles.FORM, {"guild_id": str(guild.id)})
-    return [item["time"]["value"] for item in stored["role_ladder"]["values"]]
 
 
 async def _open_a_new_time_role(scenario_factory, guild):

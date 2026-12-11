@@ -1,5 +1,6 @@
 """Twitch notifications (`notifications_twitch`, `/twitch`): the EventSub webhook every
 followed streamer's lives arrive on announces only a live that names its streamer."""
+
 from types import SimpleNamespace
 
 import pytest
@@ -37,13 +38,18 @@ def twitch(monkeypatch):
 
     monkeypatch.setattr(http_module, "schedule_webhook_job", capture)
     monkeypatch.setattr(logger_module, "warn", warn)
-    monkeypatch.setattr(app_module, "bot", SimpleNamespace(
-        twitch=SimpleNamespace(
-            verify_twitch_signature=lambda request: True,
-            check_request_is_a_challenge=lambda request: False,
+    monkeypatch.setattr(
+        app_module,
+        "bot",
+        SimpleNamespace(
+            twitch=SimpleNamespace(
+                verify_twitch_signature=lambda request: True,
+                check_request_is_a_challenge=lambda request: False,
+            ),
+            loop=None,
         ),
-        loop=None,
-    ), raising=False)
+        raising=False,
+    )
     flask_app = Flask(__name__)
     flask_app.register_blueprint(webhooks)
     state.post = flask_app.test_client().post
@@ -72,9 +78,13 @@ def test_a_revocation_is_taken_and_schedules_nothing(twitch, event_type):
     subscription it ended, and schedules nothing; a notification without a streamer answers
     2xx and schedules nothing; a live that names its streamer is still announced.
     """
-    response = twitch.post("/twitch", headers=REVOCATION, json={
-        "subscription": {"type": event_type, "status": "authorization_revoked"},
-    })
+    response = twitch.post(
+        "/twitch",
+        headers=REVOCATION,
+        json={
+            "subscription": {"type": event_type, "status": "authorization_revoked"},
+        },
+    )
 
     assert response.status_code // 100 == 2, "a refused revocation is sent again"
     assert twitch.scheduled == []
@@ -84,12 +94,19 @@ def test_a_revocation_is_taken_and_schedules_nothing(twitch, event_type):
     ), "the log must say which subscription Twitch ended and why"
 
 
-@pytest.mark.parametrize("body", [
-    {"subscription": {"type": "stream.online"}},
-    {"subscription": {"type": "stream.online"}, "event": None},
-    {"subscription": {"type": "stream.offline"}, "event": {}},
-    {"subscription": {"type": "stream.online"}, "event": {"broadcaster_user_name": ""}},
-], ids=["no-event", "null-event", "empty-event", "empty-streamer"])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"subscription": {"type": "stream.online"}},
+        {"subscription": {"type": "stream.online"}, "event": None},
+        {"subscription": {"type": "stream.offline"}, "event": {}},
+        {
+            "subscription": {"type": "stream.online"},
+            "event": {"broadcaster_user_name": ""},
+        },
+    ],
+    ids=["no-event", "null-event", "empty-event", "empty-streamer"],
+)
 def test_a_notification_without_a_streamer_schedules_nothing(twitch, body):
     response = twitch.post("/twitch", headers=NOTIFICATION, json=body)
 
@@ -98,10 +115,14 @@ def test_a_notification_without_a_streamer_schedules_nothing(twitch, body):
 
 
 def test_a_live_that_names_its_streamer_is_still_announced(twitch):
-    response = twitch.post("/twitch", headers=NOTIFICATION, json={
-        "subscription": {"type": "stream.online"},
-        "event": {"broadcaster_user_name": "Gaules"},
-    })
+    response = twitch.post(
+        "/twitch",
+        headers=NOTIFICATION,
+        json={
+            "subscription": {"type": "stream.online"},
+            "event": {"broadcaster_user_name": "Gaules"},
+        },
+    )
 
     assert response.status_code == 200
     assert twitch.scheduled == ["twitch stream.online — gaules"]

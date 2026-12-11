@@ -31,6 +31,24 @@ def in_a_server(deps, content, channel_denies=()):
     return create_message(channel, create_member(guild, id=111), content)
 
 
+@pytest.fixture
+def nothing_on(mock_cache):
+    """A server with no feature on."""
+    mock_cache.return_value = {}
+    return mock_cache
+
+
+@pytest.fixture
+def rolled(monkeypatch):
+    """Pin the mention's roll to `value` and the bark to the one at `index`."""
+
+    def pin(value, index=0):
+        monkeypatch.setattr(random, "random", lambda: value)
+        monkeypatch.setattr(random, "choice", lambda options: options[index])
+
+    return pin
+
+
 class TestTheMentionReaction:
     """A message that mentions Keiko gets Keiko's reaction."""
 
@@ -152,21 +170,3 @@ class TestTheWoof:
             for record in caplog.records
             if record.levelno >= logging.WARNING
         ] == []
-
-
-@pytest.fixture
-def nothing_on(mock_cache):
-    """A server with no feature on."""
-    mock_cache.return_value = {}
-    return mock_cache
-
-
-@pytest.fixture
-def rolled(monkeypatch):
-    """Pin the mention's roll to `value` and the bark to the one at `index`."""
-
-    def pin(value, index=0):
-        monkeypatch.setattr(random, "random", lambda: value)
-        monkeypatch.setattr(random, "choice", lambda options: options[index])
-
-    return pin

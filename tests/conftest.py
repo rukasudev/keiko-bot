@@ -10,109 +10,94 @@ network, and caches, clocks and observability that never leak between tests.
 
 import asyncio
 import os
-import threading
 import sys
+import threading
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 import pytest_asyncio
-from types import SimpleNamespace
-from unittest.mock import patch, AsyncMock, MagicMock
 
-# Os clientes boto3 nunca perguntam ao endereco de metadados da AWS nos testes.
+# boto3 clients never ask the AWS metadata address during tests.
 os.environ.setdefault("AWS_EC2_METADATA_DISABLED", "true")
 
 # Early patching happens as side-effect of this import
-from tests.mocks.database import FakeAsyncMongoClient, MockRedisClient, MockMongoClient, SettlingLoop
-from tests.generators.moderations import recorded_server
-from app.data import build as build_data, install as install_data
+from tests.mocks.database import (
+    FakeAsyncMongoClient,
+    MockMongoClient,
+    MockRedisClient,
+    SettlingLoop,
+)
+
+# isort: split
 from app.core import i18n
+from app.data import build as build_data
+from app.data import install as install_data
+from tests.generators.moderations import recorded_server
 
 i18n.load()
 i18n.strict()
 
 from tests.mocks import (
-    create_guild,
-    create_member,
+    MockChannel,
+    MockInteraction,
     MockKickAPI,
     MockTwitchAPI,
     MockYouTubeAPI,
-    MockChannel,
-    MockInteraction,
+    create_guild,
+    create_member,
 )
 
 
-# ============================================================================
-# BANCO DE DADOS - FIXTURES
-# ============================================================================
-
 @pytest.fixture(scope="function")
 def redis_client():
-    """O Redis em memoria."""
+    """The in-memory Redis."""
     return MockRedisClient()
 
 
 @pytest.fixture(scope="function")
 def mongodb():
-    """O store em memoria: os testes semeiam e conferem documentos nele, de forma sync."""
+    """The in-memory store, where tests seed and check documents synchronously."""
     return MockMongoClient()
 
 
-# ============================================================================
-# FIXTURE PRINCIPAL: Container de Dependencias
-# ============================================================================
-
 @pytest.fixture
 def deps(mongodb, redis_client):
-    """
-    Container de dependencias para o teste.
+    """The fake stores, outside APIs, server and bot a test runs on."""
+    namespace = SimpleNamespace()
 
-    Exemplo:
-        def test_something(deps):
-            deps.twitch.add_user("gaules")
-            deps.twitch.set_stream_online("gaules", game="CS2")
-    """
-    ns = SimpleNamespace()
+    namespace.mongo_client = mongodb
+    namespace.data = build_data(FakeAsyncMongoClient(mongodb))
+    namespace.redis_client = redis_client
 
-    # Banco de dados: o store sync e os repositorios async sobre ele
-    ns.mongo_client = mongodb
-    ns.data = build_data(FakeAsyncMongoClient(mongodb))
-    ns.redis_client = redis_client
+    namespace.twitch = MockTwitchAPI()
+    namespace.youtube = MockYouTubeAPI()
+    namespace.kick = MockKickAPI()
 
-    # APIs mockadas
-    ns.twitch = MockTwitchAPI()
-    ns.youtube = MockYouTubeAPI()
-    ns.kick = MockKickAPI()
-
-    # Discord
-    ns.guild = create_guild(
+    namespace.guild = create_guild(
         id=123456789,
         name="Test Server",
         channels=["general", "welcome", "announcements"],
-        roles=["Admin", "Moderator", "Member"]
+        roles=["Admin", "Moderator", "Member"],
     )
 
-    recorded_server(mongodb, ns.guild.id)
+    recorded_server(mongodb, namespace.guild.id)
 
-    # Configura bot com dependencias
-    ns.bot = MagicMock()
-    ns.bot.twitch = ns.twitch
-    ns.bot.youtube = ns.youtube
-    ns.bot.kick = ns.kick
-    ns.bot.get_guild = MagicMock(return_value=ns.guild)
-    ns.bot.wait_until_ready = AsyncMock()
-    ns.bot.config = MagicMock()
-    ns.bot.config.ADMIN_DUMP_CHANNEL_ID = 999999
-    ns.bot.config.PREFIX = "ks!"
+    namespace.bot = MagicMock()
+    namespace.bot.twitch = namespace.twitch
+    namespace.bot.youtube = namespace.youtube
+    namespace.bot.kick = namespace.kick
+    namespace.bot.get_guild = MagicMock(return_value=namespace.guild)
+    namespace.bot.wait_until_ready = AsyncMock()
+    namespace.bot.config = MagicMock()
+    namespace.bot.config.ADMIN_DUMP_CHANNEL_ID = 999999
+    namespace.bot.config.PREFIX = "ks!"
     mock_dump_channel = MagicMock()
     mock_dump_channel.send = MagicMock()
-    ns.bot.get_channel = MagicMock(return_value=mock_dump_channel)
+    namespace.bot.get_channel = MagicMock(return_value=mock_dump_channel)
 
-    return ns
+    return namespace
 
-
-# ============================================================================
-# AUTO-PATCH: Injeta dependencias automaticamente
-# ============================================================================
 
 def _bot_holders():
     """`app` and every app module that took its `bot` at import (`from app import bot`)."""
@@ -133,65 +118,71 @@ def auto_inject_dependencies(deps):
     """AUTOUSE: every test runs on the fake bot, the in-memory stores and the
     test loop; a new service holding `bot` needs no line here."""
     patches = [patch(f"{module}.bot", deps.bot) for module in _bot_holders()] + [
-        patch('app.integrations.youtube.hub._RENEWALS', new_callable=asyncio.Lock),
-        patch('app.core.cache.redis_client', deps.redis_client),
-        patch('app.data._own_loop', SettlingLoop),
-        patch('app.data._LOOP', None),
-        patch('app.data._LOOP_EXPECTED', threading.Event()),
-        patch('app.data._LOOP_BOUND', threading.Event()),
+        patch("app.integrations.youtube.hub._RENEWALS", new_callable=asyncio.Lock),
+        patch("app.core.cache.redis_client", deps.redis_client),
+        patch("app.data._own_loop", SettlingLoop),
+        patch("app.data._LOOP", None),
+        patch("app.data._LOOP_EXPECTED", threading.Event()),
+        patch("app.data._LOOP_BOUND", threading.Event()),
         patch(
-            'app.integrations.stream_elements.StreamElementsClient.get_channel_info',
+            "app.integrations.stream_elements.StreamElementsClient.get_channel_info",
             staticmethod(lambda name: {"_id": f"se-{name}"}),
         ),
         patch(
-            'app.integrations.stream_elements.StreamElementsClient.get_chat_commands',
-            staticmethod(lambda channel_id: [
-                {"enabled": True, "command": "mouse"},
-                {"enabled": True, "command": "setup"},
-                {"enabled": False, "command": "off"},
-            ]),
+            "app.integrations.stream_elements.StreamElementsClient.get_chat_commands",
+            staticmethod(
+                lambda channel_id: [
+                    {"enabled": True, "command": "mouse"},
+                    {"enabled": True, "command": "setup"},
+                    {"enabled": False, "command": "off"},
+                ]
+            ),
         ),
     ]
 
     install_data(deps.data)
 
     started_patches = []
-    for p in patches:
+    for patcher in patches:
         try:
-            p.start()
-            started_patches.append(p)
+            patcher.start()
+            started_patches.append(patcher)
         except Exception:
             pass
 
     yield
 
-    for p in started_patches:
-        p.stop()
+    for patcher in started_patches:
+        patcher.stop()
 
 
 @pytest.fixture(autouse=True)
 def _no_banner_rendering():
-    """AUTOUSE: banners e exemplos passam pela rede; os testes recebem URLs fixas
-    (a de um arquivo de app/assets leva o nome dele) e um PNG pronto, e nenhuma
-    figura das telas de setup sobe sozinha em segundo plano: a tela anexa o arquivo,
-    a menos que o teste guarde as figuras. Quem precisa do desenho real restaura as
-    funcoes."""
     from io import BytesIO
     from pathlib import Path
     from unittest.mock import AsyncMock
 
     from tests.mocks.web import png
 
-    with patch(
-        "app.commands.welcome.service.create_banner",
-        new=AsyncMock(return_value="https://cdn.example.com/previews/welcome-preview.png"),
-    ), patch(
-        "app.commands.welcome.service.draw_banner",
-        new=AsyncMock(side_effect=lambda *args, **kwargs: BytesIO(png())),
-    ), patch("app.core.images.shelve_later"), patch(
-        "app.core.images.upload_asset",
-        new=AsyncMock(
-            side_effect=lambda path: f"https://cdn.example.com/assets/{Path(path).name}"
+    with (
+        patch(
+            "app.commands.welcome.service.create_banner",
+            new=AsyncMock(
+                return_value="https://cdn.example.com/previews/welcome-preview.png"
+            ),
+        ),
+        patch(
+            "app.commands.welcome.service.draw_banner",
+            new=AsyncMock(side_effect=lambda *args, **kwargs: BytesIO(png())),
+        ),
+        patch("app.core.images.shelve_later"),
+        patch(
+            "app.core.images.upload_asset",
+            new=AsyncMock(
+                side_effect=lambda path: (
+                    f"https://cdn.example.com/assets/{Path(path).name}"
+                )
+            ),
         ),
     ):
         yield
@@ -226,7 +217,7 @@ def notices_without_invite(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def observability_isolation():
-    """AUTOUSE: nenhum evento nem log vaza de um teste para o proximo."""
+    """AUTOUSE: no event or log leaks from one test to the next."""
     from app.core import analytics, debug_logs, trace
 
     analytics.reset()
@@ -255,8 +246,8 @@ def birthday_today(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def config_cache_isolation():
-    """AUTOUSE: o que o cache lembrou, as quedas que viu e o que a memoria do processo
-    segura (contagens, cooldowns, quem esta em call) nao passam de um teste ao outro."""
+    """AUTOUSE: what the cache remembered, the outages it saw and what the process
+    holds in memory (counts, cooldowns, who is in a call) never reach the next test."""
     from app.commands.levels.service import forget_calls
     from app.core import app_emojis, cache, cooldowns, images, members, tallies
 
@@ -279,7 +270,7 @@ def config_cache_isolation():
 
 @pytest.fixture
 def analytics_events():
-    """Grava os eventos emitidos durante o teste, sem tocar o banco."""
+    """The analytics events emitted during the test, recorded without the database."""
     from app.core import analytics
 
     recorded = analytics.start_recording()
@@ -287,81 +278,69 @@ def analytics_events():
     analytics.stop_recording()
 
 
-# ============================================================================
-# FIXTURES DE CONVENIENCIA - APIs
-# ============================================================================
-
 @pytest.fixture
 def twitch(deps) -> MockTwitchAPI:
-    """Acesso direto ao mock da Twitch."""
+    """The fake Twitch API."""
     return deps.twitch
 
 
 @pytest.fixture
 def youtube(deps) -> MockYouTubeAPI:
-    """Acesso direto ao mock do YouTube."""
+    """The fake YouTube API."""
     return deps.youtube
 
 
-# ============================================================================
-# FIXTURES DE CONVENIENCIA - DISCORD
-# ============================================================================
-
 @pytest.fixture
 def guild(deps):
-    """Guild padrao para testes."""
+    """The default test server."""
     return deps.guild
 
 
 @pytest.fixture
 def bot(deps):
-    """Bot mock para testes."""
+    """The fake bot."""
     return deps.bot
 
 
 @pytest.fixture
 def member(guild):
-    """Member padrao para testes."""
+    """The default test member."""
     return create_member(guild, id=111, name="TestUser", roles=["Member"])
 
 
 @pytest.fixture
 def bot_member(guild):
-    """Member que e um bot."""
+    """A member who is a bot."""
     return create_member(guild, id=333, name="BotUser", roles=["Member"], bot=True)
 
 
 @pytest.fixture
 def channel(guild) -> MockChannel:
-    """Canal padrao (#general)."""
+    """The default channel, #general."""
     return guild.text_channels[0]
 
 
 @pytest.fixture
 def interaction(member, guild, channel) -> MockInteraction:
-    """Interaction padrao para testes de comandos."""
+    """The default interaction for command tests."""
     return MockInteraction(user=member, guild=guild, channel=channel)
 
 
-# ============================================================================
-# AUTO-PATCH FIXTURES
-# ============================================================================
-
 @pytest.fixture
 def mock_cache():
-    """Mock do cache.read_cog_data."""
+    """A mock of cache.read_cog_data."""
     with patch("app.core.cache.read_cog_data") as mock:
         yield mock
 
 
 @pytest.fixture
 def mock_banner():
-    """Mock do draw_banner em welcome_messages: um PNG pronto, sem baixar nada."""
+    """A mock of the welcome banner drawing that returns a ready PNG."""
     from io import BytesIO
 
     from tests.mocks.web import png
 
-    with patch('app.commands.welcome.service.draw_banner') as mock:
+    with patch("app.commands.welcome.service.draw_banner") as mock:
         mock.side_effect = lambda *args, **kwargs: BytesIO(png())
         yield mock
 
@@ -371,4 +350,3 @@ async def event_loop_for_every_test():
     """AUTOUSE: every test, a sync one included, runs with pytest-asyncio's loop
     current, as the code that reads `asyncio.get_event_loop()` expects."""
     yield
-

@@ -2,7 +2,7 @@
 
 import argparse
 import sys
-from typing import Any, List, Optional, TextIO
+from typing import Any, TextIO
 
 from app import connect_redis
 from app.config import is_production, mongo_url, redis_url
@@ -48,7 +48,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(
-    argv: Optional[List[str]] = None,
+    argv: list[str] | None = None,
     client: Any = None,
     out: TextIO = sys.stdout,
     redis_client: Any = None,
@@ -64,6 +64,7 @@ def main(
         report.line("fail", problem)
     if problems:
         return 1
+
     if args.command == "snapshot" and args.declared:
         out.write(runner.render(runner.expected_structure(versions)))
         return 0
@@ -73,6 +74,7 @@ def main(
         if not url:
             report.line("fail", "no Mongo URL: set MONGO_URL (SSM in production)")
             return 1
+
         client = runner.connect(url, is_production())
 
     if args.command == "status":

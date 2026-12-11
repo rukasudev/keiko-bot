@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from io import BytesIO
-from typing import Any, Optional
+from typing import Any
 
 import discord
 from PIL import Image
@@ -99,7 +99,7 @@ class LevelsSettings:
     voice_mode: str
     announce_every: str
     announce_where: str
-    channel_id: Optional[str]
+    channel_id: str | None
     message: str
     no_xp_channels: frozenset[str]
     no_xp_roles: frozenset[str]
@@ -158,7 +158,7 @@ def is_milestone(level: int) -> bool:
     return level in firsts or (level > firsts[-1] and level % every == 0)
 
 
-def milestone_reached(before: int, level: int) -> Optional[int]:
+def milestone_reached(before: int, level: int) -> int | None:
     """The highest milestone a rise from `before` to `level` reaches, None when it
     reaches none."""
     return next((step for step in range(level, before, -1) if is_milestone(step)), None)
@@ -195,10 +195,10 @@ def earn(
     xp: int = 0,
     messages: int = 0,
     voice_seconds: int = 0,
-    chat_day: Optional[date] = None,
-    voice_day: Optional[date] = None,
+    chat_day: date | None = None,
+    voice_day: date | None = None,
     day_xp: int = 0,
-    channel_id: Optional[str] = None,
+    channel_id: str | None = None,
 ) -> None:
     """Hold what a member earned in a server for the next write: XP, messages and
     seconds in a call, the local day they chatted or spent in a call, the XP of that
@@ -226,6 +226,7 @@ async def earn_from_message(sent: MessageSent) -> None:
     minute at most, outside the channels and roles the server keeps without XP."""
     if sent.guild_id is None or sent.message.author.bot:
         return
+
     config = await cache.remembered_cog_data(sent.guild_id, "levels")
     if not config:
         return
@@ -252,6 +253,7 @@ def _earns(sent: MessageSent, settings: LevelsSettings) -> bool:
     channels = {sent.channel_id, str(parent) if parent else ""}
     if channels & settings.no_xp_channels:
         return False
+
     roles = {str(role.id) for role in sent.message.author.roles}
     return not roles & settings.no_xp_roles
 
@@ -283,6 +285,7 @@ async def counting_since(guild_id: str, config: Mapping[str, Any], locale: str) 
     since = state.get("counting_since") if isinstance(state, Mapping) else None
     if not isinstance(since, datetime):
         return ""
+
     day = await local_day(guild_id, aware(since))
     return fill(
         ml("levels.ui.texts.counting_since", locale),
@@ -333,7 +336,7 @@ class CallRules:
     its local day."""
 
     settings: LevelsSettings
-    afk_channel_id: Optional[str]
+    afk_channel_id: str | None
     day: date
 
     def earns_in(self, channel_id: str, occupant: InCall) -> bool:
@@ -342,7 +345,7 @@ class CallRules:
         return channel_id not in self.settings.no_xp_channels and not occupant.no_xp
 
 
-async def call_rules(guild_id: str, guild: Any) -> Optional[CallRules]:
+async def call_rules(guild_id: str, guild: Any) -> CallRules | None:
     """What a server's calls are counted with now, None while its XP is off."""
     config = await cache.remembered_cog_data(guild_id, "levels")
     if not config:
@@ -367,20 +370,20 @@ async def earn_from_voice(changed: VoiceChanged) -> None:
     guild_id, user_id = changed.guild_id, changed.user_id
     state = changed.member.voice
     channel = state.channel if state is not None else None
-    to = str(channel.id) if channel is not None else None
+    joined = str(channel.id) if channel is not None else None
     was = _calls.where(guild_id, user_id)
     occupant = _calls.get(guild_id, user_id)
-    if occupant is not None and was != to:
+    if occupant is not None and was != joined:
         _calls.take(guild_id, user_id)
         _credit(guild_id, str(was), occupant, rules.settings, now)
         _settle(guild_id, str(was), rules, now)
-    if to is None:
+    if joined is None:
         return
 
     occupant = occupant or InCall(user_id, joined_at=now, checkpoint=now, since=now)
     _seated(occupant, changed.member, state, rules.settings)
-    if _calls.put(guild_id, to, occupant):
-        _settle(guild_id, to, rules, now)
+    if _calls.put(guild_id, joined, occupant):
+        _settle(guild_id, joined, rules, now)
 
 
 def _seated(
@@ -570,12 +573,12 @@ class Gathered:
     no day was held."""
 
     gain: Gain
-    channel_id: Optional[str]
-    day: Optional[date] = None
+    channel_id: str | None
+    day: date | None = None
 
 
 def gathered_of(
-    member: Member, deltas: Mapping[str, int], today: Optional[date] = None
+    member: Member, deltas: Mapping[str, int], today: date | None = None
 ) -> Gathered:
     """What `earn` held for a member, read back as a gain written on the server's
     local day `today`, its channel and its last day."""
@@ -619,8 +622,8 @@ class Rise:
     level: int
     xp: int
     gained: int
-    channel_id: Optional[str]
-    day: Optional[date] = None
+    channel_id: str | None
+    day: date | None = None
 
     @property
     def leveled(self) -> bool:
@@ -628,7 +631,7 @@ class Rise:
         return self.level > self.before
 
     @property
-    def milestone(self) -> Optional[int]:
+    def milestone(self) -> int | None:
         """The milestone level the rise reaches, None when it reaches none."""
         return milestone_reached(self.before, self.level)
 
@@ -673,7 +676,7 @@ async def celebrate_every(rises: Mapping[str, Sequence[Rise]]) -> None:
     )
 
 
-def _risen(document: Mapping[str, Any], share: Gathered) -> Optional[Rise]:
+def _risen(document: Mapping[str, Any], share: Gathered) -> Rise | None:
     xp = int(document.get("xp") or 0)
     before = int(document.get("level") or 0)
     day_xp = sum(amount for _day, amount in share.gain.day_xp)
@@ -717,6 +720,7 @@ async def celebrate(guild_id: str, rises: Sequence[Rise]) -> None:
     guild = bot.get_guild(int(guild_id))
     if not config or guild is None:
         return
+
     settings = settings_of(config)
     given = await _climb_with_level(guild, config, rises, raised, today)
     if raised and settings.announce_every == "at_once":
@@ -782,7 +786,7 @@ class LevelUp:
 
     user_id: str
     level: int
-    role_id: Optional[str] = None
+    role_id: str | None = None
 
 
 def announcement_text(level_up: LevelUp, template: str, server_name: str) -> str:
@@ -798,12 +802,13 @@ def announcement_text(level_up: LevelUp, template: str, server_name: str) -> str
     )
 
 
-async def picture(asset: Any, size: int) -> Optional[Image.Image]:
+async def picture(asset: Any, size: int) -> Image.Image | None:
     """The picture of a Discord asset `size` pixels wide, through the shared download
     cache; None when there is none or it can't be read, the picture then drawn
     without it."""
     if asset is None:
         return None
+
     try:
         return await fetch_image(asset.with_size(size).url)
     except Exception as error:
@@ -929,7 +934,7 @@ def digest_schedule(guild_id: Any) -> str:
 
 async def arm_digest(
     guild_id: str, now: datetime, keep_due: bool = True
-) -> Optional[Mapping[str, Any]]:
+) -> Mapping[str, Any] | None:
     """Keep the server's daily digest due at its next midnight while it announces
     once a day, or when `keep_due` still at a time already due, and hand back its
     settings; drop the digest and hand back nothing otherwise."""
@@ -939,9 +944,11 @@ async def arm_digest(
     if config is None or not is_feature_on(config):
         await data().keiko_schedules.delete_schedule(entry)
         return None
+
     if settings_of(config).announce_every != "daily":
         await data().keiko_schedules.delete_schedule(entry)
         return None
+
     if keep_due:
         armed = await data().keiko_schedules.find_schedule(entry)
         if armed is not None and aware(armed["due_at"]) <= now:
@@ -961,32 +968,12 @@ class Climber:
     level: int
 
 
-def _ladder_copy() -> LadderCopy:
-    return LadderCopy(
-        question="levels.ui.responses.ladder_confirm",
-        group="levels.ui.texts.ladder_group",
-        records="levels.ui.records.climbers",
-    )
-
-
-def _climber_line(climber: Climber, locale: str) -> str:
-    return fill(
-        ml("levels.ui.texts.ladder_member", locale),
-        user=f"<@{climber.id}>",
-        level=climber.level,
-    )
-
-
-def _lowest_xp(rungs: Sequence[Rung]) -> int:
-    return xp_for_level(min(whole_number(rung.threshold) or 0 for rung in rungs))
-
-
 async def climbers_by_role(
     config: Mapping[str, Any],
     guild: Any,
-    level: Optional[str] = None,
+    level: str | None = None,
     limit: int = constants.LEVELS_CLIMBERS_MAX,
-) -> Optional[dict[str, list[Climber]]]:
+) -> dict[str, list[Climber]] | None:
     """The members a yes would give the role of the rung of `level`, of any rung
     when None, by the role they get, read from the members with at least the XP of
     its level; None when more than `limit` have it."""
@@ -1004,6 +991,7 @@ async def climbers_by_role(
     reached = await data().guild_levels.find_reached(guild.id, lowest, limit + 1)
     if len(reached) > limit:
         return None
+
     found: dict[str, list[Climber]] = {
         role: [] for role in dict.fromkeys(rung.role for rung in asked)
     }
@@ -1019,9 +1007,14 @@ async def climbers_by_role(
     return {role: climbers for role, climbers in found.items() if climbers}
 
 
-def _climb_now(member: Any, plan: LadderPlan, level: int) -> Optional[Climb]:
+def _lowest_xp(rungs: Sequence[Rung]) -> int:
+    return xp_for_level(min(whole_number(rung.threshold) or 0 for rung in rungs))
+
+
+def _climb_now(member: Any, plan: LadderPlan, level: int) -> Climb | None:
     if member.bot:
         return None
+
     reached = [rung for rung in plan.rungs if reached_with(rung, level)]
     held = {str(role.id) for role in member.roles}
     return climb_of(held, reached, plan, lambda _rung: True)
@@ -1030,14 +1023,15 @@ def _climb_now(member: Any, plan: LadderPlan, level: int) -> Optional[Climb]:
 async def ladder_question(
     document: Mapping[str, Any],
     context: CommitContext,
-    level: Optional[str] = None,
+    level: str | None = None,
     target: str = "",
-) -> Optional[FollowUp]:
+) -> FollowUp | None:
     """The question about the members already in the range of the rung of `level`,
     every rung when None, with who a yes would give its role; none when nobody is."""
     guild = context.guild
     if guild is None:
         return None
+
     found = await climbers_by_role(document, guild, level)
     uncounted = fill(
         ml("levels.ui.texts.ladder_uncounted", context.locale),
@@ -1055,8 +1049,24 @@ async def ladder_question(
     )
 
 
+def _climber_line(climber: Climber, locale: str) -> str:
+    return fill(
+        ml("levels.ui.texts.ladder_member", locale),
+        user=f"<@{climber.id}>",
+        level=climber.level,
+    )
+
+
+def _ladder_copy() -> LadderCopy:
+    return LadderCopy(
+        question="levels.ui.responses.ladder_confirm",
+        group="levels.ui.texts.ladder_group",
+        records="levels.ui.records.climbers",
+    )
+
+
 async def climb_reached(
-    guild: Any, config: Mapping[str, Any], level: Optional[str]
+    guild: Any, config: Mapping[str, Any], level: str | None
 ) -> int:
     """Give every member already in the range of the rung of `level`, every rung when
     None, the role of the highest rung they reached and take the others; how many
@@ -1101,6 +1111,7 @@ class LevelsFeature(GenericCogFeature):
         opened = replace(opened, values={**opened.values, **_table(context.locale)})
         if opened.document is None:
             return opened
+
         document = dict(opened.document)
         document.setdefault("level_roles", list_answer([]))
         return replace(opened, document=document)
@@ -1161,6 +1172,7 @@ class LevelsFeature(GenericCogFeature):
         document = dict(result.document or {})
         if not ladder().rungs(document):
             return result
+
         asks = await self.best_effort(ladder_question(document, context), context)
         return replace(result, asks=(asks,) if asks is not None else ())
 
@@ -1184,7 +1196,7 @@ class LevelsFeature(GenericCogFeature):
         return await self.asked_about(result, level, context)
 
     async def asked_about(
-        self, result: CommitResult, level: Optional[str], context: CommitContext
+        self, result: CommitResult, level: str | None, context: CommitContext
     ) -> CommitResult:
         """The save with the question about the members already in the range of the
         rung of `level`, one item of the list."""
@@ -1200,6 +1212,7 @@ class LevelsFeature(GenericCogFeature):
         )
         if position is None:
             return result
+
         target = f"{ladder().key}${position}"
         asks = await self.best_effort(
             ladder_question(document, context, level, target), context
@@ -1254,7 +1267,7 @@ class LevelsFeature(GenericCogFeature):
         }
 
     async def give_rungs_now(
-        self, interaction: discord.Interaction, level: Optional[str]
+        self, interaction: discord.Interaction, level: str | None
     ) -> None:
         """Say the roles by level are on their way over the question, then, outside
         the click, clear the start of the rung of `level` (every rung when None) and
@@ -1301,7 +1314,7 @@ class LevelsFeature(GenericCogFeature):
         )
 
     async def climbed_from_scratch(
-        self, level: Optional[str], context: CommitContext
+        self, level: str | None, context: CommitContext
     ) -> int:
         """Clear the asked rungs' start, then give each member in their range their
         role; how many climbed."""
@@ -1314,7 +1327,7 @@ class LevelsFeature(GenericCogFeature):
     async def climb_from_scratch(
         self,
         redraw: Redraw,
-        level: Optional[str],
+        level: str | None,
         context: CommitContext,
         about: str = "",
     ) -> None:
@@ -1461,11 +1474,11 @@ async def send_preview(
     )
 
 
-def _rung_level(item: Mapping[str, Any]) -> Optional[str]:
+def _rung_level(item: Mapping[str, Any]) -> str | None:
     return ladder().threshold_of(item)
 
 
-def _level_shown(responses: Sequence[Mapping[str, Any]]) -> Optional[str]:
+def _level_shown(responses: Sequence[Mapping[str, Any]]) -> str | None:
     shown = next((row for row in responses if row.get("key") == "level"), None)
     return None if shown is None else str(unwrap(shown))
 

@@ -118,15 +118,6 @@ class BirthdayStats:
     most_common_date: tuple[str, int] | None
 
 
-def _mb(key: str, locale: str) -> str:
-    return str(
-        ml(
-            f"reminders_birthday.{key}",
-            locale=locale,
-        )
-    )
-
-
 async def birthday_config(guild_id: str) -> Mapping[str, Any] | None:
     """The saved birthday configuration of a guild, or nothing."""
     return await data().guild_cogs.find_cog_by_guild_id(guild_id, "reminders_birthday")
@@ -585,23 +576,6 @@ async def _saved_zone(guild_id: str) -> str | None:
         return None
 
 
-def _default_message_label(
-    default_message: Mapping[str, Any] | None, locale: str
-) -> str:
-    mode = (default_message or {}).get("mode")
-    key = "custom" if mode == "custom" else "default"
-    return str(ml(f"texts.badges.{key}", locale=locale))
-
-
-def _default_message_from_values(mode: Any, title: Any, content: Any) -> MessageChoice:
-    custom = mode == "custom" and bool(title) and bool(content)
-    return {
-        "mode": "custom" if custom else "default",
-        "title": str(title) if custom else None,
-        "content": str(content) if custom else None,
-    }
-
-
 def _default_message_from_changes(
     edited: Mapping[str, Any], config: Mapping[str, Any]
 ) -> MessageChoice:
@@ -611,6 +585,15 @@ def _default_message_from_changes(
         _first(edited.get("default_message_title")) or current.get("title"),
         _first(edited.get("default_message_content")) or current.get("content"),
     )
+
+
+def _default_message_from_values(mode: Any, title: Any, content: Any) -> MessageChoice:
+    custom = mode == "custom" and bool(title) and bool(content)
+    return {
+        "mode": "custom" if custom else "default",
+        "title": str(title) if custom else None,
+        "content": str(content) if custom else None,
+    }
 
 
 async def reschedule_birthdays(
@@ -708,17 +691,34 @@ async def birthday_settings_rows(
     ]
 
 
-def _settings_card() -> CardStep:
-    card = FEATURE.definition.step("birthday_config")
-    if not isinstance(card, CardStep):
-        raise TypeError("the birthday settings are the card birthday_config")
-    return card
+def _default_message_label(
+    default_message: Mapping[str, Any] | None, locale: str
+) -> str:
+    mode = (default_message or {}).get("mode")
+    key = "custom" if mode == "custom" else "default"
+    return str(ml(f"texts.badges.{key}", locale=locale))
+
+
+def _mb(key: str, locale: str) -> str:
+    return str(
+        ml(
+            f"reminders_birthday.{key}",
+            locale=locale,
+        )
+    )
 
 
 def _setting_labels(locale: str) -> dict[str, str]:
     """The label the settings card gives each of its keys, which its rows repeat."""
     card = _settings_card()
     return {field.key: card.label_of(field).get(locale) for field in card.fields}
+
+
+def _settings_card() -> CardStep:
+    card = FEATURE.definition.step("birthday_config")
+    if not isinstance(card, CardStep):
+        raise TypeError("the birthday settings are the card birthday_config")
+    return card
 
 
 def _mention_label(kind: str, locale: str) -> str:

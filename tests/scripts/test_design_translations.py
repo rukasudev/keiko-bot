@@ -121,7 +121,9 @@ def test_the_entries_are_sorted_by_their_english_each_once():
 
 def test_the_portuguese_writes_no_em_or_en_dash():
     dashed = [
-        entry["pt"] for entry in _entries() if any(d in entry["pt"] for d in DASHES)
+        entry["pt"]
+        for entry in _entries()
+        if any(dash in entry["pt"] for dash in DASHES)
     ]
 
     assert dashed == [], "rewrite with a comma or a period:\n" + "\n".join(dashed)

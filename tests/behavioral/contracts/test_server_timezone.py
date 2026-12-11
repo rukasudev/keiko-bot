@@ -20,17 +20,18 @@ on the birthday card becomes the server's without moving a reminder; a new hour 
 each reminder once, in the server's zone; the card shows the server's zone; a
 birthday's year is counted in the server's zone.
 """
+
 from collections import Counter
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.data import data, wait
-from app.core import servers as moderations_service
-from app.integrations.reminders import schedule as reminders_service
 from app.commands.birthdays import service as reminders_birthdays
 from app.commands.birthdays.service import birthday_config, save_birthday_config
+from app.core import servers as moderations_service
+from app.data import data, wait
+from app.integrations.reminders import schedule as reminders_service
 from tests.generators.birthdays import last_celebrated_year, saved_birthday
 from tests.generators.moderations import recorded_server
 from tests.mocks.discord import create_guild, create_member
@@ -50,7 +51,9 @@ class ReminderAPI:
         self.created = []
         self.updates = []
 
-    def update_reminder(self, reminder_id, date_tz, rrule=None, timezone=None, time_tz=None):
+    def update_reminder(
+        self, reminder_id, date_tz, rrule=None, timezone=None, time_tz=None
+    ):
         self.updates.append((str(reminder_id), timezone, time_tz))
         self.zones[str(reminder_id)] = timezone
         return {"id": reminder_id}
@@ -64,7 +67,9 @@ class ReminderAPI:
 def api(monkeypatch):
     fake = ReminderAPI()
     monkeypatch.setattr(reminders_service.bot, "reminder", fake, raising=False)
-    monkeypatch.setattr(reminders_service.bot.config, "is_dev", lambda: False, raising=False)
+    monkeypatch.setattr(
+        reminders_service.bot.config, "is_dev", lambda: False, raising=False
+    )
     return fake
 
 
@@ -103,7 +108,9 @@ def test_the_birthday_after_a_new_zone_is_scheduled_in_it(deps, birthdays):
     assert birthdays.updates == []
 
 
-def test_a_zone_saved_where_no_birthday_is_configured_writes_only_the_setting(deps, api):
+def test_a_zone_saved_where_no_birthday_is_configured_writes_only_the_setting(
+    deps, api
+):
     recorded_server(deps.mongo_client, GUILD, timezone=SAO_PAULO)
 
     wait(moderations_service.save_server_setting(GUILD, "timezone", LISBON))
@@ -116,9 +123,11 @@ def test_a_zone_saved_where_no_birthday_is_configured_writes_only_the_setting(de
 def test_a_zone_chosen_on_the_birthday_card_is_the_servers_and_moves_nothing(
     deps, birthdays
 ):
-    wait(reminders_birthdays.save_birthday_config_changes(
-        GUILD, {"timezone": {"values": [LISBON]}}
-    ))
+    wait(
+        reminders_birthdays.save_birthday_config_changes(
+            GUILD, {"timezone": {"values": [LISBON]}}
+        )
+    )
 
     assert saved_zone(deps) == LISBON
     assert "timezone" not in wait(birthday_config(GUILD))
@@ -128,9 +137,11 @@ def test_a_zone_chosen_on_the_birthday_card_is_the_servers_and_moves_nothing(
 def test_a_new_hour_moves_each_birthday_once_in_the_servers_zone(deps, birthdays):
     recorded_server(deps.mongo_client, GUILD, timezone=LISBON)
 
-    wait(reminders_birthdays.save_birthday_config_changes(
-        GUILD, {"notification_time": {"values": ["10:00"]}}
-    ))
+    wait(
+        reminders_birthdays.save_birthday_config_changes(
+            GUILD, {"notification_time": {"values": ["10:00"]}}
+        )
+    )
 
     assert sorted(birthdays.updates) == [
         ("4001", LISBON, "10:00"),
@@ -147,13 +158,17 @@ def test_a_new_hour_leaves_a_date_still_waiting_for_its_reminder_to_the_repair(
     reminders that exist."""
     saved_birthday(GUILD, "557", "09-09", reminder_id=None)
 
-    wait(reminders_birthdays.save_birthday_config_changes(
-        GUILD, {"notification_time": {"values": ["10:00"]}}
-    ))
+    wait(
+        reminders_birthdays.save_birthday_config_changes(
+            GUILD, {"notification_time": {"values": ["10:00"]}}
+        )
+    )
 
-    waiting = wait(data().keiko_schedules.find_schedule(
-        reminders_birthdays.birthday_schedule_id(GUILD, "09-09")
-    ))
+    waiting = wait(
+        data().keiko_schedules.find_schedule(
+            reminders_birthdays.birthday_schedule_id(GUILD, "09-09")
+        )
+    )
     assert sorted(birthdays.updates) == [
         ("4001", SAO_PAULO, "10:00"),
         ("4002", SAO_PAULO, "10:00"),
@@ -182,7 +197,7 @@ def test_the_birthday_card_shows_the_servers_zone(deps, birthdays):
     rows = wait(reminders_birthdays.birthday_settings_rows(GUILD, "pt-br"))
     card = reminders_birthdays.FEATURE.definition.step("birthday_config")
     zone = next(section for section in card.sections if section.key == "timezone")
-    label = next(o.label for o in zone.choices() if o.value == SAO_PAULO)
+    label = next(option.label for option in zone.choices() if option.value == SAO_PAULO)
 
     assert document["timezone"] == SAO_PAULO
     shown = next(row for row in rows if row.key == "timezone").value
@@ -210,9 +225,7 @@ def test_the_not_applied_copy_and_error_are_gone():
             ml(key, language)
 
 
-@pytest.mark.parametrize(
-    "server_zone, year", [("Asia/Tokyo", 2027), (SAO_PAULO, 2026)]
-)
+@pytest.mark.parametrize("server_zone, year", [("Asia/Tokyo", 2027), (SAO_PAULO, 2026)])
 async def test_a_birthdays_year_is_counted_where_the_server_is(
     deps, monkeypatch, server_zone, year
 ):

@@ -1,6 +1,7 @@
 """Keiko's runtime: the cogs' background loops, the bot's presence, and the prefix
 commands the message listener answers, once per message at most.
 """
+
 import ast
 import asyncio
 import importlib
@@ -290,7 +291,8 @@ async def test_a_reconnect_identifies_with_the_presence_set_last(keiko):
 
     assert keiko.status is discord.Status.idle
     assert (keiko.activity.type, keiko.activity.name) == (
-        discord.ActivityType.playing, "/help"
+        discord.ActivityType.playing,
+        "/help",
     )
 
 
@@ -368,7 +370,9 @@ def server(language, prefix):
 
 def message_on(guild, content):
     author = create_member(guild, id=111, name="TestUser")
-    return create_message(content=content, author=author, channel=guild.text_channels[0])
+    return create_message(
+        content=content, author=author, channel=guild.text_channels[0]
+    )
 
 
 async def on_message(bot, message):
@@ -391,7 +395,9 @@ def pong(language):
 
 
 @pytest.mark.parametrize("language", ["pt-br", "en-us"])
-async def test_ping_answers_pong_and_the_latency_in_the_servers_language(deps, language):
+async def test_ping_answers_pong_and_the_latency_in_the_servers_language(
+    deps, language
+):
     """A prefix command `ping` answers on the server's prefix, in the server's language.
 
     Lucas (PR15 round 2, e12.4): after changing the prefix on /configurar there was
@@ -502,7 +508,11 @@ def streamer_has_ping(mock_cache, monkeypatch):
 
     def configured(guild_id, key, *args, **kwargs):
         if key == "stream_elements_commands":
-            return {"streamer": "gaules", "state": {"channel_id": "se-gaules"}, "enabled": True}
+            return {
+                "streamer": "gaules",
+                "state": {"channel_id": "se-gaules"},
+                "enabled": True,
+            }
         return {}
 
     mock_cache.side_effect = configured
@@ -510,7 +520,9 @@ def streamer_has_ping(mock_cache, monkeypatch):
         StreamElementsClient,
         "get_chat_commands",
         staticmethod(
-            lambda channel_id: [{"command": "ping", "reply": "Pong do streamer", "enabled": True}]
+            lambda channel_id: [
+                {"command": "ping", "reply": "Pong do streamer", "enabled": True}
+            ]
         ),
     )
 
@@ -607,4 +619,6 @@ async def test_the_setup_pictures_go_up_once_in_the_background_after_ready(monke
 
     assert not waited
     assert sum(sent) > len(setup_pictures()) and max(sent) <= 10
-    assert images.shelved(setup_pictures()[0].key).endswith(setup_pictures()[0].filename)
+    assert images.shelved(setup_pictures()[0].key).endswith(
+        setup_pictures()[0].filename
+    )

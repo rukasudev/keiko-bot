@@ -6,7 +6,6 @@ from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Optional
 
 from app import logger
 from app.constants import LogTypes as logconstants
@@ -97,11 +96,11 @@ class Calls:
         """The calls of a server with someone in them."""
         return list(self._held.get(guild_id, {}))
 
-    def where(self, guild_id: str, user_id: str) -> Optional[str]:
+    def where(self, guild_id: str, user_id: str) -> str | None:
         """The call a member is in, None out of every call."""
         return self._where.get((guild_id, user_id))
 
-    def get(self, guild_id: str, user_id: str) -> Optional[InCall]:
+    def get(self, guild_id: str, user_id: str) -> InCall | None:
         """A member in a call, None out of every call."""
         channel_id = self.where(guild_id, user_id)
         if channel_id is None:
@@ -134,7 +133,7 @@ class Calls:
         self._where[member] = channel_id
         return True
 
-    def take(self, guild_id: str, user_id: str) -> Optional[InCall]:
+    def take(self, guild_id: str, user_id: str) -> InCall | None:
         """Stop following a member, handing back what they had in their call."""
         channel_id = self._where.pop((guild_id, user_id), None)
         if channel_id is None:
@@ -190,6 +189,7 @@ class CallDays:
         counted when they are."""
         if self._held.get(member) == day:
             return False
+
         self.mark(member, day)
         return True
 

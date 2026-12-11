@@ -18,7 +18,6 @@ under `<folder>/test_each_sample_*`.
 
 from dataclasses import replace
 from pathlib import Path
-from typing import Dict
 
 import pytest
 from PIL import Image, ImageDraw
@@ -38,8 +37,8 @@ from app.commands.levels.profile import (
     paint_podium,
     paint_profile,
 )
+from app.constants import Commands
 from app.core.design import colour
-from app.constants import Commands, Style
 from app.ui import painting
 from tests.helpers.loop import MIN_TICKS, ticks_while
 from tests.helpers.pictures import opened, pixels
@@ -81,7 +80,7 @@ def photo_avatar() -> Image.Image:
     return picture.crop((0, 0, side, side)).resize((256, 256))
 
 
-def samples() -> Dict[str, ProfileCard]:
+def samples() -> dict[str, ProfileCard]:
     """A new member with nothing yet, one in the middle who hides their information,
     and one at level 87 with everything."""
     return {
@@ -159,10 +158,10 @@ async def test_every_text_reads_at_eleven_pixels_on_a_phone(monkeypatch):
     drawn = []
     text = ImageDraw.ImageDraw.text
 
-    def recorded(self, xy, shown, *args, **kwargs):
+    def recorded(self, position, shown, *args, **kwargs):
         if self.mode == "RGBA" and str(shown).strip():
             drawn.append(kwargs["font"].size)
-        return text(self, xy, shown, *args, **kwargs)
+        return text(self, position, shown, *args, **kwargs)
 
     monkeypatch.setattr(ImageDraw.ImageDraw, "text", recorded)
     await paint_profile(samples()["level_87"])
@@ -231,7 +230,7 @@ async def test_a_server_without_an_icon_shows_its_initials_instead():
     member = samples()["mid_member"]
 
     def orange(picture):
-        return pixels(picture, lambda c: c == (230, 140, 60))
+        return pixels(picture, lambda colour: colour == (230, 140, 60))
 
     with_icon = opened(await paint_profile(member))
     without = opened(await paint_profile(replace(member, server_icon=None)))
@@ -282,7 +281,7 @@ async def test_a_new_member_wears_a_quiet_tag_under_their_name():
     member = replace(samples()["new_member"], accent=0x00C853, badge="")
 
     def coloured(picture):
-        return pixels(picture, lambda c: c == accent)
+        return pixels(picture, lambda colour: colour == accent)
 
     plain = opened(await paint_profile(member))
     tagged = opened(await paint_profile(replace(member, badge="Membro novo")))
@@ -354,7 +353,9 @@ def celebrations():
         "level_up": LevelUpCard(
             Portrait(LONG_NAME, photo_avatar(), 0xE91E63), "50", SERVER, icon
         ),
-        "level_up_bare": LevelUpCard(Portrait("Novato", None, 0x4F97F9), "1", SERVER, None),
+        "level_up_bare": LevelUpCard(
+            Portrait("Novato", None, 0x4F97F9), "1", SERVER, None
+        ),
         "digest_one": digest_of(1, icon),
         "digest_two": digest_of(2, icon),
         "digest_six": digest_of(6, avatar=False),
@@ -377,7 +378,9 @@ PAINTERS = {"level_up": paint_level_up, "digest": paint_digest, "podium": paint_
 
 
 def painter_of(sample):
-    return PAINTERS[sample.split("_")[0] if not sample.startswith("level_up") else "level_up"]
+    return PAINTERS[
+        sample.split("_")[0] if not sample.startswith("level_up") else "level_up"
+    ]
 
 
 def drawn_texts(monkeypatch):
@@ -385,10 +388,10 @@ def drawn_texts(monkeypatch):
     drawn = []
     text = ImageDraw.ImageDraw.text
 
-    def recorded(self, xy, shown, *args, **kwargs):
+    def recorded(self, position, shown, *args, **kwargs):
         if self.mode == "RGBA" and str(shown).strip():
             drawn.append((str(shown), kwargs["font"]))
-        return text(self, xy, shown, *args, **kwargs)
+        return text(self, position, shown, *args, **kwargs)
 
     monkeypatch.setattr(ImageDraw.ImageDraw, "text", recorded)
     return drawn
@@ -444,7 +447,9 @@ async def test_the_level_up_ring_is_keikos_orange_or_the_given_roles_colour():
 
     plain = opened(await paint_level_up(card))
     member_green = opened(
-        await paint_level_up(replace(card, member=replace(card.member, accent=0x00C853)))
+        await paint_level_up(
+            replace(card, member=replace(card.member, accent=0x00C853))
+        )
     )
     role_green = opened(await paint_level_up(replace(card, ring=0x00C853)))
 
@@ -592,7 +597,9 @@ async def test_each_celebration_painted_is_counted_with_its_time(sample):
     how long they took."""
     from prometheus_client import REGISTRY
 
-    name = {"level": "levelup", "digest": "digest", "podium": "podium"}[sample.split("_")[0]]
+    name = {"level": "levelup", "digest": "digest", "podium": "podium"}[
+        sample.split("_")[0]
+    ]
 
     def counted():
         found = REGISTRY.get_sample_value(

@@ -63,7 +63,9 @@ async def ask(bot, guild, author, content="ks!mouse"):
     """`content` sent in the server's first channel, through the message listener."""
     from app.core import events as events_module
 
-    message = create_message(content=content, author=author, channel=guild.text_channels[0])
+    message = create_message(
+        content=content, author=author, channel=guild.text_channels[0]
+    )
     await events_module.Events(bot).on_message(message)
     return message
 

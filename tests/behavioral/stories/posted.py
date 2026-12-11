@@ -1,24 +1,27 @@
 """The stories of what Keiko posts in a server's channels and answers outside the
 forms: the live notices, the role menus, the level up, the profile, the ranking and
 the filters of /limpar."""
+
 from tests.behavioral.flows import clear_messages, kick, levels, reaction_roles, youtube
-from tests.behavioral.flows.roles import server_where_keiko_gives_every_role
 from tests.behavioral.flows.common import open_manager
+from tests.behavioral.flows.roles import server_where_keiko_gives_every_role
 from tests.behavioral.stories import golden, walk
 
 
 @walk("live_notice", "live", kick.FORM)
 async def live_notice_live(walk):
-    scenario = await open_manager(walk.factory, walk.deps, walk.locale, kick.FORM,
-                                  kick.seed)
+    scenario = await open_manager(
+        walk.factory, walk.deps, walk.locale, kick.FORM, kick.seed
+    )
     await scenario.click("aside:preview:notifications$0")
     walk.shoot(scenario)
 
 
 @walk("live_notice", "video", youtube.FORM)
 async def live_notice_video(walk):
-    scenario = await open_manager(walk.factory, walk.deps, walk.locale, youtube.FORM,
-                                  youtube.seed)
+    scenario = await open_manager(
+        walk.factory, walk.deps, walk.locale, youtube.FORM, youtube.seed
+    )
     await scenario.click("aside:preview:notifications$0")
     walk.shoot(scenario)
 
@@ -35,28 +38,65 @@ async def role_menu_plain(walk):
     walk.shoot(scenario, message=menu)
 
 
-golden("role_menu", "pictured", reaction_roles.FORM, "manager_edit_one_step",
-       "pick_roles")
-golden("role_menu", "select", reaction_roles.FORM, "member_picks_roles_on_their_select",
-       "defaults")
-golden("role_menu", "reactions", reaction_roles.FORM,
-       "setup_reactions_with_their_emojis", "defaults+continue")
-golden("role_menu", "only_one", reaction_roles.FORM,
-       "setup_only_one_with_its_own_message", "only_one.pick_roles")
-golden("role_menu", "reply", reaction_roles.FORM, "member_picks_roles_on_their_select",
-       "announcement.picker")
-golden("role_menu", "refused", reaction_roles.FORM, "member_refused_while_paused",
-       "paused")
+golden(
+    "role_menu", "pictured", reaction_roles.FORM, "manager_edit_one_step", "pick_roles"
+)
+golden(
+    "role_menu",
+    "select",
+    reaction_roles.FORM,
+    "member_picks_roles_on_their_select",
+    "defaults",
+)
+golden(
+    "role_menu",
+    "reactions",
+    reaction_roles.FORM,
+    "setup_reactions_with_their_emojis",
+    "defaults+continue",
+)
+golden(
+    "role_menu",
+    "only_one",
+    reaction_roles.FORM,
+    "setup_only_one_with_its_own_message",
+    "only_one.pick_roles",
+)
+golden(
+    "role_menu",
+    "reply",
+    reaction_roles.FORM,
+    "member_picks_roles_on_their_select",
+    "announcement.picker",
+)
+golden(
+    "role_menu", "refused", reaction_roles.FORM, "member_refused_while_paused", "paused"
+)
 golden("profile_card", "own", levels.FORM, "member_profile", "profile.info")
-golden("profile_card", "shown", levels.FORM, "member_profile_named",
-       "profile.counting_since+command")
+golden(
+    "profile_card",
+    "shown",
+    levels.FORM,
+    "member_profile_named",
+    "profile.counting_since+command",
+)
 golden("ranking", "all_time", levels.FORM, "member_ranking", "ranking+command")
-golden("ranking", "period", levels.FORM, "member_ranking_week",
-       "ranking+command@member_ranking_week#2")
+golden(
+    "ranking",
+    "period",
+    levels.FORM,
+    "member_ranking_week",
+    "ranking+command@member_ranking_week#2",
+)
 golden("question", "dangerous", levels.FORM, "manager_reset", "reset_confirm")
 golden("filters", "defaults", clear_messages.FORM, "clear_and_history", "filters")
-golden("filters", "nothing_found", clear_messages.FORM, "nothing_found",
-       "filters+clear_messages:done")
+golden(
+    "filters",
+    "nothing_found",
+    clear_messages.FORM,
+    "nothing_found",
+    "filters+clear_messages:done",
+)
 golden("filters", "by_period", clear_messages.FORM, "this_week", "filters+week")
 
 

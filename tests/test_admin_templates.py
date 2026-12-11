@@ -15,9 +15,10 @@ holds no token.
 """
 
 import re
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterator, Mapping, Set
+from typing import Any
 
 import pytest
 
@@ -87,7 +88,7 @@ def _blocks(node: Any, names: tuple[str, ...], where: str) -> Iterator[tuple[str
             yield from _blocks(value, names, path)
 
 
-def problems(path: str, document: Any, filled: Set[str]) -> Iterator[Problem]:
+def problems(path: str, document: Any, filled: set[str]) -> Iterator[Problem]:
     """Every brace of `document` its command never fills, and every token of a
     default that only a later pass would fill."""
     named = [

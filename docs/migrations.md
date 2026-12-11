@@ -122,7 +122,8 @@ new index name. A schema file has no data step and no `check`.
 ## Writing a data file
 
 Create `app/migrations/data/NNNN_slug.py`, the next number of that folder. It
-exposes `up(db)`, and every write happens inside one `with begin(db) as tx:` block.
+exposes `up(run)`, and every write happens inside one `with begin(run) as transaction:`
+block.
 
 ```python
 """One sentence: what this migration writes."""
@@ -132,24 +133,26 @@ from app.migrations.helpers import begin
 BOT_DEFAULTS = {"prefix": "ke!", "status": "online", "activity": 0, "description": "/help", "owner_id": None}
 
 
-def check(db):
+def check(run):
     return []
 
 
-def up(db):
-    with begin(db) as tx:
-        created = tx.configs.data.update_one({}, {"$setOnInsert": BOT_DEFAULTS}, upsert=True)
-        tx.count("configs_data_created", created.upserted_id is not None)
+def up(run):
+    with begin(run) as transaction:
+        created = transaction.configs.data.update_one(
+            {}, {"$setOnInsert": BOT_DEFAULTS}, upsert=True
+        )
+        transaction.count("configs_data_created", created.upserted_id is not None)
 ```
 
 Read the block like a SQL transaction:
 
-- **`begin(db)` opens it.** `tx` is the Mongo client bound to the transaction's
-  session. `tx.<database>.<collection>` works as usual, and every read and write
+- **`begin(run)` opens it.** `transaction` is the Mongo client bound to the
+  transaction's session. `transaction.<database>.<collection>` works as usual, and every read and write
   inside the block passes the session without the file naming it.
-- **`tx.count(name, n)` records what the file did.** The counts are printed on the
+- **`transaction.count(name, n)` records what the file did.** The counts are printed on the
   run's line and saved in the ledger entry.
-- **`tx.note(name, value)` names what someone must be told.** Each value is kept
+- **`transaction.note(name, value)` names what someone must be told.** Each value is kept
   once, as text, printed after the counts (`and lists {"name": [...]}`) and saved in
   the ledger entry as `notes`, which only a file that noted something has. A count
   says how many; a note says which (the servers whose admin must hear of a change).
@@ -164,7 +167,7 @@ Read the block like a SQL transaction:
 - **One `begin` per file, exactly.** A data file that returns without entering
   `begin`, or enters it twice, fails.
 
-`check(db)` is optional. It runs in the preflight, before anything is written, and
+`check(run)` is optional. It runs in the preflight, before anything is written, and
 returns the problems that must stop the run (a value the file does not know how to
 map, for example).
 
@@ -172,6 +175,12 @@ map, for example).
 
 - **Never edit an applied file.** Its hash is in the ledger, and a changed file
   stops every later run. Write a new one instead. Reformatting counts as an edit.
+- **The applied files are frozen against the style tools.** Schema 0001-0009 and
+  data 0001-0018 sit outside every layout rule of the code standards: `make fix`
+  never reads them, no ruff run reads them (`extend-exclude` in `pyproject.toml`),
+  and `test_no_applied_migration_changed` (`tests/test_structure.py`) pins each
+  one's sha256. A file written after them follows every rule; once a release
+  applies it, it joins the three lists (`docs/releasing.md`).
 - **A pull request's migrations reach their final shape before it merges.** Until
   it merges they have run only on its testers' databases, so each review round
   folds into the files instead of stacking a new one: one file per feature, in the

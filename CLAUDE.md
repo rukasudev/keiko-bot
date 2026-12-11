@@ -20,7 +20,9 @@ make docker-up    # start only Redis and MongoDB containers
 make test         # python -m pytest tests/ -x -q: the whole suite
 make test-fast    # forms, scenarios, goldens, harness and contracts, no `slow` test
 make test-guard   # what the suite still guards, against a baseline: must say SAFE
-make lint         # ruff and mypy --strict over the typed layers (the Makefile lists them)
+make lint         # ruff and mypy --strict over the typed layers (the Makefile lists them),
+                  # then format, imports, annotations and complexity over app, scripts, tests
+make fix          # apply the layout rules that need no judgement (code-style 13, 20, 30, 32-34)
 make logs ARGS="errors --since 7d"         # the log reader in scripts/keiko/logs
 make repair-birthdays                      # dry run of scripts/keiko/birthdays/repair.py; ARGS="--apply" writes
 make soak         # the memory soak, through scripts/keiko/soak.py
@@ -146,6 +148,11 @@ repository (`tests/test_docs_index.py` fails on one).
   get one message per unit of work, not one per log line (`docs/analytics.md`).
 - No narrative comments; one-sentence docstrings on public names (code-style rules 1
   and 14).
+- Run `make fix` before `make lint`: it writes the format, the imports, the annotation
+  style, the blank line after a block that returns and the order of definitions
+  (code-style rules 13, 20, 30, 32 to 34); `tests/test_structure.py` refuses the rest
+  of the layout (comment blocks, short names). The migrations already applied are
+  never touched, by hand or by a tool (`docs/migrations.md`, "The rules").
 - Commits: small, English, imperative; no co-author or AI attribution lines.
 - Never read `.env` or `*.pem`, never write to a real database, never push or open a PR
   on your own (`.claude/rules/workflow.md`).

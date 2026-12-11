@@ -10,20 +10,22 @@ from tests.mocks.database import MockMongoClient
 
 def _cogs():
     collection = MockMongoClient().guild.cogs
-    collection.insert_one({
-        "_id": "1:notifications_twitch",
-        "cog": "notifications_twitch",
-        "options": {
-            "notifications": {
-                "style": "composition",
-                "values": [
-                    {"streamer": {"value": "first"}},
-                    {"streamer": {"value": "second"}},
-                ],
+    collection.insert_one(
+        {
+            "_id": "1:notifications_twitch",
+            "cog": "notifications_twitch",
+            "options": {
+                "notifications": {
+                    "style": "composition",
+                    "values": [
+                        {"streamer": {"value": "first"}},
+                        {"streamer": {"value": "second"}},
+                    ],
+                },
+                "title": "Live",
             },
-            "title": "Live",
-        },
-    })
+        }
+    )
     return collection
 
 

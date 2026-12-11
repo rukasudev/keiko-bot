@@ -3,6 +3,7 @@
 `welcome_messages` welcome): each pings only what an admin configured. Each check reads
 what Discord would parse: the bot's default merged with what the send passed, as
 discord.py sends it."""
+
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -26,10 +27,15 @@ AS_SENT = (
 )
 MENTIONS = [
     pytest.param("none", None, "", {"parse": []}, id="nobody"),
-    pytest.param("everyone", None, "@everyone ", {"parse": ["everyone"]}, id="everyone"),
+    pytest.param(
+        "everyone", None, "@everyone ", {"parse": ["everyone"]}, id="everyone"
+    ),
     pytest.param("here", None, "@here ", {"parse": ["everyone"]}, id="here"),
     pytest.param(
-        "roles", str(ROLE_ID), f"<@&{ROLE_ID}> ", {"parse": [], "roles": [ROLE_ID]},
+        "roles",
+        str(ROLE_ID),
+        f"<@&{ROLE_ID}> ",
+        {"parse": [], "roles": [ROLE_ID]},
         id="a-role",
     ),
 ]
@@ -70,6 +76,7 @@ def broadcast(default, sent):
     word is written live and the send allows the `everyone` flag."""
     if "everyone" not in parsed(default, sent)["parse"]:
         return None
+
     content = sent.get("content") or ""
     return next((word for word in ("everyone", "here") if f"@{word}" in content), None)
 
@@ -140,16 +147,24 @@ async def _twitch_live(deps, message, **mention):
     recorded_server(deps.mongo_client, guild.id)
     deps.twitch.add_user("gaules", user_id="123")
     deps.twitch.set_stream_online("gaules")
-    seed_cog(deps.mongo_client, "notifications_twitch", {
-        "guild_id": str(guild.id),
-        "enabled": True,
-        "notifications": {"values": [{
-            "streamer": {"value": "gaules"},
-            "channel": {"value": str(guild.text_channels[0].id)},
-            "notification_messages": {"value": message},
-            **mention,
-        }]},
-    })
+    seed_cog(
+        deps.mongo_client,
+        "notifications_twitch",
+        {
+            "guild_id": str(guild.id),
+            "enabled": True,
+            "notifications": {
+                "values": [
+                    {
+                        "streamer": {"value": "gaules"},
+                        "channel": {"value": str(guild.text_channels[0].id)},
+                        "notification_messages": {"value": message},
+                        **mention,
+                    }
+                ]
+            },
+        },
+    )
 
     await handle_send_streamer_notification("gaules")
     return last_send(guild.text_channels[0])
@@ -250,10 +265,10 @@ async def test_a_mention_typed_in_a_youtube_message_pings_nobody_and_reads_as_te
 async def test_the_birthday_pings_exactly_the_mention_the_server_chose(
     deps, default, monkeypatch, mention, roles, prefix, expected
 ):
+    from app.commands.birthdays import celebration as birthday_handler
     from app.commands.birthdays.service import save_birthday_config
     from app.core.servers import set_feature_enabled
     from tests.generators.birthdays import saved_birthday
-    from app.commands.birthdays import celebration as birthday_handler
 
     guild = create_guild(id=5001, channels=["birthdays"])
     create_member(guild, id=555, name="Tester")

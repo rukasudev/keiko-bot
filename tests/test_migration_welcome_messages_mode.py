@@ -146,7 +146,10 @@ def test_keikos_texts_become_the_default_in_the_servers_language(offline):
     for document in (SEEDED, ENGLISH_ON_PORTUGUESE):
         saved = options(client, document)
         assert saved[MODE] == "default"
-        assert saved["welcome_messages"] == {"style": "code-block", "values": WRITTEN_PT}
+        assert saved["welcome_messages"] == {
+            "style": "code-block",
+            "values": WRITTEN_PT,
+        }
         assert saved["welcome_messages_title"] == "Um novo membro chegou! 🎉"
         assert saved["welcome_messages_footer"] == "Divirta-se!"
     empty = options(client, EMPTY)

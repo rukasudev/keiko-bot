@@ -13,8 +13,9 @@ server and the day in a strip at its foot); and a ranking's podium
 level, under the server and the period). How they look is a theme, every text at a
 size a phone still reads."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable, Literal, Optional, Tuple
+from typing import Literal
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -52,17 +53,17 @@ class ProfilePalette:
     track: Colour = design.paint_over("track")
     dark_ink: RGB = design.paint("dark_ink")
     server_disc: RGB = design.paint("server_disc")
-    medals: Tuple[RGB, RGB, RGB] = (
+    medals: tuple[RGB, RGB, RGB] = (
         design.paint("medal_gold"),
         design.paint("medal_silver"),
         design.paint("medal_bronze"),
     )
-    flame: Tuple[RGB, RGB] = (design.paint("flame_outer"), design.paint("flame_inner"))
-    cold_flame: Tuple[RGB, RGB] = (
+    flame: tuple[RGB, RGB] = (design.paint("flame_outer"), design.paint("flame_inner"))
+    cold_flame: tuple[RGB, RGB] = (
         design.paint("cold_flame_outer"),
         design.paint("cold_flame_inner"),
     )
-    confetti: Tuple[RGB, ...] = (
+    confetti: tuple[RGB, ...] = (
         design.paint("confetti_pink"),
         design.paint("confetti_blue"),
         design.paint("confetti_yellow"),
@@ -71,7 +72,7 @@ class ProfilePalette:
         design.paint("confetti_orange"),
     )
     jewel: RGB = design.paint("jewel")
-    photo_sky: Tuple[RGB, RGB] = (design.paint("sky_top"), design.paint("sky_bottom"))
+    photo_sky: tuple[RGB, RGB] = (design.paint("sky_top"), design.paint("sky_bottom"))
     photo_strip: Colour = design.paint_over("photo_strip")
     hairline: Colour = design.paint_over("hairline")
     rest_disc: RGB = design.paint("rest_disc")
@@ -92,7 +93,7 @@ class ProfileTheme:
     look the owner chose."""
 
     palette: ProfilePalette = field(default_factory=ProfilePalette)
-    accent: Optional[RGB] = None
+    accent: RGB | None = None
     background: Literal["blurred_avatar", "plain"] = "blurred_avatar"
     blur: float = 24.0
     heading_face: str = Style.FONT
@@ -128,9 +129,9 @@ class ProfileCard:
     otherwise), the six lines of activity (None to leave them out) and the theme."""
 
     name: str
-    avatar: Optional[Image.Image]
+    avatar: Image.Image | None
     server_name: str
-    server_icon: Optional[Image.Image]
+    server_icon: Image.Image | None
     level: str
     progress: str
     xp_in_level: int
@@ -140,10 +141,10 @@ class ProfileCard:
     rank: str = ""
     rank_words: str = ""
     place: int = 0
-    roles: Tuple[ProfileRole, ...] = ()
+    roles: tuple[ProfileRole, ...] = ()
     about: str = ""
     badge: str = ""
-    tiles: Optional[Tuple[ProfileTile, ...]] = None
+    tiles: tuple[ProfileTile, ...] | None = None
     theme: ProfileTheme = field(default_factory=ProfileTheme)
 
 
@@ -152,9 +153,9 @@ class _Layout:
     floor: int
     name: painting.Lines
     name_top: float
-    tags: Tuple[Tuple[str, str, RGB, float], ...]
+    tags: tuple[tuple[str, str, RGB, float], ...]
     tags_top: float
-    about: Tuple[str, ...]
+    about: tuple[str, ...]
     about_top: float
     panel_top: float
     sheet_top: float
@@ -199,7 +200,7 @@ def _layout(card: ProfileCard) -> _Layout:
     if tags:
         top += max(painting.cap_height(label), round(floor * 1.45) * 0.8) + 22
 
-    about: Tuple[str, ...] = ()
+    about: tuple[str, ...] = ()
     if card.about:
         _font, about = painting.wrap_text(
             card.about,
@@ -237,18 +238,18 @@ def _layout(card: ProfileCard) -> _Layout:
 
 def _measured_tags(
     card: ProfileCard, label: ImageFont.FreeTypeFont
-) -> Tuple[Tuple[str, str, RGB, float], ...]:
+) -> tuple[tuple[str, str, RGB, float], ...]:
     palette, face = card.theme.palette, card.theme.body_face
     size = int(label.size)
     accent = card.theme.accent or painting.visible(painting.rgb(card.accent))
-    wanted: list[Tuple[str, str, RGB]] = []
+    wanted: list[tuple[str, str, RGB]] = []
     if card.badge:
         wanted.append(("tag", card.badge, accent))
     for role in card.roles[: constants.LEVELS_PROFILE_ROLES]:
         dot = painting.rgb(role.colour) if role.colour else palette.unlit
         wanted.append(("role", role.name, dot))
 
-    kept: list[Tuple[str, str, RGB, float]] = []
+    kept: list[tuple[str, str, RGB, float]] = []
     total = 0.0
     for kind, word, colour in wanted:
         shown = painting.fit_text(word, 240, size, size, face)[1]
@@ -262,7 +263,7 @@ def _measured_tags(
     return tuple(kept)
 
 
-def _background(card: ProfileCard, size: Tuple[int, int]) -> Image.Image:
+def _background(card: ProfileCard, size: tuple[int, int]) -> Image.Image:
     palette = card.theme.palette
     if card.avatar is None or card.theme.background == "plain":
         canvas = Image.new("RGBA", size, (*palette.canvas, 255))
@@ -328,6 +329,7 @@ def _default_avatar(
 def _tags(canvas: Image.Image, card: ProfileCard, accent: RGB, layout: _Layout) -> None:
     if not layout.tags:
         return
+
     palette = card.theme.palette
     label = painting.font(layout.floor, card.theme.body_face)
     capital = painting.cap_height(label)
@@ -358,6 +360,7 @@ def _tags(canvas: Image.Image, card: ProfileCard, accent: RGB, layout: _Layout) 
 def _about(canvas: Image.Image, card: ProfileCard, layout: _Layout) -> None:
     if not layout.about:
         return
+
     label = painting.font(layout.floor, card.theme.body_face)
     painting.centered_lines(
         canvas,
@@ -415,7 +418,7 @@ def _medal(card: ProfileCard) -> RGB:
 def _sheet(
     canvas: Image.Image,
     card: ProfileCard,
-    tiles: Tuple[ProfileTile, ...],
+    tiles: tuple[ProfileTile, ...],
     layout: _Layout,
 ) -> None:
     theme, palette = card.theme, card.theme.palette
@@ -481,6 +484,7 @@ def _server_foot(canvas: Image.Image, card: ProfileCard, layout: _Layout) -> Non
 def _icon_of(shown: ProfileTile, ink: RGB, palette: ProfilePalette) -> Shapes:
     if shown.kind in ("chat_streak", "voice_streak"):
         return _flame(palette.flame if shown.lit else palette.cold_flame)
+
     drawings: dict[TileKind, Callable[[RGB], Shapes]] = {
         "messages": _bubble,
         "voice": _microphone,
@@ -530,7 +534,7 @@ def _microphone(ink: RGB) -> Shapes:
     return paint
 
 
-def _flame(colours: Tuple[RGB, RGB]) -> Shapes:
+def _flame(colours: tuple[RGB, RGB]) -> Shapes:
     outer, inner = colours
 
     def paint(draw: ImageDraw.ImageDraw, scale: int) -> None:
@@ -541,7 +545,7 @@ def _flame(colours: Tuple[RGB, RGB]) -> Shapes:
     return paint
 
 
-def _flame_outline(side: int, size: float) -> list[Tuple[float, float]]:
+def _flame_outline(side: int, size: float) -> list[tuple[float, float]]:
     shape = [
         (0.5, 0.02),
         (0.62, 0.16),
@@ -624,7 +628,7 @@ class Portrait:
     none) and their colour, 0 for none."""
 
     name: str
-    avatar: Optional[Image.Image]
+    avatar: Image.Image | None
     accent: int
 
 
@@ -637,7 +641,7 @@ class LevelUpCard:
     member: Portrait
     level: str
     server_name: str
-    server_icon: Optional[Image.Image]
+    server_icon: Image.Image | None
     ring: int = int(design.colour("secondary"), 16)
     theme: ProfileTheme = field(default_factory=ProfileTheme)
 
@@ -662,10 +666,10 @@ class DigestCard:
     shows), and the theme."""
 
     server_name: str
-    server_icon: Optional[Image.Image]
+    server_icon: Image.Image | None
     day: str
     joiner: str
-    members: Tuple[Celebrated, ...]
+    members: tuple[Celebrated, ...]
     more: str = ""
     theme: ProfileTheme = field(default_factory=ProfileTheme)
 
@@ -678,9 +682,9 @@ class PodiumCard:
     for each one missing, with its word), and the theme."""
 
     server_name: str
-    server_icon: Optional[Image.Image]
+    server_icon: Image.Image | None
     period: str
-    places: Tuple[Celebrated, ...]
+    places: tuple[Celebrated, ...]
     open_place: str
     period_short: str = ""
     theme: ProfileTheme = field(default_factory=ProfileTheme)
@@ -702,87 +706,6 @@ async def paint_podium(card: PodiumCard) -> bytes:
     """The PNG of a ranking's podium, painted on a thread so the event loop keeps
     running, and counted with how long it took."""
     return await painting.painted("podium", lambda: _paint_podium(card))
-
-
-def _accent_of(member: Portrait, theme: ProfileTheme) -> RGB:
-    return theme.accent or painting.visible(painting.rgb(member.accent))
-
-
-def _face(
-    member: Portrait,
-    diameter: int,
-    accent: RGB,
-    theme: ProfileTheme,
-    smooth_edge: bool = False,
-) -> Image.Image:
-    if member.avatar is None:
-        return _default_avatar(diameter, accent, theme.palette, smooth_edge)
-    return painting.round_picture(member.avatar, diameter, smooth_edge)
-
-
-def _portrait(
-    canvas: Image.Image,
-    member: Portrait,
-    center: Tuple[float, float],
-    diameter: int,
-    theme: ProfileTheme,
-    ring: Tuple[RGB, int],
-) -> None:
-    accent = _accent_of(member, theme)
-    colour, width = ring
-    x, y = center
-    under = diameter + (2 if width else 0)
-    picture = _face(member, under, accent, theme)
-    canvas.alpha_composite(picture, dest=(int(x - under / 2), int(y - under / 2)))
-    if width:
-        painting.ring(canvas, (int(x), int(y)), diameter + 2 * width, width, colour)
-
-
-def _server_disc(
-    name: str, icon: Optional[Image.Image], diameter: int, theme: ProfileTheme
-) -> Image.Image:
-    if icon is not None:
-        return painting.round_picture(icon, diameter)
-    palette = theme.palette
-    return painting.initials(
-        name, diameter, (palette.server_disc, palette.text), theme.heading_face
-    )
-
-
-def _server_line(
-    canvas: Image.Image,
-    center_x: float,
-    top: float,
-    server: Tuple[str, Optional[Image.Image]],
-    theme: ProfileTheme,
-) -> None:
-    name, icon = server
-    side, gap = constants.LEVELS_PICTURE_SERVER_ICON, 12
-    left, _top, _right, _bottom = _server_box(name, center_x, top, theme)
-    name_font, shown = _server_name(name, theme)
-    canvas.alpha_composite(
-        _server_disc(name, icon, side, theme), dest=(int(left), int(top))
-    )
-    ImageDraw.Draw(canvas).text(
-        (left + side + gap, top + side / 2 + painting.cap_height(name_font) / 2),
-        shown,
-        font=name_font,
-        fill=theme.palette.muted,
-        anchor="ls",
-    )
-
-
-def _server_name(name: str, theme: ProfileTheme) -> Tuple[ImageFont.FreeTypeFont, str]:
-    floor = painting.smallest_text(constants.LEVELS_PICTURE_WIDTH)
-    room = constants.LEVELS_PICTURE_WIDTH - 56 - constants.LEVELS_PICTURE_SERVER_ICON
-    return painting.fit_text(name, room - 12, floor, floor, theme.body_face)
-
-
-def _server_box(name: str, center_x: float, top: float, theme: ProfileTheme) -> Box:
-    side = constants.LEVELS_PICTURE_SERVER_ICON
-    name_font, shown = _server_name(name, theme)
-    width = side + 12 + name_font.getlength(shown)
-    return (center_x - width / 2, top, center_x + width / 2, top + side)
 
 
 def _paint_level_up(card: LevelUpCard) -> bytes:
@@ -843,6 +766,88 @@ def _paint_level_up(card: LevelUpCard) -> bytes:
         (center_x, name_base), name, font=name_font, fill=palette.text, anchor="ms"
     )
     return painting.png(canvas)
+
+
+def _server_box(name: str, center_x: float, top: float, theme: ProfileTheme) -> Box:
+    side = constants.LEVELS_PICTURE_SERVER_ICON
+    name_font, shown = _server_name(name, theme)
+    width = side + 12 + name_font.getlength(shown)
+    return (center_x - width / 2, top, center_x + width / 2, top + side)
+
+
+def _server_name(name: str, theme: ProfileTheme) -> tuple[ImageFont.FreeTypeFont, str]:
+    floor = painting.smallest_text(constants.LEVELS_PICTURE_WIDTH)
+    room = constants.LEVELS_PICTURE_WIDTH - 56 - constants.LEVELS_PICTURE_SERVER_ICON
+    return painting.fit_text(name, room - 12, floor, floor, theme.body_face)
+
+
+def _server_line(
+    canvas: Image.Image,
+    center_x: float,
+    top: float,
+    server: tuple[str, Image.Image | None],
+    theme: ProfileTheme,
+) -> None:
+    name, icon = server
+    side, gap = constants.LEVELS_PICTURE_SERVER_ICON, 12
+    left, _top, _right, _bottom = _server_box(name, center_x, top, theme)
+    name_font, shown = _server_name(name, theme)
+    canvas.alpha_composite(
+        _server_disc(name, icon, side, theme), dest=(int(left), int(top))
+    )
+    ImageDraw.Draw(canvas).text(
+        (left + side + gap, top + side / 2 + painting.cap_height(name_font) / 2),
+        shown,
+        font=name_font,
+        fill=theme.palette.muted,
+        anchor="ls",
+    )
+
+
+def _server_disc(
+    name: str, icon: Image.Image | None, diameter: int, theme: ProfileTheme
+) -> Image.Image:
+    if icon is not None:
+        return painting.round_picture(icon, diameter)
+
+    palette = theme.palette
+    return painting.initials(
+        name, diameter, (palette.server_disc, palette.text), theme.heading_face
+    )
+
+
+def _accent_of(member: Portrait, theme: ProfileTheme) -> RGB:
+    return theme.accent or painting.visible(painting.rgb(member.accent))
+
+
+def _portrait(
+    canvas: Image.Image,
+    member: Portrait,
+    center: tuple[float, float],
+    diameter: int,
+    theme: ProfileTheme,
+    ring: tuple[RGB, int],
+) -> None:
+    accent = _accent_of(member, theme)
+    colour, width = ring
+    x, y = center
+    under = diameter + (2 if width else 0)
+    picture = _face(member, under, accent, theme)
+    canvas.alpha_composite(picture, dest=(int(x - under / 2), int(y - under / 2)))
+    if width:
+        painting.ring(canvas, (int(x), int(y)), diameter + 2 * width, width, colour)
+
+
+def _face(
+    member: Portrait,
+    diameter: int,
+    accent: RGB,
+    theme: ProfileTheme,
+    smooth_edge: bool = False,
+) -> Image.Image:
+    if member.avatar is None:
+        return _default_avatar(diameter, accent, theme.palette, smooth_edge)
+    return painting.round_picture(member.avatar, diameter, smooth_edge)
 
 
 def _paint_digest(card: DigestCard) -> bytes:
@@ -916,8 +921,10 @@ def _paint_digest(card: DigestCard) -> bytes:
 def _photo_diameter(cells: int) -> int:
     if cells == 1:
         return 184
+
     if cells <= 3:
         return 152
+
     if cells <= 5:
         return 120
     return 112 if cells <= 7 else 100
@@ -926,12 +933,13 @@ def _photo_diameter(cells: int) -> int:
 def _photo_rows(cells: int, widest: int) -> list[int]:
     if cells <= widest:
         return [cells]
+
     rows = -(-cells // widest)
     base, extra = divmod(cells, rows)
     return [base + 1 if index < extra else base for index in range(rows)]
 
 
-def _confetti_of(card: DigestCard) -> Tuple[RGB, ...]:
+def _confetti_of(card: DigestCard) -> tuple[RGB, ...]:
     colours: list[RGB] = []
     for shown in card.members:
         accent = _accent_of(shown.member, card.theme)
@@ -943,7 +951,7 @@ def _confetti_of(card: DigestCard) -> Tuple[RGB, ...]:
 def _ringed_face(
     canvas: Image.Image,
     member: Portrait,
-    center: Tuple[float, float],
+    center: tuple[float, float],
     diameter: int,
     theme: ProfileTheme,
 ) -> None:
@@ -966,7 +974,7 @@ def _ringed_face(
 
 
 def _rest_disc(
-    canvas: Image.Image, card: DigestCard, center: Tuple[float, float], outer: int
+    canvas: Image.Image, card: DigestCard, center: tuple[float, float], outer: int
 ) -> None:
     theme, palette = card.theme, card.theme.palette
     x, y = center
@@ -994,13 +1002,14 @@ def _rest_disc(
 
 def _photo_footer(
     card: DigestCard, face: ImageFont.FreeTypeFont, room: float
-) -> Tuple[str, ...]:
+) -> tuple[str, ...]:
     words = card.theme.body_face
     name = painting.drawable(card.server_name, words)
     day = painting.drawable(card.day, words)
     whole = f"{name}{card.joiner}{day}"
     if face.getlength(whole) <= room:
         return (whole,)
+
     _font, wrapped = painting.wrap_text(name, room, int(face.size), 2, words)
     tail = f"{wrapped[-1]}{card.joiner}{day}"
     if face.getlength(tail) <= room:
@@ -1009,7 +1018,7 @@ def _photo_footer(
 
 
 def _photo_strip(
-    canvas: Image.Image, card: DigestCard, lines: Tuple[str, ...], top: int
+    canvas: Image.Image, card: DigestCard, lines: tuple[str, ...], top: int
 ) -> None:
     theme, palette = card.theme, card.theme.palette
     width, height = canvas.size
@@ -1131,7 +1140,7 @@ def _paint_podium(card: PodiumCard) -> bytes:
 
 
 def _period(
-    canvas: Image.Image, card: PodiumCard, baseline: Tuple[float, float]
+    canvas: Image.Image, card: PodiumCard, baseline: tuple[float, float]
 ) -> None:
     theme = card.theme
     floor = painting.smallest_text(constants.LEVELS_PICTURE_WIDTH)
@@ -1153,8 +1162,8 @@ def _stand(
     canvas: Image.Image,
     card: PodiumCard,
     place: int,
-    bottom: Tuple[float, float],
-    size: Tuple[int, int],
+    bottom: tuple[float, float],
+    size: tuple[int, int],
 ) -> None:
     medal = card.theme.palette.medals[place - 1]
     center_x, height = bottom
@@ -1179,7 +1188,7 @@ def _stand(
 def _open_place(
     canvas: Image.Image,
     card: PodiumCard,
-    center: Tuple[float, float],
+    center: tuple[float, float],
     diameter: int,
 ) -> None:
     palette, theme = card.theme.palette, card.theme
@@ -1211,7 +1220,7 @@ def _open_place(
 def _level_pill(
     canvas: Image.Image,
     shown: Celebrated,
-    corner: Tuple[float, float],
+    corner: tuple[float, float],
     theme: ProfileTheme,
 ) -> None:
     floor = painting.smallest_text(constants.LEVELS_PICTURE_WIDTH)

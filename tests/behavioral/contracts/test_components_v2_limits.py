@@ -11,7 +11,6 @@ import discord
 import pytest
 
 from app.core.utils import ml
-
 from tests.behavioral.flows import birthdays, block_links
 from tests.behavioral.golden.paths import all_paths
 from tests.behavioral.harness.locators import walk_items
@@ -21,6 +20,7 @@ from tests.helpers.discord_limits import (
 )
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("form_engine")]
+
 
 async def test_a_panel_whose_list_is_empty_has_no_duplicated_custom_id(
     scenario_factory, deps
@@ -54,8 +54,14 @@ async def test_the_exceptions_screen_is_within_discord_limits(scenario_factory, 
         "custom_links": {
             "style": "composition",
             "values": [
-                {"link": {"value": f"site{i}.com", "title": "Link", "style": "code"}}
-                for i in range(25)
+                {
+                    "link": {
+                        "value": f"site{index}.com",
+                        "title": "Link",
+                        "style": "code",
+                    }
+                }
+                for index in range(25)
             ],
         },
     }
@@ -79,7 +85,9 @@ async def test_birthday_global_card_is_within_discord_limits(scenario_factory):
 
 async def test_birthday_member_card_is_within_discord_limits(scenario_factory):
     setup = await birthdays.setup(scenario_factory, "pt-br")
-    scenario = await birthdays.to_member_card_from_the_panel(scenario_factory, setup, "pt-br")
+    scenario = await birthdays.to_member_card_from_the_panel(
+        scenario_factory, setup, "pt-br"
+    )
     assert_within_limits(scenario.current_message.view, "birthday_member_config card")
     await scenario.finish()
 
@@ -262,7 +270,10 @@ async def test_the_birthday_manager_panel_is_within_discord_limits(
     from tests.behavioral.flows.birthdays import open_manager
 
     scenario = await open_manager(
-        scenario_factory, deps, "pt-br", members=tuple(str(555 + i) for i in range(8))
+        scenario_factory,
+        deps,
+        "pt-br",
+        members=tuple(str(555 + index) for index in range(8)),
     )
     assert_within_limits(scenario.current_message.view, "birthday panel")
     await scenario.finish()
@@ -272,7 +283,7 @@ async def test_the_birthday_manager_panel_is_within_discord_limits(
 def test_every_setup_review_is_within_discord_limits(form):
     from app.forms.discord.views import layout_of
     from app.forms.features import feature_for
-    from app.forms.form import events as ev
+    from app.forms.form import events
     from app.forms.form.form import decide
     from app.forms.form.form_state import Origin, Setup, new_session
     from app.forms.form.form_yaml import DefinitionRegistry
@@ -287,9 +298,9 @@ def test_every_setup_review_is_within_discord_limits(form):
         Origin("123456789", "555", "pt-br"),
         ttl_seconds=60,
         answers=feature_for(form).from_document(document),
-    ).at(definition.steps[-1].key)
+    ).moved_to(definition.steps[-1].key)
 
-    decision = decide(definition, session, ev.ScreenRequested("e1", None))
+    decision = decide(definition, session, events.ScreenRequested("e1", None))
 
     view = layout_of(
         decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None
@@ -320,13 +331,13 @@ async def test_a_twitch_notification_card_is_within_discord_limits(scenario_fact
 
 
 @pytest.mark.parametrize("locale", ["pt-br", "en-us"])
-def test_every_modal_input_label_fits_discord(locale):
+def test_every_modal_input_label_fits_discord(locale):  # noqa: C901
     """A label over the limit is truncated by the renderer, silently."""
     from app.constants import DiscordLimits
     from app.forms.form.form_yaml import (
         CardStep,
-        ListStep,
         DefinitionRegistry,
+        ListStep,
         ModalInputSection,
         TextStep,
     )
@@ -369,7 +380,10 @@ async def test_a_panel_with_a_full_list_drawn_in_the_card_is_within_discord_limi
     from tests.behavioral.flows.block_links import ENABLED
     from tests.behavioral.flows.common import seed_document
 
-    crowded = {**ENABLED, "custom_links": {"style": "composition", "values": CROWDED_LINKS}}
+    crowded = {
+        **ENABLED,
+        "custom_links": {"style": "composition", "values": CROWDED_LINKS},
+    }
     seed_document(deps, "block_links", crowded)
     scenario = await scenario_factory(locale="pt-br").start_command("block_links")
 
@@ -377,15 +391,18 @@ async def test_a_panel_with_a_full_list_drawn_in_the_card_is_within_discord_limi
     assert_within_limits(view, "block_links panel with 25 links")
     assert_ids_are_unique(view, "block_links panel with 25 links")
     await scenario.click("remove:custom_links")
-    select = next(item for item in walk_items(scenario.current_message.view)
-                  if isinstance(item, discord.ui.Select))
+    select = next(
+        item
+        for item in walk_items(scenario.current_message.view)
+        if isinstance(item, discord.ui.Select)
+    )
     assert len(select.options) == 25 and select.max_values == 25
     await scenario.finish()
 
 
 def test_a_review_with_a_full_list_is_within_discord_limits():
     from app.forms.discord.views import layout_of
-    from app.forms.form import events as ev
+    from app.forms.form import events
     from app.forms.form.form import decide
     from app.forms.form.form_state import Answer, Origin, Setup, new_session
     from app.forms.form.form_yaml import DefinitionRegistry
@@ -404,10 +421,12 @@ def test_a_review_with_a_full_list_is_within_discord_limits():
             "mode": Answer("block_all"),
             "custom_links": Answer(links),
         },
-    ).at(definition.steps[-1].key)
+    ).moved_to(definition.steps[-1].key)
 
-    decision = decide(definition, session, ev.ScreenRequested("e1", None))
-    view = layout_of(decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None)
+    decision = decide(definition, session, events.ScreenRequested("e1", None))
+    view = layout_of(
+        decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None
+    )
     assert_within_limits(view, "block_links review with 25 links")
 
 
@@ -417,7 +436,7 @@ FULL_LADDER = (1, 3, 7, 14, 30)
 def test_an_auto_roles_review_with_a_full_ladder_is_within_discord_limits():
     """Five rungs, the most a ladder takes, beside the join roles of both kinds."""
     from app.forms.discord.views import layout_of
-    from app.forms.form import events as ev
+    from app.forms.form import events
     from app.forms.form.form import decide
     from app.forms.form.form_state import Answer, Origin, Setup, new_session
     from app.forms.form.form_yaml import DefinitionRegistry
@@ -438,10 +457,12 @@ def test_an_auto_roles_review_with_a_full_ladder_is_within_discord_limits():
             ),
             "role_ladder": Answer(rungs),
         },
-    ).at(definition.steps[-1].key)
+    ).moved_to(definition.steps[-1].key)
 
-    decision = decide(definition, session, ev.ScreenRequested("e1", None))
-    view = layout_of(decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None)
+    decision = decide(definition, session, events.ScreenRequested("e1", None))
+    view = layout_of(
+        decision.effects[0].screen, lambda action, arg=None: "k:s:1:x", None
+    )
     assert_within_limits(view, "default_roles review with 5 rungs")
 
 
@@ -462,7 +483,9 @@ async def test_an_auto_roles_panel_with_a_full_ladder_is_within_discord_limits(
     }
     seed_document(deps, roles.FORM, full)
     guild = roles.server_where_keiko_gives_every_role()
-    scenario = await scenario_factory(locale="pt-br", guild=guild).start_command(roles.FORM)
+    scenario = await scenario_factory(locale="pt-br", guild=guild).start_command(
+        roles.FORM
+    )
 
     view = scenario.current_message.view
     assert_within_limits(view, "default_roles panel with 5 rungs")
@@ -500,7 +523,7 @@ def test_the_auto_roles_card_ladder_screen_with_a_full_ladder_fits_its_estimate(
         Origin("123456789", "555", "pt-br"),
         ttl_seconds=60,
         answers={"role_ladder": Answer(rungs)},
-    ).at(card.key)
+    ).moved_to(card.key)
     context = Context(definition=definition, steps=definition.steps, locale="pt-br")
 
     shown = replace(session, opened_group=group.key)
@@ -600,14 +623,14 @@ async def test_a_birthday_panel_with_a_full_list_is_within_discord_limits(
     from app.core.servers import set_feature_enabled
     from tests.generators.birthdays import saved_birthday
 
-    await save_birthday_config(
-        "123456789", "100", False, notification_time="08:00"
-    )
+    await save_birthday_config("123456789", "100", False, notification_time="08:00")
     for index in range(25):
         month = index % months + 1
         saved_birthday("123456789", str(1000 + index), f"{month:02d}-{index + 1:02d}")
     await set_feature_enabled("123456789", "reminders_birthday", True)
-    scenario = await scenario_factory(locale="pt-br").start_command("reminders_birthday")
+    scenario = await scenario_factory(locale="pt-br").start_command(
+        "reminders_birthday"
+    )
 
     view = scenario.current_message.view
     assert_within_limits(view, f"birthday panel, 25 birthdays over {months} months")
@@ -669,7 +692,10 @@ LARGEST_CARDS = {
         "roles": [str(role) for role in range(1, 11)],
     },
     ("default_roles", "rung"): {
-        "time": "P521W", "amount": "521", "unit": "weeks", "role": "1",
+        "time": "P521W",
+        "amount": "521",
+        "unit": "weeks",
+        "role": "1",
     },
     ("reminders_birthday", "birthday_config"): {
         "channel": "1",
@@ -811,9 +837,11 @@ def test_every_card_with_its_controls_at_its_largest_fits_discord(
             "role_ladder": Answer(rungs),
             "level_roles": Answer(level_rungs),
         },
-    ).at(card_key)
-    designs = {design.value: f"https://cdn.example/{design.value}.png"
-               for design in definition.designs()}
+    ).moved_to(card_key)
+    designs = {
+        design.value: f"https://cdn.example/{design.value}.png"
+        for design in definition.designs()
+    }
     context = Context(
         definition=definition,
         steps=definition.steps,
@@ -883,7 +911,7 @@ def test_the_block_links_card_and_its_exceptions_screen_fit_in_each_mode(
         Origin("123456789", "555", locale),
         ttl_seconds=60,
         answers={"link_settings": Answer(None, state), "custom_links": Answer(links)},
-    ).at("link_settings")
+    ).moved_to("link_settings")
     context = Context(definition=definition, steps=definition.steps, locale=locale)
     screens = {
         "card": (session, card_components(card, False)),
@@ -926,9 +954,13 @@ async def test_a_full_notification_panel_with_its_item_buttons_is_within_discord
 
     paths = module_of(form)
     most = registry.get(form).composition.items.max
-    items = [paths.notification(str(100 + index), f"name{index}") for index in range(most)]
+    items = [
+        paths.notification(str(100 + index), f"name{index}") for index in range(most)
+    ]
     seed_document(
-        deps, form, {**paths.ENABLED, "notifications": {"style": "composition", "values": items}}
+        deps,
+        form,
+        {**paths.ENABLED, "notifications": {"style": "composition", "values": items}},
     )
     scenario = await scenario_factory(locale="pt-br").start_command(form)
 

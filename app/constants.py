@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, Dict, Final, FrozenSet, List, Optional, Tuple
+from typing import Any, Final
 
 import discord
 
@@ -47,7 +47,9 @@ class DBConfigs:
     MONGO_THREAD_BATCH: Final[int] = 500
     FATAL_START_BACKOFF_SECONDS: Final[int] = 300
     FATAL_START_PHRASE: Final[str] = "Discord refused to start the bot"
-    FATAL_START_CLOSE_CODES: Final[FrozenSet[int]] = frozenset({4004, 4010, 4011, 4012, 4013})
+    FATAL_START_CLOSE_CODES: Final[frozenset[int]] = frozenset(
+        {4004, 4010, 4011, 4012, 4013}
+    )
     READY_PHRASE: Final[str] = "Keiko is connected to Discord and ready"
     IMAGE_DOWNLOAD_TIMEOUT_SECONDS: Final[float] = 10.0
     IMAGE_DOWNLOAD_CHUNK_BYTES: Final[int] = 64 * 1024
@@ -55,9 +57,9 @@ class DBConfigs:
     IMAGE_MAX_PIXELS: Final[int] = 4096 * 4096
     IMAGE_MAX_OPEN_PIXELS: Final[int] = 8192 * 8192
     IMAGE_CACHE_SIZE: Final[int] = 32
-    IMAGE_MAX_SIZE: Final[Tuple[int, int]] = (1024, 1024)
-    IMAGE_FORMATS: Final[Tuple[str, ...]] = ("PNG", "JPEG", "GIF", "WEBP")
-    IMAGE_EMOJI_FONTS: Final[Tuple[Tuple[str, int], ...]] = (
+    IMAGE_MAX_SIZE: Final[tuple[int, int]] = (1024, 1024)
+    IMAGE_FORMATS: Final[tuple[str, ...]] = ("PNG", "JPEG", "GIF", "WEBP")
+    IMAGE_EMOJI_FONTS: Final[tuple[tuple[str, int], ...]] = (
         ("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf", 109),
         ("/System/Library/Fonts/Apple Color Emoji.ttc", 160),
     )
@@ -82,7 +84,7 @@ class DBConfigs:
     AGE_CHUNK_BYTES: Final[int] = 64 * 1024
     AGE_TAG_BYTES: Final[int] = 16
 
-    BACKUP_COLLECTIONS: Final[Dict[str, Optional[Tuple[str, ...]]]] = {
+    BACKUP_COLLECTIONS: Final[dict[str, tuple[str, ...] | None]] = {
         "analytics": None,
         "audit": None,
         "configs": ("admin", "data"),
@@ -93,17 +95,20 @@ class DBConfigs:
         "notifications": None,
         "reminders": None,
     }
-    BACKUP_SKIPPED_COLLECTIONS: Final[Tuple[str, ...]] = (
-        "audit.errors", "configs.integrations", "guild.logs", "keiko.integrations",
+    BACKUP_SKIPPED_COLLECTIONS: Final[tuple[str, ...]] = (
+        "audit.errors",
+        "configs.integrations",
+        "guild.logs",
+        "keiko.integrations",
     )
 
-    ADMIN_CONFIGS_LIST: Final[List] = [
+    ADMIN_CONFIGS_LIST: Final[list] = [
         ADMIN_GUILD_ID,
         ADMIN_LOGS_CHANNEL_ID,
         ADMIN_LOGS_ERROR_CHANNEL_ID,
         ADMIN_LOGS_FILES_CHANNEL_ID,
         ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID,
-        ADMIN_DUMP_CHANNEL_ID
+        ADMIN_DUMP_CHANNEL_ID,
     ]
 
 
@@ -115,10 +120,15 @@ class Migrations:
     TRANSACTION_COMMIT_SECONDS: Final[float] = 10.0
     COMMIT_RETRY_PAUSE_SECONDS: Final[float] = 0.2
     DAY_SECONDS: Final[int] = 60 * 60 * 24
-    MIN_SERVER_VERSION: Final[Tuple[int, int]] = (5, 0)
-    SYSTEM_DATABASES: Final[FrozenSet[str]] = frozenset({"admin", "config", "local"})
-    REDIS_ROLE_PREFIXES: Final[Tuple[str, ...]] = ("cache:", "claim:", "throttle:", "window:")
-    REDIS_RETIRED_PATTERNS: Final[Tuple[str, ...]] = (
+    MIN_SERVER_VERSION: Final[tuple[int, int]] = (5, 0)
+    SYSTEM_DATABASES: Final[frozenset[str]] = frozenset({"admin", "config", "local"})
+    REDIS_ROLE_PREFIXES: Final[tuple[str, ...]] = (
+        "cache:",
+        "claim:",
+        "throttle:",
+        "window:",
+    )
+    REDIS_RETIRED_PATTERNS: Final[tuple[str, ...]] = (
         "command.call:*",
         "command.error:*",
         "guild:*:block_links:*",
@@ -136,12 +146,30 @@ class Migrations:
 class Dependencies:
     """What Keiko waits on without running it: its names, how long it waits, who waits."""
 
-    NAMES: Final[Tuple[str, ...]] = (
-        "mongo", "redis", "discord", "twitch", "youtube", "reminders", "notion",
-        "translate", "stream_elements", "kick",
+    NAMES: Final[tuple[str, ...]] = (
+        "mongo",
+        "redis",
+        "discord",
+        "twitch",
+        "youtube",
+        "reminders",
+        "notion",
+        "translate",
+        "stream_elements",
+        "kick",
     )
-    LATENCY_BUCKETS: Final[Tuple[float, ...]] = (
-        0.001, 0.005, 0.025, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 20.0,
+    LATENCY_BUCKETS: Final[tuple[float, ...]] = (
+        0.001,
+        0.005,
+        0.025,
+        0.1,
+        0.25,
+        0.5,
+        1.0,
+        2.5,
+        5.0,
+        10.0,
+        20.0,
     )
     LANGUAGE_DETECTION_TIMEOUT_SECONDS: Final[float] = 5.0
     HTTP_CONNECT_TIMEOUT_SECONDS: Final[float] = 5.0
@@ -149,11 +177,19 @@ class Dependencies:
     BLOCKING_IO_THREADS: Final[int] = 32
     LOOP_IO_THREADS: Final[int] = 4
     BLOCKING_IO_STOP_WAIT_SECONDS: Final[float] = 5.0
-    FIRST_ANSWER_AGE_BUCKETS: Final[Tuple[float, ...]] = (
-        0.25, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 5.0, 10.0,
+    FIRST_ANSWER_AGE_BUCKETS: Final[tuple[float, ...]] = (
+        0.25,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        2.5,
+        3.0,
+        5.0,
+        10.0,
     )
-    INTERACTION_REQUESTS_BUCKETS: Final[Tuple[float, ...]] = (0, 1, 2, 3, 4, 6, 8, 12)
-    DISCORD_ROUTES: Final[Tuple[Tuple[str, str, str], ...]] = (
+    INTERACTION_REQUESTS_BUCKETS: Final[tuple[float, ...]] = (0, 1, 2, 3, 4, 6, 8, 12)
+    DISCORD_ROUTES: Final[tuple[tuple[str, str, str], ...]] = (
         ("callback", "POST", r"/interactions/\d+/[^/]+/callback$"),
         ("original_get", "GET", r"/webhooks/\d+/[^/]+/messages/@original$"),
         ("followup_send", "POST", r"/webhooks/\d+/[^/]+$"),
@@ -165,8 +201,12 @@ class Dependencies:
 
 
 class FeaturePermissions:
-    SENDS_TO_A_CHANNEL: Final[Tuple[str, ...]] = ("view_channel", "send_messages", "embed_links")
-    MODERATES_THE_SERVER: Final[Tuple[str, ...]] = (
+    SENDS_TO_A_CHANNEL: Final[tuple[str, ...]] = (
+        "view_channel",
+        "send_messages",
+        "embed_links",
+    )
+    MODERATES_THE_SERVER: Final[tuple[str, ...]] = (
         "administrator",
         "manage_guild",
         "manage_roles",
@@ -222,8 +262,15 @@ class Commands:
     ANALYTICS_DIGEST_WINDOW_DAYS: Final[int] = 7
     ANALYTICS_ARCHIVE_HOUR: Final[int] = 1
     ANALYTICS_ARCHIVE_MINUTE: Final[int] = 30
-    ANALYTICS_ARCHIVE_FIELDS: Final[Tuple[str, ...]] = (
-        "_id", "ts", "type", "cog", "actor", "session_id", "props", "v",
+    ANALYTICS_ARCHIVE_FIELDS: Final[tuple[str, ...]] = (
+        "_id",
+        "ts",
+        "type",
+        "cog",
+        "actor",
+        "session_id",
+        "props",
+        "v",
     )
     ANALYTICS_JOURNEY_HISTORY_LIMIT: Final[int] = 4
     ANALYTICS_JOURNEY_DEBOUNCE_SECONDS: Final[float] = 1.0
@@ -231,7 +278,7 @@ class Commands:
     ANALYTICS_RECOVERY_MAX_PENDING: Final[int] = 256
     ANALYTICS_LIFETIME_ADMINS_MAX: Final[int] = 25
     ANALYTICS_OVERVIEW_DAYS: Final[int] = 30
-    COMMAND_LATENCY_EDGES_MS: Final[Tuple[int, ...]] = (250, 500, 1000, 2000, 5000)
+    COMMAND_LATENCY_EDGES_MS: Final[tuple[int, ...]] = (250, 500, 1000, 2000, 5000)
     TRACE_RUNS_SLOW_MS: Final[int] = 2000
     TRACE_RUNS_SLOW_SESSION_MS: Final[int] = 15 * 60 * 1000
     TRACE_RUNS_TTL_SECONDS: Final[int] = 60 * 60 * 24 * 30
@@ -239,15 +286,21 @@ class Commands:
     TALLIES_FLUSH_SECONDS: Final[float] = 10.0
     TALLIES_BULK_SIZE: Final[int] = 100
     TALLIES_CEILING: Final[int] = 10000
-    TALLIES_FLUSH_KEYS_BUCKETS: Final[Tuple[float, ...]] = (
-        1, 5, 10, 25, 50, 100, 250, 1000, 10000,
+    TALLIES_FLUSH_KEYS_BUCKETS: Final[tuple[float, ...]] = (
+        1,
+        5,
+        10,
+        25,
+        50,
+        100,
+        250,
+        1000,
+        10000,
     )
     STREAM_ELEMENTS_TIMEOUT_SECONDS: Final[float] = 5.0
     REDIS_ATTEMPTS_WINDOW: Final[str] = "window:attempts:{guild_id}:{feature}"
     REDIS_REPORT_WINDOW: Final[str] = "window:report:{user_id}"
 
-    # debug logs — the hot window of "why did it break?", queried directly in
-    # Mongo. Anything older lives in the daily file on the Discord logs channel.
     DEBUG_LOGS_TTL_SECONDS: Final[int] = 60 * 60 * 24 * 30
 
     DEBUG_LOGS_QUEUE_MAXSIZE: Final[int] = 5000
@@ -265,11 +318,15 @@ class Commands:
 
     HEARTBEAT_SECONDS: Final[int] = 60
     HEARTBEAT_TIMEOUT_SECONDS: Final[float] = 10.0
-    HEARTBEAT_LAG_BUCKETS: Final[Tuple[float, ...]] = (0.25, 1.0, 5.0, 15.0, 60.0, 300.0)
+    HEARTBEAT_LAG_BUCKETS: Final[tuple[float, ...]] = (
+        0.25,
+        1.0,
+        5.0,
+        15.0,
+        60.0,
+        300.0,
+    )
 
-    # Reminders that failed to be created are retried on a slow loop: the
-    # reason one fails is rarely fixed within a minute, and the birthday it
-    # belongs to is usually months away.
     BIRTHDAY_RECONCILE_MINUTES: Final[int] = 30
     BIRTHDAY_RECONCILE_BATCH: Final[int] = 50
 
@@ -291,7 +348,7 @@ class Commands:
     YOUTUBE_NOTIFIED_LIVE_TTL_SECONDS: Final[int] = 60 * 60 * 24 * 7
     REDIS_YOUTUBE_LIVE_CLAIM: Final[str] = "claim:youtube:live:{video_id}"
     REDIS_YOUTUBE_LIVE_END_CLAIM: Final[str] = "claim:youtube:live_end:{video_id}"
-    YOUTUBE_LIVE_RETRY_MINUTES: Final[Tuple[int, ...]] = (2, 5, 10, 20, 40, 80)
+    YOUTUBE_LIVE_RETRY_MINUTES: Final[tuple[int, ...]] = (2, 5, 10, 20, 40, 80)
     REDIS_YOUTUBE_UNSEEN_WINDOW: Final[str] = "window:youtube:unseen:{video_id}"
     YOUTUBE_UNSEEN_RETRIES: Final[int] = 5
     YOUTUBE_UNSEEN_WINDOW_SECONDS: Final[int] = 60 * 60 * 24
@@ -317,7 +374,7 @@ class Commands:
     KICK_RESYNC_HOURS: Final[int] = 24
 
     # moderations
-    WELCOME_BANNER_SIZE: Final[Tuple[int, int]] = (800, 400)
+    WELCOME_BANNER_SIZE: Final[tuple[int, int]] = (800, 400)
     WELCOME_BANNER_FILENAME: Final[str] = "banner.png"
     WELCOME_CUSTOM_ONLY_PREVIEW: Final[Path] = (
         ASSETS_ROOT / "welcome" / "custom_only_preview.gif"
@@ -330,16 +387,20 @@ class Commands:
     DEFAULT_ROLES_LADDER_SERVERS_AT_ONCE: Final[int] = 4
     REACTION_ROLES_MENUS_MAX: Final[int] = 3
     REACTION_ROLES_ROLES_MAX: Final[int] = 10
-    CLEAR_MESSAGES_WINDOWS: Final[Tuple[int, ...]] = (10, 50, 100, 500, 1000)
+    CLEAR_MESSAGES_WINDOWS: Final[tuple[int, ...]] = (10, 50, 100, 500, 1000)
     CLEAR_MESSAGES_WINDOW: Final[int] = 100  # how many messages the card reads at first
     CLEAR_MESSAGES_READ_MAX: Final[int] = 10000  # the ids one cleanup keeps, ~1 MB
-    CLEAR_MESSAGES_SECONDS: Final[int] = 780  # deleting stops under a click's 15 minutes
-    CLEAR_MESSAGES_PATIENCE: Final[int] = 60  # one-by-one deletes before "takes a while"
+    CLEAR_MESSAGES_SECONDS: Final[int] = (
+        780  # deleting stops under a click's 15 minutes
+    )
+    CLEAR_MESSAGES_PATIENCE: Final[int] = (
+        60  # one-by-one deletes before "takes a while"
+    )
     CLEAR_MESSAGES_TOP_AUTHORS: Final[int] = 3
     CLEAR_MESSAGES_TEXT_LENGTH: Final[int] = 100
 
     # community
-    LEVELS_MESSAGE_XP: Final[Tuple[int, int]] = (15, 25)
+    LEVELS_MESSAGE_XP: Final[tuple[int, int]] = (15, 25)
     LEVELS_MESSAGE_COOLDOWN_SECONDS: Final[float] = 60.0
     LEVELS_VOICE_JOIN_XP: Final[int] = 50
     LEVELS_VOICE_MINUTE_XP: Final[int] = 5
@@ -347,10 +408,10 @@ class Commands:
     LEVELS_VOICE_MEMBERS_CEILING: Final[int] = 20000
     LEVELS_VOICE_DAYS_CEILING: Final[int] = 20000
     LEVELS_WEIGHT_MULTIPLIER: Final[float] = 1.5
-    LEVELS_CURVE: Final[Tuple[int, int, int]] = (5, 50, 100)
-    LEVELS_MILESTONES: Final[Tuple[int, ...]] = (1, 3, 5, 7, 10)
+    LEVELS_CURVE: Final[tuple[int, int, int]] = (5, 50, 100)
+    LEVELS_MILESTONES: Final[tuple[int, ...]] = (1, 3, 5, 7, 10)
     LEVELS_MILESTONE_EVERY: Final[int] = 5
-    LEVELS_BRACKETS: Final[Tuple[int, ...]] = (1, 5, 20, 50, 75, 100)
+    LEVELS_BRACKETS: Final[tuple[int, ...]] = (1, 5, 20, 50, 75, 100)
     LEVELS_COOLDOWNS_CEILING: Final[int] = 20000
     LEVELS_CLIMBERS_MAX: Final[int] = 200
     LEVELS_LADDER_MEMBERS_MAX: Final[int] = 10000
@@ -406,25 +467,33 @@ class Commands:
     SERVER_TIMEZONE_KEY: Final[str] = "timezone"
     SERVER_PREFIX_KEY: Final[str] = "prefix"
     SERVER_MANAGERS_KEY: Final[str] = "managers"
-    SERVER_SETTING_KEYS: Final[Tuple[str, ...]] = (
+    SERVER_SETTING_KEYS: Final[tuple[str, ...]] = (
         SERVER_LANGUAGE_KEY,
         SERVER_TIMEZONE_KEY,
         SERVER_PREFIX_KEY,
     )
-    SERVER_SETTING_DEFAULTS: Final[Dict[str, Any]] = {
+    SERVER_SETTING_DEFAULTS: Final[dict[str, Any]] = {
         SERVER_MANAGERS_KEY: (),
     }
-    SERVER_PREFIXES: Final[Tuple[str, ...]] = (
-        "k!", "ke!", "ke?", "ke$", "kb!", "kb?", "kb$", "k?", "k$",
+    SERVER_PREFIXES: Final[tuple[str, ...]] = (
+        "k!",
+        "ke!",
+        "ke?",
+        "ke$",
+        "kb!",
+        "kb?",
+        "kb$",
+        "k?",
+        "k$",
     )
     SERVER_GUESSED_TIMEZONE: Final[str] = "UTC"
-    SERVER_GUESSED_TIMEZONES: Final[Dict[str, str]] = {
+    SERVER_GUESSED_TIMEZONES: Final[dict[str, str]] = {
         discord.Locale.brazil_portuguese.value: "America/Sao_Paulo",
         discord.Locale.british_english.value: "Europe/London",
     }
 
     FEATURE_STATS_DAYS: Final[int] = 7
-    SERVER_TIMEZONES: Final[Dict[str, str]] = {
+    SERVER_TIMEZONES: Final[dict[str, str]] = {
         "America/Sao_Paulo": "brazil",
         "America/Argentina/Buenos_Aires": "argentina",
         "America/New_York": "united_states",
@@ -443,7 +512,7 @@ class Commands:
     INVITE_NOTICE_CHANCE: Final[float] = 0.1
 
     # status
-    STATUS_ROTATION_SECONDS: Final[Tuple[int, int]] = (5 * 60, 10 * 60)
+    STATUS_ROTATION_SECONDS: Final[tuple[int, int]] = (5 * 60, 10 * 60)
     STATUS_LANGUAGES_SECONDS: Final[int] = 6 * 60 * 60
 
     # report
@@ -451,7 +520,7 @@ class Commands:
     REPORT_TITLE_MAX: Final[int] = 80
     REPORT_DAILY_LIMIT: Final[int] = 5
     REPORT_DAILY_WINDOW_SECONDS: Final[int] = 60 * 60 * 24
-    REPORT_STATUSES: Final[Dict[str, str]] = {
+    REPORT_STATUSES: Final[dict[str, str]] = {
         "review": "Em análise",
         "resolved": "Resolvido",
         "details": "Preciso de detalhes",
@@ -459,7 +528,7 @@ class Commands:
 
 
 class CogsConstants:
-    CORE_COGS: Final[List[str]] = ["events", "errors", "jobs", "monitoring", "groups"]
+    CORE_COGS: Final[list[str]] = ["events", "errors", "jobs", "monitoring", "groups"]
 
 
 class FormConstants:
@@ -473,13 +542,16 @@ class FormConstants:
 
 class ViewConstants:
     """Timing and sizing standards shared by every interactive view and modal."""
+
     LONG_TIMEOUT_SECONDS: Final[int] = 1800
     SHORT_TIMEOUT_SECONDS: Final[int] = 300
     ACTION_COOLDOWN_SECONDS: Final[int] = 10
     SYNC_COOLDOWN_SECONDS: Final[int] = 60
     ACTION_NOTICE_SECONDS: Final[int] = 5
     ACTION_REFUSAL_SECONDS: Final[int] = 30  # a refusal with a button, time to press it
-    PROGRESS_EDIT_SECONDS: Final[float] = 2.0  # a progress card is drawn again at most this often
+    PROGRESS_EDIT_SECONDS: Final[float] = (
+        2.0  # a progress card is drawn again at most this often
+    )
     COMPOSITION_PREVIEW_LIMIT: Final[int] = 10
     COMMANDS_PREVIEW_LIMIT: Final[int] = 5
     DEFER_AFTER_SECONDS: Final[float] = 1.5
@@ -494,7 +566,9 @@ class ViewConstants:
     SETUP_PAGE_SIZE: Final[int] = 4
     HELP_PAGE_SIZE: Final[int] = 2
     MEMBER_HELP_PAGE_SIZE: Final[int] = 1
-    GROUPED_RECORDS_PAGE_SIZE: Final[int] = 1  # a page is one field, its records grouped
+    GROUPED_RECORDS_PAGE_SIZE: Final[int] = (
+        1  # a page is one field, its records grouped
+    )
     EDIT_BY_ITEM_MAX: Final[int] = 3
     CHOICE_BUTTONS_PER_ROW: Final[int] = 4
     FORM_SWEEP_SECONDS: Final[int] = 60
@@ -502,7 +576,7 @@ class ViewConstants:
     GALLERY_WAIT_SECONDS: Final[int] = 8  # a gallery is the picture, so it waits longer
     PICTURE_PHONE_WIDTH: Final[int] = 291  # how wide a phone shows a picture in a chat
     PICTURE_SMALLEST_TEXT: Final[int] = 11  # the smallest text a phone may show
-    STEP_STRIP_SIZE: Final[Tuple[int, int]] = (720, 48)
+    STEP_STRIP_SIZE: Final[tuple[int, int]] = (720, 48)
     STEP_STRIP_SCALE: Final[int] = 2  # written at twice its size, crisp on a phone
     KEPT_REPLY_SECONDS: Final[int] = 14 * 60  # under the 15 minutes of a click's token
     REDIS_KEPT_REPLY: Final[str] = "cache:reply:{guild_id}:{subject}:{user_id}"
@@ -511,6 +585,7 @@ class ViewConstants:
 class DiscordLimits:
     """Hard API limits. Exceeding one makes Discord reject the whole message,
     which only shows up at runtime, so the renderers guard against them."""
+
     EMBED_TOTAL: Final[int] = 6000
     MODAL_INPUTS: Final[int] = 5
     MODAL_TITLE: Final[int] = 45
@@ -550,7 +625,7 @@ class DiscordLimits:
 class TraceTitles:
     """What the admin log channel calls each kind of event."""
 
-    OUTCOME_LABELS: Final[Dict[str, str]] = {
+    OUTCOME_LABELS: Final[dict[str, str]] = {
         "added": "Item Added",
         "removed": "Item Removed",
         "edited": "Config Edited",
@@ -565,7 +640,7 @@ class TraceTitles:
         "failure": "Command Error",
     }
 
-    SOURCE_TITLES: Final[Dict[str, str]] = {
+    SOURCE_TITLES: Final[dict[str, str]] = {
         "webhook": "🔔 Webhook Event",
         "job": "⏰ Scheduled Job",
         "internal": "👂 Listener Event",
@@ -608,17 +683,19 @@ class LogTypes:
     TRACE_TITLE: Final[str] = "🧵 Trace"
 
     # A line of one of these types publishes the trace that carries it.
-    REPORTED_EVENT_TYPES: Final[frozenset] = frozenset({
-        EVENT_JOIN_GUILD_TYPE,
-        EVENT_LEFT_GUILD_TYPE,
-    })
+    REPORTED_EVENT_TYPES: Final[frozenset] = frozenset(
+        {
+            EVENT_JOIN_GUILD_TYPE,
+            EVENT_LEFT_GUILD_TYPE,
+        }
+    )
 
     TRACE_MAX_LINES: Final[int] = 20
     TRACE_LINE_MAX_LENGTH: Final[int] = 180
     TRACE_RESULT_SUCCESS: Final[str] = "success"
     TRACE_RESULT_FAILURE: Final[str] = "failure"
 
-    LOG_TYPE_MAP: Final[Dict] = {
+    LOG_TYPE_MAP: Final[dict] = {
         APPLICATION_STARTUP_TYPE: (
             APPLICATION_STARTUP_TITLE,
             discord.Color.teal(),
@@ -666,8 +743,8 @@ class LogTypes:
 class Emojis:
     FRISBEE_EMOJI: Final[str] = ":flying_disc:"
     LEVEL_UP: Final[str] = "\U0001f525"
-    STATUS_ICONS: Final[Dict[bool, str]] = {True: "\u2705", False: "\u274c"}
-    KEYCAPS: Final[Tuple[str, ...]] = (
+    STATUS_ICONS: Final[dict[bool, str]] = {True: "\u2705", False: "\u274c"}
+    KEYCAPS: Final[tuple[str, ...]] = (
         "1\ufe0f\u20e3",
         "2\ufe0f\u20e3",
         "3\ufe0f\u20e3",
@@ -679,6 +756,7 @@ class Emojis:
         "9\ufe0f\u20e3",
         "\U0001f51f",
     )
+
 
 supported_locales = [
     discord.Locale.american_english.value,

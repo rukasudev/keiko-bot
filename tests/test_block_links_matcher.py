@@ -1,4 +1,5 @@
 """The block links matcher, config normalizer and evaluation, as pure logic."""
+
 import pytest
 
 from app.commands.block_links.service import (
@@ -37,22 +38,30 @@ class TestMatchesDomain:
 
     def test_subdomain_matches(self):
         assert matches_domain(parse_link("https://m.youtube.com/watch"), "youtube.com")
-        assert matches_domain(parse_link("https://open.spotify.com/track/1"), "spotify.com")
+        assert matches_domain(
+            parse_link("https://open.spotify.com/track/1"), "spotify.com"
+        )
 
     def test_lookalike_does_not_match(self):
         assert not matches_domain(parse_link("https://notyoutube.com"), "youtube.com")
-        assert not matches_domain(parse_link("https://youtube.com.evil.tld"), "youtube.com")
+        assert not matches_domain(
+            parse_link("https://youtube.com.evil.tld"), "youtube.com"
+        )
 
     def test_quick_pick_aliases(self):
         assert matches_domain(parse_link("https://youtu.be/abc"), "youtube.com")
         assert matches_domain(parse_link("https://x.com/user"), "twitter.com")
-        assert matches_domain(parse_link("https://discord.com/invite/abc"), "discord.gg")
+        assert matches_domain(
+            parse_link("https://discord.com/invite/abc"), "discord.gg"
+        )
 
 
 class TestMatchesExact:
     def test_ignores_scheme_www_trailing_slash_and_case(self):
         stored = "youtube.com/watch"
-        assert matches_exact(parse_link("http://WWW.youtube.com/watch/"), parse_link(stored))
+        assert matches_exact(
+            parse_link("http://WWW.youtube.com/watch/"), parse_link(stored)
+        )
 
     def test_different_path_does_not_match(self):
         assert not matches_exact(
@@ -61,8 +70,12 @@ class TestMatchesExact:
 
     def test_stored_query_must_be_subset(self):
         stored = parse_link("youtube.com/watch?v=abc")
-        assert matches_exact(parse_link("https://youtube.com/watch?v=abc&si=track"), stored)
-        assert not matches_exact(parse_link("https://youtube.com/watch?v=other"), stored)
+        assert matches_exact(
+            parse_link("https://youtube.com/watch?v=abc&si=track"), stored
+        )
+        assert not matches_exact(
+            parse_link("https://youtube.com/watch?v=other"), stored
+        )
 
     def test_stored_without_query_matches_any_query(self):
         stored = parse_link("youtube.com/watch")
@@ -89,17 +102,19 @@ class TestFindBlockedLinksBlockAll:
         """Design change from the old exact-string match: allowing a website
         now allows its real links, not only the bare homepage."""
         config = _config(domains=["twitter.com"])
-        assert find_blocked_links(
-            ["https://twitter.com/user/status/123"], config
-        ) == []
+        assert find_blocked_links(["https://twitter.com/user/status/123"], config) == []
 
     def test_non_allowed_link_is_blocked(self):
         config = _config(domains=["instagram.com"])
-        assert find_blocked_links(["https://twitter.com"], config) == ["https://twitter.com"]
+        assert find_blocked_links(["https://twitter.com"], config) == [
+            "https://twitter.com"
+        ]
 
     def test_everything_blocked_without_rules(self):
         config = _config(domains=[], entries=[])
-        assert find_blocked_links(["https://anything.com/x"], config) == ["https://anything.com/x"]
+        assert find_blocked_links(["https://anything.com/x"], config) == [
+            "https://anything.com/x"
+        ]
 
     def test_custom_domain_entry_allows(self):
         config = _config(entries=[_entry("meusite.com.br")])
@@ -120,11 +135,17 @@ class TestFindBlockedLinksAllowAll:
     def test_only_listed_entries_are_blocked(self):
         config = _config(mode="allow_all", entries=[_entry("spam.com")])
         assert find_blocked_links(["https://youtube.com/watch"], config) == []
-        assert find_blocked_links(["https://spam.com/offer"], config) == ["https://spam.com/offer"]
+        assert find_blocked_links(["https://spam.com/offer"], config) == [
+            "https://spam.com/offer"
+        ]
 
     def test_exact_entry_blocks_only_that_link(self):
-        config = _config(mode="allow_all", entries=[_entry("bit.ly/golpe", match="exact")])
-        assert find_blocked_links(["https://bit.ly/golpe"], config) == ["https://bit.ly/golpe"]
+        config = _config(
+            mode="allow_all", entries=[_entry("bit.ly/golpe", match="exact")]
+        )
+        assert find_blocked_links(["https://bit.ly/golpe"], config) == [
+            "https://bit.ly/golpe"
+        ]
         assert find_blocked_links(["https://bit.ly/legit"], config) == []
 
     def test_quick_picks_are_irrelevant_in_allow_all(self):
@@ -135,7 +156,8 @@ class TestFindBlockedLinksAllowAll:
 class TestNormalizeLegacyConfig:
     def test_legacy_labels_translate_to_domains(self):
         legacy = {
-            "guild_id": "1", "enabled": True,
+            "guild_id": "1",
+            "enabled": True,
             "allowed_chats": {"style": "channel", "values": "100"},
             "allowed_roles": {"style": "role", "values": "201"},
             "allowed_links": ["Youtube", "Discord"],
@@ -146,22 +168,28 @@ class TestNormalizeLegacyConfig:
         assert config["allowed_links"]["values"] == ["youtube.com", "discord.gg"]
 
     def test_legacy_scalar_label(self):
-        config = normalize_block_links_config({"allowed_links": "Twitter", "answer": "x"})
+        config = normalize_block_links_config(
+            {"allowed_links": "Twitter", "answer": "x"}
+        )
         assert config["allowed_links"]["values"] == ["twitter.com"]
 
     def test_unknown_legacy_label_is_skipped_without_error(self):
         """Was a KeyError: any unexpected label crashed enforcement."""
-        config = normalize_block_links_config({"allowed_links": ["Youtube", "whatever"]})
+        config = normalize_block_links_config(
+            {"allowed_links": ["Youtube", "whatever"]}
+        )
         assert config["allowed_links"]["values"] == ["youtube.com"]
 
     def test_scalar_envelopes_are_coerced_to_lists(self):
         """Was the inert-exemption bug: a single configured role/channel was
         checked char-by-char / by substring."""
-        config = normalize_block_links_config({
-            "mode": "block_all",
-            "allowed_chats": {"style": "channel", "values": "100"},
-            "allowed_roles": {"style": "role", "values": "201"},
-        })
+        config = normalize_block_links_config(
+            {
+                "mode": "block_all",
+                "allowed_chats": {"style": "channel", "values": "100"},
+                "allowed_roles": {"style": "role", "values": "201"},
+            }
+        )
         assert config["allowed_chats"]["values"] == ["100"]
         assert config["allowed_roles"]["values"] == ["201"]
 
@@ -173,7 +201,9 @@ class TestNormalizeLegacyConfig:
         assert config["allowed_roles"]["values"] == []
 
     def test_add_custom_setup_key_is_dropped(self):
-        config = normalize_block_links_config({"mode": "block_all", "add_custom": {"values": True}})
+        config = normalize_block_links_config(
+            {"mode": "block_all", "add_custom": {"values": True}}
+        )
         assert "add_custom" not in config
 
     def test_new_shape_passes_through(self):
@@ -184,15 +214,18 @@ class TestNormalizeLegacyConfig:
 
 
 class TestNormalizeLinkTransform:
-    """Transform normalize_link: valor salvo sem esquema/www/barra/fragment."""
+    """A link is saved without its scheme, www, trailing slash or fragment."""
 
     def _serialize(self, value):
         from app.forms.form.responses.transforms import TRANSFORMS
+
         return TRANSFORMS["normalize_link"].serialize({"link": value})
 
     def test_strips_scheme_www_trailing_slash_and_fragment(self):
-        assert self._serialize("https://WWW.YouTube.com/watch?v=abc#t=10") == \
-            "youtube.com/watch?v=abc"
+        assert (
+            self._serialize("https://WWW.YouTube.com/watch?v=abc#t=10")
+            == "youtube.com/watch?v=abc"
+        )
 
     def test_bare_domain_variants_normalize_to_domain(self):
         assert self._serialize("https://www.meusite.com.br/") == "meusite.com.br"
@@ -217,14 +250,19 @@ class TestEvaluateMessage:
         )
 
     def test_reports_every_gate_when_full(self):
-        cogs = self._cogs(allowed_roles={"values": ["77"]},
-                          allowed_chats={"values": ["1"]})
+        cogs = self._cogs(
+            allowed_roles={"values": ["77"]}, allowed_chats={"values": ["1"]}
+        )
         evaluation = evaluate_message(
             self._subject(roles=("77",), channel="1"), cogs, full=True
         )
 
         assert [gate.key for gate in evaluation.gates] == [
-            "feature", "role", "channel", "links", "rules",
+            "feature",
+            "role",
+            "channel",
+            "links",
+            "rules",
         ]
         assert evaluation.gate("role").reason == "role-exempt"
         assert evaluation.gate("role").detail == ("77",)
@@ -250,20 +288,48 @@ class TestEvaluateMessage:
         assert evaluation.gate("feature").reason == "not-configured"
         assert evaluation.would_block is False
 
-    @pytest.mark.parametrize("mode,domains,entries,link,reason,rule", [
-        ("block_all", ["youtube.com"], [], "https://youtube.com/watch?v=1",
-         "allowed-by-popular", "youtube.com"),
-        ("block_all", [], [_entry("twitch.tv/jway", "exact")], "https://twitch.tv/jway",
-         "allowed-by-custom", "twitch.tv/jway"),
-        ("block_all", [], [_entry("meusite.com.br")], "https://meusite.com.br/promo",
-         "allowed-by-custom", "meusite.com.br"),
-        ("block_all", [], [], "https://spam.com", "blocked-no-rule", None),
-        ("allow_all", [], [_entry("bit.ly/golpe", "exact")], "https://bit.ly/golpe",
-         "blocked-by-custom", "bit.ly/golpe"),
-        ("allow_all", [], [], "https://spam.com", "allowed-by-default", None),
-    ])
+    @pytest.mark.parametrize(
+        "mode,domains,entries,link,reason,rule",
+        [
+            (
+                "block_all",
+                ["youtube.com"],
+                [],
+                "https://youtube.com/watch?v=1",
+                "allowed-by-popular",
+                "youtube.com",
+            ),
+            (
+                "block_all",
+                [],
+                [_entry("twitch.tv/jway", "exact")],
+                "https://twitch.tv/jway",
+                "allowed-by-custom",
+                "twitch.tv/jway",
+            ),
+            (
+                "block_all",
+                [],
+                [_entry("meusite.com.br")],
+                "https://meusite.com.br/promo",
+                "allowed-by-custom",
+                "meusite.com.br",
+            ),
+            ("block_all", [], [], "https://spam.com", "blocked-no-rule", None),
+            (
+                "allow_all",
+                [],
+                [_entry("bit.ly/golpe", "exact")],
+                "https://bit.ly/golpe",
+                "blocked-by-custom",
+                "bit.ly/golpe",
+            ),
+            ("allow_all", [], [], "https://spam.com", "allowed-by-default", None),
+        ],
+    )
     def test_each_link_names_the_rule_that_decided_it(
-            self, mode, domains, entries, link, reason, rule):
+        self, mode, domains, entries, link, reason, rule
+    ):
         cogs = {"enabled": True, **_config(mode=mode, domains=domains, entries=entries)}
         evaluation = evaluate_message(self._subject(content=link), cogs, full=True)
 
@@ -275,13 +341,17 @@ class TestEvaluateMessage:
     @pytest.mark.parametrize("mode", ["block_all", "allow_all"])
     @pytest.mark.parametrize("roles", [(), ("77",)])
     @pytest.mark.parametrize("channel", ["1", "9"])
-    @pytest.mark.parametrize("content", [
-        "sem link nenhum",
-        "https://spam.com",
-        "https://youtube.com/watch?v=1 e https://bit.ly/golpe",
-    ])
+    @pytest.mark.parametrize(
+        "content",
+        [
+            "sem link nenhum",
+            "https://spam.com",
+            "https://youtube.com/watch?v=1 e https://bit.ly/golpe",
+        ],
+    )
     def test_full_and_short_circuit_evaluations_never_disagree(
-            self, mode, roles, channel, content):
+        self, mode, roles, channel, content
+    ):
         """The anti-drift contract: the diagnostic explains exactly what
         enforcement does. If these ever diverge, the context menu would be
         lying to the user about their own server.
@@ -294,8 +364,11 @@ class TestEvaluateMessage:
             "enabled": True,
             "allowed_roles": {"values": ["77"]},
             "allowed_chats": {"values": ["1"]},
-            **_config(mode=mode, domains=["youtube.com"],
-                      entries=[_entry("bit.ly/golpe", "exact")]),
+            **_config(
+                mode=mode,
+                domains=["youtube.com"],
+                entries=[_entry("bit.ly/golpe", "exact")],
+            ),
         }
         subject = self._subject(content=content, roles=roles, channel=channel)
 
@@ -312,7 +385,8 @@ class TestEvaluateMessage:
         )
         links = ["https://youtube.com/watch?v=1", "https://spam.com"]
         evaluation = evaluate_message(
-            self._subject(content=" ".join(links)), {"enabled": True, **_config(domains=["youtube.com"])}
+            self._subject(content=" ".join(links)),
+            {"enabled": True, **_config(domains=["youtube.com"])},
         )
         assert list(evaluation.blocked_links) == find_blocked_links(links, config)
 

@@ -123,12 +123,14 @@ def birthday_command_on(deps, monkeypatch):
     )
     wait(set_feature_enabled(PERSONAL_GUILD_ID, FORM, True))
     monkeypatch.setattr(
-        birthdays_service.reminders_service, "create_reminder", lambda *a, **kw: "1"
+        birthdays_service.reminders_service,
+        "create_reminder",
+        lambda *args, **kwargs: "1",
     )
     monkeypatch.setattr(
         birthdays_service.reminders_service,
         "cleanup_reminder_if_unused",
-        lambda *a, **kw: None,
+        lambda *args, **kwargs: None,
     )
 
 
@@ -155,4 +157,6 @@ async def run_birthday_command(interaction, month, day):
     """`/birthday <month> <day>` answered through the cog."""
     from app.commands.birthdays.cog import Birthday
 
-    await Birthday.birthday_personal.callback(SimpleNamespace(), interaction, month, day)
+    await Birthday.birthday_personal.callback(
+        SimpleNamespace(), interaction, month, day
+    )

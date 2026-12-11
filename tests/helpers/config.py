@@ -1,4 +1,5 @@
 """The production configuration read against a fake SSM that refuses what it is told to."""
+
 from botocore.exceptions import ClientError
 
 from app import config as config_module

@@ -15,21 +15,22 @@ import datetime
 import itertools
 import logging
 from collections import Counter
+from collections.abc import Iterator
 from types import SimpleNamespace
-from typing import Any, Iterator, List, Tuple
+from typing import Any
 from unittest.mock import Mock
 
 import discord
 
 from app import logger
-from app.exceptions import ErrorContext
 from app.core import analytics, debug_logs, trace
+from app.exceptions import ErrorContext
 from app.forms.discord.callbacks import RUNTIME
-from tests.behavioral.golden.paths import all_paths
 from tests.behavioral.flows import block_links as block_links_path
 from tests.behavioral.flows import roles as default_roles_path
 from tests.behavioral.flows import stream_elements as stream_path
 from tests.behavioral.flows import welcome as welcome_path
+from tests.behavioral.golden.paths import all_paths
 from tests.generators.moderations import recorded_server, seed_cog
 from tests.mocks.discord import (
     MockChannel,
@@ -104,10 +105,10 @@ class Traffic:
     def __init__(self, scenario_factory: Any, deps: Any) -> None:
         self.factory = scenario_factory
         self.deps = deps
-        self.paths: List[Tuple[Any, str]] = [
+        self.paths: list[tuple[Any, str]] = [
             (path, locale) for path in all_paths() for locale in path.locales
         ]
-        self.failures: List[str] = []
+        self.failures: list[str] = []
         self.answered: Counter[str] = Counter()
 
     async def iteration(self, number: int) -> None:

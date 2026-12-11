@@ -1,6 +1,7 @@
 """Keiko's shared screen parts (`app/ui`): the grey Back every screen draws, the
 closing line an embed ends with, and the preview a notice or a welcome opens.
 """
+
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -15,9 +16,9 @@ from app.forms.discord.views import embed_of
 from app.forms.form.components import Field, Screen
 from app.ui.buttons import BackButton
 from app.ui.embed import standard_footer, with_footer
-from tests.behavioral.harness.copy_keys import copy_text
 from app.ui.message_preview import MessagePreviewView
 from tests.behavioral.flows import block_links, roles
+from tests.behavioral.harness.copy_keys import copy_text
 from tests.behavioral.harness.locators import find_button, walk_items
 from tests.generators.moderations import recorded_server
 from tests.mocks.database import fake_store
@@ -412,9 +413,7 @@ async def test_the_twitch_preview_shows_an_example_when_nobody_is_live(deps):
     )
 
     embed = interaction.followup.send.await_args.kwargs["embed"]
-    example = ml(
-        "notifications_twitch.ui.announcement.samples.title", locale="pt-br"
-    )
+    example = ml("notifications_twitch.ui.announcement.samples.title", locale="pt-br")
     assert embed.title == example
     assert embed.image.url == "https://static-cdn.jtvnw.net/vod/1280x720.jpg"
 
@@ -446,10 +445,14 @@ async def test_the_youtube_preview_carries_the_embed_the_notification_sends(
     latest = {"thumbnails": {"high": {"url": "https://i.ytimg.com/vi/abc/hq.jpg"}}}
     asked = []
     monkeypatch.setattr(
-        deps.youtube, "get_channel_by_handle", lambda name: asked.append(name) or channel
+        deps.youtube,
+        "get_channel_by_handle",
+        lambda name: asked.append(name) or channel,
     )
     monkeypatch.setattr(
-        deps.youtube, "get_latest_upload", lambda playlist: asked.append(playlist) or latest
+        deps.youtube,
+        "get_latest_upload",
+        lambda playlist: asked.append(playlist) or latest,
     )
     interaction = _interaction()
 

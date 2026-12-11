@@ -27,12 +27,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from app.core.commands import REPOSITORY, copy_files, form_files, strict_yaml  # noqa: E402
+from app.forms.form.form_yaml import compile_form  # noqa: E402
 from scripts.keiko.designdoc import edit, screens, source  # noqa: E402
 from scripts.keiko.designdoc.assets import Assets  # noqa: E402
 from scripts.keiko.designdoc.render import record  # noqa: E402
-
-from app.core.commands import REPOSITORY, copy_files, form_files, strict_yaml  # noqa: E402
-from app.forms.form.form_yaml import compile_form  # noqa: E402
 
 pytestmark = pytest.mark.unit
 
@@ -52,11 +51,11 @@ def tool(tmp_path):
     for relative in [
         "app/forms/vocabulary.yml",
         *(
-            f"app/languages/{p.name}"
-            for p in (REPOSITORY / "app/languages").glob("*.yml")
+            f"app/languages/{path.name}"
+            for path in (REPOSITORY / "app/languages").glob("*.yml")
         ),
-        *(p.relative_to(REPOSITORY).as_posix() for p in copy_files().values()),
-        *(p.relative_to(REPOSITORY).as_posix() for p in form_files().values()),
+        *(path.relative_to(REPOSITORY).as_posix() for path in copy_files().values()),
+        *(path.relative_to(REPOSITORY).as_posix() for path in form_files().values()),
     ]:
         target = tmp_path / relative
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -139,7 +138,8 @@ def test_the_screen_names_each_buttons_catalog_name_row_and_place(tool):
     assert status == 200
     assert answer["component"] == "dialog_delete" and answer["accent"] == "danger"
     assert [
-        (b["button"], b["row"], b["index"], b["style"]) for b in answer["buttons"]
+        (button["button"], button["row"], button["index"], button["style"])
+        for button in answer["buttons"]
     ] == [
         ("delete_all", "below", 0, "danger"),
         ("pause", "below", 1, "primary"),
@@ -162,7 +162,11 @@ def test_the_screen_of_a_card_step_places_its_sections(tool):
 def _changed_lines(before: str, after: str):
     old, new = before.split("\n"), after.split("\n")
     assert len(old) == len(new)
-    return [(a, b) for a, b in zip(old, new) if a != b]
+    return [
+        (old_line, new_line)
+        for old_line, new_line in zip(old, new)
+        if old_line != new_line
+    ]
 
 
 @pytest.mark.parametrize(
@@ -227,7 +231,7 @@ def test_a_one_locale_edit_rewrites_one_line_and_warns_of_the_other(tool):
     assert _changed_lines(before, path.read_text(encoding="utf-8")) == [
         ("      pt-br: Configurações Gerais", "      pt-br: Ajustes Gerais")
     ]
-    assert [w["rule"] for w in answer["warnings"]] == ["unchanged"]
+    assert [warning["rule"] for warning in answer["warnings"]] == ["unchanged"]
     assert "inglês fica como estava" in answer["warnings"][0]["says"]["pt-br"]
 
 
@@ -457,13 +461,15 @@ def test_an_emoji_the_edit_adds_that_the_screen_draws_already_is_warned(tool):
     status, answer = _post(tool, "/api/text/check", request_)
 
     assert status == 200
-    rules = {(w["rule"], w["locale"]) for w in answer["warnings"]}
+    rules = {(warning["rule"], warning["locale"]) for warning in answer["warnings"]}
     assert ("emoji_twice", "pt-br") in rules
     assert (
         "🚦"
-        in next(w for w in answer["warnings"] if w["rule"] == "emoji_twice")["says"][
-            "pt-br"
-        ]
+        in next(
+            warning
+            for warning in answer["warnings"]
+            if warning["rule"] == "emoji_twice"
+        )["says"]["pt-br"]
     )
     assert "+      pt-br: 🚦 Configurações Gerais" in answer["diff"]
     assert tool.changes == []

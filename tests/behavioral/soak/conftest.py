@@ -11,6 +11,7 @@ def pytest_collection_modifyitems(config, items):
     """Skip the soak unless the marker expression names it (`-m soak`)."""
     if "soak" in (config.getoption("-m") or "").replace("not soak", ""):
         return
+
     skip = pytest.mark.skip(reason="the soak runs only with -m soak (make soak)")
     for item in items:
         if item.get_closest_marker("soak"):

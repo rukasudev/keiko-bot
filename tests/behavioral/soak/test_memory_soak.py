@@ -42,6 +42,7 @@ def _keep_going(done: int, started: float) -> bool:
 def _write_curve(recorder: Recorder) -> None:
     if not REPORT:
         return
+
     path = Path(REPORT)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as handle:

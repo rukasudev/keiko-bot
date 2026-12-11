@@ -4,9 +4,10 @@ send what was written, click a status on the ticket, ask the author a question a
 answer it from the DM."""
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any
 
 import discord
 import requests
@@ -63,8 +64,8 @@ def no_status_property() -> requests.Response:
 class Notion:
     """The reports database: what Keiko created and set, answered as the test says."""
 
-    created: List[dict] = field(default_factory=list)
-    statuses: List[tuple] = field(default_factory=list)
+    created: list[dict] = field(default_factory=list)
+    statuses: list[tuple] = field(default_factory=list)
     answer: Callable[[], Any] = page_created
     status_answer: Callable[[], Any] = status_set
 
@@ -88,13 +89,13 @@ class ReportsChannel:
         self.scenario = scenario
         self.id = REPORTS_CHANNEL_ID
         self.guild = SimpleNamespace(id=guild_id, filesize_limit=UPLOAD_CAP)
-        self.tickets: List[Any] = []
-        self.files: List[Optional[discord.File]] = []
-        self.replies: List[SimpleNamespace] = []
-        self.threads: Dict[int, "TicketThread"] = {}
-        self.refusal: Optional[Exception] = None
-        self.threads_refused: Optional[Exception] = None
-        self.thread_posts_refused: Optional[Exception] = None
+        self.tickets: list[Any] = []
+        self.files: list[discord.File | None] = []
+        self.replies: list[SimpleNamespace] = []
+        self.threads: dict[int, "TicketThread"] = {}
+        self.refusal: Exception | None = None
+        self.threads_refused: Exception | None = None
+        self.thread_posts_refused: Exception | None = None
 
     async def send(self, content=None, *, embed=None, view=None, file=None, **kwargs):
         if self.refusal is not None:
@@ -168,7 +169,7 @@ class TicketThread:
         self.id = thread_id
         self.name = name
         self.ticket = ticket
-        self.posts: List[SimpleNamespace] = []
+        self.posts: list[SimpleNamespace] = []
         self.archived = False
         self.deleted = False
 
@@ -178,19 +179,24 @@ class TicketThread:
             raise refusal
         self.archived = False
         message = self.channel.scenario.post(None, embed=embed)
-        self.posts.append(SimpleNamespace(embed=embed, allowed_mentions=allowed_mentions))
+        self.posts.append(
+            SimpleNamespace(embed=embed, allowed_mentions=allowed_mentions)
+        )
         return message
 
 
-def thread_of(report, ticket) -> Optional[TicketThread]:
+def thread_of(report, ticket) -> TicketThread | None:
     """The thread started from `ticket`, if any."""
     return report.channel.threads.get(ticket.id)
 
 
-def refused(code: int = 50013, message: str = "Missing Permissions") -> discord.Forbidden:
+def refused(
+    code: int = 50013, message: str = "Missing Permissions"
+) -> discord.Forbidden:
     """What Discord answers a send Keiko may not make."""
     return discord.Forbidden(
-        SimpleNamespace(status=403, reason="Forbidden"), {"code": code, "message": message}
+        SimpleNamespace(status=403, reason="Forbidden"),
+        {"code": code, "message": message},
     )
 
 
@@ -208,8 +214,8 @@ class Reporter(MockMember):
 
     def __post_init__(self):
         super().__post_init__()
-        self.dms: List[discord.Embed] = []
-        self.inbox: List[Any] = []
+        self.dms: list[discord.Embed] = []
+        self.inbox: list[Any] = []
         self.dms_open = True
         self.scenario: Any = None
 
@@ -254,7 +260,7 @@ class ReportingBot:
         )
         self.tree = Tree()
         self.user = BOT_USER
-        self.app_commands: List[Any] = []
+        self.app_commands: list[Any] = []
 
     def get_channel(self, channel_id):
         return self.channel if channel_id == REPORTS_CHANNEL_ID else None
@@ -265,6 +271,7 @@ class ReportingBot:
     async def fetch_user(self, user_id):
         if user_id == self.reporter.id:
             return self.reporter
+
         raise discord.NotFound(
             SimpleNamespace(status=404, reason="Not Found"),
             {"code": 10013, "message": "Unknown User"},
@@ -282,8 +289,12 @@ def reporting(scenario_factory, locale: str = "pt-br") -> SimpleNamespace:
     bot = ReportingBot(scenario, reporter, guild.id)
     scenario.client = bot
     return SimpleNamespace(
-        scenario=scenario, bot=bot, notion=bot.notion, channel=bot.channel,
-        reporter=reporter, locale=locale,
+        scenario=scenario,
+        bot=bot,
+        notion=bot.notion,
+        channel=bot.channel,
+        reporter=reporter,
+        locale=locale,
     )
 
 
@@ -307,8 +318,9 @@ async def open_modal(report) -> None:
     await report.scenario.run_command(Report.report, Report(report.bot))
 
 
-def written(report, text: str = TEXT, command: str = OTHER,
-            file: Optional[str] = None) -> dict:
+def written(
+    report, text: str = TEXT, command: str = OTHER, file: str | None = None
+) -> dict:
     """The modal's fields filled with `text`, `command` (an option's label or value)
     and `file` when given, by their labels."""
     fields = {
@@ -320,8 +332,9 @@ def written(report, text: str = TEXT, command: str = OTHER,
     return fields
 
 
-async def send_report(report, text: str = TEXT, command: str = OTHER,
-                      file: Optional[str] = None) -> None:
+async def send_report(
+    report, text: str = TEXT, command: str = OTHER, file: str | None = None
+) -> None:
     """The member runs /reportar and sends `text` about `command` (an option's label
     or value), with `file` when given."""
     await open_modal(report)
@@ -331,7 +344,8 @@ async def send_report(report, text: str = TEXT, command: str = OTHER,
 def status_button(ticket, status: str) -> discord.ui.DynamicItem:
     """The button of the ticket that sets `status`."""
     return next(
-        item for item in ticket.registered_items
+        item
+        for item in ticket.registered_items
         if isinstance(item, discord.ui.DynamicItem)
         and item.custom_id.startswith(f"report:{status}:")
     )
@@ -341,7 +355,7 @@ async def click_status(report, ticket, status: str):
     """Someone in the reports channel sets `status` on the ticket, days later, when no
     view holds the ticket any more. Returns the interaction sent."""
     return await report.scenario.click_after_restart(
-        status_button(ticket, status), on=ticket
+        status_button(ticket, status), on_message=ticket
     )
 
 
@@ -361,10 +375,11 @@ async def give_status(report, ticket, status: str):
         await click_status(report, ticket, status)
 
 
-def answer_button(dm) -> discord.ui.DynamicItem:
+def answer_button(direct_message) -> discord.ui.DynamicItem:
     """The Answer button under the team's question in the author's DM."""
     return next(
-        item for item in dm.registered_items
+        item
+        for item in direct_message.registered_items
         if isinstance(item, discord.ui.DynamicItem)
         and item.custom_id.startswith("report:answer:")
     )
@@ -373,12 +388,14 @@ def answer_button(dm) -> discord.ui.DynamicItem:
 async def click_answer(report, *, by=None):
     """Someone clicks Answer on the author's last DM, days later, when no view holds
     it: the author, or `by`. Returns the interaction sent."""
-    dm = report.reporter.inbox[-1]
-    button = answer_button(dm)
-    click = report.scenario.interaction(on=dm, target=button)
+    direct_message = report.reporter.inbox[-1]
+    button = answer_button(direct_message)
+    click = report.scenario.interaction(on_message=direct_message, target=button)
     if by is not None:
         click.user = by
-    return await report.scenario.click_after_restart(button, on=dm, interaction=click)
+    return await report.scenario.click_after_restart(
+        button, on_message=direct_message, interaction=click
+    )
 
 
 async def answer_question(report, text: str = ANSWER):
