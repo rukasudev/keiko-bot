@@ -8,8 +8,9 @@ catalog of `app.core.design`, the text roles of `app.core.markdown`, the leading
 emoji of `app.core.emoji`, the facts and the context of `app.core.facts`, the one
 text syntax of `app.core.tokens` and the copy loader of `app.core.i18n` (a shared
 block's overrides), no module names a command key, no module blocks the event
-loop, no comment tells a story, no markdown is written outside the text roles, and
-the files that keep code-style rule 30 leave a blank line after a block that returns.
+loop, and no markdown is written outside the text roles. The layout rules that hold
+for the whole tree (comments, names, section markers, the blank line after a block
+that returns) live in `tests/test_structure.py`.
 """
 
 import ast
@@ -33,9 +34,7 @@ BLOCKING = re.compile(
 )
 COMMAND_KEY = re.compile(r"\bcommand_key\b")
 REFLECTION = re.compile(r"\b(?:hasattr|getattr)\(")
-COMMENT_BLOCK = re.compile(r"^[ \t]*#(?!!).*\n(?:[ \t]*#.*\n)+", re.MULTILINE)
 DEFINITION = re.compile(r"^(?:def|class) ([A-Za-z_][\w]*)", re.MULTILINE)
-SECTION_MARKER = re.compile(r"^[ \t]*#\s*(?:-{3,}|={3,})", re.MULTILINE)
 MARKDOWN = re.compile(r"(?:^|\n)(?:> |#{2,3} |-# )")
 MANAGER = "app.forms.form.manager"
 PLATFORM_READS = (
@@ -56,7 +55,6 @@ CALENDAR = os.path.join(ROOT, "app", "core", "calendar.py")
 TOKENS = os.path.join(ROOT, "app", "core", "tokens.py")
 EMOJI = os.path.join(ROOT, "app", "core", "emoji.py")
 REGISTRY = os.path.join(ROOT, "app", "core", "commands.py")
-WORDS = {"id"}
 
 
 def python_files(directory):
@@ -136,171 +134,6 @@ def test_nothing_in_the_platform_blocks_the_event_loop():
 
 def test_no_reflection_outside_the_adapter():
     assert _offenders(REFLECTION, _outside_adapter()) == []
-
-
-def test_no_comment_block_longer_than_one_line():
-    assert _offenders(COMMENT_BLOCK, list(python_files(SETTINGS))) == []
-
-
-def _short_names(path):
-    with open(path) as handle:
-        tree = ast.parse(handle.read())
-
-    found = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
-            name = node.id
-        elif isinstance(node, ast.arg):
-            name = node.arg
-        else:
-            continue
-        if len(name) <= 2 and name not in WORDS and not name.startswith("_"):
-            found.add(name)
-    return sorted(found)
-
-
-def test_a_name_says_what_it_holds():
-    offenders = {
-        _relative(path): _short_names(path)
-        for path in python_files(SETTINGS)
-        if _short_names(path)
-    }
-    assert offenders == {}
-
-
-def test_no_section_markers():
-    assert _offenders(SECTION_MARKER, list(python_files(SETTINGS))) == []
-
-
-KEEPS_A_BLANK_AFTER_RETURN = (
-    "app/core/design.py",
-    "app/core/markdown.py",
-    "app/core/presence.py",
-    "app/forms/form/looks.py",
-    "app/ui/buttons.py",
-    "scripts/keiko/designdoc",
-    "scripts/keiko/yamldoc/index.py",
-    "tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py",
-    "tests/behavioral/harness/stories.py",
-    "tests/behavioral/stories",
-    "tests/core/test_design.py",
-    "tests/core/test_markdown.py",
-    "tests/forms/test_boundary.py",
-    "tests/scripts/test_design_edit.py",
-    "tests/scripts/test_design_page.py",
-    "tests/scripts/test_design_translations.py",
-)
-"""The files and folders that keep code-style rule 30, a blank line after a block
-that returns, a list that only grows: every module the design system added, and
-the files it touched that hold no block written tight."""
-BLOCK_HOLDERS = (ast.ExceptHandler, ast.match_case)
-DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-
-
-def _blocks(node):
-    """The blocks of statements a node holds, an `except`'s and a `case`'s
-    included."""
-    for _name, value in ast.iter_fields(node):
-        if not isinstance(value, list) or not value:
-            continue
-
-        if isinstance(value[0], ast.stmt):
-            yield value
-        for item in value:
-            if isinstance(item, BLOCK_HOLDERS):
-                yield item.body
-
-
-def _returns(statement):
-    """Whether a block of a compound statement ends in a `return`, the block of an
-    `elif` included; a definition's return ends its function and is not one."""
-    if isinstance(statement, DEFINITIONS):
-        return False
-
-    for block in _blocks(statement):
-        last = block[-1]
-        if isinstance(last, ast.Return):
-            return True
-
-        elif_returns = isinstance(statement, ast.If) and block is statement.orelse
-        if elif_returns and isinstance(last, ast.If) and _returns(last):
-            return True
-
-    return False
-
-
-def _tight_returns(path):
-    """The lines where a block that returns is followed, at the level it returns to,
-    by more code with no blank line between them; a `return` that follows is left
-    out, as the tree writes a guard before its last return."""
-    source = _source(path)
-    lines = source.splitlines()
-    found = []
-    for node in ast.walk(ast.parse(source)):
-        for block in _blocks(node):
-            for statement, following in zip(block, block[1:]):
-                if not _returns(statement) or isinstance(following, ast.Return):
-                    continue
-
-                decorators = getattr(following, "decorator_list", [])
-                start = min([following.lineno, *(item.lineno for item in decorators)])
-                between = lines[statement.end_lineno : start - 1]
-                if all(line.strip() for line in between):
-                    found.append(statement.end_lineno)
-    return sorted(found)
-
-
-def _kept_rule_30_files():
-    for listed in KEEPS_A_BLANK_AFTER_RETURN:
-        path = os.path.join(ROOT, listed)
-        if os.path.isdir(path):
-            yield from python_files(path)
-        else:
-            yield path
-
-
-def test_a_block_that_returns_is_followed_by_a_blank_line():
-    """Code-style rule 30: the early exit reads as a step of its own."""
-    missing = [
-        listed
-        for listed in KEEPS_A_BLANK_AFTER_RETURN
-        if not os.path.exists(os.path.join(ROOT, listed))
-    ]
-    offenders = {
-        _relative(path): _tight_returns(path)
-        for path in _kept_rule_30_files()
-        if _tight_returns(path)
-    }
-
-    assert missing == [], "KEEPS_A_BLANK_AFTER_RETURN names what does not exist"
-    assert offenders == {}, "add a blank line after the block that returns"
-
-
-def test_the_blank_line_check_reads_blocks_not_lines(tmp_path):
-    sample = tmp_path / "sample.py"
-    sample.write_text(
-        "def pick(value, values):\n"
-        "    if not value:\n"
-        "        return None\n"
-        "    if value > 1:\n"
-        "        pass\n"
-        "    elif value:\n"
-        "        return 1\n"
-        "    # the rest\n"
-        "    for item in values:\n"
-        "        if item:\n"
-        "            return item\n"
-        "    try:\n"
-        "        return values[0]\n"
-        "    except IndexError:\n"
-        "        pass\n"
-        "    def inner():\n"
-        "        return value\n"
-        "    if inner():\n"
-        "        return 2\n"
-        "    return 3\n"
-    )
-    assert _tight_returns(str(sample)) == [3, 7, 15]
 
 
 def _markdown_lines(path):
@@ -536,7 +369,7 @@ def test_the_services_never_redefine_a_name_the_responses_package_owns():
     assert sorted(duplicated) == []
 
 
-UI = os.path.join(ROOT, "app", "ui")
+UI_FOLDER = os.path.join(ROOT, "app", "ui")
 COMMANDS = os.path.join(ROOT, "app", "commands")
 BUTTON_STYLE_NAMES = {"primary", "secondary", "success", "danger"}
 COLOUR_HEX = re.compile(r"\b0x[0-9A-Fa-f]{6}\b|[\"']#?[0-9A-Fa-f]{6}[\"']")
@@ -574,7 +407,7 @@ them."""
 
 
 def _drawing_files():
-    return [*python_files(SETTINGS), *python_files(UI), *python_files(COMMANDS)]
+    return [*python_files(SETTINGS), *python_files(UI_FOLDER), *python_files(COMMANDS)]
 
 
 def _kept(path):

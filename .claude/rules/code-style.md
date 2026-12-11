@@ -4,7 +4,12 @@ Patterns established through PR review. Every one of these was pointed out by th
 maintainer on real code; do not reintroduce them. Each rule says what to do, shows the
 wrong and the right form where one exists, and names the test that holds it. The
 mechanism behind a rule (how copy, facts and tokens are read) lives in
-`docs/commands.md`, at the section the rule names.
+`docs/commands.md`, at the section the rule names. Each rule ends with what holds
+it: a test or `make lint`, or the review (`keiko-architecture-review`, step Code
+standards). `make fix` applies the rules that need no judgement (13, 20, 30, 32, 33
+and 34) over `app`, `scripts` and `tests`; the migrations already applied (schema
+0001-0009 and data 0001-0018) are outside every layout rule, since the runner hashes
+their bytes (rule 9).
 
 ## 1. No narrative comments in code
 
@@ -28,6 +33,9 @@ The rare fact that is essential and impossible to express in code may keep ONE s
 line. Short docstrings on public modules/classes/functions are fine; docstrings never
 appear mid-function.
 
+Held by: `test_no_comment_block_longer_than_one_line` (`tests/test_structure.py`,
+the whole tree); a one-line narrative comment: review.
+
 ## 2. Magic values become constants in `app/constants.py`, looks become tokens
 
 Never define module-level constants in `app/ui/` or a command's folder. A shared or
@@ -46,13 +54,16 @@ and every card names the component that draws it (`Screen.component`,
 `component_frame`). How a screen is picked from the catalog: CLAUDE.md, "Building a
 screen from the design system".
 
-Held by `tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py`
-and `tests/forms/test_boundary.py`, which refuses in `app/forms`, `app/ui` and
+`tests/forms/test_boundary.py` refuses in `app/forms`, `app/ui` and
 `app/commands` a colour written in code and a style or an emoji written in a button's
 own call, and anywhere in `app/` the address of a picture of Keiko. Two lists keep
 looks in code, and both only shrink: `KEPT_LOOKS` (the page arrows) and
 `KEPT_OPERATOR_LOOKS` (the team's own screens on the admin server); the log channels'
 looks (`LogTypes`) sit outside the scan.
+
+Held by: `tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py`
+and `tests/forms/test_boundary.py` (`test_a_button_reads_its_look_from_the_design_catalog`,
+`test_no_colour_is_written_outside_the_design_catalog`).
 
 ## 3. No hyper-specific constant explosions
 
@@ -63,10 +74,15 @@ is a literal in its own `COMMAND = Command(key=...)`, and shared code receives i
 parameter: no key constant in `app/constants.py`. Field-name `*_KEY` constants follow
 the pre-existing project pattern and are fine.
 
+Held by: `test_the_generic_layers_never_name_a_command` (its `KEY_CONSTANTS`,
+`tests/test_structure.py`); the rest: review.
+
 ## 4. No module-level "constants" in a command's modules
 
 i18n namespaces and similar strings live inline in the helper that uses them, not as
 module-level names in `app/commands/<command>/service.py` or its cog.
+
+Held by: review (`keiko-architecture-review`, step Code standards).
 
 ## 5. `app/data/` is one repository class per collection, reached through `data()`
 
@@ -79,6 +95,9 @@ stored shape (`options`, `state`) stays inside the file. A thread job that canno
 coroutine waits on a method through the client's loop (`wait(...)`, `iterate(...)`);
 nothing outside `app/migrations` and the scripts imports the sync pymongo client.
 
+Held by: `test_the_data_layer_imports_only_itself_and_the_constants`
+(`tests/test_structure.py`) and `tests/test_query_plans.py`; the rest: review.
+
 ## 6. Data-layer files are named after their collection
 
 `app/data/<database>/<collection>.py` holds the repository of that one collection
@@ -90,11 +109,16 @@ collections that share their reads inherit them from one base in the database's
 package (`EventCollection` in `app/data/events/__init__.py`). `logs.py` holds
 `guild.logs` and `guild.logs_files`.
 
+Held by: `test_the_data_layer_imports_only_itself_and_the_constants`
+(`tests/test_structure.py`) and `tests/test_query_plans.py`; the rest: review.
+
 ## 7. `app/ui/` is generic infrastructure only
 
 Files in `app/ui/` must be generic and reusable across commands. A screen that belongs
 to one command lives in that command's `service.py` and composes the generic views
 (`PaginationView`, `RecordsBrowser`...).
+
+Held by: review (`keiko-architecture-review`, step Code standards).
 
 ## 8. Redis key constants carry a `REDIS_` prefix
 
@@ -104,6 +128,8 @@ When a Redis key template lives in `app/constants.py`, its NAME starts with `RED
 `DBConfigs.CACHE_COG_KEY` (`cache:cog:{guild_id}:{cog}`). The `guild:{guild_id}:...`
 keys of before are retired: `python -m app.migrations redis-cleanup` unlinks them.
 
+Held by: review (`keiko-architecture-review`, step Code standards).
+
 ## 9. Database changes are versioned in `app/migrations`
 
 A change to the database's structure (a collection, an index) is a file in
@@ -111,13 +137,23 @@ A change to the database's structure (a collection, an index) is a file in
 Each folder is numbered on its own (`0001_slug.py`, no gap), and every pending schema
 file runs before every pending data file. A release only adds; dropping what the old
 version reads comes in the next release. A data file writes inside one
-`with begin(db) as tx:` block. The release deploy runs them (`docs/migrations.md`). No
-one-off script outside them, no index created at boot.
+`with begin(run) as transaction:` block. The release deploy runs them
+(`docs/migrations.md`). No one-off script outside them, no index created at boot.
 
 Stored configuration is explicit: when a document's shape changes, a data file moves
 the existing documents to the new shape, and a normalization at read time stays only
 as a safety net, never as the permanent state. Reason: what the bot applies is what the
 database shows.
+
+An applied file is never edited, reformatting included: the runner refuses to start
+on a database whose ledger holds another sha256 for it. `make fix` and every layout
+rule leave the applied files alone (`FROZEN` in `scripts/keiko/style/rules.py` and
+`extend-exclude` in `pyproject.toml`, so no ruff run reads them); a file added later
+follows every rule.
+
+Held by: `tests/test_migrations.py`, the CI `mongo` job and
+`test_no_applied_migration_changed` (`tests/test_structure.py`, each applied file's
+sha256).
 
 ## 10. Reusable orchestration becomes a generic view
 
@@ -130,6 +166,8 @@ orchestration becomes (or extends) a generic primitive (`RecordsBrowser`,
 the copy. The smell: near-identical screen functions accumulating across
 `app/commands/*/service.py`.
 
+Held by: review (`keiko-architecture-review`, step Code standards).
+
 ## 11. A command's service holds only its domain logic
 
 A helper with no command-specific content (URL parsing, timestamp formatting,
@@ -140,6 +178,8 @@ its command (rule 22). Absolute red flag: a shared layer (a validator, a transfo
 the form engine, a core module) importing from a command's folder — that inversion
 means the helper is in the wrong module (rule 24).
 
+Held by: `test_the_shared_layers_never_import_a_command` (`tests/test_structure.py`).
+
 ## 12. View/UI tunables are global
 
 Timeouts, cooldowns, notice lifetimes, and preview limits live in `ViewConstants`
@@ -149,6 +189,8 @@ cap) keep the command's prefix in `Commands`. What a screen looks like is no tun
 `ViewConstants`: it is a token of `app/design/tokens.yml` (rule 2). Refines rules
 2-3: a UI tunable is always "genuinely shared".
 
+Held by: review (`keiko-architecture-review`, step Code standards).
+
 ## 13. The typed layers are typed, linted and silent
 
 `make lint` runs `ruff` (format plus `E`, `F`, `I`, `D1xx` on public names, `C901`,
@@ -156,15 +198,27 @@ cap) keep the command's prefix in `Commands`. What a screen looks like is no tun
 `ruff check --select F401,F821` over all of `app/`; `mypy --strict` checks the files
 listed in `pyproject.toml`. Which modules it covers is the `lint` target of the
 Makefile, never a list in a doc; a module typed once joins both lists.
-Rule 1 hardens in `app/forms/`: no comment block longer than one line, and that one
-line only states an external constraint. `tests/forms/test_boundary.py` fails the
-build otherwise.
+
+Over the whole tree (`app`, `scripts`, `tests`), `make lint` also runs
+`ruff format --check` and `ruff check --select I,UP006,UP007,UP035,UP045,F401,C901`:
+one format, imports in order (`tests/conftest.py` keeps one `# isort: split`, since
+the mocks must load before the app), one annotation style (rule 34), no unused import
+(`make fix` deletes one, and a package re-exports only what its `__all__` lists), and
+complexity at most 10 everywhere. A function above 10 today carries `# noqa: C901` on its `def` and
+is listed in `KEPT_COMPLEX` (`tests/test_structure.py`), a list that only shrinks:
+it leaves the list the day it is simplified, and a new function is never added to
+it. `make fix` writes the format, the imports and the annotations.
+
+Held by: `make lint` and `test_the_complex_functions_only_shrink`
+(`tests/test_structure.py`).
 
 ## 14. One-sentence docstrings, public names only
 
 Every public module, class and function `make lint` checks carries a docstring of one
 sentence that says what it is or does. Private helpers carry none. A docstring never
 narrates history, alternatives or rationale.
+
+Held by: `make lint` (`D1`); the one sentence and the narration: review.
 
 ## 15. No reflection in the form engine
 
@@ -173,6 +227,8 @@ not appear in `app/forms/form/` or `app/forms/features/`. The only exception is 
 Discord adapter (`app/forms/discord/`) reading `discord.py` objects, where the
 library's own surface is the boundary. `tests/forms/test_boundary.py` refuses
 `hasattr(` and `getattr(` anywhere in `app/forms/` outside the adapter.
+
+Held by: `test_no_reflection_outside_the_adapter` (`tests/forms/test_boundary.py`).
 
 ## 16. Typed boundaries
 
@@ -183,6 +239,8 @@ protocol. `Mapping[str, Any]` is allowed only where the value is a persisted doc
 by definition. The registry's contexts (`MemberJoined`, `MessageSent`...) are frozen
 dataclasses too, with the Discord objects typed `Any`.
 
+Held by: `mypy --strict` in `make lint`; the rest: review.
+
 ## 17. The form engine never names a command
 
 No `command_key ==` branch, no command key literal, no import of `app.commands`
@@ -192,6 +250,8 @@ registered extension or a member of its `FeatureModule`. `tests/test_structure.p
 refuses the key literal, `tests/forms/test_boundary.py` the `command_key` name and
 `tests/test_structure.py` the import. Rule 22 extends this to every shared layer.
 
+Held by: the structure and boundary tests this rule names.
+
 ## 18. Nothing in `app/forms/` blocks the loop
 
 No `requests`, `pymongo`, `time.sleep` or other synchronous I/O under `app/forms/`.
@@ -199,13 +259,24 @@ Feature modules await the async data layer (`data()`, `app/data/`) or hand legac
 synchronous calls to `app.core.threads.to_thread`, never `asyncio.to_thread`, whose
 threads the loop keeps for its own host name lookups and TLS handshakes.
 
+Held by: `test_nothing_in_the_platform_blocks_the_event_loop`
+(`tests/forms/test_boundary.py`) and
+`tests/behavioral/regressions/test_event_loop_is_never_blocked.py`.
+
 ## 19. A name says what it holds
 
 No one or two letter names, in a comprehension or anywhere else: `for index, option
 in enumerate(section.options)`, not `for i, o in ...`. A field is named after what it
 reports (`Outcome.succeeded`, never `Outcome.ok`). Real words of two letters that are
-the name of the thing, like `id`, are fine. `tests/forms/test_boundary.py` refuses the
-rest in `app/forms/`.
+the name of the thing are fine, and they are the closed list `WORDS` of
+`scripts/keiko/style/rules.py`: `id`, `up` (a migration's function), `no`, `me`, `x`
+and `y`, and the names a YAML key, a stored field or a library gives already (`by`,
+`do`, `ui`, `ts`, `xp`, datetime's `tz`, redis's `ex` and `nx`). `ml` stays: it is
+the copy lookup (`ml(key, locale)`) nearly every module calls, so its short name is the
+project's own word for it. The check reads every name a file binds: a variable, a
+parameter, an `except ... as`, an import alias, a function, a class and a `match`
+capture. A parameter or method renamed takes every keyword call and every caller with
+it; a fixture renamed takes every test that asks for it.
 
 A file, folder, class or function is named after the YAML key or the existing name of
 the same role (`action:`, `validation:`, `transform:`, `style:`, `Form`, `Manager`,
@@ -213,12 +284,19 @@ the same role (`action:`, `validation:`, `transform:`, `style:`, `Form`, `Manage
 uses; a new name only where no such parallel exists, and the PR says so. Reason: a name
 nobody can trace back to the YAML is jargon.
 
+Held by: `test_a_name_says_what_it_holds` (`tests/test_structure.py`, the whole tree);
+the name of a file, class or function: review.
+
 ## 20. A blank line between the blocks of a function
 
 A function that does two things separates them with a blank line: the setup from the
-branch that reads it, the loop from what follows it. Section markers (`# --- opening`)
-never appear: if a file needs headings to be read, it holds two contexts and should be
-two files.
+branch that reads it, the loop from what follows it. Section markers (`# --- opening`,
+`# stories -----`) never appear: if a file needs headings to be read, it holds two
+contexts and should be two files. `make fix` deletes a marker, and the title written
+between two of them.
+
+Held by: `test_no_section_markers` (`tests/test_structure.py`, the whole tree); the
+blank lines between blocks: review.
 
 ## 21. Functions tell a story, and files hold one context
 
@@ -238,6 +316,8 @@ passes only while it stays testable by calling it with plain data, with no Disco
 no hidden state, and a reorganization asked as "only organizational" moves files and
 imports, never a function's body. Reason: fragmentation into many small files and
 one-use helpers, not file size, is what makes the code hard to follow.
+
+Held by: review (`keiko-architecture-review`, step Code standards).
 
 ## 22. Shared layers never name a command
 
@@ -289,6 +369,8 @@ a parameter. `tests/test_structure.py` scans the layers its `GENERIC_LAYERS` lis
 refuses there a command key, a constant that holds one, a feature word or an import of
 a command's module; its list of exceptions is empty.
 
+Held by: the structure tests this rule names.
+
 ## 23. A command folder never imports another command
 
 `app/commands/<command>/` imports the shared layers (`app/core`, `app/forms`, `app/ui`,
@@ -297,6 +379,9 @@ a command's module; its list of exceptions is empty.
 subscription base of Twitch and YouTube in `app/forms/features/subscriptions.py`.
 Reason: a command is read, changed and deleted as one folder. `tests/test_structure.py`
 refuses the import.
+
+Held by: `test_a_command_imports_the_shared_layers_and_never_another_command`
+(`tests/test_structure.py`).
 
 ## 24. Shared layers reach a command only through the registry
 
@@ -307,6 +392,8 @@ function; every other shared module asks it (`commands()`, `command_for(key)`,
 `app/core/dispatch.py` (`docs/commands.md`, "Hooks"). Reason: the shared code stays the
 same when a command is added or removed. `tests/test_structure.py` refuses the
 import.
+
+Held by: `test_the_shared_layers_never_import_a_command` (`tests/test_structure.py`).
 
 ## 25. A command's copy and form live in its folder's `copy.yml` and `form.yml`
 
@@ -332,12 +419,14 @@ either file.
 
 Each block, the primitive that reads it and the address it takes:
 `docs/commands.md`, "The copy schema and the primitives that read it" and "Copy and
-forms". Held by `tests/core/test_i18n.py` (a text missing a locale, a key defined
-twice, an anchor, a file its schema refuses), `tests/forms/form/test_form_yaml.py`
-(a `form.yml`) and `tests/test_commands.py` (every `ml("...")` literal of a command's
-folder resolves in both locales). Reason: a command's copy and form are changed with
-its code and deleted with its folder, and the two files are the two halves of the
-document a command made from data will store (`{copy, form}`).
+forms". Reason: a command's copy and form are changed with its code and deleted with
+its folder, and the two files are the two halves of the document a command made from
+data will store (`{copy, form}`).
+
+Held by: `tests/core/test_i18n.py` (a text missing a locale, a key defined twice, an
+anchor, a file its schema refuses), `tests/forms/form/test_form_yaml.py` (a
+`form.yml`) and `tests/test_commands.py` (every `ml("...")` literal of a command's
+folder resolves in both locales).
 
 ## 26. A command is declared once
 
@@ -351,6 +440,8 @@ refuses a `group` or `category` outside it. No parallel list of commands, keys o
 rows in `app/constants.py` or anywhere else. Reason: lists kept apart drift apart.
 `tests/test_commands.py` refuses a command that is not whole (`docs/commands.md`,
 "What the tests tell you").
+
+Held by: `tests/test_commands.py`.
 
 ## 27. Every YAML type is its own schema, and its reference is generated
 
@@ -381,6 +472,8 @@ their `UNDESCRIBED`, `UNTRANSLATED` and `EXCEPTIONS` lists are empty and only sh
 Reason: an author reads one page to know every key a file may hold, and a key the bot
 never reads cannot be written.
 
+Held by: `tests/test_yaml_reference.py` and `tests/test_yaml_layout.py`.
+
 ## 28. A value a rule or a text reads is a declared fact
 
 A fact is addressed `<owner>.facts.<name>`, the owner a command's key or `global`. A
@@ -394,9 +487,11 @@ first function of its `service.py`, `facts("<key>", **values)`), or `facts(GLOBA
 entry, never typed in.
 
 How a fact is declared and how `overrides` pick a text: `docs/commands.md`, "Overrides
-and facts". Held by `tests/core/test_i18n.py` (at load), `i18n.resolved` (at render)
-and `tests/test_facts.py` (in the code). Reason: one place to look for every name a
-text reads, and typos caught before they ship.
+and facts". Reason: one place to look for every name a text reads, and typos caught
+before they ship.
+
+Held by: `tests/core/test_i18n.py` (at load), `i18n.resolved` (at render) and
+`tests/test_facts.py` (in the code).
 
 ## 29. A text writes a value as a token of one syntax
 
@@ -419,10 +514,11 @@ en-us: "Use `${prefix}ping` or `${context.commands.setup}`, $count more"
 ```
 
 The table of tokens, when each is read and what the loader and the compiler refuse:
-`docs/commands.md`, "The token syntax". Held by `tests/core/test_tokens.py`,
-`tests/core/test_i18n.py`, `tests/forms/form/test_form_yaml.py` and
-`tests/test_admin_templates.py`. Reason: one syntax to learn, every typo caught before
-it ships, and no value ever read twice.
+`docs/commands.md`, "The token syntax". Reason: one syntax to learn, every typo
+caught before it ships, and no value ever read twice.
+
+Held by: `tests/core/test_tokens.py`, `tests/core/test_i18n.py`,
+`tests/forms/form/test_form_yaml.py` and `tests/test_admin_templates.py`.
 
 ## 30. A blank line after a block that returns
 
@@ -430,9 +526,7 @@ When a block ends in a `return` and more code follows it at the level the block
 returns to, a blank line separates them, so the early exit reads as a step of its
 own. A `return` that ends its function needs nothing after it, and an `elif`, `else`,
 `except` or `finally` that continues the same statement follows it directly. Refines
-rule 20. `tests/forms/test_boundary.py` refuses a block that returns followed by more
-code with no blank line in the files its `KEEPS_A_BLANK_AFTER_RETURN` lists, a list
-that only grows.
+rule 20. `make fix` writes the blank line.
 
 ```python
 # WRONG
@@ -446,6 +540,9 @@ if not member:
 
 roles = member.roles
 ```
+
+Held by: `test_a_block_that_returns_is_followed_by_a_blank_line`
+(`tests/test_structure.py`, the whole tree).
 
 ## 31. A value is refused where it is entered
 
@@ -461,5 +558,62 @@ adds it (`_refused_as_listed` and `_typed_as_listed` in `app/forms/form/form.py`
 whatever section or step owns the key. The one exception is a backstop at save for a
 race (two admins adding the same item, a document changed meanwhile), which tells the
 same kind of refusal (`Manager.item_finished`, a `CommitFailed` of kind `duplicate`).
-`tests/behavioral/contracts/test_a_value_is_refused_where_it_is_entered.py` holds it
+
+Held by: `tests/behavioral/contracts/test_a_value_is_refused_where_it_is_entered.py`,
 over every list with a unique key.
+
+## 32. A test module reads top-down, each test below what it uses
+
+In a test file, a helper, a fake or a fixture is defined above the first test that
+uses it, a fixture counting as used where a test names it as a parameter, and a
+`Test*` class counting as the tests it holds. A test file
+reads as a list: what the tests share, then the tests. `make fix` moves a definition
+up to just before its first test, unless a name its decorator, default or base reads
+is bound on the way, which it reports for a person to move.
+
+Held by: `test_a_test_reads_after_the_helpers_it_uses` (`tests/test_structure.py`).
+
+## 33. A module reads from its callers down to their helpers
+
+In `app/` and `scripts/`, a private helper (a top-level function whose name starts
+with one `_`) sits below the first definition that calls it, so a module reads from
+its entry points down to their steps, as rule 21 reads a function. The order differs
+from rule 32 on purpose: pytest lists a file's tests with what they use above them,
+while a module is read from the function another module calls. A helper Python runs
+when the module is imported (a decorator, a default value, an annotation the module
+evaluates, a statement of the module or of a class body) stays above, and helpers that
+call each other in a cycle count only their callers outside it. `make fix` moves each
+helper to just below its first caller.
+
+```python
+# WRONG
+def _total(values):
+    return sum(values)
+
+
+def report(values):
+    return _total(values)
+
+
+# RIGHT
+def report(values):
+    return _total(values)
+
+
+def _total(values):
+    return sum(values)
+```
+
+Held by: `test_a_module_reads_from_its_callers_down_to_their_helpers`
+(`tests/test_structure.py`).
+
+## 34. One annotation style
+
+An annotation uses the syntax of Python 3.12: `X | None`, `A | B`, `list[...]`,
+`dict[...]`, `tuple[...]`, `type[...]`, and `Callable`, `Iterator`, `Mapping` and
+the like from `collections.abc`; never `Optional`, `Union`, `List`, `Dict`, `Tuple` or
+their `typing` twins. A type alias is written the same way (`Mode = Setup | Edit`).
+`make fix` rewrites what ruff can; an unused `typing` name in an `__init__.py` goes by
+hand, since ruff keeps an import a package might re-export.
+
+Held by: the `UP006`, `UP007`, `UP035` and `UP045` run of `make lint`.

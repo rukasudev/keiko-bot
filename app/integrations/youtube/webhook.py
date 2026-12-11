@@ -23,7 +23,7 @@ from app.integrations.youtube.client import (
 
 
 @webhooks.route("/youtube", methods=["GET", "POST"])
-def youtube_webhook():
+def youtube_webhook():  # noqa: C901
     from app import bot
 
     if request.method == "GET":

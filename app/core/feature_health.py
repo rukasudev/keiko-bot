@@ -60,7 +60,7 @@ class Figure:
     value: Any
 
 
-def feature_problems(spec: Command, views: Any, guild: Any, locale: str) -> list[str]:
+def feature_problems(spec: Command, views: Any, guild: Any, locale: str) -> list[str]:  # noqa: C901
     """What Keiko is missing for one feature, one line each."""
     base = "texts.permissions"
     me = guild.me

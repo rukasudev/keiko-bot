@@ -17,6 +17,11 @@ def main(argv):
 
         return design_main(argv[1:])
 
+    if argv and argv[0] == "style":
+        from scripts.keiko.style import main as style_main
+
+        return style_main(argv[1:])
+
     if argv and argv[0] == "testguard":
         from scripts.keiko.testguard.cli import main as testguard_main
 

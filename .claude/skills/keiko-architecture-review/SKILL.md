@@ -95,7 +95,7 @@ contents in the report beyond what a finding needs):
 
 ## Review process
 
-Follow all six steps before writing findings.
+Follow all seven steps before writing findings.
 
 1. **Understand the selected change** — what behavior it provides, how it is triggered,
    which YAML is involved, which components/services it uses, which state and persistence
@@ -122,6 +122,15 @@ Follow all six steps before writing findings.
    buttons/components and command-description voice per the writing-style skill; errors,
    success messages, and transitions match Keiko's personality; new forms follow the
    established interaction structure; no competing visual or writing pattern introduced.
+7. **Code standards** — run `make lint` and
+   `.venv/bin/python -m pytest tests/test_structure.py tests/forms/test_boundary.py -q`,
+   and report each failing check under the code-style rule that names it in its "Held by"
+   line (`.claude/rules/code-style.md`), quoting the check and the place it points at.
+   Then read the scope against every rule whose "Held by" says review (a one-line
+   narrative comment, the blank lines between blocks, a name that says what it holds, a
+   function that reads as its steps, a helper used once): each one it breaks is a
+   finding with the rule's number. `make fix` repairs what it can, so a layout failure
+   it would fix is reported as "run `make fix`", never argued line by line.
 
 **Code that arrived later** (a pull, another branch, a helper the base gained meanwhile)
 gets the same method as the old code: what it is, why it exists, whether we would choose
@@ -194,9 +203,10 @@ executing them.
 
 - Every scope: run the architectural contract suite once,
   `.venv/bin/python -m pytest tests/forms -q` (boundary, invariants, compiler, engine,
-  adapter). A failure caused by the reviewed code is a Blocking finding. When the scope
-  touches a file `make lint` checks (its file list is the `lint` target of the Makefile),
-  also run `make lint` (ruff and `mypy --strict`, code-style rule 13). When it touches a
+  adapter), and the code standards of step 7: `make lint` (ruff over the whole tree and
+  `mypy --strict` over the typed layers, code-style rule 13) and
+  `.venv/bin/python -m pytest tests/test_structure.py tests/forms/test_boundary.py -q`.
+  A failure caused by the reviewed code is a Blocking finding. When it touches a
   YAML file or a schema, also run `tests/test_yaml_layout.py` and
   `tests/test_yaml_reference.py` (a stale reference means `make docs` was not run).
 - File/directory: also run the matching tests (`tests/test_<module>.py`, else
