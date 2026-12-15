@@ -13,4 +13,5 @@ COMMAND = Command(
     assigns_roles=True,
     hooks=Hooks(member_joined=give_roles, join_stage=JoinStage.CHANGES_MEMBER),
     schedules={"role_ladder": climb_due_ladders},
+    jobs={"role_ladder": "Roles by time"},
 )

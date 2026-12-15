@@ -260,6 +260,7 @@ steps:
       max: 25
       unique:
         key: link
+      item: Link
     counter: ${ref.counter}
     steps:
       - type: text

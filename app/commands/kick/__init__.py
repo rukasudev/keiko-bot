@@ -17,4 +17,5 @@ COMMAND = Command(
         "kick.stream.online": notify_live,
         "kick.stream.offline": notify_live,
     },
+    jobs={"kick resync": "Kick resync"},
 )

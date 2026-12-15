@@ -793,7 +793,7 @@ async def test_a_panel_that_added_a_member_and_expired_ends_completed(
     assert "feature.item_added" in _names(analytics_events)
     assert _sessions("expired") == expired
     assert _sessions("completed") == completed + 2, "the panel and its member card"
-    assert _results(stories) == ["in progress", "added"]
+    assert _results(stories) == ["added"], "told once, when it ends"
 
 
 async def test_a_panel_that_saved_nothing_and_expired_ends_abandoned(
@@ -807,7 +807,7 @@ async def test_a_panel_that_saved_nothing_and_expired_ends_abandoned(
     assert _names(analytics_events).count("setup.abandoned") == 1
     assert _sessions("expired") == expired + 1
     assert _sessions("completed") == completed
-    assert _results(stories) == ["in progress", "abandoned"]
+    assert _results(stories) == ["abandoned"]
 
 
 OUTCOMES = {"pause": "paused", "unpause": "resumed", "disable": "disabled"}
@@ -853,12 +853,12 @@ async def test_a_pause_or_resume_is_a_step_its_panel_closes_with(
     session = scenario.session.id
     await scenario.click(action)
 
-    assert _results(stories) == ["in progress"], f"a panel {action} closed its story"
+    assert _results(stories) == [], f"a panel {action} closed its story"
     assert journey.get(session) is not None
 
     await scenario.expire()
 
-    assert _results(stories) == ["in progress", OUTCOMES[action]]
+    assert _results(stories) == [OUTCOMES[action]]
     assert journey.get(session) is None, "the journey leaked in memory"
 
 
@@ -876,7 +876,7 @@ async def test_a_delete_from_the_panel_ends_its_story_at_once(
     await scenario.click("disable")
     await scenario.click("delete_all")
 
-    assert _results(stories) == ["in progress", "disabled"]
+    assert _results(stories) == ["disabled"]
     assert journey.get(session) is None, "the journey leaked in memory"
 
 

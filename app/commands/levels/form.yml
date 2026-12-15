@@ -284,6 +284,7 @@ steps:
       name:
         en-us: ${answer.role:role} → ${answer.level:option}
         pt-br: ${answer.role:role} → ${answer.level:option}
+      item: Level role
     counter: ${ref.counter}
     group: ladder
     steps:

@@ -254,9 +254,15 @@ async def command_usage(since: datetime) -> tuple[dict[str, int], dict[str, int]
 
 
 async def guild_snapshot(guild_id: str) -> dict[str, Any]:
-    """The frozen lifetime a removal event reports, read as one document."""
+    """The frozen lifetime a removal event reports, read as one document; a server
+    whose lifetime never kept its join counts its days from the join its settings
+    kept."""
     profile = await data().analytics_lifetime.find_lifetime(guild_id) or {}
     features = profile.get("features") or {}
+    joined_at = profile.get("joined_at")
+    if joined_at is None:
+        server = await data().guild_settings.find_settings(guild_id) or {}
+        joined_at = server.get("joined_at")
 
     active = [
         key
@@ -276,7 +282,7 @@ async def guild_snapshot(guild_id: str) -> dict[str, Any]:
         for prop, (path, counted) in analytics.lifetime_snapshot().items()
     }
     return {
-        "days_in_guild": days_since(profile.get("joined_at")) or 0,
+        "days_in_guild": days_since(joined_at) or 0,
         "features_configured": len(features),
         "features_active": len(active),
         "days_since_last_value": days_since(profile.get("last_value_at")),
@@ -581,14 +587,10 @@ async def friction(feature: str | None = None) -> list[dict[str, Any]]:
     return sorted(rows, key=lambda row: row["failures"], reverse=True)
 
 
-async def abandoned_features(
-    days: int = 14, lifetimes: list[dict[str, Any]] | None = None
-) -> list[dict[str, Any]]:
+async def abandoned_features(days: int = 14) -> list[dict[str, Any]]:
     """Configured and never delivered anything — the actionable failure."""
     rows = []
-    if lifetimes is None:
-        lifetimes = await data().analytics_lifetime.find_lifetimes()
-    for profile in lifetimes:
+    for profile in await data().analytics_lifetime.find_lifetimes():
         for feature, stats in (profile.get("features") or {}).items():
             age = days_since(stats.get("completed_at"))
             if age is None or age < days or stats.get("first_value_at"):
@@ -634,25 +636,6 @@ async def _report_events(event_type: str, feature: str | None) -> list[dict[str,
     )
 
 
-async def session_events(session_id: str) -> list[dict[str, Any]]:
-    """Everything one configuration attempt recorded, its changes too, oldest first."""
-    limit = constants.ANALYTICS_REPORT_READ_LIMIT
-    events = await data().events_interactions.find_by_session(session_id, limit)
-    if events and events[0].get("guild_id"):
-        events += [
-            change
-            for change in await data().events_changes.find_by_guild(
-                events[0]["guild_id"], since=events[0].get("ts"), limit=limit
-            )
-            if change.get("session_id") == session_id
-        ]
-    return sorted(events, key=_when)
-
-
-def _when(event: dict[str, Any]) -> datetime:
-    return as_utc(event.get("ts")) or datetime.min.replace(tzinfo=timezone.utc)
-
-
 async def guild_timeline(guild_id: str, limit: int = None) -> list[dict[str, Any]]:
     """A server's latest events of the three collections, newest first."""
     limit = limit or constants.ANALYTICS_TIMELINE_READ_LIMIT
@@ -663,6 +646,10 @@ async def guild_timeline(guild_id: str, limit: int = None) -> list[dict[str, Any
     ]
     events.sort(key=_when, reverse=True)
     return events[:limit]
+
+
+def _when(event: dict[str, Any]) -> datetime:
+    return as_utc(event.get("ts")) or datetime.min.replace(tzinfo=timezone.utc)
 
 
 async def churn_comparison() -> dict[str, dict[str, Any]]:

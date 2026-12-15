@@ -24,6 +24,7 @@ steps:
       min: 1
       unique:
         key: streamer
+      item: Streamer
     edit: item
     remove: item
     counter: ${ref.counter}

@@ -35,8 +35,10 @@ from app.core.commands import (
     WebhookReply,
     command_for,
     commands,
+    job_named,
     member_hooks,
     message_hooks,
+    named_jobs,
     prefix_hooks,
     reaction_hooks,
     reminder_handlers,
@@ -180,6 +182,38 @@ def test_a_reminder_title_owned_by_two_commands_is_refused(declare):
         commands()
     with pytest.raises(ValueError, match="reminder title 'renewal'"):
         reminder_handlers()
+
+
+def test_a_schedule_or_reminder_with_no_job_name_is_refused(declare):
+    """Every schedule kind and reminder title a command runs is named in its jobs, so
+    the log channels never show a job by its key."""
+
+    async def due(_schedules: Any) -> None:
+        return None
+
+    declare(Command("owner", schedules={"live": due}, jobs={"other": "Other"}))
+
+    with pytest.raises(ValueError, match=r"owner runs \['live'\] with no name"):
+        commands()
+
+
+def test_a_job_is_named_as_its_command_declares_it_in_the_declared_order(declare):
+    async def due(_schedules: Any) -> None:
+        return None
+
+    declare(
+        Command(
+            "lives", emoji="🔴", schedules={"live": due}, jobs={"live": "Live check"}
+        ),
+        Command("roles", emoji="👩‍🎓", jobs={"resync": "Roles resync"}),
+    )
+
+    assert named_jobs() == {
+        "live": ("Live check", "🔴"),
+        "resync": ("Roles resync", "👩‍🎓"),
+    }
+    assert job_named("resync") == ("Roles resync", "👩‍🎓")
+    assert job_named("unknown") is None
 
 
 def test_a_webhook_event_owned_by_two_commands_is_refused(declare):
@@ -670,12 +704,23 @@ def test_the_views_and_dynamic_items_of_every_command_are_gathered(
 
 
 def test_a_reminder_reaches_the_command_that_owns_its_title(declare):
-    handled: list[Reminder] = []
-    declare(Command("owner", reminders={"renewal": handled.append}))
+    """A fired reminder reaches the command owning its title, and its work runs as
+    the job of that title, so an error it logs is named as the command names it."""
+    handled = []
 
-    assert dispatch.reminder(Reminder("1", "renewal", "notes"))
+    def handle(fired: Reminder) -> None:
+        running = trace.current_trace()
+        handled.append((fired.id, running.job if running else None))
+
+    declare(
+        Command("owner", reminders={"renewal": handle}, jobs={"renewal": "Renewal"})
+    )
+
+    with trace.trace_scope("reminder", source="webhook") as request:
+        assert dispatch.reminder(Reminder("1", "renewal", "notes"))
     assert not dispatch.reminder(Reminder("2", "unknown"))
-    assert [fired.id for fired in handled] == ["1"]
+    assert handled == [("1", "renewal")]
+    assert request.job is None, "the request is no job once the reminder is handed"
 
 
 def test_a_webhook_event_reaches_the_command_that_registered_it(declare):
@@ -696,7 +741,7 @@ async def test_due_schedules_reach_the_command_that_owns_their_kind(declare):
     async def due(schedules: Any) -> None:
         handled.append(list(schedules))
 
-    declare(Command("owner", schedules={"live": due}))
+    declare(Command("owner", schedules={"live": due}, jobs={"live": "Live check"}))
 
     assert dispatch.schedule_kinds() == ("live",)
     assert await dispatch.schedules("live", [{"_id": "live:1"}])

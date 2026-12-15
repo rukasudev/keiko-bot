@@ -54,12 +54,12 @@ and every card names the component that draws it (`Screen.component`,
 `component_frame`). How a screen is picked from the catalog: CLAUDE.md, "Building a
 screen from the design system".
 
-`tests/forms/test_boundary.py` refuses in `app/forms`, `app/ui` and
-`app/commands` a colour written in code and a style or an emoji written in a button's
-own call, and anywhere in `app/` the address of a picture of Keiko. Two lists keep
-looks in code, and both only shrink: `KEPT_LOOKS` (the page arrows) and
-`KEPT_OPERATOR_LOOKS` (the team's own screens on the admin server); the log channels'
-looks (`LogTypes`) sit outside the scan.
+`tests/forms/test_boundary.py` refuses in `app/forms`, `app/ui`, `app/commands`
+and the log channels' cards (`app/core/log_cards.py`) a colour written in code and a
+style or an emoji written in a button's own call, and anywhere in `app/` the address
+of a picture of Keiko. Two lists keep looks in code, and both only shrink:
+`KEPT_LOOKS` (the page arrows) and `KEPT_OPERATOR_LOOKS` (the team's own screens on
+the admin server); the old log embeds' looks (`LogTypes`) sit outside the scan.
 
 Held by: `tests/behavioral/contracts/test_every_screen_is_made_of_catalog_components.py`
 and `tests/forms/test_boundary.py` (`test_a_button_reads_its_look_from_the_design_catalog`,
@@ -107,7 +107,7 @@ command's `service.py`, and calls a generic method of the collection's repositor
 (`data().guild_cogs.find_cogs_by_option`). The repositories of one database's
 collections that share their reads inherit them from one base in the database's
 package (`EventCollection` in `app/data/events/__init__.py`). `logs.py` holds
-`guild.logs` and `guild.logs_files`.
+`guild.logs_files`; `guild.logs` is no longer written and keeps no repository.
 
 Held by: `test_the_data_layer_imports_only_itself_and_the_constants`
 (`tests/test_structure.py`) and `tests/test_query_plans.py`; the rest: review.

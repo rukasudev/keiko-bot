@@ -1025,3 +1025,68 @@ async def test_no_screen_of_any_recorded_path_draws_an_empty_text(
     ]
 
     assert empty == [], f"{path.id} {locale} drew an empty text on {empty}"
+
+
+def test_the_log_cards_at_their_largest_are_within_discord_limits():
+    """A day of 300 runs, an error of the longest title the logger keeps reaching 200
+    servers with a traceback past any frame limit, and a daily report with a failure
+    on every platform stay under Discord's limits."""
+    from datetime import date, datetime, timedelta, timezone
+
+    from app.core import log_cards
+
+    start = datetime(2026, 12, 2, tzinfo=timezone.utc)
+    outcomes = [
+        outcome for _emoji, _title, group in log_cards.GROUPS for outcome in group
+    ]
+    runs = [
+        log_cards.Run(
+            "Allowed custom links " * 3,
+            outcomes[index % len(outcomes)],
+            start + timedelta(seconds=index),
+            str(1000 + index),
+            str(10**17 + index),
+            feature=True,
+            reason="restart",
+            step="Birthday List › Member's birthday",
+            step_index=3,
+            steps_total=4,
+            error_type="ServerSelectionTimeoutError",
+        )
+        for index in range(300)
+    ]
+    day = log_cards.day_card(date(2026, 12, 2), runs, grafana="https://grafana/x")
+    error = log_cards.error_card(
+        log_cards.ErrorSeen(
+            error="HTTPException: " + "x" * 185,
+            first_at=start,
+            last_at=start,
+            count=99,
+            subject="/notifications kick lives",
+            guild_ids=tuple(str(10**17 + index) for index in range(200)),
+            trace_id="526cff",
+            status="400 Bad Request",
+            code=50035,
+            frames=tuple("y" * 120 for _ in range(400)),
+        )
+    )
+    failing = tuple(f"streamer {index}: the platform refused it" for index in range(30))
+    report = log_cards.daily_report_card(
+        log_cards.DailyReport(
+            day=date(2026, 12, 2),
+            version="Keiko v1.0.0",
+            sections=(
+                log_cards.Section(
+                    "Subscriptions",
+                    tuple(
+                        log_cards.Block("🟣", "Total", problems=failing)
+                        for _ in range(4)
+                    ),
+                ),
+            ),
+        )
+    )
+
+    for label, view in (("day", day), ("error", error), ("daily report", report)):
+        assert_within_limits(view, label)
+        assert_ids_are_unique(view, label)

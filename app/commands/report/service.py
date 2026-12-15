@@ -546,9 +546,7 @@ def with_status(
     again, and the Question field when the team asked one."""
     emoji, label, _style = _status_look(status)
     told = "DM sent" if dm_sent else "DM closed, Notion only"
-    value = (
-        f"{emoji} {label} · by {operator} · {format_discord_timestamp(when)} · {told}"
-    )
+    value = f"{emoji} {label} by {operator} on {format_discord_timestamp(when)}\n{told}"
     embed = ticket.copy()
     embed.colour = _status_colour(status)
     _write_field(embed, "Status", value)

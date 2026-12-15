@@ -167,7 +167,7 @@ def log_channel():
     yield sends
 
     logger_module.logger.removeHandler(folding)
-    logger_module.logger.removeHandler(handler)
+    handler.close()
     trace_service.clear_sinks()
 
 

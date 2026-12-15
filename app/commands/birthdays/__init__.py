@@ -15,4 +15,5 @@ COMMAND = Command(
     emoji="🎂",
     channel_permissions=FeaturePermissions.SENDS_TO_A_CHANNEL,
     reminders={Commands.REMINDER_API_TITLE_BIRTHDAY: celebrate_on_reminder},
+    jobs={Commands.REMINDER_API_TITLE_BIRTHDAY: "Birthday notices"},
 )

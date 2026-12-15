@@ -23,4 +23,5 @@ COMMAND = Command(
         "youtube.live.ended": end_live,
     },
     schedules={"youtube_live": read_due_lives},
+    jobs={"youtube_live": "YouTube live check"},
 )

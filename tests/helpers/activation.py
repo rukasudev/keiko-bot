@@ -73,7 +73,9 @@ def _without_source(props):
 
 
 def records(guild_id, form, analytics_events, stories, deps):
-    """The events, the story and the audit record `form`'s setup left on the server."""
+    """The events, the story and the audit record `form`'s setup left on the server,
+    each without where the setup was opened from (the events' source, the story's
+    first line)."""
     events = [
         (
             event["type"],
@@ -87,7 +89,9 @@ def records(guild_id, form, analytics_events, stories, deps):
         for event in analytics_events
         if event["guild_id"] == guild_id
     ]
-    told = [story[1:] for story in stories if story[0] == guild_id]
+    told = [
+        (story[1], story[2], story[3][1:]) for story in stories if story[0] == guild_id
+    ]
     audit = [
         {
             key: _without_source(value) if key == "props" else value

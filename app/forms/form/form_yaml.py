@@ -2381,6 +2381,13 @@ class ItemsSpec(Node):
         examples=[{"en-us": "Roles", "pt-br": "Cargos"}],
         json_schema_extra={"role": "copy"},
     )
+    item: str | None = Field(
+        None,
+        description="What one item is called, in English, as the log channels tell "
+        "that one was added to or removed from the feature; `Item` when left out.",
+        examples=["Link"],
+        json_schema_extra={"role": "identity"},
+    )
 
     def unique_key(self) -> str | None:
         """The item key two items may not share, None when items may repeat."""
