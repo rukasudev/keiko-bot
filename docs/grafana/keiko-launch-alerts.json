@@ -1,0 +1,231 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "keiko-launch",
+      "folder": "Keiko",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "keiko-no-log-lines",
+          "title": "Keiko: no log line in 15 minutes",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "${KEIKO_LOKI_UID}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(count_over_time({app=\"keiko\", env=\"prod\"}[15m]))",
+                "queryType": "instant",
+                "editorMode": "code"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "A",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "conditions": [
+                  {
+                    "type": "query",
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "C"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "No log line from production reached Loki in 15 minutes.",
+            "description": "Keiko is down, or its push to Loki fails: check keiko_log_delivery_failures_total{part=\"loki_push\"} and stderr in `docker logs keiko-bot`. No line at all reads as no data, which fires this rule."
+          },
+          "labels": {
+            "app": "keiko"
+          },
+          "isPaused": false
+        },
+        {
+          "uid": "keiko-failing",
+          "title": "Keiko: interactions or runs failing",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "${KEIKO_PROMETHEUS_UID}",
+              "model": {
+                "refId": "A",
+                "expr": "(sum(rate(keiko_interactions_total{outcome=\"failed\"}[15m])) / sum(rate(discord_event_on_interaction_total{interaction!=\"autocomplete\"}[15m])) > 0.05 and sum(increase(keiko_interactions_total{outcome=\"failed\"}[15m])) >= 3) or (sum(rate(keiko_runs_total{outcome=\"failed\"}[15m])) / sum(rate(keiko_runs_total[15m])) > 0.05 and sum(increase(keiko_runs_total{outcome=\"failed\"}[15m])) >= 3)",
+                "instant": true,
+                "range": false,
+                "editorMode": "code"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "A",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "conditions": [
+                  {
+                    "type": "query",
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "C"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "5m",
+          "annotations": {
+            "summary": "In the last 15 minutes, more than one interaction or run in twenty failed, and at least three failed.",
+            "description": "The value is the failed share. The code label of keiko_interactions_total says why an interaction failed (10062: answered too late, 40060: answered twice); the errors channel and `make logs ARGS=\"errors --since 1h\"` name a failed run's error. While all is well, the query returns nothing, which reads as normal."
+          },
+          "labels": {
+            "app": "keiko"
+          },
+          "isPaused": false
+        },
+        {
+          "uid": "keiko-memory",
+          "title": "Keiko: memory above 1.2 GiB",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "${KEIKO_PROMETHEUS_UID}",
+              "model": {
+                "refId": "A",
+                "expr": "max(process_resident_memory_bytes and on (instance, job) keiko_build_info) / 1024^3",
+                "instant": true,
+                "range": false,
+                "editorMode": "code"
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "A",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "conditions": [
+                  {
+                    "type": "query",
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        1.2
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "C"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "15m",
+          "annotations": {
+            "summary": "The bot's process holds more than 1.2 GiB, 80% of the container's 1.5 GiB limit, for 15 minutes.",
+            "description": "The deploy's limit kills the process at 1.5 GiB, and the value is in GiB. keiko_held_entries says which structure grows, or none does and the growth is outside Python's objects. No data means the process is gone, which the heartbeat monitor watches."
+          },
+          "labels": {
+            "app": "keiko"
+          },
+          "isPaused": false
+        }
+      ]
+    }
+  ]
+}

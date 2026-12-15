@@ -6,6 +6,7 @@ tests read every place that names the runtime, so the image, the checks and
 the suite cannot drift apart again.
 """
 
+import json
 import re
 import subprocess
 import tomllib
@@ -132,6 +133,47 @@ def test_the_container_answers_only_on_localhost_and_inside_a_memory_cap():
     assert '--memory "$MEMORY_LIMIT"' in script
     assert '--memory-swap "$MEMORY_LIMIT"' in script, "no swap beyond the cap"
     assert re.fullmatch(r"\d+[mg]", _deploy()["env"]["MEMORY_LIMIT"])
+
+
+def memory_bytes(limit):
+    """A Docker memory size, such as `1536m` or `2g`, in bytes."""
+    return int(limit[:-1]) * 1024 ** {"m": 2, "g": 3}[limit[-1]]
+
+
+def reads_memory(query):
+    return "process_resident_memory_bytes" in query.get("expr", "")
+
+
+def test_the_memory_alert_and_panels_turn_red_at_80_percent_of_the_cap():
+    """Moving `MEMORY_LIMIT` without the alert and the dashboard's memory panels
+    leaves them firing too late or too early."""
+    near = 0.8 * memory_bytes(_deploy()["env"]["MEMORY_LIMIT"])
+    grafana = ROOT / "docs" / "grafana"
+    alerts = json.loads((grafana / "keiko-launch-alerts.json").read_text())
+    dashboard = json.loads((grafana / "keiko-launch.json").read_text())
+
+    [rule] = [
+        rule
+        for group in alerts["groups"]
+        for rule in group["rules"]
+        if any(reads_memory(query["model"]) for query in rule["data"])
+    ]
+    [query] = [query["model"] for query in rule["data"] if reads_memory(query["model"])]
+    [condition] = [
+        condition
+        for query in rule["data"]
+        for condition in query["model"].get("conditions", ())
+    ]
+    assert query["expr"].endswith("/ 1024^3"), "the rule reads GiB"
+    assert condition["evaluator"]["params"] == [pytest.approx(near / 1024**3)]
+    reds = [
+        step["value"]
+        for panel in dashboard["panels"]
+        if any(reads_memory(target) for target in panel.get("targets", ()))
+        for step in panel["fieldConfig"]["defaults"]["thresholds"]["steps"]
+        if step["color"] == "red"
+    ]
+    assert reds == [pytest.approx(near)] * 2
 
 
 def test_the_hourly_log_files_live_on_the_host_and_outlive_the_container():

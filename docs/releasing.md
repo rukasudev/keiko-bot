@@ -408,28 +408,44 @@ answer decides `deferred`, or `failed` when Discord refused the deferral itself.
 
 ### Alerts to create in Grafana
 
-Nothing in the repository creates them; these are the expressions, with a first
-threshold to tune against real traffic:
+The first three are kept in the repository as Grafana alert rules,
+`docs/grafana/keiko-launch-alerts.json`, imported as "Launch watch" says; the
+others are created by hand, with a first threshold to tune against real traffic:
 
 | Alert | Expression | For | What it means |
 |---|---|---|---|
-| Interactions failing | `sum(rate(keiko_interactions_total{outcome="failed"}[15m])) / sum(rate(discord_event_on_interaction_total{interaction!="autocomplete"}[15m])) > 0.05` | 15m | more than one interaction in twenty failed; the code label says why (`10062`: answered too late, `40060`: answered twice) |
+| Interactions or runs failing | `(sum(rate(keiko_interactions_total{outcome="failed"}[15m])) / sum(rate(discord_event_on_interaction_total{interaction!="autocomplete"}[15m])) > 0.05 and sum(increase(keiko_interactions_total{outcome="failed"}[15m])) >= 3) or (sum(rate(keiko_runs_total{outcome="failed"}[15m])) / sum(rate(keiko_runs_total[15m])) > 0.05 and sum(increase(keiko_runs_total{outcome="failed"}[15m])) >= 3)` | 5m | more than one interaction, or one run, in twenty failed, at least three of them; the code label says why an interaction failed (`10062`: answered too late, `40060`: answered twice) |
+| Memory near the limit | `max(process_resident_memory_bytes and on (instance, job) keiko_build_info) / 1024^3 > 1.2` | 15m | the process holds 1.2 GiB, 80% of the container's `MEMORY_LIMIT` (1536 MiB); the deploy's limit kills it at 100%. The join on `keiko_build_info` leaves out the other processes the VPS Prometheus scrapes |
+| No log line in Loki | in Grafana's alerting on the Loki data source: `sum(count_over_time({app="keiko", env="prod"}[15m])) < 1`, no data counting as firing | 0m | no line reached Loki in 15 minutes: the bot is down, or its push is failing (`keiko_log_delivery_failures_total{part="loki_push"}`, `debug_logs.stats()`, stderr in `docker logs`) |
 | Event loop late | `sum(increase(keiko_event_loop_lag_seconds_count[10m])) - sum(increase(keiko_event_loop_lag_seconds_bucket{le="5.0"}[10m])) > 0` | 0m | a heartbeat tick woke up more than five seconds after its time in the last ten minutes: something blocked the loop |
 | Gateway down | `max(discord_connected) == 0` | 5m | the process is up but not connected to Discord |
 | Webhook sender refused | `sum by (route) (increase(keiko_webhook_refusals_total{status=~"40[13]"}[1h])) > 0` | 0m | a request was refused for its signature or its credentials in the last hour: one forged request, or a secret that no longer matches, which stops every real notice of that route without a word |
 | Webhook refusal flood | `sum by (route, status) (increase(keiko_webhook_refusals_total[15m])) > 20` | 0m | a route refusing in bulk: someone is flooding it |
-| Memory near the limit | `max(process_resident_memory_bytes) > 1.29e9` | 15m | the process uses 80% of the container's `MEMORY_LIMIT` (1536 MiB); the deploy's limit kills it at 100% |
-| Memory growing | `deriv(process_resident_memory_bytes[6h]) * 86400 > 10e6` | 6h | the process gained more than 10 MB a day for six hours; `keiko_held_entries` says which structure grows, or none does and the growth is outside Python's objects |
-| No log line in Loki | in Grafana's alerting on the Loki data source: `sum(count_over_time({app="keiko", env="prod"}[15m])) < 1` | 15m | no line reached Loki in 15 minutes: the bot is down, or its push is failing (`debug_logs.stats()`, stderr in `docker logs`) |
+| Memory growing | `(deriv(process_resident_memory_bytes[6h]) and on (instance, job) keiko_build_info) * 86400 > 10e6` | 6h | the process gained more than 10 MB a day for six hours; `keiko_held_entries` says which structure grows, or none does and the growth is outside Python's objects |
 | Dependency slow | `histogram_quantile(0.95, sum by (le, dependency) (rate(keiko_dependency_latency_seconds_bucket[10m]))) > 5 and sum by (dependency) (rate(keiko_dependency_latency_seconds_count[10m])) > 0.02` | 10m | one call in twenty to one dependency took more than five seconds for ten minutes: it is on its way to its timeout, and every feature behind it with it; the `dependency` label names which, and the second half keeps a dependency called a few times an hour from paging on one slow call |
 
-`discord_event_on_interaction_total` without autocomplete is the denominator:
-it counts every interaction Discord delivered, whatever handled it, and an
-autocomplete is never answered by anything that counts a failure, so leaving it
-in would only dilute the ratio. The two counters reset together when the process
-restarts, so `rate()` keeps the ratio honest across deploys. When the process
-itself is gone there is nothing left to scrape: that is the heartbeat monitor's
-job, not Grafana's.
+`discord_event_on_interaction_total` without autocomplete is the denominator of
+the interactions: it counts every interaction Discord delivered, whatever handled
+it, and an autocomplete is never answered by anything that counts a failure, so
+leaving it in would only dilute the ratio. The runs' denominator is every run, each
+counted once as it ends, so that share is exact. The counters reset together when
+the process restarts, so `rate()` keeps the ratios honest across deploys. When the
+process itself is gone there is nothing left to scrape: that is the heartbeat
+monitor's job, not Grafana's, so the memory rule reads no data as fine.
+
+The failure alert keeps for both shares the one-in-twenty threshold the
+interactions alone had, so a page means the same for either. A failed interaction
+is one a person saw fail even when the run behind it went on, and a failed run is
+one whose own code raised even when Discord got its answer: either alone is worth a
+page. The floor of three failures in the window is for a quiet hour, when twenty
+runs in fifteen minutes make one failure 5% already. While all is well, the query
+returns nothing, which the rule reads as fine. It waits 5 minutes instead of the 15
+the interactions alone waited: the 15-minute window already smooths the share, and
+the wait only keeps one evaluation at the edge from paging.
+
+The log rule fires at once (0m instead of 15m), since its own 15-minute window is
+the wait, and it fires on no data too, since a Loki that holds no line for the
+query answers nothing rather than 0.
 
 The two refusal alerts answer different questions. Twitch, YouTube and the
 reminders API send a handful of requests an hour, so a secret that stopped
@@ -442,6 +458,59 @@ discord.py runs the missed ticks back to back until it is on schedule again, so
 a second later the gauge reads an on-time tick and the freeze is gone. The
 histogram keeps every tick, and the alert asks whether any tick in the window
 was more than five seconds late (`le="5.0"` is how the client names that bucket).
+
+### Launch watch
+
+The dashboard an operator keeps open on the day of a release, and the three alerts
+the repository keeps, live in `docs/grafana/`, and this section says how to import
+them: nothing in `app/` reads them and nothing runs them. `keiko-launch.json` is the
+dashboard, in Grafana's export format, and `keiko-launch-alerts.json` the alert
+rules, in Grafana's provisioning format; `tests/test_metrics.py` refuses either one
+reading a metric the process does not export. The dashboard's rows, top to bottom:
+up and serving (the gateway, the version, the servers, the memory, the failed runs
+of the last hour, the log lines of the last 15 minutes), interactions and runs,
+servers and notices, the process, the logs.
+
+Import both into the Grafana Cloud stack once, and again after a change to either:
+
+1. The dashboard: Dashboards > New > Import, upload `docs/grafana/keiko-launch.json`,
+   pick the Prometheus data source that holds Keiko's metrics and the Loki the bot
+   pushes to, then Import. Its uid, `keiko-launch`, makes a later import replace it.
+2. A folder for the rules: Dashboards > New > New folder, `Keiko`. Its uid is the end
+   of its address (`/dashboards/f/<uid>/`).
+3. The two data sources' uids: under Connections > Data sources, each one's uid is
+   the end of its address (`/connections/datasources/edit/<uid>`).
+4. A token: Administration > Users and access > Service accounts, one with the Admin
+   role and a token. Delete the account once the rules are in.
+5. The rules, through the alerting provisioning API, from the repository's root:
+
+   ```bash
+   GRAFANA_URL=https://<stack>.grafana.net GRAFANA_TOKEN=<token> FOLDER=<folder uid> \
+     PROMETHEUS=<prometheus uid> LOKI=<loki uid>
+   jq -c --arg folder "$FOLDER" --arg prometheus "$PROMETHEUS" --arg loki "$LOKI" '
+     .groups[] as $group | $group.rules[]
+     | .data |= map(.datasourceUid |= ({"${KEIKO_PROMETHEUS_UID}": $prometheus,
+         "${KEIKO_LOKI_UID}": $loki}[.] // .))
+     | . + {folderUID: $folder, ruleGroup: $group.name, orgID: 1}' \
+     docs/grafana/keiko-launch-alerts.json |
+   while read -r rule; do
+     curl -sS -X POST "$GRAFANA_URL/api/v1/provisioning/alert-rules" \
+       -H "Authorization: Bearer $GRAFANA_TOKEN" -H "Content-Type: application/json" \
+       -H "X-Disable-Provenance: true" --data "$rule"; echo
+   done
+   ```
+
+   Each answer is the rule as stored. A rule already there answers 409: send the
+   same body with `PUT` to `/api/v1/provisioning/alert-rules/<uid>` instead.
+   `X-Disable-Provenance` keeps the rules editable in the interface.
+6. Alerting > Alert rules: the group `keiko-launch` sits in the folder `Keiko`; set
+   it to evaluate every minute if it shows another interval. The rules notify through
+   the default notification policy, so point that policy at where the team reads
+   alerts.
+
+A Grafana that reads provisioning files takes `keiko-launch-alerts.json` as it is,
+from its `provisioning/alerting` folder, with `KEIKO_PROMETHEUS_UID` and
+`KEIKO_LOKI_UID` in its environment.
 
 ### The heartbeat
 

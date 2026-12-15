@@ -2,17 +2,22 @@
 
 Grafana reads these, so a label that can take any value is a series per value,
 and a guild or user id as a label is both a privacy leak and an unbounded
-number of series. Every label here comes from a fixed list.
+number of series. Every label here comes from a fixed list, and the dashboard and
+the alerts kept in `docs/grafana/` read only metrics the process exports.
 """
 
+import json
 import math
+import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from typing import get_args
 
 import discord
 import pytest
 from prometheus_client import REGISTRY
+from prometheus_client.process_collector import ProcessCollector
 
 from app import integrations
 from app.constants import Dependencies
@@ -559,3 +564,102 @@ def test_every_launch_series_exists_at_zero_before_its_first_count():
         REGISTRY.get_sample_value("keiko_subscription_failures_total", nobody_counts)
         == 0.0
     )
+
+
+GRAFANA = Path(__file__).resolve().parent.parent / "docs" / "grafana"
+PROMQL_WORDS = {
+    "and",
+    "avg",
+    "by",
+    "count",
+    "count_over_time",
+    "histogram_quantile",
+    "ignoring",
+    "increase",
+    "max",
+    "min",
+    "on",
+    "or",
+    "rate",
+    "sum",
+    "unless",
+    "without",
+}
+
+
+def every_panel(panels):
+    """Each panel of the dashboard, the ones a collapsed row holds included."""
+    for panel in panels:
+        yield panel
+        yield from every_panel(panel.get("panels", ()))
+
+
+def queries():
+    """Every query the dashboard and the alerts send, with the kind of data source
+    it goes to."""
+    dashboard = json.loads((GRAFANA / "keiko-launch.json").read_text())
+    alerts = json.loads((GRAFANA / "keiko-launch-alerts.json").read_text())
+    kinds = {"${KEIKO_PROMETHEUS_UID}": "prometheus", "${KEIKO_LOKI_UID}": "loki"}
+    found = [
+        (target["datasource"]["type"], target["expr"])
+        for panel in every_panel(dashboard["panels"])
+        for target in panel.get("targets", ())
+    ]
+    found += [
+        (kinds[query["datasourceUid"]], query["model"]["expr"])
+        for group in alerts["groups"]
+        for rule in group["rules"]
+        for query in rule["data"]
+        if query["datasourceUid"] != "__expr__"
+    ]
+    return found
+
+
+def metric_names(expr):
+    """The metrics a PromQL expression reads: what is left once its label matchers,
+    ranges, grouping clauses and functions are taken out."""
+    bare = re.sub(r"\{[^}]*\}|\[[^\]]*\]", " ", expr)
+    bare = re.sub(r"\b(?:by|without|on|ignoring)\s*\([^)]*\)", " ", bare)
+    return set(re.findall(r"(?<![\w.])[a-zA-Z_:][\w:]*", bare)) - PROMQL_WORDS
+
+
+SAMPLES = {"counter": ("_total",), "histogram": ("_bucket", "_count", "_sum")}
+
+
+def exported_names(tmp_path):
+    """Every sample name the process exports: the registry's, and what the process
+    collector exports on Linux, read from a stand-in for `/proc`."""
+    (tmp_path / "self" / "fd").mkdir(parents=True)
+    (tmp_path / "stat").write_text("btime 1700000000\n")
+    (tmp_path / "self" / "stat").write_text("1 (python) S " + "1 " * 49 + "\n")
+    (tmp_path / "self" / "limits").write_text("Max open files 1024 4096 files\n")
+    process = ProcessCollector(proc=str(tmp_path), registry=None)
+    return {
+        family.name + suffix
+        for family in [*REGISTRY.collect(), *process.collect()]
+        for suffix in SAMPLES.get(family.type, ("",))
+    }
+
+
+def test_the_dashboard_and_the_alerts_read_only_metrics_the_process_exports(
+    tmp_path,
+):
+    """A metric renamed, or a typo in a panel, would draw an empty panel or an alert
+    that never fires; every Loki query reads the stream the bot pushes to."""
+    from app.core import monitoring  # noqa: F401
+
+    exported = exported_names(tmp_path)
+    stream = debug_logs.entry_of(
+        {"level": "INFO", "source": "slash", "env": "prod"}
+    ).labels
+    read = queries()
+
+    assert {kind for kind, _expr in read} == {"prometheus", "loki"}
+    for kind, expr in read:
+        if kind == "prometheus":
+            assert metric_names(expr) <= exported, expr
+            continue
+        for selector in re.findall(r"\{([^}]*)\}", expr):
+            matchers = dict(re.findall(r'(\w+)\s*=\s*"([^"]*)"', selector))
+            assert set(matchers) <= set(stream), expr
+            assert matchers["app"] == stream["app"], expr
