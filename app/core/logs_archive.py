@@ -494,7 +494,7 @@ async def ship_log_files(config: Any, before: datetime) -> Shipped | None:
             datetime.now(timezone.utc),
         )
     except Exception as error:  # noqa: BLE001 - reported out of band, never logged
-        debug_logs.report_flush_failure(error, "log files pass")
+        debug_logs.report_flush_failure(error, "r2_upload")
         shipped = Shipped(0, 0, 0, f"{type(error).__name__}: {error}")
 
     debug_logs.count_uploads(shipped.uploaded, shipped.failure is not None)
@@ -587,7 +587,7 @@ def _upload(directory: Path, bucket: r2.ObjectStore) -> tuple[int, str | None]:
         try:
             bucket.put_file(r2.log_key(hour), str(path), {"records": str(records)})
         except Exception as error:  # noqa: BLE001 - reported out of band, never logged
-            debug_logs.report_flush_failure(error, "log file upload")
+            debug_logs.report_flush_failure(error, "r2_upload")
             return uploaded, f"{type(error).__name__}: {error}"
 
         os.replace(

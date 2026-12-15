@@ -1067,8 +1067,10 @@ def every_card(log_channel):
     return [card for name in names for card in getattr(log_channel, name).cards]
 
 
-def server_card(log_channel, title):
-    """The text of the one card in the bot actions channel titled `title`."""
+async def server_card(log_channel, title):
+    """The text of the one card in the bot actions channel titled `title`, once every
+    delivery the handler scheduled is done."""
+    await log_channel.settled()
     [card] = [shown(card) for card in log_channel.actions.cards if title in shown(card)]
     return card
 
@@ -1103,7 +1105,7 @@ async def test_a_guild_removing_keiko_reaches_the_log_channel(
 
     await events.on_guild_remove(guild)
 
-    left = server_card(log_channel, "Keiko left a server")
+    left = await server_card(log_channel, "Keiko left a server")
     assert "Owner <@313> in `4242`" in left, "the card says which guild left, by ID"
     assert "1 feature was on" in left
 
@@ -1124,7 +1126,7 @@ async def test_a_guild_adding_keiko_reaches_the_log_channel(deps, events, log_ch
     """
     await events.on_guild_join(guild_double(guild_id=777, owner_id=42))
 
-    assert "in `777`" in server_card(log_channel, "Keiko joined a server")
+    assert "in `777`" in await server_card(log_channel, "Keiko joined a server")
 
     await analytics.written()
     joined = await data().events_changes.find_by_guild("777", types=["guild.joined"])
@@ -1138,7 +1140,7 @@ async def test_a_returning_guild_is_still_reported(deps, events, log_channel):
 
     await events.on_guild_join(guild_double(guild_id=777))
 
-    assert "in `777`" in server_card(log_channel, "Keiko joined a server")
+    assert "in `777`" in await server_card(log_channel, "Keiko joined a server")
 
 
 async def test_a_routine_listener_line_still_stays_out_of_the_channel(log_channel):
@@ -1168,6 +1170,18 @@ async def test_a_failing_listener_still_reports_as_a_failure(log_channel):
     assert "RuntimeError: Discord said no" in shown(card), "an error is published"
 
 
+async def refused_by_discord(**_posted):
+    """Discord answering a post with a 500."""
+    response = SimpleNamespace(status=500, reason="Server Error")
+    raise discord.HTTPException(response, "Discord is down")
+
+
+def failed_cards():
+    """The log cards Grafana counts as failed."""
+    card = {"part": "log_card"}
+    return REGISTRY.get_sample_value("keiko_log_delivery_failures_total", card) or 0
+
+
 @pytest.mark.regression
 async def test_a_card_discord_refuses_is_reported_out_of_band(
     log_channel, capsys, caplog
@@ -1178,16 +1192,14 @@ async def test_a_card_discord_refuses_is_reported_out_of_band(
     Shared behaviour: the deliveries of `DiscordLogsHandler`. Exposed by: the
     architecture review of the merged logs and admin branch.
     Guaranteed: the refusal is written on stderr, as the Loki sink reports its own
-    failures, and never through logging, which would feed the same channel again."""
-
-    async def refused(**_posted):
-        response = SimpleNamespace(status=500, reason="Server Error")
-        raise discord.HTTPException(response, "Discord is down")
+    failures, and never through logging, which would feed the same channel again;
+    Grafana counts it among the log deliveries that failed."""
 
     async def broken():
         raise RuntimeError("Discord said no")
 
-    log_channel.errors.send = refused
+    log_channel.errors.send = refused_by_discord
+    counted = failed_cards()
     with caplog.at_level("DEBUG"):
         async with trace_service.listener("on_member_join", 4242) as joined:
             await joined.run("welcome_messages", broken())
@@ -1195,6 +1207,30 @@ async def test_a_card_discord_refuses_is_reported_out_of_band(
 
     assert "[keiko] log card failed: HTTPException" in capsys.readouterr().err
     assert not [found for found in caplog.records if "log card" in found.getMessage()]
+    assert failed_cards() == counted + 1
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("listener", ["on_guild_join", "on_guild_remove"])
+async def test_a_join_or_leave_card_discord_refuses_is_reported_out_of_band(
+    events, log_channel, capsys, listener
+):
+    """Broke as: the join and leave cards were posted with no failure report at all,
+    so when Discord refused one the bot actions channel stayed silent with nothing
+    saying why, and the count of failed log cards missed it.
+    Shared behaviour: `DiscordLogsHandler.post_server_change`. Exposed by: the launch
+    watch's review of which log cards Grafana counts.
+    Guaranteed: a join or leave card Discord refused is written on stderr and counted
+    among the log cards that failed, as every other card is."""
+    guild = guild_double(guild_id=783)
+    log_channel.actions.send = refused_by_discord
+    counted = failed_cards()
+
+    await getattr(events, listener)(guild)
+    await log_channel.settled()
+
+    assert "[keiko] log card failed: HTTPException" in capsys.readouterr().err
+    assert failed_cards() == counted + 1
 
 
 def test_the_reported_event_vocabulary_is_the_one_the_channel_renders():
@@ -1261,7 +1297,7 @@ async def test_the_left_guild_line_names_what_was_on_by_its_saved_settings(
     assert "welcome_messages" in line
     assert "stream_elements_commands" in line
     assert "block_links" not in line, "paused, so not on"
-    assert "2 features were on" in server_card(log_channel, "Keiko left a server")
+    assert "2 features were on" in await server_card(log_channel, "Keiko left a server")
 
 
 @pytest.mark.regression
@@ -1287,7 +1323,7 @@ async def test_a_server_that_left_stayed_the_same_days_on_its_card_and_in_the_re
 
     await events.on_guild_remove(guild_double())
 
-    assert "after 21 days" in server_card(log_channel, "Keiko left a server")
+    assert "after 21 days" in await server_card(log_channel, "Keiko left a server")
     await analytics.written()
     [removed] = await data().events_changes.find_by_guild(
         "4242", types=["guild.removed"]
@@ -1302,7 +1338,7 @@ async def test_a_guild_with_nothing_on_says_none(deps, events, log_channel, capl
         await events.on_guild_remove(guild_double(guild_id=int(GUILD_ID)))
 
     assert "Active commands: none" in left_line(caplog)
-    assert "No feature was on" in server_card(log_channel, "Keiko left a server")
+    assert "No feature was on" in await server_card(log_channel, "Keiko left a server")
 
 
 async def test_the_join_names_an_owner_discord_py_never_cached(
@@ -1316,8 +1352,8 @@ async def test_the_join_names_an_owner_discord_py_never_cached(
     await events.on_guild_join(guild_double(guild_id=778, owner_id=42))
     await events.on_guild_remove(guild_double(guild_id=778, owner_id=42))
 
-    assert "Owner <@42>" in server_card(log_channel, "Keiko joined a server")
-    assert "Owner <@42>" in server_card(log_channel, "Keiko left a server")
+    assert "Owner <@42>" in await server_card(log_channel, "Keiko joined a server")
+    assert "Owner <@42>" in await server_card(log_channel, "Keiko left a server")
     stored = deps.mongo_client.guild.settings.find_one({"_id": "778"})
     assert stored["state"]["owner_id"] == "42"
 
@@ -1326,8 +1362,8 @@ INVITER_ID = 55
 NEW_NAME = "Toca nova do Rukasu"
 
 
-def joined_card(log_channel):
-    return server_card(log_channel, "Keiko joined a server")
+async def joined_card(log_channel):
+    return await server_card(log_channel, "Keiko joined a server")
 
 
 async def joined_event(guild_id):
@@ -1366,7 +1402,7 @@ async def test_the_join_records_who_added_keiko(deps, events, log_channel):
         "kind": "user",
         "id": str(INVITER_ID),
     }
-    assert f"Added by <@{INVITER_ID}> in `779`" in joined_card(log_channel)
+    assert f"Added by <@{INVITER_ID}> in `779`" in await joined_card(log_channel)
 
 
 @pytest.mark.regression
@@ -1392,7 +1428,7 @@ async def test_a_join_without_view_audit_log_still_completes(deps, events, log_c
     assert stored["options"]["language"] == "pt-br"
     assert "added_by" not in stored["state"]
     assert (await joined_event("780"))["actor"]["kind"] == "bot"
-    assert "Owner <@42> in `780`" in joined_card(log_channel)
+    assert "Owner <@42> in `780`" in await joined_card(log_channel)
 
 
 @pytest.mark.regression
@@ -1432,7 +1468,8 @@ async def test_no_log_card_holds_the_server_name(deps, events, log_channel):
     await events.on_guild_remove(guild)
 
     posted = [str(card.to_components()) for card in every_card(log_channel)]
-    assert joined_card(log_channel) and server_card(log_channel, "Keiko left")
+    assert await joined_card(log_channel)
+    assert await server_card(log_channel, "Keiko left")
     assert [card for card in posted if SERVER_NAME in card or NEW_NAME in card] == []
 
 

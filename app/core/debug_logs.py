@@ -44,6 +44,7 @@ import requests
 from app.config import app_version
 from app.constants import Commands as constants
 from app.constants import Observability
+from app.core import metrics
 from app.core.threads import to_thread
 from app.core.trace import current_trace
 from app.integrations import loki
@@ -259,19 +260,30 @@ def drain(limit: int = constants.DEBUG_LOGS_FLUSH_BATCH) -> list[dict[str, Any]]
     return batch
 
 
-def report_flush_failure(error: Exception, what: str = "debug log push") -> None:
-    """Where a failed push or upload is reported, and why it is not the logger.
+DELIVERY_WORDS: dict[str, str] = {
+    "loki_push": "Loki push",
+    "r2_upload": "R2 upload",
+    "log_card": "log card",
+}
+
+
+def report_flush_failure(error: Exception, part: str = "loki_push") -> None:
+    """Where a failed push, upload or log card is reported, and why it is not the
+    logger.
 
     This module drains the logger. A `logger.warn` here would be recorded by
     StoredLogsHandler, queued, fail on the same broken connection, and warn
-    again. stderr is outside the logging tree, so it cannot feed itself.
+    again. stderr is outside the logging tree, so it cannot feed itself; the count
+    goes to `keiko_log_delivery_failures_total`, by the part that failed.
 
     It is the default of `flush` rather than something a caller passes, because
     an invariant that depends on every caller remembering it is not an
     invariant.
     """
+    metrics.record_log_delivery_failure(part)
     print(
-        f"[keiko] {what} failed: {type(error).__name__}: {error}",
+        f"[keiko] {DELIVERY_WORDS.get(part, 'log delivery')} failed: "
+        f"{type(error).__name__}: {error}",
         file=sys.stderr,
     )
 

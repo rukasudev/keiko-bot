@@ -5,13 +5,24 @@ and a guild or user id as a label is both a privacy leak and an unbounded
 number of series. Every label here comes from a fixed list.
 """
 
+import math
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from typing import get_args
 
 import discord
 import pytest
 from prometheus_client import REGISTRY
 
-from app.core import metrics
+from app import integrations
+from app.constants import Dependencies
+from app.core import analytics, debug_logs, log_cards, metrics
+from app.core.threads import to_thread
+from app.forms.discord.observability import RUN_OUTCOMES
+from app.integrations import failure_reason
+from app.integrations.kick.client import KickAPIError, KickClient
+from app.integrations.twitch.client import REVOCATION_REASONS, record_revocation
+from app.integrations.youtube import hub
 
 pytestmark = pytest.mark.unit
 
@@ -187,6 +198,11 @@ def test_no_metric_is_labelled_by_a_guild_or_a_user():
         metrics.WEBHOOK_REFUSALS,
         metrics.FIRST_ANSWER_AGE,
         metrics.INTERACTION_REQUESTS,
+        metrics.RUNS,
+        metrics.SETUPS,
+        metrics.SERVER_CHANGES,
+        metrics.SUBSCRIPTION_FAILURES,
+        metrics.LOG_DELIVERY_FAILURES,
     )
     for metric in every_metric:
         assert not {"guild_id", "user_id", "guild", "user"} & set(metric._labelnames)
@@ -279,4 +295,267 @@ def test_the_members_in_a_call_and_what_a_voice_hook_credits_are_counted():
     assert sample("keiko_voice_members", command="tests") == 3
     assert sample("keiko_voice_credited_total", command="levels", unit="xp") == (
         before + 25
+    )
+
+
+@pytest.fixture
+def observed():
+    """The launch counters watching what analytics records, as the heartbeat wires them."""
+    analytics.register_observer(metrics.observe)
+    yield
+    analytics.unregister_observer(metrics.observe)
+
+
+@pytest.mark.parametrize(
+    ("props", "labels"),
+    [
+        (
+            {"kind": "slash", "source": "help_button", "outcome": "failed"},
+            {"outcome": "failed", "source": "help_button"},
+        ),
+        (
+            {"kind": "prefix", "source": "prefix", "outcome": "ran"},
+            {"outcome": "ran", "source": "prefix"},
+        ),
+        (
+            {"kind": "action", "source": "a_typed_place", "outcome": "a_new_outcome"},
+            {"outcome": "other", "source": "other"},
+        ),
+    ],
+)
+def test_a_run_is_counted_by_how_it_ended_and_its_source(observed, props, labels):
+    """Every run's end is one count by its outcome and its source; a value outside
+    their lists reads `other`, so no value opens a series of its own."""
+    before = sample("keiko_runs_total", **labels)
+
+    analytics.record("command.finished", guild_id="1", cog="help", props=props)
+
+    assert sample("keiko_runs_total", **labels) == before + 1
+
+
+def test_every_outcome_a_run_card_names_is_a_label_of_its_own():
+    """A run that ends in a new outcome gets its card and its count together."""
+    outcomes = set(get_args(metrics.RunOutcome))
+
+    assert set(log_cards.RUN_TITLES) == outcomes
+    assert set(RUN_OUTCOMES.values()) <= outcomes
+
+
+def sum_of(name, **labels):
+    """Every series of `name` whose labels include `labels`, added up."""
+    return sum(
+        series.value
+        for metric in REGISTRY.collect()
+        for series in metric.samples
+        if series.name == name and labels.items() <= series.labels.items()
+    )
+
+
+async def test_a_setup_counts_as_finished_or_given_up_and_a_panel_never(deps, observed):
+    """A setup saved counts as finished, a setup left alone as given up, and a
+    panel left alone adds to the runs it ended but never to the setups."""
+    from tests.behavioral.flows import roles
+    from tests.behavioral.harness.driver import FormScenario
+    from tests.mocks.discord import create_guild, create_member
+
+    guild = create_guild()
+    scenario = FormScenario(
+        guild=guild,
+        user=create_member(guild, id=555, name="Tester"),
+        locale="pt-br",
+        mongo=deps.mongo_client,
+    )
+    setups = {
+        outcome: sample("keiko_setups_total", outcome=outcome)
+        for outcome in ("finished", "given_up")
+    }
+    runs_given_up = sum_of("keiko_runs_total", outcome="given_up")
+
+    await scenario.start(roles.FORM)
+    await scenario.leave()
+    await scenario.start(roles.FORM)
+    await scenario.confirm()
+    await roles.done_with_member_roles(scenario)
+    await scenario.confirm()
+    await scenario.cancel()
+    await scenario.start(roles.FORM)
+    await scenario.leave()
+
+    assert sample("keiko_setups_total", outcome="finished") == setups["finished"] + 1
+    assert sample("keiko_setups_total", outcome="given_up") == setups["given_up"] + 1
+    assert sum_of("keiko_runs_total", outcome="given_up") == runs_given_up + 2
+
+
+@pytest.mark.parametrize(("kind", "counted"), [("setup", 1), ("panel", 0)])
+def test_a_setup_whose_save_failed_counts_as_failed_and_a_panel_never(
+    observed, kind, counted
+):
+    before = sample("keiko_setups_total", outcome="failed")
+
+    analytics.record(
+        "command.finished",
+        guild_id="1",
+        cog="default_roles",
+        props={"kind": kind, "source": "setup_dashboard", "outcome": "failed"},
+    )
+
+    assert sample("keiko_setups_total", outcome="failed") == before + counted
+
+
+@pytest.mark.parametrize(
+    ("event", "change"), [("guild.joined", "joined"), ("guild.removed", "left")]
+)
+def test_a_server_joining_or_leaving_is_counted(observed, event, change):
+    before = sample("keiko_server_changes_total", change=change)
+
+    analytics.record(event, guild_id="921659827523051530")
+
+    assert sample("keiko_server_changes_total", change=change) == before + 1
+
+
+class KickWithoutAnId:
+    """Kick granting a token, then answering a subscription with no id."""
+
+    def post(self, url, **_options):
+        body = (
+            {"access_token": "kick-token", "expires_in": 3600}
+            if "token" in url
+            else {"data": [{"error": "not allowed"}]}
+        )
+        return SimpleNamespace(status_code=200, json=lambda: body)
+
+
+def failures(platform, reason):
+    """The subscriptions `platform` would not make, renew or keep for `reason`."""
+    labels = {"platform": platform, "reason": reason}
+    return sample("keiko_subscription_failures_total", **labels)
+
+
+async def test_every_reason_a_platform_records_is_counted_as_itself(
+    deps, youtube, observed, monkeypatch
+):
+    """Each reason a record site types, and Twitch's own revocation statuses, is a
+    series of its own, by platform, never `other`; the account is never a label."""
+    youtube.add_channel("UC-pewdiepie", "PewDiePie", custom_url="@pewdiepie")
+    monkeypatch.setattr(youtube, "subscribe_to_new_video_event", lambda _channel: None)
+    monkeypatch.setattr(integrations, "requests", KickWithoutAnId())
+    monkeypatch.setattr(deps.bot.config, "KICK_CLIENT_ID", "kick-id", raising=False)
+    monkeypatch.setattr(deps.bot.config, "KICK_CLIENT_SECRET", "secret", raising=False)
+    lapsed = datetime.now(timezone.utc) - timedelta(days=30)
+    renewal = hub.Renewal("pewdiepie", "renewal-1", created_at=lapsed)
+    late = hub.HubAnswer(hub.HubOutcome.TRY_LATER, "the hub answered 503", 503)
+    expected = [
+        ("youtube", "unconfigured"),
+        ("youtube", "denied"),
+        ("youtube", "expiring"),
+        ("kick", "refused"),
+        ("twitch", "user_removed"),
+        ("twitch", "revoked"),
+    ]
+    before = {pair: failures(*pair) for pair in expected}
+    others = sum_of("keiko_subscription_failures_total", reason="other")
+
+    await hub.follow_channel("pewdiepie", "video")
+    await to_thread(hub.record_denial, "UC-never-followed")
+    now = datetime.now(timezone.utc)
+    await to_thread(
+        hub.report_a_coming_lapse, renewal, "renewal-1", now, late, ["video"]
+    )
+    with pytest.raises(KickAPIError):
+        KickClient(deps.bot).subscribe_live_status(676)
+    for status in ("user_removed", "a_status_twitch_adds_later"):
+        record_revocation({"status": status, "condition": {"broadcaster_user_id": "9"}})
+
+    assert {pair: failures(*pair) - before[pair] for pair in expected} == dict.fromkeys(
+        expected, 1
+    )
+    assert sum_of("keiko_subscription_failures_total", reason="other") == others
+
+
+def test_every_reason_a_platform_answers_with_is_a_label_of_its_own():
+    reasons = set(get_args(metrics.SubscriptionFailure))
+    answered = {failure_reason(status) for status in (None, 401, 404, 429, 503)}
+
+    assert answered | REVOCATION_REASONS <= reasons
+
+
+def test_a_part_outside_the_list_is_counted_as_other(capsys):
+    """A log delivery named outside the list still counts, as `other`, and still
+    says so on stderr."""
+    before = sample("keiko_log_delivery_failures_total", part="other")
+
+    debug_logs.report_flush_failure(ConnectionError("down"), "a_typed_part")
+
+    assert sample("keiko_log_delivery_failures_total", part="other") == before + 1
+    assert "failed: ConnectionError: down" in capsys.readouterr().err
+
+
+LAUNCH_LABELS = {
+    "keiko_runs_total": {
+        "outcome": {*get_args(metrics.RunOutcome), "other"},
+        "source": {*analytics.sources_catalog(), "other"},
+    },
+    "keiko_setups_total": {"outcome": set(get_args(metrics.SetupOutcome))},
+    "keiko_server_changes_total": {"change": set(get_args(metrics.ServerChange))},
+    "keiko_subscription_failures_total": {
+        "platform": {*Dependencies.NAMES, "other"},
+        "reason": {*get_args(metrics.SubscriptionFailure), "other"},
+    },
+    "keiko_log_delivery_failures_total": {
+        "part": {*get_args(metrics.LogDelivery), "other"}
+    },
+}
+
+
+def launch_series():
+    """Every series the launch counters hold now, as its name and its labels."""
+    return [
+        (series.name, tuple(sorted(series.labels.items())))
+        for metric in REGISTRY.collect()
+        for series in metric.samples
+        if series.name in LAUNCH_LABELS
+    ]
+
+
+def test_the_launch_counters_carry_only_their_closed_labels(observed):
+    """Whatever the events said, every series of the launch counters names a value
+    of its label's list, `other` included, never an id."""
+    analytics.record(
+        "command.finished",
+        guild_id="1",
+        props={"kind": "setup", "source": "921659827523051530", "outcome": "given_up"},
+    )
+    analytics.record(
+        "subscription.failed",
+        props={
+            "platform": "twitch",
+            "reason": "streamer-typed-name",
+            "account_id": "9",
+        },
+    )
+    analytics.record("guild.joined", guild_id="921659827523051530")
+    debug_logs.report_flush_failure(ConnectionError("loki is down"))
+
+    found = launch_series()
+    assert {name for name, _labels in found} == set(LAUNCH_LABELS)
+    for name, labels in found:
+        for label, value in labels:
+            assert value in LAUNCH_LABELS[name][label], (name, label, value)
+
+
+def test_every_launch_series_exists_at_zero_before_its_first_count():
+    """A restart leaves no series missing, so the first failure after it shows in
+    `increase()` and `rate()`; at most 367 series, one per combination of labels."""
+    metrics.watch_launch()
+
+    found = launch_series()
+    combinations = sum(
+        math.prod(len(values) for values in labels.values())
+        for labels in LAUNCH_LABELS.values()
+    )
+    assert len(set(found)) == combinations == 367
+    nobody_counts = {"platform": "mongo", "reason": "denied"}
+    assert (
+        REGISTRY.get_sample_value("keiko_subscription_failures_total", nobody_counts)
+        == 0.0
     )

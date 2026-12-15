@@ -207,7 +207,7 @@ month archived), with a part that would take the message over the limit in a mes
 of its own; that fallback keeps a missing parameter from ever stopping the backup.
 Each night records `job.files_kept` (where the backup and each month went and how it
 ended; without R2, the backup is recorded `built` at 01:00 and `kept` once its card
-is posted), which the Daily report reads for its backup line. A night a restart or a
+is posted), which the daily report reads for its backup line. A night a restart or a
 stop lost (no backup kept or skipped since 01:00 of the UTC day) is built again when
 Keiko boots, and past 01:30 its files card is posted at once, as a missed month is
 caught up. A pass whose upload or card fails is an error in the log channel, and the
@@ -349,16 +349,33 @@ process is scraped. Keiko's own:
 | `keiko_voice_credited_total` | `command` (a command's key), `unit` (`xp`, `seconds`) | `metrics.record_voice_credit`, each time the voice hook of `levels` credits a member: the XP of the day, the XP by the minute and the seconds in a call with someone |
 | `keiko_tallies_flush_keys` and `keiko_tallies_flush_seconds` (histograms, buckets `Commands.TALLIES_FLUSH_KEYS_BUCKETS` and `Dependencies.LATENCY_BUCKETS`) | `tally` (the name a command gave its `Tallies`: `levels`) | every write of a counter buffer, a flush or an early one, with its keys and how long its bulks took (`Tallies._written`) |
 | `keiko_pictures_painted_seconds` (a histogram, buckets `Dependencies.LATENCY_BUCKETS`) | `picture` (the name a command gave the picture: `profile`, the `/perfil` picture of `levels`) | every picture painted through `painting.painted` (`app/ui/painting.py`), on its thread: its count is the pictures painted, its sum the time the drawing took, never whom it was for |
+| `keiko_runs_total` | `outcome` (how the run ended: `ran`, `saved`, `turned_on`, `changed`, `turned_off`, `paused`, `resumed`, `given_up`, `stopped`, `failed`), `source` (where it started, one of the catalog's `sources`); `other` for a value outside either list | `metrics.observe`, an analytics observer the heartbeat cog registers when it loads, from each `command.finished`: one count per run, whatever started it |
+| `keiko_setups_total` | `outcome` (`finished`: a setup that ended `saved`, `turned_on` or `changed`; `given_up`: one left idle, sent back from its intro or replaced by a newer one; `failed`: one whose save raised) | the same observer, from a `command.finished` whose `kind` is `setup`; a panel never counts here |
+| `keiko_server_changes_total` | `change` (`joined`, `left`) | the same observer, from `guild.joined` and `guild.removed` |
+| `keiko_subscription_failures_total` | `platform` (the service, one of `Dependencies.NAMES`, the names `keiko_dependency_latency_seconds` uses: `twitch`, `youtube`, `kick` record it), `reason` (the reasons `subscription.failed` records: `refused`, `not_found`, `rate_limited`, `server_error`, `unreachable`, `unconfigured`, `expiring`, `denied`, and Twitch's `authorization_revoked`, `user_removed`, `notification_failures_exceeded`, `version_removed`, `revoked`); `other` for a value outside either list | the same observer, from `subscription.failed`; the account is never a label, the daily report names it |
+| `keiko_log_delivery_failures_total` | `part` (`loki_push`: a push Loki refused or never answered, counted at each try; `r2_upload`: a pass of the hourly upload to R2 that failed; `log_card`: a card Discord refused, the join and leave cards included; `other` for a part outside the list) | `debug_logs.report_flush_failure`, the one report those three parts already wrote to stderr |
 
 The two interaction probes read, per route, the requests one interaction sends,
 `sum by (route) (rate(keiko_interaction_discord_requests_sum[1h])) / sum by (route) (rate(keiko_interaction_discord_requests_count[1h]))`,
 and the share of first answers that came back after two seconds,
 `1 - sum(rate(keiko_interaction_first_answer_age_seconds_bucket{le="2.0"}[1h])) / sum(rate(keiko_interaction_first_answer_age_seconds_count[1h]))`.
 
+The launch counters read what analytics records, so they add no call to a command,
+and a product event stays the record: Prometheus gets a count by closed labels,
+never the event's ids (`docs/analytics.md`, boundary rules). The observer runs only
+while analytics does: `ANALYTICS_ENABLED=false` stops the four counters that read
+events, and `keiko_log_delivery_failures_total` goes on. They hold 367 series:
+176 runs (11 outcomes by 16 sources, `other` included in both), 3 setups, 2 server
+changes, 182 subscription failures (13 services by 14 reasons, though only three
+services subscribe) and 4 log deliveries. The heartbeat cog creates every one of
+them at 0 when it loads (`metrics.watch_launch`), so the first count after a restart
+shows in `increase()` and `rate()`.
+
 `PrometheusCog` adds the library's own, among them `discord_connected{shard}` (1
-while the gateway is up) and `discord_event_on_interaction_total{shard,
-interaction, command}`, every interaction the gateway delivered: slash commands,
-context menus, buttons, selects, modals and autocomplete.
+while the gateway is up), `discord_stat_total_guilds` (the servers Keiko is in) and
+`discord_event_on_interaction_total{shard, interaction, command}`, every
+interaction the gateway delivered: slash commands, context menus, buttons, selects,
+modals and autocomplete.
 
 **No label is ever a guild or a user id.** A label takes one series per value, so
 an id is both a privacy leak and an unbounded number of series; every label above
@@ -554,7 +571,7 @@ to `DEBUG_LOGS_FLUSH_BATCH` lines per request. A push Loki refuses for a while
 of 5,000 holds the new ones; a push Loki refuses for good (another 4xx) drops its
 lines, counted by status. `debug_logs.stats()` counts what was pushed, refused,
 held and lost in the last hour, and the last push and upload. None of it ever logs:
-a failure goes to stderr.
+a failure goes to stderr and to `keiko_log_delivery_failures_total`.
 
 Every hour, at two past (`Analytics.upload_log_files`), the hours that ended are
 gzipped and uploaded with their record count; a stop does the same with the hour
@@ -642,7 +659,7 @@ A job posts only when it fails, as its error card, named as the command that run
 declares it in `Command.jobs` (a schedule kind, a reminder title or a job of its own:
 `Birthday notices` with the command's emoji); a reminder's work runs as the job of its
 title. The registry refuses a schedule kind or a reminder title with no name there.
-The Daily report's jobs line reads the same names, in the order the commands are
+The daily report's jobs line reads the same names, in the order the commands are
 declared: `<name> in <n> servers` when the job fans out, else `<count> <name>s`. A
 server's Since the start tells each change once, Keiko's own joining and leaving
 without who added it, and a run only when it changed nothing.

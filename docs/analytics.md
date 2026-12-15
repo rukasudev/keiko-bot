@@ -27,6 +27,11 @@ Boundary rules:
   `record` writes it at once (in a thread when it is called on the loop) and a
   caller that must see it stored awaits `analytics.written()`.
 - A traceback is debug. The **type** of the exception is a metric.
+- A product event may feed an **operational counter**, never the other way:
+  `metrics.observe` (`app/core/metrics.py`), an analytics observer, counts runs,
+  setups, servers joining and leaving and subscription failures by closed labels
+  only, never an id or a value someone typed (`docs/releasing.md`, "Operational
+  metrics").
 
 ---
 

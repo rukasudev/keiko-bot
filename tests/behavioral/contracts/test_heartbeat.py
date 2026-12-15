@@ -17,7 +17,8 @@ loop catches up; with a `HEARTBEAT_URL` it pings that URL off the event loop,
 and without one, or while the gateway is disconnected, it pings nothing; a
 failing ping never stops the loop, never posts to Discord and never writes the
 URL (it carries the monitor's token) into a log, not even at DEBUG; loading the
-cog exposes the running version.
+cog exposes the running version, starts every launch series at 0 and counts what
+analytics records until it unloads.
 """
 
 import asyncio
@@ -33,7 +34,7 @@ from prometheus_client import REGISTRY
 
 from app import logger as logger_module
 from app.constants import Commands
-from app.core import debug_logs, metrics
+from app.core import analytics, debug_logs, metrics
 from app.core import monitoring as prometheus_cog
 
 pytestmark = [
@@ -271,3 +272,28 @@ async def test_loading_the_cog_exposes_the_running_version():
     finally:
         await cog.cog_unload()
         await asyncio.sleep(0)
+
+
+async def test_the_loaded_cog_counts_what_analytics_records_until_it_unloads():
+    cog = heartbeat(wait_until_ready=asyncio.Event().wait)
+    joined = {"change": "joined"}
+    nobody_counts = {"platform": "mongo", "reason": "denied"}
+    before = REGISTRY.get_sample_value("keiko_server_changes_total", joined) or 0.0
+
+    await cog.cog_load()
+    try:
+        assert (
+            REGISTRY.get_sample_value(
+                "keiko_subscription_failures_total", nobody_counts
+            )
+            == 0.0
+        ), "every series exists from the load, at 0"
+        analytics.record("guild.joined", guild_id="921659827523051530")
+    finally:
+        await cog.cog_unload()
+        await asyncio.sleep(0)
+    analytics.record("guild.joined", guild_id="921659827523051530")
+
+    assert REGISTRY.get_sample_value("keiko_server_changes_total", joined) == (
+        before + 1
+    )

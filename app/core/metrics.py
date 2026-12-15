@@ -1,26 +1,58 @@
 """Operational metrics any layer records: interactions, loop lag, the build, refusals,
-and how long each outside dependency takes.
+how long each outside dependency takes, and the launch counters analytics feeds.
 
 Prometheus, never product analytics (docs/releasing.md, "Operational metrics"). Every
 label is a closed vocabulary, and no label is ever a guild or a user id.
 """
 
+import itertools
 import math
 import re
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from datetime import datetime, timezone
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 import discord
 from prometheus_client import Counter, Gauge, Histogram
 
 from app.constants import Commands as constants
 from app.constants import Dependencies
+from app.core.analytics import sources_catalog
 
 InteractionOutcome = Literal["in_time", "deferred", "failed"]
+RunOutcome = Literal[
+    "ran",
+    "saved",
+    "turned_on",
+    "changed",
+    "turned_off",
+    "paused",
+    "resumed",
+    "given_up",
+    "stopped",
+    "failed",
+]
+SetupOutcome = Literal["finished", "given_up", "failed"]
+ServerChange = Literal["joined", "left"]
+SubscriptionFailure = Literal[
+    "refused",
+    "not_found",
+    "rate_limited",
+    "server_error",
+    "unreachable",
+    "unconfigured",
+    "expiring",
+    "denied",
+    "authorization_revoked",
+    "user_removed",
+    "notification_failures_exceeded",
+    "version_removed",
+    "revoked",
+]
+LogDelivery = Literal["loki_push", "r2_upload", "log_card"]
 
 INTERACTIONS = Counter(
     "keiko_interactions_total",
@@ -109,6 +141,43 @@ VOICE_CREDITS = Counter(
     "What a command's voice hook credited the members of its calls, by unit",
     ["command", "unit"],
 )
+
+RUNS = Counter(
+    "keiko_runs_total",
+    "Runs that ended, by how they ended and where they started",
+    ["outcome", "source"],
+)
+SETUPS = Counter(
+    "keiko_setups_total",
+    "Setups that ended, by how they ended",
+    ["outcome"],
+)
+SERVER_CHANGES = Counter(
+    "keiko_server_changes_total",
+    "Servers that added Keiko or removed it",
+    ["change"],
+)
+SUBSCRIPTION_FAILURES = Counter(
+    "keiko_subscription_failures_total",
+    "Subscriptions a platform would not make, renew or keep, by platform and reason",
+    ["platform", "reason"],
+)
+LOG_DELIVERY_FAILURES = Counter(
+    "keiko_log_delivery_failures_total",
+    "Pushes to Loki, passes of the hourly upload to R2 and log cards that failed",
+    ["part"],
+)
+SERVER_EVENTS: dict[str, ServerChange] = {
+    "guild.joined": "joined",
+    "guild.removed": "left",
+}
+SETUP_ENDINGS: dict[str, SetupOutcome] = {
+    "saved": "finished",
+    "turned_on": "finished",
+    "changed": "finished",
+    "given_up": "given_up",
+    "failed": "failed",
+}
 
 HookOutcome = Literal["seen", "counted"]
 VoiceUnit = Literal["xp", "seconds"]
@@ -244,6 +313,68 @@ def timed(dependency: str) -> Iterator[None]:
         yield
     finally:
         latency.observe(time.perf_counter() - started)
+
+
+def observe(envelope: Mapping[str, Any]) -> None:
+    """Count one event analytics recorded on the counter it feeds: a run, a setup, a
+    server joined or left, a subscription that failed; every label closed."""
+    event = envelope.get("type")
+    props = envelope.get("props") or {}
+    if event == "command.finished":
+        _count_run(props)
+    elif event in SERVER_EVENTS:
+        SERVER_CHANGES.labels(change=SERVER_EVENTS[event]).inc()
+    elif event == "subscription.failed":
+        SUBSCRIPTION_FAILURES.labels(
+            platform=_closed(props.get("platform"), Dependencies.NAMES),
+            reason=_closed(props.get("reason"), get_args(SubscriptionFailure)),
+        ).inc()
+
+
+def _count_run(props: Mapping[str, Any]) -> None:
+    outcome = _closed(props.get("outcome"), get_args(RunOutcome))
+    source = _closed(props.get("source"), sources_catalog())
+    RUNS.labels(outcome=outcome, source=source).inc()
+    ending = SETUP_ENDINGS.get(outcome)
+    if ending and props.get("kind") == "setup":
+        SETUPS.labels(outcome=ending).inc()
+
+
+def _closed(value: Any, vocabulary: Collection[str]) -> str:
+    return value if value in vocabulary else "other"
+
+
+def record_log_delivery_failure(part: str) -> None:
+    """Count one push to Loki, one pass of the hourly upload to R2 or one log card
+    that failed; a part outside the list counts as `other`."""
+    LOG_DELIVERY_FAILURES.labels(part=_closed(part, get_args(LogDelivery))).inc()
+
+
+def watch_launch() -> None:
+    """Create at 0 every series the launch counters can hold, so the first count
+    after a restart shows in `increase()` and `rate()`."""
+    _zeroed(
+        RUNS,
+        outcome=_or_other(get_args(RunOutcome)),
+        source=_or_other(sources_catalog()),
+    )
+    _zeroed(SETUPS, outcome=get_args(SetupOutcome))
+    _zeroed(SERVER_CHANGES, change=get_args(ServerChange))
+    _zeroed(
+        SUBSCRIPTION_FAILURES,
+        platform=_or_other(Dependencies.NAMES),
+        reason=_or_other(get_args(SubscriptionFailure)),
+    )
+    _zeroed(LOG_DELIVERY_FAILURES, part=_or_other(get_args(LogDelivery)))
+
+
+def _zeroed(counter: Counter, **labels: tuple[str, ...]) -> None:
+    for values in itertools.product(*labels.values()):
+        counter.labels(**dict(zip(labels, values, strict=True)))
+
+
+def _or_other(vocabulary: tuple[str, ...]) -> tuple[str, ...]:
+    return (*vocabulary, "other")
 
 
 def _latency_of(dependency: str):
