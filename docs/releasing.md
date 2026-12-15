@@ -207,7 +207,7 @@ month archived), with a part that would take the message over the limit in a mes
 of its own; that fallback keeps a missing parameter from ever stopping the backup.
 Each night records `job.files_kept` (where the backup and each month went and how it
 ended; without R2, the backup is recorded `built` at 01:00 and `kept` once its card
-is posted), which the Daily report reads for its backup line. A night a restart or a
+is posted), which the daily report reads for its backup line. A night a restart or a
 stop lost (no backup kept or skipped since 01:00 of the UTC day) is built again when
 Keiko boots, and past 01:30 its files card is posted at once, as a missed month is
 caught up. A pass whose upload or card fails is an error in the log channel, and the
@@ -349,16 +349,33 @@ process is scraped. Keiko's own:
 | `keiko_voice_credited_total` | `command` (a command's key), `unit` (`xp`, `seconds`) | `metrics.record_voice_credit`, each time the voice hook of `levels` credits a member: the XP of the day, the XP by the minute and the seconds in a call with someone |
 | `keiko_tallies_flush_keys` and `keiko_tallies_flush_seconds` (histograms, buckets `Commands.TALLIES_FLUSH_KEYS_BUCKETS` and `Dependencies.LATENCY_BUCKETS`) | `tally` (the name a command gave its `Tallies`: `levels`) | every write of a counter buffer, a flush or an early one, with its keys and how long its bulks took (`Tallies._written`) |
 | `keiko_pictures_painted_seconds` (a histogram, buckets `Dependencies.LATENCY_BUCKETS`) | `picture` (the name a command gave the picture: `profile`, the `/perfil` picture of `levels`) | every picture painted through `painting.painted` (`app/ui/painting.py`), on its thread: its count is the pictures painted, its sum the time the drawing took, never whom it was for |
+| `keiko_runs_total` | `outcome` (how the run ended: `ran`, `saved`, `turned_on`, `changed`, `turned_off`, `paused`, `resumed`, `given_up`, `stopped`, `failed`), `source` (where it started, one of the catalog's `sources`); `other` for a value outside either list | `metrics.observe`, an analytics observer the heartbeat cog registers when it loads, from each `command.finished`: one count per run, whatever started it |
+| `keiko_setups_total` | `outcome` (`finished`: a setup that ended `saved`, `turned_on` or `changed`; `given_up`: one left idle, sent back from its intro or replaced by a newer one; `failed`: one whose save raised) | the same observer, from a `command.finished` whose `kind` is `setup`; a panel never counts here |
+| `keiko_server_changes_total` | `change` (`joined`, `left`) | the same observer, from `guild.joined` and `guild.removed` |
+| `keiko_subscription_failures_total` | `platform` (the service, one of `Dependencies.NAMES`, the names `keiko_dependency_latency_seconds` uses: `twitch`, `youtube`, `kick` record it), `reason` (the reasons `subscription.failed` records: `refused`, `not_found`, `rate_limited`, `server_error`, `unreachable`, `unconfigured`, `expiring`, `denied`, and Twitch's `authorization_revoked`, `user_removed`, `notification_failures_exceeded`, `version_removed`, `revoked`); `other` for a value outside either list | the same observer, from `subscription.failed`; the account is never a label, the daily report names it |
+| `keiko_log_delivery_failures_total` | `part` (`loki_push`: a push Loki refused or never answered, counted at each try; `r2_upload`: a pass of the hourly upload to R2 that failed; `log_card`: a card Discord refused, the join and leave cards included; `other` for a part outside the list) | `debug_logs.report_flush_failure`, the one report those three parts already wrote to stderr |
 
 The two interaction probes read, per route, the requests one interaction sends,
 `sum by (route) (rate(keiko_interaction_discord_requests_sum[1h])) / sum by (route) (rate(keiko_interaction_discord_requests_count[1h]))`,
 and the share of first answers that came back after two seconds,
 `1 - sum(rate(keiko_interaction_first_answer_age_seconds_bucket{le="2.0"}[1h])) / sum(rate(keiko_interaction_first_answer_age_seconds_count[1h]))`.
 
+The launch counters read what analytics records, so they add no call to a command,
+and a product event stays the record: Prometheus gets a count by closed labels,
+never the event's ids (`docs/analytics.md`, boundary rules). The observer runs only
+while analytics does: `ANALYTICS_ENABLED=false` stops the four counters that read
+events, and `keiko_log_delivery_failures_total` goes on. They hold 367 series:
+176 runs (11 outcomes by 16 sources, `other` included in both), 3 setups, 2 server
+changes, 182 subscription failures (13 services by 14 reasons, though only three
+services subscribe) and 4 log deliveries. The heartbeat cog creates every one of
+them at 0 when it loads (`metrics.watch_launch`), so the first count after a restart
+shows in `increase()` and `rate()`.
+
 `PrometheusCog` adds the library's own, among them `discord_connected{shard}` (1
-while the gateway is up) and `discord_event_on_interaction_total{shard,
-interaction, command}`, every interaction the gateway delivered: slash commands,
-context menus, buttons, selects, modals and autocomplete.
+while the gateway is up), `discord_stat_total_guilds` (the servers Keiko is in) and
+`discord_event_on_interaction_total{shard, interaction, command}`, every
+interaction the gateway delivered: slash commands, context menus, buttons, selects,
+modals and autocomplete.
 
 **No label is ever a guild or a user id.** A label takes one series per value, so
 an id is both a privacy leak and an unbounded number of series; every label above
@@ -391,28 +408,44 @@ answer decides `deferred`, or `failed` when Discord refused the deferral itself.
 
 ### Alerts to create in Grafana
 
-Nothing in the repository creates them; these are the expressions, with a first
-threshold to tune against real traffic:
+The first three are kept in the repository as Grafana alert rules,
+`docs/grafana/keiko-launch-alerts.json`, imported as "Launch watch" says; the
+others are created by hand, with a first threshold to tune against real traffic:
 
 | Alert | Expression | For | What it means |
 |---|---|---|---|
-| Interactions failing | `sum(rate(keiko_interactions_total{outcome="failed"}[15m])) / sum(rate(discord_event_on_interaction_total{interaction!="autocomplete"}[15m])) > 0.05` | 15m | more than one interaction in twenty failed; the code label says why (`10062`: answered too late, `40060`: answered twice) |
+| Interactions or runs failing | `(sum(rate(keiko_interactions_total{outcome="failed"}[15m])) / sum(rate(discord_event_on_interaction_total{interaction!="autocomplete"}[15m])) > 0.05 and sum(increase(keiko_interactions_total{outcome="failed"}[15m])) >= 3) or (sum(rate(keiko_runs_total{outcome="failed"}[15m])) / sum(rate(keiko_runs_total[15m])) > 0.05 and sum(increase(keiko_runs_total{outcome="failed"}[15m])) >= 3)` | 5m | more than one interaction, or one run, in twenty failed, at least three of them; the code label says why an interaction failed (`10062`: answered too late, `40060`: answered twice) |
+| Memory near the limit | `max(process_resident_memory_bytes and on (instance, job) keiko_build_info) / 1024^3 > 1.2` | 15m | the process holds 1.2 GiB, 80% of the container's `MEMORY_LIMIT` (1536 MiB); the deploy's limit kills it at 100%. The join on `keiko_build_info` leaves out the other processes the VPS Prometheus scrapes |
+| No log line in Loki | in Grafana's alerting on the Loki data source: `sum(count_over_time({app="keiko", env="prod"}[15m])) < 1`, no data counting as firing | 0m | no line reached Loki in 15 minutes: the bot is down, or its push is failing (`keiko_log_delivery_failures_total{part="loki_push"}`, `debug_logs.stats()`, stderr in `docker logs`) |
 | Event loop late | `sum(increase(keiko_event_loop_lag_seconds_count[10m])) - sum(increase(keiko_event_loop_lag_seconds_bucket{le="5.0"}[10m])) > 0` | 0m | a heartbeat tick woke up more than five seconds after its time in the last ten minutes: something blocked the loop |
 | Gateway down | `max(discord_connected) == 0` | 5m | the process is up but not connected to Discord |
 | Webhook sender refused | `sum by (route) (increase(keiko_webhook_refusals_total{status=~"40[13]"}[1h])) > 0` | 0m | a request was refused for its signature or its credentials in the last hour: one forged request, or a secret that no longer matches, which stops every real notice of that route without a word |
 | Webhook refusal flood | `sum by (route, status) (increase(keiko_webhook_refusals_total[15m])) > 20` | 0m | a route refusing in bulk: someone is flooding it |
-| Memory near the limit | `max(process_resident_memory_bytes) > 1.29e9` | 15m | the process uses 80% of the container's `MEMORY_LIMIT` (1536 MiB); the deploy's limit kills it at 100% |
-| Memory growing | `deriv(process_resident_memory_bytes[6h]) * 86400 > 10e6` | 6h | the process gained more than 10 MB a day for six hours; `keiko_held_entries` says which structure grows, or none does and the growth is outside Python's objects |
-| No log line in Loki | in Grafana's alerting on the Loki data source: `sum(count_over_time({app="keiko", env="prod"}[15m])) < 1` | 15m | no line reached Loki in 15 minutes: the bot is down, or its push is failing (`debug_logs.stats()`, stderr in `docker logs`) |
+| Memory growing | `(deriv(process_resident_memory_bytes[6h]) and on (instance, job) keiko_build_info) * 86400 > 10e6` | 6h | the process gained more than 10 MB a day for six hours; `keiko_held_entries` says which structure grows, or none does and the growth is outside Python's objects |
 | Dependency slow | `histogram_quantile(0.95, sum by (le, dependency) (rate(keiko_dependency_latency_seconds_bucket[10m]))) > 5 and sum by (dependency) (rate(keiko_dependency_latency_seconds_count[10m])) > 0.02` | 10m | one call in twenty to one dependency took more than five seconds for ten minutes: it is on its way to its timeout, and every feature behind it with it; the `dependency` label names which, and the second half keeps a dependency called a few times an hour from paging on one slow call |
 
-`discord_event_on_interaction_total` without autocomplete is the denominator:
-it counts every interaction Discord delivered, whatever handled it, and an
-autocomplete is never answered by anything that counts a failure, so leaving it
-in would only dilute the ratio. The two counters reset together when the process
-restarts, so `rate()` keeps the ratio honest across deploys. When the process
-itself is gone there is nothing left to scrape: that is the heartbeat monitor's
-job, not Grafana's.
+`discord_event_on_interaction_total` without autocomplete is the denominator of
+the interactions: it counts every interaction Discord delivered, whatever handled
+it, and an autocomplete is never answered by anything that counts a failure, so
+leaving it in would only dilute the ratio. The runs' denominator is every run, each
+counted once as it ends, so that share is exact. The counters reset together when
+the process restarts, so `rate()` keeps the ratios honest across deploys. When the
+process itself is gone there is nothing left to scrape: that is the heartbeat
+monitor's job, not Grafana's, so the memory rule reads no data as fine.
+
+The failure alert keeps for both shares the one-in-twenty threshold the
+interactions alone had, so a page means the same for either. A failed interaction
+is one a person saw fail even when the run behind it went on, and a failed run is
+one whose own code raised even when Discord got its answer: either alone is worth a
+page. The floor of three failures in the window is for a quiet hour, when twenty
+runs in fifteen minutes make one failure 5% already. While all is well, the query
+returns nothing, which the rule reads as fine. It waits 5 minutes instead of the 15
+the interactions alone waited: the 15-minute window already smooths the share, and
+the wait only keeps one evaluation at the edge from paging.
+
+The log rule fires at once (0m instead of 15m), since its own 15-minute window is
+the wait, and it fires on no data too, since a Loki that holds no line for the
+query answers nothing rather than 0.
 
 The two refusal alerts answer different questions. Twitch, YouTube and the
 reminders API send a handful of requests an hour, so a secret that stopped
@@ -425,6 +458,59 @@ discord.py runs the missed ticks back to back until it is on schedule again, so
 a second later the gauge reads an on-time tick and the freeze is gone. The
 histogram keeps every tick, and the alert asks whether any tick in the window
 was more than five seconds late (`le="5.0"` is how the client names that bucket).
+
+### Launch watch
+
+The dashboard an operator keeps open on the day of a release, and the three alerts
+the repository keeps, live in `docs/grafana/`, and this section says how to import
+them: nothing in `app/` reads them and nothing runs them. `keiko-launch.json` is the
+dashboard, in Grafana's export format, and `keiko-launch-alerts.json` the alert
+rules, in Grafana's provisioning format; `tests/test_metrics.py` refuses either one
+reading a metric the process does not export. The dashboard's rows, top to bottom:
+up and serving (the gateway, the version, the servers, the memory, the failed runs
+of the last hour, the log lines of the last 15 minutes), interactions and runs,
+servers and notices, the process, the logs.
+
+Import both into the Grafana Cloud stack once, and again after a change to either:
+
+1. The dashboard: Dashboards > New > Import, upload `docs/grafana/keiko-launch.json`,
+   pick the Prometheus data source that holds Keiko's metrics and the Loki the bot
+   pushes to, then Import. Its uid, `keiko-launch`, makes a later import replace it.
+2. A folder for the rules: Dashboards > New > New folder, `Keiko`. Its uid is the end
+   of its address (`/dashboards/f/<uid>/`).
+3. The two data sources' uids: under Connections > Data sources, each one's uid is
+   the end of its address (`/connections/datasources/edit/<uid>`).
+4. A token: Administration > Users and access > Service accounts, one with the Admin
+   role and a token. Delete the account once the rules are in.
+5. The rules, through the alerting provisioning API, from the repository's root:
+
+   ```bash
+   GRAFANA_URL=https://<stack>.grafana.net GRAFANA_TOKEN=<token> FOLDER=<folder uid> \
+     PROMETHEUS=<prometheus uid> LOKI=<loki uid>
+   jq -c --arg folder "$FOLDER" --arg prometheus "$PROMETHEUS" --arg loki "$LOKI" '
+     .groups[] as $group | $group.rules[]
+     | .data |= map(.datasourceUid |= ({"${KEIKO_PROMETHEUS_UID}": $prometheus,
+         "${KEIKO_LOKI_UID}": $loki}[.] // .))
+     | . + {folderUID: $folder, ruleGroup: $group.name, orgID: 1}' \
+     docs/grafana/keiko-launch-alerts.json |
+   while read -r rule; do
+     curl -sS -X POST "$GRAFANA_URL/api/v1/provisioning/alert-rules" \
+       -H "Authorization: Bearer $GRAFANA_TOKEN" -H "Content-Type: application/json" \
+       -H "X-Disable-Provenance: true" --data "$rule"; echo
+   done
+   ```
+
+   Each answer is the rule as stored. A rule already there answers 409: send the
+   same body with `PUT` to `/api/v1/provisioning/alert-rules/<uid>` instead.
+   `X-Disable-Provenance` keeps the rules editable in the interface.
+6. Alerting > Alert rules: the group `keiko-launch` sits in the folder `Keiko`; set
+   it to evaluate every minute if it shows another interval. The rules notify through
+   the default notification policy, so point that policy at where the team reads
+   alerts.
+
+A Grafana that reads provisioning files takes `keiko-launch-alerts.json` as it is,
+from its `provisioning/alerting` folder, with `KEIKO_PROMETHEUS_UID` and
+`KEIKO_LOKI_UID` in its environment.
 
 ### The heartbeat
 
@@ -554,7 +640,7 @@ to `DEBUG_LOGS_FLUSH_BATCH` lines per request. A push Loki refuses for a while
 of 5,000 holds the new ones; a push Loki refuses for good (another 4xx) drops its
 lines, counted by status. `debug_logs.stats()` counts what was pushed, refused,
 held and lost in the last hour, and the last push and upload. None of it ever logs:
-a failure goes to stderr.
+a failure goes to stderr and to `keiko_log_delivery_failures_total`.
 
 Every hour, at two past (`Analytics.upload_log_files`), the hours that ended are
 gzipped and uploaded with their record count; a stop does the same with the hour
@@ -642,7 +728,7 @@ A job posts only when it fails, as its error card, named as the command that run
 declares it in `Command.jobs` (a schedule kind, a reminder title or a job of its own:
 `Birthday notices` with the command's emoji); a reminder's work runs as the job of its
 title. The registry refuses a schedule kind or a reminder title with no name there.
-The Daily report's jobs line reads the same names, in the order the commands are
+The daily report's jobs line reads the same names, in the order the commands are
 declared: `<name> in <n> servers` when the job fans out, else `<count> <name>s`. A
 server's Since the start tells each change once, Keiko's own joining and leaving
 without who added it, and a run only when it changed nothing.

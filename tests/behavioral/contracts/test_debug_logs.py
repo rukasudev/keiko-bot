@@ -30,6 +30,7 @@ import pyrage
 import pytest
 import requests
 from bson import ObjectId, json_util
+from prometheus_client import REGISTRY
 from pyrage import x25519
 
 from app import logger as app_logger
@@ -88,6 +89,12 @@ def install_handler():
 def loki(monkeypatch):
     """The sink configured with a Loki stack that answers from memory."""
     return FakeLoki.install(monkeypatch)
+
+
+def failed_deliveries(part):
+    """The pushes, uploads or log cards of `part` Prometheus counted as failed."""
+    labels = {"part": part}
+    return REGISTRY.get_sample_value("keiko_log_delivery_failures_total", labels) or 0.0
 
 
 def test_a_full_queue_drops_the_record_instead_of_raising():
@@ -165,11 +172,13 @@ def test_flushing_without_arguments_still_reports_the_failure(loki, capsys):
     """
     loki.answers = [requests.ConnectionError("loki is down")]
     debug_logs.record(debug_logs.build_document(level="ERROR", message="boom"))
+    counted = failed_deliveries("loki_push")
 
     wait(debug_logs.flush())
 
     assert "loki is down" in capsys.readouterr().err
     assert debug_logs.stats()["failed"] == 1
+    assert failed_deliveries("loki_push") == counted + 1, "Grafana counts it too"
 
 
 def test_the_failure_reporter_does_not_call_the_logger(capsys):
@@ -667,12 +676,13 @@ def test_each_hour_is_one_file_gzipped_and_uploaded_with_its_record_count(
 def test_an_hour_that_fails_to_upload_stays_and_goes_at_the_next_pass(
     hourly, monkeypatch, capsys
 ):
-    """An upload R2 refuses keeps the file, says so on stderr without logging, and the
-    next pass uploads it."""
+    """An upload R2 refuses keeps the file, says so on stderr without logging, counts
+    once for Grafana, and the next pass uploads it."""
     bucket = FakeS3.install(monkeypatch)
     bucket.failure = ConnectionError("r2 is down")
     hourly.emit(created_at(HOUR))
     hourly.close_hours_before(HOUR + timedelta(hours=1))
+    counted = failed_deliveries("r2_upload")
 
     failed = logs_archive.ship_hours(
         hourly.directory, R2_SETTINGS, HOUR + timedelta(hours=1), HOUR
@@ -683,6 +693,7 @@ def test_an_hour_that_fails_to_upload_stays_and_goes_at_the_next_pass(
     )
 
     assert "r2 is down" in failed.failure and "r2 is down" in capsys.readouterr().err
+    assert failed_deliveries("r2_upload") == counted + 1
     assert (shipped.uploaded, shipped.failure) == (1, None)
     assert bucket.keys() == ["logs/2026/12/10/keiko_logs_2026-12-10T13.jsonl.gz"]
 

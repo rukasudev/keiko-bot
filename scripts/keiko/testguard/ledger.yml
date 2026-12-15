@@ -2239,3 +2239,10 @@ entries:
   broke: without R2 the backup built at 01:00 waited in memory for the files card of 01:30,
     so a restart between the two jobs lost the night's backup, with nothing recorded and nothing
     to catch it up.
+- id: pb-323
+  test: tests/behavioral/regressions/test_logging.py::test_a_join_or_leave_card_discord_refuses_is_reported_out_of_band
+  guarantee: a join or leave card Discord refused is written on stderr and counted among the
+    log cards that failed, as every other card is.
+  broke: the join and leave cards were posted with no failure report at all, so when Discord
+    refused one the bot actions channel stayed silent with nothing saying why, and the count
+    of failed log cards missed it.

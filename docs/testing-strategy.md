@@ -303,6 +303,7 @@ row covers each file under it). Extend the map when a new shared surface appears
 | `app/ui/pagination.py`, `app/ui/records.py` | `tests/behavioral/contracts/test_records_view.py`, `tests/behavioral/regressions/test_stream_elements.py`, `tests/behavioral/scenarios/test_block_links_flow.py` |
 | `app/ui/report_browser.py` | `tests/behavioral/contracts/test_report_browser.py` |
 | `app/ui/step_strip.py` | `tests/behavioral/contracts/test_every_setup_screen_is_the_standard_card.py`, `tests/behavioral/golden/`, `tests/behavioral/regressions/test_cache_and_data.py`, `tests/behavioral/regressions/test_runtime.py`, `tests/forms/discord/test_discord_adapter.py`, `tests/forms/form/test_frame.py`, `tests/test_step_strip.py` |
+| `docs/grafana/` | `tests/test_metrics.py` |
 | `docs/ux-changes.md` | `tests/behavioral/golden/test_golden_transcripts.py` |
 | `pyproject.toml` | `tests/test_release_workflow.py` |
 | `requirements.txt` | `tests/behavioral/contracts/test_debug_logs.py`, `tests/test_release_workflow.py` |

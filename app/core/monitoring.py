@@ -12,13 +12,14 @@ from app import logger
 from app.bot import DiscordBot
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
-from app.core import metrics
+from app.core import analytics, metrics
 from app.core.threads import to_thread
 from app.core.trace import trace_scope
 
 
 class Heartbeat(commands.Cog):
-    """Tells the monitor Keiko is alive and connected, and Prometheus how late it runs.
+    """Tells the monitor Keiko is alive and connected, and Prometheus how late it runs
+    and what analytics records.
 
     A monitor that stops hearing the ping is how a stopped, frozen or disconnected
     bot gets noticed; the lag histogram is how a slow one does.
@@ -31,9 +32,12 @@ class Heartbeat(commands.Cog):
     async def cog_load(self) -> None:
         metrics.record_build_info(self.bot.config.APP_VERSION)
         watch_held_entries(self.bot)
+        metrics.watch_launch()
+        analytics.register_observer(metrics.observe)
         self.beat.start()
 
     async def cog_unload(self) -> None:
+        analytics.unregister_observer(metrics.observe)
         self.beat.cancel()
 
     @commands.Cog.listener("on_ready")

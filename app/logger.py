@@ -597,7 +597,7 @@ class DiscordLogsHandler(logging.Handler):
                 post.dirty = False
                 await edited(post.message, log_cards.error_card(post.seen))
         except Exception as error:
-            debug_logs.report_flush_failure(error, "log card")
+            debug_logs.report_flush_failure(error, "log_card")
         finally:
             post.sending = False
 
@@ -752,7 +752,7 @@ class DiscordLogsHandler(logging.Handler):
             if post.thread is not None:
                 await post.thread.send(view=view)
         except Exception as error:
-            debug_logs.report_flush_failure(error, "log card")
+            debug_logs.report_flush_failure(error, "log_card")
         self._start_editor()
 
     def commands_channel(self):
@@ -843,7 +843,7 @@ class DiscordLogsHandler(logging.Handler):
                 if await edited(post.message, view):
                     post.dirty = False
             except Exception as error:
-                debug_logs.report_flush_failure(error, "log card")
+                debug_logs.report_flush_failure(error, "log_card")
 
     def post_startup(self, started) -> None:
         """Post the start card, once per process; a later call edits it."""
@@ -872,13 +872,19 @@ class DiscordLogsHandler(logging.Handler):
                 else:
                     await edited(post.message, view)
         except Exception as error:
-            debug_logs.report_flush_failure(error, "log card")
+            debug_logs.report_flush_failure(error, "log_card")
 
     def post_server_change(self, view) -> None:
         """Post the card of a server that added or removed Keiko."""
         channel = self.actions_channel()
         if channel is not None:
-            self.schedule_send(channel.send(view=view))
+            self.schedule_send(self._deliver_server_change(channel, view))
+
+    async def _deliver_server_change(self, channel, view) -> None:
+        try:
+            await channel.send(view=view)
+        except Exception as error:
+            debug_logs.report_flush_failure(error, "log_card")
 
     def add_embed(self, record: logging.LogRecord):
         title, color = self.get_log_type(record)
