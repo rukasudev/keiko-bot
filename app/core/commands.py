@@ -155,7 +155,7 @@ ItemsHook = Callable[[], Iterable[type[Any]]]
 ReminderHandler = Callable[[Reminder], None]
 WebhookHandler = Callable[[WebhookEvent], WebhookReply]
 ScheduleHandler = Callable[[Sequence[Mapping[str, Any]]], Awaitable[None]]
-PreviewHandler = Callable[..., Awaitable[str]]
+PreviewHandler = Callable[..., Awaitable[Any]]
 Opener = Callable[[Any, str], Awaitable[None]]
 
 
@@ -163,10 +163,16 @@ Opener = Callable[[Any, str], Awaitable[None]]
 class MessageActionHandler:
     """What a button a message carries does when a command owns it: `opens` its screen
     with what the message was about, for whoever configures Keiko alone when
-    `for_admins`."""
+    `for_admins`; its `label` and its `look` (what reads its look in the design
+    catalog) where a log card draws it outside any copy, and, when it is no button,
+    the `control` a run card names it by and the `run_line` its run starts with."""
 
     opens: Opener
     for_admins: bool = False
+    label: str = ""
+    look: Callable[[], Any] | None = None
+    control: str = ""
+    run_line: str = ""
 
 
 _Child = TypeVar("_Child")
@@ -234,7 +240,9 @@ class Hooks:
 @dataclass(frozen=True)
 class Command:
     """One command: its key, its cogs, its hooks and its row on /setup; its copy and its
-    form are the `copy.yml` and the `form.yml` beside it."""
+    form are the `copy.yml` and the `form.yml` beside it; `jobs` names, for the log
+    channels, every job it runs (each schedule kind and reminder title, and any job of
+    its own)."""
 
     key: str
     cogs: tuple[type[Any], ...] = ()
@@ -243,6 +251,7 @@ class Command:
     reminders: Mapping[str, ReminderHandler] = field(default_factory=dict)
     webhooks: Mapping[str, WebhookHandler] = field(default_factory=dict)
     schedules: Mapping[str, ScheduleHandler] = field(default_factory=dict)
+    jobs: Mapping[str, str] = field(default_factory=dict)
     previews: Mapping[str, PreviewHandler] = field(default_factory=dict)
     opens: Opener | None = None
     actions: Mapping[str, MessageActionHandler] = field(default_factory=dict)
@@ -279,6 +288,10 @@ def commands() -> tuple[Command, ...]:
     _owned("webhook event", _webhooks(listed))
     _owned("schedule kind", _schedules(listed))
     _owned("message action", _actions(listed))
+    _owned(
+        "job", ((key, name) for command in listed for key, name in command.jobs.items())
+    )
+    _named_jobs(listed)
     return listed
 
 
@@ -598,6 +611,22 @@ SHARED_COPY: tuple[str, ...] = tuple(
 """The stems the shared copy files of `app/languages/` load their keys under."""
 
 
+def named_jobs() -> dict[str, tuple[str, str]]:
+    """Every job a command runs, by the key it runs under (a schedule kind, a reminder
+    title or a job of the command's own), as its name for the log channels and the
+    command's emoji, in the order the commands are declared."""
+    return {
+        key: (name, command.emoji)
+        for command in commands()
+        for key, name in command.jobs.items()
+    }
+
+
+def job_named(key: str) -> tuple[str, str] | None:
+    """The name and emoji of the job run under `key`; None when no command names it."""
+    return named_jobs().get(key)
+
+
 def message_action(name: str) -> MessageActionHandler:
     """What the button `name` a message carries does, from the command that owns it."""
     owned = dict(_actions(commands()))
@@ -786,6 +815,16 @@ def _schedules(listed: Iterable[Command]) -> Iterable[tuple[str, ScheduleHandler
         for command in listed
         for kind, handler in command.schedules.items()
     )
+
+
+def _named_jobs(listed: Iterable[Command]) -> None:
+    for command in listed:
+        unnamed = {*command.schedules, *command.reminders} - set(command.jobs)
+        if unnamed:
+            raise ValueError(
+                f"{command.key} runs {sorted(unnamed)} with no name in its jobs, the "
+                "name the log channels give it"
+            )
 
 
 def _placed(listed: Iterable[Command]) -> None:

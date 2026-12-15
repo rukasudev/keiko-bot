@@ -337,7 +337,11 @@ async def unsubscribe_streamer(
         return
 
     try:
-        await to_thread(bot.kick.delete_subscription, str(subscription_id))
+        await to_thread(
+            bot.kick.delete_subscription,
+            str(subscription_id),
+            state.get("broadcaster_user_id"),
+        )
     except KickAPIError as error:
         if error.status != HTTPStatus.NOT_FOUND:
             logger.error(
@@ -440,6 +444,7 @@ class KickFeature(SubscriptionFeature):
 
     item_key = "streamer"
     external = "kick"
+    kind = "stream"
     lookup_result = "user_id"
 
     def __init__(self) -> None:

@@ -522,14 +522,16 @@ async def subscribe_channel(
     interaction: discord.Interaction | None, response: Mapping[str, Any]
 ) -> None:
     """Follow on YouTube's hub the channel a server starts announcing the lives of."""
-    await hub.follow_channel(item_values(response)["youtuber"], interaction)
+    await hub.follow_channel(item_values(response)["youtuber"], "live", interaction)
 
 
 async def unsubscribe_channel(
     interaction: discord.Interaction | None, notification: Mapping[str, Any]
 ) -> None:
     """Let go on YouTube's hub of a channel no server follows any more."""
-    await hub.unfollow_channel(item_values(notification)["youtuber"], interaction)
+    await hub.unfollow_channel(
+        item_values(notification)["youtuber"], "live", interaction
+    )
 
 
 class YouTubeLiveFeature(SubscriptionFeature):
@@ -538,6 +540,7 @@ class YouTubeLiveFeature(SubscriptionFeature):
 
     item_key = "youtuber"
     external = "youtube"
+    kind = "live"
     lookup_result = "channel_id"
 
     def __init__(self) -> None:

@@ -252,8 +252,9 @@ RETIRED = {"setup.discard_recovered": "interactions"}
 def test_the_files_mappings_agree_with_the_catalog_and_the_constants():
     """A migration file holds literals only, so this is what keeps them true; a blocked
     link comes from its own rows, a change of Keiko's settings was never kept, and a
-    level reached, a cleanup of /limpar, the command list and a click on the invite
-    came after the file."""
+    level reached, a cleanup of /limpar, the command list, a click on the invite, the
+    run log, the clicks, the subscriptions, the jobs and the files a night kept came
+    after the file."""
     catalog = analytics.events_catalog()
     lifecycle = set(LIFECYCLE_ANALYTICS_EVENTS.values())
 
@@ -277,6 +278,16 @@ def test_the_files_mappings_agree_with_the_catalog_and_the_constants():
             "messages.cleared",
             "help.list_opened",
             "invite.clicked",
+            "command.finished",
+            "form.clicked",
+            "form.entered",
+            "component.clicked",
+            "subscription.added",
+            "subscription.removed",
+            "subscription.renewed",
+            "subscription.failed",
+            "job.finished",
+            "job.files_kept",
         )
     }
     assert documented <= set(MIGRATION.COLLECTIONS), "an event the file cannot map"

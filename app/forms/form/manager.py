@@ -304,6 +304,9 @@ class Manager(Engine):
         if not self.found_screen(index):
             self.session = self.session.moved_to(None)
             self.effects.append(Render(self.panel_screen()))
+            return
+
+        self.emit("form.entered", mode="manager", screen="item")
 
     def in_group_screen(self) -> bool:
         """True while the admin is working inside one heading's own screen."""
@@ -457,6 +460,7 @@ class Manager(Engine):
         )
         self.session = self.session.moved_to(f"group:{key}")
         self.effects.append(Render(screen))
+        self.emit("form.entered", mode="manager", step_key=key, screen="group")
 
 
 def edited_name(definition: FormDefinition, mode: Mode, locale: str) -> str:
@@ -1069,8 +1073,10 @@ def _on_item_removal_requested(manager: Manager) -> None:
 def _on_page_turned(manager: Manager) -> None:
     event = manager.event
     assert isinstance(event, PageTurned)
-    manager.session = manager.session.moved_to(f"page:{max(event.index, 0)}")
+    page = max(event.index, 0)
+    manager.session = manager.session.moved_to(f"page:{page}")
     manager.effects.append(Render(manager.panel_screen()))
+    manager.emit("form.entered", mode="manager", screen="page", page=page)
 
 
 def _on_search_requested(manager: Manager) -> None:

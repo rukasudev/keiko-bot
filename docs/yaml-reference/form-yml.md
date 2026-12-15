@@ -375,6 +375,7 @@ How many items a list holds and what tells them apart.
 | `unique` | Unique or null | `null` | The item key two items may not share. |
 | `name` | text in both locales or null | `null` | What an item reads as on the panel, the review and its card, written from the item's own answers; its `unique.key` value when left out, and on a select of items, which draws no mention, in the words of its format. Examples: `{"en-us": "${answer.role:role} → ${answer.time:time_span}", "pt-br": "${answer.role:role} → ${answer.time:time_span}"}`. |
 | `label` | text in both locales or null | `null` | What the items are called together, the subtitle over them on the screen of a collapsed group titled like the list, its counter beside it in brackets; the list's title when left out. Examples: `{"en-us": "Roles", "pt-br": "Cargos"}`. |
+| `item` | text or null | `null` | What one item is called, in English, as the log channels tell that one was added to or removed from the feature; `Item` when left out. Examples: `"Link"`. |
 
 ## Search
 

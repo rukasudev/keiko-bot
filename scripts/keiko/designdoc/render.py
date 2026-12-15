@@ -546,10 +546,12 @@ class _Build:
             }
 
         look = looks.get(button["name"])
-        if look is None:
+        whole = button["style"] is not None and button["emoji"] is not None
+        if look is None and not whole:
             self.gaps.add(
                 f"A row names the button {button['name']}, which has no look."
             )
+        if look is None:
             look = {"style": "secondary", "emoji": ""}
         return {
             "name": button["name"],

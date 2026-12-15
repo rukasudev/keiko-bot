@@ -1,0 +1,177 @@
+name: admin
+
+# Docs: read by people and agents; the bot ignores it.
+docs:
+  title: Operator screens
+  category: navigation
+  description: >-
+    The screens /admin opens on the admin server, in English, for whoever runs Keiko:
+    the hub with Keiko's health and one row per area, a server, a person, the
+    subscriptions, Keiko's own presence and log channels, the previews, today's log, the
+    sync and the restart. Each item is a bold title with one emoji, one muted line and
+    at most one button; a problem is a "> ⚠️" quote.
+  when_to_use: Every answer of /admin, of its two menus and of the log cards' Inspect.
+  do:
+  - >-
+    Ask first, on a red question, before anything that erases or stops: Forget
+    analytics, the subscriptions' Sync and Restart.
+  dont:
+  - Never write the middle dot; one fact per line, or a short sentence.
+  notes: >-
+    What each screen shows comes from app/commands/admin/service.py; the words are the
+    operator's, written in that code. The page sets the picture, the accent and the look
+    of each row.
+  open_questions: []
+
+# Keiko: what the bot reads to draw; changing it changes the screen.
+keiko:
+  tokens:
+    color: brand
+    image: nerd
+  actions:
+  - group: hub_rows
+    items:
+    - name: find
+      style: secondary
+      emoji: ''
+    - name: review
+      style: secondary
+      emoji: ''
+    - name: edit
+      style: secondary
+      emoji: ''
+    - name: post
+      style: secondary
+      emoji: ''
+  - group: hub_below
+    items:
+    - name: todays_log
+      style: secondary
+      emoji: 📄
+    - name: sync_commands
+      style: secondary
+      emoji: 🔄
+    - name: restart
+      style: secondary
+      emoji: ♻️
+  - group: server
+    items:
+    - name: history
+    - name: full_timeline
+      style: secondary
+      emoji: 🧭
+    - name: forget
+      style: secondary
+      emoji: 🗑️
+  - group: people
+    items:
+    - name: open
+      style: secondary
+      emoji: ''
+  - group: keiko
+    items:
+    - name: edit
+    - name: pin
+      style: secondary
+      emoji: 📌
+    - name: rotate
+      style: secondary
+      emoji: 🔁
+  - group: subscriptions
+    items:
+    - name: sync
+      style: secondary
+      emoji: 🔄
+  - group: previews
+    items:
+    - name: post
+      style: primary
+      emoji: 📨
+  - group: back
+    items:
+    - name: back
+  - group: log_cards
+    items:
+    - name: inspect
+      style: secondary
+      emoji: ''
+      description: Under a log card about one server, opening its card for an operator.
+    - name: open_hub
+      style: secondary
+      emoji: ''
+      description: Under the start card, opening the hub for an operator.
+  - group: server_views
+    items:
+    - name: today
+      style: secondary
+      emoji: ''
+      description: A server's commands of the day, while another view is on show.
+    - name: since
+      style: secondary
+      emoji: ''
+      description: A server's story since Keiko joined, while another view is on show.
+    - name: older
+      style: secondary
+      emoji: ''
+      description: The page of the story before, turned off on the first.
+    - name: newer
+      style: secondary
+      emoji: ''
+      description: The page of the story after, turned off on the last.
+  - group: server_view_shown
+    items:
+    - name: today
+      style: primary
+      emoji: ''
+      description: Today while it is on show, turned off.
+    - name: since
+      style: primary
+      emoji: ''
+      description: Since the start while it is on show, turned off.
+
+# Interface: the screen's contract, checked by the code and the tests.
+interface:
+  # Slots: what appears on screen, top to bottom.
+  slots:
+  - name: title
+    type: text
+    style: title
+    description: >-
+      The screen's emoji and name, Keiko's nerd picture beside it, or the server's icon
+      or the person's avatar on theirs.
+  - name: items
+    type: text
+    style: label
+    description: >-
+      Each item's bold title with its emoji, one muted line under it and its button
+      beside it.
+  - name: footer
+    type: text
+    style: secondary
+    description: What the screen keeps or how to open it again, after a divider.
+  - name: buttons
+    type: buttons
+    description: The screen's own actions under the card, Back last.
+
+  # Variants: the forms it takes, and what makes each appear.
+  variants: []
+
+  # Tests: the rules it must keep, and the tests that guarantee them.
+  tests:
+  - rule: Every screen draws the payload the maintainer approved.
+    by:
+    - tests/behavioral/regressions/test_admin.py::test_every_admin_screen_draws_its_approved_payload
+  - rule: Nothing that erases or stops runs before its question is answered.
+    by:
+    - tests/behavioral/regressions/test_admin.py::test_forget_asks_first_and_erases_what_it_counted
+
+  # Source: the code that draws it.
+  source:
+    entry: /admin, its menus and the log cards' Inspect.
+    files:
+    - app/commands/admin/service.py:hub_card
+    - app/commands/admin/service.py:server_card
+    - app/commands/admin/service.py:people_card
+    - app/commands/admin/service.py:subscriptions_card
+    - app/commands/admin/service.py:keiko_card
+    - app/commands/admin/service.py:Screens

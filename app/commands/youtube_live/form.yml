@@ -26,6 +26,7 @@ steps:
       min: 1
       unique:
         key: youtuber
+      item: Youtuber
     edit: item
     remove: item
     counter: ${ref.counter}

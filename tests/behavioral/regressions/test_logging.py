@@ -9,8 +9,9 @@ import asyncio
 import logging
 import re
 import time
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock
 
 import discord
 import pytest
@@ -25,28 +26,29 @@ from app import logger as logger_module
 from app.commands.block_links import service as block_links
 from app.commands.setup import service as setup_service
 from app.constants import DiscordLimits as limits
+from app.constants import LogChannels
 from app.constants import LogTypes as logconstants
 from app.core import analytics, debug_logs
 from app.core import errors as errors_module
 from app.core import journey as journey_service
 from app.core import trace as trace_service
 from app.core.errors import Errors
-from app.core.trace import current_trace
-from app.data import data, wait
-from app.decorators import keiko_command
+from app.data import data
 from app.exceptions import ErrorContext
-from app.forms.discord import callbacks
 from app.integrations.http import schedule_webhook_job, webhooks
 from app.logger import StoredLogsHandler
+from tests.behavioral.flows import block_links as block_links_flow
 from tests.behavioral.flows import report as reports
 from tests.behavioral.harness.driver import FormScenario
 from tests.behavioral.harness.fake_interaction import FakeResponse
 from tests.generators.moderations import seed_cog
-from tests.mocks.database import fake_store
+from tests.helpers.components import card_texts
+from tests.helpers.logs import Deliveries, FakeChannel, log_bot, shown
 from tests.mocks.discord import (
-    MockInteraction,
     MockMember,
     MockMessage,
+    audit_log,
+    bot_added,
     create_guild,
     create_member,
     create_message,
@@ -107,12 +109,12 @@ def answered(scenario):
     ]
 
 
-def _every_embed(log_channels):
+def _every_message(log_channels):
     return (
-        log_channels.logs.embeds
-        + log_channels.errors.embeds
-        + log_channels.calls.embeds
-        + log_channels.actions.embeds
+        log_channels.logs.messages
+        + log_channels.errors.messages
+        + log_channels.calls.messages
+        + log_channels.actions.messages
     )
 
 
@@ -168,18 +170,18 @@ async def test_a_failed_command_reaches_the_error_channel_the_audit_and_analytic
     person is answered even when the answer fails, while the record is still being
     written, and when recording itself
     raises, which reaches the error channel too; a Mongo stall holds no thread of
-    the default executor; the handler adds one message, the error. (A failed
-    `keiko_command` also posts its own trace in the calls channel: that message is
-    the command's, not the handler's.)
+    the default executor; the handler adds one message, the error card. (A failed
+    `keiko_command` also posts its run card in the day's thread: that card is the
+    command's, not the handler's.)
     """
     scenario, interaction, error = failing_command()
 
     await errors_cog().on_app_command_error(interaction, error)
 
-    [embed] = log_channels.errors.embeds
-    assert "moderations block links" in embed.description
-    assert "KeyError" in embed.description
-    assert 'raise KeyError("allowed_links")' in embed.description, (
+    [card] = log_channels.errors.cards
+    assert "/moderations block links" in shown(card)
+    assert "KeyError" in shown(card)
+    assert 'raise KeyError("allowed_links")' in shown(card), (
         "the traceback is what the error channel is read for"
     )
     [event] = failed_events(analytics_events)
@@ -208,7 +210,7 @@ async def test_a_failure_is_recorded_even_when_the_answer_cannot_be_sent(
 
     await errors_cog().on_app_command_error(interaction, error)
 
-    assert len(log_channels.errors.embeds) == 1
+    assert len(log_channels.errors.messages) == 1
     assert len(await stored_failures(deps)) == 1
     assert len(failed_events(analytics_events)) == 1
 
@@ -221,7 +223,7 @@ async def test_the_error_channel_and_analytics_hear_of_a_failure_before_the_pers
 
     async def answering(self, *args, **kwargs):
         reported_when_answered.update(
-            error_channel=len(log_channels.errors.embeds),
+            error_channel=len(log_channels.errors.messages),
             analytics=len(failed_events(analytics_events)),
         )
         return await answer(self, *args, **kwargs)
@@ -261,7 +263,7 @@ async def test_a_store_that_never_returns_still_lets_the_answer_arrive(
     )
 
     assert len(answered(scenario)) == 1
-    assert len(log_channels.errors.embeds) == 1, "the error channel does not wait"
+    assert len(log_channels.errors.messages) == 1, "the error channel does not wait"
     assert len(failed_events(analytics_events)) == 1, "nor does analytics"
 
 
@@ -306,8 +308,8 @@ async def test_the_handler_adds_one_message_for_a_failed_command(
 
     await errors_cog().on_app_command_error(interaction, error)
 
-    assert [embed.title for embed in _every_embed(log_channels)] == ["❌ Command Error"]
-    assert len(log_channels.errors.embeds) == 1, "and it is in the error channel"
+    assert len(_every_message(log_channels)) == 1, "one message, the error card"
+    assert len(log_channels.errors.messages) == 1, "and it is in the error channel"
 
 
 async def test_a_failure_while_recording_still_answers_and_reaches_the_error_channel(
@@ -325,8 +327,8 @@ async def test_a_failure_while_recording_still_answers_and_reaches_the_error_cha
         await errors_cog().on_app_command_error(interaction, error)
 
     assert len(answered(scenario)) == 1
-    [embed] = log_channels.errors.embeds
-    assert "RuntimeError: the record could not be built" in embed.description, (
+    [card] = log_channels.errors.cards
+    assert "RuntimeError: the record could not be built" in shown(card), (
         "the quiet trace alone keeps the failure out of Discord"
     )
 
@@ -343,7 +345,7 @@ async def test_an_error_without_an_original_is_recorded_under_its_own_type(
 
     [event] = failed_events(analytics_events)
     assert event["props"]["error_type"] == "CheckFailure"
-    assert len(log_channels.errors.embeds) == 1
+    assert len(log_channels.errors.messages) == 1
     assert len(await stored_failures(deps)) == 1
 
 
@@ -362,128 +364,20 @@ async def test_a_failed_command_is_counted_with_the_code_discord_answered(
     assert REGISTRY.get_sample_value("keiko_interactions_total", labels) == before + 1
 
 
-SECOND_RUN = analytics.describe_attempt(2, "block_links")
-
-
-class Failing:
-    """A slash command of a feature that raises, as a broken one does."""
-
-    traces = []
-
-    @keiko_command(name="failing", description="Keiko fails on purpose")
-    async def failing(self, interaction: discord.Interaction) -> None:
-        Failing.traces.append(current_trace())
-        raise RuntimeError("the feature broke")
-
-
-@pytest.fixture
-def second_run(monkeypatch):
-    monkeypatch.setattr(analytics, "count_attempt", lambda guild_id, feature: 2)
-
-
-def interaction_in(guild, command=None):
-    interaction = MockInteraction(user=create_member(guild), guild=guild)
-    interaction.command = command
-    interaction.client = SimpleNamespace(app_commands=[])
-    return interaction
-
-
-async def test_a_slash_command_that_raises_keeps_its_footnote(
-    deps, guild, second_run, monkeypatch
-):
-    """A command that fails still says, on its log message, which run of the day it was.
-
-    Reported in the v1 review of the loop and runtime PR: once the attempt counter moved to
-    a thread, the "Nth run" footnote was written only after the command returned, so a
-    command that raised, the one whose message is read for that footnote, lost it, and
-    the count was left running with nobody waiting on it.
-
-    Shared behaviour: `keiko_command` (every slash command) and `run_feature_command`
-    (every feature button), through `analytics.counting_attempt`. Exposed by: the review of
-    the commit that moved the counter off the loop.
-
-    Guaranteed: whether the command finished or raised, its trace carries the footnote of
-    its attempt, and the count is awaited before the trace closes.
-    """
-    monkeypatch.setattr(Failing, "traces", [])
-    interaction = interaction_in(
-        guild,
-        SimpleNamespace(qualified_name="moderations block links", _attr="block_links"),
-    )
-
-    with pytest.raises(RuntimeError):
-        await Failing.failing.callback(SimpleNamespace(), interaction)
-
-    [trace] = Failing.traces
-    assert trace.footnote == SECOND_RUN
-
-
-async def test_a_feature_button_that_raises_keeps_its_footnote(
-    deps, guild, second_run, monkeypatch
-):
-    from app import forms as settings
-
-    traces = []
-
-    async def open_feature(interaction, command_key, source, **opening):
-        traces.append(current_trace())
-        raise RuntimeError("the feature broke")
-
-    monkeypatch.setattr(callbacks, "open_feature", open_feature)
-
-    with pytest.raises(RuntimeError):
-        await settings.run_feature_command(
-            interaction_in(guild), "block_links", "setup_dashboard"
-        )
-
-    [trace] = traces
-    assert trace.footnote == SECOND_RUN
-
-
-class FakeLogMessage:
-    def __init__(self, embed):
-        self.embed = embed
-        self.reactions = []
-
-    async def add_reaction(self, emoji):
-        self.reactions.append(emoji)
-
-    async def edit(self, **kwargs):
-        return None
-
-
-class FakeLogChannel:
-    def __init__(self):
-        self.messages = []
-
-    async def send(self, **kwargs):
-        message = FakeLogMessage(kwargs.get("embed"))
-        self.messages.append(message)
-        return message
-
-
 @pytest.fixture
 async def checked_log_channel(monkeypatch):
-    channel = FakeLogChannel()
-    bot = SimpleNamespace(
-        loop=asyncio.get_running_loop(),
-        config=SimpleNamespace(
-            ADMIN_LOGS_CHANNEL_ID=1,
-            ADMIN_LOGS_ERROR_CHANNEL_ID=2,
-            ADMIN_LOGS_COMMAND_CALL_ID=3,
-            ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID=4,
-        ),
-        get_channel=lambda _channel_id: channel,
-    )
+    channel = FakeChannel("errors")
+    bot = log_bot({"errors": channel}, loop=asyncio.get_running_loop())
     root = logging.getLogger()
     previous_level = root.level
     root.setLevel(logging.INFO)
     monkeypatch.setattr(trace_service, "_sinks", list(trace_service._sinks))
+    monkeypatch.setattr(analytics, "_OBSERVERS", list(analytics._OBSERVERS))
     monkeypatch.setattr(journey_service, "_PUBLISHER", journey_service._PUBLISHER)
     monkeypatch.setattr(journey_service, "_RECOVERY_LISTENER", None, raising=False)
     handler = logger_module.DiscordLogsHandler(bot)
     yield channel
-    root.removeHandler(handler)
+    handler.close()
     root.setLevel(previous_level)
 
 
@@ -491,8 +385,7 @@ def _render_errors(channel):
     return [
         message
         for message in channel.messages
-        if message.embed is not None
-        and "Render failed" in (message.embed.description or "")
+        if message.view is not None and "Render failed" in shown(message.view)
     ]
 
 
@@ -640,8 +533,9 @@ async def test_the_errors_waiting_for_a_check_are_bounded(
     size, holding the message it posted, so an outage that failed every session
     for an hour kept every one of them (found by the memory soak, PR B). Shared
     behaviour: `DiscordLogsHandler`. Guaranteed: at most
-    `Commands.ANALYTICS_RECOVERY_MAX_PENDING` errors wait; the oldest beyond it is
-    forgotten as if its window had passed, and the newest still get their check.
+    `Commands.ANALYTICS_RECOVERY_MAX_PENDING` people wait for their check; the oldest
+    beyond it is forgotten as if its window had passed, and the newest still check
+    the card, which the same error of three people shares as ×3.
     """
     from app.constants import Commands
 
@@ -650,15 +544,16 @@ async def test_the_errors_waiting_for_a_check_are_bounded(
     members = [
         create_member(guild, id=600 + index, name=f"M{index}") for index in range(3)
     ]
-    errors = []
     for member in members:
         await _a_click_that_fails(deps, monkeypatch, guild, member)
-        errors.append(_render_errors(checked_log_channel)[-1])
+    [error] = _render_errors(checked_log_channel)
+    assert "×3" in shown(error.view), "one card for the same error of three people"
 
-    for member in members:
-        await _open(deps, guild, member, "default_roles")
+    await _open(deps, guild, members[0], "default_roles")
+    assert error.reactions == [], "the oldest waited beyond the bound and was forgotten"
 
-    assert [error.reactions for error in errors] == [[], ["✅"], ["✅"]]
+    await _open(deps, guild, members[2], "default_roles")
+    assert error.reactions == ["✅"]
 
 
 class _NoopCoroutine:
@@ -670,22 +565,13 @@ class _NoopCoroutine:
         return None
 
 
-class FakeChannel:
-    def __init__(self, sends):
-        self._sends = sends
-
-    def send(self, **kwargs):
-        self._sends.append(kwargs)
-        return _NoopCoroutine()
-
-
 @pytest.fixture
 def bus(deps):
     """Both handlers, as `LoggerHooks.start` wires them."""
     from types import SimpleNamespace
 
     sends = []
-    channel = FakeChannel(sends)
+    channel = FakeChannel("all", sends)
     bot = SimpleNamespace(
         loop=None,
         config=SimpleNamespace(
@@ -708,6 +594,7 @@ def bus(deps):
 
     yield SimpleNamespace(discord=discord_handler, sends=sends)
 
+    discord_handler.close()
     root.removeHandler(stored)
     root.setLevel(previous_level)
 
@@ -728,9 +615,7 @@ def record(name, message, level=logging.ERROR, **extra):
 
 
 def stored_messages():
-    wait(debug_logs.flush())
-
-    return [document["message"] for document in fake_store().guild.logs.find({})]
+    return [document["message"] for document in debug_logs.drain()]
 
 
 def test_a_port_scanner_cannot_post_to_the_error_channel(bus):
@@ -794,7 +679,7 @@ def test_keikos_own_error_still_reaches_the_channel(bus):
     )
 
     assert len(bus.sends) == 1
-    assert "Form error" in str(bus.sends[0]["embed"].description)
+    assert "Form error" in shown(bus.sends[0]["view"])
 
 
 def test_a_module_of_ours_with_its_own_logger_still_reaches_the_channel(bus):
@@ -805,15 +690,6 @@ def test_a_module_of_ours_with_its_own_logger_still_reaches_the_channel(bus):
 
 
 SECRET = "my bank password is hunter2"
-
-
-def shown(embed):
-    return "\n".join(
-        [
-            embed.description or "",
-            *(f"{field.name} {field.value}" for field in embed.fields),
-        ]
-    )
 
 
 def a_message():
@@ -838,8 +714,11 @@ def test_an_error_about_a_message_names_its_length_never_its_text(log_channels):
     The next review found the same in the prefix commands' error handler
     (`Errors.on_command_error`), whose warning quoted the whole message.
 
-    Guaranteed: the error names the guild, the member, the channel and the length of the
-    message, never its text; a prefix command's failure names the command and the length.
+    Since the error card replaced the embed, the card names the member and the server
+    by ID, and the context's channel and length stay in the stored log.
+
+    Guaranteed: the error names the guild and the member, never the message's text; a
+    prefix command's failure names the command and the length.
     """
     message = a_message()
 
@@ -848,10 +727,9 @@ def test_an_error_about_a_message_names_its_length_never_its_text(log_channels):
         context=ErrorContext.from_message(flow="block_links", message=message),
     )
 
-    posted = log_channels.errors.embeds
-    assert len(posted) == 1
-    assert "hunter2" not in shown(posted[0])
-    assert str(len(SECRET)) in shown(posted[0]), "a length is fine"
+    [card] = log_channels.errors.cards
+    assert "hunter2" not in shown(card)
+    assert f"in `{message.guild.id}`" in shown(card), "the server, by its ID"
 
 
 @pytest.mark.regression
@@ -868,10 +746,9 @@ async def test_a_listener_that_fails_on_a_message_never_shows_its_text(
 
     await Events(deps.bot).on_message(a_message())
 
-    shown_anywhere = "\n".join(shown(embed) for embed in log_channels.errors.embeds)
-    assert log_channels.errors.embeds, "the failure still reaches the error channel"
+    shown_anywhere = "\n".join(shown(card) for card in log_channels.errors.cards)
+    assert log_channels.errors.cards, "the failure still reaches the error channel"
     assert "hunter2" not in shown_anywhere
-    assert str(len(SECRET)) in shown_anywhere, "a length is fine"
 
 
 @pytest.mark.regression
@@ -927,8 +804,8 @@ async def test_a_direct_message_reaches_no_admin_channel(
 
     await events_module.Events(SimpleNamespace()).on_message(direct_message(content))
 
-    assert log_channels.errors.embeds == []
-    assert log_channels.logs.embeds == [] and log_channels.calls.embeds == []
+    assert log_channels.errors.messages == []
+    assert log_channels.logs.messages == [] and log_channels.calls.messages == []
     assert [trace for trace in log_channels.traces if trace.is_noteworthy] == []
     assert mock_cache.call_count == 0, "no feature reads the settings of a DM"
 
@@ -967,7 +844,8 @@ def handler():
 
     instance = logger_module.DiscordLogsHandler(bot)
     logger_module.logger.removeHandler(instance)
-    return instance
+    yield instance
+    instance.close()
 
 
 def test_a_huge_log_message_does_not_blow_past_the_embed_limit(handler):
@@ -1130,38 +1008,28 @@ async def test_a_refusal_is_logged_by_its_status_and_the_start_of_its_body(
 
 
 @pytest.fixture
-def log_channel():
-    """The admin log channel, plus the handler pair `LoggerHooks.start` installs."""
-    sends = []
-
-    channel = SimpleNamespace(
-        send=lambda **kwargs: (sends.append(kwargs), _NoopCoroutine())[1]
-    )
-    bot = SimpleNamespace(
-        loop=MagicMock(),
-        config=SimpleNamespace(
-            ADMIN_LOGS_CHANNEL_ID=1,
-            ADMIN_LOGS_ERROR_CHANNEL_ID=2,
-            ADMIN_LOGS_COMMAND_CALL_ID=3,
-            ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID=4,
-        ),
-        get_channel=lambda channel_id: channel,
-        guilds=[object(), object(), object()],
-        user=SimpleNamespace(id=99),
-    )
+def log_channel(monkeypatch):
+    """The admin log channels, plus the handler pair `LoggerHooks.start` installs."""
+    names = ("logs", "errors", "calls", "actions", "files")
+    channels = {name: FakeChannel(name) for name in names}
+    bot = log_bot(channels)
+    bot.guilds = [object(), object(), object()]
+    monkeypatch.setattr(analytics, "_OBSERVERS", list(analytics._OBSERVERS))
+    monkeypatch.setattr(logger_module, "_DELIVERY", None)
 
     trace_service.clear_sinks()
     folding = logger_module.TraceFoldingHandler()
     handler = logger_module.DiscordLogsHandler(bot)
     logger_module.logger.removeHandler(handler)
-    handler.schedule_send = lambda coroutine: coroutine.close()
+    deliveries = Deliveries()
+    handler.schedule_send = deliveries
     logger_module.logger.addHandler(folding)
     logger_module.logger.addHandler(handler)
 
-    yield SimpleNamespace(bot=bot, sends=sends)
+    yield SimpleNamespace(bot=bot, settled=deliveries.settled, **channels)
 
     logger_module.logger.removeHandler(folding)
-    logger_module.logger.removeHandler(handler)
+    handler.close()
     trace_service.clear_sinks()
 
 
@@ -1178,24 +1046,31 @@ def events(log_channel, monkeypatch):
     return events_module.Events(log_channel.bot)
 
 
-def guild_double(guild_id=4242, owner_id=313):
+SERVER_NAME = "Toca do Rukasu"
+
+
+def guild_double(guild_id=4242, owner_id=313, name=SERVER_NAME, audit_logs=None):
     return SimpleNamespace(
         id=guild_id,
+        name=name,
         member_count=120,
         owner=None,
         owner_id=owner_id,
         preferred_locale="pt-BR",
+        audit_logs=audit_logs or audit_log(),
     )
 
 
-def rendered(embed):
-    parts = [embed.title or "", embed.description or ""]
-    parts += [f"{field.name} {field.value}" for field in embed.fields]
-    return "\n".join(parts)
+def every_card(log_channel):
+    """Every card posted to any log channel, as it shows now."""
+    names = ("logs", "errors", "calls", "actions", "files")
+    return [card for name in names for card in getattr(log_channel, name).cards]
 
 
-def embeds(log_channel):
-    return [send["embed"] for send in log_channel.sends if "embed" in send]
+def server_card(log_channel, title):
+    """The text of the one card in the bot actions channel titled `title`."""
+    [card] = [shown(card) for card in log_channel.actions.cards if title in shown(card)]
+    return card
 
 
 async def test_a_guild_removing_keiko_reaches_the_log_channel(
@@ -1228,14 +1103,9 @@ async def test_a_guild_removing_keiko_reaches_the_log_channel(
 
     await events.on_guild_remove(guild)
 
-    posted = embeds(log_channel)
-    assert posted, "the record was written to guild.logs and never posted"
-    left = [
-        embed for embed in posted if embed.title == logconstants.EVENT_LEFT_GUILD_TITLE
-    ]
-    assert len(left) == 1
-    assert "Left guild by 313" in rendered(left[0])
-    assert "4242" in rendered(left[0]), "the message has to say which guild left"
+    left = server_card(log_channel, "Keiko left a server")
+    assert "Owner <@313> in `4242`" in left, "the card says which guild left, by ID"
+    assert "1 feature was on" in left
 
 
 async def test_the_removal_analytics_event_was_never_the_broken_part(deps, events):
@@ -1254,13 +1124,7 @@ async def test_a_guild_adding_keiko_reaches_the_log_channel(deps, events, log_ch
     """
     await events.on_guild_join(guild_double(guild_id=777, owner_id=42))
 
-    joined = [
-        embed
-        for embed in embeds(log_channel)
-        if embed.title == logconstants.EVENT_JOIN_GUILD_TITLE
-    ]
-    assert len(joined) == 1
-    assert "777" in rendered(joined[0])
+    assert "in `777`" in server_card(log_channel, "Keiko joined a server")
 
     await analytics.written()
     joined = await data().events_changes.find_by_guild("777", types=["guild.joined"])
@@ -1274,10 +1138,7 @@ async def test_a_returning_guild_is_still_reported(deps, events, log_channel):
 
     await events.on_guild_join(guild_double(guild_id=777))
 
-    assert any(
-        embed.title == logconstants.EVENT_JOIN_GUILD_TITLE
-        for embed in embeds(log_channel)
-    )
+    assert "in `777`" in server_card(log_channel, "Keiko joined a server")
 
 
 async def test_a_routine_listener_line_still_stays_out_of_the_channel(log_channel):
@@ -1293,7 +1154,7 @@ async def test_a_routine_listener_line_still_stays_out_of_the_channel(log_channe
     async with trace_service.listener("on_message", 4242) as checked:
         await checked.run("block_links", routine())
 
-    assert embeds(log_channel) == []
+    assert every_card(log_channel) == [] and log_channel.logs.messages == []
 
 
 async def test_a_failing_listener_still_reports_as_a_failure(log_channel):
@@ -1303,13 +1164,37 @@ async def test_a_failing_listener_still_reports_as_a_failure(log_channel):
     async with trace_service.listener("on_member_join", 4242) as joined:
         await joined.run("welcome_messages", broken())
 
-    posted = embeds(log_channel)
-    assert posted, "an error was always published, and still is"
-    assert any(
-        logconstants.TRACE_RESULT_FAILURE in rendered(embed)
-        or embed.title == logger_module.outcome_title(logconstants.TRACE_RESULT_FAILURE)
-        for embed in posted
-    )
+    [card] = log_channel.errors.cards
+    assert "RuntimeError: Discord said no" in shown(card), "an error is published"
+
+
+@pytest.mark.regression
+async def test_a_card_discord_refuses_is_reported_out_of_band(
+    log_channel, capsys, caplog
+):
+    """Broke as: an error card, a run card, a day card's edit or the start card that
+    Discord refused ended in `except Exception: pass`, so a log channel could stay
+    silent with nothing saying why.
+    Shared behaviour: the deliveries of `DiscordLogsHandler`. Exposed by: the
+    architecture review of the merged logs and admin branch.
+    Guaranteed: the refusal is written on stderr, as the Loki sink reports its own
+    failures, and never through logging, which would feed the same channel again."""
+
+    async def refused(**_posted):
+        response = SimpleNamespace(status=500, reason="Server Error")
+        raise discord.HTTPException(response, "Discord is down")
+
+    async def broken():
+        raise RuntimeError("Discord said no")
+
+    log_channel.errors.send = refused
+    with caplog.at_level("DEBUG"):
+        async with trace_service.listener("on_member_join", 4242) as joined:
+            await joined.run("welcome_messages", broken())
+        await log_channel.settled()
+
+    assert "[keiko] log card failed: HTTPException" in capsys.readouterr().err
+    assert not [found for found in caplog.records if "log card" in found.getMessage()]
 
 
 def test_the_reported_event_vocabulary_is_the_one_the_channel_renders():
@@ -1331,21 +1216,19 @@ def test_a_silent_trace_with_no_event_line_is_not_noteworthy():
 GUILD_ID = "4242"
 
 
-def left_line(log_channel):
-    left = [
-        embed
-        for embed in embeds(log_channel)
-        if embed.title == logconstants.EVENT_LEFT_GUILD_TITLE
+def left_line(caplog):
+    """The stored line of a server that removed Keiko, with what was on."""
+    [line] = [
+        record.getMessage()
+        for record in caplog.records
+        if "Active commands" in record.getMessage()
     ]
-    assert len(left) == 1
-    return next(
-        line for line in rendered(left[0]).splitlines() if "Active commands" in line
-    )
+    return next(part for part in line.splitlines() if "Active commands" in part)
 
 
 @pytest.mark.regression
 async def test_the_left_guild_line_names_what_was_on_by_its_saved_settings(
-    deps, events, log_channel
+    deps, events, log_channel, caplog
 ):
     """The "Left Guild" message names the features that were on, by the record the bot runs on.
 
@@ -1359,7 +1242,7 @@ async def test_the_left_guild_line_names_what_was_on_by_its_saved_settings(
     Exposed by: the wave 1 review of every reader of the old flags.
 
     Guaranteed: the line lists exactly the features `is_feature_on` calls on before Keiko
-    pauses them, and says "none" when nothing was.
+    pauses them, and says "none" when nothing was; the leave card counts them.
     """
     seed_cog(deps.mongo_client, "block_links", {"guild_id": GUILD_ID, "enabled": False})
     seed_cog(
@@ -1371,21 +1254,55 @@ async def test_the_left_guild_line_names_what_was_on_by_its_saved_settings(
         {"guild_id": GUILD_ID, "enabled": True},
     )
 
-    await events.on_guild_remove(guild_double(guild_id=int(GUILD_ID)))
+    with caplog.at_level("INFO"):
+        await events.on_guild_remove(guild_double(guild_id=int(GUILD_ID)))
 
-    line = left_line(log_channel)
+    line = left_line(caplog)
     assert "welcome_messages" in line
     assert "stream_elements_commands" in line
     assert "block_links" not in line, "paused, so not on"
+    assert "2 features were on" in server_card(log_channel, "Keiko left a server")
 
 
 @pytest.mark.regression
-async def test_a_guild_with_nothing_on_says_none(deps, events, log_channel):
+@pytest.mark.regression
+async def test_a_server_that_left_stayed_the_same_days_on_its_card_and_in_the_report(
+    deps, events, log_channel
+):
+    """Broke as: the leave card counted the days from the join the server's settings
+    kept, while the removal event the Daily report reads counted them from the join
+    the analytics lifetime kept, which a server added before the lifetime existed
+    never had, so the card said "after 21 days" and the report "One left after 0
+    days" for the same server.
+    Shared behaviour: `analytics_reports.guild_snapshot`, the removal's frozen
+    profile, which the leave card now reads too.
+    Exposed by: the Daily report drawn from dev-shaped data in build-e2.
+    Guaranteed: a server whose lifetime has no join counts its days from its
+    settings' join, and the card and the removal event say the same number.
+    """
+    joined = datetime.now(timezone.utc) - timedelta(days=21, hours=3)
+    deps.mongo_client.guild.settings.insert_one(
+        {"_id": "4242", "state": {"present": True, "joined_at": joined}}
+    )
+
+    await events.on_guild_remove(guild_double())
+
+    assert "after 21 days" in server_card(log_channel, "Keiko left a server")
+    await analytics.written()
+    [removed] = await data().events_changes.find_by_guild(
+        "4242", types=["guild.removed"]
+    )
+    assert removed["props"]["days_in_guild"] == 21
+
+
+async def test_a_guild_with_nothing_on_says_none(deps, events, log_channel, caplog):
     seed_cog(deps.mongo_client, "block_links", {"guild_id": GUILD_ID, "enabled": False})
 
-    await events.on_guild_remove(guild_double(guild_id=int(GUILD_ID)))
+    with caplog.at_level("INFO"):
+        await events.on_guild_remove(guild_double(guild_id=int(GUILD_ID)))
 
-    assert "Active commands: none" in left_line(log_channel)
+    assert "Active commands: none" in left_line(caplog)
+    assert "No feature was on" in server_card(log_channel, "Keiko left a server")
 
 
 async def test_the_join_names_an_owner_discord_py_never_cached(
@@ -1399,11 +1316,124 @@ async def test_the_join_names_an_owner_discord_py_never_cached(
     await events.on_guild_join(guild_double(guild_id=778, owner_id=42))
     await events.on_guild_remove(guild_double(guild_id=778, owner_id=42))
 
-    posted = {embed.title: rendered(embed) for embed in embeds(log_channel)}
-    assert "<@42>" in posted[logconstants.EVENT_JOIN_GUILD_TITLE]
-    assert "Left guild by 42" in posted[logconstants.EVENT_LEFT_GUILD_TITLE]
+    assert "Owner <@42>" in server_card(log_channel, "Keiko joined a server")
+    assert "Owner <@42>" in server_card(log_channel, "Keiko left a server")
     stored = deps.mongo_client.guild.settings.find_one({"_id": "778"})
     assert stored["state"]["owner_id"] == "42"
+
+
+INVITER_ID = 55
+NEW_NAME = "Toca nova do Rukasu"
+
+
+def joined_card(log_channel):
+    return server_card(log_channel, "Keiko joined a server")
+
+
+async def joined_event(guild_id):
+    await analytics.written()
+    [event] = await data().events_changes.find_by_guild(
+        guild_id, types=["guild.joined"]
+    )
+    return event
+
+
+def stored_server(deps, guild_id):
+    return deps.mongo_client.guild.settings.find_one({"_id": guild_id})
+
+
+@pytest.mark.regression
+async def test_the_join_records_who_added_keiko(deps, events, log_channel):
+    """Broke as: the join recorded only the server's owner, and its log line named
+    the owner as who invited Keiko, so who added Keiko was never known.
+    Shared behaviour: `Events.on_guild_join`, which reads the audit log's
+    `bot_add` entry once and hands the inviter to `join_guild` and `guild.joined`.
+    Exposed by: the /admin People screen and the Daily report, which count the
+    servers each person added Keiko to.
+    Guaranteed: when the audit log says who added Keiko, the server's settings
+    keep that person, the join event names them as its actor and the join card
+    names them; another bot's entry is never taken for Keiko's.
+    """
+    keiko_id = log_channel.bot.user.id
+    audit = audit_log(bot_added(8, 1234), bot_added(INVITER_ID, keiko_id))
+
+    await events.on_guild_join(
+        guild_double(guild_id=779, owner_id=42, audit_logs=audit)
+    )
+
+    assert stored_server(deps, "779")["state"]["added_by"] == str(INVITER_ID)
+    assert (await joined_event("779"))["actor"] == {
+        "kind": "user",
+        "id": str(INVITER_ID),
+    }
+    assert f"Added by <@{INVITER_ID}> in `779`" in joined_card(log_channel)
+
+
+@pytest.mark.regression
+async def test_a_join_without_view_audit_log_still_completes(deps, events, log_channel):
+    """Broke as: knowing who added Keiko asks Discord for the server's audit log,
+    which a server that did not grant View Audit Log refuses with a 403; left to
+    raise, that refusal would end the join before the server's settings and its
+    join event were saved.
+    Shared behaviour: the inviter read of `Events.on_guild_join`.
+    Exposed by: every install where an admin unticks View Audit Log.
+    Guaranteed: the join completes without it: the settings and the join event are
+    saved, no inviter is stored, the event's actor stays the bot, and the join card
+    is no failure and names the owner.
+    """
+    refused = audit_log(refused=True)
+
+    await events.on_guild_join(
+        guild_double(guild_id=780, owner_id=42, audit_logs=refused)
+    )
+
+    stored = stored_server(deps, "780")
+    assert stored["state"]["present"] is True
+    assert stored["options"]["language"] == "pt-br"
+    assert "added_by" not in stored["state"]
+    assert (await joined_event("780"))["actor"]["kind"] == "bot"
+    assert "Owner <@42> in `780`" in joined_card(log_channel)
+
+
+@pytest.mark.regression
+async def test_the_server_name_is_kept_and_follows_a_rename(deps, events):
+    """Broke as: a server was known only by its ID, so the screens that inspect a
+    server Keiko left had no name to show.
+    Shared behaviour: `join_guild` at join and `Events.on_guild_update`.
+    Exposed by: the /admin server card and People screen.
+    Guaranteed: the server's name is stored when Keiko joins and replaced when the
+    server is renamed.
+    """
+    guild = guild_double(guild_id=781)
+
+    await events.on_guild_join(guild)
+    assert stored_server(deps, "781")["state"]["name"] == SERVER_NAME
+
+    await events.on_guild_update(guild, guild_double(guild_id=781, name=NEW_NAME))
+    assert stored_server(deps, "781")["state"]["name"] == NEW_NAME
+
+
+@pytest.mark.regression
+async def test_no_log_card_holds_the_server_name(deps, events, log_channel):
+    """Broke as: the server's name is stored from now on, and a log card that
+    printed it would put it in the admin log channels, which name a server only by
+    its ID.
+    Shared behaviour: the join, rename and leave listeners of `Events`, posted
+    through `DiscordLogsHandler`.
+    Exposed by: the maintainer's decision that a card never writes a server's name.
+    Guaranteed: no card posted to a log channel holds the server's name, before or
+    after a rename.
+    """
+    audit = audit_log(bot_added(INVITER_ID, log_channel.bot.user.id))
+    guild = guild_double(guild_id=782, audit_logs=audit)
+
+    await events.on_guild_join(guild)
+    await events.on_guild_update(guild, guild_double(guild_id=782, name=NEW_NAME))
+    await events.on_guild_remove(guild)
+
+    posted = [str(card.to_components()) for card in every_card(log_channel)]
+    assert joined_card(log_channel) and server_card(log_channel, "Keiko left")
+    assert [card for card in posted if SERVER_NAME in card or NEW_NAME in card] == []
 
 
 @pytest.fixture
@@ -1775,31 +1805,12 @@ async def test_the_jobs_message_waits_for_the_request_that_handed_it_over(
     )
 
 
-def embeds_posted(log_channels):
-    return (
-        log_channels.logs.embeds
-        + log_channels.errors.embeds
-        + log_channels.calls.embeds
-        + log_channels.actions.embeds
-    )
-
-
-def embed_timeline(embed):
-    return {field.name: field.value for field in embed.fields}["Timeline"]
-
-
-@pytest.fixture
-def stored_documents():
-    """What reached `guild.logs`, read after the request."""
-    handler = logger_module.StoredLogsHandler()
-    yield debug_logs.drain
-    logging.getLogger().removeHandler(handler)
-
-
-@pytest.fixture
-def stored_lines(stored_documents):
-    """The messages of what reached `guild.logs`."""
-    return lambda: [document["message"] for document in stored_documents()]
+def messages_posted(log_channels):
+    """Every message posted to any log channel."""
+    names = ("logs", "errors", "calls", "actions")
+    return [
+        message for name in names for message in getattr(log_channels, name).messages
+    ]
 
 
 @pytest.fixture
@@ -1885,7 +1896,7 @@ def test_the_healthcheck_opens_no_trace(client, log_channels):
 
     assert response.status_code == 200
     assert log_channels.traces == []
-    assert embeds_posted(log_channels) == []
+    assert messages_posted(log_channels) == []
 
 
 @pytest.mark.regression
@@ -1894,7 +1905,7 @@ def test_a_webhook_that_did_its_job_posts_nothing(client, log_channels):
 
     assert response.status_code == 200
     assert len(log_channels.traces) == 1, "the request is still one unit of work"
-    assert embeds_posted(log_channels) == []
+    assert messages_posted(log_channels) == []
 
 
 @pytest.mark.regression
@@ -1909,22 +1920,23 @@ def test_a_webhook_that_only_warned_stays_out_of_discord(log_channels, stored_li
     with webhooks_package.webhook_trace("reminder"):
         logger_module.warn("Unknown reminder title: something")
 
-    assert embeds_posted(log_channels) == []
+    assert messages_posted(log_channels) == []
     assert any("Unknown reminder title" in line for line in stored_lines())
 
 
 @pytest.mark.regression
-def test_a_webhook_that_failed_still_posts_its_error_and_its_trace(log_channels):
-    with webhooks_package.webhook_trace("reminder"):
+def test_a_webhook_that_failed_still_posts_its_error_card_naming_its_run(log_channels):
+    with webhooks_package.webhook_trace("reminder") as trace:
         logger_module.error("reminders-api refused the payload")
 
-    assert len(log_channels.errors.embeds) == 1, "the error keeps a message of its own"
-    [message] = log_channels.logs.embeds
-    assert "reminders-api refused the payload" in embed_timeline(message)
+    [card] = log_channels.errors.cards
+    assert "reminders-api refused the payload" in shown(card)
+    assert f"trace_id `{trace.id}`" in shown(card), "the card names the run to read"
+    assert log_channels.logs.messages == [], "the card is the only message"
 
 
 @pytest.mark.regression
-def test_a_route_that_raises_still_posts_its_error_and_its_trace(
+def test_a_route_that_raises_still_posts_its_error_card(
     client, log_channels, monkeypatch
 ):
     def broken(request):
@@ -1935,10 +1947,9 @@ def test_a_route_that_raises_still_posts_its_error_and_its_trace(
     response = stream_online(client)
 
     assert response.status_code == 500
-    [error] = log_channels.errors.embeds
-    assert "the Twitch secret is not configured" in error.description
-    [message] = log_channels.logs.embeds
-    assert "RuntimeError" in embed_timeline(message)
+    [card] = log_channels.errors.cards
+    assert "RuntimeError: the Twitch secret is not configured" in shown(card)
+    assert log_channels.logs.messages == [], "the card is the only message"
 
 
 @pytest.mark.regression
@@ -1954,10 +1965,9 @@ def test_a_route_that_answers_a_server_error_without_raising_still_posts(
     response = stream_online(client)
 
     assert response.status_code == status
-    [error] = log_channels.errors.embeds
-    assert f"/twitch answered {status}" in error.description
-    [message] = log_channels.logs.embeds
-    assert f"answered {status}" in embed_timeline(message)
+    [card] = log_channels.errors.cards
+    assert f"/twitch answered {status}" in shown(card)
+    assert log_channels.logs.messages == [], "the card is the only message"
 
 
 @pytest.mark.regression
@@ -1976,7 +1986,7 @@ def test_a_route_that_asks_to_be_called_again_later_posts_nothing(
     response = stream_online(client)
 
     assert response.status_code == 503
-    assert embeds_posted(log_channels) == [], (
+    assert messages_posted(log_channels) == [], (
         "a delivery to try again later is not a failure"
     )
     documents = stored_documents()
@@ -1996,7 +2006,7 @@ def test_a_forged_request_posts_nothing_and_is_counted(
     response = stream_online(client)
 
     assert response.status_code == 403
-    assert embeds_posted(log_channels) == [], "a refusal is not a failure"
+    assert messages_posted(log_channels) == [], "a refusal is not a failure"
     assert refusals("/twitch", 403) == before + 1
     lines = stored_lines()
     assert any("Invalid Twitch signature" in line for line in lines)
@@ -2014,7 +2024,7 @@ def test_a_request_refused_by_flask_itself_is_counted_by_its_status(
     response = client.post("/twitch", data="not json", content_type="text/plain")
 
     assert response.status_code == 415
-    assert embeds_posted(log_channels) == []
+    assert messages_posted(log_channels) == []
     assert refusals("/twitch", 415) == before + 1
 
 
@@ -2050,7 +2060,7 @@ async def test_the_jobs_of_a_request_stay_quiet_unless_they_fail(
     await _settle_channels(log_channels, done, 2)
 
     assert done == [1, 2]
-    assert embeds_posted(log_channels) == [], (
+    assert messages_posted(log_channels) == [], (
         "two birthdays and a warning are not messages"
     )
 
@@ -2075,6 +2085,257 @@ async def test_a_job_that_fails_still_posts_its_own_message(log_channels, monkey
         schedule_webhook_job(birthday(2), "birthday reminder 2")
     await _settle_channels(log_channels, done, 2)
 
-    assert len(log_channels.errors.embeds) == 1
-    [message] = log_channels.logs.embeds
-    assert "could not be sent" in embed_timeline(message)
+    [card] = log_channels.errors.cards
+    assert "could not be sent" in shown(card)
+    assert log_channels.logs.messages == [], "the failed job posts its error card only"
+
+
+@pytest.mark.regression
+async def test_a_skip_rule_never_logs_what_was_typed(scenario_factory, stored_lines):
+    """Broke as: the line that says a step was skipped by its `when` rule carried the
+    value it read, so the link an admin typed on block links' card (`twitch.tv`)
+    reached stdout, the log file and the stored logs.
+    Shared behaviour: `explain()` in `app/core/conditions.py`, logged by
+    `log_decision` for every form with a `when`.
+    Exposed by: block links' own link, whose reach question is skipped for a bare
+    website.
+    Guaranteed: the skip is still logged, naming the rule and whether a value was
+    there, and no stored log line holds what was typed.
+    """
+    scenario = await block_links_flow.open_optionals(scenario_factory, "pt-br")
+    await scenario.click(block_links_flow.EXCEPTIONS)
+    await scenario.click(block_links_flow.CUSTOM_LINKS)
+    await block_links_flow.add_link(scenario, "twitch.tv")
+
+    lines = stored_lines()
+    assert any("skipped match_type" in line for line in lines)
+    assert [line for line in lines if "twitch.tv" in line] == []
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize("actions_channel", [4, 0], ids=["bot actions", "system"])
+async def test_join_and_leave_cards_go_to_the_bot_actions_channel(
+    deps, events, log_channel, actions_channel
+):
+    """Broke as: a server joining or leaving was logged inside its listener's trace,
+    so it posted to the system channel although the bot actions channel exists for
+    it. Shared behaviour: `Events.on_guild_join` and `on_guild_remove` and
+    `DiscordLogsHandler.actions_channel`. Exposed by: the log channels' redesign.
+    Guaranteed: the join and leave cards go to the bot actions channel, or to the
+    system channel while none is set.
+    """
+    log_channel.bot.config.ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID = actions_channel
+    guild = guild_double(guild_id=783)
+
+    await events.on_guild_join(guild)
+    await events.on_guild_remove(guild)
+
+    landed = log_channel.actions if actions_channel else log_channel.logs
+    titles = [shown(card).split("\n")[0] for card in landed.cards]
+    assert titles == ["## ➡️ Keiko joined a server", "## 🚪 Keiko left a server"]
+
+
+@pytest.fixture
+def known_servers(deps):
+    """The admin server and one server Keiko is in, as `bot.get_guild` finds them."""
+    admin = create_guild(id=9000, name="Keiko HQ")
+    server = create_guild(id=1001, name="Toca dos Corgis")
+    server.created_at = datetime(2024, 6, 23, tzinfo=timezone.utc)
+    server.integrations = AsyncMock(return_value=[])
+    found = {admin.id: admin, server.id: server}
+    deps.bot.get_guild = found.get
+    deps.bot.config.ADMIN_GUILD_ID = admin.id
+    deps.bot.fetch_user = AsyncMock(return_value=create_member(admin, id=313))
+    return SimpleNamespace(admin=admin, server=server)
+
+
+@pytest.mark.regression
+async def test_inspect_is_refused_to_anyone_who_is_not_an_operator(
+    scenario_factory, known_servers
+):
+    """Broke as: (new with the cards) Inspect and the day card's select sit on
+    messages anyone in the log channels can click, and they open a server's name.
+    Shared behaviour: the message actions the admin command declares. Exposed by:
+    the decision that a card never names a server. Guaranteed: anyone without
+    Administrator on the admin server gets the refusal, privately, and no server's
+    name.
+    """
+    scenario = scenario_factory(locale="en-us", guild=known_servers.admin)
+    scenario.user.guild_permissions = discord.Permissions.none()
+
+    await scenario.click_custom_id("ka:inspect_server:1001")
+    await scenario.pick_custom_id("ks:server_day:2026-12-02", "1001")
+
+    for told in scenario.live_messages[-2:]:
+        texts = card_texts(told.view)
+        assert texts[0] == "### 🔒 Only an Administrator opens /admin"
+        assert "Toca dos Corgis" not in "\n".join(texts)
+    answers = [output for output in scenario.outputs if output["actor"] == "bot"]
+    assert all(answer["ephemeral"] for answer in answers[-2:])
+
+
+def posted_card(view):
+    """A message as Log Inspection reads it: the card's components, no embed."""
+    return SimpleNamespace(components=view.to_components(), embeds=[])
+
+
+@pytest.mark.regression
+async def test_log_inspection_opens_the_server_a_card_names(
+    scenario_factory, known_servers
+):
+    """Broke as: Log Inspection read `message.embeds[0].fields`, and the log cards
+    carry no embed, so inspecting one raised.
+    Shared behaviour: the Log Inspection menu of the admin command, reading
+    `log_cards.servers_on_card`. Exposed by: the log channels' redesign.
+    Guaranteed: on a card about one server it opens that server, read from the card's
+    Inspect button; on a card of several it answers which select to pick in; on an
+    old embed it still reads the fields.
+    """
+    from app.commands.admin.log import Log
+    from app.core import log_cards
+
+    scenario = scenario_factory(locale="en-us", guild=known_servers.admin)
+    scenario.user.guild_permissions = discord.Permissions(administrator=True)
+    run = log_cards.Run("/help", "ran", datetime.now(timezone.utc), "1001", "313")
+    menu = Log(SimpleNamespace())
+
+    await menu.log_inspection(
+        scenario.interaction(), posted_card(log_cards.run_card(run))
+    )
+    assert card_texts(scenario.live_messages[-1].view)[0] == "## 🏠 Toca dos Corgis"
+
+    several = [
+        log_cards.Run("/help", "ran", datetime.now(timezone.utc), guild, "313")
+        for guild in ("1001", "1003")
+    ]
+    day = log_cards.day_card(datetime.now(timezone.utc).date(), several)
+    await menu.log_inspection(scenario.interaction(), posted_card(day))
+    texts = card_texts(scenario.live_messages[-1].view)
+    assert texts == [
+        "### 🔎 This card has 2 servers",
+        "Pick one in See a server's commands, below the card",
+    ]
+
+    old = discord.Embed(title="❌ Command Error")
+    old.add_field(name="Guild ID", value="1001")
+    old.add_field(name="User ID", value="<@313>")
+    await menu.log_inspection(
+        scenario.interaction(), SimpleNamespace(components=[], embeds=[old])
+    )
+    assert card_texts(scenario.live_messages[-1].view)[0] == "## 🏠 Toca dos Corgis", (
+        "an old embed still opens its server"
+    )
+
+
+@pytest.mark.regression
+async def test_an_edit_discord_refuses_waits_for_the_next_window(deps, log_channels):
+    """Broke as: (new with the day card) Discord refuses edits of a message edited
+    too often (30046), and a refusal raised inside the delivery would end its loop.
+    Shared behaviour: the day card editor of `DiscordLogsHandler`. Exposed by: the
+    edit limit Discord applies to old messages. Guaranteed: a refused edit raises
+    nothing, keeps the card to draw again, and the next window's edit lands.
+    """
+    ran = {"command": "/help", "kind": "slash", "outcome": "ran", "duration_ms": 5}
+    for _ in range(2):
+        analytics.record(
+            "command.finished",
+            guild_id="1001",
+            actor=analytics.actor("user", "313"),
+            props=ran,
+        )
+        await log_channels.settled()
+    [day] = log_channels.calls.messages
+    window = LogChannels.DAY_CARD_EDIT_SECONDS
+
+    log_channels.calls.refusing_edits = True
+    await log_channels.handler.edit_dirty_days(time.monotonic() + window)
+    assert "1 command ran" in shown(day.view), "the refused edit changed nothing"
+
+    log_channels.calls.refusing_edits = False
+    await log_channels.handler.edit_dirty_days(time.monotonic() + window)
+    assert "1 command ran" in shown(day.view), "the next try waits for its window"
+    await log_channels.handler.edit_dirty_days(time.monotonic() + 2 * window + 1)
+    assert "2 commands ran" in shown(day.view)
+
+
+@pytest.mark.regression
+async def test_a_restart_keeps_editing_the_same_day_card(deps, log_channels):
+    """Broke as: the day's card lived in memory only, so a restart posted a second
+    card for the same day and its runs went to a second thread.
+    Shared behaviour: the day card of `DiscordLogsHandler`, kept in `guild.messages`.
+    Exposed by: every deploy. Guaranteed: after a restart the next run goes to the
+    thread of the card posted before it, and that card is the one edited.
+    """
+    ran = {"command": "/help", "kind": "slash", "outcome": "ran", "duration_ms": 5}
+    analytics.record(
+        "command.finished",
+        guild_id="1001",
+        actor=analytics.actor("user", "313"),
+        props=ran,
+    )
+    await log_channels.settled()
+
+    analytics.clear_observers()
+    restarted = logger_module.DiscordLogsHandler(log_channels.bot)
+    logger_module.logger.removeHandler(restarted)
+    deliveries = Deliveries()
+    restarted.schedule_send = deliveries
+    analytics.record(
+        "command.finished",
+        guild_id="1001",
+        actor=analytics.actor("user", "313"),
+        props={**ran, "command": "/clear"},
+    )
+    await deliveries.settled()
+    await restarted.edit_dirty_days(
+        time.monotonic() + LogChannels.DAY_CARD_EDIT_SECONDS
+    )
+
+    restarted.close()
+    [day] = log_channels.calls.messages
+    assert len(day.thread.cards) == 2, "the run after the restart joined the thread"
+    assert "2 commands ran" in shown(day.view), "and the same card was edited"
+
+
+@pytest.mark.regression
+async def test_a_second_ready_edits_the_start_card_instead_of_posting(
+    events, log_channel, monkeypatch
+):
+    """Broke as: `on_ready` logged its 14-line banner on every READY, reconnects
+    included, and set `bot.ready_time` again each time, so the system channel got a
+    "started" message per reconnect and /admin's uptime and last restart were wrong.
+    Shared behaviour: `Events.on_ready` and `on_resumed`, the start card of
+    `DiscordLogsHandler`. Exposed by: the log channels' redesign (one card per
+    process). Guaranteed: one start card per process; a READY or a RESUMED after the
+    first edits it with when Keiko came back and how long it was away, and the ready
+    time stays the first one.
+    """
+    bot = log_channel.bot
+    bot.wait_until_ready = AsyncMock()
+    bot.synced = True
+    bot.ready_time = None
+    bot.disconnected_at = None
+    bot.add_view = lambda view: None
+    bot.application = SimpleNamespace(
+        name="Keiko Canary", owner=SimpleNamespace(name="catarse")
+    )
+    bot.status = discord.Status.online
+    bot.activity = discord.Game("Frisbee!")
+    bot.config.APP_VERSION = "dev"
+    bot.guilds = []
+    monkeypatch.setattr(events, "keep_setup_pictures", lambda: None)
+
+    await events.on_ready()
+    await log_channel.settled()
+    first = bot.ready_time
+    bot.disconnected_at = datetime.now(timezone.utc) - timedelta(minutes=2)
+    await events.on_ready()
+    await events.on_resumed()
+    await log_channel.settled()
+
+    [message] = log_channel.logs.messages
+    card = shown(message.view)
+    assert card.startswith("## 🚀 Keiko started")
+    assert "Online, playing Frisbee!" in card
+    assert "🔌 **Reconnected at" in card and "Offline for 2 minutes" in card
+    assert bot.ready_time == first

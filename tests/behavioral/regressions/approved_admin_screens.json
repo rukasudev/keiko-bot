@@ -1,0 +1,1914 @@
+{
+ "hub": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🛠️ Keiko admin"
+       },
+       {
+        "type": 10,
+        "content": "Online for 3 days and 4 hours"
+       },
+       {
+        "type": 10,
+        "content": "-# v1.0.0 in production"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "💗 **83 ms latency**\n-# 183 MB of memory\n📈 **0.8% of commands failed in 30 days**\n-# Last restart on December 6 at 18:48 UTC"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🏠 **Servers**\n-# 6 servers. Find one by name or ID"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Find"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "👤 **People**\n-# Who added Keiko and to which servers"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Find"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "📡 **Subscriptions**\n-# 4 streamers on Twitch and 3 youtubers on YouTube\n> ⚠️ 1 streamer is followed by no server\n> ⚠️ 1 YouTube renewal is duplicated"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Review"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🐶 **Keiko**\n-# Online, showing \"Wagging my tail\". The status rotates"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Edit"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🧪 **Previews**\n-# Post a welcome, a level up, the digest or the podium"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Post"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • /admin find: opens a server or a person by name or ID"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Today's log",
+      "emoji": {
+       "name": "📄"
+      }
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Sync commands",
+      "emoji": {
+       "name": "🔄"
+      }
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Restart",
+      "emoji": {
+       "name": "♻️"
+      }
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "hub_problem": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🛠️ Keiko admin"
+       },
+       {
+        "type": 10,
+        "content": "Online for 3 days and 4 hours"
+       },
+       {
+        "type": 10,
+        "content": "-# v1.0.0 in production"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "> ⚠️ Analytics are not being saved: 120 events dropped in the last hour"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "💗 **83 ms latency**\n-# 183 MB of memory\n📈 **0.8% of commands failed in 30 days**\n-# Last restart on December 6 at 18:48 UTC"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🏠 **Servers**\n-# 6 servers. Find one by name or ID"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Find"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "👤 **People**\n-# Who added Keiko and to which servers"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Find"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "📡 **Subscriptions**\n-# 4 streamers on Twitch and 3 youtubers on YouTube\n> ⚠️ 1 streamer is followed by no server\n> ⚠️ 1 YouTube renewal is duplicated"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Review"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🐶 **Keiko**\n-# Online, showing \"Wagging my tail\". The status rotates"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Edit"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🧪 **Previews**\n-# Post a welcome, a level up, the digest or the podium"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Post"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • /admin find: opens a server or a person by name or ID"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Today's log",
+      "emoji": {
+       "name": "📄"
+      }
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Sync commands",
+      "emoji": {
+       "name": "🔄"
+      }
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Restart",
+      "emoji": {
+       "name": "♻️"
+      }
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "server": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🏠 Toca dos Corgis"
+       },
+       {
+        "type": 10,
+        "content": "Owner <@771000000000000001>. 1,840 members"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/icons/1001/fake.png"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "📦 **20 deliveries in 9 days**\n-# The last one was yesterday"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "## Settings"
+     },
+     {
+      "type": 10,
+      "content": "**Added** on December 1\n**Language** Portuguese\n**Timezone** America/Sao_Paulo\n**Prefix** ks!"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "## Features (2 of 12 on)"
+     },
+     {
+      "type": 10,
+      "content": "✅ **Welcome Messages**\n-# On for 3 days\n✅ **Link Blocking**\n-# On for 1 week"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "## Latest events"
+     },
+     {
+      "type": 10,
+      "content": "-# Times in UTC\n`Dec 9 21:14` ✅ Link Blocking setup completed in 48 seconds\n`Dec 9 21:13` ⚠️ Link Blocking refused a custom link\n`Dec 8 10:02` 🔧 Welcome Messages changed\n`Dec 1 18:40` 👋 Greeting sent with 4 features offered\n`Dec 1 18:40` ➡️ Keiko joined"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • The last 90 days. Settings stay when the analytics are forgotten"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "History",
+      "emoji": {
+       "name": "📜"
+      }
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Full timeline",
+      "emoji": {
+       "name": "🧭"
+      }
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Forget analytics",
+      "emoji": {
+       "name": "🗑️"
+      }
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "forget_question": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 16711680,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🗑️ Forget the analytics of Toca dos Corgis?"
+       },
+       {
+        "type": 10,
+        "content": "Keiko erases 10 events, 1 monthly bucket, 1 profile and 0 traces of this server"
+       },
+       {
+        "type": 10,
+        "content": "-# Its settings and features stay as they are"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 4,
+      "label": "Forget"
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Cancel"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "forget_done": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### 🗑️ Forgot the analytics of Toca dos Corgis"
+     },
+     {
+      "type": 10,
+      "content": "Erased 10 events, 1 monthly bucket and 1 profile"
+     },
+     {
+      "type": 10,
+      "content": "-# Its settings and features stay as they are"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "people": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 👤 lucas"
+       },
+       {
+        "type": 10,
+        "content": "Added Keiko to 2 servers"
+       },
+       {
+        "type": 10,
+        "content": "-# Account created on June 23, 2024"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/avatars/771000000000000001/fake.png"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🏠 **Toca dos Corgis**\n-# Added on December 1. 1,840 members and 2 features on"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Open"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🏠 **Clube do Livro**\n-# Added 3 weeks ago. 212 members and no feature on"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Open"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • /admin find: opens this card by name or ID"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "people_owner": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 👤 lucas"
+       },
+       {
+        "type": 10,
+        "content": "Added Keiko to 1 server and owns 1 more"
+       },
+       {
+        "type": 10,
+        "content": "-# Account created on June 23, 2024"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/avatars/771000000000000001/fake.png"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🏠 **Toca dos Corgis**\n-# Added on December 1. 1,840 members and 2 features on"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Open"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🏠 **Clube do Livro**\n-# Owner. Keiko joined 3 weeks ago. 212 members and no feature on"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Open"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • /admin find: opens this card by name or ID"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "subscriptions": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 📡 Subscriptions"
+       },
+       {
+        "type": 10,
+        "content": "What Keiko follows outside Discord"
+       },
+       {
+        "type": 10,
+        "content": "-# Each number is how many servers follow it"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "## Twitch (4)"
+     },
+     {
+      "type": 10,
+      "content": "🟣 **gaules**\n-# 1 server\n🟣 **alanzoka**\n-# 1 server\n🟣 **loud_coringa**\n-# 1 server\n> ⚠️ casimiro is followed by no server"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "## YouTube renewals (3)"
+     },
+     {
+      "type": 10,
+      "content": "▶️ **mrbeast**\n-# 2 servers\n▶️ **felipeneto**\n-# 1 server\n> ⚠️ pewdiepie is followed by no server\n> ⚠️ mrbeast has 2 reminders and 1 is a duplicate"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Sync",
+      "emoji": {
+       "name": "🔄"
+      }
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "subscriptions_question": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 16711680,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🔄 Remove 3 subscriptions nobody needs?"
+       },
+       {
+        "type": 10,
+        "content": "casimiro on Twitch, followed by no server\nThe YouTube renewal of pewdiepie, followed by no server\nThe duplicate renewal of mrbeast"
+       },
+       {
+        "type": 10,
+        "content": "-# 3 streamers and 2 youtubers stay as they are"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 4,
+      "label": "Remove 3"
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Cancel"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "subscriptions_done": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### ✅ Subscriptions synced"
+     },
+     {
+      "type": 10,
+      "content": "Stopped following casimiro on Twitch and deleted 2 YouTube renewals"
+     },
+     {
+      "type": 10,
+      "content": "-# 3 streamers on Twitch and 2 youtubers with 2 reminders now"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "keiko": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🐶 Keiko"
+       },
+       {
+        "type": 10,
+        "content": "What everyone sees beside Keiko's name, and where it writes its logs"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698994160242739/KEIKO_DEFAULT.png?ex=665d566a&is=665c04ea&hm=5b3fe0e80b2a83e0e88b5bded1db17a6b98b4661e175b460b3e6e4a27d59711e&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🟢 **Status**\n-# Online"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Edit",
+       "emoji": {
+        "name": "✏️"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🎮 **Activity**\n-# Playing Wagging my tail"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Edit",
+       "emoji": {
+        "name": "✏️"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🔁 **Rotation**\n-# On. A new line from presence.yml every few minutes"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Pin this one",
+       "emoji": {
+        "name": "📌"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "**📺 Operator channels**\n-# System logs in <#1300000000000000012>\n-# Command calls in <#1300000000000000013>\n-# Errors in <#1300000000000000014>\n-# Bot actions in <#1300000000000000017>\n-# Log files in <#1300000000000000015>\n-# Reports in <#1300000000000000011>\n-# Pictures in <#1300000000000000016>"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Edit",
+       "emoji": {
+        "name": "✏️"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • Saved in keiko.settings. A restart reads the same values"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "keiko_pinned": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🐶 Keiko"
+       },
+       {
+        "type": 10,
+        "content": "What everyone sees beside Keiko's name, and where it writes its logs"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698994160242739/KEIKO_DEFAULT.png?ex=665d566a&is=665c04ea&hm=5b3fe0e80b2a83e0e88b5bded1db17a6b98b4661e175b460b3e6e4a27d59711e&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🟢 **Status**\n-# Online"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Edit",
+       "emoji": {
+        "name": "✏️"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🎮 **Activity**\n-# Playing Wagging my tail"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Edit",
+       "emoji": {
+        "name": "✏️"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🔁 **Rotation**\n-# Off. This status stays until you rotate again"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Rotate again",
+       "emoji": {
+        "name": "🔁"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "**📺 Operator channels**\n-# System logs in <#1300000000000000012>\n-# Command calls in <#1300000000000000013>\n-# Errors in <#1300000000000000014>\n-# Bot actions in <#1300000000000000017>\n-# Log files in <#1300000000000000015>\n-# Reports in <#1300000000000000011>\n-# Pictures in <#1300000000000000016>"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 2,
+       "label": "Edit",
+       "emoji": {
+        "name": "✏️"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • Saved in keiko.settings. A restart reads the same values"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "keiko_status": {
+  "modal": {
+   "title": "Keiko's status",
+   "components": [
+    {
+     "type": 18,
+     "label": "Status",
+     "component": {
+      "type": 3,
+      "options": [
+       {
+        "label": "Online",
+        "value": "online",
+        "default": true,
+        "emoji": {
+         "name": "🟢"
+        }
+       },
+       {
+        "label": "Idle",
+        "value": "idle",
+        "emoji": {
+         "name": "🌙"
+        }
+       },
+       {
+        "label": "Do not disturb",
+        "value": "dnd",
+        "emoji": {
+         "name": "⛔"
+        }
+       },
+       {
+        "label": "Invisible",
+        "value": "invisible",
+        "emoji": {
+         "name": "⚫"
+        }
+       }
+      ]
+     },
+     "description": "What everyone sees beside Keiko's name"
+    }
+   ]
+  }
+ },
+ "keiko_activity": {
+  "modal": {
+   "title": "Keiko's activity",
+   "components": [
+    {
+     "type": 18,
+     "label": "Type",
+     "component": {
+      "type": 3,
+      "options": [
+       {
+        "label": "Playing",
+        "value": "0",
+        "default": true
+       },
+       {
+        "label": "Listening to",
+        "value": "2"
+       },
+       {
+        "label": "Watching",
+        "value": "3"
+       },
+       {
+        "label": "Competing in",
+        "value": "5"
+       }
+      ]
+     }
+    },
+    {
+     "type": 18,
+     "label": "Text",
+     "component": {
+      "type": 4,
+      "style": 1,
+      "label": null,
+      "value": "Wagging my tail",
+      "max_length": 128
+     },
+     "description": "Saving it pins this line and stops the rotation"
+    }
+   ]
+  }
+ },
+ "keiko_channels": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "## ✏️ Operator channels"
+     },
+     {
+      "type": 10,
+      "content": "Where Keiko writes each kind of log"
+     },
+     {
+      "type": 10,
+      "content": "-# Each pick saves on its own"
+     },
+     {
+      "type": 10,
+      "content": "**System logs**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 8,
+        "required": false,
+        "channel_types": [
+         0
+        ],
+        "default_values": [
+         {
+          "type": "channel"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": 10,
+      "content": "**Command calls**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 8,
+        "required": false,
+        "channel_types": [
+         0
+        ],
+        "default_values": [
+         {
+          "type": "channel"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": 10,
+      "content": "**Errors**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 8,
+        "required": false,
+        "channel_types": [
+         0
+        ],
+        "default_values": [
+         {
+          "type": "channel"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": 10,
+      "content": "**Bot actions**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 8,
+        "required": false,
+        "channel_types": [
+         0
+        ],
+        "default_values": [
+         {
+          "type": "channel"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": 10,
+      "content": "**Log files**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 8,
+        "required": false,
+        "channel_types": [
+         0
+        ],
+        "default_values": [
+         {
+          "type": "channel"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": 10,
+      "content": "**Reports from /report**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 8,
+        "required": false,
+        "channel_types": [
+         0
+        ],
+        "default_values": [
+         {
+          "type": "channel"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": 10,
+      "content": "**Pictures**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 8,
+        "required": false,
+        "channel_types": [
+         0
+        ],
+        "default_values": [
+         {
+          "type": "channel"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "keiko_saved": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### ✅ Saved"
+     },
+     {
+      "type": 10,
+      "content": "Keiko is idle now"
+     },
+     {
+      "type": 10,
+      "content": "-# Everyone sees it beside Keiko's name"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "previews": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🧪 Previews"
+       },
+       {
+        "type": 10,
+        "content": "Posts a real card in a channel of Keiko HQ"
+       },
+       {
+        "type": 10,
+        "content": "-# Gives no XP and no role, and saves nothing"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698994160242739/KEIKO_DEFAULT.png?ex=665d566a&is=665c04ea&hm=5b3fe0e80b2a83e0e88b5bded1db17a6b98b4661e175b460b3e6e4a27d59711e&"
+       }
+      }
+     },
+     {
+      "type": 10,
+      "content": "**Card**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 3,
+        "options": [
+         {
+          "label": "Welcome",
+          "value": "welcome",
+          "default": true,
+          "description": "The server's greeting, as if the member joined",
+          "emoji": {
+           "name": "👋"
+          }
+         },
+         {
+          "label": "Level up",
+          "value": "level_up",
+          "description": "The real card, for a level you pick",
+          "emoji": {
+           "name": "⬆️"
+          }
+         },
+         {
+          "label": "Daily level digest",
+          "value": "digest",
+          "description": "The day's level ups, with made-up levels",
+          "emoji": {
+           "name": "🗓️"
+          }
+         },
+         {
+          "label": "Podium",
+          "value": "podium",
+          "description": "The ranking's first page, with made-up XP",
+          "emoji": {
+           "name": "🏆"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": 10,
+      "content": "**Member**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 5,
+        "required": false,
+        "default_values": [
+         {
+          "type": "user"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": 10,
+      "content": "**Channel**"
+     },
+     {
+      "type": 1,
+      "components": [
+       {
+        "type": 8,
+        "required": false,
+        "channel_types": [
+         0
+        ],
+        "default_values": [
+         {
+          "type": "channel"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 1,
+      "label": "Post",
+      "emoji": {
+       "name": "📨"
+      }
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "previews_done": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### 🧪 Posted the welcome"
+     },
+     {
+      "type": 10,
+      "content": "For <@771> in <#100>"
+     },
+     {
+      "type": 10,
+      "content": "-# Nothing was saved"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Jump to message",
+      "url": "https://discord.com/channels/4242/100/1"
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "restart_question": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 16711680,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## ♻️ Restart Keiko?"
+       },
+       {
+        "type": 10,
+        "content": "Keiko closes and Docker starts it again"
+       },
+       {
+        "type": 10,
+        "content": "-# Online for 3 days and 4 hours. Last restart on December 6 at 18:48 UTC"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 4,
+      "label": "Restart"
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Cancel"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "todays_log": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### 📄 Today's log"
+     },
+     {
+      "type": 10,
+      "content": "December 10, from 00:00 UTC until now"
+     },
+     {
+      "type": 13,
+      "file": {
+       "url": "attachment://keiko_log.log"
+      }
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "todays_log_big": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### 📄 Today's log"
+     },
+     {
+      "type": 10,
+      "content": "December 10, from 00:00 UTC until now"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "> ⚠️ Today's log is 12 MB, over the 8 MB Keiko can attach"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open today in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?day=2026-12-10"
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "sync_done": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### 🔄 Commands synced"
+     },
+     {
+      "type": 10,
+      "content": "13 global commands and 3 in Keiko HQ"
+     },
+     {
+      "type": 10,
+      "content": "-# /admin, Log Inspection and User Inspect"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "admin_refusal": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 16711680,
+    "components": [
+     {
+      "type": 10,
+      "content": "### 🔒 Only an Administrator opens /admin"
+     },
+     {
+      "type": 10,
+      "content": "Ask someone with Administrator in Keiko HQ"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "find_modal": {
+  "modal": {
+   "title": "Find",
+   "components": [
+    {
+     "type": 18,
+     "label": "Name or ID",
+     "component": {
+      "type": 4,
+      "style": 1,
+      "label": null,
+      "placeholder": "Toca dos Corgis",
+      "max_length": 100
+     },
+     "description": "A server or a person"
+    }
+   ]
+  }
+ },
+ "find_refusal": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### 🔎 Nothing found for corgi club"
+     },
+     {
+      "type": 10,
+      "content": "No server or person has that name or ID"
+     },
+     {
+      "type": 10,
+      "content": "-# Try a part of the server's name, or an ID"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Back"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "inspection_refusal": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### 🔎 This card has 2 servers"
+     },
+     {
+      "type": 10,
+      "content": "Pick one in See a server's commands, below the card"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ }
+}

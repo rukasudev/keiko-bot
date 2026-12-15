@@ -11,9 +11,9 @@ command never is. Reference: docs/analytics.md
 
 import asyncio
 import builtins
-import contextlib
 import queue
-from collections.abc import AsyncIterator, Callable, Mapping
+import re
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from functools import cache
 from pathlib import Path
@@ -36,7 +36,6 @@ from pydantic import (
 
 from app.constants import Commands as constants
 from app.core.commands import Open, strict_yaml
-from app.core.threads import to_thread
 from app.core.trace import current_trace, drain_runs
 
 CATALOG_FILE = Path(__file__).resolve().parent.parent / "analytics" / "catalog.yml"
@@ -69,11 +68,17 @@ def register_observer(observer: Callable[[dict[str, Any]], None]) -> None:
         _OBSERVERS.append(observer)
 
 
+def unregister_observer(observer: Callable[[dict[str, Any]], None]) -> None:
+    """Stop telling `observer` of the events recorded."""
+    if observer in _OBSERVERS:
+        _OBSERVERS.remove(observer)
+
+
 def clear_observers() -> None:
     _OBSERVERS.clear()
 
 
-Collection = Literal["changes", "activity", "interactions", "none"]
+Collection = Literal["changes", "activity", "interactions", "commands", "none"]
 ActorKind = Literal["user", "bot", "job"]
 Scope = Literal["server", "keiko"]
 Timestamp = Literal["$ts"]
@@ -196,8 +201,8 @@ class EventDeclaration(CatalogNode):
     )
     collection: Collection = Field(
         description="Says where the event lands: `changes` written at once and kept, "
-        "`activity` and `interactions` in the writer's batch for their TTL, `none` "
-        "counted with no document.",
+        "`activity` and `interactions` in the writer's batch for their TTL, `commands` "
+        "in the writer's batch and kept, `none` counted with no document.",
         json_schema_extra={"role": "data"},
     )
     description: Prose = Field(
@@ -224,8 +229,9 @@ class EventDeclaration(CatalogNode):
     )
     private_props: tuple[StrictStr, ...] = Field(
         default=(),
-        description="Keeps these props in the database and out of the monthly archive; "
-        "the edge case it serves is a value a member wrote, such as a link's address.",
+        description="Keeps these props in the database and out of the monthly archive, "
+        "each string cut at 100 characters; the edge case it serves is a value a member "
+        "wrote, such as a link's address or a value Keiko refused.",
         examples=[["link"]],
         json_schema_extra={"role": "behavior"},
     )
@@ -240,7 +246,7 @@ class EventDeclaration(CatalogNode):
         default="server",
         description="Says what the event is about: `server` names the call's or the "
         "trace's server, `keiko` is Keiko itself and names no server whatever the "
-        "trace's; only `keiko.settings_changed` is `keiko`.",
+        "trace's.",
         json_schema_extra={"role": "data"},
     )
     tally: Tally | None = Field(
@@ -254,6 +260,13 @@ class EventDeclaration(CatalogNode):
         default=None,
         description="Says how the writer advances the server's `analytics.lifetime` "
         "with the event.",
+        json_schema_extra={"role": "behavior"},
+    )
+    run_line: Prose | None = Field(
+        default=None,
+        description="Gives the line, in English, that the card of the run which "
+        "recorded the event shows in the log channels, in place of `Ran <command>`.",
+        examples=["Opened the help"],
         json_schema_extra={"role": "behavior"},
     )
 
@@ -374,10 +387,14 @@ def record(
     actor: Mapping[str, Any] | None = None,
     props: Mapping[str, Any] | None = None,
     session_id: str | None = None,
+    trace_id: str | None = None,
 ) -> dict[str, Any] | None:
-    """Record one event. Never raises, never blocks the loop, never retries."""
+    """Record one event, under `trace_id` when the run it ends was traced apart.
+    Never raises, never blocks the loop, never retries."""
     try:
-        return _record(event_type, guild_id, cog, actor, dict(props or {}), session_id)
+        return _record(
+            event_type, guild_id, cog, actor, dict(props or {}), session_id, trace_id
+        )
     except Exception:
         _STATS["dropped"] += 1
         return None
@@ -390,6 +407,7 @@ def _record(
     who: Mapping[str, Any] | None,
     props: dict[str, Any],
     session_id: str | None,
+    trace_id: str | None = None,
 ) -> dict[str, Any] | None:
     declaration = events_catalog().get(event_type)
     if declaration is None:
@@ -403,6 +421,8 @@ def _record(
     envelope = _build_envelope(
         event_type, declaration, guild_id, cog, who, props, session_id
     )
+    if trace_id:
+        envelope["trace_id"] = trace_id
     if is_change:
         _write_change(dict(envelope))
     if not _ENABLED:
@@ -459,7 +479,9 @@ def _build_envelope(
         "actor": _actor(declaration, who, trace),
         "trace_id": trace.id if trace else None,
         "session_id": session_id or (trace.session_id if trace else None),
-        "props": sanitize_props(_declared_props(declaration, props)),
+        "props": sanitize_props(
+            _declared_props(declaration, props), declaration.private_props
+        ),
         "v": declaration.version,
     }
 
@@ -534,88 +556,52 @@ def _valid_source(source: str | None) -> str | None:
     return source if source in sources_catalog() else None
 
 
-def sanitize_props(props: dict[str, Any]) -> dict[str, Any]:
-    """Only low-cardinality scalars survive; free text never becomes a property."""
+def sanitize_props(
+    props: dict[str, Any], private: tuple[str, ...] = ()
+) -> dict[str, Any]:
+    """Only low-cardinality scalars survive; free text never becomes a property, and a
+    private prop keeps at most `ANALYTICS_PRIVATE_VALUE_LENGTH` characters."""
     clean: dict[str, Any] = {}
     for key, value in props.items():
         if len(clean) >= constants.ANALYTICS_MAX_PROPS:
             break
-        safe = _sanitize_value(value)
+        length = (
+            constants.ANALYTICS_PRIVATE_VALUE_LENGTH
+            if key in private
+            else constants.ANALYTICS_MAX_VALUE_LENGTH
+        )
+        safe = _sanitize_value(value, length)
         if safe is not None:
             clean[key] = safe
     return clean
 
 
-def _sanitize_value(value: Any) -> Any:
+def _sanitize_value(value: Any, length: int) -> Any:
     if isinstance(value, bool) or isinstance(value, int) or isinstance(value, float):
         return value
 
     if isinstance(value, str):
-        return value[: constants.ANALYTICS_MAX_VALUE_LENGTH]
+        return value[:length]
 
     if isinstance(value, (list, tuple, set)):
         items = [
-            str(item)[: constants.ANALYTICS_MAX_VALUE_LENGTH]
-            for item in list(value)[: constants.ANALYTICS_MAX_PROPS]
+            str(item)[:length] for item in list(value)[: constants.ANALYTICS_MAX_PROPS]
         ]
         return items or None
     return None
 
 
-def count_attempt(guild_id: Any, feature: str) -> int:
-    """How many times this guild opened this feature in the last 24 hours.
-
-    Answers "why did they run it again" on the log message you already read,
-    instead of asking you to correlate two of them by hand.
-    """
-    if not guild_id or not feature:
-        return 0
-
-    from app.core import cache
-
-    try:
-        return (
-            cache.increment_redis_key_with_expiration(
-                constants.REDIS_ATTEMPTS_WINDOW.format(
-                    guild_id=guild_id, feature=feature
-                ),
-                1,
-                constants.ANALYTICS_ATTEMPTS_WINDOW_SECONDS,
-            )
-            or 0
-        )
-    except Exception:
-        return 0
+def run_line(event_type: str) -> str | None:
+    """The line a run's card shows for `event_type`; None when it shows none."""
+    declaration = events_catalog().get(event_type)
+    return declaration.run_line if declaration is not None else None
 
 
-def describe_attempt(attempt: int, feature: str) -> str | None:
-    if attempt < 2:
-        return None
-    return f"⚠️ {attempt}º run of `{feature}` by this guild in the last 24h"
-
-
-@contextlib.asynccontextmanager
-async def counting_attempt(
-    trace: Any, guild_id: Any, feature: str | None
-) -> AsyncIterator[None]:
-    """Counts this attempt in a thread while the command runs, and writes its footnote
-    on the trace once the command is done, whether it finished or raised."""
-    if not feature:
-        yield
-        return
-
-    attempts = asyncio.ensure_future(to_thread(count_attempt, guild_id, feature))
-    try:
-        yield
-    finally:
-        trace.footnote = describe_attempt(await _counted(attempts), feature)
-
-
-async def _counted(attempts: "asyncio.Future[int]") -> int:
-    try:
-        return await attempts
-    except Exception:
-        return 0
+def mark_trace(interaction: Any, trace: Any) -> None:
+    """Stamp the interaction with the trace its command ran in, for the run's end."""
+    extras = getattr(interaction, "extras", None)
+    if extras is not None:
+        extras["keiko_trace"] = trace.id
 
 
 def resolve_source(interaction: Any) -> str:
@@ -629,6 +615,97 @@ def mark_source(interaction: Any, source: str) -> None:
     extras = getattr(interaction, "extras", None)
     if extras is not None:
         extras["keiko_source"] = source
+
+
+def finished(
+    interaction: Any,
+    kind: str,
+    outcome: str,
+    *,
+    command: str | None = None,
+    cog: str | None = None,
+    action: str | None = None,
+    reason: str | None = None,
+    error_type: str | None = None,
+) -> None:
+    """Record the run `interaction` started as `command.finished`, once: a second call
+    for the same interaction, or one after a form session took the run, adds nothing."""
+    extras = getattr(interaction, "extras", None)
+    if extras is not None and extras.get("keiko_run"):
+        return
+
+    if extras is not None:
+        extras["keiko_run"] = True
+    started = getattr(interaction, "created_at", None)
+    elapsed = (
+        int((datetime.now(timezone.utc) - started).total_seconds() * 1000)
+        if isinstance(started, datetime)
+        else None
+    )
+    record(
+        "command.finished",
+        guild_id=getattr(interaction, "guild_id", None),
+        cog=cog,
+        trace_id=(extras or {}).get("keiko_trace"),
+        actor=actor("user", getattr(getattr(interaction, "user", None), "id", None)),
+        props={
+            "command": command,
+            "kind": kind,
+            "source": resolve_source(interaction),
+            "action": action,
+            "outcome": outcome,
+            "reason": reason,
+            "error_type": error_type,
+            "duration_ms": elapsed,
+        },
+    )
+
+
+def taken_by_session(interaction: Any) -> None:
+    """The run `interaction` started is a form session's, whose end records it."""
+    extras = getattr(interaction, "extras", None)
+    if extras is not None:
+        extras["keiko_run"] = True
+
+
+def resolve_control(custom_id: str, items: Sequence[type]) -> str | None:
+    """The control a component's custom id names: `action:<name>` for a routed button,
+    `select:<name>` for a routed select, the snake-case class of the persistent item
+    whose template matches; None for an id no item names."""
+    head, _, rest = custom_id.partition(":")
+    routed = {"ka": "action", "ks": "select"}.get(head)
+    if routed is not None:
+        name = rest.partition(":")[0]
+        return f"{routed}:{name}" if name else None
+
+    for item in items:
+        template = getattr(item, "__discord_ui_compiled_template__", None)
+        if template is not None and template.fullmatch(custom_id):
+            return snake_case(item.__name__)
+    return None
+
+
+def clicked(interaction: Any, control: str) -> None:
+    """Record one `component.clicked` for a control of a view whose items carry no
+    fixed id, named by its button in the design catalog."""
+    trace = current_trace()
+    extras = getattr(interaction, "extras", None) or {}
+    record(
+        "component.clicked",
+        guild_id=getattr(interaction, "guild_id", None),
+        actor=actor("user", getattr(getattr(interaction, "user", None), "id", None)),
+        props={
+            "control": control,
+            "command": trace.command if trace else None,
+            "source": extras.get("keiko_source"),
+        },
+    )
+
+
+def snake_case(name: str) -> str:
+    """A class or event name as the control words analytics keeps: `PageTurned` is
+    `page_turned`."""
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
 
 
 def record_value(guild_id: Any, feature: str, outcome: str = "ok") -> None:

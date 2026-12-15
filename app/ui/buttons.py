@@ -85,18 +85,6 @@ class BackButton(discord.ui.Button):
         )
 
 
-class HistoryButton(discord.ui.Button):
-    def __init__(self, callback: Callable, locale: str) -> None:
-        self.callback = callback
-        self.desc = ml("buttons.history.description", locale=locale)
-        shown = design.button("history")
-        super().__init__(
-            label=ml("buttons.history.label", locale=locale),
-            emoji=shown.emoji or None,
-            style=button_style(shown.style),
-        )
-
-
 class SupportButton(discord.ui.Button):
     """A link to Keiko's official server, where the team answers."""
 

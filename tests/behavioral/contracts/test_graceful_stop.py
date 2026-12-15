@@ -34,13 +34,16 @@ while a fake bot runs.
 """
 
 import asyncio
+import gzip
 import importlib
+import json
 import logging
 import os
 import signal
 import sys
 import threading
 import time
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -48,11 +51,15 @@ import discord
 import pytest
 
 import app.data as data_layer
+from app import logger
 from app.bot import DiscordBot
 from app.constants import DBConfigs, Dependencies, LogTypes
 from app.core import analytics, analytics_writer, debug_logs, tallies, threads
 from app.data import data, wait
+from app.integrations import loki
 from tests.generators.events import record_event
+from tests.mocks.loki import CONFIG as LOKI_CONFIG
+from tests.mocks.r2 import R2_CONFIG, FakeS3
 
 bot_module = importlib.import_module("app.bot")
 
@@ -274,11 +281,15 @@ def stored(deps, monkeypatch):
     async def persist(events):
         written.events.extend(events)
 
-    async def insert_logs(logs):
-        written.logs.extend(logs)
+    def push(_stack, entries):
+        written.logs.extend(json.loads(entry.line) for entry in entries)
+        return 204
 
     monkeypatch.setattr(analytics_writer, "persist", persist)
-    monkeypatch.setattr(deps.data.guild_logs, "insert_logs", insert_logs)
+    monkeypatch.setattr(loki, "push", push)
+    debug_logs.configure(
+        SimpleNamespace(**LOKI_CONFIG, DEBUG_LOGS_ENABLED=True, is_prod=lambda: False)
+    )
 
     def end_process(code):
         written.exits.append((code, len(written.events), len(written.logs)))
@@ -311,7 +322,10 @@ def console(capfd):
     root = logging.getLogger()
     handlers, level = list(root.handlers), root.level
     config = SimpleNamespace(
-        is_debug=lambda: False, is_prod=lambda: False, DEBUG_LOGS_ENABLED=True
+        **LOKI_CONFIG,
+        is_debug=lambda: False,
+        is_prod=lambda: False,
+        DEBUG_LOGS_ENABLED=True,
     )
 
     def start():
@@ -348,10 +362,11 @@ def flushing_cog(task):
             get_task=lambda: task, stop=MagicMock(), cancel=MagicMock()
         ),
         send_weekly_digest=MagicMock(),
-        export_daily_logs=MagicMock(),
+        upload_log_files=MagicMock(),
         archive_months=MagicMock(),
         measure_guild_sizes=MagicMock(),
         post_daily_backup=MagicMock(),
+        bot=SimpleNamespace(config=SimpleNamespace(**R2_CONFIG)),
     )
     loops._finish_flush = lambda: Analytics._finish_flush(loops)
     return loops
@@ -626,14 +641,14 @@ def test_the_ready_line_is_stored_once_and_never_posted_to_discord(
     sigterm, stored, discord_logs
 ):
     """The events cog already posts the startup message to the admin channel. The
-    ready line is for the console, `guild.logs` and the deploy check, so it is logged
+    ready line is for the console, Loki and the deploy check, so it is logged
     inside a quiet trace: dropping `quiet=True` or the trace posts a second message."""
     from app.logger import StoredLogsHandler
 
     root = logging.getLogger()
     root.addHandler(discord_logs.handler)
     stored_logs = StoredLogsHandler(
-        SimpleNamespace(DEBUG_LOGS_ENABLED=True, is_prod=lambda: False)
+        SimpleNamespace(**LOKI_CONFIG, DEBUG_LOGS_ENABLED=True, is_prod=lambda: False)
     )
     try:
         bot_module.run(ReadyBot(), "token")
@@ -732,6 +747,36 @@ async def test_unloading_the_analytics_cog_writes_both_queues(stored):
 
     assert len(stored.events) == 1 and len(stored.logs) == 1
     assert stored.exits == []
+
+
+async def test_unloading_the_analytics_cog_uploads_the_hour_under_way(
+    stored, tmp_path, monkeypatch
+):
+    """A stop ships the hour it cuts short: its lines reach R2 under that hour's key
+    right away, instead of waiting for the next process to finish the hour."""
+    from app.core.jobs import Analytics
+    from app.integrations import r2
+    from app.logger import HourlyLogFiles
+
+    bucket = FakeS3.install(monkeypatch)
+    files = HourlyLogFiles(tmp_path / "logs")
+    root = logging.getLogger()
+    root.addHandler(files)
+    try:
+        logging.getLogger("app.test").info("the last line before the stop")
+        await Analytics.cog_unload(flushing_cog(None))
+    finally:
+        root.removeHandler(files)
+        files.close()
+
+    (key,) = bucket.keys()
+    (line,) = [
+        json.loads(text) for text in gzip.decompress(bucket.body(key)).splitlines()
+    ]
+    logged = datetime.fromisoformat(line["ts"])
+    assert line["message"] == "the last line before the stop"
+    assert key == r2.log_key(logged.replace(minute=0, second=0, microsecond=0))
+    assert bucket.metadata(key) == {"records": "1"}
 
 
 class Tally:
@@ -956,6 +1001,7 @@ def test_the_bot_installs_the_pool_before_any_cog_loads(monkeypatch):
     monkeypatch.setattr(bot.tree, "set_translator", no_translator)
 
     run(bot.setup_hook())
+    logger.delivery().close()
 
     assert len(seen) == 1 and seen[0].startswith("keiko-io")
 

@@ -6,6 +6,7 @@ A live then reaches every server that follows its streamer once, with the pictur
 the category Kick shows for the channel; its end marks every notice ended with how
 long it ran; a live that starts again within the hour edits its notices back instead
 of announcing; and once a day every followed streamer gets its subscription again.
+Each subscription Keiko makes or drops on Kick is recorded by the broadcaster's id.
 """
 
 import asyncio
@@ -22,6 +23,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from app import integrations
+from app.commands.kick import service as kick_service
 from app.commands.kick.cog import KickResyncLoop
 from app.constants import Commands, Style
 from app.core import app_emojis, dispatch
@@ -568,6 +570,69 @@ def test_a_resync_step_kick_refuses_is_left_for_the_next_resync(kick):
 
     assert changed.created == ()
     assert [gone.id for gone in changed.deleted] == ["sub-unfollowed"]
+
+
+def subscription_events(events):
+    return [
+        (event["type"], event["props"])
+        for event in events
+        if event["type"].startswith("subscription.")
+    ]
+
+
+def of_broadcaster(account_id, reason):
+    return {
+        "platform": "kick",
+        "kind": "stream",
+        "account_id": account_id,
+        "reason": reason,
+    }
+
+
+def test_the_resync_records_each_subscription_it_made_or_dropped(
+    kick, analytics_events
+):
+    """The resync records the subscription it created and the one it deleted by the
+    broadcaster's Kick id, never a name, and the one it kept not at all."""
+    kick.web.holds("sub-followed", 676)
+    kick.web.holds("sub-unfollowed", 9000)
+
+    kick.client.resync({676, 1234})
+
+    assert subscription_events(analytics_events) == [
+        ("subscription.added", of_broadcaster("1234", "resync")),
+        ("subscription.removed", of_broadcaster("9000", "resync")),
+    ]
+
+
+def test_a_resync_step_kick_refuses_is_recorded_as_failed_with_its_reason(
+    kick, analytics_events
+):
+    kick.web.holds("sub-unfollowed", 9000)
+    kick.web.refused_methods = {"POST": 400, "DELETE": 503}
+
+    kick.client.resync({1234})
+
+    assert subscription_events(analytics_events) == [
+        ("subscription.failed", of_broadcaster("1234", "refused")),
+        ("subscription.failed", of_broadcaster("9000", "server_error")),
+    ]
+
+
+async def test_a_streamer_a_server_follows_and_lets_go_is_recorded_by_its_kick_id(
+    kick_app, analytics_events
+):
+    """The subscription a server's notice makes and the one its removal drops are
+    recorded by the broadcaster's Kick id, never the streamer's name."""
+    notice = kick_flows.notification("100", "xqcow")
+
+    await kick_service.subscribe_streamer(interaction=None, response=notice)
+    await kick_service.unsubscribe_streamer(interaction=None, notification=notice)
+
+    assert subscription_events(analytics_events) == [
+        ("subscription.added", of_broadcaster("676", "followed")),
+        ("subscription.removed", of_broadcaster("676", "unfollowed")),
+    ]
 
 
 def test_every_call_to_kick_names_keiko_as_its_user_agent(kick):

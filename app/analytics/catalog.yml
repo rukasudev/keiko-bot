@@ -5,10 +5,14 @@ sources:
   - greeting_button
   - setup_dashboard
   - help_button
+  - commands_button
+  - setup_option
   - expired_button
   - activation_button
   - manager
   - context_menu
+  - message_action
+  - prefix
   - webhook
   - job
   - internal
@@ -34,6 +38,29 @@ events:
       # open: lifetime paths -> the step added
       inc: {totals.errors: 1}
 
+  command.finished:
+    version: 1
+    collection: commands
+    description: One run ended, kept for good, one document per run; a run is a slash command, a context menu, a prefix command, a routed message action or a form session, and it names how it started, how it ended and, for a session, where it stopped, never a value typed.
+    recorded_in: app/core/events.py — Events.on_app_command_completion; app/core/errors.py — Errors.on_app_command_error; app/core/dispatch.py — message_sent, for a prefix command; app/ui/message_actions.py — MessageActionButton.callback and refuse_member; app/forms/discord/observability.py — close_journey, for a form session
+    actor: user
+    props:
+      - command
+      - kind
+      - source
+      - action
+      - outcome
+      - reason
+      - error_type
+      - refusals
+      - last_refusal
+      - last_refusal_field
+      - ms_on_step
+      - step_key
+      - step_index
+      - steps_total
+      - duration_ms
+
   feature.setup_opened:
     version: 1
     collection: interactions
@@ -56,12 +83,12 @@ events:
     props: [source, enabled, is_admin]
 
   setup.step_viewed:
-    version: 1
+    version: 2
     collection: interactions
-    description: A form step was rendered to the user.
+    description: A form step was rendered to the user, with its place among the form's first-level steps.
     recorded_in: app/forms/discord/observability.py — emit, from Decision.analytics (Engine.show)
     actor: user
-    props: [step_key, step_action, step_index, ms_since_prev]
+    props: [step_key, step_action, step_index, steps_total, ms_since_prev]
 
   setup.step_completed:
     version: 1
@@ -80,12 +107,13 @@ events:
     props: [step_key]
 
   setup.validation_failed:
-    version: 1
+    version: 2
     collection: interactions
-    description: A YAML validator refused the value submitted in a modal.
+    description: A YAML validator refused the value submitted in a modal; `tried` keeps what was typed, private and cut at 100 characters, the one value a person typed that Keiko records.
     recorded_in: app/forms/discord/observability.py — emit, from Decision.analytics (Engine.refuse)
     actor: user
-    props: [step_key, validation, error_key, attempt_n]
+    props: [step_key, validation, error_key, attempt_n, tried]
+    private_props: [tried]
     lifetime:
       # open: lifetime paths -> the step added
       inc: {"features.{feature}.validation_failures": 1}
@@ -99,13 +127,17 @@ events:
     props: [card_key, missing_count, missing_keys]
 
   setup.completed:
-    version: 1
+    version: 2
     collection: interactions
-    description: A configuration form was finished and persisted.
+    description: A configuration form was finished and persisted, with the step it was saved from among the form's first-level steps.
     recorded_in: app/forms/discord/observability.py — emit, from Decision.analytics (_on_commit_succeeded)
     actor: user
     props:
       - source
+      - step_key
+      - step_index
+      - steps_total
+      - ms_on_step
       - duration_ms
       - steps_viewed
       - validation_failures
@@ -131,13 +163,19 @@ events:
     props: [commit_kind, error_type, step_key]
 
   setup.discarded:
-    version: 1
+    version: 2
     collection: interactions
     description: The user gave a configuration in progress back to whoever opened it, with Voltar on its intro (a setup opened from /configurar); a setup has no Cancelar, so one left alone ends as setup.abandoned.
     recorded_in: app/forms/discord/observability.py — emit, from Decision.analytics (_back_to_opener)
     actor: user
     props:
       - step_key
+      - step_index
+      - steps_total
+      - ms_on_step
+      - reason
+      - refusals
+      - last_refusal
       - steps_viewed
       - validation_failures
       - back_count
@@ -150,18 +188,48 @@ events:
       removed_props: {setups_discarded: totals.setups_discarded}
 
   setup.abandoned:
-    version: 1
+    version: 2
     collection: interactions
-    description: The view timed out with the configuration unfinished.
+    description: The view timed out with the configuration unfinished, or Keiko stopped while it was open, the cause in `reason`.
     recorded_in: app/forms/discord/observability.py — emit, from Decision.analytics (_on_expired)
     actor: user
     props:
       - step_key
+      - step_index
+      - steps_total
+      - ms_on_step
+      - reason
+      - refusals
+      - last_refusal
       - steps_viewed
       - validation_failures
       - back_count
       - duration_ms
       - duration_bucket
+
+  form.clicked:
+    version: 1
+    collection: interactions
+    description: A component or a modal of a form was used, named by its control as the YAML keys it, never by what was typed or picked outside the YAML's own options.
+    recorded_in: app/forms/discord/observability.py — clicked, from Runtime._apply for every engine event a component or a modal sent
+    actor: user
+    props: [event, control, step_key, step_index, mode, cancelled]
+
+  form.entered:
+    version: 1
+    collection: interactions
+    description: A form opened a sub-flow (an editor or an item adder), or a panel showed a screen other than its first.
+    recorded_in: app/forms/form/form.py — Engine.open_child; app/forms/form/manager.py — the panel's screens
+    actor: user
+    props: [mode, step_key, first_step_key, screen, page]
+
+  component.clicked:
+    version: 1
+    collection: interactions
+    description: A button or a select outside a form was used, named by its control, never by an id or a typed value.
+    recorded_in: app/core/events.py — Events.on_interaction; app/core/analytics.py — clicked, called by the generic views of app/ui
+    actor: user
+    props: [control, command, source]
 
   config.changed:
     version: 1
@@ -284,6 +352,60 @@ events:
     actor: user
     props: [channel_id, scope, window, period, kind, member_id, with_text, deleted, pinned, stopped]
 
+  subscription.added:
+    version: 1
+    collection: activity
+    description: Keiko started following an account on a platform for its notices; `reason` is followed, or resync when Kick's daily resync made it.
+    recorded_in: app/integrations/twitch/client.py, webhook.py; app/integrations/youtube/hub.py; app/integrations/kick/client.py
+    actor: bot
+    props: [platform, kind, account_id, reason]
+    scope: keiko
+
+  subscription.removed:
+    version: 1
+    collection: activity
+    description: Keiko stopped following an account on a platform; `reason` is unfollowed, or resync when Kick's daily resync dropped it.
+    recorded_in: app/integrations/twitch/client.py, webhook.py; app/integrations/youtube/hub.py; app/integrations/kick/client.py
+    actor: bot
+    props: [platform, kind, account_id, reason]
+    scope: keiko
+
+  subscription.renewed:
+    version: 1
+    collection: activity
+    description: A platform renewed Keiko's subscription to an account, as YouTube's hub does before its lease ends, once per kind of notice the channel is followed for.
+    recorded_in: app/integrations/youtube/hub.py
+    actor: bot
+    props: [platform, kind, account_id]
+    scope: keiko
+
+  subscription.failed:
+    version: 1
+    collection: activity
+    description: A subscription could not be made, renewed or kept; `reason` is one of refused, not_found, rate_limited, server_error, unreachable, unconfigured, expiring, denied (the YouTube hub refused to verify it), or Twitch's revocation status (authorization_revoked, user_removed, notification_failures_exceeded, version_removed, revoked); `status` is the HTTP status the YouTube hub answered, and `retry_at` the UTC minute Keiko renews again when the hub asked to try later.
+    recorded_in: app/integrations/twitch/client.py, webhook.py; app/integrations/youtube/hub.py; app/integrations/kick/client.py
+    actor: bot
+    props: [platform, kind, account_id, reason, status, retry_at]
+    scope: keiko
+
+  job.finished:
+    version: 1
+    collection: activity
+    description: A scheduled job ran, with how it ended, how many servers it served and how long it took; `job` is the key it runs under (a schedule kind, or the job's own name), which the command that runs it names for people in its `jobs`; a webhook's deferred work is not a job.
+    recorded_in: app/core/trace.py — run_traced, for a job
+    actor: job
+    props: [job, outcome, servers, duration_ms]
+    scope: keiko
+
+  job.files_kept:
+    version: 1
+    collection: activity
+    description: One night kept, or did not keep, one kind of its files, the backup or a month's events, in R2 or on the logs files channel, with what it held; `outcome` is kept, skipped, failed, or built for a backup made without R2 that waits for the night's files card; `reason` is why it was skipped or failed (no_age_key, nothing_to_read, or the error's type).
+    recorded_in: app/core/jobs.py — Analytics.post_daily_backup and Analytics.archive_months, through logs_archive.Kept.record
+    actor: job
+    props: [kind, place, outcome, files, collections, documents, events, reason]
+    scope: keiko
+
   feature.tested:
     version: 1
     collection: interactions
@@ -296,7 +418,7 @@ events:
     version: 1
     collection: changes
     description: An operator changed Keiko's own settings, its presence or its operator ids.
-    recorded_in: app/commands/config/service.py — update_activity, update_description, update_status, update_rotation; app/commands/admin/service.py — update_admin_configs
+    recorded_in: app/commands/admin/service.py — update_status, pin_activity, update_rotation, update_admin_configs
     actor: user
     props: [group, changed_keys]
     scope: keiko
@@ -304,7 +426,7 @@ events:
   guild.joined:
     version: 1
     collection: changes
-    description: The bot was added to a guild.
+    description: The bot was added to a guild; the actor is who added it when the server's audit log names them, the bot otherwise.
     recorded_in: app/core/events.py — Events.on_guild_join
     actor: bot
     props: [returning, size_bucket, owner_guilds]
@@ -358,6 +480,7 @@ events:
     recorded_in: app/commands/help/service.py — send_help, from /help
     actor: user
     props: [source]
+    run_line: Opened the help
 
   help.list_opened:
     version: 1
@@ -366,6 +489,7 @@ events:
     recorded_in: app/commands/help/service.py — send_commands, from /commands and the Commands buttons of /setup, the greeting and /help
     actor: user
     props: [source]
+    run_line: Opened the command list
 
   invite.clicked:
     version: 1
@@ -383,6 +507,7 @@ events:
     recorded_in: app/commands/setup/service.py — open_setup_dashboard, from /setup, the greeting's Setup button and the Configurar of /ajuda and /comandos
     actor: user
     props: [source]
+    run_line: Opened the dashboard
 
   report.submitted:
     version: 1

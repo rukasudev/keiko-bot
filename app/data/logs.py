@@ -1,34 +1,10 @@
-"""guild.logs, the debug log records, and guild.logs_files, how far the logs files
-channel is cleared."""
+"""guild.logs_files, how far the logs files channel is cleared; guild.logs is no
+longer written and has no repository until a later release drops it."""
 
-from collections.abc import AsyncGenerator, Mapping
-from datetime import datetime, timedelta, timezone
+from collections.abc import Mapping
 from typing import Any
 
 from app.data.collection import Document, Repository
-
-
-def day_bounds(day: datetime) -> tuple[datetime, datetime]:
-    """The start of `day` in UTC and the start of the next."""
-    start = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
-    return start, start + timedelta(days=1)
-
-
-class Logs(Repository):
-    """The debug log records, kept 30 days."""
-
-    async def insert_logs(self, documents: list[dict[str, Any]]) -> Any:
-        """Unordered so one rejected document never costs the rest of the batch."""
-        if not documents:
-            return None
-        return await self._collection.insert_many(documents, ordered=False)
-
-    async def iter_logs_for_day(self, day: datetime) -> AsyncGenerator[Document, None]:
-        """Stream one day in `ts` order, so the export never holds it all in memory."""
-        start, end = day_bounds(day)
-        found = self._collection.find({"ts": {"$gte": start, "$lt": end}})
-        async for document in found.sort("ts", 1):
-            yield document
 
 
 class LogsFiles(Repository):

@@ -15,9 +15,6 @@ facts:
   closing:
     type: text
     description: The closing line of a setup screen without its bullet, as the step counter writes it after the step.
-  collections:
-    type: number
-    description: How many collections a database backup holds.
   count:
     type: number
     description: How many things a line counts, written as the code formats the number.
@@ -33,9 +30,6 @@ facts:
   days:
     type: number
     description: How many days back a recent-activity line looks.
-  documents:
-    type: number
-    description: How many documents a database backup holds.
   jobs_done:
     type: text
     description: What the work a setup's yes asked for did, the clause the activation's sentence ends with, empty while it runs.
@@ -61,9 +55,6 @@ facts:
   fields:
     type: text
     description: The settings a form still needs before it can be saved, joined in one line.
-  files:
-    type: number
-    description: How many files an upload was split into.
   first:
     type: number
     description: The place of the first value a button of a per-value field opens, counted from one.
@@ -87,9 +78,6 @@ facts:
   max:
     type: number
     description: The most items a list holds, for the count beside its title.
-  month:
-    type: text
-    description: The month an archive covers, as its label.
   month_lower:
     type: text
     description: The name of a month in lower case, for a Portuguese date label.
@@ -139,9 +127,6 @@ facts:
   setting:
     type: text
     description: The name of the setting a panel's edit just saved, as the panel names it, without its emoji.
-  skipped_collections:
-    type: text
-    description: The collections a database backup left out for their size, each in backticks, joined in one line.
   span_amount_max:
     type: number
     description: The largest number a time span may be typed as.

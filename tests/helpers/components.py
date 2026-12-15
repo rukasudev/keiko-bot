@@ -127,3 +127,36 @@ def row_custom_ids(view):
         if isinstance(row, discord.ui.ActionRow)
         for item in row.children
     ]
+
+
+LEFT_OUT = {"custom_id", "id"}
+DEFAULTS = {
+    "disabled": False,
+    "spoiler": False,
+    "required": True,
+    "min_values": 1,
+    "max_values": 1,
+    "description": None,
+    "emoji": None,
+    "default": False,
+}
+
+
+def compared(node):
+    """A payload with what differs between two draws of the same card left out: the
+    custom ids and the fields at Discord's default."""
+    if isinstance(node, dict):
+        return {
+            key: compared(value)
+            for key, value in node.items()
+            if key not in LEFT_OUT and not (key in DEFAULTS and value == DEFAULTS[key])
+        }
+
+    if isinstance(node, list):
+        return [compared(value) for value in node]
+    return node
+
+
+def payload(view):
+    """The message a card sends, as Discord receives it."""
+    return compared({"components": view.to_components(), "flags": 1 << 15})

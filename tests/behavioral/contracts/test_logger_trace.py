@@ -1,4 +1,5 @@
-"""Log aggregation contract: one unit of work is one Discord message.
+"""Log aggregation contract: one unit of work is one timeline, and the log channels
+get one card per run, per error signature and per reported event, never one per line.
 
 Before this suite `app/logger.py` had no coverage at all, and a webhook that
 logged seven times produced seven messages in an order that did not match the
@@ -16,38 +17,29 @@ ran, while the log channel showed the same invocation printed twice.
 
 import asyncio
 import logging
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
 
+import app as app_module
 from app import logger as logger_module
+from app.constants import Commands, LogChannels
 from app.constants import LogTypes as logconstants
 from app.core import debug_logs
 from app.core import trace as trace_service
 from app.core.trace import Outcome, Trace, trace_scope
 from app.core.utils import destination
-from app.data import wait
-from app.exceptions import DestinationNotFound
+from app.exceptions import DestinationNotFound, ErrorContext
+from app.integrations.http import schedule_webhook_job
 from app.logger import StoredLogsHandler
 from tests.generators.moderations import recorded_server
-from tests.mocks.database import fake_store
+from tests.helpers.logs import shown
 from tests.mocks.discord import create_member, create_message
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("logging")]
-
-
-def rendered(embed):
-    """Everything the reader sees, wherever the layout puts it.
-
-    These tests pin the contract (one unit of work is one message, in order),
-    not whether a line lives in the description or in a field.
-    """
-    parts = [embed.title or "", embed.description or ""]
-    parts += [f"{field.name} {field.value}" for field in embed.fields]
-    parts.append(embed.footer.text or "")
-    return "\n".join(parts)
 
 
 def make_record(message, level=logging.INFO, **extra):
@@ -65,31 +57,17 @@ def make_record(message, level=logging.INFO, **extra):
     return record
 
 
-def test_seven_records_in_one_trace_become_one_message(discord_logs):
-    with trace_scope("reminder", source="webhook") as trace:
-        for index in range(7):
-            discord_logs.emit(make_record(f"step {index}"))
-        assert discord_logs.sends == []
-
-    assert len(discord_logs.sends) == 1
-    embed = discord_logs.sends[0]["embed"]
-    for index in range(7):
-        assert f"step {index}" in rendered(embed)
-
-
 def test_the_timeline_keeps_the_order_things_happened(discord_logs):
-    with trace_scope("reminder", source="webhook"):
+    with trace_scope("reminder", source="webhook") as trace:
         discord_logs.emit(make_record("webhook received"))
         discord_logs.emit(make_record("renewing subscription"))
         discord_logs.emit(make_record("renewal scheduled"))
 
-    description = rendered(discord_logs.sends[0]["embed"])
-    assert description.index("webhook received") < description.index(
-        "renewing subscription"
-    )
-    assert description.index("renewing subscription") < description.index(
-        "renewal scheduled"
-    )
+    assert [line["message"] for line in trace.lines] == [
+        "webhook received",
+        "renewing subscription",
+        "renewal scheduled",
+    ]
 
 
 def test_records_outside_a_trace_still_get_their_own_message(discord_logs):
@@ -100,7 +78,7 @@ def test_records_outside_a_trace_still_get_their_own_message(discord_logs):
 
 
 def test_errors_keep_a_message_of_their_own_and_stay_in_the_timeline(discord_logs):
-    with trace_scope("reminder", source="webhook"):
+    with trace_scope("reminder", source="webhook") as trace:
         discord_logs.emit(make_record("starting"))
         discord_logs.emit(
             make_record(
@@ -108,22 +86,21 @@ def test_errors_keep_a_message_of_their_own_and_stay_in_the_timeline(discord_log
             )
         )
 
-    assert len(discord_logs.sends) == 2
-    trace_embed = discord_logs.sends[-1]["embed"]
-    assert "boom" in rendered(trace_embed)
-    assert "starting" in rendered(trace_embed)
+    assert discord_logs.routed == ["errors"], "the error is a card of its own"
+    assert "boom" in shown(discord_logs.channels["errors"].cards[0])
+    assert [line["message"] for line in trace.lines] == ["starting", "boom"]
 
 
 def test_a_failed_trace_is_marked_as_such(discord_logs):
-    with trace_scope("reminder", source="webhook"):
+    with trace_scope("reminder", source="webhook") as trace:
         discord_logs.emit(
             make_record(
                 "boom", level=logging.ERROR, log_type=logconstants.COMMAND_ERROR_TYPE
             )
         )
 
-    trace_embed = discord_logs.sends[-1]["embed"]
-    assert logconstants.TRACE_RESULT_FAILURE in rendered(trace_embed)
+    assert trace.result == logconstants.TRACE_RESULT_FAILURE
+    assert f"trace_id `{trace.id}`" in shown(discord_logs.channels["errors"].cards[0])
 
 
 def test_a_clean_silent_trace_never_reaches_discord(discord_logs):
@@ -141,7 +118,7 @@ def test_a_silent_trace_that_fails_does_reach_discord(discord_logs):
             )
         )
 
-    assert any("embed" in send for send in discord_logs.sends)
+    assert discord_logs.routed == ["errors"]
 
 
 def test_a_silent_trace_that_reported_an_event_does_reach_discord(discord_logs):
@@ -149,9 +126,13 @@ def test_a_silent_trace_that_reported_an_event_does_reach_discord(discord_logs):
 
     A listener trace publishes nothing unless it failed, and `on_guild_remove`
     never fails: the "Left Guild" line was written to `guild.logs` and dropped
-    on its way to the channel that exists for it.
+    on its way to the channel that exists for it. The listener now posts its own
+    card (the join and leave tests of `test_logging.py`), so the trace that
+    reported the event stays noteworthy and posts no second message.
     """
-    with trace_scope("on_guild_remove", source="internal", silent_when_clean=True):
+    with trace_scope(
+        "on_guild_remove", source="internal", silent_when_clean=True
+    ) as trace:
         discord_logs.emit(
             make_record(
                 "Left guild by 313",
@@ -160,18 +141,17 @@ def test_a_silent_trace_that_reported_an_event_does_reach_discord(discord_logs):
             )
         )
 
-    assert len(discord_logs.sends) == 1
-    embed = discord_logs.sends[0]["embed"]
-    assert embed.title == logconstants.EVENT_LEFT_GUILD_TITLE, (
-        "`👂 Listener Event` is not what someone scanning the channel looks for"
-    )
-    assert "Left guild by 313" in rendered(embed)
-    assert "42" in rendered(embed), "the message has to say which guild left"
+    assert trace.is_noteworthy
+    assert trace.reported_event == logconstants.EVENT_LEFT_GUILD_TYPE
+    assert trace.guild_id == "42", "the event names the guild that left"
+    assert discord_logs.sends == [], "the leave card is the listener's message"
 
 
 def test_an_event_line_keeps_its_trace_even_when_the_timeline_overflows(discord_logs):
     """What publishes the message is that the event happened, not that it fit."""
-    with trace_scope("on_guild_join", source="internal", silent_when_clean=True):
+    with trace_scope(
+        "on_guild_join", source="internal", silent_when_clean=True
+    ) as trace:
         for index in range(logconstants.TRACE_MAX_LINES + 3):
             discord_logs.emit(make_record(f"noise {index}"))
         discord_logs.emit(
@@ -181,38 +161,9 @@ def test_an_event_line_keeps_its_trace_even_when_the_timeline_overflows(discord_
             )
         )
 
-    assert len(discord_logs.sends) == 1
-    assert discord_logs.sends[0]["embed"].title == logconstants.EVENT_JOIN_GUILD_TITLE
-
-
-def test_a_repeated_attempt_is_called_out_on_the_message_you_already_read(
-    discord_logs,
-):
-    """The "why did they run it again" question, answered in place instead of
-    by correlating two log messages by hand."""
-    with trace_scope(
-        "moderations block links", user_id="9", guild_id="1", source="slash"
-    ) as trace:
-        trace.footnote = "⚠️ 2º run of `block_links` by this guild in the last 24h"
-        discord_logs.emit(make_record("`/moderations block links` started"))
-
-    message = rendered(discord_logs.sends[-1]["embed"])
-    assert "2º run of `block_links`" in message
-    assert "`/moderations block links` started" in message
-
-
-def test_a_first_attempt_carries_no_footnote():
-    from app.core import analytics
-
-    assert analytics.describe_attempt(1, "block_links") is None
-    assert analytics.describe_attempt(2, "block_links")
-
-
-def test_counting_an_attempt_never_breaks_the_command_it_measures():
-    from app.core import analytics
-
-    assert analytics.count_attempt(None, "block_links") == 0
-    assert analytics.count_attempt("1", None) == 0
+    assert trace.truncated
+    assert trace.reported_event == logconstants.EVENT_JOIN_GUILD_TYPE
+    assert trace.is_noteworthy
 
 
 def test_the_trace_timeline_is_capped_so_a_loop_cannot_flood_an_embed():
@@ -232,33 +183,20 @@ def test_long_lines_are_trimmed_instead_of_breaking_the_embed():
 
 
 def test_nested_scopes_share_one_timeline(discord_logs):
-    with trace_scope("outer", source="webhook"):
+    with trace_scope("outer", source="webhook") as outer:
         discord_logs.emit(make_record("outer line"))
-        with trace_scope("inner", source="webhook"):
+        with trace_scope("inner", source="webhook") as inner:
             discord_logs.emit(make_record("inner line"))
-        assert discord_logs.sends == []
 
-    assert len(discord_logs.sends) == 1
-    description = rendered(discord_logs.sends[0]["embed"])
-    assert "outer line" in description
-    assert "inner line" in description
+    assert inner is outer
+    assert [line["message"] for line in outer.lines] == ["outer line", "inner line"]
+    assert discord_logs.sends == []
 
 
 def test_a_muted_record_never_becomes_a_trace_line(discord_logs):
     with trace_scope("gateway", source="internal") as trace:
         discord_logs.emit(make_record("We are being rate limited."))
         assert trace.lines == []
-
-
-def test_user_traces_and_system_traces_go_to_different_channels(discord_logs):
-    with trace_scope(
-        "moderations block links", user_id="9", guild_id="1", source="slash"
-    ):
-        pass
-    with trace_scope("reminder", source="webhook"):
-        pass
-
-    assert discord_logs.routed == ["calls", "logs"]
 
 
 def test_errors_are_routed_to_the_error_channel(discord_logs):
@@ -299,7 +237,7 @@ def test_an_error_without_a_log_type_or_exception_still_reaches_discord(discord_
     discord_logs.emit(make_record("plain failure", level=logging.ERROR))
 
     assert len(discord_logs.sends) == 1
-    assert "plain failure" in discord_logs.sends[0]["embed"].description
+    assert "plain failure" in shown(discord_logs.channels["errors"].cards[0])
 
 
 def test_an_interaction_without_a_guild_does_not_crash_the_handler(discord_logs):
@@ -337,7 +275,11 @@ def test_the_work_a_trace_hands_over_keeps_its_publishing_rule():
 
     successor = request.handover()
 
-    assert request.publishing() == {"silent_when_clean": True, "quiet": True}
+    assert request.publishing() == {
+        "silent_when_clean": True,
+        "quiet": True,
+        "job": None,
+    }
     assert successor.silent_when_clean and successor.quiet
 
 
@@ -426,6 +368,79 @@ async def test_a_bounded_fan_out_serves_every_server_a_few_at_a_time():
 
     assert most == 3
     assert [share.outcome for share in served].count(Outcome.DELIVERED) == 6
+
+
+def finished_jobs(events):
+    return [event["props"] for event in events if event["type"] == "job.finished"]
+
+
+@pytest.mark.shared_contract("fan_out")
+async def test_a_job_records_how_it_ended_the_servers_it_served_and_how_long_it_ran(
+    analytics_events,
+):
+    """A scheduled job leaves one finish for the daily report: its name, that it
+    succeeded, how many servers its fan-outs served, each once, and how long it ran."""
+
+    async def job():
+        await trace_service.fan_out(
+            "probe_pass", [("1", delivered(1)), ("2", raising(forbidden()))]
+        )
+        await trace_service.fan_out("probe_pass", [("2", delivered(2))])
+
+    await trace_service.run_traced(job(), "due probe", source="job")
+
+    [finished] = finished_jobs(analytics_events)
+    assert finished["job"] == "due probe"
+    assert finished["outcome"] == "succeeded"
+    assert finished["servers"] == 2
+    assert finished["duration_ms"] >= 0
+
+
+async def test_a_job_that_raises_records_its_finish_as_failed(analytics_events):
+    """A job that raised is a failed run, and one no fan-out served says no server
+    count."""
+    await trace_service.run_traced(
+        raising(RuntimeError("down")), "due probe", source="job"
+    )
+
+    [finished] = finished_jobs(analytics_events)
+    assert finished["outcome"] == "failed"
+    assert "servers" not in finished
+
+
+async def test_a_job_cancelled_before_it_ended_records_no_finish(analytics_events):
+    """A job stopped with the bot never ended, so it is neither a success nor a
+    failure of the day."""
+    job = asyncio.create_task(
+        trace_service.run_traced(asyncio.sleep(60), "due probe", source="job")
+    )
+    await asyncio.sleep(0)
+    job.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await job
+
+    assert finished_jobs(analytics_events) == []
+
+
+async def test_the_work_a_webhook_defers_records_no_job_finish(
+    analytics_events, monkeypatch
+):
+    """A webhook delivery is no job: the work a live or a reminder hands over runs
+    once per delivery, and the daily report counts only the scheduled jobs."""
+    monkeypatch.setattr(
+        app_module,
+        "bot",
+        SimpleNamespace(loop=asyncio.get_running_loop()),
+        raising=False,
+    )
+
+    with trace_scope("twitch", source="webhook"):
+        handed = schedule_webhook_job(delivered(1), "twitch stream.online")
+    alone = schedule_webhook_job(delivered(2), "birthday reminder 1")
+    await asyncio.wrap_future(handed)
+    await asyncio.wrap_future(alone)
+
+    assert finished_jobs(analytics_events) == []
 
 
 @pytest.mark.shared_contract("fan_out")
@@ -704,9 +719,7 @@ def sink():
 
 
 def stored_messages():
-    wait(debug_logs.flush())
-
-    return [document["message"] for document in fake_store().guild.logs.find({})]
+    return [document["message"] for document in debug_logs.drain()]
 
 
 def test_a_nested_scope_does_not_repeat_the_opening_line(sink):
@@ -775,12 +788,9 @@ def test_a_quiet_trace_stores_its_lines_under_the_session_and_posts_nothing(sink
         )
 
     assert trace.is_noteworthy is False
-    wait(debug_logs.flush())
 
     stored = [
-        document
-        for document in fake_store().guild.logs.find({})
-        if "rev=2" in document["message"]
+        document for document in debug_logs.drain() if "rev=2" in document["message"]
     ]
     assert stored and stored[0].get("session_id") == "sess01"
 
@@ -829,3 +839,200 @@ async def test_a_confirmation_view_can_run_its_callback_under_a_trace_of_its_own
     assert [trace.name for trace in closed] == ["birthday"]
     assert any("birthday replaced" in line["message"] for line in closed[0].lines)
     assert closed[0].is_admin is False
+
+
+async def test_a_clean_job_posts_nothing_and_a_failing_job_posts_one_error_card(
+    log_channels,
+):
+    """A job reaches the log channels only when it fails, as one error card."""
+
+    async def clean():
+        logger_module.info("rotated the status")
+
+    async def failing():
+        logger_module.info("about to fail")
+        raise RuntimeError("the schedule could not be read")
+
+    await trace_service.run_traced(clean(), "status rotation", source="job")
+    await log_channels.settled()
+    assert log_channels.logs.messages == [] and log_channels.errors.messages == []
+
+    await trace_service.run_traced(failing(), "due birthday", source="job")
+    await log_channels.settled()
+    [card] = log_channels.errors.cards
+    assert "RuntimeError: the schedule could not be read" in shown(card)
+    assert "Job run trace_id" in shown(card)
+    assert log_channels.logs.messages == [], "the failed job posts no second message"
+
+
+def test_a_form_error_is_named_by_the_command_the_member_ran(discord_logs):
+    """A form's error, logged with the form's own context, names the slash command
+    whose run it broke, with its feature's emoji, before the feature's name."""
+    with trace_scope(
+        "notifications kick lives",
+        source="slash",
+        guild_id="921659827523051530",
+        feature="notifications_kick",
+        command="notifications kick lives",
+    ):
+        record = make_record("Form error", level=logging.ERROR)
+        record.context = ErrorContext(flow="form_notifications_kick")
+        discord_logs.emit(record)
+
+    [card] = discord_logs.channels["errors"].cards
+    assert "🟩 **/notifications kick lives**" in shown(card)
+
+
+async def test_a_job_that_fails_is_named_as_the_command_that_runs_it_declares(
+    log_channels,
+):
+    """A job's error card names the job as its command declares it, with the
+    command's emoji, never by the key or the reminder it runs under."""
+
+    async def failing():
+        raise RuntimeError("the channel refused the notice")
+
+    await trace_service.run_traced(
+        failing(),
+        "birthday reminder 42",
+        source="job",
+        scheduled=False,
+        job=Commands.REMINDER_API_TITLE_BIRTHDAY,
+    )
+    await log_channels.settled()
+
+    [card] = log_channels.errors.cards
+    assert "🎂 **Birthday notices**" in shown(card)
+    assert "birthday reminder" not in shown(card)
+
+
+def test_the_same_error_twice_within_the_hour_is_one_card_edited_to_x2(discord_logs):
+    """A repeat edits the card of its error instead of posting a second one: the
+    count, the last time and the newest run, and the card names the server by ID."""
+    with trace_scope("on_message", source="internal", guild_id="1001"):
+        discord_logs.emit(make_record("lookup 4521 failed", level=logging.ERROR))
+    with trace_scope("on_message", source="internal", guild_id="1003") as second:
+        discord_logs.emit(make_record("lookup 9876 failed", level=logging.ERROR))
+
+    errors = discord_logs.channels["errors"]
+    [card] = errors.cards
+    text = shown(card)
+    assert len(errors.messages) == 1, "the repeat edited the first card"
+    assert "×2" in text
+    assert "In `1001` and `1003`" in text
+    assert f"trace_id `{second.id}`" in text, "the newest run is the one to read"
+
+
+def test_seven_records_in_one_trace_become_one_timeline_and_no_message(discord_logs):
+    """A clean webhook that logged seven times is one timeline, stored and searched,
+    and no message: the channels get a card per run, per error and per event."""
+    with trace_scope("reminder", source="webhook") as trace:
+        for index in range(7):
+            discord_logs.emit(make_record(f"step {index}"))
+
+    assert [line["message"] for line in trace.lines] == [
+        f"step {index}" for index in range(7)
+    ]
+    assert discord_logs.sends == []
+
+
+async def test_a_plain_command_run_card_tells_what_its_events_say_it_did(
+    deps, log_channels, scenario_factory
+):
+    """A slash command outside a form tells on its run card what the events it
+    recorded say it did, never only that it ran: `/help` reads "Opened the help"."""
+    from app.commands.help.cog import Help
+
+    scenario = scenario_factory("en-us")
+    await scenario.run_command(Help.help, Help(deps.bot))
+    await log_channels.settled()
+
+    [day] = log_channels.calls.messages
+    [card] = day.thread.cards
+    assert "▶️ /help" in shown(card)
+    assert "Opened the help" in shown(card)
+    assert "Ran /help" not in shown(card)
+
+
+async def test_the_daily_report_opens_the_thread_its_day_card_started(log_channels):
+    """Broke as: the day card was kept under the commands channel's own id and the
+    Daily report looked it up under the configured id, so the report built from the
+    real path had no Open the thread where the approved card has one.
+    Shared behaviour: the day card's record in guild.messages, written by the log
+    delivery and read by the Daily report.
+    Exposed by: the real-path render of the Daily report.
+    Guaranteed: the report of a day whose card started a thread opens that thread."""
+    from datetime import datetime, timezone
+
+    from app.commands.admin import digest
+    from app.core import analytics
+
+    analytics.record(
+        "command.finished",
+        guild_id="921659827523051530",
+        actor=analytics.actor("user", "313"),
+        props={"command": "/help", "kind": "slash", "outcome": "ran"},
+    )
+    await log_channels.settled()
+    [day] = log_channels.calls.messages
+    config = log_channels.bot.config
+    reporter = SimpleNamespace(
+        user=SimpleNamespace(name="Keiko"),
+        config=SimpleNamespace(
+            **vars(config),
+            APP_VERSION="v1.0.0",
+            KICK_CLIENT_ID="",
+            KICK_CLIENT_SECRET="",
+            BACKUP_AGE_PUBLIC_KEY="",
+        ),
+    )
+
+    report = await digest.build_daily_report(
+        reporter, datetime.now(timezone.utc).date()
+    )
+
+    [ran] = [
+        block
+        for section in report.sections
+        for block in section.blocks
+        if block.title.endswith("command ran")
+    ]
+    thread = f"https://discord.com/channels/{config.ADMIN_GUILD_ID}/{day.thread.id}"
+    assert ran.link == ("Open the thread", thread)
+
+
+async def test_a_command_run_posts_its_card_in_the_days_thread_and_marks_the_day(
+    deps, log_channels
+):
+    """The first run of a day posts the day card and starts its thread; each run is
+    one card in that thread; the day card is drawn again at most every ten minutes."""
+    from app.core import analytics
+
+    help_run = {"command": "/help", "kind": "slash", "outcome": "ran"}
+    analytics.record(
+        "command.finished",
+        guild_id="921659827523051530",
+        actor=analytics.actor("user", "313"),
+        props={**help_run, "duration_ms": 120},
+    )
+    await log_channels.settled()
+
+    [day] = log_channels.calls.messages
+    [first] = day.thread.cards
+    assert "▶️ /help" in shown(first)
+    assert "By <@313> in `921659827523051530`" in shown(first)
+    assert "1 command ran" in shown(day.view)
+
+    analytics.record(
+        "command.finished",
+        guild_id="921659827523051530",
+        actor=analytics.actor("user", "313"),
+        props={**help_run, "command": "/clear", "duration_ms": 80},
+    )
+    await log_channels.settled()
+    assert len(day.thread.cards) == 2 and len(log_channels.calls.messages) == 1
+    assert "1 command ran" in shown(day.view), "edited only once its window passed"
+
+    later = time.monotonic() + LogChannels.DAY_CARD_EDIT_SECONDS
+    await log_channels.handler.edit_dirty_days(later)
+    assert "2 commands ran" in shown(day.view)

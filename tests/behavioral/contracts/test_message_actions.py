@@ -18,6 +18,7 @@ import discord
 import pytest
 
 from app.constants import Commands, DiscordLimits
+from app.core import log_cards
 from app.core.commands import commands, message_action
 from app.core.design import ButtonLook
 from app.core.errors import Errors
@@ -35,10 +36,12 @@ DRAWN_BY_THEIR_MESSAGE = {"support": "a link", "invite": "a link"}
 def test_every_button_a_message_may_name_has_its_answer():
     owned = {name for command in commands() for name in command.actions}
 
-    assert owned <= set(get_args(MessageAction)), (
-        "an owner answers a name no copy may write"
+    assert owned <= set(get_args(MessageAction)) | set(log_cards.CARD_ACTIONS), (
+        "an owner answers a name no copy and no log card may write"
     )
     for name in set(get_args(MessageAction)) - set(DRAWN_BY_THEIR_MESSAGE):
+        assert callable(message_action(name).opens), name
+    for name in log_cards.CARD_ACTIONS:
         assert callable(message_action(name).opens), name
 
 
@@ -165,3 +168,21 @@ async def test_a_setup_that_cannot_save_ends_on_the_error_with_its_report(
     listed = await listed_commands(scenario.interaction().client.tree, "pt-br")
     offered = [command.english for command in listed]
     assert about in offered, "the report's select can choose the setup's command"
+
+
+async def test_a_routed_select_answers_after_a_restart_with_the_value_picked(
+    scenario_factory, deps
+):
+    """A log card's select drawn before a restart still opens what its action names,
+    with what the card was about and the value picked: the server picked under a day
+    card opens that server's day, privately, for an operator."""
+    scenario = scenario_factory(locale="en-us")
+    scenario.user.guild_permissions = discord.Permissions(administrator=True)
+    deps.bot.config.ADMIN_GUILD_ID = scenario.guild.id
+    scenario.restart()
+
+    await scenario.pick_custom_id("ks:server_day:2026-12-02", str(scenario.guild.id))
+
+    told = scenario.outputs[-1]
+    assert told["ephemeral"] is True
+    assert "Commands on December 2" in card_texts(scenario.live_messages[-1].view)

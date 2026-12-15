@@ -421,7 +421,9 @@ class Action(Node):
     name: str = Field(
         "",
         description="The button's name in app/languages/buttons.yml, whose label and "
-        "look it takes; left out for the place of a feature's buttons.",
+        "look it takes; an operator's own button, labelled in its code, when the row "
+        "writes both its style and its emoji; left out for the place of a feature's "
+        "buttons.",
         examples=["edit"],
         json_schema_extra={"role": "identity"},
     )
@@ -1003,7 +1005,8 @@ def button(name: str) -> ButtonLook:
 
 def look(name: str, row_name: str, button_name: str) -> ButtonLook:
     """How the button `button_name` of the row `row_name` of the component `name`
-    looks: the style and the emoji the row gives it, else its button's."""
+    looks: the style and the emoji the row gives it, else its button's; a row that
+    gives both needs no button of app/languages/buttons.yml."""
     placed = row(name, row_name)
     found = next((one for one in placed if one.name == button_name), None)
     if found is None:
@@ -1012,6 +1015,10 @@ def look(name: str, row_name: str, button_name: str) -> ButtonLook:
         raise DesignError(
             f"{path}: keiko.actions.{row_name} has no {button_name!r}{closest}"
         )
+
+    if found.style is not None and found.emoji is not None:
+        return ButtonLook(style=found.style, emoji=found.emoji)
+
     token = button(button_name)
     return ButtonLook(
         style=token.style if found.style is None else found.style,
@@ -1111,7 +1118,12 @@ def _check(found: Component, tokens: Tokens, path: Path) -> None:
         )
     for row, buttons in found.action_groups().items():
         for index, button in enumerate(buttons):
-            if not button.feature and button.name not in tokens.keiko.buttons:
+            whole = button.style is not None and button.emoji is not None
+            if (
+                not button.feature
+                and not whole
+                and button.name not in tokens.keiko.buttons
+            ):
                 closest = hint(button.name, tokens.keiko.buttons, str)
                 raise DesignError(
                     f"{name}: keiko.actions.{row}[{index}] names the button "

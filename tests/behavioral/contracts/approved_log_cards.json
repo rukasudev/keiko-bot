@@ -1,0 +1,1393 @@
+{
+ "day": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 📋 Commands on December 2"
+       },
+       {
+        "type": 10,
+        "content": "8 commands ran"
+       },
+       {
+        "type": 10,
+        "content": "-# Times in UTC"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "✅ **New commands saved (2)**\nBirthday Reminders by <@313482787149840394> at 03:29\nWelcome Messages by <@313482787149840394> at 04:05"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🛑 **Commands turned off (1)**\nLink Blocking by <@313482787149840394> at 04:24"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "⌛ **Commands given up (4)**\nBirthday Reminders by <@313482787149840394> at 03:29\n-# Stopped at Intro, step 1 of 4\nWelcome Messages by <@313482787149840394> at 03:31\n-# Stopped at Review, step 3 of 3\nReaction Roles by <@313482787149840394> at 04:20\n-# Stopped at Menus, step 2 of 3\nLink Blocking by <@313482787149840394> at 04:24\n-# Stopped at Allowed custom links, step 3 of 4, when Keiko restarted"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "▶️ **Other commands (1)**\n/setup by <@313482787149840394> at 03:31"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 3,
+      "placeholder": "See a server's commands",
+      "options": [
+       {
+        "label": "921659827523051530",
+        "value": "921659827523051530",
+        "description": "8 commands today"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open the day in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?day=2026-12-02"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "day_several": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 📋 Commands on December 9"
+       },
+       {
+        "type": 10,
+        "content": "6 commands ran in 2 servers"
+       },
+       {
+        "type": 10,
+        "content": "-# Times in UTC"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "✅ **New commands saved (1)**\nLink Blocking by <@771000000000000001> at 21:14"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "⌛ **Commands given up (2)**\nBirthday Reminders by <@771> at 18:20\n-# Stopped at Settings, step 2 of 4\nLink Blocking by <@771000000000000001> at 21:02\n-# Stopped at Allowed custom links, step 3 of 4"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "▶️ **Other commands (3)**\n/help by <@772> at 10:05\n/ranking by <@772> at 10:06\n/profile by <@771> at 18:15"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 3,
+      "placeholder": "See a server's commands",
+      "options": [
+       {
+        "label": "1001",
+        "value": "1001",
+        "description": "4 commands today"
+       },
+       {
+        "label": "1003",
+        "value": "1003",
+        "description": "2 commands today"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open the day in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?day=2026-12-09"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "day_cap": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 📋 Commands on December 8"
+       },
+       {
+        "type": 10,
+        "content": "22 commands ran"
+       },
+       {
+        "type": 10,
+        "content": "-# Times in UTC"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "✅ **New commands saved (1)**\nWord Blocking by <@313482787149840394> at 02:51"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "⌛ **Commands given up (3)**\nWord Blocking by <@313482787149840394> at 02:52\n-# Closed the panel with no change\nWelcome Messages by <@313482787149840394> at 21:49\n-# Went back at Intro, step 1 of 3\nReaction Roles by <@313482787149840394> at 21:49\n-# Went back at Intro, step 1 of 3"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "▶️ **Other commands (18)**\n/clear by <@313482787149840394> at 02:52\n/clear by <@313482787149840394> at 04:03\n/clear by <@313482787149840394> at 05:15\n/clear by <@313482787149840394> at 05:36\n/clear by <@313482787149840394> at 05:39\n-# And 13 more in the thread"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 3,
+      "placeholder": "See a server's commands",
+      "options": [
+       {
+        "label": "921659827523051530",
+        "value": "921659827523051530",
+        "description": "22 commands today"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open the day in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?day=2026-12-08"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "run_saved": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 3066993,
+    "components": [
+     {
+      "type": 10,
+      "content": "### ✅ Birthday Reminders saved"
+     },
+     {
+      "type": 10,
+      "content": "By <@313482787149840394> in `921659827523051530`"
+     },
+     {
+      "type": 10,
+      "content": "-# Turned on"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "`03:29` Opened with /moderations birthdays reminders\n`03:29` Intro\n`03:31` Settings\n`03:31` Review\n`03:31` Saved"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Inspect"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "run_gave_up": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 16705372,
+    "components": [
+     {
+      "type": 10,
+      "content": "### ⌛ Gave up on Welcome Messages"
+     },
+     {
+      "type": 10,
+      "content": "By <@313482787149840394> in `921659827523051530`"
+     },
+     {
+      "type": 10,
+      "content": "-# Stopped at Review, step 3 of 3"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "`03:31` Opened from /setup\n`03:32` Intro\n`03:32` Settings\n`03:32` Review\n`04:02` Closed after 30 minutes without an answer"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Inspect"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "run_turned_off": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 6053736,
+    "components": [
+     {
+      "type": 10,
+      "content": "### 🛑 Link Blocking turned off"
+     },
+     {
+      "type": 10,
+      "content": "By <@313482787149840394> in `921659827523051530`"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "`04:24` Opened the panel with /moderations block links\n`04:24` Turned off"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Inspect"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "run_help": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### ▶️ /help"
+     },
+     {
+      "type": 10,
+      "content": "By <@313482787149840394> in `921659827523051530`"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "`21:48` Opened the help"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Inspect"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "error": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 16711680,
+    "components": [
+     {
+      "type": 10,
+      "content": "### ❌ NotFound: Unknown interaction ×2"
+     },
+     {
+      "type": 10,
+      "content": "November 26 at 12:00 and 12:01 UTC"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "📡 **/notifications kick lives**\n-# By <@313482787149840394> in `921659827523051530`"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "### 404 Not Found\n-# Discord error code 10062\n-# trace_id `526cff`\n```py\napp/forms/discord/transitions.py:291 in _send\n  if await self.answering.first(\napp/forms/discord/transitions.py:93 in first\n  await answer()\ndiscord/interactions.py:1085 in send_message\nNotFound: 404 Not Found (error code: 10062)\n```"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?trace_id=526cff"
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Inspect"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "error_fanout": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 16711680,
+    "components": [
+     {
+      "type": 10,
+      "content": "### ❌ HTTPException: Invalid Form Body ×3"
+     },
+     {
+      "type": 10,
+      "content": "December 9 at 09:00 and 09:01 UTC"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🎂 **Birthday notices**\n-# In `1001`, `1003` and `1004`"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "### 400 Bad Request\n-# Discord error code 50035\n-# Job run trace_id `c3a91f`\n```py\napp/commands/birthdays/celebration.py:174 in celebrate_in_guild\n  message = await channel.send(\ndiscord/abc.py:1706 in send\n  data = await state.http.send_message(channel.id, params=params)\ndiscord/http.py:778 in request\nHTTPException: 400 Bad Request (error code: 50035): Invalid Form Body\n```"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 3,
+      "placeholder": "Inspect a server",
+      "options": [
+       {
+        "label": "1001",
+        "value": "1001"
+       },
+       {
+        "label": "1003",
+        "value": "1003"
+       },
+       {
+        "label": "1004",
+        "value": "1004"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?trace_id=c3a91f"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "startup": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🚀 Keiko started"
+       },
+       {
+        "type": 10,
+        "content": "Ready on December 1 at 04:23 UTC"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698994160242739/KEIKO_DEFAULT.png?ex=665d566a&is=665c04ea&hm=5b3fe0e80b2a83e0e88b5bded1db17a6b98b4661e175b460b3e6e4a27d59711e&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🤖 **Keiko Canary**\n-# Version dev by catarse"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🏠 **2 servers**\n-# 18 users"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🔄 **Commands synced**\n-# Online, playing Frisbee! 🥏\n-# Prefix ke!"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • Ready 6 seconds after the process started"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open the logs in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?since=2026-12-01T04:22"
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Open /admin"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "startup_reconnected": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🚀 Keiko started"
+       },
+       {
+        "type": 10,
+        "content": "Ready on December 1 at 04:23 UTC"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698994160242739/KEIKO_DEFAULT.png?ex=665d566a&is=665c04ea&hm=5b3fe0e80b2a83e0e88b5bded1db17a6b98b4661e175b460b3e6e4a27d59711e&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🤖 **Keiko Canary**\n-# Version dev by catarse"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🏠 **2 servers**\n-# 18 users"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🔄 **Commands synced**\n-# Online, playing Frisbee! 🥏\n-# Prefix ke!"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🔌 **Reconnected at 05:03**\n-# Offline for 2 minutes"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • Ready 6 seconds after the process started"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open the logs in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?since=2026-12-01T04:22"
+     },
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Open /admin"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "daily_report": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 📋 Daily report for December 2"
+       },
+       {
+        "type": 10,
+        "content": "Keiko v1.0.0"
+       },
+       {
+        "type": 10,
+        "content": "-# Times in UTC"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "▶️ **YouTube renewed: 15**\n-# 5 lives and 10 videos"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "## Subscriptions"
+     },
+     {
+      "type": 10,
+      "content": "🟣 **Twitch total: 42 (-2 / +2)**\n> ⚠️ cellbit: Twitch revoked it (authorization_revoked)"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🎬 **YouTube videos total: 31 (+1)**"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🔴 **YouTube lives total: 12 (-1)**\n> ⚠️ pewdiepie: the hub answered 503, trying again at 14:00"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🟩 **Kick total: 4 (no change)**"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "## The rest of the day"
+     },
+     {
+      "type": 10,
+      "content": "🏠 **1 server joined and 1 left**\n-# One joined, added by @Ana\n-# One left after 12 days"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "📋 **8 commands ran**\n-# 2 saved, 1 turned off, 4 given up"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 5,
+       "label": "Open the thread",
+       "url": "https://discord.com/channels/0/0/0"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "⏰ **14 jobs ran, none failed**\n-# Roles by time in 3 servers, 9 YouTube live checks, 1 XP digest"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "💾 **Backup stored in R2**\n-# 44 collections and 2,847 documents"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 5,
+       "label": "Download",
+       "url": "https://keiko-prod.r2.cloudflarestorage.com/backups/2026/12/keiko_backup_2026-12-02.zip.age"
+      }
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open the day in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?day=2026-12-02"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "daily_report_no_r2": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 16705372,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 📋 Daily report for December 2"
+       },
+       {
+        "type": 10,
+        "content": "Keiko Canary dev"
+       },
+       {
+        "type": 10,
+        "content": "-# Times in UTC"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "▶️ **YouTube renewed: 0**\n-# Renewals are off in dev"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "## Subscriptions"
+     },
+     {
+      "type": 10,
+      "content": "🟣 **Twitch total: 0 (no change)**"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🎬 **YouTube videos total: 0 (no change)**"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🔴 **YouTube lives total: 0 (no change)**"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🟩 **Kick total: 0 (no change)**\n> ⚠️ Kick is off: no client id or secret"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "## The rest of the day"
+     },
+     {
+      "type": 10,
+      "content": "🏠 **No server joined or left**"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "📋 **8 commands ran**\n-# 2 saved, 1 turned off, 4 given up"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 5,
+       "label": "Open the thread",
+       "url": "https://discord.com/channels/0/0/0"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "⏰ **No job ran**\n-# Nothing was due"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "**💾 Backup not stored**\n> ⚠️ The age key /keiko/backup/age_public_key is missing\n> ⚠️ R2 not configured, so the files go to <#1300000000000000015>"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open the day in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?day=2026-12-02"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "files": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🗄️ Files for December 9"
+       },
+       {
+        "type": 10,
+        "content": "Stored in R2 `keiko-prod`"
+       },
+       {
+        "type": 10,
+        "content": "-# Download links last 7 days"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "💾 **Backup of December 9**\n-# 44 collections and 2,847 documents\n-# Sealed with age and kept 30 days"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 5,
+       "label": "Download",
+       "url": "https://keiko-prod.r2.cloudflarestorage.com/backups/2026/12/keiko_backup_2026-12-09.zip.age"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🗂️ **Logs of December 8**\n-# 185 records in 24 hourly files\n-# Kept 90 days and searchable for 14"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 5,
+       "label": "Open in Grafana",
+       "url": "https://dashboard.keikobot.com/explore?day=2026-12-08"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "🗃️ **Events of November**\n-# 685 events sealed with age\n-# Kept for good and posted on the 1st"
+       }
+      ],
+      "accessory": {
+       "type": 2,
+       "style": 5,
+       "label": "Download",
+       "url": "https://keiko-prod.r2.cloudflarestorage.com/events/keiko_events_2026-11.jsonl.gz.age"
+      }
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "files_no_r2": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 🗄️ Files for December 9"
+       },
+       {
+        "type": 10,
+        "content": "R2 not configured"
+       },
+       {
+        "type": 10,
+        "content": "-# The files are attached below"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "**💾 Backup of December 9**\n-# 44 collections and 2,847 documents\n-# Sealed with age"
+     },
+     {
+      "type": 13,
+      "file": {
+       "url": "attachment://keiko_backup_2026-12-09.zip.age"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "**🗂️ Logs of December 8**\n-# 185 records"
+     },
+     {
+      "type": 13,
+      "file": {
+       "url": "attachment://keiko_logs_2026-12-08.jsonl.gz"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "**🗃️ Events of November**\n-# 685 events sealed with age"
+     },
+     {
+      "type": 13,
+      "file": {
+       "url": "attachment://keiko_events_2026-11.jsonl.gz.age"
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "-# • Without R2, backups stay here 30 days and logs 90"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "joined": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 3066993,
+    "components": [
+     {
+      "type": 10,
+      "content": "## ➡️ Keiko joined a server"
+     },
+     {
+      "type": 10,
+      "content": "Added by <@771> in `1001`. 1,840 members"
+     },
+     {
+      "type": 10,
+      "content": "-# December 1 at 18:40 UTC"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "👋 **Greeting sent**\n-# 4 features offered\n🏘️ **Keiko is in 6 servers now**"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Inspect"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "left": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 6053736,
+    "components": [
+     {
+      "type": 10,
+      "content": "## 🚪 Keiko left a server"
+     },
+     {
+      "type": 10,
+      "content": "Owner <@771000000000000001> in `1003`. 212 members"
+     },
+     {
+      "type": 10,
+      "content": "-# December 10 at 09:12 UTC, after 21 days"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "🧩 **No feature was on**\n-# 0 deliveries in 21 days\n🏘️ **Keiko is in 5 servers now**"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Inspect"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "server_today": {
+  "container": {
+   "type": 17,
+   "accent_color": 5216249,
+   "components": [
+    {
+     "type": 9,
+     "components": [
+      {
+       "type": 10,
+       "content": "## 🏠 Dev server"
+      },
+      {
+       "type": 10,
+       "content": "Commands on December 2"
+      },
+      {
+       "type": 10,
+       "content": "-# Times in UTC"
+      }
+     ],
+     "accessory": {
+      "type": 11,
+      "media": {
+       "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+      }
+     }
+    },
+    {
+     "type": 14,
+     "divider": true,
+     "spacing": 1
+    },
+    {
+     "type": 10,
+     "content": "`03:29` ⌛ Birthday Reminders given up at Intro, step 1 of 4\n`03:29` ✅ Birthday Reminders saved by <@313482787149840394>\n`03:31` ▶️ /setup by <@313482787149840394>\n`03:31` ⌛ Welcome Messages given up at Review, step 3 of 3\n`04:05` ✅ Welcome Messages saved by <@313482787149840394>\n`04:20` ⌛ Reaction Roles given up at Menus, step 2 of 3\n`04:24` 🛑 Link Blocking turned off by <@313482787149840394>\n`04:24` ⌛ Link Blocking stopped when Keiko restarted"
+    }
+   ]
+  }
+ },
+ "server_since_start": {
+  "container": {
+   "type": 17,
+   "accent_color": 5216249,
+   "components": [
+    {
+     "type": 9,
+     "components": [
+      {
+       "type": 10,
+       "content": "## 🏠 Dev server"
+      },
+      {
+       "type": 10,
+       "content": "Since Keiko joined on July 26"
+      },
+      {
+       "type": 10,
+       "content": "-# Oldest first. Times in UTC"
+      }
+     ],
+     "accessory": {
+      "type": 11,
+      "media": {
+       "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+      }
+     }
+    },
+    {
+     "type": 14,
+     "divider": true,
+     "spacing": 1
+    },
+    {
+     "type": 10,
+     "content": "**July 26**\n`18:59` ➡️ Keiko joined\n`18:59` ✅ Auto Roles turned on by <@313482787149840394>\n**August 3**\n`23:48` ✅ Link Blocking turned on by <@313482787149840394>\n`23:49` 🔧 Link Blocking changed by <@313482787149840394>\n`23:56` 🔧 Link Blocking changed by <@313482787149840394>\n**August 4**\n`00:55` 🔧 Link Blocking changed 3 times by <@313482787149840394>\n**August 9**\n`18:10` ➕ Link added to Link Blocking by <@313482787149840394>"
+    },
+    {
+     "type": 14,
+     "divider": true,
+     "spacing": 1
+    },
+    {
+     "type": 10,
+     "content": "-# • Changes and commands are kept for good."
+    }
+   ]
+  }
+ }
+}

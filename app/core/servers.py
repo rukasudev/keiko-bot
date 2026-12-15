@@ -40,15 +40,27 @@ async def set_feature_enabled(
 
 
 async def join_guild(
-    guild_id: int, owner_id: str, settings: dict[str, Any]
+    guild_id: int,
+    owner_id: str,
+    settings: dict[str, Any],
+    name: str,
+    added_by: str | None = None,
 ) -> tuple[dict[str, Any] | None, int]:
-    """Record Keiko in a server it joined, with `settings` where it has none saved:
-    the server's earlier record, if any, and its owner's server count."""
+    """Record Keiko in the server called `name` it joined, added by `added_by` when
+    known, with `settings` where it has none saved: the server's earlier record, if
+    any, and its owner's server count."""
     exist = await data().guild_settings.find_settings(guild_id)
 
-    await data().guild_settings.record_join(guild_id, owner_id, settings)
+    await data().guild_settings.record_join(
+        guild_id, owner_id, settings, name, added_by
+    )
     forget_remembered(_settings_memo(guild_id))
     return exist, await data().guild_settings.count_servers_by_owner(owner_id)
+
+
+async def rename_guild(guild_id: int, name: str) -> None:
+    """Record the name a server Keiko is in was renamed to."""
+    await data().guild_settings.set_name(guild_id, name)
 
 
 async def guilds_without_settings(guild_ids: Sequence[str]) -> list[str]:

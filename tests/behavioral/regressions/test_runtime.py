@@ -12,15 +12,9 @@ from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pytest
-from discord.app_commands import Choice
 from discord.ext import commands, tasks
 
-from app.commands.config.service import (
-    update_activity,
-    update_description,
-    update_rotation,
-    update_status,
-)
+from app.commands.admin.service import pin_activity, update_rotation, update_status
 from app.constants import Dependencies
 from app.core import presence
 from app.core.utils import extension_names, extension_paths, fill, ml
@@ -258,36 +252,35 @@ def _sent(keiko):
 
 
 async def test_a_status_change_keeps_the_activity(keiko):
-    """`/config update` changes one part of Keiko's presence and keeps the other two.
+    """The Keiko card of /admin changes one part of Keiko's presence and keeps the rest.
 
     Broke as: `/config update status` sent the status alone, so Discord dropped the
     activity line until a restart; `/config update activity` and `description` rebuilt the
     activity from the one Keiko logged in with, so each undid the other, and a gateway
     reconnect brought back the boot presence, since nothing told the client what runs now.
 
-    Shared behaviour: `update_status`, `update_activity` and `update_description`
-    (`app/commands/config/service.py`) over `discord.Client.change_presence`.
+    Shared behaviour: `update_status` and `pin_activity` (`app/commands/admin/service.py`,
+    the Keiko card of /admin) over `discord.Client.change_presence`.
     Exposed by: typing the config service under mypy strict, where the status and the
     activity turned out to be the command's choices, not discord's types.
 
     Guaranteed: each command sends the whole presence, the part it changes next to what
     the last command left, and a reconnect identifies with that same presence.
     """
-    await update_status(keiko, Choice(name="idle", value="idle"))
+    await update_status(bot=keiko, status="idle")
 
     assert _sent(keiko) == ("idle", discord.ActivityType.watching, "/help")
 
 
 async def test_an_activity_and_a_description_keep_each_other(keiko):
-    await update_activity(keiko, Choice(name="listening", value=2))
-    await update_description(keiko, "lo-fi")
+    await pin_activity(bot=keiko, kind=2, text="lo-fi")
 
     assert _sent(keiko) == ("dnd", discord.ActivityType.listening, "lo-fi")
 
 
 async def test_a_reconnect_identifies_with_the_presence_set_last(keiko):
-    await update_status(keiko, Choice(name="idle", value="idle"))
-    await update_activity(keiko, Choice(name="playing", value=0))
+    await update_status(bot=keiko, status="idle")
+    await pin_activity(bot=keiko, kind=0, text="/help")
 
     assert keiko.status is discord.Status.idle
     assert (keiko.activity.type, keiko.activity.name) == (
@@ -300,13 +293,13 @@ async def test_a_pinned_status_pauses_the_rotation_until_an_operator_resumes_it(
     """An operator who pins a description on Keiko's status pauses its rotation, and
     the pause is saved, so a restart keeps the pinned status; resuming lets the next
     turn show a status line, and pausing again shows the saved status at once."""
-    await update_description(keiko, "Em manutenção")
+    await pin_activity(bot=keiko, kind=3, text="Em manutenção")
     await presence.show_next(keiko, None)
 
     assert await presence.rotates() is False
     assert _sent(keiko)[2] == "Em manutenção"
 
-    await update_rotation(keiko, True)
+    await update_rotation(bot=keiko, rotate=True)
     await presence.show_next(keiko, None)
 
     _status, kind, words = _sent(keiko)
@@ -317,7 +310,7 @@ async def test_a_pinned_status_pauses_the_rotation_until_an_operator_resumes_it(
         for locale in ("pt-br", "en-us")
     ]
 
-    await update_rotation(keiko, False)
+    await update_rotation(bot=keiko, rotate=False)
 
     assert _sent(keiko)[1:] == (discord.ActivityType.watching, "Em manutenção")
 
@@ -334,7 +327,7 @@ async def test_a_pin_made_while_the_status_rotates_shows_what_a_restart_shows(ke
     `/config update description` showed a custom status but saved "Playing ...", so a
     restart or `/config update rotation` false showed something else than the pin.
 
-    Shared behaviour: the pins of `app/commands/config/service.py`, built from what
+    Shared behaviour: the pins of `app/commands/admin/service.py`, built from what
     Keiko showed (`bot.activity`) instead of the saved presence. Exposed by: the
     closing review of the invites branch.
 
@@ -346,17 +339,17 @@ async def test_a_pin_made_while_the_status_rotates_shows_what_a_restart_shows(ke
 
     await presence.show_next(keiko, None)
 
-    await update_activity(keiko, Choice(name="listening", value=2))
+    await pin_activity(bot=keiko, kind=2, text="/help")
     pinned = _sent(keiko)[1:]
-    await update_rotation(keiko, False)
+    await update_rotation(bot=keiko, rotate=False)
 
     assert pinned == _sent(keiko)[1:] == await _restarted(data().keiko_settings)
 
-    await update_rotation(keiko, True)
+    await update_rotation(bot=keiko, rotate=True)
     await presence.show_next(keiko, None)
-    await update_description(keiko, "Em manutenção")
+    await pin_activity(bot=keiko, kind=2, text="Em manutenção")
     pinned = _sent(keiko)[1:]
-    await update_rotation(keiko, False)
+    await update_rotation(bot=keiko, rotate=False)
 
     assert pinned == _sent(keiko)[1:] == await _restarted(data().keiko_settings)
     assert pinned == (discord.ActivityType.listening, "Em manutenção")

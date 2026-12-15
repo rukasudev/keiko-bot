@@ -1624,6 +1624,7 @@ def test_an_unknown_streamer_is_told_apart_and_its_modal_keeps_what_was_typed():
             "step_key": "notification",
             "validation": "streamer-not-found",
             "error_key": "streamer-not-found",
+            "tried": "naoexiste",
         },
     ) in refused.analytics
     assert kinds(refused) == ["Render", "ShowError"], kinds(refused)

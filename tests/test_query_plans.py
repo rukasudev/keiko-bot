@@ -86,7 +86,7 @@ NOT_A_QUERY = {
     "events_activity.insert_many",
     "events_changes.insert",
     "events_interactions.insert_many",
-    "guild_logs.insert_logs",
+    "events_commands.insert_many",
     "databases.collection_names",
 }
 
@@ -96,7 +96,7 @@ BY_DESIGN: dict[Shape, str] = {
     ("analytics.lifetime", ()): "find_lifetimes reads every server's lifetime",
     ("migrations.changelog", ()): "the boot reads the whole ledger of applied files",
     ("guild.logs", ()): "iter_documents streams a whole collection to the backup",
-    ("guild.settings", ()): "the /admin overview counts every server Keiko recorded",
+    ("guild.settings", ()): "/admin find reads every server Keiko recorded, by name",
     ("guild.settings", ("state.present",)): "the status counts the languages of every "
     "server Keiko is in, once in a few hours",
 }
@@ -220,7 +220,6 @@ def recording(migrated: MongoClient) -> Recording:
 
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(data_layer, "_INSTALLED", data_layer._INSTALLED)
-        patch.setattr("app.core.cache.count_keys", lambda: 0)
         driven = asyncio.run(drive_recorded(url, recorder, patch))
 
     create_collections_read(migrated, recorder.commands)
@@ -291,7 +290,6 @@ async def drive() -> None:
     await drive_analytics_reports(now)
     await drive_logs_and_backup(now)
     await data().migrations_changelog.applied_ids()
-    await admin_service._what_keiko_stored({GUILD})
 
 
 async def drive_keiko() -> None:
@@ -336,12 +334,18 @@ async def drive_events(now: datetime) -> None:
     await changes.find_by_guild(GUILD)
     await changes.find_by_guild(GUILD, types=lifecycle, limit=5)
     await changes.find_by_guild(GUILD, FEATURE, lifecycle, since, 1)
+    await changes.find_by_guild(
+        None, types=["guild.joined", "guild.removed"], since=since
+    )
+    await changes.find_story(GUILD, since, ["saved", "changed"], 20, 20)
+    await changes.count_story(GUILD, since, ["saved", "changed"])
     await changes.delete_by_guild(OTHER_GUILD)
     await changes.delete_by_guild(OTHER_GUILD, FEATURE)
 
     await activity.find_by_guild(GUILD)
     await activity.find_by_guild(GUILD, FEATURE, blocked, since, 5)
     await activity.find_by_guild(GUILD, FEATURE, blocked, limit=5, actor_id=MEMBER)
+    await activity.find_by_guild(None, types=["job.finished"], since=since)
     await activity.count_by_field(GUILD, FEATURE, "props.host", blocked, since, 3)
     await activity.count_by_field(GUILD, FEATURE, "actor.id", blocked)
     await read_all(activity.iter_between(since, now))
@@ -352,23 +356,32 @@ async def drive_events(now: datetime) -> None:
     await interactions.find_by_guild(GUILD, FEATURE, setup, since, 5)
     await interactions.find_by_type(setup)
     await interactions.find_by_type(setup, FEATURE, since, 5)
-    await interactions.find_by_session("session", 5)
     await read_all(interactions.iter_between(since, now))
     await interactions.delete_by_guild(OTHER_GUILD)
+
+    runs = data().events_commands
+    await runs.find_by_guild(GUILD)
+    await runs.find_runs(GUILD, since, now)
+    await runs.find_day(since, now)
+    await runs.count_by_outcome(since, now)
+    await read_all(runs.iter_between(since, now))
+    await runs.delete_by_guild(OTHER_GUILD)
 
 
 async def drive_guild_settings(now: datetime) -> None:
     settings = data().guild_settings
-    await settings.record_join(GUILD, OWNER, {"language": "en-us"})
+    await settings.record_join(GUILD, OWNER, {"language": "en-us"}, "Toca", MEMBER)
     await settings.find_settings(GUILD)
     await settings.find_guild_ids_with_settings([GUILD, OTHER_GUILD])
     await settings.set_option(GUILD, "language", "pt-br")
+    await settings.set_name(GUILD, "Toca nova")
     await settings.count_servers_by_owner(OWNER)
     await settings.find_servers_by_owner(OWNER)
+    await settings.find_servers_by_added_by(MEMBER)
     await settings.count_absent([GUILD, OTHER_GUILD])
     await settings.count_present_by_option("language")
     await settings.record_leave(GUILD)
-    await admin_service.servers_overview(now)
+    await settings.find_every_server()
 
 
 async def drive_members() -> None:
@@ -446,7 +459,7 @@ async def drive_subscriptions_and_messages(now: datetime) -> None:
     )
     await subscriptions.subscription_state("twitch", "streamer")
     await subscriptions.clear_subscription_ids("kick", ["sub-1"])
-    await subscriptions.count_subscriptions("twitch")
+    await subscriptions.find_account("twitch", "user_id", "123")
     await messages.save_message(GUILD, CHANNEL, "notifications_twitch", "streamer", "1")
     await messages.find_message(GUILD, CHANNEL, "notifications_twitch", "streamer")
     await messages.count_messages("notifications_twitch", "streamer")
@@ -482,6 +495,7 @@ async def drive_analytics(now: datetime) -> None:
     await store.guild_analytics_archives.mark_month_archived(
         MONTH, {"archived_at": now}
     )
+    await admin_service.forget_guild(OTHER_GUILD, erase=False)
     await admin_service.forget_guild(OTHER_GUILD)
 
 
@@ -495,12 +509,10 @@ async def drive_analytics_reports(now: datetime) -> None:
         await analytics_reports.step_durations(feature)
         await analytics_reports.choice_distribution(feature)
         await analytics_reports.friction(feature)
-    await analytics_reports.session_events("session")
     await analytics_reports.guild_timeline(GUILD)
 
 
 async def drive_logs_and_backup(now: datetime) -> None:
-    await read_all(data().guild_logs.iter_logs_for_day(now))
     await data().guild_logs_files.update_retention({"checked_at": now})
     await data().guild_logs_files.find_retention()
     await read_all(data().databases.iter_documents("guild", "logs"))

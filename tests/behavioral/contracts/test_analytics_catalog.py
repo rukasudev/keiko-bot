@@ -9,6 +9,7 @@ a catalog at all.
 import ast
 import os
 import re
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -16,6 +17,7 @@ from pydantic import ValidationError
 
 from app.constants import Commands as constants
 from app.core import analytics, analytics_writer
+from app.core.logs_archive import without_identity
 from app.forms.features import feature_keys
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("analytics")]
@@ -198,6 +200,10 @@ def test_event_names_follow_the_domain_dot_fact_convention():
         "level",
         "messages",
         "invite",
+        "form",
+        "component",
+        "subscription",
+        "job",
     }
     for name in analytics.events_catalog():
         domain, _, fact = name.partition(".")
@@ -348,6 +354,22 @@ def test_unknown_events_are_dropped_instead_of_stored():
     assert analytics.drain() == []
 
 
+def test_an_interaction_without_extras_is_left_unstamped():
+    """A stamp on an object that carries no extras, which discord.py's interactions
+    always do, is skipped and never raises: the source reads as a slash and the run
+    is still recorded."""
+    bare = SimpleNamespace(guild_id=1, user=SimpleNamespace(id=2))
+    recorded = analytics.start_recording()
+
+    analytics.mark_source(bare, "message_action")
+    analytics.taken_by_session(bare)
+    analytics.finished(bare, "action", "ran")
+
+    assert analytics.resolve_source(bare) == "slash"
+    assert [event["type"] for event in recorded] == ["command.finished"]
+    analytics.stop_recording()
+
+
 def test_record_never_raises_when_the_envelope_is_hostile():
     analytics.reset()
 
@@ -384,7 +406,47 @@ def test_free_text_never_survives_sanitization():
 
 def test_props_are_capped_so_one_call_cannot_explode_a_document():
     clean = analytics.sanitize_props({f"key_{index}": index for index in range(50)})
-    assert len(clean) == 12
+    assert len(clean) == constants.ANALYTICS_MAX_PROPS
+
+
+def test_no_event_declares_more_props_than_a_document_keeps():
+    """Broke as: `command.finished` needs 15 props, and the sanitizer kept at most 12,
+    silently dropping the rest. Guaranteed: every prop an event declares fits under the
+    cap the sanitizer keeps."""
+    crowded = {
+        name: len(declaration.props)
+        for name, declaration in analytics.events_catalog().items()
+        if len(declaration.props) > constants.ANALYTICS_MAX_PROPS
+    }
+    assert crowded == {}
+
+
+def test_a_private_prop_keeps_a_hundred_characters_and_any_other_sixty_four():
+    """A refused value is kept as typed, up to its own longer cut, while every other
+    string keeps the short one."""
+    typed = "x" * 150
+    clean = analytics.sanitize_props(
+        {"tried": typed, "error_key": typed}, private=("tried",)
+    )
+    assert clean["tried"] == typed[: constants.ANALYTICS_PRIVATE_VALUE_LENGTH]
+    assert clean["error_key"] == typed[: constants.ANALYTICS_MAX_VALUE_LENGTH]
+    assert constants.ANALYTICS_PRIVATE_VALUE_LENGTH == 100
+
+
+def test_the_monthly_archive_drops_the_value_a_refusal_kept():
+    """What a person tried is private: the refusal keeps it in Mongo, and the archive
+    that outlives the 90 days never holds it."""
+    refused = analytics.record(
+        "setup.validation_failed",
+        guild_id="1",
+        props={"step_key": "link", "error_key": "link-not-recognized", "tried": "abc"},
+    )
+
+    archived = without_identity(refused, b"archive-key")
+
+    assert refused["props"]["tried"] == "abc"
+    assert "tried" not in archived["props"]
+    assert archived["props"]["error_key"] == "link-not-recognized"
 
 
 def test_only_values_the_yaml_itself_lists_may_be_recorded():

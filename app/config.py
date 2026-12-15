@@ -88,6 +88,13 @@ class AppConfig:
         self.REMINDER_API_KEY = os.getenv("REMINDER_API_KEY")
         self.HEARTBEAT_URL = os.getenv("HEARTBEAT_URL", "")
         self.BACKUP_AGE_PUBLIC_KEY = os.getenv("BACKUP_AGE_PUBLIC_KEY", "")
+        self.LOKI_URL = os.getenv("LOKI_URL", "")
+        self.LOKI_USER = os.getenv("LOKI_USER", "")
+        self.LOKI_TOKEN = os.getenv("LOKI_TOKEN", "")
+        self.R2_ENDPOINT = os.getenv("R2_ENDPOINT", "")
+        self.R2_BUCKET = os.getenv("R2_BUCKET", "")
+        self.R2_ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID", "")
+        self.R2_SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "")
 
     def get_ssm_configs(self):
         ssm = ssm_client()
@@ -151,6 +158,17 @@ class AppConfig:
         self.BACKUP_AGE_PUBLIC_KEY = self.get_optional_parameter(
             ssm, "/keiko/backup/age_public_key"
         )
+        self.LOKI_URL = self.get_optional_parameter(ssm, "/keiko/loki/url")
+        self.LOKI_USER = self.get_optional_parameter(ssm, "/keiko/loki/user")
+        self.LOKI_TOKEN = self.get_optional_parameter(ssm, "/keiko/loki/token")
+        self.R2_ENDPOINT = self.get_optional_parameter(ssm, "/keiko/r2/endpoint")
+        self.R2_BUCKET = self.get_optional_parameter(ssm, "/keiko/r2/bucket")
+        self.R2_ACCESS_KEY_ID = self.get_optional_parameter(
+            ssm, "/keiko/r2/access_key_id"
+        )
+        self.R2_SECRET_ACCESS_KEY = self.get_optional_parameter(
+            ssm, "/keiko/r2/secret_access_key"
+        )
 
     def get_optional_parameter(self, ssm, name: str) -> str:
         """A parameter the bot runs without: empty when it is missing or cannot be read."""
@@ -160,11 +178,6 @@ class AppConfig:
             ]
         except ClientError:
             return ""
-
-    def get_admin_db_configs(self) -> dict[str, Any]:
-        """The operator ids the running Keiko uses, by attribute name."""
-        names = [key.upper() for key in constants.ADMIN_CONFIGS_LIST]
-        return {name: getattr(self, name) for name in names}
 
     async def load_db_configs(self, store: Any) -> None:
         """Read Keiko's settings and the Notion integration from `store`, the boot's

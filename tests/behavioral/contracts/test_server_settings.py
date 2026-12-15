@@ -18,6 +18,7 @@ settings and records that Keiko left.
 """
 
 import logging
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -33,7 +34,7 @@ from app.exceptions import InvalidServerSetting, ServerSettingsMissing
 from app.forms.features import feature_keys
 from tests.behavioral.harness.driver import FormScenario
 from tests.generators.moderations import recorded_server, seed_cog
-from tests.mocks.discord import create_guild, create_member
+from tests.mocks.discord import audit_log, create_guild, create_member
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("server_settings")]
 
@@ -49,10 +50,12 @@ UNCHOSEN = {"managers": []}
 def guild_double(guild_id=777, owner_id=313, locale="pt-BR"):
     return SimpleNamespace(
         id=guild_id,
+        name="Toca do Rukasu",
         owner_id=owner_id,
         member_count=120,
         owner=None,
         preferred_locale=locale,
+        audit_logs=audit_log(),
     )
 
 
@@ -434,15 +437,33 @@ def test_the_operator_lists_are_every_declared_feature():
     assert "stream_elements_commands" in list(feature_keys())
 
 
-async def test_the_guild_inspection_prints_the_settings_as_one_line(deps):
-    from app.commands.admin.log_inspection import LogInspectionView
+def test_the_server_card_prints_each_setting_on_its_own_line():
+    """The /admin server card prints a server's settings one a line, each its bold
+    name and its value, no middle dot."""
+    from app.commands.admin.service import ServerShown, settings_lines
 
-    view = LogInspectionView(None, None, "777")
-    embed = discord.Embed()
+    shown = ServerShown(
+        guild_id="777",
+        name="Server",
+        icon="",
+        owner_id=None,
+        members=1,
+        left_at=None,
+        deliveries=0,
+        days=0,
+        last_delivery_days=None,
+        added_at=None,
+        language="English",
+        timezone=SAVED["timezone"],
+        prefix=SAVED["prefix"],
+        features=(),
+        features_total=12,
+        latest=(),
+        read_at=datetime.now(timezone.utc),
+    )
 
-    view._add_server_fields(embed, {"guild_id": "777", **SAVED})
-
-    fields = {field.name: field.value for field in embed.fields}
-    assert fields == {
-        "settings": "language: en-us · timezone: Europe/Berlin · prefix: !!"
-    }
+    assert settings_lines(shown=shown) == [
+        "**Language** English",
+        "**Timezone** Europe/Berlin",
+        "**Prefix** !!",
+    ]

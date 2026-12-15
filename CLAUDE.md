@@ -23,7 +23,8 @@ make test-guard   # what the suite still guards, against a baseline: must say SA
 make lint         # ruff and mypy --strict over the typed layers (the Makefile lists them),
                   # then format, imports, annotations and complexity over app, scripts, tests
 make fix          # apply the layout rules that need no judgement (code-style 13, 20, 30, 32-34)
-make logs ARGS="errors --since 7d"         # the log reader in scripts/keiko/logs
+make logs ARGS="errors --since 24h"        # the log reader in scripts/keiko/logs: errors|trace|server|find|sync
+make data ARGS="most-changes --since 30d"  # the analysis questions in scripts/keiko/data, dev by default
 make repair-birthdays                      # dry run of scripts/keiko/birthdays/repair.py; ARGS="--apply" writes
 make soak         # the memory soak, through scripts/keiko/soak.py
 make command name=x [form=yes]   # scaffold a command folder (docs/commands.md)
@@ -47,8 +48,10 @@ make clean        # clean cache and venv
 | Text a user sees | `.claude/skills/keiko-writing-style/SKILL.md`, then `docs/commands.md`, "The copy schema and the primitives that read it" (the block of the primitive that draws it) and "The token syntax" |
 | Any YAML key | the text reference of its type, `docs/yaml-reference/<type>.md` (`form-yml.md`, `copy-yml.md`, `design-styles-yml.md`...); `docs/yaml-reference.html` is the same reference for a browser |
 | A metric, an event or a log line | `docs/analytics.md` |
+| A question about how servers use Keiko | `.claude/skills/keiko-data/SKILL.md` |
 | Data a command stores, a collection or an index | `docs/data-model.md`, then `docs/migrations.md` |
 | A release, the deploy, alerts, the backup, operating the bot | `docs/releasing.md` |
+| An error to investigate, a pasted log card or a print of one | `.claude/skills/keiko-investigate/SKILL.md` |
 | A user-visible behaviour change | `docs/ux-changes.md`: the header and the last rows only, to copy the row shape and take the next id |
 | A web page (the design site, the docs index, the YAML reference page) | `.claude/rules/web-design.md` |
 | An architecture or conventions review | `.claude/skills/keiko-architecture-review/SKILL.md` |
@@ -258,3 +261,9 @@ copy from. Its setup and panel are built from the design catalog (above).
   words of every screen.
 - `.claude/skills/keiko-architecture-review/SKILL.md`: the read-only review of code
   against these conventions; it reports findings and never edits code.
+- `.claude/skills/keiko-investigate/SKILL.md`: an error, a pasted log card or a print of
+  one, read into `make logs` commands, the code and the run's record, a cause named only
+  from a primary source; production only after the maintainer's OK.
+- `.claude/skills/keiko-data/SKILL.md`: a question about how servers use Keiko,
+  answered by a named read-only query of `make data` and the data dictionary;
+  production only after the maintainer's OK.

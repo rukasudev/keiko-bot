@@ -1,64 +1,230 @@
 """The admin log channels as the real handler pair fills them, detached from the
-global logger: one fake channel per admin channel, recording what each was sent."""
+global logger: one fake channel per admin channel recording each message posted, its
+edits, its thread and its reactions, a channel that refuses edits as Discord does
+past its limit (30046), and what reached the stored-log sink."""
 
+import asyncio
+import itertools
+import logging
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import discord
 import pytest
 
 from app import logger as logger_module
-from app.core import journey
+from app.constants import LogChannels, Style
+from app.core import analytics, debug_logs, journey
 from app.core import trace as trace_service
+from tests.helpers.components import card_texts
+
+MESSAGE_IDS = itertools.count(1_400_000_000_000_000_000)
 
 
-class _NoopCoroutine:
+class _Done:
+    """What `channel.send` hands back: an awaitable giving the message at once, or
+    closed unawaited."""
+
+    def __init__(self, message):
+        self.message = message
+
     def __await__(self):
+        return self._given()
+
+    def _given(self):
+        return self.message
         yield
-        return None
 
     def close(self):
         return None
 
 
+def too_many_edits():
+    """The refusal Discord answers an edit of a message edited too often (30046)."""
+    response = SimpleNamespace(status=400, reason="Bad Request")
+    return discord.HTTPException(
+        response,
+        {"code": LogChannels.TOO_MANY_EDITS_CODE, "message": "Maximum edits"},
+    )
+
+
+class FakeMessage:
+    """One message a fake channel holds: what it was posted with, edited to, the
+    thread started from it and the reactions it got."""
+
+    def __init__(self, channel, posted):
+        self.id = next(MESSAGE_IDS)
+        self.channel = channel
+        self.posted = posted
+        self.edits = []
+        self.reactions = []
+        self.thread = None
+
+    @property
+    def view(self):
+        """The card the message shows now, after its last edit."""
+        return (self.edits[-1] if self.edits else self.posted).get("view")
+
+    @property
+    def embed(self):
+        """The embed the message was posted with."""
+        return self.posted.get("embed")
+
+    async def edit(self, **changes):
+        """Edit the message, unless the channel refuses edits as Discord does."""
+        if self.channel.refusing_edits:
+            raise too_many_edits()
+        self.edits.append(changes)
+
+    async def create_thread(self, name, **_options):
+        """Start the thread of this message, which takes its id."""
+        self.thread = FakeChannel(name, self.channel.sends, self.channel.routed)
+        self.thread.id = self.id
+        self.channel.threads[self.id] = self.thread
+        return self.thread
+
+    async def add_reaction(self, emoji):
+        """React to the message."""
+        self.reactions.append(emoji)
+
+
 class FakeChannel:
-    """Records what would have been posted, without a coroutine ever running."""
+    """Records every message posted, without a coroutine ever needing a loop."""
 
-    def __init__(self, name, sends, routed):
+    def __init__(self, name, sends=None, routed=None):
         self.name = name
-        self._sends = sends
-        self._routed = routed
+        self.id = next(MESSAGE_IDS)
+        self.sends = [] if sends is None else sends
+        self.routed = [] if routed is None else routed
+        self.messages = []
+        self.threads = {}
+        self.refusing_edits = False
 
-    def send(self, **kwargs):
-        self._sends.append(kwargs)
-        self._routed.append(self.name)
-        return _NoopCoroutine()
+    def send(self, **posted):
+        """Post a message: a card (`view`) or an embed."""
+        message = FakeMessage(self, posted)
+        self.messages.append(message)
+        self.sends.append(posted)
+        self.routed.append(self.name)
+        return _Done(message)
+
+    def get_thread(self, thread_id):
+        """The thread started from one of this channel's messages."""
+        return self.threads.get(thread_id)
+
+    async def fetch_message(self, message_id):
+        """A message of this channel by its id, as Discord answers it."""
+        for message in self.messages:
+            if message.id == int(message_id):
+                return message
+        response = SimpleNamespace(status=404, reason="Not Found")
+        raise discord.NotFound(response, {"code": 10008, "message": "Unknown Message"})
+
+    @property
+    def embeds(self):
+        """The embeds posted here, in order."""
+        return [message.embed for message in self.messages if message.embed]
+
+    @property
+    def cards(self):
+        """The cards posted here, each as it shows now, in order."""
+        return [message.view for message in self.messages if message.view is not None]
+
+    def texts(self):
+        """Every text of every card posted here, in order."""
+        return [shown(card) for card in self.cards]
 
 
-@pytest.fixture
-def discord_logs():
-    """A handler wired to fake channels, detached from the global logger."""
-    sends = []
-    routed = []
-    ids = {1: "logs", 2: "errors", 3: "calls", 4: "actions"}
-    channels = {name: FakeChannel(name, sends, routed) for name in ids.values()}
+def shown(card):
+    """Every text a log card shows, top to bottom, as a reader reads it."""
+    return "\n".join(card_texts(card)).replace(Style.WORD_JOINER, "")
 
-    bot = SimpleNamespace(
-        loop=MagicMock(),
+
+class Deliveries:
+    """Runs what the handler schedules: at once when no loop runs, as a task of the
+    running loop otherwise, which `settled` waits for."""
+
+    def __init__(self):
+        self.tasks = []
+
+    def __call__(self, scheduled):
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            run_now(scheduled)
+            return
+
+        self.tasks.append(asyncio.ensure_future(scheduled))
+
+    async def settled(self):
+        """Wait until everything scheduled so far, and what it scheduled, is done."""
+        while any(not task.done() for task in self.tasks):
+            await asyncio.gather(*self.tasks, return_exceptions=True)
+
+
+def run_now(scheduled):
+    """Run a coroutine, or a send, that waits on nothing but the fakes, to its end."""
+    steps = scheduled if hasattr(scheduled, "send") else scheduled.__await__()
+    try:
+        steps.send(None)
+    except StopIteration:
+        return
+
+    steps.close()
+    raise AssertionError("a log delivery waited on something only a loop gives")
+
+
+def log_bot(channels, loop=None, **config):
+    """A bot whose admin channels are `channels`, by their config ids 1 to 5."""
+    ids = {1: "logs", 2: "errors", 3: "calls", 4: "actions", 5: "files"}
+    return SimpleNamespace(
+        loop=loop or MagicMock(),
+        user=SimpleNamespace(id=99, name="Keiko"),
+        guilds=[],
         config=SimpleNamespace(
+            ADMIN_GUILD_ID=1000,
             ADMIN_LOGS_CHANNEL_ID=1,
             ADMIN_LOGS_ERROR_CHANNEL_ID=2,
             ADMIN_LOGS_COMMAND_CALL_ID=3,
             ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID=4,
+            ADMIN_LOGS_FILES_CHANNEL_ID=5,
+            is_prod=lambda: False,
+            is_dev=lambda: True,
+            **config,
         ),
         get_channel=lambda channel_id: channels.get(ids.get(channel_id)),
+        fetch_channel=_fetch_channel(channels),
     )
+
+
+def _fetch_channel(channels):
+    async def fetch(channel_id):
+        for channel in channels.values():
+            if channel_id in channel.threads:
+                return channel.threads[channel_id]
+        response = SimpleNamespace(status=404, reason="Not Found")
+        raise discord.NotFound(response, {"code": 10003, "message": "Unknown Channel"})
+
+    return fetch
+
+
+@pytest.fixture
+def discord_logs(monkeypatch):
+    """A handler wired to fake channels, detached from the global logger."""
+    monkeypatch.setattr(analytics, "_OBSERVERS", list(analytics._OBSERVERS))
+    sends = []
+    routed = []
+    names = ("logs", "errors", "calls", "actions", "files")
+    channels = {name: FakeChannel(name, sends, routed) for name in names}
+    bot = log_bot(channels)
 
     trace_service.clear_sinks()
     folding = logger_module.TraceFoldingHandler()
     logger_module.logger.addHandler(folding)
     handler = logger_module.DiscordLogsHandler(bot)
     logger_module.logger.removeHandler(handler)
-    handler.schedule_send = lambda coroutine: coroutine.close()
+    deliveries = Deliveries()
+    handler.schedule_send = deliveries
 
     def dispatch(record):
         """What `Logger.callHandlers` does: every handler sees every record.
@@ -71,14 +237,16 @@ def discord_logs():
 
     yield SimpleNamespace(
         handler=handler,
+        bot=bot,
         channels=channels,
         sends=sends,
         routed=routed,
         emit=dispatch,
+        settled=deliveries.settled,
     )
 
+    handler.close()
     logger_module.logger.removeHandler(folding)
-
     trace_service.clear_sinks()
 
 
@@ -105,3 +273,17 @@ def journeys():
     yield seen
     journey.clear()
     journey.set_publisher(None)
+
+
+@pytest.fixture
+def stored_documents():
+    """What reached the Loki sink, `debug_logs`, read after the work."""
+    handler = logger_module.StoredLogsHandler()
+    yield debug_logs.drain
+    logging.getLogger().removeHandler(handler)
+
+
+@pytest.fixture
+def stored_lines(stored_documents):
+    """The messages of what reached the Loki sink."""
+    return lambda: [document["message"] for document in stored_documents()]

@@ -57,14 +57,12 @@ def keiko_command(
                 is_admin=is_guild_admin(interaction.user),
                 command=command_name,
             ) as trace:
+                analytics.mark_trace(interaction, trace)
                 feature = getattr(interaction.command, "_attr", None)
                 if feature:
                     trace.feature = feature
 
-                async with analytics.counting_attempt(
-                    trace, interaction.guild_id, feature
-                ):
-                    await func(self, interaction, *args, **kwargs)
+                await func(self, interaction, *args, **kwargs)
 
         functools.update_wrapper(wrapper, func)
         return Command(

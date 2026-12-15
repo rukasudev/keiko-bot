@@ -8,6 +8,7 @@ it names (docs/releasing.md, "Operational metrics").
 """
 
 from collections.abc import Callable
+from http import HTTPStatus
 from typing import Any, Concatenate, ParamSpec, TypeVar
 
 import requests
@@ -64,6 +65,35 @@ def http_delete(dependency: str, url: str, **options: Any) -> requests.Response:
     """DELETE `url` on `dependency`."""
     with metrics.timed(dependency):
         return requests.delete(url, **_bounded(options))
+
+
+def followed_account(platform: str, field: str, value: Any) -> str | None:
+    """The name a server follows on `platform` for the account Keiko stored `value`
+    under `field` when it subscribed, from a thread; None when it stored none or the
+    database did not answer, since a lookup never costs the event."""
+    from app.data import data, wait
+
+    try:
+        return wait(data().keiko_subscriptions.find_account(platform, field, value))
+    except Exception:
+        return None
+
+
+def failure_reason(status: int | None) -> str:
+    """The word a subscription event records for a call a service refused or never
+    answered, read from the status it answered with."""
+    if status is None:
+        return "unreachable"
+
+    if status == HTTPStatus.NOT_FOUND:
+        return "not_found"
+
+    if status == HTTPStatus.TOO_MANY_REQUESTS:
+        return "rate_limited"
+
+    if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
+        return "server_error"
+    return "refused"
 
 
 def _bounded(options: dict[str, Any]) -> dict[str, Any]:

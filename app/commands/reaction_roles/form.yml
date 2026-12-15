@@ -25,6 +25,7 @@ steps:
     items:
       max: 3
       min: 1
+      item: Menu
     edit: item
     remove: item
     counter: ${ref.counter}

@@ -134,6 +134,12 @@ def test_the_container_answers_only_on_localhost_and_inside_a_memory_cap():
     assert re.fullmatch(r"\d+[mg]", _deploy()["env"]["MEMORY_LIMIT"])
 
 
+def test_the_hourly_log_files_live_on_the_host_and_outlive_the_container():
+    """The hourly log files are written under `/app/logs`; the host keeps them across
+    a deploy, so an hour a stop could not upload is uploaded by the next version."""
+    assert "-v /opt/keiko/logs:/app/logs" in _deploy_script()
+
+
 def test_the_container_is_told_the_version_it_runs():
     workflow = _workflow("release.yml")
 

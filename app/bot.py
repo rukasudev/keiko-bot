@@ -8,7 +8,7 @@ import os
 import signal
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from types import FrameType, SimpleNamespace
 from typing import Any
 
@@ -31,6 +31,9 @@ from app.integrations.reminders.client import ReminderWebhook
 from app.integrations.twitch.client import TwitchClient
 from app.integrations.youtube.client import YoutubeClient
 from app.translator import Translator
+
+PROCESS_STARTED = datetime.now(timezone.utc)
+"""When this process started, which the start card measures its readiness from."""
 
 
 def gateway_intents() -> discord.Intents:
@@ -142,6 +145,7 @@ class DiscordBot(Bot):
             app_commands.Command[Any, ..., Any] | app_commands.Group
         ] = []
         self.ready_time: datetime | None = None
+        self.disconnected_at: datetime | None = None
         intents = gateway_intents()
         member_cache = discord.MemberCacheFlags.from_intents(intents)
         member_cache.voice = False
@@ -166,8 +170,8 @@ class DiscordBot(Bot):
         threads.install()
         bind_loop(asyncio.get_running_loop())
         debug_logs.start_writer()
+        logger.DiscordLogsHandler(self)
 
-        # Registered as classes, so a session's refresh button survives a restart.
         self.add_dynamic_items(*registered_items())
 
         await cogs_manager(self, "load", startup_extensions())
@@ -175,9 +179,14 @@ class DiscordBot(Bot):
         await app_emojis.load(self)
 
     async def close(self) -> None:
-        """Close the gateway and the cogs, let the pool calls and the changes under way
-        end, then close the log writer and the Mongo client this loop holds."""
+        """Record the forms the stop interrupts, close the gateway and the cogs, let the
+        pool calls and the changes under way end, then close the log writer and the
+        Mongo client this loop holds."""
+        from app.forms.discord.callbacks import RUNTIME
+
         try:
+            with contextlib.suppress(Exception):
+                await RUNTIME.interrupt()
             await super().close()
         finally:
             seconds = Dependencies.BLOCKING_IO_STOP_WAIT_SECONDS
@@ -190,17 +199,16 @@ class DiscordBot(Bot):
 
 def registered_items() -> tuple[type[discord.ui.DynamicItem[Any]], ...]:
     """Every item the bot routes by its custom id alone, registered once at startup:
-    the journey's refresh, the forms' late controls, the buttons messages carry and
-    each command's own."""
+    the forms' late controls, the buttons and selects messages carry and each
+    command's own."""
     from app.core import dispatch
-    from app.core.journey import JourneyRefreshButton
     from app.forms.discord.views import routed_items
-    from app.ui.message_actions import MessageActionButton
+    from app.ui.message_actions import MessageActionButton, MessageActionSelect
 
     return (
-        JourneyRefreshButton,
         *routed_items(),
         MessageActionButton,
+        MessageActionSelect,
         *dispatch.dynamic_items(),
     )
 

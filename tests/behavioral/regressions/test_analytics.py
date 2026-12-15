@@ -1,7 +1,7 @@
 """Keiko's product analytics, from the count to the operator's screen: the counting
 windows in Redis, what is counted (a greeting, a change with the analytics off), the
-reports that read stored configuration, and the numbers `/admin insights`, `/admin
-guild`, `/admin overview`, the weekly digest and `/admin forget` show."""
+reports that read stored configuration, and the numbers the reports, the /admin hub,
+the weekly digest and Forget analytics show."""
 
 import re
 from datetime import datetime, timedelta, timezone
@@ -14,17 +14,14 @@ import pytest
 from app.commands.admin import analytics as admin_analytics
 from app.commands.admin import digest as admin_digest
 from app.commands.admin import service as admin
-from app.commands.admin.cog import Admin
 from app.commands.setup.service import GreetingsView, guild_history, history_fields
-from app.constants import Commands
 from app.core import analytics, analytics_reports, analytics_writer, cache
 from app.core.utils import ml
 from app.data import wait
-from tests.behavioral.flows.block_links import ENABLED
+from tests.behavioral.flows.block_links import ENABLED, type_link
 from tests.behavioral.flows.common import GUILD_ID, seed_document
 from tests.generators.events import age_events, record_event
 from tests.generators.moderations import recorded_server, seed_cog
-from tests.mocks.database import answering
 from tests.mocks.discord import MockInteraction, create_guild, create_member
 
 pytestmark = [
@@ -33,9 +30,8 @@ pytestmark = [
     pytest.mark.shared_contract("analytics_reports"),
 ]
 
-COUNTED_GUILD = "80"
-COUNTED_FEATURE = "block_links"
-WINDOW = Commands.ANALYTICS_ATTEMPTS_WINDOW_SECONDS
+WINDOW_KEY = "window:reports:80"
+WINDOW = 60 * 60 * 24
 HOUR = 60 * 60
 GREETED_GUILD = 987
 FEATURE = "welcome_messages"
@@ -169,7 +165,9 @@ def overview_bot(monkeypatch):
         extensions={},
         get_guild=lambda guild_id: None,
         twitch=SimpleNamespace(get_subscriptions=refusing("Twitch")),
-        config=SimpleNamespace(ENVIRONMENT="test"),
+        config=SimpleNamespace(
+            ENVIRONMENT="test", APP_VERSION="test", is_prod=lambda: False
+        ),
     )
 
 
@@ -182,40 +180,33 @@ def test_the_attempt_window_ends_a_day_after_the_first_attempt(deps):
     run in the last 24h" about runs spread over a week.
 
     Shared behaviour: `cache.increment_redis_key_with_expiration`, the one helper every
-    expiring counter of Redis goes through.
-    Exposed by: `analytics.count_attempt`, the attempt footnote on a command's log message.
+    expiring counter of Redis goes through (the YouTube deliveries and the reports' limit).
+    Exposed by: the attempt footnote on a command's log message, which the log cards
+    dropped with its counter.
 
     Guaranteed: the TTL is set by the first count only; a later count adds to the window
     without moving its end, and the first count after the end starts a new window.
     """
-    assert analytics.count_attempt(COUNTED_GUILD, COUNTED_FEATURE) == 1
+    assert cache.increment_redis_key_with_expiration(WINDOW_KEY, 1, WINDOW) == 1
 
     deps.redis_client.advance(WINDOW - HOUR)
-    second = analytics.count_attempt(COUNTED_GUILD, COUNTED_FEATURE)
-    assert analytics.describe_attempt(second, COUNTED_FEATURE) == (
-        f"⚠️ 2º run of `{COUNTED_FEATURE}` by this guild in the last 24h"
-    )
+    assert cache.increment_redis_key_with_expiration(WINDOW_KEY, 1, WINDOW) == 2
 
     deps.redis_client.advance(HOUR)
-    after_the_window = analytics.count_attempt(COUNTED_GUILD, COUNTED_FEATURE)
+    after_the_window = cache.increment_redis_key_with_expiration(WINDOW_KEY, 1, WINDOW)
 
     assert after_the_window == 1, (
         "the second attempt pushed the window's end a day away"
     )
-    assert analytics.describe_attempt(after_the_window, COUNTED_FEATURE) is None
 
 
 def test_a_later_count_keeps_the_ttl_the_first_one_set(deps):
-    key = Commands.REDIS_ATTEMPTS_WINDOW.format(
-        guild_id=COUNTED_GUILD, feature=COUNTED_FEATURE
-    )
-
-    cache.increment_redis_key_with_expiration(key, 1, WINDOW)
+    cache.increment_redis_key_with_expiration(WINDOW_KEY, 1, WINDOW)
     deps.redis_client.advance(HOUR)
-    cache.increment_redis_key_with_expiration(key, 2, WINDOW)
+    cache.increment_redis_key_with_expiration(WINDOW_KEY, 2, WINDOW)
 
-    assert deps.redis_client.get(key) == "3"
-    assert deps.redis_client.ttl(key) == WINDOW - HOUR
+    assert deps.redis_client.get(WINDOW_KEY) == "3"
+    assert deps.redis_client.ttl(WINDOW_KEY) == WINDOW - HOUR
 
 
 async def test_a_greeting_discord_refused_is_never_counted_as_sent(
@@ -472,7 +463,7 @@ def test_the_headline_counts_the_guilds_the_bot_is_in(deps):
     description = wait(admin_digest.build_weekly_digest(guild_count=73)).description
 
     assert "**73** guilds" in description
-    assert "**1** delivered value" in description
+    assert "**1** of them delivered value" in description
 
 
 def test_no_step_of_the_funnel_holds_more_servers_than_the_setups_opened(deps):
@@ -522,7 +513,7 @@ def test_no_step_of_the_funnel_holds_more_servers_than_the_setups_opened(deps):
 
     description = wait(admin_analytics.build_all_funnels_embed()).description
 
-    assert f"**{FEATURE}** — opened 3 · completed 2 · delivered 2" in description
+    assert f"**{FEATURE}** — opened 3, completed 2, delivered 2" in description
 
 
 def test_a_feature_turned_off_and_on_again_counts_as_active(deps):
@@ -570,10 +561,9 @@ def test_a_session_the_engine_closed_as_abandoned_is_counted_where_it_died(deps)
     assert "0 discarded, 1 expired" in description
 
 
-async def test_the_overview_counts_commands_from_their_events_and_twitch_from_keiko(
-    deps, overview_bot, monkeypatch
-):
-    monkeypatch.setattr(admin, "servers_overview", answering({}))
+async def test_the_hub_counts_the_failed_commands_from_their_events(deps, overview_bot):
+    """The /admin hub says how many commands failed in its window, counted from the
+    command events every run records."""
     for _ in range(2):
         record_event(
             "command.invoked", guild_id="141", command="birthday", source="slash"
@@ -582,23 +572,10 @@ async def test_the_overview_counts_commands_from_their_events_and_twitch_from_ke
         "command.failed", guild_id="141", command="birthday", error_type="KeyError"
     )
     await analytics.flush()
-    for login in ("gaules", "alanzoka"):
-        deps.mongo_client.keiko.subscriptions.insert_one(
-            {"_id": f"twitch:{login}", "platform": "twitch", "account": login}
-        )
 
-    data = await admin.get_overview_data(overview_bot)
-    embed = admin.build_overview_embed(overview_bot, data)
-    fields = {field.name: field.value for field in embed.fields}
+    health = await admin.health_of(overview_bot)
 
-    [usage_name] = [name for name in fields if "Command Usage" in name]
-    assert "last 30 days" in usage_name, "the usage title names its window"
-    usage = fields[usage_name]
-    assert "birthday: **2** calls | **1** errors (50.0%)" in usage, usage
-    integrations = next(
-        value for name, value in fields.items() if "Integrations" in name
-    )
-    assert "Twitch subs: **2** unique streamers" in integrations, integrations
+    assert health.failed == "50% of commands failed in 30 days"
 
 
 def test_the_digest_says_which_sections_cover_ninety_days(deps):
@@ -673,11 +650,8 @@ async def test_forgetting_a_server_erases_its_events_numbers_traces_and_records(
     deps.mongo_client.traces.runs.insert_one({"trace_id": "abc123", "guild_id": "171"})
     opened_and_completed("172", "s172")
     await analytics.flush()
-    guild = create_guild()
-    interaction = MockInteraction(user=create_member(guild), guild=guild)
-    interaction.command = SimpleNamespace(qualified_name="admin forget", _attr=None)
 
-    await Admin.forget_guild.callback(Admin.__new__(Admin), interaction, "171")
+    await admin.forget_guild(guild_id="171")
 
     left = {
         f"{database}.{name}": deps.mongo_client[database][name].count_documents(
@@ -699,3 +673,417 @@ async def test_forgetting_a_server_erases_its_events_numbers_traces_and_records(
     assert left == {name: 0 for name in left}, left
     assert deps.mongo_client.analytics.lifetime.find_one({"_id": "172"})
     assert deps.mongo_client.events.interactions.count_documents({"guild_id": "172"})
+
+
+def runs(recorded):
+    """The props of every `command.finished` recorded, with the run's feature."""
+    return [
+        {**event["props"], "cog": event["cog"]}
+        for event in recorded
+        if event["type"] == "command.finished"
+    ]
+
+
+async def open_and_stop_by_idle(scenario_factory, deps):
+    scenario = await scenario_factory(locale=LOCALE).start("block_links")
+    await scenario.confirm()
+    await scenario.leave()
+
+
+async def open_and_stop_by_a_restart(scenario_factory, deps):
+    scenario = await scenario_factory(locale=LOCALE).start("block_links")
+    await scenario.confirm()
+    await scenario.stop()
+
+
+def opened_from_a_card(scenario_factory):
+    """A scenario whose commands open from a card with a Voltar back to it, as
+    /configurar's rows open them."""
+
+    async def came_from():
+        view = discord.ui.LayoutView()
+        view.add_item(discord.ui.Container(discord.ui.TextDisplay("came from")))
+        return view
+
+    return scenario_factory(locale=LOCALE).open_from(
+        discord.ui.LayoutView(), source="setup_dashboard", back=came_from
+    )
+
+
+async def open_and_go_back(scenario_factory, deps):
+    scenario = await opened_from_a_card(scenario_factory).start_command("block_links")
+    await scenario.go_back()
+
+
+async def open_the_panel_and_go_back(scenario_factory, deps):
+    scenario = opened_from_a_card(scenario_factory)
+    seed_document(deps, "block_links", ENABLED)
+    await scenario.start_command("block_links")
+    await scenario.go_back()
+
+
+async def open_twice_and_leave_the_first(scenario_factory, deps):
+    guild = create_guild()
+    first = await scenario_factory(locale=LOCALE, guild=guild).start("block_links")
+    await scenario_factory(locale=LOCALE, guild=guild).start("block_links")
+    await first.leave()
+
+
+async def refuse_twice_and_leave(scenario_factory, deps):
+    scenario = await scenario_factory(locale=LOCALE).start("block_links")
+    await scenario.confirm()
+    await scenario.click("done")
+    await scenario.click("customize:exceptions")
+    await scenario.click("customize:own_links")
+    await type_link(scenario, "não é um link")
+    await type_link(scenario, "também não")
+    await scenario.leave()
+
+
+async def refuse_a_member(scenario_factory, deps):
+    await scenario_factory(locale=LOCALE).click_custom_id("ka:permissions:")
+
+
+@pytest.mark.regression
+async def test_a_command_that_answers_leaves_one_run_that_ran(
+    scenario_factory, analytics_events, deps
+):
+    """Broke as: a run was only an event kept 90 days, so who ran what and how it
+    ended was gone after three months.
+    Shared behaviour: `Events.on_app_command_completion`, the one seam every slash
+    command and context menu passes once it answered.
+    Exposed by: /help, a plain command with no form.
+    Guaranteed: one run of /help is one `command.finished`, which says it was a
+    slash command that ran.
+    """
+    from app.commands.help.cog import Help
+
+    scenario = scenario_factory(locale=LOCALE)
+    await scenario.run_command(Help.help, Help(deps.bot))
+
+    [run] = runs(analytics_events)
+    assert (run["kind"], run["source"], run["outcome"]) == ("slash", "slash", "ran")
+    assert run["command"]
+
+
+@pytest.mark.regression
+async def test_an_abandoned_setup_leaves_one_run_that_says_where_it_stopped(
+    scenario_factory, deps, analytics_events
+):
+    """Broke as: an abandoned setup said only its step key, never which step of how
+    many, so where setups die could not be told from how long they are.
+    Shared behaviour: `journey.finalize`, which records the run of a form session.
+    Exposed by: block links left on its card.
+    Guaranteed: the run names the step it stopped on, its place and how many steps
+    the form walks.
+    """
+    from app.forms.form.form_yaml import registry
+
+    await open_and_stop_by_idle(scenario_factory, deps)
+
+    [run] = runs(analytics_events)
+    steps = [step.key for step in registry.get("block_links").steps]
+    assert (run["kind"], run["outcome"], run["reason"]) == ("setup", "given_up", "idle")
+    assert run["steps_total"] == len(steps)
+    assert run["step_index"] == steps.index(run["step_key"])
+    assert run["cog"] == "block_links"
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    ("walk", "outcome", "reason"),
+    [
+        pytest.param(open_and_stop_by_idle, "given_up", "idle", id="idle"),
+        pytest.param(open_and_stop_by_a_restart, "given_up", "restart", id="restart"),
+        pytest.param(open_and_go_back, "given_up", "went_back", id="went_back"),
+        pytest.param(
+            open_the_panel_and_go_back,
+            "given_up",
+            "closed_no_change",
+            id="closed_no_change",
+        ),
+        pytest.param(
+            open_twice_and_leave_the_first, "given_up", "superseded", id="superseded"
+        ),
+        pytest.param(refuse_twice_and_leave, "given_up", "refused", id="refused"),
+        pytest.param(refuse_a_member, "stopped", "no_permission", id="no_permission"),
+    ],
+)
+async def test_each_stop_leaves_its_own_reason_on_the_run(
+    scenario_factory, deps, analytics_events, walk, outcome, reason
+):
+    """Broke as: a restart read as a timeout, and a second session, a member
+    refused or a setup left after refusals left no trace of why the run stopped.
+    Shared behaviour: the run each seam records (`journey.finalize`,
+    `Runtime.interrupt`, `refuse_member`).
+    Exposed by: block links' setup and a routed admin button.
+    Guaranteed: the first run recorded names how it ended and why.
+    """
+    await walk(scenario_factory, deps)
+
+    first = runs(analytics_events)[0]
+    assert (first["outcome"], first["reason"]) == (outcome, reason)
+
+
+@pytest.mark.regression
+async def test_a_setup_left_after_two_refusals_names_the_last_one(
+    scenario_factory, deps, analytics_events
+):
+    """Broke as: the end of a setup said nothing of the refusals before it, so a
+    field that drives people away could not be found.
+    Shared behaviour: `Friction` in the adapter and the run of `journey.finalize`.
+    Exposed by: block links' own link, refused twice.
+    Guaranteed: the run counts the refusals on its last step and names the last
+    error and its field, never the value.
+    """
+    await refuse_twice_and_leave(scenario_factory, deps)
+
+    run = runs(analytics_events)[0]
+    assert run["refusals"] == 2
+    assert (run["last_refusal"], run["last_refusal_field"]) == (
+        "link-not-recognized",
+        "link",
+    )
+    assert "também não" not in str(run)
+
+
+def admin_scenario(scenario_factory):
+    """A scenario whose member is an admin of the server."""
+    guild = create_guild()
+    admin = create_member(guild, id=555, name="Admin")
+    admin.guild_permissions = discord.Permissions.all()
+    return scenario_factory(locale=LOCALE, guild=guild, user=admin)
+
+
+async def configure_with_no_option(scenario_factory, deps):
+    from app.commands.setup.cog import Setup
+
+    scenario = admin_scenario(scenario_factory)
+    await scenario.run_command(Setup.setup, Setup(deps.bot))
+
+
+async def configure_by_its_option(scenario_factory, deps):
+    from app.commands.setup.cog import Setup
+
+    scenario = admin_scenario(scenario_factory)
+    await scenario.run_command(Setup.setup, Setup(deps.bot), "block_links")
+    await scenario.leave()
+
+
+async def click_a_greetings_feature_button(scenario_factory, _deps):
+    from app.commands.setup.service import SetupButton
+
+    scenario = admin_scenario(scenario_factory)
+    greeting = discord.ui.View()
+    greeting.add_item(
+        SetupButton("block_links", "Links", "🔗", "greetings:setup:block_links")
+    )
+    scenario.post(greeting)
+    await scenario.click("greetings:setup:block_links")
+    await scenario.leave()
+
+
+async def open_the_panel_from_its_activation(scenario_factory, deps):
+    scenario = admin_scenario(scenario_factory)
+    seed_document(deps, "block_links", ENABLED)
+    await scenario.click_custom_id("k:block_links-0:1:open_panel:block_links")
+    await scenario.leave()
+
+
+async def click_a_routed_button(scenario_factory, _deps):
+    await scenario_factory(locale=LOCALE).click_custom_id("ka:report_problem:/ping")
+
+
+async def run_a_context_menu(_scenario_factory, _deps):
+    from app.core.events import Events
+
+    async def answered(
+        _interaction: discord.Interaction, _message: discord.Message
+    ) -> None:
+        return None
+
+    menu = discord.app_commands.ContextMenu(name="Translate", callback=answered)
+    guild = create_guild()
+    interaction = MockInteraction(user=create_member(guild), guild=guild)
+    interaction.command = menu
+    interaction.type = discord.InteractionType.application_command
+    events = Events(SimpleNamespace())
+    await events.on_interaction(interaction)
+    await events.on_app_command_completion(interaction, menu)
+
+
+async def type_a_prefix_command(scenario_factory, deps):
+    from app.core.events import Events
+    from app.core.servers import default_prefix
+    from tests.mocks.discord import create_message
+
+    scenario = scenario_factory(locale=LOCALE)
+    channel = scenario.guild.text_channels[0]
+    await Events(deps.bot).on_message(
+        create_message(channel, scenario.user, f"{default_prefix()}ping")
+    )
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    ("walk", "kind", "source"),
+    [
+        pytest.param(configure_with_no_option, "slash", "slash", id="configurar"),
+        pytest.param(configure_by_its_option, "setup", "setup_option", id="option"),
+        pytest.param(
+            click_a_greetings_feature_button, "setup", "greeting_button", id="greeting"
+        ),
+        pytest.param(
+            open_the_panel_from_its_activation,
+            "panel",
+            "activation_button",
+            id="panel_button",
+        ),
+        pytest.param(
+            click_a_routed_button, "action", "message_action", id="routed_button"
+        ),
+        pytest.param(run_a_context_menu, "context_menu", "context_menu", id="menu"),
+        pytest.param(type_a_prefix_command, "prefix", "prefix", id="prefix"),
+    ],
+)
+async def test_each_entry_point_leaves_its_own_source_on_the_run(
+    scenario_factory, deps, analytics_events, walk, kind, source
+):
+    """Broke as: /configurar's option, a routed button on a message, a context menu
+    and a prefix command all read as `slash`, and no run kept where it came from for
+    good, so how people reach Keiko could not be told apart.
+    Shared behaviour: `mark_source` where each entry starts, read by the run each
+    seam records.
+    Exposed by: /configurar alone and on block links, a greeting's feature button,
+    the activation's Abrir painel, the report button, a message menu and a prefix
+    command.
+    Guaranteed: the run says which kind of entry it was and where it came from.
+    """
+    await walk(scenario_factory, deps)
+
+    first = runs(analytics_events)[0]
+    assert (first["kind"], first["source"]) == (kind, source)
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    ("button", "source"),
+    [("help", "help_button"), ("commands", "commands_button")],
+)
+async def test_the_two_help_screens_name_their_own_configure_button(
+    scenario_factory, analytics_events, button, source
+):
+    """Broke as: /ajuda's Configurar and /comandos' Configurar both said
+    `help_button`, so which help screen leads people to configure Keiko was lost.
+    Shared behaviour: `mark_source` on the button each help screen draws.
+    Exposed by: the Configurar button of /ajuda and of /comandos.
+    Guaranteed: the dashboard each one opens records its own source.
+    """
+    from app.commands.help.service import send_commands, send_help
+
+    guild = create_guild()
+    admin = create_member(guild, id=555, name="Admin")
+    admin.guild_permissions = discord.Permissions.all()
+    scenario = scenario_factory(locale=LOCALE, guild=guild, user=admin)
+    await scenario.run({"help": send_help, "commands": send_commands}[button])
+    await scenario.click(ml("setup.ui.buttons.dashboard.label", LOCALE))
+
+    opened = [
+        event["props"]["source"]
+        for event in analytics_events
+        if event["type"] == "dashboard.opened"
+    ]
+    assert opened == [source]
+
+
+@pytest.mark.regression
+async def test_a_setup_that_cannot_save_leaves_a_failed_run(
+    scenario_factory, analytics_events, monkeypatch
+):
+    """Broke as: a failed save was only `feature.commit_failed`, kept 90 days, so a
+    run that broke on save was gone from the run log.
+    Shared behaviour: the run `close_journey` records for a session that failed.
+    Exposed by: birthdays' setup confirmed while the database refuses writes.
+    Guaranteed: the run says it failed, why and with which error.
+    """
+    from app.data import data
+    from tests.behavioral.flows import birthdays
+
+    scenario = await birthdays.open_setup(scenario_factory, LOCALE)
+    await scenario.confirm()
+    await birthdays.complete_settings_card(scenario)
+
+    async def refused(*_args, **_kwargs):
+        raise RuntimeError("the database is down")
+
+    for write in ("set_cog_state", "update_cog_if_unchanged", "update_cog_by_guild"):
+        monkeypatch.setattr(data().guild_cogs, write, refused)
+    await scenario.confirm()
+
+    [run] = runs(analytics_events)
+    assert (run["outcome"], run["reason"]) == ("failed", "failed")
+    assert run["error_type"]
+
+
+def clicks(recorded):
+    """The controls of every `component.clicked` recorded."""
+    return [
+        event["props"]["control"]
+        for event in recorded
+        if event["type"] == "component.clicked"
+    ]
+
+
+@pytest.mark.regression
+@pytest.mark.parametrize(
+    ("custom_id", "control"),
+    [
+        ("ka:report_problem:/ping", ["action:report_problem"]),
+        ("ks:server_day:2026-12-11", ["select:server_day"]),
+        ("journey:refresh:block_links-1", []),
+        ("k:block_links-1:3:done:link_settings", []),
+        ("3f2b0c1e9d8a7b6c5d4e3f2a1b0c9d8e", []),
+    ],
+)
+async def test_a_click_outside_a_form_is_recorded_by_its_control(
+    analytics_events, custom_id, control
+):
+    """Broke as: action buttons on messages, the persistent buttons and every view
+    outside a form recorded no click, so what people press could not be counted.
+    Shared behaviour: `Events.on_interaction` and `analytics.resolve_control`.
+    Exposed by: a routed button, a routed select, the journey's refresh, a form's
+    control and a view's random id.
+    Guaranteed: a click outside a form is one `component.clicked` named by its
+    control, and a form's click or an id no item names records none here.
+    """
+    from app.core.events import Events
+
+    guild = create_guild()
+    interaction = MockInteraction(user=create_member(guild), guild=guild)
+    interaction.type = discord.InteractionType.component
+    interaction.data = {"custom_id": custom_id}
+    interaction.command = None
+
+    await Events(SimpleNamespace()).on_interaction(interaction)
+
+    assert clicks(analytics_events) == control
+
+
+@pytest.mark.regression
+async def test_a_page_turn_of_a_generic_view_is_recorded_by_its_button(
+    scenario_factory, analytics_events
+):
+    """Broke as: the views of app/ui draw items with random ids, so their clicks
+    were never counted. Shared behaviour: `analytics.clicked` in `PaginationView`.
+    Exposed by: /comandos, paged. Guaranteed: each page turn is one
+    `component.clicked` named after its button in the design catalog."""
+    from app.commands.help.service import send_commands
+
+    guild = create_guild()
+    admin = create_member(guild, id=555, name="Admin")
+    admin.guild_permissions = discord.Permissions.all()
+    scenario = scenario_factory(locale=LOCALE, guild=guild, user=admin)
+    await scenario.run(send_commands)
+    await scenario.click(">")
+
+    assert clicks(analytics_events) == ["next_page"]

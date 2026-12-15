@@ -903,6 +903,27 @@ async def test_a_click_by_custom_id_alone_reaches_the_dynamic_items(scenario_fac
     assert scenario.outputs[-1]["kind"] == "send", "no message to edit: a new one"
 
 
+async def test_a_pick_by_custom_id_alone_reaches_the_routed_select(
+    scenario_factory, deps
+):
+    """A select Keiko routes by its custom id alone hands its action what the message
+    was about and the value picked, as discord.py's data carries it."""
+    scenario = scenario_factory(locale="en-us")
+    scenario.user.guild_permissions = discord.Permissions(administrator=True)
+    deps.bot.config.ADMIN_GUILD_ID = scenario.guild.id
+
+    answered = await scenario.pick_custom_id("ks:server_day:2026-12-09", "1001")
+
+    assert answered.data == {
+        "custom_id": "ks:server_day:2026-12-09",
+        "values": ["1001"],
+    }
+    assert answered.response.is_done(), "the routed select answered it"
+    assert "Commands on December 9" in "\n".join(
+        card_texts(scenario.live_messages[-1].view)
+    )
+
+
 async def test_a_dynamic_item_is_recorded_and_clicked_as_the_button_it_wraps(
     scenario_factory,
 ):
@@ -1202,6 +1223,31 @@ async def test_a_slash_command_runs_after_the_tree_check_on_the_client_given(
     assert sent.command is _Probe.probe and sent.client is scenario.client
     assert sent.extras["reader_locale"] == discord.Locale.american_english
     assert scenario.outputs[0]["target"] == "/probe"
+
+
+async def test_a_slash_command_that_returns_reaches_the_completion_listener(
+    scenario_factory, analytics_events
+):
+    scenario = scenario_factory(locale="en-us")
+
+    await scenario.run_command(_Probe.probe, _Probe(), "hi")
+
+    [run] = [event for event in analytics_events if event["type"] == "command.finished"]
+    assert (run["props"]["kind"], run["props"]["outcome"]) == ("slash", "ran")
+
+
+async def test_stop_records_every_open_form_before_forgetting_it(
+    scenario_factory, analytics_events
+):
+    scenario = await scenario_factory(locale="pt-br").start("block_links")
+
+    await scenario.stop()
+
+    [abandoned] = [
+        event for event in analytics_events if event["type"] == "setup.abandoned"
+    ]
+    assert abandoned["props"]["reason"] == "restart"
+    assert scenario.sessions == []
 
 
 class _LabelledModal(discord.ui.Modal):

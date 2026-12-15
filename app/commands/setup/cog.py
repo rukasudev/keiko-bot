@@ -45,6 +45,9 @@ class Setup(
     ) -> None:
         """Open the setup dashboard, or the feature picked, its setup or its panel."""
         source = analytics.resolve_source(interaction)
+        if feature and source == "slash":
+            source = "setup_option"
+            analytics.mark_source(interaction, source)
         await open_setup_dashboard(interaction, source, feature or "")
 
 

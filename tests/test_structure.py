@@ -874,3 +874,82 @@ def test_no_applied_migration_changed():
 
     assert changed == [], "an applied migration never changes: write a new one"
     assert frozen == set(APPLIED_MIGRATIONS)
+
+
+OPERATOR_SURFACES = (
+    "app/commands/admin",
+    "app/logger.py",
+    "app/core/journey.py",
+    "app/core/log_cards.py",
+    "app/core/logs_archive.py",
+)
+"""The operator surfaces of the writing-style skill, read whole: the /admin screens
+and the log channels' modules."""
+OPERATOR_PARTS = {
+    "app/commands/report/service.py": (
+        "team_ticket",
+        "set_status",
+        "QuestionModal",
+        "team_answer",
+    ),
+}
+"""The operator definitions of a module whose rest a member reads: the ticket /report
+posts in the reports channel and the labels around it."""
+MIDDLE_DOT = "·"
+
+
+def _operator_nodes() -> Iterator[tuple[str, ast.AST]]:
+    for surface in OPERATOR_SURFACES:
+        paths = (
+            [surface] if surface.endswith(".py") else list(_python_files(ROOT, surface))
+        )
+        for path in paths:
+            yield path, ast.parse(_source_of(path))
+    for path, names in OPERATOR_PARTS.items():
+        for node in ast.walk(ast.parse(_source_of(path))):
+            named = isinstance(
+                node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            )
+            if named and node.name in names:
+                yield path, node
+
+
+def _source_of(path: str) -> str:
+    with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def test_no_operator_text_has_a_middle_dot():
+    """The writing-style skill's operator section: no middle dot anywhere, a fact is
+    one line or a short sentence; the operator modules' strings never write one, nor
+    does a server's History on /admin, whose lines the shared /setup history once
+    drew."""
+    from datetime import datetime, timezone
+
+    from app.commands.admin.service import history_fields
+    from app.core.cogs import LIFECYCLE_ANALYTICS_EVENTS
+
+    found = sorted(
+        f"{path}:{node.lineno}"
+        for path, tree in _operator_nodes()
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and MIDDLE_DOT in node.value
+    )
+    history = history_fields(
+        records=[
+            {
+                "type": kind,
+                "cog": "block_links",
+                "ts": datetime(2026, 12, 2, 4, 24, tzinfo=timezone.utc),
+                "actor": actor,
+                "props": {},
+            }
+            for kind in LIFECYCLE_ANALYTICS_EVENTS.values()
+            for actor in ({"kind": "user", "id": "313"}, {"kind": "bot", "id": None})
+        ]
+    )
+
+    assert found == [], "write each fact on a line, or as a short sentence"
+    assert MIDDLE_DOT not in json.dumps(history, ensure_ascii=False)

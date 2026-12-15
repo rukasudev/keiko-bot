@@ -120,6 +120,7 @@ steps:
         en-us: "${answer.role:role}: more than ${answer.time:time_span}"
         pt-br: "${answer.role:role}: mais de ${answer.time:time_span}"
       label: ${ref.roles}
+      item: Role by time
     counter: ${ref.counter}
     group: ladder
     steps:

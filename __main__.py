@@ -17,7 +17,6 @@ if __name__ == "__main__":
     images.refuse_decompression_bombs()
 
     app = create_app(config)
-    logs.set_bot(app)
 
     i18n.load()
     design.catalog()

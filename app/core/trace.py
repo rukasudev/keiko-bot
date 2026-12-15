@@ -45,6 +45,12 @@ def register_sink(sink: Callable[["Trace"], None]) -> None:
         _sinks.append(sink)
 
 
+def unregister_sink(sink: Callable[["Trace"], None]) -> None:
+    """Stop handing closed traces to `sink`."""
+    if sink in _sinks:
+        _sinks.remove(sink)
+
+
 def clear_sinks() -> None:
     _sinks.clear()
 
@@ -94,10 +100,12 @@ class Trace:
         quiet: bool = False,
         is_admin: bool | None = None,
         command: str | None = None,
+        job: str | None = None,
     ) -> None:
         self.id = new_trace_id()
         self.name = name
         self.command = command
+        self.job = job
         self.source = source
         self.guild_id = str(guild_id) if guild_id else None
         self.user_id = str(user_id) if user_id else None
@@ -112,7 +120,6 @@ class Trace:
         self.lines: list[dict[str, Any]] = []
         self.truncated = 0
         self.max_level = logging.NOTSET
-        self.footnote: str | None = None
         self.last_action: str | None = None
         self.is_journey = False
         self.superseded = False
@@ -120,6 +127,7 @@ class Trace:
         self.owners = 1
         self.message_id: int | None = None
         self.reported_event: str | None = None
+        self.served: set[str] | None = None
 
     def add(
         self,
@@ -199,8 +207,13 @@ class Trace:
         )
 
     def publishing(self) -> dict[str, Any]:
-        """When this trace reaches Discord, for the work that carries it on."""
-        return {"silent_when_clean": self.silent_when_clean, "quiet": self.quiet}
+        """When this trace reaches Discord, and the job it runs, for the work that
+        carries it on."""
+        return {
+            "silent_when_clean": self.silent_when_clean,
+            "quiet": self.quiet,
+            "job": self.job,
+        }
 
     def supersede(self, journey: "Trace") -> None:
         """Hand this interaction's lines to the session that outlives it.
@@ -233,7 +246,6 @@ class Trace:
             **self.publishing(),
         )
         successor.started_at = self.started_at
-        successor.footnote = self.footnote
         successor.owners = 2
         self.supersede(successor)
         self.successor = successor
@@ -312,19 +324,52 @@ class trace_scope:
 
 
 async def run_traced(
-    coroutine: Any, name: str, *, trace: Trace | None = None, **kwargs: Any
+    coroutine: Any,
+    name: str,
+    *,
+    trace: Trace | None = None,
+    scheduled: bool = True,
+    **kwargs: Any,
 ) -> None:
-    """Await background work under its own trace, or `trace`, recording a failure."""
-    trace = trace or Trace(name, **kwargs)
+    """Await background work under its own trace, or `trace`, recording a failure, and
+    how a scheduled job ended; a job reaches the log channels only when it fails."""
+    if trace is None:
+        if kwargs.get("source") == "job":
+            kwargs.setdefault("silent_when_clean", True)
+        trace = Trace(name, **kwargs)
     token = _current_trace.set(trace)
+    raised: bool | None = None
     try:
         await coroutine
+        raised = False
     except Exception:
+        raised = True
         # Through `logging`, never `trace.add`: the traceback reaches the error channel.
         _logger.exception(f"{name} failed")
     finally:
         _current_trace.reset(token)
         close(trace)
+        if raised is not None and scheduled and trace.source == "job":
+            _record_finished_job(trace, raised)
+
+
+def _record_finished_job(trace: Trace, raised: bool) -> None:
+    from app.core import analytics
+
+    failed = raised or trace.has_error or trace.result == constants.TRACE_RESULT_FAILURE
+    props: dict[str, Any] = {
+        "job": trace.job or trace.name,
+        "outcome": "failed" if failed else "succeeded",
+        "duration_ms": trace.duration_ms,
+    }
+    if trace.served is not None:
+        props["servers"] = len(trace.served)
+
+    token = _current_trace.set(trace)
+    try:
+        analytics.record("job.finished", props=props)
+    finally:
+        _current_trace.reset(token)
 
 
 def close(trace: Trace) -> None:
@@ -497,9 +542,13 @@ async def fan_out(
         async with gate:
             return await serve(share, context)
 
-    return list(
+    results = list(
         await asyncio.gather(*(served(guild_id, share) for guild_id, share in shares))
     )
+    trace = _current_trace.get()
+    if trace is not None:
+        trace.served = (trace.served or set()) | {result.guild_id for result in results}
+    return results
 
 
 class GuildWork:

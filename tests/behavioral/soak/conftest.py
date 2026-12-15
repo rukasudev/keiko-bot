@@ -52,7 +52,6 @@ async def soak_logging(monkeypatch):
     ]
     for handler in captured:
         root.removeHandler(handler)
-    monkeypatch.setattr(Commands, "ANALYTICS_JOURNEY_DEBOUNCE_SECONDS", 0)
     monkeypatch.setattr(Commands, "MEMBERS_RECENT_SIZE", 50)
 
     bot = admin_bot(asyncio.get_running_loop())
@@ -62,7 +61,8 @@ async def soak_logging(monkeypatch):
     discord_handler = logger_module.DiscordLogsHandler(bot)
     yield bot
 
-    for handler in (discord_handler, stored, folding):
+    discord_handler.close()
+    for handler in (stored, folding):
         root.removeHandler(handler)
     for handler in captured:
         root.addHandler(handler)

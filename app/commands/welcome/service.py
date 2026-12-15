@@ -85,9 +85,49 @@ def welcome_texts(saved: Mapping[str, Any], locale: str) -> tuple[str, list[str]
     )
 
 
+def welcome_settings(
+    saved: Mapping[str, Any], title: str, footer: str
+) -> WelcomeSettings:
+    """The design every welcome of a server shares, with its `title` and `footer`."""
+    return WelcomeSettings(
+        title=title,
+        footer=footer,
+        design=saved.get("welcome_design", "server_blur"),
+        custom_image=saved.get("welcome_custom_image"),
+    )
+
+
 async def greet(joined: MemberJoined) -> None:
     """Welcome the member who joined."""
     await send_welcome_message(joined.member)
+
+
+async def preview_welcome(
+    interaction: discord.Interaction, member: Any = None, channel: Any = None
+) -> Any:
+    """Post, for an operator, the server's welcome of `member` (the caller by
+    default) in `channel` (the current one by default), Keiko's own while the server
+    keeps none, pinging nobody; nothing is written and nothing is counted. Returns
+    the message posted."""
+    guild: Any = interaction.guild
+    where: Any = channel or interaction.channel
+    target: Any = member or interaction.user
+    cogs = await cache.read_cog_data(guild.id, "welcome_messages")
+    saved = dict(document_values(cogs)) if cogs else {}
+    if not saved.get("welcome_messages"):
+        saved["welcome_messages_mode"] = "default"
+    locale = await server_language(str(guild.id))
+    title, messages, footer = welcome_texts(saved, locale)
+    embed, banner = await create_welcome_message(
+        target,
+        parse_welcome_messages(messages, target),
+        welcome_settings(saved, title, footer),
+        attach=takes_files(where),
+    )
+    files = {"file": banner} if banner is not None else {}
+    return await where.send(
+        embed=embed, allowed_mentions=discord.AllowedMentions.none(), **files
+    )
 
 
 async def send_welcome_message(member: discord.Member) -> None:
@@ -112,12 +152,7 @@ async def send_welcome_message(member: discord.Member) -> None:
     ):
         return
 
-    settings = WelcomeSettings(
-        title=title,
-        footer=footer,
-        design=saved.get("welcome_design", "server_blur"),
-        custom_image=saved.get("welcome_custom_image"),
-    )
+    settings = welcome_settings(saved, title, footer)
     welcome_message = parse_welcome_messages(welcome_messages, member)
 
     context = ErrorContext.from_member(
@@ -313,12 +348,7 @@ async def send_welcome_message_preview(
     if not member:
         return
 
-    settings = WelcomeSettings(
-        title=title,
-        footer=footer,
-        design=welcome_data.get("welcome_design", "server_blur"),
-        custom_image=welcome_data.get("welcome_custom_image"),
-    )
+    settings = welcome_settings(welcome_data, title, footer)
     pages = await welcome_preview_pages(member, messages, settings)
     await MessagePreviewView(pages, interaction.locale).send(interaction)
 

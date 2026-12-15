@@ -219,6 +219,10 @@ class Engine(ABC):
         """Record a product event for the adapter to emit."""
         self.analytics.append((name, props))
 
+    def place(self) -> dict[str, Any]:
+        """Where the session stands, for the event that ends it: its step."""
+        return {"step_key": self.session.cursor}
+
     def open_child(
         self,
         mode: Mode,
@@ -240,6 +244,13 @@ class Engine(ABC):
         if cursor is not None:
             self.session = replace(self.session, cursor=cursor)
         self.effects.append(OpenChild(child))
+        first = steps_for(self.definition, mode)
+        self.emit(
+            "form.entered",
+            mode=mode.kind,
+            step_key=self.session.cursor,
+            first_step_key=first[0].key if first else None,
+        )
 
     def commit(self, kind: str, payload: Mapping[str, Any]) -> None:
         """Ask the feature to write; the session waits for the outcome."""
@@ -371,6 +382,17 @@ class Form(Engine):
         )
         return shown or self.context.opened_on
 
+    def place(self) -> dict[str, Any]:
+        """Where the session stands: its step, the step's index among the steps it
+        walks and how many those are."""
+        cursor = self.session.cursor
+        index = self.index(cursor)
+        return {
+            "step_key": cursor,
+            "step_index": index if index >= 0 else None,
+            "steps_total": len(self.steps),
+        }
+
     def scope(self) -> Scope:
         """The values rules see: the document, then the answers, then the parent."""
         values = {**document_values(self.context.document), **self.session.values()}
@@ -483,6 +505,7 @@ class Form(Engine):
             step_key=key,
             step_action=_recorded_action(step),
             step_index=self.index(key),
+            steps_total=len(self.steps),
         )
 
     def refuse(self, refusal: Refusal, step: Step, redraw: bool = False) -> None:
@@ -501,6 +524,7 @@ class Form(Engine):
                 step_key=step.key,
                 validation=recorded,
                 error_key=recorded,
+                tried=_tried(refusal),
             )
 
         if refusal.target:
@@ -720,6 +744,11 @@ class Form(Engine):
 
 def _recorded_error(error_key: str) -> str:
     return error_key.rpartition(".")[2].replace("_", "-")
+
+
+def _tried(refusal: Refusal) -> str | None:
+    typed = (refusal.args or {}).get("typed")
+    return typed or next((value for value in refusal.inputs if value), None)
 
 
 def _recorded_action(step: Step) -> str:
@@ -1198,11 +1227,14 @@ def on_commit_failed(engine: Engine) -> None:
 
 
 def on_expired(engine: Engine) -> None:
-    """Nobody clicked before the deadline: abandoned, or completed once it saved."""
+    """Nobody clicked before the deadline, or Keiko stopped: abandoned with the cause,
+    or completed once it saved."""
+    event = engine.event
+    assert isinstance(event, events.Expired)
     if engine.session.changes_saved:
         engine.session = engine.session.with_status(Status.COMPLETED)
     else:
-        engine.emit("setup.abandoned", step_key=engine.session.cursor)
+        engine.emit("setup.abandoned", **engine.place(), reason=event.reason)
         engine.session = engine.session.with_status(Status.EXPIRED)
     engine.effects.append(Finalize("expired"))
 
@@ -1776,7 +1808,7 @@ def _back_to_parent(form: Form, parent_id: str) -> None:
 
 def _back_to_opener(form: Form) -> None:
     form.session = form.session.with_status(Status.CANCELLED)
-    form.emit("setup.discarded", step_key=form.session.cursor)
+    form.emit("setup.discarded", **form.place(), reason="went_back")
     form.effects.append(ReturnToOpener())
 
 
@@ -1829,6 +1861,7 @@ def _on_commit_succeeded(form: Form) -> None:
     if event.kind == "setup":
         form.emit(
             "setup.completed",
+            **form.place(),
             configured_steps=configured_steps(form.steps, form.session.answers),
             **_item_count(form),
         )

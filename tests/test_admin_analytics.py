@@ -10,7 +10,6 @@ import threading
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-import discord
 import pytest
 
 from app.commands.admin import analytics as admin_analytics
@@ -19,7 +18,6 @@ from app.core import analytics
 from app.data import data, wait
 from tests.generators.events import record_event, stored
 from tests.generators.moderations import seed_cog
-from tests.mocks.database import answering
 from tests.mocks.discord import MockInteraction, create_guild, create_member
 
 pytestmark = pytest.mark.unit
@@ -120,6 +118,17 @@ def test_the_guild_screen_flags_a_greeting_nobody_could_see():
     assert "no writable channel" in embed.description
 
 
+def test_the_guild_screen_says_when_the_server_last_got_a_delivery():
+    """A server Keiko delivered to says how many days ago the last delivery was."""
+    complete_setup("12", "welcome_messages")
+    analytics.record_value("12", "welcome_messages")
+    flush()
+
+    embed = wait(admin_analytics.build_guild_journey_embed("12"))
+
+    assert "Last delivery **0d** ago" in embed.description
+
+
 def test_the_abandoned_screen_lists_configured_but_dead_features():
     complete_setup("6", "welcome_messages")
     flush()
@@ -135,9 +144,15 @@ def test_the_abandoned_screen_lists_configured_but_dead_features():
 def test_forgetting_a_guild_removes_every_trace_of_it():
     complete_setup("7", "block_links")
     analytics.record_value("7", "block_links")
+    analytics.record(
+        "command.finished",
+        guild_id="7",
+        props={"command": "/help", "kind": "slash", "outcome": "ran"},
+    )
     flush()
 
     assert wait(data().analytics_lifetime.find_lifetime("7"))
+    assert wait(data().events_commands.find_by_guild("7"))
     record_event(
         "feature.paused",
         guild_id="7",
@@ -152,6 +167,7 @@ def test_forgetting_a_guild_removes_every_trace_of_it():
     assert wait(data().analytics_lifetime.find_lifetime("7")) is None
     assert stored("7") == []
     assert wait(data().analytics_counts.find_by_guild("7")) == []
+    assert wait(data().events_commands.find_by_guild("7")) == []
 
 
 def test_what_was_still_queued_for_a_forgotten_guild_never_comes_back(deps):
@@ -269,17 +285,10 @@ class Cache(list):
         return super().__iter__()
 
 
-@pytest.fixture
-def stores(monkeypatch):
-    monkeypatch.setattr(admin, "servers_overview", answering({}))
-    monkeypatch.setattr("app.core.cache.count_keys", lambda: 0)
-    monkeypatch.setattr(admin, "build_product_summary", answering(""))
-
-
 @pytest.mark.behavioral
 @pytest.mark.regression
-async def test_the_overview_walks_discords_cache_only_on_the_loop(deps, stores):
-    """`/admin overview` reads Discord's cache only on the event loop that owns it.
+async def test_the_hub_walks_discords_cache_only_on_the_loop(deps):
+    """/admin's hub reads Discord's cache only on the event loop that owns it.
 
     Reported in the v1 review of the loop and runtime PR: once the overview moved off the
     loop, the whole of it ran on a `keiko-io` thread, its walk over `bot.guilds` and each
@@ -287,150 +296,38 @@ async def test_the_overview_walks_discords_cache_only_on_the_loop(deps, stores):
     joining or a channel created during the walk could stop it with "dictionary changed size
     during iteration".
 
-    Shared behaviour: `get_overview_data` (`app/commands/admin/service.py`), behind `/admin overview`.
-    Exposed by: the review of what moved to a thread.
+    Shared behaviour: `health_of` (`app/commands/admin/service.py`), behind the hub of
+    `/admin`. Exposed by: the review of what moved to a thread.
 
-    Guaranteed: the overview counts servers, members and channels on the loop, and hands only
-    the Mongo, Redis and Twitch reads to a thread.
+    Guaranteed: the hub and its find read servers on the loop, and hand only the Mongo,
+    Twitch and reminders reads to a thread.
     """
     from app.commands.admin.cog import Admin
 
     walkers = []
     guild = create_guild(id=4242, name="Busy server")
-    server = SimpleNamespace(
-        id=4242,
-        name="Busy server",
-        member_count=10,
-        text_channels=[],
-        voice_channels=[],
-    )
+    server = SimpleNamespace(id=4242, name="Busy server", member_count=10)
     bot = SimpleNamespace(
         ready_time=datetime.now() - timedelta(hours=1),
         latency=0.05,
-        status=discord.Status.online,
-        activity=SimpleNamespace(name="Keiko"),
         guilds=Cache([server], walkers),
-        extensions={},
         get_guild=lambda guild_id: None,
         twitch=SimpleNamespace(get_subscriptions=lambda: {"data": []}),
-        config=SimpleNamespace(ENVIRONMENT="test"),
+        reminder=SimpleNamespace(get_reminders=lambda: {"data": []}),
+        config=SimpleNamespace(
+            APP_VERSION="v1.0.0", is_prod=lambda: False, ADMIN_GUILD_ID=4242
+        ),
     )
     cog = Admin.__new__(Admin)
     cog.bot = bot
     interaction = MockInteraction(user=create_member(guild), guild=guild)
-    interaction.command = SimpleNamespace(qualified_name="admin overview")
+    interaction.command = SimpleNamespace(qualified_name="admin")
 
-    await Admin.show_overview.callback(cog, interaction)
+    await Admin.admin.callback(cog, interaction)
+    await Admin.admin.callback(cog, interaction, "Busy")
 
     loop = threading.current_thread()
     assert walkers and all(walker is loop for walker in walkers), [
         walked.name for walked in walkers
     ]
     assert interaction.get_last_response()["type"] == "followup_send"
-
-
-STAYED = "6001"
-
-
-LEFT = "6002"
-
-
-FLAGS_AS_MONGO_SUMS_THEM = {
-    "guild_status": [{"_id": True, "count": 1}],
-    "top_owner": [],
-    "feature_adoption": [
-        {
-            "_id": None,
-            "block_links": 1,
-            "default_roles": 1,
-            "welcome_messages": 0,
-        }
-    ],
-    "newest_guild": [],
-    "monthly_growth": [],
-}
-
-
-def server(guild_id):
-    return SimpleNamespace(
-        id=int(guild_id),
-        name=f"Server {guild_id}",
-        member_count=10,
-        text_channels=[],
-        voice_channels=[],
-    )
-
-
-@pytest.fixture
-def bot():
-    def no_twitch():
-        raise RuntimeError("Twitch is not reached offline")
-
-    return SimpleNamespace(
-        ready_time=datetime.now() - timedelta(hours=1),
-        latency=0.05,
-        status=discord.Status.online,
-        activity=SimpleNamespace(name="Keiko"),
-        guilds=[server(STAYED)],
-        extensions={},
-        get_guild=lambda guild_id: None,
-        twitch=SimpleNamespace(get_subscriptions=no_twitch),
-    )
-
-
-@pytest.fixture
-def adoption_stores(deps, monkeypatch):
-    monkeypatch.setattr(admin, "servers_overview", answering(FLAGS_AS_MONGO_SUMS_THEM))
-    monkeypatch.setattr("app.core.cache.count_keys", lambda: 0)
-    database = deps.mongo_client
-    seed_cog(database, "block_links", {"guild_id": STAYED, "enabled": False})
-    seed_cog(database, "default_roles", {"guild_id": STAYED})
-    seed_cog(database, "welcome_messages", {"guild_id": STAYED, "enabled": True})
-    seed_cog(database, "welcome_messages", {"guild_id": LEFT, "enabled": True})
-
-
-async def test_a_feature_counts_where_its_saved_settings_say_on_in_a_server_keiko_is_in(
-    bot, adoption_stores
-):
-    """The overview's feature adoption counts a feature as on by the record the bot runs on.
-
-    Reported in the v1 review: `/admin overview` summed the old moderations flags of the
-    servers marked online, which wave 1 stopped trusting (`is_feature_on` is the one source
-    of "on"). A feature disabled while its flag stayed on was counted, one saved without the
-    flag (StreamElements, welcome after the v1 migration) was not, and a server Keiko had
-    left but whose record still said online counted too.
-
-    Shared behaviour: `get_overview_data` (`app/commands/admin/service.py`). Exposed by: the wave 1
-    review of every reader of the old flags.
-
-    Guaranteed: each feature counts the servers Keiko is in whose saved settings
-    `is_feature_on` calls on; a document without `enabled` is off. The Mongo aggregation
-    the overview runs cannot run offline, so the test answers it the way Mongo would and
-    checks the adoption does not come from it.
-    """
-    adoption = (await admin.get_overview_data(bot)).stored.feature_adoption
-
-    assert adoption["welcome_messages"] == 1, "on without the old flag, once"
-    assert adoption["block_links"] == 0, "disabled while its flag stayed on"
-    assert adoption["default_roles"] == 0, "a document without `enabled` is off"
-
-
-async def test_the_overview_reads_two_fields_of_each_feature_document(
-    bot, adoption_stores, deps, monkeypatch
-):
-    """A feature document holds whole lists (links, birthdays, messages); the adoption
-    reads only the ids of the servers where it is on."""
-    asked = []
-    collection = deps.mongo_client.guild.cogs
-    monkeypatch.setattr(
-        collection,
-        "find",
-        lambda query, projection, read=collection.find: (
-            asked.append((query.get("enabled"), projection)),
-            read(query),
-        )[1],
-    )
-
-    await admin.get_overview_data(bot)
-
-    assert asked and all(asked_for == (True, {"guild_id": True}) for asked_for in asked)

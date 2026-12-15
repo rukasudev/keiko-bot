@@ -4,8 +4,8 @@ it, one renewal kept per channel, every followed channel subscribed again at sta
 the last one let go unsubscribed."""
 
 import asyncio
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from http import HTTPStatus
@@ -17,6 +17,7 @@ from requests import RequestException
 from app import bot, logger
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
+from app.core import analytics
 from app.core.commands import Reminder
 from app.core.threads import to_thread
 from app.core.trace import as_utc
@@ -29,7 +30,9 @@ from app.forms.features.subscriptions import (
     platform_announcers,
     platform_followed,
     platform_followers,
+    platform_kinds,
 )
+from app.integrations import failure_reason, followed_account
 from app.integrations.reminders.client import REMINDER_TIMEZONE, reminder_time
 
 
@@ -50,6 +53,7 @@ class HubAnswer:
     outcome: HubOutcome
     detail: str
     status: int | None = None
+    channel_id: str | None = None
 
 
 def ask_the_hub(youtuber: str, mode: str) -> HubAnswer:
@@ -62,7 +66,17 @@ def ask_the_hub(youtuber: str, mode: str) -> HubAnswer:
 
     if not channel_id:
         return HubAnswer(HubOutcome.NO_CHANNEL, "YouTube has no channel by that name")
+
+    wait(remember_channel(youtuber, channel_id))
     return send_to_hub(channel_id, mode)
+
+
+async def remember_channel(youtuber: str, channel_id: str) -> None:
+    """Keep the channel id a followed youtuber has, so a hub callback that names only
+    the channel is told by the name servers follow."""
+    await data().keiko_subscriptions.update_subscription_state(
+        "youtube", youtuber, {"channel_id": channel_id}
+    )
 
 
 def send_to_hub(channel_id: str, mode: str) -> HubAnswer:
@@ -76,22 +90,28 @@ def send_to_hub(channel_id: str, mode: str) -> HubAnswer:
     try:
         response = send(channel_id)
     except RequestException as error:
-        return HubAnswer(HubOutcome.TRY_LATER, f"{type(error).__name__}: {error}")
+        return HubAnswer(
+            HubOutcome.TRY_LATER,
+            f"{type(error).__name__}: {error}",
+            channel_id=channel_id,
+        )
 
     if response is None:
-        return HubAnswer(HubOutcome.NO_SECRET, "no hub secret is configured")
+        return HubAnswer(
+            HubOutcome.NO_SECRET, "no hub secret is configured", channel_id=channel_id
+        )
 
     status = response.status_code
     detail = f"the hub answered {status}"
     if 200 <= status < 300:
-        return HubAnswer(HubOutcome.DONE, detail, status)
+        return HubAnswer(HubOutcome.DONE, detail, status, channel_id)
 
     if (
         status >= HTTPStatus.INTERNAL_SERVER_ERROR
         or status == HTTPStatus.TOO_MANY_REQUESTS
     ):
-        return HubAnswer(HubOutcome.TRY_LATER, detail, status)
-    return HubAnswer(HubOutcome.REFUSED, detail, status)
+        return HubAnswer(HubOutcome.TRY_LATER, detail, status, channel_id)
+    return HubAnswer(HubOutcome.REFUSED, detail, status, channel_id)
 
 
 @dataclass(frozen=True)
@@ -207,10 +227,11 @@ async def channel_with_latest_upload(
 
 
 async def follow_channel(
-    youtuber: str, interaction: discord.Interaction | None = None
+    youtuber: str, kind: str, interaction: discord.Interaction | None = None
 ) -> None:
-    """Subscribe on the hub a channel a server starts following, with its one renewal,
-    unless a YouTube command already announces it; only a failed lookup raises."""
+    """Subscribe on the hub a channel a server starts following for its `kind` of
+    notice, with its one renewal, unless a YouTube command already announces it; only a
+    failed lookup raises."""
     async with _RENEWALS:
         subscribed = await platform_announcers("youtube", youtuber) > 0 and bool(
             await find_reminder_by_value(youtuber)
@@ -225,11 +246,14 @@ async def follow_channel(
         return
 
     channel_id = await to_thread(bot.youtube.get_channel_id_from_username, youtuber)
+    if channel_id:
+        await remember_channel(youtuber, channel_id)
     answer = (
         await to_thread(send_to_hub, channel_id, "subscribe")
         if channel_id
         else HubAnswer(HubOutcome.NO_CHANNEL, "YouTube has no channel by that name")
     )
+    _record_answer(answer, "subscribe", [kind])
 
     if answer.outcome is HubOutcome.TRY_LATER:
         logger.warn(
@@ -369,6 +393,8 @@ async def resubscribe_followed_channels() -> int:
                 log_type=logconstants.COMMAND_WARN_TYPE,
             )
 
+        kinds = await platform_kinds("youtube", youtuber)
+        _record_answer(answer, "subscribe", kinds, renewing=True)
         if answer.outcome is HubOutcome.DONE:
             await record_hub_confirmation(
                 youtuber, reminder_time().astimezone(timezone.utc)
@@ -388,10 +414,11 @@ async def resubscribe_followed_channels() -> int:
 
 
 async def unfollow_channel(
-    youtuber: str, interaction: discord.Interaction | None = None
+    youtuber: str, kind: str, interaction: discord.Interaction | None = None
 ) -> None:
     """Unsubscribe from the hub a channel no other server follows on any YouTube
-    command; the renewal ends on its own."""
+    command, the last one following it for its `kind` of notice; the renewal ends on
+    its own."""
     followers = await platform_followers("youtube", youtuber)
 
     if followers > 1:
@@ -404,6 +431,7 @@ async def unfollow_channel(
         return
 
     answer = await to_thread(ask_the_hub, youtuber, "unsubscribe")
+    _record_answer(answer, "unsubscribe", [kind])
 
     if answer.outcome in (HubOutcome.REFUSED, HubOutcome.TRY_LATER):
         logger.error(
@@ -479,15 +507,21 @@ def renew_youtube_subscription(reminder_id: Any) -> None:
     )
     answer = ask_the_hub(youtuber, "subscribe")
     now = reminder_time()
+    kinds = wait(platform_kinds("youtube", youtuber))
+    retry = (
+        now + timedelta(seconds=constants.YOUTUBE_RENEWAL_RETRY_SECONDS)
+        if answer.outcome is HubOutcome.TRY_LATER
+        else None
+    )
+    _record_answer(answer, "subscribe", kinds, renewing=True, retry=retry)
 
-    if answer.outcome is HubOutcome.TRY_LATER:
-        retry = now + timedelta(seconds=constants.YOUTUBE_RENEWAL_RETRY_SECONDS)
+    if retry is not None:
         logger.warn(
             f"renewal of **{youtuber}** failed — {answer.detail}; "
             f"trying again at {retry:%H:%M} ({REMINDER_TIMEZONE})",
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
-        report_a_coming_lapse(renewal, reminder_id, now)
+        report_a_coming_lapse(renewal, reminder_id, now, answer, kinds)
         bot.reminder.update_reminder(
             renewal.reminder_id, str(retry.date()), time_tz=f"{retry:%H:%M}"
         )
@@ -528,9 +562,15 @@ def record_renewal_due(youtuber: str, moment: datetime) -> None:
     wait(data().keiko_schedules.set_schedule_due(youtube_renewal_id(youtuber), due_at))
 
 
-def report_a_coming_lapse(renewal: Renewal, reminder_id: Any, now: datetime) -> None:
+def report_a_coming_lapse(
+    renewal: Renewal,
+    reminder_id: Any,
+    now: datetime,
+    answer: HubAnswer,
+    kinds: Iterable[str],
+) -> None:
     """Tell the error channel once that a renewal failing for days is about to let its
-    lease end."""
+    lease end, and record the subscription as expiring."""
     subscriptions = data().keiko_subscriptions
     youtuber = renewal.youtuber
     hub = wait(subscriptions.subscription_state("youtube", youtuber))
@@ -560,3 +600,75 @@ def report_a_coming_lapse(renewal: Renewal, reminder_id: Any, now: datetime) -> 
             "youtube", youtuber, {"lapse_reported_at": now.astimezone(timezone.utc)}
         )
     )
+    known = replace(answer, channel_id=answer.channel_id or hub.get("channel_id"))
+    for kind in kinds:
+        analytics.record(
+            "subscription.failed",
+            props={**_channel_props(known, kind), "reason": "expiring"},
+        )
+
+
+def record_denial(channel_id: str) -> None:
+    """Record a subscription the hub refused to verify as failed, once per kind of
+    notice its channel is followed for, the youtuber found by the channel id Keiko
+    kept when it subscribed; only the hub's own callback, which names a channel,
+    calls it."""
+    youtuber = followed_account("youtube", "channel_id", channel_id)
+    kinds = wait(platform_kinds("youtube", youtuber)) if youtuber else []
+    answer = HubAnswer(HubOutcome.REFUSED, "denied", channel_id=channel_id)
+    for kind in kinds or [""]:
+        analytics.record(
+            "subscription.failed",
+            props={**_channel_props(answer, kind), "reason": "denied"},
+        )
+
+
+def _record_answer(
+    answer: HubAnswer,
+    mode: str,
+    kinds: Iterable[str],
+    renewing: bool = False,
+    retry: datetime | None = None,
+) -> None:
+    for kind in kinds:
+        channel = _channel_props(answer, kind)
+        if answer.outcome is not HubOutcome.DONE:
+            retry_at = retry.astimezone(timezone.utc) if retry is not None else None
+            analytics.record(
+                "subscription.failed",
+                props={
+                    **channel,
+                    "reason": _failure_reason(answer),
+                    "status": answer.status,
+                    "retry_at": retry_at.isoformat(timespec="minutes")
+                    if retry_at
+                    else None,
+                },
+            )
+        elif renewing:
+            analytics.record("subscription.renewed", props=channel)
+        elif mode == "subscribe":
+            analytics.record(
+                "subscription.added", props={**channel, "reason": "followed"}
+            )
+        else:
+            analytics.record(
+                "subscription.removed", props={**channel, "reason": "unfollowed"}
+            )
+
+
+def _channel_props(answer: HubAnswer, kind: str) -> dict[str, Any]:
+    return {
+        "platform": "youtube",
+        "kind": kind or None,
+        "account_id": answer.channel_id,
+    }
+
+
+def _failure_reason(answer: HubAnswer) -> str:
+    if answer.outcome is HubOutcome.NO_SECRET:
+        return "unconfigured"
+
+    if answer.outcome is HubOutcome.NO_CHANNEL:
+        return "not_found"
+    return failure_reason(answer.status)

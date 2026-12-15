@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta, timezone
 from time import sleep
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import ANY, AsyncMock
 from urllib.parse import parse_qsl, urlsplit
 from zoneinfo import ZoneInfo
 
@@ -52,6 +52,7 @@ from app.integrations.youtube.hub import (
     insert_renewal_reminder,
     renew_youtube_subscription,
 )
+from tests.behavioral.flows import youtube_live as youtube_live_flows
 from tests.behavioral.flows.common import GUILD_ID, open_manager, remove_item
 from tests.behavioral.flows.youtube import (
     FORM,
@@ -1142,9 +1143,8 @@ async def test_the_start_stamps_every_youtuber_the_hub_took_again(
     assert stamped is not None and stamped.astimezone(
         timezone.utc
     ) == moment.astimezone(timezone.utc)
-    assert (
-        await data().keiko_subscriptions.subscription_state("youtube", "mrbeast") == {}
-    ), "the hub said 503"
+    refused = await data().keiko_subscriptions.subscription_state("youtube", "mrbeast")
+    assert "hub_confirmed_at" not in refused, "the hub said 503"
 
 
 async def test_an_answer_from_the_hub_keeps_neither_the_exception_nor_the_secrets_it_held(
@@ -1819,3 +1819,172 @@ async def test_a_youtuber_added_while_the_hub_refuses_it_is_saved_with_an_error(
         for record in refusals
     ] == [("mrbeast", 400)]
     assert renewal_created(deps) - CLOCK == timedelta(days=4), "the normal cadence"
+
+
+def subscription_events(events):
+    return [
+        (event["type"], event["props"])
+        for event in events
+        if event["type"].startswith("subscription.")
+    ]
+
+
+def of_channel(channel_id, kind="video", **reason):
+    return {"platform": "youtube", "kind": kind, "account_id": channel_id, **reason}
+
+
+@pytest.mark.parametrize(
+    ("status", "recorded"),
+    [
+        (202, ("subscription.added", {"reason": "followed"})),
+        (400, ("subscription.failed", {"reason": "refused", "status": 400})),
+        (503, ("subscription.failed", {"reason": "server_error", "status": 503})),
+    ],
+    ids=["taken", "refused", "down"],
+)
+async def test_a_youtuber_the_hub_takes_or_refuses_is_recorded_by_its_channel_id(
+    scenario_factory, deps, analytics_events, status, recorded
+):
+    """A youtuber a server adds is recorded once the hub answered, by YouTube's id
+    for the channel and never the name typed, added or failed with the reason."""
+    deps.bot.config.is_dev = lambda: False
+    deps.bot.reminder.create_reminder.return_value = {"id": 8001}
+    scenario, commit = await _add(scenario_factory, deps)
+    deps.youtube.subscribe_to_new_video_event = lambda channel_id: SimpleNamespace(
+        status_code=status
+    )
+
+    await scenario.click("done")
+
+    event, reason = recorded
+    assert subscription_events(analytics_events) == [
+        (event, of_channel(MRBEAST, **reason))
+    ]
+
+
+@pytest.mark.parametrize(
+    ("trouble", "recorded"),
+    [
+        (None, ("subscription.removed", {"reason": "unfollowed"})),
+        ("hub-503", ("subscription.failed", {"reason": "server_error", "status": 503})),
+    ],
+    ids=["let-go", "hub-503"],
+)
+async def test_a_youtuber_the_hub_lets_go_or_refuses_is_recorded_by_its_channel_id(
+    scenario_factory, deps, analytics_events, trouble, recorded
+):
+    scenario = await open_manager(
+        scenario_factory, deps, "en-us", FORM, seed_two_entries
+    )
+    if trouble:
+        youtube_answers(deps, trouble)
+
+    await remove_item(scenario, "notifications$0")
+
+    event, reason = recorded
+    assert subscription_events(analytics_events) == [
+        (event, of_channel(PEWDIEPIE, **reason))
+    ]
+
+
+async def renewed_by_its_reminder(deps):
+    await insert_renewal_reminder(7001, "pewdiepie")
+    renew_youtube_subscription(7001)
+
+
+async def renewed_at_the_start(deps):
+    from app.commands.youtube.cog import YoutubeRenewals
+
+    await YoutubeRenewals(deps.bot).resubscribe_youtube()
+
+
+@pytest.mark.parametrize(
+    "renew", [renewed_by_its_reminder, renewed_at_the_start], ids=["reminder", "start"]
+)
+@pytest.mark.parametrize(
+    ("status", "recorded"),
+    [
+        (202, ("subscription.renewed", {})),
+        (503, ("subscription.failed", {"reason": "server_error", "status": 503})),
+    ],
+    ids=["taken", "down"],
+)
+async def test_a_renewal_is_recorded_for_each_kind_of_notice_its_channel_is_followed_for(
+    hub, deps, analytics_events, renew, status, recorded
+):
+    """One hub subscription serves a channel's videos and its lives, so its renewal is
+    recorded once for each kind a server follows it for, by the channel's id."""
+    youtube_live_flows.seed(deps)
+    hub.google.hub_statuses[TOPIC.format(PEWDIEPIE)] = status
+
+    await renew(deps)
+
+    event, reason = recorded
+    events = subscription_events(analytics_events)
+    retries = {props.pop("retry_at", None) for _event, props in events}
+    assert events == [
+        (event, of_channel(PEWDIEPIE, "live", **reason)),
+        (event, of_channel(PEWDIEPIE, "video", **reason)),
+    ]
+    if status == 503 and renew is renewed_by_its_reminder:
+        [retry] = retries
+        waits = datetime.fromisoformat(retry) - datetime.now(timezone.utc)
+        assert timedelta(minutes=54) < waits < timedelta(minutes=63), (
+            "the hub's retry is recorded in UTC, as the daily report tells it"
+        )
+    else:
+        assert retries == {None}
+
+
+async def test_the_start_keeps_the_channel_id_of_every_followed_youtuber(hub, deps):
+    """A youtuber followed before Keiko kept channel ids has none, so the hub's
+    denial, which names only the channel, could not be told by its name; the start's
+    renewal keeps it."""
+    youtube_live_flows.seed(deps)
+
+    await renewed_at_the_start(deps)
+
+    kept = await data().keiko_subscriptions.subscription_state("youtube", "pewdiepie")
+    assert kept["channel_id"] == PEWDIEPIE
+
+
+async def test_a_denial_from_the_hub_is_a_failed_subscription_named_by_its_kept_channel(
+    hub, deps, analytics_events
+):
+    """The hub's denial names only the channel, so the kinds it is followed for are
+    read from the youtuber whose channel id Keiko kept when it asked the hub; it is
+    recorded once for each of them, by the channel's id."""
+    youtube_live_flows.seed(deps)
+    await renewed_by_its_reminder(deps)
+    analytics_events.clear()
+
+    verify(hub, "denied", TOPIC.format(PEWDIEPIE), url=callback(PEWDIEPIE))
+
+    assert subscription_events(analytics_events) == [
+        ("subscription.failed", of_channel(PEWDIEPIE, "live", reason="denied")),
+        ("subscription.failed", of_channel(PEWDIEPIE, "video", reason="denied")),
+    ]
+
+
+async def test_a_renewal_failing_until_the_lease_ends_records_the_subscription_expiring(
+    hub, deps, analytics_events
+):
+    """The renewal that tells the error channel the lease is about to lapse records
+    the subscription as expiring too, beside the failure of that renewal."""
+    confirmed = datetime.now(timezone.utc) - timedelta(
+        seconds=Commands.YOUTUBE_HUB_LEASE_SECONDS
+    )
+    await data().keiko_subscriptions.update_subscription_state(
+        "youtube", "pewdiepie", {"hub_confirmed_at": confirmed}
+    )
+    hub.google.hub_statuses[TOPIC.format(PEWDIEPIE)] = 503
+
+    await renewed_by_its_reminder(deps)
+
+    assert subscription_events(analytics_events) == [
+        (
+            "subscription.failed",
+            of_channel(PEWDIEPIE, reason="server_error", status=503, retry_at=ANY),
+        ),
+        ("subscription.failed", of_channel(PEWDIEPIE, reason="expiring")),
+    ]

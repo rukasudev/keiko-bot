@@ -248,6 +248,7 @@ steps:
       unique:
         key: user
         immutable: true
+      item: Birthday
     search:
       screen:
         title:

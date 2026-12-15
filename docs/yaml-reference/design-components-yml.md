@@ -131,7 +131,7 @@ One button of a component's row: its name, and a style or an emoji of its own in
 
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
-| `name` | text | `""` | The button's name in app/languages/buttons.yml, whose label and look it takes; left out for the place of a feature's buttons. Examples: `"edit"`. |
+| `name` | text | `""` | The button's name in app/languages/buttons.yml, whose label and look it takes; an operator's own button, labelled in its code, when the row writes both its style and its emoji; left out for the place of a feature's buttons. Examples: `"edit"`. |
 | `style` | one of `primary`, `secondary`, `success`, `danger` or null | `null` | A colour of its own in this row; the button's look in tokens.yml when left out. |
 | `emoji` | text or null | `null` | An emoji of its own in this row, empty for none; the button's look in tokens.yml when left out. |
 | `feature` | yes or no | `false` | Marks the place of the buttons a feature adds to the row, each in the look its copy writes, in place of a button of the catalog. |

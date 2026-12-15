@@ -70,7 +70,7 @@ def test_scopes_walk_to_the_parent_and_the_item():
 
 def test_explain_says_what_was_compared_and_how_it_went():
     text = explain(All(all=(_leaf("mode", is_="a"),)), Scope({"mode": "b"}))
-    assert text == "all(mode is 'a' (no, got 'b'))"
+    assert text == "all(mode is 'a' (no, a value))"
 
 
 def _steps_with_rules(definition):

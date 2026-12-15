@@ -1,10 +1,11 @@
 """The helpers of app/core/utils.py: links, lists, message splitting, durations,
 HMAC, `ml`/`parse_locale` agreeing with the form platform, who configures Keiko, a
-DM and a re-posted upload, and a text kept inside a quote."""
+DM and a re-posted upload, a text kept inside a quote, a moment with no zone, a step
+with no key and a traceback cut to its end."""
 
 import hashlib
 import hmac
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -13,7 +14,11 @@ import pytest
 
 from app.core.utils import (
     check_two_lists_intersection,
+    describe_step,
+    find_user,
     format_datetime_output,
+    format_relative_time,
+    format_traceback_message,
     get_message_links,
     inside_quote,
     kept_messages,
@@ -23,6 +28,63 @@ from app.core.utils import (
     split_messages,
     verify_hmac_sha256,
 )
+
+
+def test_a_moment_with_no_zone_is_read_as_utc():
+    """A date Mongo hands back without its zone counts from the same instant as the
+    same date in UTC."""
+    now = datetime(2026, 12, 11, 12, tzinfo=timezone.utc)
+    week_ago = datetime(2026, 12, 4, 12)
+
+    assert format_relative_time(week_ago, now) == format_relative_time(
+        week_ago.replace(tzinfo=timezone.utc), now
+    )
+
+
+@pytest.mark.parametrize(
+    ("before", "said"),
+    [
+        (timedelta(hours=3), "3 hours ago"),
+        (timedelta(hours=1), "1 hour ago"),
+        (timedelta(days=800), "2 years ago"),
+        (timedelta(days=400), "1 year ago"),
+    ],
+)
+def test_a_moment_reads_in_the_largest_unit_it_fills(before, said):
+    """Hours below a day and years past twelve months, each in the singular for one."""
+    now = datetime(2026, 12, 11, 12, tzinfo=timezone.utc)
+
+    assert format_relative_time(now - before, now) == said
+
+
+async def test_a_user_in_the_cache_is_found_without_asking_discord():
+    """The client's cache answers first, so a known user costs no call to Discord."""
+    known = SimpleNamespace(id=7)
+    client = SimpleNamespace(
+        get_user=lambda user_id: known if user_id == 7 else None,
+        fetch_user=MagicMock(side_effect=AssertionError("Discord was asked")),
+    )
+
+    assert await find_user(client, 7) is known
+
+
+def test_a_step_with_no_key_is_described_by_a_dash():
+    """A report row whose session stopped before any step names it by a dash."""
+    assert describe_step("block_links", "") == "—"
+
+
+def test_a_traceback_keeps_its_last_frames_within_the_card():
+    """The error card keeps the end of a traceback: no traceback when there was no
+    exception, the last 15 lines of a long one, and its last 3,000 characters when
+    those lines are longer."""
+    many = "\n".join(f"frame {index}" for index in range(20))
+    wide = "\n".join(f"frame {index} " + "x" * 300 for index in range(20))
+
+    kept = format_traceback_message(wide)
+
+    assert format_traceback_message("NoneType: None\n") is None
+    assert format_traceback_message(many).split("\n") == many.split("\n")[-15:]
+    assert kept.startswith("...\n") and kept.endswith(wide[-3000:])
 
 
 class TestGetMessageLinks:
@@ -322,7 +384,7 @@ class TestLocaleCopyAgreesWithThePlatform:
         "key",
         [
             "texts.notices.closed",
-            "texts.admin_logs.daily_export",
+            "texts.admin_logs.daily_backup",
             "texts.no-such-key",
         ],
     )

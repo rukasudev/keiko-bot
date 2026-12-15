@@ -47,8 +47,12 @@ async def save(kind: str, subject: str, due_at: datetime) -> None:
 async def test_the_schedules_due_by_now_reach_their_command_oldest_first(declare):
     handed: dict[str, list[list[str]]] = {}
     declare(
-        Command("lives", schedules={"live": recorder(handed, "live")}),
-        Command("roles", schedules={"role": recorder(handed, "role")}),
+        Command(
+            "lives", schedules={"live": recorder(handed, "live")}, jobs={"live": "Live"}
+        ),
+        Command(
+            "roles", schedules={"role": recorder(handed, "role")}, jobs={"role": "Role"}
+        ),
     )
     await save("live", "later", NOW + timedelta(minutes=1))
     await save("live", "now", NOW)
@@ -65,7 +69,11 @@ async def test_a_pass_hands_at_most_its_limit_and_leaves_the_rest_for_the_next(
     declare, monkeypatch
 ):
     handed: dict[str, list[list[str]]] = {}
-    declare(Command("lives", schedules={"live": recorder(handed, "live")}))
+    declare(
+        Command(
+            "lives", schedules={"live": recorder(handed, "live")}, jobs={"live": "Live"}
+        )
+    )
     monkeypatch.setattr(Commands, "SCHEDULES_DUE_LIMIT", 2)
     for minutes in (3, 2, 1):
         await save("live", f"{minutes}", NOW - timedelta(minutes=minutes))
@@ -82,8 +90,10 @@ async def test_a_kind_whose_command_fails_never_stops_the_next(declare, caplog):
         raise RuntimeError("the live could not be read")
 
     declare(
-        Command("lives", schedules={"live": broken}),
-        Command("roles", schedules={"role": recorder(handed, "role")}),
+        Command("lives", schedules={"live": broken}, jobs={"live": "Live"}),
+        Command(
+            "roles", schedules={"role": recorder(handed, "role")}, jobs={"role": "Role"}
+        ),
     )
     await save("live", "1", NOW)
     await save("role", "1", NOW)
@@ -138,8 +148,16 @@ async def test_a_slow_kind_never_holds_back_another_nor_runs_twice(declare):
         live_handed.set()
 
     declare(
-        Command("roles", schedules={"role_ladder": slow}),
-        Command("lives", schedules={"youtube_live": live}),
+        Command(
+            "roles",
+            schedules={"role_ladder": slow},
+            jobs={"role_ladder": "Role ladder"},
+        ),
+        Command(
+            "lives",
+            schedules={"youtube_live": live},
+            jobs={"youtube_live": "Youtube live"},
+        ),
     )
     due_at = datetime.now(timezone.utc) - timedelta(minutes=1)
     await save("role_ladder", "1", due_at)

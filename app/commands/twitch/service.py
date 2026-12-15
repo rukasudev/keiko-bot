@@ -21,7 +21,7 @@ from app.data import data
 from app.data.collection import Document
 from app.exceptions import ErrorContext
 from app.forms import item_values
-from app.forms.features.subscriptions import SubscriptionFeature
+from app.forms.features.subscriptions import SubscriptionFeature, platform_followed
 from app.integrations.twitch.accounts import find_streamer
 from app.integrations.twitch.client import TWITCH_PAGE_URL
 from app.ui.embed import announcement_embed
@@ -229,6 +229,10 @@ async def subscribe_streamer(
     streamer_id = await to_thread(bot.twitch.get_user_id_from_login, streamer)
 
     online = await to_thread(bot.twitch.subscribe_to_stream_online_event, streamer_id)
+    if online.status_code in (202, 409) and streamer_id:
+        await data().keiko_subscriptions.update_subscription_state(
+            "twitch", streamer, {"user_id": str(streamer_id)}
+        )
     if online.status_code == 409:
         logger.warn(
             f"Streamer {streamer} already subscribed",
@@ -261,6 +265,28 @@ async def subscribe_streamer(
     )
 
 
+async def keep_streamer_ids() -> int:
+    """Keep the Twitch id of every followed streamer Keiko kept none for, so a
+    revocation that names only the id is told by the followed name; how many it kept,
+    outside dev."""
+    if bot.config.is_dev():
+        return 0
+
+    subscriptions = data().keiko_subscriptions
+    kept = 0
+    for streamer in await platform_followed("twitch"):
+        state = await subscriptions.subscription_state("twitch", streamer)
+        if state.get("user_id"):
+            continue
+        streamer_id = await to_thread(bot.twitch.get_user_id_from_login, streamer)
+        if streamer_id:
+            await subscriptions.update_subscription_state(
+                "twitch", streamer, {"user_id": str(streamer_id)}
+            )
+            kept += 1
+    return kept
+
+
 async def unsubscribe_streamer(
     interaction: discord.Interaction | None, notification: Mapping[str, Any]
 ) -> None:
@@ -284,7 +310,7 @@ async def unsubscribe_streamer(
 
     for subscription in subscriptions.get("data"):
         response = await to_thread(
-            bot.twitch.unsubscribe_from_stream_event, subscription.get("id")
+            bot.twitch.unsubscribe_from_stream_event, subscription
         )
         if response.status_code != 204:
             logger.error(
@@ -351,6 +377,7 @@ class TwitchFeature(SubscriptionFeature):
 
     item_key = "streamer"
     external = "twitch"
+    kind = "stream"
     lookup_result = "user_id"
 
     def __init__(self) -> None:

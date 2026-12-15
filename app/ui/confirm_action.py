@@ -5,6 +5,7 @@ from typing import Any, Protocol
 import discord
 
 from app.constants import ViewConstants as view_constants
+from app.core import analytics
 from app.core.design import look
 from app.core.trace import trace_scope
 from app.core.utils import is_guild_admin, ml, speak
@@ -54,6 +55,7 @@ class ConfirmActionView(discord.ui.View):
     async def confirm(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
+        analytics.clicked(interaction, "confirm")
         speak(interaction, self.locale)
         if self._trace_name:
             async with trace_scope(
@@ -72,6 +74,7 @@ class ConfirmActionView(discord.ui.View):
     async def cancel(
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
+        analytics.clicked(interaction, "cancel")
         speak(interaction, self.locale)
         if self._on_cancel:
             await self._on_cancel(interaction)
@@ -210,6 +213,7 @@ class ConfirmActionCard(CardMessage):
             await self._on_late()
 
     async def _confirmed(self, interaction: discord.Interaction) -> None:
+        analytics.clicked(interaction, "confirm")
         if self._typed is not None and not self._answered:
             modal = TypedConfirmModal(self._typed, self._typed_yes, self.locale)
             await interaction.response.send_modal(modal)
@@ -221,6 +225,7 @@ class ConfirmActionCard(CardMessage):
         await self._answer(interaction, self._on_confirm)
 
     async def _cancelled(self, interaction: discord.Interaction) -> None:
+        analytics.clicked(interaction, "cancel")
         await self._answer(interaction, self._on_cancel)
 
     async def _answer(

@@ -447,7 +447,7 @@ def test_a_lazy_command_loads_once_keiko_is_ready_and_the_rest_at_startup(regist
     assert set(lazy).isdisjoint(startup)
     assert every <= set(startup) | set(lazy)
     assert len(startup) == len(set(startup))
-    assert lazy_commands() == ["config", "admin"]
+    assert lazy_commands() == ["admin"]
     assert extension_paths("admin") == [
         "app.commands.admin.cog",
         "app.commands.admin.log",

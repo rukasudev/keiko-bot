@@ -16,8 +16,3 @@ class Runs(Repository):
         return await self._collection.insert_many(
             [dict(run) for run in runs], ordered=False
         )
-
-    async def delete_by_guild(self, guild_id: Any) -> int:
-        """Delete every run of a server."""
-        result = await self._collection.delete_many({"guild_id": str(guild_id)})
-        return result.deleted_count

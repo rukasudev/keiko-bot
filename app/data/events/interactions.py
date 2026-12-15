@@ -24,11 +24,3 @@ class Interactions(BatchedEvents):
         query = selection(cog=cog, types=types, since=since)
         found = self._collection.find(query, {"_id": False})
         return await newest_first(found, limit).to_list()
-
-    async def find_by_session(
-        self, session_id: str, limit: int | None = None
-    ) -> list[Document]:
-        """One session's interactions, oldest first, at most `limit`."""
-        cursor = self._collection.find({"session_id": session_id}, {"_id": False})
-        cursor = cursor.sort("ts", 1)
-        return await (cursor.limit(limit) if limit else cursor).to_list()

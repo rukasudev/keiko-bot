@@ -54,6 +54,9 @@ files = [
     "app/core/lives.py",
     "app/core/locks.py",
     "app/core/posted.py",
+    "app/core/log_cards.py",
+    "app/integrations/loki.py",
+    "app/integrations/r2.py",
     "app/core/replies.py",
     "app/core/ladder.py",
     "app/core/tallies.py",
@@ -77,6 +80,8 @@ warn_unreachable = true
 
 [[tool.mypy.overrides]]
 module = [
+    "boto3.*",
+    "botocore.*",
     "discord.*",
     "i18n.*",
     "yaml.*",

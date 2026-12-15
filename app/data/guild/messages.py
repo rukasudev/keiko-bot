@@ -23,17 +23,26 @@ class Messages(Repository):
         return await self._collection.count_documents({"cog": cog, "subject": subject})
 
     async def save_message(
-        self, guild_id: Any, channel_id: Any, cog: str, subject: str, message_id: Any
+        self,
+        guild_id: Any,
+        channel_id: Any,
+        cog: str,
+        subject: str,
+        message_id: Any,
+        expires_at: datetime | None = None,
     ) -> None:
         """Keep the id of the message a cog posted about `subject`, replacing the one
-        before."""
+        before, forgotten at `expires_at` when given."""
+        kept: dict[str, Any] = {
+            "message_id": str(message_id),
+            "updated_at": datetime.now(timezone.utc),
+        }
+        if expires_at is not None:
+            kept["expires_at"] = expires_at
         await self._collection.update_one(
             {"_id": f"{guild_id}:{channel_id}:{cog}:{subject}"},
             {
-                "$set": {
-                    "message_id": str(message_id),
-                    "updated_at": datetime.now(timezone.utc),
-                },
+                "$set": kept,
                 "$setOnInsert": {
                     "guild_id": str(guild_id),
                     "channel_id": str(channel_id),

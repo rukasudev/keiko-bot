@@ -164,6 +164,9 @@ def stored_cog(cog, document) -> dict:
     }
     if "enabled" in document:
         stored["enabled"] = document["enabled"]
+    for stamp in ("created_at", "updated_at"):
+        if stamp in document:
+            stored[stamp] = document[stamp]
     return stored
 
 

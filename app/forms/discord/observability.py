@@ -17,9 +17,11 @@ from app.core.cogs import LIFECYCLE_ANALYTICS_EVENTS
 from app.core.trace import current_trace
 from app.exceptions import ErrorContext
 from app.forms.features.feature import EVENT_KEY
+from app.forms.form import events
 from app.forms.form.effects import Finalize
-from app.forms.form.form import Decision
+from app.forms.form.form import Decision, steps_for
 from app.forms.form.form_state import FormSession
+from app.forms.form.manager import Lifecycle, LifecycleConfirmed, OptionToggled
 
 REJECTED = Counter(
     "keiko_form_events_rejected_total", "Events decide refused", ["reason"]
@@ -40,6 +42,31 @@ TERMINAL = (
     "setup.discarded",
     "setup.abandoned",
 )
+UNFINISHED = ("setup.discarded", "setup.abandoned")
+REFUSALS = ("setup.validation_failed", "setup.required_missing")
+STOPPED_AT = (
+    "step_key",
+    "step_index",
+    "steps_total",
+    "ms_on_step",
+    "reason",
+    "refusals",
+    "last_refusal",
+)
+STOPS = ("given_up", "failed")
+RUN_OUTCOMES = {
+    "saved": "saved",
+    "enabled": "turned_on",
+    "edited": "changed",
+    "added": "changed",
+    "removed": "changed",
+    "disabled": "turned_off",
+    "paused": "paused",
+    "resumed": "resumed",
+    "discarded": "given_up",
+    "abandoned": "given_up",
+    "failure": "failed",
+}
 
 
 @dataclass
@@ -50,18 +77,33 @@ class Friction:
     steps_viewed: int = 0
     back_count: int = 0
     validation_failures: int = 0
+    refused_here: int = 0
+    last_refusal: str | None = None
+    last_refusal_field: str | None = None
     viewed_at: dict[str, float] = field(default_factory=dict)
+    shown_at: float | None = None
+    kind: str = "setup"
+    ended: dict[str, Any] = field(default_factory=dict)
+    recorded: bool = False
 
     def observe(self, name: str, props: Mapping[str, Any] | None = None) -> None:
         """Count one product event."""
         step_key = str((props or {}).get("step_key") or "")
         if name == "setup.step_viewed":
             self.steps_viewed += 1
-            self.viewed_at[step_key] = time.monotonic()
+            self.viewed_at[step_key] = self.shown_at = time.monotonic()
+            self.refused_here = 0
         elif name == "setup.step_back":
             self.back_count += 1
-        elif name in ("setup.validation_failed", "setup.required_missing"):
+        elif name in REFUSALS:
             self.validation_failures += 1
+            self.refused_here += 1
+            self.last_refusal = str((props or {}).get("error_key") or "required-fields")
+            self.last_refusal_field = step_key or str(
+                (props or {}).get("card_key") or ""
+            )
+        elif name == "feature.manager_opened":
+            self.kind = "panel"
 
     def time_on(self, step_key: str) -> int | None:
         """Milliseconds since `step_key` was shown, when it was."""
@@ -73,13 +115,24 @@ class Friction:
     def props(self) -> dict[str, Any]:
         """The numbers every terminal setup event reports the same way."""
         duration = int((time.monotonic() - self.started_at) * 1000)
+        on_step = (
+            int((time.monotonic() - self.shown_at) * 1000)
+            if self.shown_at is not None
+            else None
+        )
         return {
             "steps_viewed": self.steps_viewed,
             "validation_failures": self.validation_failures,
             "back_count": self.back_count,
             "duration_ms": duration,
             "duration_bucket": bucket_duration(duration),
+            "ms_on_step": on_step,
         }
+
+    def stopped(self) -> dict[str, Any]:
+        """How a session that did not finish was left: the refusals on its last step
+        and the error of the last one."""
+        return {"refusals": self.refused_here, "last_refusal": self.last_refusal}
 
 
 def open_journey(session: FormSession, name: str, source: str, is_admin: bool) -> None:
@@ -118,6 +171,10 @@ def emit(
                 extra["ms_on_step"] = elapsed
         if name in TERMINAL:
             extra.update(friction.props())
+        if name in UNFINISHED:
+            extra.update(friction.stopped())
+        if name in TERMINAL or name == "feature.commit_failed":
+            friction.ended = extra
         if name in OPENED and is_admin is not None:
             extra["is_admin"] = is_admin
         analytics.record(
@@ -128,6 +185,73 @@ def emit(
             props={"source": source, **extra},
             session_id=root,
         )
+
+
+def clicked(event: events.Event, before: FormSession, definition: Any) -> None:
+    """Record one `form.clicked` for an engine event a component or a modal sent,
+    named by the keys the YAML gives its control, never by what it carried."""
+    steps = [step.key for step in steps_for(definition, before.mode)]
+    analytics.record(
+        "form.clicked",
+        guild_id=before.origin.guild_id,
+        cog=before.key,
+        actor=analytics.actor("user", before.origin.user_id),
+        props={
+            "event": analytics.snake_case(type(event).__name__),
+            "control": control_of(event, before, definition),
+            "step_key": before.cursor,
+            "step_index": steps.index(before.cursor)
+            if before.cursor in steps
+            else None,
+            "mode": before.mode.kind,
+        },
+        session_id=story_id(before),
+    )
+
+
+def control_of(event: events.Event, before: FormSession, definition: Any) -> str:
+    """The control an engine event came from, by its YAML keys: `section:<key>`,
+    `answer:<step>`, `edit:<target>`, `aside:<name>`, the event's name otherwise."""
+    if isinstance(event, (events.SectionOpened, events.SectionReset)):
+        key = _section_key(definition, before, event.step_key, event.index)
+        return f"section:{key}"
+
+    if isinstance(event, events.Answered):
+        place, _, index = event.step_key.partition(":")
+        if place == "section" and index.isdigit():
+            key = _section_key(definition, before, before.cursor or "", int(index))
+            return f"section:{key}"
+        return f"answer:{event.step_key}"
+    return _named_control(event)
+
+
+def _named_control(event: events.Event) -> str:
+    if isinstance(event, events.Drafted):
+        return f"draft:{event.step_key}"
+
+    if isinstance(event, events.EditRequested) and event.target:
+        return f"edit:{event.target}"
+
+    if isinstance(event, events.Aside):
+        return f"aside:{event.name}"
+
+    if isinstance(event, OptionToggled):
+        return f"option:{event.target}"
+
+    if isinstance(event, (Lifecycle, LifecycleConfirmed)):
+        return f"{analytics.snake_case(type(event).__name__)}:{event.action}"
+    return analytics.snake_case(type(event).__name__)
+
+
+def _section_key(
+    definition: Any, before: FormSession, step_key: str, index: int
+) -> str:
+    step = next(
+        (step for step in steps_for(definition, before.mode) if step.key == step_key),
+        None,
+    )
+    sections = getattr(step, "sections", None) or ()
+    return sections[index].key if 0 <= index < len(sections) else step_key
 
 
 def log_decision(decision: Decision, event: Any, before: FormSession) -> None:
@@ -238,6 +362,48 @@ def saved_change(session: FormSession, kind: str) -> None:
     journey.acted(story_id(session), event)
 
 
-def close_journey(session: FormSession, outcome: str) -> None:
-    """Close the session's story with `outcome`."""
+def close_journey(
+    session: FormSession, outcome: str, friction: Friction, source: str
+) -> None:
+    """Record the session's run once, how it started, how it ended and, when it did
+    not finish, where and why it stopped, then close its story with `outcome`."""
+    if not friction.recorded:
+        friction.recorded = True
+        _record_run(session, outcome, friction, source)
     journey.finalize(story_id(session), outcome)
+
+
+def _record_run(
+    session: FormSession, outcome: str, friction: Friction, source: str
+) -> None:
+    ended = RUN_OUTCOMES.get(outcome, "changed")
+    stopped = {name: friction.ended.get(name) for name in STOPPED_AT}
+    analytics.record(
+        "command.finished",
+        guild_id=session.origin.guild_id,
+        cog=session.key,
+        actor=analytics.actor("user", session.origin.user_id),
+        props={
+            **stopped,
+            "kind": friction.kind,
+            "source": source,
+            "outcome": ended,
+            "reason": _run_reason(outcome, friction) if ended in STOPS else None,
+            "error_type": friction.ended.get("error_type"),
+            "last_refusal_field": friction.last_refusal_field
+            if stopped["last_refusal"]
+            else None,
+            "duration_ms": int((time.monotonic() - friction.started_at) * 1000),
+        },
+        session_id=story_id(session),
+    )
+
+
+def _run_reason(outcome: str, friction: Friction) -> str:
+    if outcome == "failure":
+        return "failed"
+
+    reason = friction.ended.get("reason")
+    if reason:
+        return str(reason)
+    return "closed_no_change" if friction.kind == "panel" else "idle"

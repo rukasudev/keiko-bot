@@ -1,22 +1,17 @@
-"""One configuration session, one log message, edited until it ends.
+"""One configuration session, one story, told once on the run card it ends with.
 
 A trace covers a single interaction. A journey covers everything the person did
-in one attempt at configuring a feature — which spans many interactions — so it
-is the same `Trace` structure kept open and re-rendered instead of closed.
+in one attempt at configuring a feature, which spans many interactions, so it is
+the same `Trace` structure kept open until the session ends.
 
 Lines come from the product events that are already emitted, through
-`analytics.register_observer`. Nothing here is instrumented separately, so a
-line in the log can never disagree with a number in a dashboard.
-Reference: docs/releasing.md, "The journey"
+`analytics.register_observer`, so a line in the log can never disagree with a
+number in a dashboard. Reference: docs/releasing.md, "The journey"
 """
 
-import asyncio
 import logging
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
 from typing import Any
-
-import discord
 
 from app.constants import Commands as constants
 from app.core.trace import Trace, keep_run
@@ -24,31 +19,6 @@ from app.core.trace import Trace, keep_run
 _JOURNEYS: dict[str, Trace] = {}
 _PUBLISHER: Callable[[Trace], None] | None = None
 _RECOVERY_LISTENER: Callable[[str], None] | None = None
-_READS: set["asyncio.Task[str | None]"] = set()
-
-OUTCOME_ICONS = {
-    "added": "➕",
-    "removed": "➖",
-    "enabled": "🎉",
-    "saved": "✅",
-    "recovered": "✅",
-    "edited": "🔧",
-    "discarded": "🚫",
-    "abandoned": "⌛",
-    "disabled": "🛑",
-    "paused": "⏸️",
-    "resumed": "▶️",
-    "failure": "❌",
-    "in progress": "⏳",
-}
-
-HISTORY_ICONS = {
-    "completed": "✅",
-    "discarded": "🚫",
-    "expired": "⌛",
-    "open": "⏳",
-}
-
 
 TERMINAL_OUTCOMES = {
     "feature.commit_failed": "failure",
@@ -58,7 +28,6 @@ TERMINAL_OUTCOMES = {
     "feature.disabled": "disabled",
 }
 
-# Steps, not endings: a panel stays open after each of them.
 ACTIONS = {
     "feature.item_added": "added",
     "feature.item_removed": "removed",
@@ -67,10 +36,15 @@ ACTIONS = {
     "feature.paused": "paused",
     "feature.unpaused": "resumed",
 }
+"""Steps, not endings: a panel stays open after each of them."""
+
+OPENINGS = frozenset({"feature.setup_opened", "feature.manager_opened"})
+FAILURE_EVENTS = frozenset({"command.failed", "feature.commit_failed"})
+RECOVERED = "✅"
 
 
 def set_publisher(publisher: Callable[[Trace], None] | None) -> None:
-    """The logger registers how a journey reaches Discord."""
+    """Who hears of a story once it ends."""
     global _PUBLISHER
     _PUBLISHER = publisher
 
@@ -92,16 +66,13 @@ def recovered(key: str) -> None:
         _RECOVERY_LISTENER(key)
 
 
-LINE_KINDS = {"setup.step_viewed": "step", "setup.step_back": "step"}
-CONDENSED_OUTCOMES = frozenset({"saved", "edited"})
-FAILURE_EVENTS = frozenset({"command.failed", "feature.commit_failed"})
-
-
 def get(session_id: str) -> Trace | None:
+    """The story of a session still open."""
     return _JOURNEYS.get(session_id)
 
 
 def clear() -> None:
+    """Forget every open story."""
     _JOURNEYS.clear()
 
 
@@ -116,15 +87,16 @@ def open_journey(
     *,
     guild_id: Any = None,
     user_id: Any = None,
-    feature: str = None,
-    source: str = None,
+    feature: str | None = None,
+    source: str | None = None,
     inherit: Trace | None = None,
     is_admin: bool | None = None,
 ) -> Trace:
-    """Start (or reuse) the message that will follow this session to its end.
+    """Start (or reuse) the story that follows this session to its end, read and
+    posted nowhere until it ends.
 
-    A sub-form shares the session id, so opening again returns the journey that
-    is already running rather than starting a second message.
+    A sub-form shares the session id, so opening again returns the story that is
+    already running.
     """
     existing = _JOURNEYS.get(session_id)
     if existing:
@@ -146,147 +118,45 @@ def open_journey(
         inherit.supersede(journey)
 
     _JOURNEYS[session_id] = journey
-    _read_recent_attempts(journey)
-    _publish(journey)
     return journey
 
 
-def _read_recent_attempts(journey: Trace) -> None:
-    """Read the footnote as a task whenever a loop runs, so opening never waits."""
-    from app.data import wait
-
-    arguments = (journey.guild_id, journey.feature, journey.session_id)
-    try:
-        loop = asyncio.get_running_loop()
-    except RuntimeError:
-        journey.footnote = wait(recent_attempts(*arguments))
-        return
-
-    def noted(reading: "asyncio.Task[str | None]") -> None:
-        _READS.discard(reading)
-        if not reading.cancelled() and reading.exception() is None:
-            journey.footnote = reading.result()
-
-    reading = loop.create_task(recent_attempts(*arguments))
-    _READS.add(reading)
-    reading.add_done_callback(noted)
-
-
 def record(envelope: dict[str, Any]) -> None:
-    """Observer entry point: turn a recorded event into a line, if it has one."""
+    """Observer entry point: turn a recorded event into a timed line of its story."""
+    from app.core.log_cards import story_line
+
     journey = _JOURNEYS.get(envelope.get("session_id"))
     if not journey or journey.finished_at:
         return
 
-    line = _line_for(envelope["type"], envelope.get("props") or {}, envelope.get("cog"))
+    event = envelope["type"]
+    props = envelope.get("props") or {}
+    if event in OPENINGS and journey.name.startswith("/"):
+        props = {**props, "command": journey.name}
+    line = story_line(event, props, envelope.get("cog"))
     if not line:
         return
 
-    failed = envelope["type"] in FAILURE_EVENTS
-    level = logging.ERROR if failed else logging.INFO
-    outcome = TERMINAL_OUTCOMES.get(envelope["type"])
-    action = ACTIONS.get(envelope["type"])
-    if outcome in CONDENSED_OUTCOMES or action in CONDENSED_OUTCOMES:
-        _condense(journey)
-    journey.add(
-        line, level, timestamp=envelope.get("ts"), kind=LINE_KINDS.get(envelope["type"])
-    )
+    if not _already_told(journey, event, line):
+        level = logging.ERROR if event in FAILURE_EVENTS else logging.INFO
+        journey.add(line, level, envelope.get("ts"), log_type=event, kind="story")
 
+    action = ACTIONS.get(event)
     if action:
         journey.last_action = action
-
+    outcome = TERMINAL_OUTCOMES.get(event)
     if outcome:
-        finalize(envelope["session_id"], outcome)
-        return
-
-    # Discord's edit bucket is per channel: publish at the opening, the end and a failure.
-    if failed:
-        _publish(journey)
+        journey.result = outcome
 
 
-def _condense(story: Trace) -> None:
-    """A saved session is read for what it configured, not step by step."""
-    story.lines = [line for line in story.lines if line.get("kind") != "step"]
-    story.truncated = 0
+def _already_told(journey: Trace, event: str, line: str) -> bool:
+    told = [said for said in journey.lines if said.get("kind") == "story"]
+    if not told:
+        return False
 
-
-def _line_for(event: str, props: dict[str, Any], feature: str = None) -> str | None:
-    """Event name and properties to the sentence a human reads.
-
-    Step keys are YAML identifiers — `custom_links` means nothing to a reader —
-    so they are resolved to the title the user actually saw on screen.
-    """
-    from app.core.utils import describe_step
-
-    step = (
-        describe_step(feature, props.get("step_key"))
-        if feature
-        else props.get("step_key")
-    )
-
-    lines = {
-        "feature.setup_opened": "setup opened",
-        "feature.manager_opened": "manager opened",
-        "setup.step_viewed": f"step: {step} ({props.get('step_action')})",
-        "setup.step_back": f"↩️ went back from `{step}`",
-        "setup.validation_failed": (
-            f"⚠️ `{step}` rejected — {props.get('error_key')}"
-            f" (try {props.get('attempt_n', 1)})"
-        ),
-        "setup.required_missing": (
-            f"⚠️ confirmed with {props.get('missing_count')} required field(s) empty"
-        ),
-        "setup.discard_recovered": "↩️ chose to keep the setup",
-        "setup.completed": _saved(props, feature),
-        "setup.discarded": f"🚫 discarded at `{step}`",
-        "setup.abandoned": f"⌛ expired at `{step}`",
-        "config.changed": f"🔧 edited — {_changed(props)}",
-        "feature.enabled": "🟢 feature enabled",
-        "feature.paused": "⏸️ feature paused",
-        "feature.unpaused": "▶️ feature resumed",
-        "feature.disabled": "🛑 feature disabled",
-        "feature.item_added": "➕ item added",
-        "feature.item_removed": "➖ item removed",
-        "feature.tested": f"👁️ tested via {props.get('surface')}",
-        "value.blocked_by_permission": "🚷 Discord refused the action",
-        "command.failed": f"❌ {props.get('error_type')}",
-        "feature.commit_failed": (
-            f"❌ {props.get('commit_kind')} failed at `{step}`:"
-            f" {props.get('error_type')}"
-        ),
-    }
-    return lines.get(event)
-
-
-def _changed(props: dict[str, Any]) -> str:
-    """Which settings changed — the names only, never the values."""
-    keys = props.get("changed_keys")
-    if isinstance(keys, (list, tuple)) and keys:
-        return ", ".join(f"`{key}`" for key in keys)
-
-    count = props.get("changed_count")
-    return f"{count} field(s)" if count else "no field"
-
-
-def _saved(props: dict[str, Any], feature: str = None) -> str:
-    """What a save configured: step titles and counts, never the values."""
-    from app.core.utils import describe_step
-
-    parts = []
-    steps = props.get("configured_steps")
-    if isinstance(steps, (list, tuple)) and steps:
-        parts.append(
-            ", ".join(
-                describe_step(feature, key) if feature else str(key) for key in steps
-            )
-        )
-    items = props.get("item_count")
-    if isinstance(items, int) and not isinstance(items, bool) and items:
-        parts.append(f"{items} item" if items == 1 else f"{items} items")
-    timing = f"{props.get('steps_viewed')} steps, {props.get('duration_bucket')}"
-    if not parts:
-        return f"✅ saved ({timing})"
-    return "✅ saved: " + " · ".join(parts + [timing])
+    if event == "setup.step_viewed":
+        return bool(told[-1]["message"] == line)
+    return event == "feature.enabled" and told[0]["log_type"] == "feature.setup_opened"
 
 
 def acted(session_id: str, event_type: str) -> None:
@@ -298,7 +168,8 @@ def acted(session_id: str, event_type: str) -> None:
 
 
 def finalize(session_id: str, outcome: str) -> Trace | None:
-    """Close the message. Safe to call twice — a timeout fires even after a save."""
+    """Close the story and tell whoever listens, once. Safe to call twice — a timeout
+    fires even after a save."""
     journey = _JOURNEYS.get(session_id)
     if not journey or journey.finished_at:
         return journey
@@ -308,140 +179,6 @@ def finalize(session_id: str, outcome: str) -> Trace | None:
     keep_run(journey, slow_ms=constants.TRACE_RUNS_SLOW_SESSION_MS)
     _JOURNEYS.pop(session_id, None)
     return journey
-
-
-async def rebuild(session_id: str) -> Trace | None:
-    """Rebuild a session's story from the events, for the refresh button.
-
-    The steps were never only in memory — every line came from an event that is
-    already stored. So refreshing costs one read and works on any message,
-    including one left stale by a restart.
-    """
-    from app.core import analytics_reports
-
-    events = await analytics_reports.session_events(session_id)
-    if not events:
-        return _JOURNEYS.get(session_id)
-
-    first = events[0]
-    story = Trace(
-        first.get("props", {}).get("command") or first.get("cog") or "session",
-        source=first.get("props", {}).get("source"),
-        guild_id=first.get("guild_id"),
-        user_id=(first.get("actor") or {}).get("id"),
-        feature=first.get("cog"),
-        session_id=session_id,
-    )
-    story.is_journey = True
-    story.started_at = first.get("ts") or story.started_at
-    story.is_admin = next(
-        (
-            envelope["props"]["is_admin"]
-            for envelope in events
-            if "is_admin" in (envelope.get("props") or {})
-        ),
-        None,
-    )
-
-    outcome = None
-    entries = []
-    for envelope in events:
-        line = _line_for(
-            envelope["type"], envelope.get("props") or {}, envelope.get("cog")
-        )
-        if line:
-            level = (
-                logging.ERROR if envelope["type"] in FAILURE_EVENTS else logging.INFO
-            )
-            entries.append(
-                (line, level, envelope.get("ts"), LINE_KINDS.get(envelope["type"]))
-            )
-        outcome = TERMINAL_OUTCOMES.get(envelope["type"], outcome)
-        story.last_action = ACTIONS.get(envelope["type"], story.last_action)
-
-    for line, level, timestamp, kind in entries:
-        story.add(line, level, timestamp=timestamp, kind=kind)
-
-    if outcome in CONDENSED_OUTCOMES or story.last_action in CONDENSED_OUTCOMES:
-        _condense(story)
-
-    live = _JOURNEYS.get(session_id)
-    story.name = live.name if live else story.name
-    story.footnote = (
-        live.footnote
-        if live
-        else await recent_attempts(story.guild_id, story.feature, session_id)
-    )
-
-    if outcome:
-        story.finished_at = events[-1].get("ts") or story.started_at
-        story.result = outcome
-    else:
-        story.result = _open_or_expired(events[-1].get("ts"))
-        if story.result == "abandoned" and story.last_action:
-            story.result = story.last_action
-
-    return story
-
-
-def _open_or_expired(last_seen: Any) -> str:
-    """A session whose view has expired can never finish, whatever the message
-    still says — a restart in the middle is the usual reason it says the wrong
-    thing."""
-    from app.constants import ViewConstants as view_constants
-
-    if not isinstance(last_seen, datetime):
-        return "in progress"
-
-    reference = (
-        last_seen if last_seen.tzinfo else last_seen.replace(tzinfo=timezone.utc)
-    )
-    quiet = (datetime.now(timezone.utc) - reference).total_seconds()
-    return "abandoned" if quiet > view_constants.LONG_TIMEOUT_SECONDS else "in progress"
-
-
-async def recent_attempts(guild_id: Any, feature: str, session_id: str) -> str | None:
-    """What this guild already tried on this feature, from its own events of the window."""
-    if not guild_id or not feature:
-        return None
-
-    try:
-        from app.core import analytics_reports
-
-        since = datetime.now(timezone.utc) - timedelta(
-            seconds=constants.ANALYTICS_ATTEMPTS_WINDOW_SECONDS
-        )
-        previous = [
-            session
-            for session in await analytics_reports.setup_sessions(
-                feature, guild_id=str(guild_id), since=since
-            )
-            if session["session_id"] != session_id
-        ]
-    except Exception:
-        return None
-
-    if not previous:
-        return None
-
-    from app.core.utils import describe_step
-
-    lines = [f"**Last 24h · {feature} · this guild**"]
-    for session in previous[: constants.ANALYTICS_JOURNEY_HISTORY_LIMIT]:
-        icon = HISTORY_ICONS.get(session["outcome"], "•")
-        stamp = (
-            session["last_seen"].strftime("%H:%M")
-            if session.get("last_seen")
-            else "--:--"
-        )
-        detail = (
-            f"at `{describe_step(feature, session['last_step'])}`"
-            if session.get("last_step")
-            else ""
-        )
-        lines.append(f"`{stamp}` {icon} {session['outcome']} {detail}".rstrip())
-
-    return "\n".join(lines)
 
 
 def _publish(journey: Trace) -> None:
@@ -462,44 +199,5 @@ def install() -> None:
 
 
 def outcome_icon(outcome: str | None) -> str:
-    return OUTCOME_ICONS.get(outcome, "•")
-
-
-class JourneyRefreshButton(
-    discord.ui.DynamicItem[discord.ui.Button],
-    template=r"journey:refresh:(?P<session_id>[A-Za-z0-9_-]+)",
-):
-    """Redraws a session's log message from its stored events, on demand."""
-
-    def __init__(self, session_id: str) -> None:
-        self.session_id = session_id
-        super().__init__(
-            discord.ui.Button(
-                label="Refresh",
-                emoji="🔄",
-                style=discord.ButtonStyle.grey,
-                custom_id=f"journey:refresh:{session_id}",
-            )
-        )
-
-    @classmethod
-    async def from_custom_id(cls, interaction, item, match):
-        return cls(match["session_id"])
-
-    async def callback(self, interaction: discord.Interaction) -> None:
-        from app.logger import build_trace_embed
-
-        story = await rebuild(self.session_id)
-        if not story:
-            return await interaction.response.defer()
-
-        await interaction.response.edit_message(
-            embed=build_trace_embed(story), view=self.view
-        )
-
-
-def journey_message_view(session_id: str) -> discord.ui.View:
-    """The refresh control that rides along with a session's log message."""
-    view = discord.ui.View(timeout=None)
-    view.add_item(JourneyRefreshButton(session_id))
-    return view
+    """The reaction an error card gets once its person carried on."""
+    return RECOVERED if outcome == "recovered" else "•"

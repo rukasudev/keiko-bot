@@ -25,6 +25,7 @@ from app.constants import DBConfigs, DiscordLimits
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants as view_constants
 from app.core import analytics, app_emojis, design, i18n, images, members, metrics
+from app.core.app_commands import english_path
 from app.core.commands import GLOBAL
 from app.core.emoji import ServerEmoji
 from app.core.facts import facts, owner_of
@@ -387,6 +388,7 @@ class Runtime:
             ttl_seconds=view_constants.LONG_TIMEOUT_SECONDS,
         )
         self.store.create(session)
+        analytics.taken_by_session(interaction)
         self.sessions[session.id] = Session(
             feature=feature,
             opened=opened,
@@ -410,7 +412,10 @@ class Runtime:
                 _drawn_once(state.draw_previews, opened.pending_previews)
             )
         observability.open_journey(
-            session, state.command_name, state.source, state.is_admin
+            session,
+            english_path(getattr(interaction, "command", None)) or state.command_name,
+            state.source,
+            state.is_admin,
         )
         try:
             await self._apply(interaction, session, events.Started(str(interaction.id)))
@@ -754,6 +759,8 @@ class Runtime:
             observability.emit(
                 decision, decision.session, state.source, state.friction, state.is_admin
             )
+            if clicked:
+                observability.clicked(event, session, definition)
             try:
                 await self._run(interaction, decision)
             except EffectFailed:
@@ -860,12 +867,18 @@ class Runtime:
             Status.FAILED: "failure",
         }
 
+        state = self.sessions[session.id]
         if session.status in outcomes:
-            observability.close_journey(session, outcomes[session.status])
+            observability.close_journey(
+                session, outcomes[session.status], state.friction, state.source
+            )
         elif session.status is Status.COMPLETED:
             ending = observability.completed_as(decision)
             observability.close_journey(
-                session, observability.ended_as(session, ending)
+                session,
+                observability.ended_as(session, ending),
+                state.friction,
+                state.source,
             )
 
     async def _continue(
@@ -1294,7 +1307,8 @@ class Runtime:
                     quiet=True,
                 ),
             ):
-                event = events.Expired(f"expire:{session.id}")
+                reason = self._stopped_because(session, state)
+                event = events.Expired(f"expire:{session.id}", reason=reason)
                 definition = registry.get(*session.definition)
                 context = await self._context(session)
                 decision = self._decide(definition, session, event, context)
@@ -1315,9 +1329,48 @@ class Runtime:
                 )
             if session.parent_id is None:
                 ended = observability.ended_as(decision.session, "abandoned")
-                observability.close_journey(decision.session, ended)
+                observability.close_journey(
+                    decision.session, ended, state.friction, state.source
+                )
             expired.append(decision.session)
         return tuple(expired)
+
+    async def interrupt(self) -> None:
+        """Keiko is stopping: every session still open ends as given up because of the
+        restart, on the record, without touching its message."""
+        for session in [self.store.get(session_id) for session_id in self.sessions]:
+            if session is None or session.is_closed or session.parent_id is not None:
+                continue
+            state = self.sessions[session.id]
+            event = events.Expired(f"restart:{session.id}", reason="restart")
+            definition = registry.get(*session.definition)
+            decision = self._decide(definition, session, event, Context(now=_now()))
+            self.store.put(decision.session)
+            observability.emit(
+                decision, decision.session, state.source, state.friction, state.is_admin
+            )
+            ended = observability.ended_as(decision.session, "abandoned")
+            observability.close_journey(
+                decision.session, ended, state.friction, state.source
+            )
+
+    def _stopped_because(self, session: FormSession, state: Session) -> str:
+        """Why an expired session stopped: a newer session of the same feature in the
+        same server took over, its last step refused what was typed, or nobody
+        answered."""
+        opened = list(self.sessions)
+        later = opened[opened.index(session.id) + 1 :] if session.id in opened else []
+        for session_id in later:
+            other = self.store.get(session_id)
+            if (
+                other is not None
+                and other.parent_id is None
+                and other.key == session.key
+                and other.origin.guild_id == session.origin.guild_id
+            ):
+                return "superseded"
+
+        return "refused" if state.friction.refused_here else "idle"
 
     def _due(self, session: FormSession, now: datetime) -> bool:
         """Past its deadline, with no open child still inside its own."""
@@ -1609,18 +1662,15 @@ async def run_feature_command(
     command = get_command_by_key(interaction.client, command_key)
     command_name = command.qualified_name if command else command_key
 
-    async with (
-        trace_scope(
-            command_name,
-            opening=f"`/{command_name}` started",
-            guild_id=interaction.guild_id,
-            user_id=interaction.user.id,
-            source=source,
-            feature=command_key,
-            is_admin=is_guild_admin(interaction.user),
-            command=command_name,
-        ) as trace,
-        analytics.counting_attempt(trace, interaction.guild_id, command_key),
+    async with trace_scope(
+        command_name,
+        opening=f"`/{command_name}` started",
+        guild_id=interaction.guild_id,
+        user_id=interaction.user.id,
+        source=source,
+        feature=command_key,
+        is_admin=is_guild_admin(interaction.user),
+        command=command_name,
     ):
         analytics.record("command.invoked", props={"command": command_name})
 

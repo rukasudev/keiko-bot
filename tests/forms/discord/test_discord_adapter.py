@@ -754,11 +754,11 @@ async def test_a_raising_commit_puts_a_failure_line_on_the_story_not_the_message
     await _save_block_links_with_a_failing_commit(scenario_of, monkeypatch)
 
     lines = [line["message"] for line in list(journeys.values())[0].lines]
-    assert any(line.startswith("❌") and "RuntimeError" in line for line in lines)
+    assert "Failed to save: RuntimeError" in lines
     assert not any("secret detail" in line for line in lines), (
         "an exception message is free text and never reaches an event"
     )
-    assert any(line.startswith("step:") for line in lines)
+    assert "Intro" in lines, "the steps it went through stay on the story"
 
 
 async def test_the_session_story_says_whether_the_person_is_an_admin(deps, journeys):
@@ -770,6 +770,7 @@ async def test_the_session_story_says_whether_the_person_is_an_admin(deps, journ
     )
 
     await scenario.start_command("default_roles")
+    await scenario.expire()
 
     assert [story.is_admin for story in journeys.values()] == [True]
 

@@ -34,8 +34,11 @@ from app.exceptions import DestinationNotFound
 Value = TypeVar("Value")
 
 
-def format_relative_time(moment: datetime.datetime) -> str:
-    now = datetime.datetime.now(tz=datetime.timezone.utc)
+def format_relative_time(
+    moment: datetime.datetime, now: datetime.datetime | None = None
+) -> str:
+    """How long before `now` (this instant by default) `moment` was, `3 weeks ago`."""
+    now = now or datetime.datetime.now(tz=datetime.timezone.utc)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=datetime.timezone.utc)
 
@@ -185,23 +188,34 @@ def step_titles(command_key: str, locale: str = "en-us") -> dict[str, str]:
     Read from the compiled form, so a label left to its default reads as the
     label it defaults to. Cached because a form's copy cannot change at runtime.
     """
-    from app.forms.form.form_yaml import CardStep, ListStep, registry
+    from app.forms.form.form_yaml import CardStep
 
     titles: dict[str, str] = {}
-
-    def walk(steps: Iterable[Any]) -> None:
-        for step in steps:
-            titles.setdefault(step.key, step.title.get(locale))
-            if isinstance(step, CardStep):
-                for field in step.fields:
-                    titles.setdefault(field.key, step.label_of(field).get(locale))
-                for section in step.sections:
-                    titles.setdefault(section.key, section.label.get(locale))
-            if isinstance(step, ListStep):
-                walk(step.steps)
-
-    walk(registry.get(command_key).steps)
+    for step, _owner in walked_steps(command_key):
+        titles.setdefault(step.key, step.title.get(locale))
+        if isinstance(step, CardStep):
+            for field in step.fields:
+                titles.setdefault(field.key, step.label_of(field).get(locale))
+            for section in step.sections:
+                titles.setdefault(section.key, section.label.get(locale))
     return titles
+
+
+def walked_steps(command_key: str) -> list[tuple[Any, Any]]:
+    """Every step of a form in the order it runs, each with the list step that runs
+    it, None for a step of the form itself."""
+    from app.forms.form.form_yaml import ListStep, registry
+
+    found: list[tuple[Any, Any]] = []
+
+    def walk(steps: Iterable[Any], owner: Any) -> None:
+        for step in steps:
+            found.append((step, owner))
+            if isinstance(step, ListStep):
+                walk(step.steps, step)
+
+    walk(registry.get(command_key).steps, None)
+    return found
 
 
 def describe_step(command_key: str, step_key: str, locale: str = "en-us") -> str:
@@ -215,7 +229,7 @@ def describe_default(row: dict[str, Any]) -> str:
     """The note that every guild runs a setting's declared default, or nothing."""
     if row.get("filled") or not row.get("default"):
         return ""
-    return f" · all on the default `{row['default']}`"
+    return f", all on the default `{row['default']}`"
 
 
 async def get_translated_qualified_name(
@@ -609,16 +623,6 @@ def format_datetime_output(datetime) -> str:
         parts.append(f"{seconds}s")
 
     return " ".join(parts)
-
-
-def parse_log_filename_with_date(
-    filename: str, year: int | None, month: int | None, day: int | None
-) -> tuple[str, str]:
-    if not (day and month and year):
-        return filename, ""
-
-    date = f"{year}-{str(month).zfill(2)}-{str(day).zfill(2)}"
-    return filename, date
 
 
 def split_messages(stored: Any) -> list[str]:

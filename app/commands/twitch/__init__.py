@@ -1,11 +1,13 @@
 """Twitch notifications: a channel told when a streamer goes live, declared once."""
 
+from app.commands.twitch.cog import TwitchIds
 from app.commands.twitch.service import FEATURE, notify_stream
 from app.constants import FeaturePermissions
 from app.core.commands import Command
 
 COMMAND = Command(
     key="notifications_twitch",
+    cogs=(TwitchIds,),
     feature=FEATURE,
     category="notifications",
     on_setup=True,

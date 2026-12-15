@@ -1,7 +1,7 @@
 """How monitoring sees Keiko: the Prometheus metrics endpoint, and the heartbeat that tells
 the uptime monitor the bot is alive and connected, and Prometheus how late it runs."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 
 import discord
 import requests
@@ -44,8 +44,11 @@ class Heartbeat(commands.Cog):
 
     @commands.Cog.listener()
     async def on_disconnect(self) -> None:
-        """The gateway dropped, so the monitor must stop hearing that all is well."""
+        """The gateway dropped, so the monitor must stop hearing that all is well, and
+        the start card learns when Keiko went away."""
         self.connected = False
+        if getattr(self.bot, "disconnected_at", None) is None:
+            self.bot.disconnected_at = datetime.now(timezone.utc)
 
     @tasks.loop(seconds=constants.HEARTBEAT_SECONDS)
     async def beat(self) -> None:

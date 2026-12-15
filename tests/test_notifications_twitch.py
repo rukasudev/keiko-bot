@@ -1,7 +1,9 @@
 """A Twitch live reaches every server that follows the streamer: the notice, its
-status and the admin's message, each server in its own language."""
+status and the admin's message, each server in its own language; and each streamer
+Keiko asks Twitch to follow or let go is recorded by its Twitch id."""
 
 import asyncio
+import json
 import logging
 import random
 from datetime import datetime, timedelta, timezone
@@ -12,6 +14,7 @@ import pytest
 from dateutil import parser
 from redis.exceptions import ConnectionError as RedisConnectionError
 
+from app import integrations
 from app.commands.twitch import service as notifications_twitch
 from app.commands.twitch.service import (
     LIVES,
@@ -25,9 +28,12 @@ from app.core.design import platform_colour
 from app.core.lives import is_more_than_one_hour
 from app.core.utils import invite_url, ml
 from app.data import data
+from app.integrations.twitch.client import TWITCH_TOKEN_URL, TwitchClient
+from tests.behavioral.flows import twitch as twitch_flows
 from tests.behavioral.harness.copy_keys import copy_text
 from tests.generators.moderations import recorded_server, seed_cog
 from tests.mocks import create_guild
+from tests.mocks.web import respond
 
 ANNOUNCEMENT = "notifications_twitch.ui.announcement"
 
@@ -733,3 +739,138 @@ async def test_a_live_without_a_category_announces_no_category_field(
     [notice] = notices(servers.first)
     fields = [(shown.name, shown.value) for shown in notice.embeds[0].fields]
     assert fields == []
+
+
+def answered(url, body, status=200):
+    return respond(url, json.dumps(body).encode(), status, "application/json")
+
+
+class TwitchEventSub:
+    """Twitch's users, token and EventSub endpoints, each EventSub verb answering the
+    status a test gives it, and gaules's two subscriptions held."""
+
+    def __init__(self):
+        self.statuses = {"POST": 202, "DELETE": 204}
+        self.held = [
+            {
+                "id": f"sub-{event}",
+                "type": f"stream.{event}",
+                "condition": {"broadcaster_user_id": "123"},
+            }
+            for event in ("online", "offline")
+        ]
+
+    def get(self, url, **options):
+        if "/users?" in url:
+            return answered(url, {"data": [{"id": "123", "login": "gaules"}]})
+        return answered(url, {"data": self.held})
+
+    def post(self, url, **options):
+        if url == TWITCH_TOKEN_URL:
+            return answered(url, {"access_token": "token", "expires_in": 3600})
+        return answered(url, {"data": []}, self.statuses["POST"])
+
+    def delete(self, url, **options):
+        return answered(url, {}, self.statuses["DELETE"])
+
+
+@pytest.fixture
+def eventsub(deps, monkeypatch):
+    """The bot's real Twitch client, Twitch answered from memory."""
+    web = TwitchEventSub()
+    monkeypatch.setattr(integrations, "requests", web)
+    deps.bot.twitch = TwitchClient(deps.bot)
+    return web
+
+
+def subscription_events(events):
+    return [
+        (event["type"], event["props"])
+        for event in events
+        if event["type"].startswith("subscription.")
+    ]
+
+
+def of_gaules(reason):
+    return {
+        "platform": "twitch",
+        "kind": "stream",
+        "account_id": "123",
+        "reason": reason,
+    }
+
+
+@pytest.mark.parametrize(
+    ("status", "recorded"),
+    [
+        (202, [("subscription.added", of_gaules("followed"))]),
+        (409, []),
+        (400, [("subscription.failed", of_gaules("refused"))]),
+        (503, [("subscription.failed", of_gaules("server_error"))]),
+    ],
+    ids=["taken", "already-held", "refused", "down"],
+)
+async def test_a_streamer_twitch_takes_or_refuses_is_recorded_by_its_twitch_id(
+    eventsub, analytics_events, status, recorded
+):
+    """A streamer is recorded once when Twitch takes it, though Keiko holds two
+    subscriptions for its lives, and a refusal with its reason; one Twitch already
+    holds changes nothing."""
+    eventsub.statuses["POST"] = status
+
+    await notifications_twitch.subscribe_streamer(
+        interaction=None, response=twitch_flows.notification("100", "gaules")
+    )
+
+    assert subscription_events(analytics_events) == recorded
+
+
+async def test_a_streamer_twitch_takes_keeps_its_twitch_id_under_the_followed_name(
+    eventsub,
+):
+    """A revocation arrives with the Twitch id alone, so Keiko keeps the id under the
+    name servers follow the moment Twitch takes the subscription."""
+    await notifications_twitch.subscribe_streamer(
+        interaction=None, response=twitch_flows.notification("100", "gaules")
+    )
+
+    kept = await data().keiko_subscriptions.subscription_state("twitch", "gaules")
+    assert kept["user_id"] == "123"
+
+
+@pytest.mark.parametrize(
+    ("status", "recorded"),
+    [
+        (204, [("subscription.removed", of_gaules("unfollowed"))]),
+        (404, [("subscription.failed", of_gaules("not_found"))]),
+    ],
+    ids=["let-go", "refused"],
+)
+async def test_a_streamer_twitch_lets_go_or_refuses_is_recorded_by_its_twitch_id(
+    eventsub, analytics_events, status, recorded
+):
+    eventsub.statuses["DELETE"] = status
+
+    await notifications_twitch.unsubscribe_streamer(
+        interaction=None, notification=twitch_flows.notification("100", "gaules")
+    )
+
+    assert subscription_events(analytics_events) == recorded
+
+
+async def test_the_start_keeps_the_twitch_id_of_every_followed_streamer_once(deps):
+    """A streamer followed before Keiko kept Twitch ids has none, so a revocation
+    naming only the id could not be told by its name; the start looks the id up once,
+    keeps it, and a later start leaves a kept id alone."""
+    from app.commands.twitch.cog import TwitchIds
+
+    deps.bot.config.is_dev = lambda: False
+    deps.twitch.add_user("gaules", user_id="123")
+    follow(deps, 5001, 9001)
+
+    await TwitchIds(deps.bot).keep_ids()
+    await TwitchIds(deps.bot).keep_ids()
+
+    kept = await data().keiko_subscriptions.subscription_state("twitch", "gaules")
+    assert kept["user_id"] == "123"
+    assert deps.twitch.get_user_info_calls == ["gaules"], "looked up once"

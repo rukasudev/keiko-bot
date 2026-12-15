@@ -54,7 +54,9 @@ class MockKickAPI:
             if slug in self._channels
         }
 
-    def subscribe_live_status(self, broadcaster_user_id: int) -> str:
+    def subscribe_live_status(
+        self, broadcaster_user_id: int, reason: str = "followed"
+    ) -> str:
         self.subscribe_calls.append(int(broadcaster_user_id))
         subscription_id = f"sub-{len(self.subscribe_calls)}"
         self._subscriptions[subscription_id] = KickSubscription(
@@ -65,7 +67,12 @@ class MockKickAPI:
     def subscriptions(self) -> list[KickSubscription]:
         return list(self._subscriptions.values())
 
-    def delete_subscription(self, subscription_id: str) -> None:
+    def delete_subscription(
+        self,
+        subscription_id: str,
+        broadcaster_user_id: int | None = None,
+        reason: str = "unfollowed",
+    ) -> None:
         self.delete_calls.append(subscription_id)
         self._subscriptions.pop(subscription_id, None)
 

@@ -34,6 +34,7 @@ COMMAND = Command(
         dynamic_items=member_buttons,
     ),
     schedules={"levels_digest": send_due_digests},
+    jobs={"levels_digest": "XP digest"},
     previews={
         "level_up": preview_level_up,
         "digest": preview_digest,

@@ -14,7 +14,7 @@ calendar, what Keiko still held written when it stops, and members in the calls 
 both voice modes: alone or with someone, muted, in the AFK call, in a call or with
 a role without XP, on a server that favours calls, across the checkpoints, a
 restart and a stop; and the operator's previews of the level up, the digest and the
-podium from /admin debug, which post the real cards and write nothing."""
+podium from /admin's Previews, which post the real cards and write nothing."""
 
 import logging
 from datetime import date, datetime, timedelta, timezone
@@ -22,13 +22,12 @@ from types import SimpleNamespace
 
 import discord
 import pytest
-from discord import app_commands
 
 from app.bot import flush_queues
-from app.commands.admin.groups.debug import Debug
 from app.commands.levels import service
 from app.constants import Commands, Emojis, ViewConstants
 from app.core.calendar import month_key
+from app.core.commands import command_for
 from app.core.dates import full_date_label, next_day_start, utc_now
 from app.core.design import colour
 from app.core.events import Events
@@ -1797,6 +1796,11 @@ async def test_the_calls_can_be_kept_without_xp_too(scenario_factory):
     await scenario.finish()
 
 
+def previews():
+    """The cards levels lets the operator post, as /admin's Previews reaches them."""
+    return command_for("levels").previews
+
+
 def nothing_written(deps, analytics_events):
     """No member's XP, level or day stored, and nothing counted as delivered."""
     assert deps.mongo_client.guild.levels.count_documents({}) == 0
@@ -1808,7 +1812,7 @@ def nothing_written(deps, analytics_events):
 async def test_the_operators_level_up_preview_posts_the_real_card_and_writes_nothing(
     scenario_factory, deps, analytics_events
 ):
-    """/admin debug test-level-up posts the level up card of a server that never set
+    """The operator's level up preview posts the level up card of a server that never set
     XP up, with Keiko's own message in the server's language, the line of the role
     it names without giving it, the picture and the reaction, pinging nobody, and
     tells the operator privately; no XP, level or role is written."""
@@ -1817,9 +1821,7 @@ async def test_the_operators_level_up_preview_posts_the_real_card_and_writes_not
     member_role = guild.get_role(202)
     scenario = scenario_factory(guild=guild)
 
-    await scenario.run_command(
-        Debug.test_level_up, Debug(deps.bot), member, 12, member_role, None
-    )
+    await scenario.run(previews()["level_up"], member, None, 12, member_role)
 
     (sent,) = guild.get_channel(100).get_all_messages()
     template = card_default("levels", "levelup_message", "pt-br")
@@ -1834,14 +1836,13 @@ async def test_the_operators_level_up_preview_posts_the_real_card_and_writes_not
     assert sent.reactions == [Emojis.LEVEL_UP]
     assert sent.allowed_mentions.to_dict() == discord.AllowedMentions.none().to_dict()
     assert member_role not in member.roles
-    scenario.expect_message(ephemeral=True, content_contains=":white_check_mark:")
     nothing_written(deps, analytics_events)
 
 
 async def test_the_operators_digest_preview_posts_the_real_card_and_writes_nothing(
     scenario_factory, deps, analytics_events
 ):
-    """/admin debug test-digest posts the digest card of yesterday as if sixty
+    """The operator's digest preview posts the digest card of yesterday as if sixty
     members of the server leveled up, humans first and cycling: the group photo,
     fifty mentions and how many more, See leaderboard and See all, pinging nobody;
     nothing is written."""
@@ -1849,7 +1850,7 @@ async def test_the_operators_digest_preview_posts_the_real_card_and_writes_nothi
     pair(guild)
     scenario = scenario_factory(guild=guild)
 
-    await scenario.run_command(Debug.test_digest, Debug(deps.bot), 60, None)
+    await scenario.run(previews()["digest"], None, None, 60)
 
     (digest,) = guild.get_channel(100).get_all_messages()
     humans = sorted(guild.members, key=lambda member: bool(member.bot))
@@ -1878,15 +1879,13 @@ async def test_the_operators_digest_preview_posts_the_real_card_and_writes_nothi
 async def test_the_operators_podium_preview_posts_the_rankings_first_page(
     scenario_factory, deps, analytics_events, period
 ):
-    """/admin debug test-podium posts in the channel the ranking's first page with
+    """The operator's podium preview posts in the channel the ranking's first page with
     its podium picture and its period, the period to pick and the arrows shown but
     off; nothing is read from or written to anyone's XP."""
     guild = chatty_server(deps)
     pair(guild)
     scenario = scenario_factory(guild=guild)
-    picked = app_commands.Choice(name=period, value=period)
-
-    await scenario.run_command(Debug.test_podium, Debug(deps.bot), picked, 10)
+    await scenario.run(previews()["podium"], None, None, period, 10)
 
     (page,) = guild.get_channel(100).get_all_messages()
     parts = card_parts(page.view)

@@ -1,8 +1,9 @@
-"""The `events` database: what happened, one envelope in three collections.
+"""The `events` database: what happened, one envelope in four collections.
 
-`changes` is someone changing something, `activity` a command acting, and
-`interactions` someone asking for something. The filters, the grouping and the reads
-the three share live here; each module adds what only its collection does.
+`changes` is someone changing something, `activity` a command acting,
+`interactions` someone asking for something, and `commands` one run of a command.
+The filters, the grouping and the reads they share live here; each module adds what
+only its collection does.
 """
 
 from collections.abc import AsyncGenerator, Sequence

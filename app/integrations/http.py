@@ -147,7 +147,9 @@ def schedule_webhook_job(coroutine: Any, name: str):
         request.handover() if request is not None and not request.superseded else None
     )
     rules = request.publishing() if request is not None else {}
-    job = run_traced(coroutine, name, trace=handed, source="job", **rules)
+    job = run_traced(
+        coroutine, name, trace=handed, scheduled=False, source="job", **rules
+    )
     try:
         return asyncio.run_coroutine_threadsafe(job, bot.loop)
     except Exception:

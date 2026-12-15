@@ -44,7 +44,7 @@ KEPT = {
     Commands.CACHE_STREAM_ELEMENTS_COMMANDS.format(channel_id="se-gaules"): 86400,
     Commands.REDIS_STREAM_ELEMENTS_CHANNEL_THROTTLE.format(streamer="gaules"): 300,
     Commands.REDIS_STREAM_ELEMENTS_WARNED_THROTTLE.format(streamer="gaules"): 1800,
-    Commands.REDIS_ATTEMPTS_WINDOW.format(guild_id="80", feature="block_links"): 86400,
+    "window:attempts:80:block_links": 86400,
 }
 
 

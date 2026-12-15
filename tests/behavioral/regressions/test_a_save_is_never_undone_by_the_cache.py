@@ -182,6 +182,12 @@ def _story_of(story, admin_id):
     return next(item for item in story.values() if str(item.user_id) == admin_id)
 
 
+def _open_story(scenario):
+    """The story of the session `scenario` is on, while it is still open."""
+    session = scenario.session
+    return journey.get(session.parent_id or session.id)
+
+
 async def _saved(deps, form):
     return await data().guild_cogs.find_cog_by_guild_id(GUILD_ID, form)
 
@@ -385,8 +391,10 @@ async def test_an_edit_of_a_streamer_another_panel_removed_redraws_the_saved_lis
     assert _streamers(deps) == ["gaules"]
     assert _said(second, "texts.notices.stale")
     assert "cellbit" not in _last_screen(second) and "gaules" in _last_screen(second)
-    told = _story_of(story, HELPER)
-    assert not told.finished_at, "a refused change is not the end of the session"
+    told = _open_story(second)
+    assert told is not None and not told.finished_at, (
+        "a refused change is not the end of the session"
+    )
 
     await _add_streamer(second, "shroud")
 
@@ -474,9 +482,7 @@ async def test_a_link_added_on_both_exceptions_screens_is_already_registered(
     assert _never_showed_a_copy_key(second)
     assert _told_it_is_already_registered(second)
     assert "spam.example.com" in _last_screen(second)
-    assert not _story_of(story, HELPER).finished_at, (
-        "the screen stays, so does its story"
-    )
+    assert _open_story(second) is not None, "the screen stays, so does its story"
 
 
 @pytest.mark.usefixtures("outside_dev")

@@ -52,8 +52,9 @@ opens from what is saved in the mock Mongo, exactly as in production.
 - `await ....run_command(command, binding, *args)` — a member runs the app
   command `command` of the cog `binding` as discord.py runs it: the
   interaction carries the command, passes Keiko's tree check, then the
-  callback gets `args`; returns the interaction (`/reportar` is reached this
-  way).
+  callback gets `args`, and a callback that returns reaches the completion
+  listener (`Events.on_app_command_completion`), as discord.py dispatches it;
+  returns the interaction (`/reportar` is reached this way).
 
 Every interaction the scenario mints carries `command`, None outside an app
 command as on Discord, and holds Keiko's app command tree as
@@ -89,8 +90,10 @@ User actions (each mints a fresh interaction, like Discord):
 | `expire()` | the clock passes every open session's deadline with nobody clicking (`Runtime.expire_stale`) |
 | `sweep()` | the expiry loop runs once past every deadline: what nobody finished expires, what ended is forgotten (`Runtime.sweep`) |
 | `restart()` | the bot restarts: every session is forgotten and no view survives |
+| `stop()` | Keiko stops the way a deploy stops it: its close path (`RUNTIME.interrupt`) records every open form as stopped by the restart, then `restart()` |
 | `click_after_restart(target, on_message=, interaction=)` | a click that lands when no view holds its message (after `restart()`, or once the view timed out), routed as discord.py routes it: through the dynamic items the bot registers (`registered_items()`, the forms' and every command's `dynamic_items`), rebuilt from the message; returns the interaction |
 | `submit_modal_after_restart()` | the pending modal submitted once its form is gone: it reaches `Events.on_interaction`, as on Discord; returns the interaction |
+| `pick_custom_id(custom_id, value, on_message=None)` | a pick of `value` in a select Discord delivers by its custom id alone to a bot that holds no view for it (a log card's routed select drawn before a restart), routed through the dynamic items with the value in the interaction's data; returns the interaction |
 | `click_custom_id(custom_id, on_message=None)` | a click Discord delivers by its custom id alone to a bot that holds no view for it (a control drawn before a restart, or before a release removed its feature), routed through the dynamic items; `on_message=None` when there is no message to edit; returns the interaction |
 | `react(message, emoji, member=None)` / `unreact(...)` | `member` (the scenario's user by default) adds or takes back a reaction on a message, delivered as Discord tells Keiko: a raw event through the shared listener (`Events.on_raw_reaction_add` / `_remove`, the member on an added one only), then every reaction Keiko took from a member meanwhile, as Discord reports that removal; a message keeps its `reactions` (each `emoji`, `count`, `me` for Keiko's own and the members' `user_ids`), Keiko adds its own with `add_reaction` and takes one with `remove_reaction`, refused with 403 when the channel denies `add_reactions` or, for a member's, `manage_messages` |
 | `expiry_loop_pass()` | one pass of the bot's expiry loop (`Events.sweep_forms`) a session's lifetime from now: what nobody touched since expires, what ended is forgotten, a failing pass is logged and never raised; like `sweep()`, the latest click's token is taken as alive |
@@ -180,8 +183,9 @@ than a click (`open_card`, `pick_channel`, `submit_streamer`, `type_day`,
 public names; `module_of(form)` gives the module of a form key. A helper two
 test files need that is not a command's flow lives in `tests/helpers/` (the
 loop ticks, the Components V2 limits, the activation records, the log
-channels, a card's texts and a message's button labels); a test module never
-imports another one.
+channels with their threads and a channel that refuses edits as Discord does past
+its limit (30046, `refusing_edits`), a card's texts and a message's button
+labels); a test module never imports another one.
 
 ## Locator semantics — what `click("...")` accepts
 

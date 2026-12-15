@@ -349,6 +349,7 @@ rules below give its words, where it sits and the order.
 - A text the shared vocabulary holds (`texts` in `app/forms/vocabulary.yml`: "Channel", "Choose channel", "Title"...) is named with `${ref.<name>}`, never written again; a text three fields would write goes there first, in both locales.
 - No YAML anchors or aliases (`&name`, `*name`) in a `copy.yml` or a `form.yml`: a command must be able to live as a database document, and the two files are already its two halves.
 - Step types: `intro`, `text`, `single_choice`, `card`, `list`, `review` (every key a form may write is in `docs/yaml-reference.html`).
+- `items.item` names one item in English for the log channels (`Link`, `Streamer`); it is the one form key with no pt-br, read only by the operator surfaces.
 
 ## Formatting rules
 
@@ -414,10 +415,19 @@ The owner's naturalness round (2026-12-03) settled these pairs. New copy uses th
 
 Everything above governs what a Discord **user** sees. Two surfaces are read only by whoever runs the bot, and they are a taxonomy for on-call, not Keiko talking:
 
-- the `/admin` commands, restricted to `ADMIN_GUILD_ID` (`app/commands/admin/analytics.py`, `app/commands/admin/digest.py`);
-- the admin log channels: trace and journey messages, the ticket `/report` posts in the reports channel, and the labels around them (`app/logger.py`, `app/core/journey.py`, `team_ticket`, `set_status`, `QuestionModal` and `team_answer` in `app/commands/report/service.py`). The author's own copy of that ticket, sent by DM, is user-facing.
+- `/admin`, its two menus (Log Inspection, User Inspect) and every screen they open, restricted to `ADMIN_GUILD_ID` (`app/commands/admin/`);
+- the admin log channels: the log cards, the journey, the ticket `/report` posts in the reports channel, and the labels around them (`app/logger.py`, `app/core/journey.py`, `app/core/log_cards.py`, the files card's lines in `app/core/logs_archive.py`, the `run_line` of `app/analytics/catalog.yml`, the names in each command's `jobs` and each list's `items.item` in its `form.yml`, `team_ticket`, `set_status`, `QuestionModal` and `team_answer` in `app/commands/report/service.py`). The author's own copy of that ticket, sent by DM, is user-facing.
 
-On those two surfaces only: English only, no `ml()` and no pt-br counterpart; no personality, no 1st person, no apology-plus-recovery shape; structural punctuation such as `—` and `·` is allowed, because the line is a record, not a sentence; and `• ` opens each item of a list in the body, which is how the weekly digest and every `/admin` report are already written. Keep every other habit (one leading emoji on a title, `"• "` on a footer, `**bold**` for names), so the messages still read as one product.
+On those two surfaces only: English only, no `ml()` and no pt-br counterpart; no personality, no 1st person, no apology-plus-recovery shape. No middle dot `·` anywhere: facts are separated by a line break or a short sentence (`tests/test_structure.py`, `test_no_operator_text_has_a_middle_dot`); `—` stays allowed, and only the weekly digest writes it (its title and its rows); `–` is never written. A list in the body is one item per line; `• ` stays only in footers and in the weekly digest's lists. Keep every other habit (one leading emoji on a title, `"• "` on a footer, `**bold**` for names), so the messages still read as one product.
+
+The cards of both surfaces read the same way:
+
+- each item is a bold title with one emoji, one or two muted lines under it (`-# `) and at most one button beside it;
+- a card with sections writes each heading as `##`;
+- a problem is a `> ⚠️` quote, shown only when something is wrong;
+- times are UTC, said once in the header (`-# Times in UTC`).
+
+A card in a log channel never writes a server's name. A server is its ID in code style, on the line that names who acted (`By @x in \`<id>\``, `Added by @x in \`<id>\``, `Owner @x in \`<id>\``, `In \`<id>\`, \`<id>\` and \`<id>\``), and its Inspect button opens it for the operator alone. Names appear only on the screens that inspect a server: the `/admin` screens and a server's Today and Since the start.
 
 Everything else stays fully under the rules above, including anything a server member can see: an error a user triggers is user-facing even when an operator also reads it, and a notification is user-facing even when it was posted by a job.
 
@@ -425,7 +435,7 @@ The boundary is deliberately narrow and it lives here. Do not widen it by analog
 
 ## Strict behavior rules
 
-Every rule below is about what a user sees; on the two operator surfaces named above, the English-only, no-personality, structural-punctuation exceptions apply instead. Every rule of the sections above is as strict; these are the ones said only here.
+Every rule below is about what a user sees; on the two operator surfaces named above, the English-only, no-personality exceptions of that section apply instead. Every rule of the sections above is as strict; these are the ones said only here.
 
 - ALWAYS name the feature in a state change by its own name in bold (`**$feature**`, "Ativei a funcionalidade **Bloqueio de Links**"), where to change it only as `` `${context.commands.setup}` `` in backticks, and call it a **funcionalidade** / **feature** in the activation, the disable, the history and the review ("Funcionalidade ativada com sucesso!", "Funcionalidade desativada com sucesso!", "feitas na funcionalidade **Bloqueio de Links**", "ativar a funcionalidade **Bloqueio de Links**"), never "comando" there, because the admin turned on a feature, not a slash command; the disable question keeps its own wording ("O comando **Lives da Twitch** será desativado...") and the pause its "Comando pausado".
 - ALWAYS reuse `commands.responses.{enabled,paused,unpaused,disabled}` for state changes: a pause and an unpause draw the panel again (its title says "(Pausado)" and its button **Despausar**) and send their message beside it on an ephemeral note that removes itself after `ViewConstants.ACTION_NOTICE_SECONDS`; do not invent new state-change copy. The one exception is the line `/setup`'s category page says once under its description when a feature was turned on or off ("✨ Ebaa, a funcionalidade **$feature** foi ativada com sucesso!").

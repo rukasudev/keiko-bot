@@ -1,4 +1,5 @@
-"""The English operator screens of /admin insights, each number beside its base."""
+"""The English operator reports, each number beside its base, unreachable from
+Discord until the Reports screens draw them as cards."""
 
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, TypedDict
@@ -14,7 +15,7 @@ from app.ui.embed import base_embed
 
 
 class InsightSection(TypedDict):
-    """One screen /admin insights offers: its menu entry and what builds its embed."""
+    """One report screen: its menu entry and what builds its embed."""
 
     key: str
     label: str
@@ -111,13 +112,13 @@ async def build_guild_journey_embed(guild_id: str) -> discord.Embed:
     timeline = await analytics_reports.guild_timeline(guild_id)
 
     header = (
-        f"**{profile['days_in_guild']}** days · "
+        f"**{profile['days_in_guild']}** days, "
         f"**{profile['features_active']}** active of "
-        f"**{profile['features_configured']}** configured · "
+        f"**{profile['features_configured']}** configured, "
         f"**{profile['value_events']}** deliveries"
     )
     if profile["days_since_last_value"] is not None:
-        header += f" · last delivery **{profile['days_since_last_value']}d** ago"
+        header += f"\nLast delivery **{profile['days_since_last_value']}d** ago"
 
     lines = [header, ""]
     for event in reversed(timeline):
@@ -160,7 +161,7 @@ def _timeline_line(event: Mapping[str, Any]) -> str:
         if not props.get("channel_found"):
             detail += " — no writable channel"
 
-    source = f" · via {props['source']}" if props.get("source") else ""
+    source = f", via {props['source']}" if props.get("source") else ""
     return f"`{stamp}` {icon} {event['type']} — {detail}{source}"
 
 
@@ -212,8 +213,8 @@ def _population_line(label: str, population: dict[str, Any]) -> str:
     if not count:
         return f"**{label}** — N=0"
     return (
-        f"**{label}** — N={count} · "
-        f"{population['pct_with_value']}% ever delivered value · "
+        f"**{label}** — N={count}, "
+        f"{population['pct_with_value']}% ever delivered value, "
         f"{population['avg_setups_completed']} setups on average"
     )
 
@@ -315,7 +316,7 @@ def _seconds(milliseconds: int) -> str:
 
 
 def insight_sections() -> list[InsightSection]:
-    """The screens /admin insights offers, ordered by how often they matter."""
+    """The report screens, ordered by how often they matter."""
     return [
         {
             "key": "dropoff",
@@ -385,9 +386,9 @@ async def build_all_funnels_embed() -> discord.Embed:
         if not steps["setup_opened"]:
             continue
         lines.append(
-            f"**{feature}** — opened {steps['setup_opened']} · "
-            f"completed {steps['setup_completed']} · "
-            f"delivered {steps['activated']} · recurring {steps['recurring']}"
+            f"**{feature}** — opened {steps['setup_opened']}, "
+            f"completed {steps['setup_completed']}, "
+            f"delivered {steps['activated']}, recurring {steps['recurring']}"
         )
 
     if not lines:

@@ -27,6 +27,11 @@ def main(argv):
 
         return testguard_main(argv[1:])
 
+    if argv and argv[0] == "data":
+        from scripts.keiko.data.cli import main as data_main
+
+        return data_main(argv[1:])
+
     if argv and argv[0] == "birthdays":
         from scripts.keiko.birthdays.repair import main as repair_main
 

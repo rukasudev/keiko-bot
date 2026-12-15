@@ -11,10 +11,16 @@ whose old messages never change, so re-reading a file must add nothing.
 
 import gzip
 import json
+import logging
 import os
+import re
 import sqlite3
 import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from types import SimpleNamespace
 
+import discord
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -22,7 +28,17 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from app.constants import DBConfigs
-from scripts.keiko.logs import cli, parse, store  # noqa: E402
+from app.core import debug_logs
+from app.core import trace as traces
+from app.integrations import loki as app_loki
+from app.integrations import r2
+from app.logger import error_facts, record_fields
+from scripts.keiko.logs import cli, fetch, parse, runs, sources, store  # noqa: E402
+from scripts.keiko.logs import loki as logs_loki
+from tests.mocks.database import MockMongoClient
+from tests.mocks.loki import CONFIG as LOKI_CONFIG
+from tests.mocks.loki import FakeLoki
+from tests.mocks.r2 import FakeS3
 
 pytestmark = pytest.mark.unit
 
@@ -242,7 +258,11 @@ def run_sync(tmp_path, monkeypatch, attachments, payloads, **flags):
     monkeypatch.setattr(fetch, "download", lambda url: payloads[url])
 
     args = SimpleNamespace(
-        db=str(tmp_path / "logs.db"), force=False, incremental=False, limit=0
+        db=str(tmp_path / "logs.db"),
+        force=False,
+        incremental=False,
+        limit=0,
+        source="channel",
     )
     for key, value in flags.items():
         setattr(args, key, value)
@@ -397,7 +417,7 @@ def test_the_errors_command_asks_for_error_and_above_by_default(tmp_path, capsys
         "day.log",
     )
 
-    assert cli.main(["logs", "--db", path, "errors"]) == 0
+    assert cli.main(["logs", "--db", path, "errors", "--since", "2026-09-30"]) == 0
 
     assert DBConfigs.FATAL_START_PHRASE in capsys.readouterr().out
 
@@ -423,3 +443,427 @@ def test_a_schema_bump_keeps_the_old_index_aside(tmp_path):
     assert kept.execute("SELECT message FROM entries").fetchall() == [
         ("a line from 2024",)
     ]
+
+
+NOW = datetime(2026, 11, 26, 12, 30, tzinfo=timezone.utc)
+SERVER, OTHER = "921659827523051530", "1001"
+PERSON = "313482787149840394"
+APPROVED_CARDS = (
+    Path(__file__).resolve().parents[1]
+    / "behavioral"
+    / "contracts"
+    / "approved_log_cards.json"
+)
+
+
+@pytest.fixture(autouse=True)
+def laptop(monkeypatch):
+    """The laptop as the reader sees it: no `.env` read, no token set, the clock at
+    NOW."""
+    monkeypatch.setattr(sources, "load_environment", lambda: None)
+    monkeypatch.setattr(sources, "now", lambda: NOW)
+    for name in (*logs_loki.READ_ENV, *fetch.R2_READ_ENV, *runs.DATABASES.values()):
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def loki(monkeypatch):
+    """Loki holding what the production bot pushed, read with the laptop's token."""
+    fake = FakeLoki.install(monkeypatch, environment="prod")
+    monkeypatch.setattr(logs_loki, "http_get", fake.query_range)
+    monkeypatch.setenv("LOKI_URL", LOKI_CONFIG["LOKI_URL"])
+    monkeypatch.setenv("LOKI_USER", LOKI_CONFIG["LOKI_USER"])
+    monkeypatch.setenv("LOKI_READ_TOKEN", "glc-read-only")
+    yield fake
+    debug_logs.configure(SimpleNamespace())
+    debug_logs.reset()
+
+
+@pytest.fixture
+def bucket(monkeypatch):
+    """The production bucket of hourly files, read with the laptop's read-only token."""
+    for name, value in (
+        ("R2_ENDPOINT", "https://account.r2.example"),
+        ("R2_READ_BUCKET", "keiko-prod"),
+        ("R2_READ_ACCESS_KEY_ID", "read-only-key"),
+        ("R2_READ_SECRET_ACCESS_KEY", "read-only-secret"),
+    ):
+        monkeypatch.setenv(name, value)
+    return FakeS3.install(monkeypatch)
+
+
+@pytest.fixture
+def mongo(monkeypatch):
+    """`traces.runs` of the two databases the reader may name, and the URLs it used."""
+    monkeypatch.setenv("MONGO_URL", "mongodb://dev.example/?directConnection=true")
+    monkeypatch.setenv("MONGO_URL_PROD", "mongodb+srv://prod.example")
+    client = MockMongoClient()
+    client.urls = []
+
+    def connect(url):
+        client.urls.append(url)
+        return client
+
+    monkeypatch.setattr(runs, "connect", connect)
+    return client
+
+
+@pytest.fixture
+def database(tmp_path):
+    return str(tmp_path / "logs.db")
+
+
+def pushed(*documents):
+    """Push log documents the way the bot's sink does."""
+    stack = app_loki.settings(SimpleNamespace(**LOKI_CONFIG))
+    app_loki.push(stack, [debug_logs.entry_of(document) for document in documents])
+
+
+def logged(moment, message, level="INFO", traceback_text=None, **ids):
+    """One log document of the production bot at `moment`, with the ids given."""
+    document = debug_logs.build_document(
+        level=level, message=message, ts=moment, traceback_text=traceback_text
+    )
+    document.update(ids)
+    return document
+
+
+def stored_hour(bucket, hour, documents):
+    """The hourly file of `hour` in R2, as the bot uploads it."""
+    lines = "".join(debug_logs.line_of(document) + "\n" for document in documents)
+    bucket.objects[r2.log_key(hour)] = SimpleNamespace(
+        bucket="keiko-prod",
+        body=gzip.compress(lines.encode()),
+        metadata={"records": str(len(documents))},
+    )
+
+
+def unknown_interaction():
+    raise discord.NotFound(
+        SimpleNamespace(status=404, reason="Not Found"),
+        {"code": 10062, "message": "Unknown interaction"},
+    )
+
+
+def failed_run(monkeypatch, trace_id, guild_id, moment):
+    """One run of /notifications kick lives that hit Unknown interaction at `moment`: its
+    lines as the bot logs them, its error card's facts and its `traces.runs` record."""
+    monkeypatch.setattr(traces, "new_trace_id", lambda: trace_id)
+    with traces.trace_scope(
+        "notifications kick lives",
+        guild_id=guild_id,
+        user_id=PERSON,
+        source="slash",
+        command="notifications kick lives",
+    ) as run:
+        started = debug_logs.build_document(
+            level="INFO",
+            message="`/notifications kick lives` started",
+            ts=moment - timedelta(seconds=2),
+        )
+        try:
+            unknown_interaction()
+        except discord.NotFound:
+            record = logging.LogRecord(
+                "app",
+                logging.ERROR,
+                __file__,
+                1,
+                "Could not answer",
+                None,
+                sys.exc_info(),
+            )
+        record.created = moment.timestamp()
+        facts = error_facts(record, "prod")
+        failed = debug_logs.build_document(**record_fields(record))
+    return [started, failed], facts, traces.run_document(run)
+
+
+def read(capsys, *argv):
+    """What a logs command prints, run against the index of the test."""
+    assert cli.main(["logs", *argv]) == 0
+    return capsys.readouterr().out
+
+
+def answered(capsys, *argv):
+    """What a logs command answers with `--json`."""
+    return json.loads(read(capsys, *argv, "--json"))
+
+
+def card_texts_of(payload):
+    """Every text a recorded card payload shows, top to bottom."""
+    texts = []
+    for component in payload.get("components", []):
+        if component.get("content"):
+            texts.append(component["content"])
+        texts += card_texts_of(component)
+    return texts
+
+
+def card_keys(payload):
+    """The keys the investigate skill reads off an error card: the trace_id of its
+    muted line, the server ID in code after `in` on its By line, the command of its
+    bold line and the error's name in its title."""
+    text = "\n".join(card_texts_of(payload))
+    return {
+        "trace_id": re.search(r"trace_id `(\w+)`", text)[1],
+        "server": re.search(r" in `(\d+)`", text)[1],
+        "command": re.search(r"\*\*(/[^*]+)\*\*", text)[1],
+        "error": re.search(r"^### ❌ (\w+):", text, re.M)[1],
+    }
+
+
+def test_two_lines_of_one_error_are_one_block_with_their_runs_and_server(
+    loki, monkeypatch, database, capsys
+):
+    """The same error in two runs reads as one block: how often, what ran, where, and
+    both runs to open."""
+    first, _facts, _record = failed_run(
+        monkeypatch, "1a2b3c", SERVER, NOW - timedelta(minutes=30)
+    )
+    second, _facts, _record = failed_run(
+        monkeypatch, "526cff", SERVER, NOW - timedelta(minutes=29)
+    )
+    pushed(*first, *second)
+
+    out = read(capsys, "--db", database, "errors")
+
+    assert "2× NotFound: Unknown interaction" in out
+    assert "in: /notifications kick lives" in out
+    assert f"servers: {SERVER}" in out
+    assert "trace_ids: 526cff, 1a2b3c" in out
+
+
+def test_a_block_carries_the_signature_of_the_error_card_of_the_same_record(
+    loki, monkeypatch, database, capsys
+):
+    lines, facts, _record = failed_run(
+        monkeypatch, "526cff", SERVER, NOW - timedelta(minutes=5)
+    )
+    pushed(*lines)
+
+    [block] = answered(capsys, "--db", database, "errors")["errors"]
+
+    assert block["signature"] == facts["signature"]
+    assert block["error"] == facts["error"]
+
+
+def test_a_day_is_read_from_loki_alone(loki, bucket, database, capsys):
+    pushed(logged(NOW - timedelta(hours=2), "boom", level="ERROR"))
+
+    out = read(capsys, "--db", database, "errors", "--since", "24h")
+
+    assert "1× boom" in out
+    assert out.splitlines()[-1] == "Read: Loki 2026-11-25 12:30..now (prod)"
+    assert store.summary(store.connect(database))["files"] == 0
+
+
+def test_a_month_reads_loki_for_14_days_and_r2_before_them_each_hour_once(
+    loki, bucket, database, capsys
+):
+    """The newest 14 days come from Loki, the current hour included though R2 has no
+    file for it yet, the older hours from R2, and an hour both hold is read once."""
+    hours = [
+        NOW.replace(minute=0) - timedelta(hours=back) for back in range(31 * 24, -1, -1)
+    ]
+    lines = {
+        hour: logged(hour + timedelta(minutes=5), "boom", level="ERROR")
+        for hour in hours
+    }
+    pushed(*(line for hour, line in lines.items() if hour >= NOW - timedelta(days=16)))
+    for hour in hours[:-1]:
+        stored_hour(bucket, hour, [lines[hour]])
+    since = NOW - timedelta(days=30)
+
+    answer = answered(capsys, "--db", database, "errors", "--since", "30d")
+
+    [block] = answer["errors"]
+    expected = [line for line in lines.values() if line["ts"] >= since]
+    assert block["occurrences"] == len(expected)
+    assert block["last_seen"] == lines[hours[-1]]["ts"].isoformat()
+    assert block["first_seen"] == expected[0]["ts"].isoformat()
+    boundary = sources.loki_boundary(NOW)
+    assert all(
+        int(asked.start) >= app_loki.nanoseconds(boundary) for asked in loki.reads
+    )
+    assert answer["read"] == [
+        "Loki 2026-11-12 13:00..now (prod)",
+        "R2 2026-10-27 12:30..2026-11-12 13:00",
+    ]
+
+
+def test_trace_prints_the_runs_lines_in_order_and_its_record(
+    loki, mongo, monkeypatch, database, capsys
+):
+    lines, _facts, record = failed_run(
+        monkeypatch, "526cff", SERVER, NOW - timedelta(minutes=10)
+    )
+    noise, _facts, _record = failed_run(
+        monkeypatch, "9f00aa", OTHER, NOW - timedelta(minutes=9)
+    )
+    pushed(*lines, *noise)
+    mongo["traces"]["runs"].insert_one(record)
+
+    out = read(capsys, "--db", database, "trace", "526cff")
+
+    started = out.index("`/notifications kick lives` started")
+    assert started < out.index("ERROR test_logs_tool.py:")
+    assert "NotFound: 404 Not Found (error code: 10062): Unknown interaction" in out
+    assert "traces.runs (dev)" in out and "notifications kick lives," in out
+    assert "9f00aa" not in out and OTHER not in out
+
+
+def test_a_trace_id_two_runs_share_prints_both_newest_first(
+    loki, mongo, monkeypatch, database, capsys
+):
+    older, _facts, _record = failed_run(
+        monkeypatch, "526cff", OTHER, NOW - timedelta(days=3)
+    )
+    newer, _facts, _record = failed_run(
+        monkeypatch, "526cff", SERVER, NOW - timedelta(minutes=10)
+    )
+    pushed(*older, *newer)
+
+    out = read(capsys, "--db", database, "trace", "526cff")
+
+    assert "2 runs have trace_id 526cff, newest first." in out
+    assert out.index("first line 2026-11-26") < out.index("first line 2026-11-23")
+
+
+def test_trace_reads_the_development_database_unless_told_otherwise(
+    loki, mongo, database, capsys
+):
+    out = read(capsys, "--db", database, "trace", "526cff")
+
+    assert mongo.urls == ["mongodb://dev.example/?directConnection=true"]
+    assert "traces.runs (dev)" in out[out.index("Read: ") :]
+
+
+def test_server_keeps_only_that_servers_lines(loki, monkeypatch, database, capsys):
+    lines, _facts, _record = failed_run(
+        monkeypatch, "526cff", SERVER, NOW - timedelta(hours=3)
+    )
+    pushed(
+        *lines,
+        logged(NOW - timedelta(hours=2), "greeted a member", guild_id=SERVER),
+        logged(NOW - timedelta(hours=1), "another server's line", guild_id=OTHER),
+        logged(
+            NOW - timedelta(hours=1), "another server failed", "ERROR", guild_id=OTHER
+        ),
+    )
+
+    out = read(capsys, "--db", database, "server", SERVER)
+
+    assert "1× NotFound: Unknown interaction" in out
+    assert "greeted a member" in out
+    assert "another server" not in out
+
+
+def test_find_matches_the_message_and_the_traceback_and_query_is_the_same(
+    loki, monkeypatch, database, capsys
+):
+    lines, _facts, _record = failed_run(
+        monkeypatch, "526cff", SERVER, NOW - timedelta(hours=3)
+    )
+    pushed(
+        *lines,
+        logged(NOW - timedelta(hours=2), "Unknown Interaction ignored", guild_id=OTHER),
+        logged(NOW - timedelta(hours=1), "nothing to see"),
+    )
+
+    found = read(capsys, "--db", database, "find", "unknown interaction")
+    queried = read(capsys, "--db", database, "query", "unknown interaction")
+
+    assert found == queried
+    assert "Could not answer" in found
+    assert "Unknown Interaction ignored" in found
+    assert "nothing to see" not in found
+    assert found.index("Unknown Interaction ignored") < found.index("Could not answer")
+
+
+def test_every_answer_is_short_lines_or_json_and_names_what_it_read(
+    loki, bucket, mongo, monkeypatch, database, capsys
+):
+    lines, _facts, record = failed_run(
+        monkeypatch, "526cff", SERVER, NOW - timedelta(days=20)
+    )
+    stored_hour(bucket, NOW.replace(minute=0) - timedelta(days=20), lines)
+    mongo["traces"]["runs"].insert_one(record)
+    many = [str(10**17 + index) for index in range(30)]
+    pushed(
+        *[
+            logged(NOW - timedelta(minutes=index), "x" * 300, "ERROR", guild_id=guild)
+            for index, guild in enumerate(many)
+        ]
+    )
+    commands = (
+        ("errors", "--since", "30d"),
+        ("trace", "526cff", "--since", "30d"),
+        ("server", SERVER, "--since", "30d"),
+        ("find", "x", "--since", "30d", "--traceback"),
+    )
+
+    for command in commands:
+        out = read(capsys, "--db", database, *command)
+        answer = answered(capsys, "--db", database, *command)
+
+        assert all(len(line) <= cli.WIDTH for line in out.splitlines()), command
+        assert "Loki 2026-11-12 13:00..now (prod)" in answer["read"], command
+        assert "R2 2026-10-27 12:30..2026-11-12 13:00" in answer["read"], command
+        assert out.splitlines()[-1].startswith("Read: "), command
+
+
+def test_an_error_card_leads_to_its_run_its_record_and_its_frame(
+    loki, mongo, monkeypatch, database, capsys
+):
+    """From the text of an approved error card, the keys the skill reads lead `trace`
+    to the run's lines and record, and `server` to the error's block and frame."""
+    card = json.loads(APPROVED_CARDS.read_text(encoding="utf-8"))["error"]
+    keys = card_keys(card)
+    first, _facts, _record = failed_run(
+        monkeypatch, "1a2b3c", keys["server"], NOW - timedelta(minutes=30)
+    )
+    lines, _facts, record = failed_run(
+        monkeypatch, keys["trace_id"], keys["server"], NOW - timedelta(minutes=29)
+    )
+    noise, _facts, _record = failed_run(
+        monkeypatch, "9f00aa", OTHER, NOW - timedelta(minutes=20)
+    )
+    pushed(*first, *lines, *noise)
+    mongo["traces"]["runs"].insert_one(record)
+
+    traced = read(capsys, "--db", database, "trace", keys["trace_id"])
+    server = read(capsys, "--db", database, "server", keys["server"])
+
+    assert keys == {
+        "trace_id": "526cff",
+        "server": SERVER,
+        "command": "/notifications kick lives",
+        "error": "NotFound",
+    }
+    assert (
+        f"Run {keys['trace_id']} in {SERVER}, first line 2026-11-26 12:00:58 UTC, 2 lines"
+        in (traced)
+    )
+    assert re.search(r"traces\.runs \(dev\) [\d-]+ [\d:]+: notifications kick", traced)
+    assert f"2× {keys['error']}: Unknown interaction" in server
+    assert f"in: {keys['command']}" in server
+    assert "frame: test_logs_tool.py:" in server and "in unknown_interaction" in server
+    assert OTHER not in server
+
+
+def test_errors_in_the_last_day_lead_to_the_newest_run_in_two_commands(
+    loki, mongo, monkeypatch, database, capsys
+):
+    lines, _facts, record = failed_run(
+        monkeypatch, "526cff", SERVER, NOW - timedelta(hours=5)
+    )
+    pushed(*lines)
+    mongo["traces"]["runs"].insert_one(record)
+
+    [block] = answered(capsys, "--db", database, "errors", "--since", "24h")["errors"]
+    traced = read(capsys, "--db", database, "trace", block["trace_ids"][0])
+
+    assert block["frame"].startswith("test_logs_tool.py:")
+    assert "Could not answer" in traced
+    assert "traces.runs (dev)" in traced

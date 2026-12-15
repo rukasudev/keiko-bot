@@ -356,6 +356,7 @@ def _matches_value(actual, expected):
             right not in left if isinstance(left, list) else left != right
         ),
         "$in": lambda left, right: left in right,
+        "$nin": lambda left, right: left not in right,
         "$exists": lambda left, right: (left is not None) == right,
         "$elemMatch": lambda left, right: (
             isinstance(left, list)
@@ -438,10 +439,11 @@ def _grouped(rows, specification):
 
 
 class MockMongoCollection:
-    """An in-memory MongoDB collection."""
+    """An in-memory MongoDB collection, in the database that holds it."""
 
-    def __init__(self):
+    def __init__(self, database=None):
         self._data = []
+        self.database = database
 
     def find_one(self, filter_dict=None, projection=None):
         for doc in self._data:
@@ -517,7 +519,8 @@ class MockMongoCollection:
         return MagicMock(modified_count=len(operations))
 
     def aggregate(self, pipeline):
-        """The stages the event counts send: $match, $group by one path, $sort, $limit."""
+        """The stages the event reads send: $match, $group by one path, $sort, $skip,
+        $limit, $count, and $unionWith a collection of the same database."""
         rows = [doc.copy() for doc in self._data]
         for stage in pipeline:
             ((operator, argument),) = stage.items()
@@ -527,8 +530,15 @@ class MockMongoCollection:
                 rows = _grouped(rows, argument)
             elif operator == "$sort":
                 rows = MockCursor(rows).sort(list(argument.items()))._data
+            elif operator == "$skip":
+                rows = rows[argument:]
             elif operator == "$limit":
                 rows = rows[:argument]
+            elif operator == "$count":
+                rows = [{argument: len(rows)}] if rows else []
+            elif operator == "$unionWith":
+                other = self.database[argument["coll"]]
+                rows += other.aggregate(argument.get("pipeline", []))._data
             else:
                 raise NotImplementedError(operator)
         return MockCursor(rows)
@@ -571,7 +581,7 @@ class MockMongoDatabase:
 
     def __getitem__(self, name):
         if name not in self._collections:
-            self._collections[name] = MockMongoCollection()
+            self._collections[name] = MockMongoCollection(self)
         return self._collections[name]
 
     def __getattr__(self, name):

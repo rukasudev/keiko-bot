@@ -4,18 +4,22 @@ import os
 import sys
 import time
 import traceback
-from dataclasses import dataclass, field
-from datetime import datetime, timedelta
-from logging.handlers import TimedRotatingFileHandler
+from collections import OrderedDict
+from collections.abc import Sequence
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import IO, Any
 
 import discord
 
-from app.config import AppConfig, app_version
+from app.config import AppConfig
 from app.constants import Commands as constants_commands
 from app.constants import DiscordLimits as limits
+from app.constants import LogChannels as channels
 from app.constants import LogTypes as constants
-from app.constants import TraceTitles as titles
-from app.core import debug_logs, design
+from app.constants import Observability
+from app.core import debug_logs
 from app.core import journey as journey_service
 from app.core import trace as trace_service
 from app.core.utils import format_traceback_message
@@ -30,26 +34,72 @@ logging.getLogger("werkzeug").setLevel(logging.ERROR)
 logging.getLogger("urllib3").setLevel(logging.INFO)
 
 
-class CustomTimedRotatingFileHandler(TimedRotatingFileHandler):
-    def doRollover(self):
-        if not hasattr(self, "bot"):
-            return
+class HourlyLogFiles(logging.Handler):
+    """Writes every record as one JSON line to the file of its UTC hour, so each hour
+    that ends is one file to keep: `logs_archive.ship_log_files` folds it, uploads it
+    to R2 and deletes it once old."""
 
-        channel = self.bot.get_channel(self.bot.config.ADMIN_LOGS_FILES_CHANNEL_ID)
-        if not channel:
-            return
+    def __init__(self, directory: Path) -> None:
+        super().__init__(level=logging.INFO)
+        self.directory = directory
+        self.hour: datetime | None = None
+        self.stream: IO[str] | None = None
+        directory.mkdir(parents=True, exist_ok=True)
 
-        yesterday_date = datetime.now() - timedelta(days=1)
-        strftime_yesterday_date = yesterday_date.strftime("%Y-%m-%d")
+    @staticmethod
+    def file_name(hour: datetime) -> str:
+        """The name of the file that holds the lines of `hour`."""
+        return f"{hour.strftime(Observability.LOG_FILE_STEM)}.jsonl"
 
-        coroutine = channel.send(
-            f":package: Here is my log file for **{strftime_yesterday_date}**!",
-            file=discord.File(self.baseFilename),
-        )
-        asyncio.run_coroutine_threadsafe(coroutine, self.bot.loop)
-        os.remove(self.baseFilename)
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            document = debug_logs.build_document(**record_fields(record))
+            hour = document["ts"].replace(minute=0, second=0, microsecond=0)
+            stream = self.stream if hour == self.hour else None
+            if stream is None:
+                stream = self._open(hour)
+            stream.write(debug_logs.line_of(document) + "\n")
+            stream.flush()
+        except Exception:
+            self.handleError(record)
 
-        super().doRollover()
+    def close_hours_before(self, moment: datetime) -> None:
+        """Close the open file when its hour began before `moment`, to be shipped."""
+        self.acquire()
+        try:
+            if self.hour is not None and self.hour < moment:
+                self._close_stream()
+        finally:
+            self.release()
+
+    def close(self) -> None:
+        self.acquire()
+        try:
+            self._close_stream()
+        finally:
+            self.release()
+        super().close()
+
+    def _open(self, hour: datetime) -> IO[str]:
+        self._close_stream()
+        self.directory.mkdir(parents=True, exist_ok=True)
+        stream = open(self.directory / self.file_name(hour), "a", encoding="utf-8")
+        self.stream, self.hour = stream, hour
+        return stream
+
+    def _close_stream(self) -> None:
+        if self.stream is not None:
+            self.stream.close()
+        self.stream = None
+        self.hour = None
+
+
+def hourly_files() -> HourlyLogFiles | None:
+    """The hourly files handler the process installed, or None."""
+    return next(
+        (handler for handler in logger.handlers if isinstance(handler, HourlyLogFiles)),
+        None,
+    )
 
 
 class OptionalGuildIDFormatter(logging.Formatter):
@@ -88,14 +138,27 @@ def build_extra_params(**kwargs):
 
 
 def log(level, message, **kwargs):
+    """Log `message` at `level`, the record naming the module, function and line that
+    called this, or `stacklevel` frames above it."""
     extra = build_extra_params(**kwargs)
     reserved = {key: kwargs[key] for key in RESERVED_LOG_PARAMS if key in kwargs}
+    reserved["stacklevel"] = reserved.get("stacklevel", 1) + 1
     level(message, extra=extra, **reserved)
 
 
-info = lambda message, **kwargs: log(logger.info, message, **kwargs)
-warn = lambda message, **kwargs: log(logger.warning, message, **kwargs)
-error = lambda message, **kwargs: log(logger.error, message, **kwargs)
+def info(message, **kwargs):
+    """Log `message` as INFO, from the caller's line."""
+    log(logger.info, message, stacklevel=kwargs.pop("stacklevel", 1) + 1, **kwargs)
+
+
+def warn(message, **kwargs):
+    """Log `message` as WARNING, from the caller's line."""
+    log(logger.warning, message, stacklevel=kwargs.pop("stacklevel", 1) + 1, **kwargs)
+
+
+def error(message, **kwargs):
+    """Log `message` as ERROR, from the caller's line."""
+    log(logger.error, message, stacklevel=kwargs.pop("stacklevel", 1) + 1, **kwargs)
 
 
 CONTEXT_IDENTITY_KEYS = ("guild_id", "user_id", "channel_id")
@@ -106,9 +169,9 @@ def record_identity(record: logging.LogRecord) -> dict:
 
     A record gets them three ways — an `interaction`, an `ErrorContext` (a
     listener's or a fan-out's, `app/core/trace.py`), or a bare `guild_id` — and
-    both handlers need the same answer. Keeping the knowledge here means a new
-    field on `ErrorContext` reaches the embed and the stored document together,
-    instead of one of them quietly falling behind.
+    every handler needs the same answer. Keeping the knowledge here means a new
+    field on `ErrorContext` reaches the log cards and the line Loki keeps
+    together, instead of one of them quietly falling behind.
     """
     identity = {
         key: None for key in ("guild_id", "user_id", "channel_id", "interaction_id")
@@ -168,8 +231,8 @@ def is_foreign(record: logging.LogRecord) -> bool:
     """A record a library wrote about itself, not about Keiko's work.
 
     The handlers hang off the root logger, so every library writes into them.
-    That is right for the file and `guild.logs`, and wrong for the admin
-    channel: a port scanner hitting the webhook port put 984 embeds in it.
+    That is right for the hourly files and Loki, and wrong for the admin
+    channels: a port scanner hitting the webhook port put 984 embeds in one.
     Judged by origin rather than logger name, which is easy to get wrong.
     """
     name = record.name
@@ -210,14 +273,15 @@ class TraceFoldingHandler(logging.Handler):
 
 
 class StoredLogsHandler(logging.Handler):
-    """Writes every log record to Mongo, where it can be queried for 30 days.
+    """Hands every log record to the Loki sink, `debug_logs`, where it is searchable
+    for 14 days.
 
     Installed at process start rather than with the cogs, so the records that
     explain a failed boot — the ones the Discord handler can never see, because
     it is created by a cog that a failed boot never loads — are kept too.
 
     Nothing here may call `logger.*`: this runs underneath logging, so a warning
-    about a failed write would be recorded, fail, and warn again. Failures go to
+    about a failed push would be recorded, fail, and warn again. Failures go to
     `sys.stderr` via `handleError`, which is what that hook exists for.
     """
 
@@ -230,177 +294,52 @@ class StoredLogsHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         try:
-            document = debug_logs.build_document(**self.extract(record))
+            document = debug_logs.build_document(**record_fields(record))
             debug_logs.record(document)
         except Exception:
             self.handleError(record)
 
-    def extract(self, record: logging.LogRecord) -> dict:
-        fields = {
-            "level": record.levelname,
-            "message": record.getMessage(),
-            "log_type": getattr(record, "log_type", None),
-            "module": record.filename,
-            "function": record.funcName,
-            "line": record.lineno,
-            "traceback_text": self.format_exception(record),
-        }
-        fields.update(record_identity(record))
-        return fields
 
-    def format_exception(self, record: logging.LogRecord):
-        """The whole traceback, unlike the Discord embed which has to truncate."""
-        if not record.exc_info:
-            return None
-        return "".join(traceback.format_exception(*record.exc_info))
-
-
-TRACE_LEVEL_ICONS = {
-    logging.WARNING: "⚠️ ",
-    logging.ERROR: "❌ ",
-}
+def record_fields(record: logging.LogRecord) -> dict:
+    """What a log document holds of `record`: its time, level, message, the code that
+    logged it, the whole traceback, unlike the Discord embed which has to truncate,
+    and its ids."""
+    fields = {
+        "ts": datetime.fromtimestamp(record.created, timezone.utc),
+        "level": record.levelname,
+        "message": record.getMessage(),
+        "log_type": getattr(record, "log_type", None),
+        "module": record.filename,
+        "function": record.funcName,
+        "line": record.lineno,
+        "traceback_text": (
+            "".join(traceback.format_exception(*record.exc_info))
+            if record.exc_info
+            else None
+        ),
+    }
+    fields.update(record_identity(record))
+    fields.update(error_fields(record))
+    return fields
 
 
-def format_duration(milliseconds: int) -> str:
-    seconds = milliseconds / 1000
-    if seconds < 60:
-        return f"{seconds:.1f}s"
+def error_fields(record: logging.LogRecord) -> dict:
+    """What the card of an error record says it is: its title, its signature and what
+    hit it, so the log reader groups and names errors as the error cards do; nothing
+    for a record under ERROR, or one whose card cannot be read."""
+    if record.levelno < logging.ERROR:
+        return {}
 
-    minutes, seconds = divmod(int(seconds), 60)
-    return f"{minutes}m{seconds:02d}s"
-
-
-def outcome_title(outcome) -> str | None:
-    """Label from TraceTitles, emoji from the vocabulary the journey owns."""
-    label = titles.OUTCOME_LABELS.get(outcome)
-    if not label:
-        return None
-    return f"{journey_service.outcome_icon(outcome)} {label}"
-
-
-def trace_title(trace) -> str:
-    """One emoji per kind of event, and the same one every time.
-
-    Order: a failure outranks everything, then the lifecycle event it reported,
-    then how the work ended, then the last thing it did, then where it came
-    from. The last two are separate on purpose — a session that added three
-    items and then saved ended as a save, but while it is open the interesting
-    fact is the item.
-
-    A reported event names the message because `👂 Listener Event` says nothing:
-    the reader is looking for `🚪 Left Guild`, which is what the record was
-    already classified as.
-    """
-    if trace.has_error:
-        return outcome_title(constants.TRACE_RESULT_FAILURE)
-
-    reported = getattr(trace, "reported_event", None)
-    if reported in constants.LOG_TYPE_MAP:
-        return constants.LOG_TYPE_MAP[reported][0]
-
-    result = trace.result
-    if result and result not in titles.GENERIC_RESULTS:
-        settled = outcome_title(result)
-        if settled:
-            return settled
-
-    action = outcome_title(getattr(trace, "last_action", None))
-    if action:
-        return action
-
-    if result:
-        ongoing = outcome_title(result)
-        if ongoing:
-            return ongoing
-
-    return titles.SOURCE_TITLES.get(trace.source, titles.DEFAULT)
-
-
-def trace_colour(trace):
-    """Title and colour come from the same pair, so they cannot disagree."""
-    reported = getattr(trace, "reported_event", None)
-    if reported in constants.LOG_TYPE_MAP:
-        return constants.LOG_TYPE_MAP[reported][1]
-    return constants.LOG_TYPE_MAP[constants.TRACE_TYPE][1]
-
-
-def trace_subject(trace) -> str:
-    """Slash commands read as commands; a webhook path reads as itself."""
-    if trace.source in titles.SOURCE_TITLES:
-        return f"`{trace.name}`"
-    return f"`/{trace.name}`"
-
-
-def build_trace_timeline(trace) -> str:
-    lines = []
-    for line in trace.lines:
-        icon = TRACE_LEVEL_ICONS.get(line["levelno"], "")
-        lines.append(f"`{line['ts'].strftime('%H:%M:%S')}` {icon}{line['message']}")
-    if trace.truncated:
-        lines.append(f"`…` +{trace.truncated} more")
-    return "\n".join(lines)
+    try:
+        facts = error_facts(record, "")
+    except Exception:
+        return {}
+    return {key: facts[key] for key in ("error", "signature", "subject")}
 
 
 def clip_head(text: str, limit: int) -> str:
-    """Keep the beginning: the first line is what identifies a failure.
-
-    The counterpart is `debug_logs.clip_tail`, which keeps the end because the
-    last frames of a traceback are the ones that explain it. Same shape,
-    opposite choice, so the names say which.
-    """
+    """Keep the beginning: the first line is what identifies a failure."""
     return text if len(text) <= limit else text[: limit - 1] + "…"
-
-
-def build_trace_embed(trace) -> discord.Embed:
-    """Metadata in fields, the story in the body, one label on top."""
-    embed = discord.Embed(
-        title=trace_title(trace),
-        description=clip_head(trace_subject(trace), limits.EMBED_DESCRIPTION),
-        color=(
-            discord.Colour(int(design.colour("danger"), base=16))
-            if trace.has_error
-            else trace_colour(trace)
-        ),
-    )
-
-    if trace.user_id:
-        embed.add_field(name="User", value=f"<@{trace.user_id}>", inline=True)
-    if trace.guild_id:
-        embed.add_field(name="Guild", value=f"`{trace.guild_id}`", inline=True)
-    if trace.source:
-        embed.add_field(name="Source", value=f"`{trace.source}`", inline=True)
-    if trace.is_admin is not None:
-        embed.add_field(
-            name="Admin", value="yes" if trace.is_admin else "no", inline=True
-        )
-
-    embed.add_field(
-        name="Duration", value=format_duration(trace.duration_ms), inline=True
-    )
-    if trace.result:
-        embed.add_field(name="Result", value=trace.result, inline=True)
-    embed.add_field(name="Version", value=f"`{app_version()}`", inline=True)
-
-    timeline = build_trace_timeline(trace)
-    if timeline:
-        embed.add_field(
-            name="Timeline",
-            value=clip_head(timeline, limits.EMBED_FIELD_VALUE),
-            inline=False,
-        )
-
-    if trace.footnote:
-        embed.add_field(
-            name="Note",
-            value=clip_head(trace.footnote, limits.EMBED_FIELD_VALUE),
-            inline=False,
-        )
-
-    label = "session" if trace.is_journey else "trace"
-    embed.set_footer(
-        text=f"• {label} {trace.id} | {trace.started_at.strftime('%Y-%m-%d %H:%M:%S')}"
-    )
-    return embed
 
 
 class LoggerHooks:
@@ -416,8 +355,7 @@ class LoggerHooks:
         StoredLogsHandler(self.config)
 
         if self.file_logs:
-            self.set_timed_rotating_file_handler()
-            add_handler(self.file_handler)
+            logger.addHandler(HourlyLogFiles(Path(Observability.LOGS_DIRECTORY)))
 
         if self.console_logs:
             console_handler = logging.StreamHandler(sys.stdout)
@@ -427,22 +365,6 @@ class LoggerHooks:
                 handler=console_handler,
                 level=self.get_application_log_level(),
             )
-
-    def set_timed_rotating_file_handler(self) -> CustomTimedRotatingFileHandler:
-        log_directory = "./logs"
-
-        if not os.path.exists(log_directory):
-            os.makedirs(log_directory)
-
-        self.file_handler = CustomTimedRotatingFileHandler(
-            f"{log_directory}/keiko_log.log", when="MIDNIGHT", encoding="utf-8"
-        )
-        self.file_handler.suffix = "%Y_%m_%d"
-        self.file_handler.namer = lambda name: name.replace(".log.", "_") + ".log"
-
-    def set_bot(self, bot):
-        self.file_handler.bot = bot
-        self.file_handler.doRollover()
 
     def get_application_log_level(self):
         if self.config.is_debug():
@@ -460,29 +382,94 @@ class PendingErrors:
     recovered: bool = False
 
 
-class DiscordLogsHandler(logging.Handler):
-    """Routes log records to Discord, one message per unit of work.
+@dataclass
+class ErrorPost:
+    """The card of one error signature, kept to edit while the error repeats."""
 
-    While a trace is open the records become lines of its timeline instead of
-    separate messages; the trace sink posts the assembled result when the work
-    finishes. Errors always keep a message of their own so they never wait on a
-    trace that may never close. Reference: docs/analytics.md
+    seen: Any
+    posted_at: float
+    message: Any = None
+    dirty: bool = False
+    sending: bool = False
+    waiting: list[PendingErrors] = field(default_factory=list)
+
+
+@dataclass
+class DayPost:
+    """The card of one UTC day's commands and its thread, and when it was drawn."""
+
+    day: date
+    message: Any = None
+    thread: Any = None
+    dirty: bool = False
+    edited_at: float = 0.0
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+@dataclass
+class StartPost:
+    """The start card of this process and what it was drawn from."""
+
+    started: Any
+    message: Any = None
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+_DELIVERY: "DiscordLogsHandler | None" = None
+
+
+def delivery() -> "DiscordLogsHandler | None":
+    """The handler posting to the admin log channels, None until the bot creates it."""
+    return _DELIVERY
+
+
+class DiscordLogsHandler(logging.Handler):
+    """Posts to the admin log channels one card per unit of work: the day's commands
+    with a card per run in the day's thread, one card per error signature edited
+    while it repeats, the start, and a server joined or left.
+
+    While a trace is open its records become lines of its timeline; a record outside
+    any trace that is not an error keeps its own message. Reference:
+    docs/analytics.md
     """
 
     def __init__(self, bot):
+        global _DELIVERY
+        from app.core import analytics
+
         self.bot = bot
-        self._journey_messages = {}
-        self._journey_tasks = set()
-        self._journey_dirty = set()
         self._session_errors = {}
+        self._errors: OrderedDict[str, ErrorPost] = OrderedDict()
+        self._checked: OrderedDict[int, bool] = OrderedDict()
+        self._days: dict[date, DayPost] = {}
+        self._start: StartPost | None = None
+        self._first_messages: OrderedDict[str, dict] = OrderedDict()
+        self._said: OrderedDict[str, list[tuple[datetime, str]]] = OrderedDict()
+        self._editor: asyncio.Future | None = None
         super(DiscordLogsHandler, self).__init__()
         self.setLevel(logging.INFO)
         self.setFormatter(OptionalGuildIDFormatter(datefmt="%Y-%m-%d %H:%M:%S"))
         logger.addHandler(self)
         trace_service.register_sink(self.send_trace)
-        journey_service.set_publisher(self.publish_journey)
         journey_service.set_recovery_listener(self.mark_recovered)
         journey_service.install()
+        analytics.register_observer(self.observe)
+        _DELIVERY = self
+
+    def close(self) -> None:
+        """Stop posting: leave the root logger, the closed traces, the recorded events
+        and the errors waiting for their check."""
+        global _DELIVERY
+        from app.core import analytics
+
+        logger.removeHandler(self)
+        trace_service.unregister_sink(self.send_trace)
+        analytics.unregister_observer(self.observe)
+        if _DELIVERY is self:
+            _DELIVERY = None
+        if self._editor is not None:
+            self._editor.cancel()
+        super().close()
 
     BOT_ACTIONS_LOG_TYPES = (
         constants.EVENT_JOIN_GUILD_TYPE,
@@ -491,31 +478,136 @@ class DiscordLogsHandler(logging.Handler):
     )
 
     def emit(self, record):
+        try:
+            self._route(record)
+        except Exception:
+            self.handleError(record)
+
+    def _route(self, record: logging.LogRecord) -> None:
         self.format(record)
 
         if self.is_muted(record):
             return
 
-        if trace_service.has_open_trace() and record.levelno < logging.ERROR:
+        if record.levelno >= logging.ERROR:
+            self.post_error(record)
+            return
+
+        if trace_service.has_open_trace():
             return
 
         log_channel = self.get_log_channel(record)
-        if not log_channel:
+        if log_channel:
+            self.schedule_send(log_channel.send(embed=self.add_embed(record)))
+
+    def observe(self, envelope: dict) -> None:
+        """Turn the end of a run into its card, and keep what a greeting offered and
+        the lines a run's events give its card."""
+        from app.core import analytics
+
+        line = analytics.run_line(str(envelope.get("type")))
+        if envelope.get("type") == "command.finished":
+            self.post_run(envelope)
+        elif line and envelope.get("trace_id"):
+            said = self._said.setdefault(str(envelope["trace_id"]), [])
+            said.append((envelope["ts"], line))
+            while len(self._said) > constants_commands.ANALYTICS_RECOVERY_MAX_PENDING:
+                self._said.popitem(last=False)
+        elif envelope.get("type") == "guild.greeting_sent":
+            self._first_messages[str(envelope.get("guild_id"))] = (
+                envelope.get("props") or {}
+            )
+            while (
+                len(self._first_messages)
+                > constants_commands.ANALYTICS_RECOVERY_MAX_PENDING
+            ):
+                self._first_messages.popitem(last=False)
+
+    def sent_on_join(self, guild_id: Any) -> dict | None:
+        """What Keiko's first message in a server that just added it recorded, once."""
+        return self._first_messages.pop(str(guild_id), None)
+
+    def post_error(self, record: logging.LogRecord, trace=None) -> None:
+        """The error's card in the errors channel: a new one, or the card of the same
+        error seen within the hour, edited with ×N."""
+        from app.core import log_cards
+
+        channel = self.bot.get_channel(self.bot.config.ADMIN_LOGS_ERROR_CHANNEL_ID)
+        if not channel:
             return
 
-        embed = self.add_embed(record)
+        facts = error_facts(record, self.environment(), trace)
+        signature = facts.pop("signature")
+        now = time.monotonic()
+        self._forget_old_errors(now)
+        post = self._errors.get(signature)
+        if post is None:
+            post = ErrorPost(log_cards.ErrorSeen(**facts), now)
+            self._errors[signature] = post
+            while len(self._errors) > channels.ERROR_CARDS_HELD:
+                self._errors.popitem(last=False)
+        else:
+            post.seen = repeated(post.seen, facts, self.environment())
+            post.dirty = True
+
+        self._wait_for_recovery(record, post)
+        if post.sending:
+            return
+
+        post.sending = True
+        post.dirty = False
+        first = None
+        if post.message is None:
+            first = channel.send(view=log_cards.error_card(post.seen))
+        else:
+            post.dirty = True
+        self.schedule_send(self._deliver_error(post, first))
+
+    def _wait_for_recovery(self, record: logging.LogRecord, post: ErrorPost) -> None:
         key = self.recovery_of(record)
         if key is None:
-            self.schedule_send(log_channel.send(embed=embed))
             return
 
         self._forget_stale_errors()
-        waiting = self._session_errors
-        pending = waiting.setdefault(key, PendingErrors(time.monotonic()))
-        while len(waiting) > constants_commands.ANALYTICS_RECOVERY_MAX_PENDING:
-            waiting.pop(next(iter(waiting)))
+        pending = self._session_errors.setdefault(key, PendingErrors(time.monotonic()))
+        while (
+            len(self._session_errors)
+            > constants_commands.ANALYTICS_RECOVERY_MAX_PENDING
+        ):
+            self._session_errors.pop(next(iter(self._session_errors)))
+        if post.message is not None:
+            pending.messages.append(post.message)
+        else:
+            post.waiting.append(pending)
 
-        self.schedule_send(self._post_session_error(log_channel, embed, pending))
+    def _forget_old_errors(self, now: float) -> None:
+        window = channels.ERROR_REPEAT_WINDOW_SECONDS
+        for signature, post in list(self._errors.items()):
+            if now - post.posted_at >= window:
+                self._errors.pop(signature, None)
+
+    async def _deliver_error(self, post: ErrorPost, first) -> None:
+        from app.core import log_cards
+
+        try:
+            if first is not None:
+                post.message = await first
+                await self._await_recovery(post)
+            while post.dirty:
+                post.dirty = False
+                await edited(post.message, log_cards.error_card(post.seen))
+        except Exception as error:
+            debug_logs.report_flush_failure(error, "log card")
+        finally:
+            post.sending = False
+
+    async def _await_recovery(self, post: ErrorPost) -> None:
+        waiting, post.waiting = post.waiting, []
+        for pending in waiting:
+            if pending.recovered:
+                await self._react_recovered([post.message])
+            else:
+                pending.messages.append(post.message)
 
     def recovery_of(self, record: logging.LogRecord):
         """Who hit a form error in which feature, when the error names a form session."""
@@ -537,13 +629,6 @@ class DiscordLogsHandler(logging.Handler):
             if now - pending.seen >= window:
                 self._session_errors.pop(key, None)
 
-    async def _post_session_error(self, channel, embed, pending) -> None:
-        message = await channel.send(embed=embed)
-        if pending.recovered:
-            await self._react_recovered([message])
-        else:
-            pending.messages.append(message)
-
     def mark_recovered(self, key: str) -> None:
         """React with a check, once, to the errors of someone who went on working."""
         self._forget_stale_errors()
@@ -557,6 +642,12 @@ class DiscordLogsHandler(logging.Handler):
 
     async def _react_recovered(self, messages) -> None:
         for message in messages:
+            if message.id in self._checked:
+                continue
+
+            self._checked[message.id] = True
+            while len(self._checked) > channels.ERROR_CARDS_HELD:
+                self._checked.popitem(last=False)
             try:
                 await message.add_reaction(journey_service.outcome_icon("recovered"))
             except discord.HTTPException:
@@ -565,10 +656,11 @@ class DiscordLogsHandler(logging.Handler):
     def is_muted(self, record: logging.LogRecord) -> bool:
         interaction = getattr(record, "interaction", None)
         if interaction and interaction.command:
-            # Inspecting a log must not log about inspecting a log.
             if interaction.command.qualified_name == "Log Inspection":
                 return True
 
+        if getattr(record, "log_type", None) == constants.APPLICATION_STARTUP_TYPE:
+            return True
         return is_foreign(record) or is_noise(record)
 
     def get_log_channel(self, record: logging.LogRecord):
@@ -580,15 +672,15 @@ class DiscordLogsHandler(logging.Handler):
         if log_type == constants.COMMAND_CALL_TYPE:
             return self.bot.get_channel(self.bot.config.ADMIN_LOGS_COMMAND_CALL_ID)
 
-        if (
-            log_type in self.BOT_ACTIONS_LOG_TYPES
-            and self.bot.config.ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID
-        ):
-            return self.bot.get_channel(
-                self.bot.config.ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID
-            )
+        if log_type in self.BOT_ACTIONS_LOG_TYPES:
+            return self.actions_channel()
 
         return self.bot.get_channel(self.bot.config.ADMIN_LOGS_CHANNEL_ID)
+
+    def actions_channel(self):
+        """The bot actions channel, or the system channel while none is set."""
+        actions = self.bot.config.ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID
+        return self.bot.get_channel(actions or self.bot.config.ADMIN_LOGS_CHANNEL_ID)
 
     def schedule_send(self, coroutine) -> None:
         """Webhooks run on the Flask thread, where create_task is not safe."""
@@ -611,64 +703,182 @@ class DiscordLogsHandler(logging.Handler):
             coroutine.close()
 
     def send_trace(self, trace) -> None:
-        if not trace.is_noteworthy:
+        """A trace that failed with no error record of its own gets its error card;
+        anything else a trace did reaches the channels as its run's card, its error
+        cards or its listener's card."""
+        if not trace.is_noteworthy or trace.has_error:
             return
 
-        log_channel = self.trace_channel(trace)
-        if not log_channel:
+        if trace.result != constants.TRACE_RESULT_FAILURE:
             return
 
-        self.schedule_send(log_channel.send(embed=build_trace_embed(trace)))
-
-    def trace_channel(self, trace):
-        channel_id = (
-            self.bot.config.ADMIN_LOGS_COMMAND_CALL_ID
-            if trace.user_id
-            else self.bot.config.ADMIN_LOGS_CHANNEL_ID
+        record = logging.LogRecord(
+            "root", logging.ERROR, __file__, 0, f"{trace.name} failed", None, None
         )
-        return self.bot.get_channel(channel_id)
+        record.guild_id = trace.guild_id
+        self.post_error(record, trace)
 
-    def publish_journey(self, journey) -> None:
-        """Post the session message once, then keep editing that same message.
+    def environment(self) -> str:
+        """The Loki label of the environment this bot runs in."""
+        config = self.bot.config
+        return "prod" if getattr(config, "is_prod", lambda: False)() else "dev"
 
-        Scheduled, never awaited by the caller: a step of a form must not wait
-        on a Discord round trip inside the three seconds it has to answer.
-        """
-        if not getattr(self.bot, "loop", None):
-            return
+    def post_run(self, envelope: dict) -> None:
+        """The card of a run that ended, in its day's thread, and its day marked to
+        be drawn again."""
+        from app.core import log_cards
 
-        if journey.id in self._journey_tasks:
-            self._journey_dirty.add(journey.id)
-            return
+        run = log_cards.run_of(envelope)
+        said = self._said.pop(str(envelope.get("trace_id")), [])
+        view = log_cards.run_card(run, run_lines(envelope, run, said))
+        day = run.started_at.date()
+        post = self._day(day)
+        post.dirty = True
+        self.schedule_send(self._deliver_run(post, view))
 
-        self._journey_tasks.add(journey.id)
-        self.schedule_send(self._render_journey(journey))
+    def _day(self, day: date) -> DayPost:
+        post = self._days.get(day)
+        if post is None:
+            post = DayPost(day)
+            self._days[day] = post
+            for older in sorted(self._days)[:-2]:
+                self._days.pop(older, None)
+        return post
 
-    async def _render_journey(self, journey) -> None:
-        """Coalesces the edits a burst of steps would otherwise each trigger."""
+    async def _deliver_run(self, post: DayPost, view) -> None:
         try:
-            await asyncio.sleep(constants_commands.ANALYTICS_JOURNEY_DEBOUNCE_SECONDS)
-            channel = self.trace_channel(journey)
-            if channel:
-                embed = build_trace_embed(journey)
-                message = self._journey_messages.get(journey.id)
-                if message is None:
-                    from app.core.journey import journey_message_view
+            async with post.lock:
+                await self._ensure_day(post)
+            if post.thread is not None:
+                await post.thread.send(view=view)
+        except Exception as error:
+            debug_logs.report_flush_failure(error, "log card")
+        self._start_editor()
 
-                    self._journey_messages[journey.id] = await channel.send(
-                        embed=embed, view=journey_message_view(journey.session_id)
-                    )
+    def commands_channel(self):
+        """The channel of the day cards and their threads."""
+        return self.bot.get_channel(self.bot.config.ADMIN_LOGS_COMMAND_CALL_ID)
+
+    async def _ensure_day(self, post: DayPost) -> None:
+        """Find the day's card a restart left, or post it and start its thread."""
+        from app.core import log_cards
+        from app.data import data
+
+        if post.message is not None:
+            return
+
+        channel = self.commands_channel()
+        if channel is None:
+            return
+
+        guild_id = self.bot.config.ADMIN_GUILD_ID
+        kept_in = self.bot.config.ADMIN_LOGS_COMMAND_CALL_ID
+        subject = f"day:{post.day.isoformat()}"
+        saved = await data().guild_messages.find_message(
+            guild_id, kept_in, channels.SUBJECT, subject
+        )
+        if saved:
+            message = await found_message(channel, saved["message_id"])
+            if message is not None:
+                post.message = message
+                post.thread = await found_thread(self.bot, channel, message)
+                return
+
+        view = await self.day_view(post.day)
+        post.message = await channel.send(view=view)
+        post.edited_at = time.monotonic()
+        post.dirty = False
+        post.thread = await post.message.create_thread(
+            name=f"Commands on {log_cards.day_name(post.day)}"
+        )
+        await data().guild_messages.save_message(
+            guild_id,
+            kept_in,
+            channels.SUBJECT,
+            subject,
+            post.message.id,
+            expires_at=datetime.now(timezone.utc)
+            + timedelta(days=channels.DAY_CARD_KEPT_DAYS),
+        )
+
+    async def day_view(self, day: date):
+        """The day card of `day`, drawn from the runs `events.commands` holds."""
+        from app.core import analytics, log_cards
+        from app.data import data
+
+        await analytics.flush()
+        start, end = log_cards.day_window(day)
+        found = await data().events_commands.find_day(start, end + timedelta(days=1))
+        runs = [
+            run for run in map(log_cards.run_of, found) if start <= run.started_at < end
+        ]
+        grafana = log_cards.grafana_explore("", start, end, self.environment())
+        return log_cards.day_card(day, runs, grafana=grafana)
+
+    def _start_editor(self) -> None:
+        if self._editor is not None and not self._editor.done():
+            return
+
+        try:
+            self._editor = asyncio.ensure_future(self._edit_every_minute())
+        except RuntimeError:
+            self._editor = None
+
+    async def _edit_every_minute(self) -> None:
+        while True:
+            await asyncio.sleep(channels.DAY_CARD_LOOP_SECONDS)
+            await self.edit_dirty_days(time.monotonic())
+
+    async def edit_dirty_days(self, now: float) -> None:
+        """Draw again each day card a run changed, at most once every
+        `DAY_CARD_EDIT_SECONDS`; an edit Discord refuses waits for the next window."""
+        for post in list(self._days.values()):
+            due = now - post.edited_at >= channels.DAY_CARD_EDIT_SECONDS
+            if not (post.dirty and due and post.message is not None):
+                continue
+
+            post.edited_at = now
+            try:
+                view = await self.day_view(post.day)
+                if await edited(post.message, view):
+                    post.dirty = False
+            except Exception as error:
+                debug_logs.report_flush_failure(error, "log card")
+
+    def post_startup(self, started) -> None:
+        """Post the start card, once per process; a later call edits it."""
+        channel = self.bot.get_channel(self.bot.config.ADMIN_LOGS_CHANNEL_ID)
+        if channel is None:
+            return
+
+        if self._start is None:
+            self._start = StartPost(started)
+        else:
+            self._start.started = started
+        self.schedule_send(self._deliver_start(channel, self._start))
+
+    def started(self):
+        """What the start card of this process was drawn from, None before it."""
+        return self._start.started if self._start is not None else None
+
+    async def _deliver_start(self, channel, post: StartPost) -> None:
+        from app.core import log_cards
+
+        try:
+            async with post.lock:
+                view = log_cards.startup_card(post.started)
+                if post.message is None:
+                    post.message = await channel.send(view=view)
                 else:
-                    await message.edit(embed=embed)
-        except Exception:
-            pass
-        finally:
-            self._journey_tasks.discard(journey.id)
-            if journey.id in self._journey_dirty:
-                self._journey_dirty.discard(journey.id)
-                self.publish_journey(journey)
-            elif journey.finished_at:
-                self._journey_messages.pop(journey.id, None)
+                    await edited(post.message, view)
+        except Exception as error:
+            debug_logs.report_flush_failure(error, "log card")
+
+    def post_server_change(self, view) -> None:
+        """Post the card of a server that added or removed Keiko."""
+        channel = self.actions_channel()
+        if channel is not None:
+            self.schedule_send(channel.send(view=view))
 
     def add_embed(self, record: logging.LogRecord):
         title, color = self.get_log_type(record)
@@ -764,3 +974,215 @@ class DiscordLogsHandler(logging.Handler):
             if key not in field_order and value:
                 label = key.replace("_", " ").title()
                 embed.add_field(name=label, value=str(value)[:1024], inline=True)
+
+
+ERROR_TITLE_LENGTH = 200
+
+
+def error_facts(record: logging.LogRecord, environment: str, trace=None) -> dict:
+    """What an error record's card says, and the signature its repeats share."""
+    from app.core import log_cards
+
+    trace = trace or trace_service.current_trace()
+    identity = record_identity(record)
+    error = record.exc_info[1] if record.exc_info else None
+    flow = _flow_of(record) or (trace.name if trace else None)
+    status = None
+    code = None
+    if isinstance(error, discord.HTTPException):
+        reason = getattr(getattr(error, "response", None), "reason", "") or ""
+        status = f"{error.status} {reason}".strip()
+        code = error.code or None
+        message = error.text or str(error)
+    elif error is not None:
+        message = str(error)
+    else:
+        message = record.getMessage().split("\n")[0]
+    kind = type(error).__name__ if error is not None else ""
+    subject, emoji = error_subject(record, trace)
+    seen_at = datetime.fromtimestamp(record.created, timezone.utc)
+    guild_id = identity["guild_id"] or (trace.guild_id if trace else None)
+    user_id = identity["user_id"] or (trace.user_id if trace else None)
+    trace_id = trace.id if trace else None
+    return {
+        "signature": log_cards.error_signature(kind, code, flow, message),
+        "error": clip_head(
+            f"{kind}: {message}" if kind else message, ERROR_TITLE_LENGTH
+        ),
+        "first_at": seen_at,
+        "last_at": seen_at,
+        "subject": subject,
+        "emoji": emoji,
+        "user_id": user_id,
+        "guild_ids": (guild_id,) if guild_id else (),
+        "trace_id": trace_id,
+        "job": bool(trace and trace.source == "job"),
+        "status": status,
+        "code": code,
+        "frames": traceback_frames(error),
+        "grafana": error_link(trace_id, seen_at, seen_at, environment),
+    }
+
+
+def repeated(seen, facts: dict, environment: str):
+    """The card of an error seen again: one more time, the last time, the newest run
+    and every server it reached."""
+    guilds = tuple(dict.fromkeys((*seen.guild_ids, *facts["guild_ids"])))
+    trace_id = facts["trace_id"] or seen.trace_id
+    return replace(
+        seen,
+        count=seen.count + 1,
+        last_at=facts["last_at"],
+        trace_id=trace_id,
+        guild_ids=guilds,
+        user_id=seen.user_id if len(guilds) < 2 else None,
+        grafana=error_link(trace_id, seen.first_at, facts["last_at"], environment),
+    )
+
+
+def error_link(trace_id, first: datetime, last: datetime, environment: str) -> str:
+    """The Grafana link of the run that hit an error, over the error's time window."""
+    from app.core import log_cards
+
+    if not trace_id:
+        return ""
+
+    margin = timedelta(minutes=5)
+    query = f' | trace_id="{trace_id}"'
+    return log_cards.grafana_explore(query, first - margin, last + margin, environment)
+
+
+def _flow_of(record: logging.LogRecord):
+    return _context_of(record).get("flow")
+
+
+def _context_of(record: logging.LogRecord) -> dict:
+    context = getattr(record, "context", None)
+    values = context.to_dict() if hasattr(context, "to_dict") else context
+    return values if isinstance(values, dict) else {}
+
+
+def error_subject(record: logging.LogRecord, trace) -> tuple[str, str]:
+    """What hit an error, as its card names it, and its emoji: the command a person
+    ran, the feature of a form, or the job, webhook or listener."""
+    from app.core.app_commands import english_path
+    from app.core.commands import job_named, setup_feature
+    from app.core.manager import change_label
+
+    interaction = getattr(record, "interaction", None)
+    command = getattr(interaction, "command", None)
+    feature = getattr(command, "_attr", None) or (trace.feature if trace else None)
+    flow = _flow_of(record) or ""
+    if not feature and flow.startswith("form_"):
+        feature = flow.removeprefix("form_")
+    owner = setup_feature(feature) if feature else None
+    emoji = owner.emoji if owner is not None and owner.emoji else "⚙️"
+
+    named = _context_of(record).get("command_name")
+    if command is not None:
+        return english_path(command) or str(command.qualified_name), emoji
+
+    job = job_named(trace.job) if trace is not None and trace.job else None
+    if job is not None:
+        name, job_emoji = job
+        return name, job_emoji or TRACE_SOURCE_EMOJIS["job"]
+
+    named = named or (trace.command if trace is not None else None)
+    if named:
+        return f"/{named}", emoji
+
+    if feature and owner is not None:
+        return change_label(feature, "en-us"), emoji
+
+    if trace is None:
+        return flow, emoji
+    return trace.name, TRACE_SOURCE_EMOJIS.get(trace.source, emoji)
+
+
+TRACE_SOURCE_EMOJIS = {"job": "⏰", "webhook": "🔔", "internal": "👂"}
+
+
+def traceback_frames(error) -> tuple[str, ...]:
+    """The last frames of an error's traceback, each `file:line in function` with the
+    line of the repository's own code under it, then the error itself."""
+    if error is None or error.__traceback__ is None:
+        return ()
+
+    root = os.path.dirname(KEIKO_PACKAGE_ROOT) + os.sep
+    lines = []
+    for frame in traceback.extract_tb(error.__traceback__)[-channels.ERROR_FRAMES :]:
+        lines.append(f"{shown_path(frame.filename)}:{frame.lineno} in {frame.name}")
+        if os.path.abspath(frame.filename).startswith(root) and frame.line:
+            lines.append(f"  {frame.line.strip()}")
+    lines.append(f"{type(error).__name__}: {error}")
+    return tuple(clip_head(line, channels.ERROR_FRAME_LINE) for line in lines)
+
+
+def shown_path(filename: str) -> str:
+    """A traceback's file as the card shows it: from Keiko's root, or from the
+    library's package."""
+    root = os.path.dirname(KEIKO_PACKAGE_ROOT)
+    absolute = os.path.abspath(filename)
+    if absolute.startswith(root + os.sep):
+        return os.path.relpath(absolute, root).replace(os.sep, "/")
+
+    if "site-packages" + os.sep in absolute:
+        return absolute.split("site-packages" + os.sep, 1)[1].replace(os.sep, "/")
+    return os.path.basename(absolute)
+
+
+async def edited(message, view) -> bool:
+    """Edit a posted card; False when Discord refuses to edit an old message, which
+    waits for the next window."""
+    try:
+        await message.edit(view=view)
+    except discord.HTTPException as error:
+        if error.code == channels.TOO_MANY_EDITS_CODE:
+            return False
+
+        raise
+    return True
+
+
+async def found_message(channel, message_id):
+    """The message a day card was posted as, None once it is gone."""
+    try:
+        return await channel.fetch_message(int(message_id))
+    except (discord.HTTPException, ValueError):
+        return None
+
+
+async def found_thread(bot, channel, message):
+    """The thread started from a day card, whose ID is the card's."""
+    thread = getattr(channel, "get_thread", lambda _id: None)(message.id)
+    if thread is not None:
+        return thread
+
+    try:
+        return await bot.fetch_channel(message.id)
+    except discord.HTTPException:
+        return None
+
+
+def run_lines(
+    envelope: dict, run, said: Sequence[tuple[datetime, str]] = ()
+) -> list[tuple[datetime, str]]:
+    """The timed lines of a run's card: a session's steps as its story kept them,
+    else what the run's events said, or when it started, and how it ended."""
+    story = journey_service.get(envelope.get("session_id") or "")
+    if story is not None:
+        told = [line for line in story.lines if line.get("kind") == "story"]
+        if told:
+            return [(line["ts"], line["message"]) for line in told]
+
+    from app.core import log_cards
+
+    ended = trace_service.as_utc(envelope.get("ts")) or run.started_at
+    if run.outcome == "stopped":
+        return [*said, (ended, log_cards.first_line(run))]
+
+    lines = list(said) or [(run.started_at, log_cards.first_line(run))]
+    if run.outcome == "failed":
+        failed = f"Failed with {run.error_type}" if run.error_type else "Failed"
+        lines.append((ended, failed))
+    return lines

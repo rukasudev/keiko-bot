@@ -10,7 +10,7 @@ from app import logger
 from app.constants import LogTypes as logconstants
 from app.constants import Style as constants
 from app.constants import ViewConstants as view_constants
-from app.core import design
+from app.core import analytics, design
 from app.core.utils import fill, ml
 from app.ui.buttons import button_style
 from app.ui.embed import CardScreen, NamedCard
@@ -173,6 +173,7 @@ class PaginationView(discord.ui.View):
         self, interaction: discord.Interaction, _button: discord.ui.Button[Any]
     ) -> None:
         """Go to the first page."""
+        analytics.clicked(interaction, "first_page")
         await interaction.response.defer()
         self.current_page = 1
         await self.update_message(self.get_current_page_data())
@@ -182,6 +183,7 @@ class PaginationView(discord.ui.View):
         self, interaction: discord.Interaction, _button: discord.ui.Button[Any]
     ) -> None:
         """Go to the page before."""
+        analytics.clicked(interaction, "previous_page")
         await interaction.response.defer()
         self.current_page -= 1
         await self.update_message(self.get_current_page_data())
@@ -191,6 +193,7 @@ class PaginationView(discord.ui.View):
         self, interaction: discord.Interaction, _button: discord.ui.Button[Any]
     ) -> None:
         """Go to the page after."""
+        analytics.clicked(interaction, "next_page")
         await interaction.response.defer()
         self.current_page += 1
         await self.update_message(self.get_current_page_data())
@@ -200,6 +203,7 @@ class PaginationView(discord.ui.View):
         self, interaction: discord.Interaction, _button: discord.ui.Button[Any]
     ) -> None:
         """Go to the last page."""
+        analytics.clicked(interaction, "last_page")
         await interaction.response.defer()
         self.current_page = len(self.separated_data)
         await self.update_message(self.get_current_page_data())
@@ -247,9 +251,9 @@ Pages = tuple[Callable[[int], Awaitable[CardPage]], int]
 class CardPages(discord.ui.LayoutView):
     """A Components V2 card shown one page at a time: the page `draw` builds for each
     number, from 1 to `pages`, the `controls` rows under it and, with more than one
-    page, the grey **Anterior** and **Próxima** last, in `locale`, each click answered
-    by drawing the page it asks for in place; it keeps the screen its page's card
-    names."""
+    page, the grey **Anterior** and **Próxima** last, in `locale`, or the label and
+    look `arrows` gives each, every click answered by drawing the page it asks for in
+    place; it keeps the screen its page's card names."""
 
     def __init__(
         self,
@@ -257,6 +261,7 @@ class CardPages(discord.ui.LayoutView):
         pages: int,
         controls: Sequence[discord.ui.ActionRow[Any]] = (),
         locale: str = "",
+        arrows: Sequence[tuple[str, design.ButtonLook]] = (),
     ) -> None:
         super().__init__(timeout=view_constants.LONG_TIMEOUT_SECONDS)
         self.draw = draw
@@ -265,12 +270,20 @@ class CardPages(discord.ui.LayoutView):
         self.controls = tuple(controls)
         self.screen: CardScreen | None = None
         self.arrows: discord.ui.ActionRow[Any] = discord.ui.ActionRow()
-        for name, turn in (
+        turns = (
             ("previous_page", lambda: self.page - 1),
             ("next_page", lambda: self.page + 1),
-        ):
-            label = ml(f"buttons.{name}.label", locale=locale)
-            self.arrows.add_item(self._arrow(name, label, turn))
+        )
+        for index, (name, turn) in enumerate(turns):
+            label, shown = (
+                arrows[index]
+                if arrows
+                else (
+                    ml(f"buttons.{name}.label", locale=locale),
+                    design.look("records", "pages", name),
+                )
+            )
+            self.arrows.add_item(self._arrow(name, label, shown, turn))
 
     async def opened(self) -> Sequence[discord.File]:
         """Draw the first page on the view; the files its message sends."""
@@ -314,14 +327,18 @@ class CardPages(discord.ui.LayoutView):
         return files
 
     def _arrow(
-        self, name: str, label: str, turn: Callable[[], int]
+        self,
+        name: str,
+        label: str,
+        shown: design.ButtonLook,
+        turn: Callable[[], int],
     ) -> discord.ui.Button[Any]:
-        shown = design.look("records", "pages", name)
         arrow: discord.ui.Button[Any] = discord.ui.Button(
             label=label, style=button_style(shown.style), emoji=shown.emoji or None
         )
 
         async def clicked(interaction: discord.Interaction) -> None:
+            analytics.clicked(interaction, name)
             await self.turn_to(interaction, turn())
 
         arrow.callback = clicked  # type: ignore[method-assign]

@@ -1,7 +1,8 @@
-"""Behavioral: the session message a real flow produces, end to end.
+"""Behavioral: the story a real flow tells, end to end.
 
-One message per attempt, whatever the attempt turns into. These drive the real
-engine, so what they assert is what lands in the admin channel.
+One story per attempt, whatever the attempt turns into, told once when it ends on
+the run card of the day's thread. These drive the real engine, so what they assert
+is what the card tells.
 """
 
 import pytest
@@ -41,7 +42,6 @@ def only(seen):
         "result": item.result,
         "lines": [line["message"] for line in item.lines],
         "finished": bool(item.finished_at),
-        "footnote": item.footnote,
     }
 
 
@@ -55,25 +55,7 @@ async def test_a_completed_setup_ends_as_saved(scenario_factory, story):
     session = only(story)
     assert session["result"] == "saved"
     assert session["finished"] is True
-    assert any("setup opened" in line for line in session["lines"])
-    await scenario.finish()
-
-
-async def test_a_saved_setup_reads_as_a_summary_of_what_was_configured(
-    scenario_factory, story
-):
-    scenario = await scenario_factory(locale="pt-br").start("block_links")
-    await scenario.confirm()
-    await scenario.click("done")
-    await scenario.click("done")
-    await scenario.confirm()
-
-    lines = only(story)["lines"]
-    assert not any(line.startswith("step:") for line in lines), (
-        "a save is read for what it configured, not step by step"
-    )
-    assert lines[-1].startswith("✅ saved: ")
-    assert "General Settings" in lines[-1]
+    assert session["lines"][0].startswith("Opened"), "it says where it was opened"
     await scenario.finish()
 
 
@@ -113,7 +95,7 @@ async def test_a_timeout_ends_as_abandoned_at_the_last_step(scenario_factory, st
 
     session = only(story)
     assert session["result"] == "abandoned"
-    assert any("expired at" in line for line in session["lines"])
+    assert session["lines"][-1].startswith("Closed after"), session["lines"]
     await scenario.finish()
 
 
@@ -148,37 +130,6 @@ async def test_a_validation_failure_shows_the_field_not_what_was_typed(
     session = only(story)
     for line in session["lines"]:
         assert secret not in line
-    assert session["footnote"] is None or secret not in session["footnote"]
-    await scenario.finish()
-
-
-async def test_editing_through_the_manager_lists_the_changed_fields(
-    scenario_factory, deps, story
-):
-    from app.commands.block_links.service import normalize_block_links_config
-
-    legacy = {
-        "guild_id": GUILD_ID,
-        "enabled": True,
-        "mode": "block_all",
-        "answer": "Resposta antiga",
-    }
-    seed_cog(deps.mongo_client, "block_links", dict(legacy))
-
-    scenario = await scenario_factory(locale="pt-br").start_manager(
-        "block_links", normalize_block_links_config(legacy)
-    )
-    await scenario.click("section:link_settings")
-    await scenario.click("customize:answer")
-    await scenario.submit_modal({block_links.ANSWER_FIELD["pt-br"]: "Resposta nova"})
-    await scenario.click("done")
-    await scenario.expire()
-
-    session = only(story)
-    assert session["result"] == "edited", "the panel's story ends named by its edit"
-    edited = [line for line in session["lines"] if line.startswith("🔧")]
-    assert edited, "the edit must appear on the timeline"
-    assert "Resposta nova" not in edited[0], "field names only, never values"
     await scenario.finish()
 
 
@@ -189,10 +140,10 @@ async def test_the_manager_session_starts_from_the_manager_not_a_setup(
     scenario = await scenario_factory(locale="pt-br").start_manager(
         "block_links", cog_data
     )
+    await scenario.expire()
 
-    session = only(story)
-    assert "manager opened" in session["lines"]
-    assert "setup opened" not in session["lines"]
+    lines = only(story)["lines"]
+    assert lines[0].startswith("Opened the panel"), lines
     await scenario.finish()
 
 
@@ -232,7 +183,54 @@ async def test_a_slash_invocation_starts_the_story_with_one_opening_line(
             scenario = await scenario_factory(locale="pt-br").start("block_links")
     finally:
         logger_module.logger.removeHandler(folding)
+    await scenario.expire()
 
     lines = only(story)["lines"]
     assert lines.count("`/moderations block links` started") == 1, lines
+    await scenario.finish()
+
+
+async def test_editing_through_the_manager_names_the_change_and_no_value(
+    scenario_factory, deps, story
+):
+    from app.commands.block_links.service import normalize_block_links_config
+
+    legacy = {
+        "guild_id": GUILD_ID,
+        "enabled": True,
+        "mode": "block_all",
+        "answer": "Resposta antiga",
+    }
+    seed_cog(deps.mongo_client, "block_links", dict(legacy))
+
+    scenario = await scenario_factory(locale="pt-br").start_manager(
+        "block_links", normalize_block_links_config(legacy)
+    )
+    await scenario.click("section:link_settings")
+    await scenario.click("customize:answer")
+    await scenario.submit_modal({block_links.ANSWER_FIELD["pt-br"]: "Resposta nova"})
+    await scenario.click("done")
+    await scenario.expire()
+
+    session = only(story)
+    assert session["result"] == "edited", "the panel's story ends named by its edit"
+    assert "Changed the settings" in session["lines"]
+    assert not [line for line in session["lines"] if "Resposta" in line], (
+        "never a value"
+    )
+    await scenario.finish()
+
+
+async def test_a_saved_setup_reads_as_its_steps_and_its_save(scenario_factory, story):
+    """A run card tells a saved setup by its steps, each by its English title, and
+    ends on the save."""
+    scenario = await scenario_factory(locale="pt-br").start("block_links")
+    await scenario.confirm()
+    await scenario.click("done")
+    await scenario.click("done")
+    await scenario.confirm()
+
+    lines = only(story)["lines"]
+    assert lines[-1] == "Saved"
+    assert "Intro" in lines and "General Settings" in lines
     await scenario.finish()

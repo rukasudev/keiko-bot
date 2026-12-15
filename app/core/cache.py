@@ -60,11 +60,6 @@ def read_redis_counter(key: str) -> tuple[int, int]:
     return int(value or 0), max(int(seconds), 0)
 
 
-def count_keys() -> int:
-    """How many keys Redis holds, in one command that walks nothing."""
-    return redis_client.dbsize()
-
-
 async def read_cog_data(
     guild_id: Any, key: str, manager: bool = False
 ) -> dict[str, Any] | None:

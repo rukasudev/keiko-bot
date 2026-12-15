@@ -97,8 +97,11 @@ async def test_steps_are_reported_with_their_key_and_action_not_their_answer(
     await scenario.finish()
 
 
-async def test_no_typed_text_ever_reaches_an_event(scenario_factory, analytics_events):
-    """The privacy rule as an executable assertion, not documentation."""
+async def test_no_typed_text_ever_reaches_an_event(
+    scenario_factory, analytics_events, stored_lines
+):
+    """The privacy rule as an executable assertion, not documentation: a value Keiko
+    accepted is in no event, the run's summary included, and in no log line."""
     secret = "meu servidor secreto convite discord.gg/xyz"
 
     scenario = await scenario_factory(locale="pt-br").start("block_links")
@@ -108,10 +111,70 @@ async def test_no_typed_text_ever_reaches_an_event(scenario_factory, analytics_e
     await scenario.click("done")
     await scenario.click("done")
     await scenario.confirm()
+    await scenario.finish()
 
+    assert events_named(analytics_events, "command.finished")
     for event in analytics_events:
         for value in (event.get("props") or {}).values():
             assert secret not in str(value), event["type"]
+    assert [line for line in stored_lines() if secret in line] == []
+
+
+async def test_a_refused_value_reaches_only_its_refusal_event(
+    scenario_factory, analytics_events, stored_lines
+):
+    """The one exception: a value Keiko refused is kept, cut at 100 characters, in
+    its refusal event alone; the run names the field and the error, and no log line
+    holds it."""
+    secret = ("segredo do servidor " * 8)[:150]
+
+    scenario = await scenario_factory(locale="pt-br").start("block_links")
+    await scenario.confirm()
+    await scenario.click("done")
+    await scenario.click(block_links.EXCEPTIONS)
+    await scenario.click(block_links.CUSTOM_LINKS)
+    await block_links.type_link(scenario, secret)
+    await scenario.leave()
+
+    [refused] = events_named(analytics_events, "setup.validation_failed")
+    assert refused["props"]["error_key"] == "link-not-recognized"
+    assert refused["props"]["tried"] == secret[:100]
+    others = [event for event in analytics_events if event is not refused]
+    assert [event["type"] for event in others if secret[:20] in str(event)] == []
+    [run] = events_named(analytics_events, "command.finished")
+    assert run["props"]["last_refusal"] == "link-not-recognized"
+    assert run["props"]["last_refusal_field"] == "link"
+    assert [line for line in stored_lines() if secret[:20] in line] == []
+
+
+async def test_every_click_of_a_setup_is_recorded_once_by_its_control(
+    scenario_factory, analytics_events
+):
+    """A section, a sub-flow, a typed link, a Back inside the sub-flow and the
+    review each leave one `form.clicked` named by the YAML's keys, with no payload,
+    and the sub-flow its one `form.entered`."""
+    scenario = await scenario_factory(locale="pt-br").start("block_links")
+    await scenario.confirm()
+    await scenario.click("done")
+    await scenario.click(block_links.EXCEPTIONS)
+    await scenario.click(block_links.CUSTOM_LINKS)
+    await block_links.type_link(scenario, "meusite.com.br")
+    await scenario.go_back()
+
+    clicks = events_named(analytics_events, "form.clicked")
+    assert [click["props"]["control"] for click in clicks] == [
+        "answer:form",
+        "answer:link_settings",
+        "section:exceptions",
+        "section:own_links",
+        "section:link",
+        "answer:link",
+        "back",
+    ]
+    assert all(click["trace_id"] for click in clicks)
+    assert all("meusite" not in str(click["props"]) for click in clicks)
+    [entered] = events_named(analytics_events, "form.entered")
+    assert entered["props"]["mode"] == "add_item"
     await scenario.finish()
 
 

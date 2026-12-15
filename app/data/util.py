@@ -25,6 +25,14 @@ class Databases:
         """The collections `database` holds."""
         return await self._client[database].list_collection_names()
 
+    async def count_guild_rows(
+        self, database: str, collection: str, guild_id: Any, field: str = "guild_id"
+    ) -> int:
+        """Count the documents of one guild, found by `field`."""
+        return await self._client[database][collection].count_documents(
+            {field: str(guild_id)}
+        )
+
     async def delete_guild_rows(
         self, database: str, collection: str, guild_id: Any, field: str = "guild_id"
     ) -> int:

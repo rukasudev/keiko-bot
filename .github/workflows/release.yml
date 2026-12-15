@@ -125,6 +125,7 @@ jobs:
             -p 127.0.0.1:5000:5000 -p 127.0.0.1:8000:8000 \
             --memory "$MEMORY_LIMIT" --memory-swap "$MEMORY_LIMIT" \
             --stop-timeout "$STOP_GRACE_SECONDS" \
+            -v /opt/keiko/logs:/app/logs \
             -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION \
             -e APP_VERSION="$VERSION" \
             ${{ env.REGISTRY }}:${{ env.VERSION }}

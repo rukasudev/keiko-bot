@@ -16,5 +16,9 @@ COMMAND = Command(
     emoji="▶️",
     channel_permissions=FeaturePermissions.SENDS_TO_A_CHANNEL,
     reminders={constants.YOUTUBE_RENEWAL_REMINDER_TITLE: renew_on_reminder},
+    jobs={
+        constants.YOUTUBE_RENEWAL_REMINDER_TITLE: "YouTube renewal",
+        "youtube resubscribe": "YouTube resubscription",
+    },
     webhooks={"youtube.video.published": announce_published_video},
 )

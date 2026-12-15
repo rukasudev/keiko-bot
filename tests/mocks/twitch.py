@@ -206,13 +206,12 @@ class MockTwitchAPI:
         response.json.return_value = sub
         return response
 
-    def unsubscribe_from_stream_event(self, subscription_id: str) -> MagicMock:
-        """Remove the subscription."""
+    def unsubscribe_from_stream_event(self, subscription: dict[str, Any]) -> MagicMock:
+        """Remove the subscription, as Twitch listed it."""
+        subscription_id = subscription["id"]
         self.unsubscribe_calls.append(subscription_id)
         self._subscriptions = [
-            subscription
-            for subscription in self._subscriptions
-            if subscription["id"] != subscription_id
+            kept for kept in self._subscriptions if kept["id"] != subscription_id
         ]
 
         response = MagicMock()

@@ -527,9 +527,11 @@ async def test_a_member_added_from_the_panel_after_a_setup_tells_a_story_of_its_
     await scenario.expire()
 
     results = [(story[2], story[3]) for story in stories]
-    assert [result for result, _ in results[:2]] == ["in progress", "saved"]
+    assert [result for result, _ in results] == ["saved", "added"], (
+        "the setup and the panel each tell a story of their own, once each"
+    )
     ended, steps = results[-1]
-    assert ended == "added" and steps[-1] == "➕ item added", (
+    assert steps[0].startswith("Opened the panel") and steps[-1] == "Birthday added", (
         "the panel's story is its own and ends as its save"
     )
     await scenario.finish()
