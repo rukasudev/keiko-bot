@@ -70,6 +70,7 @@ jobs:
     env:
       MEMORY_LIMIT: 1536m
       STOP_GRACE_SECONDS: 30
+      SETTLE_SECONDS: 30
     steps:
       - name: Login to Docker Hub
         uses: docker/login-action@v3
@@ -92,6 +93,10 @@ jobs:
               -e APP_VERSION="$VERSION" \
               ${{ env.REGISTRY }}:${{ env.VERSION }} python -m app.migrations "$@"
           }
+          if docker container inspect keiko-bot-previous >/dev/null 2>&1; then
+            echo "keiko-bot-previous was left by a run that did not finish; check it by hand."
+            exit 1
+          fi
           migrations status
           migrations migrate --dry-run
 
@@ -109,18 +114,21 @@ jobs:
           }
           docker stop -t "$STOP_GRACE_SECONDS" keiko-bot || true
           if ! migrations migrate; then
-            echo "The migration failed: starting the version that was running again."
+            echo "The migration failed: starting the previous version again."
             docker start keiko-bot || true
             exit 1
           fi
 
       - name: Replace the running container
+        id: replace
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           AWS_REGION: ${{ secrets.AWS_REGION }}
         run: |
-          docker rm keiko-bot || true
+          if docker container inspect keiko-bot >/dev/null 2>&1; then
+            docker rename keiko-bot keiko-bot-previous
+          fi
           docker run -d --name keiko-bot --restart unless-stopped \
             -p 127.0.0.1:5000:5000 -p 127.0.0.1:8000:8000 \
             --memory "$MEMORY_LIMIT" --memory-swap "$MEMORY_LIMIT" \
@@ -131,13 +139,14 @@ jobs:
             ${{ env.REGISTRY }}:${{ env.VERSION }}
 
       - name: Check the bot stayed up
+        id: ready
         env:
           READY: Keiko is connected to Discord and ready
           REFUSED_START: Discord refused to start the bot
           READY_DEADLINE_SECONDS: 120
-          SETTLE_SECONDS: 30
           POLL_SECONDS: 5
         run: |
+          ready_at=""
           for ((poll = 0; ; poll++)); do
             if ! logs=$(docker logs keiko-bot 2>&1); then
               echo "docker logs keiko-bot failed: $logs"
@@ -146,7 +155,7 @@ jobs:
             refused=$(printf '%s\n' "$logs" | grep -F -m 1 "$REFUSED_START" || true)
             if [ -n "$refused" ]; then
               echo "$refused"
-              echo "It retries every few minutes until stopped: docker stop keiko-bot, or run the previous version again."
+              echo "keiko-bot retries every few minutes until stopped; the next step stops it and starts the previous version."
               exit 1
             fi
             restarts=$(docker inspect -f '{{.RestartCount}}' keiko-bot)
@@ -155,10 +164,13 @@ jobs:
               printf '%s\n' "$logs" | tail -n 30
               exit 1
             fi
-            if [[ "$logs" == *"$READY"* ]] && (( poll * POLL_SECONDS >= SETTLE_SECONDS )); then
+            if [ -z "$ready_at" ] && [[ "$logs" == *"$READY"* ]]; then
+              ready_at=$poll
+            fi
+            if [ -n "$ready_at" ] && (( (poll - ready_at) * POLL_SECONDS >= SETTLE_SECONDS )); then
               break
             fi
-            if (( poll * POLL_SECONDS >= READY_DEADLINE_SECONDS )); then
+            if [ -z "$ready_at" ] && (( poll * POLL_SECONDS >= READY_DEADLINE_SECONDS )); then
               echo "keiko-bot was not ready after $READY_DEADLINE_SECONDS s; its last lines:"
               printf '%s\n' "$logs" | tail -n 30
               exit 1
@@ -166,8 +178,31 @@ jobs:
             sleep "$POLL_SECONDS"
           done
           state=$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' keiko-bot)
-          echo "keiko-bot ready, and up for $((poll * POLL_SECONDS)) s: $state"
+          echo "keiko-bot was ready after $((ready_at * POLL_SECONDS)) s and stayed up $(((poll - ready_at) * POLL_SECONDS)) s more: $state"
           test "$state" = "running 0"
+
+      - name: Start the previous version again
+        if: always() && steps.replace.outcome != 'skipped' && steps.ready.outcome != 'success'
+        run: |
+          docker stop -t "$STOP_GRACE_SECONDS" keiko-bot || true
+          docker rm keiko-bot-failed 2>/dev/null || true
+          docker rename keiko-bot keiko-bot-failed || true
+          if ! docker container inspect keiko-bot-previous >/dev/null 2>&1; then
+            echo "No previous version to start: keiko-bot-failed holds the version that failed."
+            exit 1
+          fi
+          docker rename keiko-bot-previous keiko-bot
+          docker start keiko-bot
+          sleep "$SETTLE_SECONDS"
+          state=$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' keiko-bot)
+          echo "The previous version after $SETTLE_SECONDS s: $state; keiko-bot-failed holds the version that failed."
+          echo "If this release copied data into new collections, restore the dump before deploying it again (docs/migrations.md, Rollback)."
+          test "$state" = "running 0"
+
+      - name: Remove the kept containers
+        run: |
+          docker rm keiko-bot-previous 2>/dev/null || true
+          docker rm keiko-bot-failed 2>/dev/null || true
 
       - name: Clean Redis once the new version serves
         env:

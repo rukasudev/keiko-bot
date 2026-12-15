@@ -32,10 +32,13 @@ new version instead.
 
 ## What a deploy does to the running bot
 
-0. Before anything stops, the new image checks the database migrations
-   (`docker run --rm <image> python -m app.migrations`): `status`, then a dry
-   run. A failed check stops the deploy there, and the running container keeps
-   serving. Then the running container stops (step 1) and only then the new
+0. Before anything stops, the deploy refuses to go on when a `keiko-bot-previous`
+   is still there: a run that did not finish (cancelled after the fallback could
+   not run, or a runner lost) left it, and it may be the last version that passed
+   its check, so a person looks at it and removes it by hand. Then the new image
+   checks the database migrations (`docker run --rm <image> python -m
+   app.migrations`): `status`, then a dry run. A failed check stops the deploy
+   there, and the running container keeps serving. Then the running container stops (step 1) and only then the new
    image runs `migrate`, so nothing the old version writes lands in a collection
    the migration already copied. A failed migration starts the stopped container
    again (`docker start keiko-bot`, the same name and arguments) and fails the
@@ -47,7 +50,8 @@ new version instead.
    stops a container of the version before it, which has no SIGTERM handler:
    that stop waits the full 30 seconds, ends in a kill and loses its queues
    one last time. Only the release after it stops in seconds.
-2. The new container publishes 5000 (webhooks) and 8000 (Prometheus) on
+2. The stopped container is kept, renamed `keiko-bot-previous`, and the new one
+   starts as `keiko-bot`. It publishes 5000 (webhooks) and 8000 (Prometheus) on
    `127.0.0.1` only: nginx and Prometheus run on the VPS and reach it through
    localhost, and nothing else can.
 3. It runs with `--memory` and `--memory-swap` both set to `MEMORY_LIMIT`
@@ -61,12 +65,14 @@ new version instead.
    5 seconds the check reads `docker logs keiko-bot` once, along with the
    container's restart count. It fails at once on a restart or on a refused
    start (below), and says so when `docker logs` itself fails. It passes once
-   that line is there and the container has stayed up `SETTLE_SECONDS` (30)
-   without a restart, then still wants it `running 0`, so a bot that dies just
-   after READY fails the deploy too. Without the line by
-   `READY_DEADLINE_SECONDS` (120) it fails and prints the last 30 lines. A
-   start that stalls (a Mongo that does not answer, discord.py reconnecting on
-   its own) therefore fails the deploy instead of passing it.
+   the container has stayed up `SETTLE_SECONDS` (30) without a restart, counted
+   from the poll that first saw that line however late it came; then it still
+   wants it `running 0`, so a bot that dies just after READY fails the deploy
+   too. Without the line by `READY_DEADLINE_SECONDS` (120) it fails and prints
+   the last 30 lines; a bot ready at the deadline is still watched for its 30
+   seconds, so the check lasts 150 seconds at most. A start that stalls (a Mongo
+   that does not answer, discord.py reconnecting on its own) therefore fails the
+   deploy instead of passing it.
 
    A bot that cannot start writes its queues and ends its process with 1, so
    the restart policy restarts it, and the check fails on the restart.
@@ -79,15 +85,29 @@ new version instead.
    process logs one CRITICAL line that begins with
    `DBConfigs.FATAL_START_PHRASE` ("Discord refused to start the bot"), writes
    its queues, and waits `FATAL_START_BACKOFF_SECONDS` (5 minutes); it writes
-   them again before it exits with 1. The check fails on that line at once,
-   printing it and the way out; the container itself keeps retrying every few
-   minutes until someone stops it. The way out is `docker stop keiko-bot`,
-   which ends the wait at once, or running the previous version again (below).
+   them again before it exits with 1. The check fails on that line at once and
+   prints it; the container itself would keep retrying every few minutes, and the
+   step after the check stops it (step 6).
    To find such a start afterwards, run
    `python -m scripts.keiko logs errors --level CRITICAL --since 7d`: it reads Loki
    for the last 14 days and the hourly files of R2 before them ("Reading the logs"
    below), and shows ERROR and above by default.
-6. Once the check passes, the new image cleans Redis (`python -m app.migrations
+6. When the new version fails to start, fails the check or is cancelled while it
+   starts, "Start the previous version again" stops it (`docker stop -t 30`),
+   keeps it as `keiko-bot-failed` for its logs, renames `keiko-bot-previous` back
+   to `keiko-bot` and starts it (`docker start`: the same image, name and
+   arguments, and no migration check, which an image from before the migrations
+   could not run). It wants that container `running 0` after `SETTLE_SECONDS`,
+   and the job fails either way. The database stays migrated, which the older
+   version reads as it did before (`docs/migrations.md`, "Rollback"); when the
+   release copied data into new collections, as v1.0.0 does, restore the dump
+   before deploying the release again.
+7. Once the check passes, "Remove the kept containers" removes
+   `keiko-bot-previous` and any `keiko-bot-failed`. The last step, which runs only
+   when the Redis cleanup (step 8) passed too, removes the images no container
+   uses, the previous version's among them. Until then the VPS keeps them, so the
+   fallback never pulls anything.
+8. Once the check passes, the new image cleans Redis (`python -m app.migrations
    redis-cleanup`, after its `--dry-run`) and then checks it (`redis-check`). The
    cleanup unlinks, with SCAN and UNLINK in batches, every key of a retired family
    (`Migrations.REDIS_RETIRED_PATTERNS`); run again it finds nothing. The check
@@ -113,6 +133,24 @@ Versions follow `vMAJOR.MINOR.PATCH`:
 
 Actions → Release → Run workflow, with the version to run (`v1.0.0`). Nothing
 is rebuilt: the deploy pulls the image that version published.
+
+A version from before the migrations (v0.9.x) cannot come back this way: the
+workflow first runs `python -m app.migrations status` with that version's image,
+which has no `app.migrations`, so the deploy stops there and the running version
+stays. Bring it back by hand on the VPS: stop the bot first (`docker stop -t 30
+keiko-bot`), restore the dump (`docs/migrations.md`, "Rollback", steps 1 to 5),
+then `docker rm keiko-bot` and the `docker run` of that version's own
+`release.yml`, after a `docker login` and a `docker pull` of its image, which the
+deploy's last step removed.
+
+## Rehearse a release
+
+`scripts/keiko/rehearsal/` runs a release the way this workflow runs it, in a local VM
+shaped like the VPS, over a restored copy of a database and with a test bot in place of
+Keiko: the deploy job of the version's own `release.yml` step by step, the fallback, the
+rollback of `docs/migrations.md`, the webhooks and a memory soak of the running
+container. What each script does, and how the rehearsal keeps production's values out of
+the VM: `scripts/keiko/rehearsal/README.md`.
 
 ## Credentials
 
