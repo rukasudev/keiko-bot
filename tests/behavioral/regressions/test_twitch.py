@@ -95,6 +95,44 @@ def test_a_revocation_is_taken_and_schedules_nothing(twitch, event_type):
 
 
 @pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        ("authorization_revoked", "authorization_revoked"),
+        ("user_removed", "user_removed"),
+        ("a_status_twitch_adds_later", "revoked"),
+    ],
+)
+def test_a_revocation_is_recorded_as_a_failed_subscription_of_the_streamers_id(
+    twitch, analytics_events, status, reason
+):
+    """A subscription Twitch ended is recorded as failed, with Twitch's reason from a
+    closed list and the streamer's Twitch id, never a name."""
+    twitch.post(
+        "/twitch",
+        headers=REVOCATION,
+        json={
+            "subscription": {
+                "type": "stream.online",
+                "status": status,
+                "condition": {"broadcaster_user_id": "123"},
+            },
+        },
+    )
+
+    assert [(event["type"], event["props"]) for event in analytics_events] == [
+        (
+            "subscription.failed",
+            {
+                "platform": "twitch",
+                "kind": "stream",
+                "account_id": "123",
+                "reason": reason,
+            },
+        )
+    ]
+
+
+@pytest.mark.parametrize(
     "body",
     [
         {"subscription": {"type": "stream.online"}},

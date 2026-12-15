@@ -348,14 +348,16 @@ async def subscribe_youtube_new_video(
     interaction: discord.Interaction | None, response: Mapping[str, Any]
 ) -> None:
     """Follow on YouTube's hub the youtuber a server starts announcing."""
-    await hub.follow_channel(item_values(response)["youtuber"], interaction)
+    await hub.follow_channel(item_values(response)["youtuber"], "video", interaction)
 
 
 async def unsubscribe_youtube_new_video(
     interaction: discord.Interaction | None, notification: Mapping[str, Any]
 ) -> None:
     """Let go on YouTube's hub of a youtuber no server follows any more."""
-    await hub.unfollow_channel(item_values(notification)["youtuber"], interaction)
+    await hub.unfollow_channel(
+        item_values(notification)["youtuber"], "video", interaction
+    )
 
 
 class YouTubeFeature(SubscriptionFeature):
@@ -364,6 +366,7 @@ class YouTubeFeature(SubscriptionFeature):
 
     item_key = "youtuber"
     external = "youtube"
+    kind = "video"
     lookup_result = "channel_id"
     renewal_title = constants.YOUTUBE_RENEWAL_REMINDER_TITLE
 

@@ -7,15 +7,15 @@ how to add a metric to a new feature (usually: you do not have to).
 | Kind | Question it answers | Where it lives | Retention | Lossy |
 |---|---|---|---|---|
 | **Operational** | Is the system healthy? | Prometheus → Grafana (`app/core/metrics.py`, `app/core/monitoring.py`) | Grafana's | yes |
-| **Product analytics** | How do people use Keiko? | `events.activity`, `events.interactions`, the `analytics` database (this document) | 90d raw, counters 13mo | **yes, by design** |
+| **Product analytics** | How do people use Keiko? | `events.activity`, `events.interactions`, `events.commands` (one per run), the `analytics` database (this document) | 90d raw, runs for good, counters 13mo | **yes, by design** |
 | **Changes** | Who changed what, when? | `events.changes` (`analytics.record`) | permanent | **no** |
-| **Debug** | Why did it break? | `guild.logs` + the daily file on the logs channel | 30d hot, file 90d | yes |
+| **Debug** | Why did it break? | Grafana Cloud Loki + the hourly files in R2 (`docs/releasing.md`, "Reading the logs") | Loki 14d, files 90d | yes |
 
 This page is for whoever adds an event, a metric or a log call. Where each
 collection lives and what it keeps is `docs/data-model.md`. How to watch the
 running bot and read what it recorded (the Prometheus metrics, the Grafana alerts,
 the heartbeat, the logs, the journey message, the weekly digest and
-`/admin insights`) is `docs/releasing.md`.
+the `/admin` hub) is `docs/releasing.md`.
 
 Boundary rules:
 
@@ -63,6 +63,7 @@ The catalog's `collection` decides what happens next:
 |---|---|---|
 | `changes` | at once, by `record` (a thread of its own; `await analytics.written()` waits for it on the loop) | for good |
 | `activity`, `interactions` | by the writer, in the batch `Analytics` (`app/core/jobs.py`) drains every few seconds | 90 days (TTL on `ts`) |
+| `commands` | by the writer, in the same batch | for good, erased by Forget analytics on a server's `/admin` card |
 | `none` | no document | the writer's counts only |
 
 Every event, document or not, goes to the queue and is counted by the writer.
@@ -90,6 +91,15 @@ is specific to it.
 | `Events.on_interaction` / `on_guild_join` / `on_guild_remove` | `app/core/events.py` | `command.invoked`, `guild.joined`, `guild.removed` |
 | `Errors.on_app_command_error` | `app/core/errors.py` | `command.failed`, with the command and the error type; the traceback stays in the error channel and the logs |
 | `GreetingsView.send` | `app/commands/setup/service.py` | `guild.greeting_sent` |
+| `Engine.open_child`, the panel's `open_group`, `open_found` and page turns | `app/forms/form/form.py`, `app/forms/form/manager.py` | `form.entered`: a sub-flow opened (an editor, an item adder), a panel screen other than its first |
+| `observability.clicked`, from `Runtime._apply` for an event a component or a modal sent | `app/forms/discord/observability.py` | `form.clicked`, once per click, named by its control from the YAML's keys (`section:<key>`, `answer:<step>`, `edit:<target>`, `aside:<name>`, the event's name otherwise), never by its payload |
+| `Events.on_interaction`, with `analytics.resolve_control` | `app/core/events.py`, `app/core/analytics.py` | `component.clicked` for a routed button (`action:<name>`), a routed select (`select:<name>`) or a persistent item (its class in snake case); a form's id records nothing here, and a context menu is stamped `source: context_menu` |
+| `analytics.clicked`, in `PaginationView`, `CardPages`, `FilterPicker`, `ConfirmActionView`, `ConfirmActionCard`, `ReportBrowserView` and `MessagePreviewView` | `app/ui/` | `component.clicked` named after the button in the design catalog (`next_page`, `confirm`, `cancel`...), for the views whose items carry random ids |
+| `Events.on_app_command_completion`, `Errors.on_app_command_error`, `message_sent` (a prefix command), `MessageActionButton.callback`, `refuse_member` | `app/core/events.py`, `app/core/errors.py`, `app/core/dispatch.py`, `app/ui/message_actions.py` | `command.finished`, once per interaction (`analytics.finished`); a run that opened a form session is that session's (`analytics.taken_by_session`) |
+| `close_journey`, from `Runtime._close`, `expire_stale` and `interrupt` (the stop path, `DiscordBot.close`) | `app/forms/discord/observability.py`, `app/forms/discord/callbacks.py` | `command.finished` for a form session, with where and why it stopped |
+| `TwitchClient` (subscribe, unsubscribe, `record_revocation`), the YouTube hub (`follow_channel`, `unfollow_channel`, the renewals, `report_a_coming_lapse`, `record_denial` for the hub's denied verification), Kick's `subscribe_live_status` and `delete_subscription` | `app/integrations/twitch/client.py`, `app/integrations/youtube/hub.py`, `app/integrations/kick/client.py` | `subscription.added`, `subscription.removed`, `subscription.renewed`, `subscription.failed`, by the platform's id of the account (`account_id`) and never its name, the cause of a failure from the status it answered (`failure_reason`, `app/integrations/__init__.py`); a YouTube channel once per kind of notice it is followed for. The Daily report names the account at read time, from the id Keiko kept in `keiko.subscriptions` when it subscribed (`find_account`) |
+| `run_traced`, for a scheduled job (`source="job"`, `scheduled`) | `app/core/trace.py` | `job.finished`, with the servers its fan-outs served; a webhook's deferred work (`schedule_webhook_job`) is not a job and records none |
+| The nightly backup and monthly archive (`Analytics.post_daily_backup`, `archive_months`, through `logs_archive.Kept.record`) | `app/core/jobs.py` | `job.files_kept`, one per kind of file a night kept or did not: where it went (`r2` or `channel`), how it ended and why, and what it held; a backup the channel carries is recorded `built` when it is made and `kept` once its files card is posted. The Daily report reads its backup line from it |
 | `invite` (the Flask route `/v1/invite`) | `app/integrations/http.py` | `invite.clicked`, with the place the link was shown in (`?source=`, kept only as a short slug, `unknown` otherwise: `help`, `refusal-<feature>` or `refusal`, `invite` for /convidar, `notice-twitch`, `notice-kick`, `notice-youtube-live` and `notice-youtube` for the notices), before it redirects to the invite |
 
 The engine decides *which* event a decision produces (`Engine.show`,
@@ -195,7 +205,7 @@ none of its own. None of the declared `props` is guaranteed present: the form
 engine and the lifecycle commits build their props at runtime, and a `source`
 outside `sources` becomes null and is dropped, so a reader of an event's props
 handles an absent one. A prop the catalog does not declare is dropped and counted
-in `analytics.stats()["undeclared_props"]`, visible in `/admin pipeline`.
+in `analytics.stats()["undeclared_props"]`, counted in the `/admin` hub's analytics problem.
 
 Every event, document or not, is counted by the writer (`analytics.counts`,
 `analytics.keiko`). Beyond that, a `counts_as_value` event advances the server's
@@ -240,6 +250,35 @@ tag on the logs answer what an event id or an app version would.
 `version` versions an event's **props**: it moves when a prop is added, removed
 or changes meaning.
 
+### One run, one document
+
+Every run of a command ends in one `command.finished`, kept for good in
+`events.commands`: a slash command, a context menu, a prefix command, a routed
+message action, or a form session (a setup or a panel). It says:
+
+- `kind`: `slash`, `context_menu`, `prefix`, `action`, `setup` or `panel`;
+- `source`: where it started, from the catalog's `sources`. `help_button` is /ajuda's
+  buttons and `commands_button` /comandos' Configurar (before this release
+  `help_button` covered both), `setup_option` is /configurar opened on a feature
+  through its option, `message_action` a routed button or select on a message,
+  `prefix` a prefix command, and `context_menu` is stamped in `on_interaction`;
+  `action` names the routed action;
+- `outcome`: `ran`, `saved`, `turned_on`, `changed`, `turned_off`, `paused`,
+  `resumed`, `given_up`, `stopped` or `failed`;
+- `reason`, for a run that did not finish: `idle` (nobody answered),
+  `went_back` (Voltar on a setup's intro), `closed_no_change` (a panel closed with
+  nothing saved), `restart` (Keiko stopped, recorded by `Runtime.interrupt` on the
+  stop path), `superseded` (a newer session of the same feature in the same server
+  was opened), `refused` (left after a refusal on its last step), `failed` (with
+  `error_type`) and `no_permission` (the member may not configure);
+- for a form session, where it stopped: `step_key`, `step_index` (counted from 0
+  among the steps the session walks), `steps_total`, `ms_on_step`, `refusals` (on
+  that step), `last_refusal` (the recorded error key) and `last_refusal_field`.
+
+`setup.abandoned` and `setup.discarded` carry the same place and reason, and
+`setup.completed` the place it was saved from. `guild.joined`'s actor is who added
+Keiko when the server's audit log names them, the bot otherwise.
+
 ## 5. Storage
 
 The events live in the `events` database (`app/data/events/`, one module per
@@ -253,8 +292,10 @@ declared by the migrations in `app/migrations/schema/` (`docs/migrations.md`).
 ## 6. Privacy
 
 Never collected, as a hard rule: message content, full URLs, any value typed
-into a modal, file names, birthday dates, tokens, tracebacks, channel or user
-names.
+into a modal that Keiko accepted, file names, birthday dates, tokens, tracebacks,
+channel or user names.
+
+One exception, decided by Lucas: when Keiko refuses a value, `setup.validation_failed` keeps what was tried as the private prop `tried`, cut at 100 characters. It lives only in `events.interactions` for 90 days and is erased by Forget analytics on a server's `/admin` card. The monthly archive drops it, no log line holds it, and so neither Loki nor the hourly files do. A sealed copy exists in the daily backup for its 31 days. A value Keiko accepted is never recorded. A run's summary (`command.finished`) names the refused field and the error, never the value. The one place that prints them is `make data ARGS="stops --tried"`, opt-in, which the keiko-data skill shows to the maintainer alone.
 
 The rule is **structural, not a checklist**: the engine reports a step by its
 `step_key` and `step_action`, both closed vocabularies that come from the YAML,
@@ -265,18 +306,25 @@ gate through which a chosen value may be recorded, and it only opens for steps
 whose options are written in the YAML.
 
 `tests/behavioral/scenarios/test_analytics_funnel_flow.py` types a secret into
-a real flow and asserts it appears in no event. That makes the privacy rule
-executable instead of documented.
+a real flow and asserts both halves: an accepted secret appears in no event, the
+run's summary included, and in no stored log line; a refused one appears, cut at
+100 characters, in its `setup.validation_failed` alone, never in another event or
+a log line. That makes the privacy rule executable instead of documented. A
+private prop keeps `ANALYTICS_PRIVATE_VALUE_LENGTH` (100) characters and every
+other string `ANALYTICS_MAX_VALUE_LENGTH` (64), and a document keeps at most
+`ANALYTICS_MAX_PROPS` (16) props (`sanitize_props`).
 
-`/admin forget <guild_id>` erases every analytics record of a guild
-(`admin.forget_guild`): its events (`events.*`, and the raw events, audit rows and
+Forget analytics, on a server's `/admin` card, erases every analytics record of a guild
+(`admin.forget_guild`): its events (`events.*`, its runs in `events.commands`
+included, and the raw events, audit rows and
 block records of before), its counts and lifetime (and the buckets and profile of
 before) and its runs. It writes what the queue still holds first (the events, the
 closed traces, the changes being written) and erases it with the rest, so the next
 flush brings nothing of the guild back. The monthly
-events archive holds nothing to erase, since it names no guild; the daily log
-export does, and a file already posted is out of its reach until the logs files
-channel deletes it, 90 days after it was posted.
+events archive holds nothing to erase, since it names no guild; the log lines do,
+and they are out of its reach until they expire: 14 days in Loki, 90 days in the
+hourly files in R2 (and in the daily files the logs files channel kept before them,
+90 days after each was posted).
 
 ---
 
@@ -289,20 +337,23 @@ one message per unit of work.
 
 `app/core/trace.py` holds a `Trace` in a `contextvars.ContextVar`. Every
 `logger.*` call underneath an open trace becomes a line of its timeline instead
-of a separate Discord message; when the trace closes, `DiscordLogsHandler`
-posts the assembled result. A log call needs no trace parameter: the context
-variable reaches it where it already is.
+of a separate Discord message, stored with the trace's id. The log channels get
+one card per unit of work (`docs/releasing.md`, "The log channels"): a run's card
+from its `command.finished`, an error's card from its record, a join or a leave
+from its listener; a trace itself posts only when it failed without an error
+record of its own. A log call needs no trace parameter: the context variable
+reaches it where it already is.
 
 Traces are opened at the boundaries:
 
 | Boundary | Where | Behavior |
 |---|---|---|
-| Slash commands | `keiko_command` (`app/decorators.py`) | one message per invocation, handed to the journey when it opens a form |
-| Command errors | `Errors.on_app_command_error` (`app/core/errors.py`) | quiet: the error keeps its own message in the error channel, and the warnings of a refused answer or a slow record stay in `guild.logs`; the handler adds that one message to the trace the failed command posts itself |
+| Slash commands | `keiko_command` (`app/decorators.py`) | one run card per invocation, from its `command.finished`, or the journey's when it opens a form |
+| Command errors | `Errors.on_app_command_error` (`app/core/errors.py`) | quiet: the error keeps its own message in the error channel, and the warnings of a refused answer or a slow record stay in `guild.logs`; the handler adds that one error card beside the run card of the failed command |
 | Form events | `Runtime._apply`, `Runtime.expire_stale` (`app/forms/discord/callbacks.py`) | quiet: never a message of their own, even on failure; the journey tells the story |
 | Webhooks | `webhook_trace`, opened and closed around each request in `app/integrations/http.py` | silent unless the request failed, continued by its first job; `/healthcheck` opens none; a request refused with a 4xx never posts its trace, nor does a 503 without an error (the sender is asked to deliver again later) |
 | Deferred work | `schedule_webhook_job` → `Trace.handover` + `trace.run_traced` | the first job continues the request's message, which takes every line the request logs after the hand-over and is posted once both are done; a second job in the same request gets its own, under the same rule |
-| Confirmations | `ConfirmActionView(trace_name=)` (`app/ui/confirm_action.py`) | one message for what the confirmation did |
+| Confirmations | `ConfirmActionView(trace_name=)` (`app/ui/confirm_action.py`) | one trace for what the confirmation did |
 | Listeners | `trace.listener` (`app/core/trace.py`) for every listener of `app/core/events.py` | silent unless it fails or reports an event; each part runs on its own (a feature of `on_message`, `on_member_join`, `on_raw_member_remove` or `on_voice_state_update`; the report, the snapshot and the pause of a server leaving; the record and the greeting of a server joining), so one that fails is an error with the listener's context, nothing is raised to discord.py, and the next one still runs |
 | Fan-outs | `trace.fan_out` (`app/core/trace.py`), behind the Twitch, YouTube and Kick notices, the birthday job and the roles by time pass (`at_once` servers at a time) | inside the trace of the job that runs it; each server is served on its own: one Keiko cannot reach (`DestinationNotFound`, a 403) is a warning, any other failure an error with the server's context, and neither stops the next; `destination` (`app/core/utils.py`) finds the server and its channel, `server_language` (`app/core/servers.py`) its saved language |
 | Heartbeat | `Heartbeat.beat` (`app/core/monitoring.py`) | silent unless it fails; a failed ping is a warning, so it stays in `guild.logs` and the monitor is what alerts |
@@ -311,7 +362,8 @@ Traces are opened at the boundaries:
 routine check that succeeds stays in the log file, and only surfaces in Discord
 if it errors. A webhook request is silent the same way: a request that did its
 job, or only warned (an unknown reminder title), stays in `guild.logs`, and one
-that failed posts its trace.
+that failed posts its error card. A job (`run_traced(source="job")`) is silent the
+same way.
 
 A refusal is not a failure. A webhook request answered with a 4xx (a forged
 signature, bad credentials, an unknown id, a body that is too large or not JSON)
@@ -322,8 +374,7 @@ response, whoever wrote it, marks the trace `quiet`, logs one stored line
 are counted: a hook of the blueprint never runs for a path it does not know, which
 Flask answers with its own 404 and logs nowhere. So forged requests cannot flood
 the admin channels and bury the real errors; a route refusing everything shows up
-as that counter. A route that raises answers 500, and its error and its trace both
-post; a route that answers a 5xx without raising is logged by the same hook as an
+as that counter. A route that raises answers 500, and its error card posts; a route that answers a 5xx without raising is logged by the same hook as an
 error (`<route> answered <status>`), so it posts the same way. A 503 is the
 exception: it is how a route asks the sender to deliver again later (the YouTube
 route answers it while the Data API does not show a new video yet, so the hub tries
@@ -333,26 +384,28 @@ another 5xx.
 
 `quiet` is stronger: a quiet trace never posts, clean or not. Form events use it
 because the journey is the surface a person reads. The lines still reach
-`guild.logs` with the session id, and an error record still gets its own message
-in the error channel.
+`guild.logs` with the session id, and an error record still gets its card in the
+error channel.
 
 Every trace opened for a person carries `is_admin` (`is_guild_admin`,
 `app/core/utils.py`: Administrator or Manage Server, whoever may configure Keiko),
-rendered as the `Admin` field. A unit of work names
+kept with its run. A unit of work names
 how it ended with `trace.settle(result)`; `Trace.finish` keeps that result
 unless the work failed, so `/birthday` reads `registered`, `asked`, `replaced`
 or `refused` instead of `success`, with one line per outcome and never the date.
 
 `tests/behavioral/contracts/test_logger_trace.py` pins the trace: seven records
-in one trace produce one message, the timeline preserves order, errors still get
-their own message, a clean silent trace never reaches Discord, the timeline is
-capped, and a sink that explodes never breaks the work being traced.
+in one trace are one timeline and no message, the timeline preserves order, errors
+still get their own card, edited with ×N when they repeat, a clean silent trace and
+a clean job never reach Discord, a run posts its card in the day's thread, the
+timeline is capped, and a sink that explodes never breaks the work being traced.
 
 ### Silent is not the same as clean
 
 A line carries the type it was logged with, and a silent trace that recorded one of
-`LogTypes.REPORTED_EVENT_TYPES` is published, titled and coloured by that type
-(`➡️ Joined Guild`, `🚪 Left Guild`), with the `guild_id` the record carried. A
+`LogTypes.REPORTED_EVENT_TYPES` stays noteworthy, with the `guild_id` the record
+carried; the card of a join or a leave is posted by its listener
+(`Events.on_guild_join`, `on_guild_remove`) to the bot actions channel. A
 warning about the process rather than the work that met it (a Redis or Mongo outage
 in the settings cache, a StreamElements outage in `warn_unavailable`) is logged
 `with trace.outside_any_trace():`, once per its throttle, as a message of its own.
@@ -368,23 +421,25 @@ a fan-out does not fragment its timeline, which is right inside one unit of work
 and wrong across two. `run_traced` always owns its trace, and swallows the
 failure it records — there is no caller left to raise to.
 
-Errors always keep a message of their own in the error channel, so they never
-wait on a trace that may never close — and the trace timeline is posted too, as
-the context for that error.
+Errors always keep a card of their own in the error channel, so they never wait on
+a trace that may never close: one card per error signature (its type, Discord's
+code, its flow and its message with every number read as `#`), edited with ×N while
+it repeats within the hour, naming the last run's `trace_id`, whose lines the logs
+keep.
 
 ### The journey
 
 A form session gets a **journey** (`app/core/journey.py`): the same `Trace` kept
-open and re-rendered, one message per session, grouped by the same `session_id`
-the session's events carry. **Lines come from the events that are already
+open until the session ends, grouped by the same `session_id` the session's events
+carry, and told once, on the session's run card. **Lines come from the events that are already
 emitted:** `journey.record` is registered through `analytics.register_observer`.
 Nothing is instrumented twice, so a line in the log can never disagree with a number in a dashboard.
-What the message shows is `docs/releasing.md`, "The journey".
+What the card shows is `docs/releasing.md`, "The log channels".
 
 ## Everything on the timeline travels through `logging`
 
 `TraceFoldingHandler` (`app/logger.py`) turns log records into timeline lines,
-and `DiscordLogsHandler` suppresses the separate embed while a trace is open. So
+and `DiscordLogsHandler` posts no message of their own while a trace is open. So
 a `logger.info` inside a trace becomes a line *and* reaches the daily file and
 `guild.logs` from one call.
 
@@ -399,26 +454,25 @@ under `app/` is Keiko's, anything else stays in `guild.logs` and the daily archi
 
 ### What the log channel shows, and in which language
 
-`TraceTitles` (`app/constants.py`) maps an event to one emoji and one label.
-What happened wins; where it came from is the fallback. The same kind of event
-always renders the same way, which is the point.
-
-A sentence in Keiko's voice is localized (the daily export message lives in
-`app/languages/texts.yml`, read through `ml()`). A structural label is English, in
-Python: `TraceTitles.OUTCOME_LABELS` and the embed field names beside them (`User`,
-`Guild`, `Duration`, `Interaction ID`) are a taxonomy for whoever is on call, not
-copy, and a locale file for them would localize half of one embed. The boundary
-lives in `.claude/skills/keiko-writing-style/SKILL.md`, "Where these rules do NOT
-apply: operator surfaces" (the `/admin` commands and the log channels; everything
-else stays under the full rules). The looks of the team's own screens stay in code
-only where `KEPT_OPERATOR_LOOKS` in `tests/forms/test_boundary.py` lists them, a
-list that only shrinks; the log channels' colours and buttons (`LogTypes`,
-`app/core/journey.py`) sit outside that scan.
+`app/core/log_cards.py` maps an outcome to one emoji, one title and one accent
+(`RUN_TITLES`, `GROUPS`): the same kind of event always renders the same way, which
+is the point. A sentence in Keiko's voice is localized (the daily export message
+lives in `app/languages/texts.yml`, read through `ml()`). The cards' words are
+English, in Python: a taxonomy for whoever is on call, not copy. The boundary lives in
+`.claude/skills/keiko-writing-style/SKILL.md`, "Where these rules do NOT apply:
+operator surfaces" (the `/admin` commands and the log channels; everything else
+stays under the full rules). The looks of the team's own screens stay in code only
+where `KEPT_OPERATOR_LOOKS` in `tests/forms/test_boundary.py` lists them, a list that
+only shrinks; the log channels' colours and buttons (`LogTypes`,
+`app/core/log_cards.py`) sit outside that scan.
 
 ## The rule that is easy to break
 
-Nothing in `app/core/debug_logs.py` or its callers may call `logger.*`. The
-sink runs underneath `logging`: a warning about a failed write is itself a
-write, which fails, and warns again. `flush(on_error=...)` hands the exception
-back instead, and `report_flush_failure` prints to stderr — outside the logging
-tree, where it cannot feed itself. `test_debug_logs.py` pins this.
+Nothing in `app/core/debug_logs.py` or its callers may call `logger.*`, and the
+same holds for the Loki push (`app/integrations/loki.py`) and the upload of the
+hourly files to R2 (`logs_archive.ship_log_files`). The sink runs underneath
+`logging`: a warning about a failed push is itself a line to push, which fails, and
+warns again. `flush(on_error=...)` hands the exception back instead, and
+`report_flush_failure` prints to stderr — outside the logging tree, where it cannot
+feed itself — and counts the failure in `debug_logs.stats()`. `test_debug_logs.py`
+pins this.

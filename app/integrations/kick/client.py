@@ -18,7 +18,8 @@ from requests import RequestException, Response
 from app import logger
 from app.constants import Commands
 from app.constants import LogTypes as logconstants
-from app.integrations import http_delete, http_get, http_post
+from app.core import analytics
+from app.integrations import failure_reason, http_delete, http_get, http_post
 
 
 class KickAPIError(RuntimeError):
@@ -86,31 +87,43 @@ class KickClient:
                     found[slug] = channel
         return found
 
-    def subscribe_live_status(self, broadcaster_user_id: int) -> str:
+    def subscribe_live_status(
+        self, broadcaster_user_id: int, reason: str = "followed"
+    ) -> str:
         """Subscribe to a broadcaster's live starts and ends; the subscription id."""
-        answer = self._authorized(
-            http_post,
-            "subscriptions",
-            Commands.KICK_SUBSCRIPTIONS_URL,
-            json={
-                "broadcaster_user_id": int(broadcaster_user_id),
-                "events": [
-                    {
-                        "name": Commands.KICK_LIVE_STATUS_EVENT,
-                        "version": Commands.KICK_LIVE_STATUS_VERSION,
-                    }
-                ],
-                "method": "webhook",
-            },
-        )
+        try:
+            answer = self._authorized(
+                http_post,
+                "subscriptions",
+                Commands.KICK_SUBSCRIPTIONS_URL,
+                json={
+                    "broadcaster_user_id": int(broadcaster_user_id),
+                    "events": [
+                        {
+                            "name": Commands.KICK_LIVE_STATUS_EVENT,
+                            "version": Commands.KICK_LIVE_STATUS_VERSION,
+                        }
+                    ],
+                    "method": "webhook",
+                },
+            )
+        except KickAPIError as error:
+            _record_failure(broadcaster_user_id, failure_reason(error.status))
+            raise
 
         created = (answer.get("data") or [{}])[0]
         subscription_id = created.get("subscription_id")
         if not subscription_id:
-            reason = created.get("error") or "no subscription id"
+            _record_failure(broadcaster_user_id, "refused")
+            refusal = created.get("error") or "no subscription id"
             raise KickAPIError(
-                f"Kick did not subscribe broadcaster {broadcaster_user_id}: {reason}"
+                f"Kick did not subscribe broadcaster {broadcaster_user_id}: {refusal}"
             )
+
+        analytics.record(
+            "subscription.added",
+            props={**_live_status_of(broadcaster_user_id), "reason": reason},
+        )
         return str(subscription_id)
 
     def subscriptions(self) -> list[KickSubscription]:
@@ -128,13 +141,27 @@ class KickClient:
             if entry.get("id") and entry.get("broadcaster_user_id") is not None
         ]
 
-    def delete_subscription(self, subscription_id: str) -> None:
+    def delete_subscription(
+        self,
+        subscription_id: str,
+        broadcaster_user_id: int | None = None,
+        reason: str = "unfollowed",
+    ) -> None:
         """Drop one subscription, so Kick stops posting its events."""
-        self._authorized(
-            http_delete,
-            "subscriptions",
-            Commands.KICK_SUBSCRIPTIONS_URL,
-            params={"id": subscription_id},
+        try:
+            self._authorized(
+                http_delete,
+                "subscriptions",
+                Commands.KICK_SUBSCRIPTIONS_URL,
+                params={"id": subscription_id},
+            )
+        except KickAPIError as error:
+            _record_failure(broadcaster_user_id, failure_reason(error.status))
+            raise
+
+        analytics.record(
+            "subscription.removed",
+            props={**_live_status_of(broadcaster_user_id), "reason": reason},
         )
 
     def resync(self, followed: set[int]) -> KickResync:
@@ -235,7 +262,9 @@ class KickClient:
         self, broadcaster_user_id: int
     ) -> KickSubscription | None:
         try:
-            subscription_id = self.subscribe_live_status(broadcaster_user_id)
+            subscription_id = self.subscribe_live_status(
+                broadcaster_user_id, reason="resync"
+            )
         except KickAPIError as error:
             logger.warn(
                 f"kick resync could not subscribe broadcaster {broadcaster_user_id}: "
@@ -249,7 +278,9 @@ class KickClient:
 
     def _deleted_in_resync(self, subscription: KickSubscription) -> bool:
         try:
-            self.delete_subscription(subscription.id)
+            self.delete_subscription(
+                subscription.id, subscription.broadcaster_user_id, reason="resync"
+            )
         except KickAPIError as error:
             logger.warn(
                 f"kick resync could not delete subscription {subscription.id} of "
@@ -359,6 +390,21 @@ class KickClient:
                 f"Kick's {what} answered {status} without JSON"
             ) from error
         return answer if isinstance(answer, dict) else {}
+
+
+def _record_failure(broadcaster_user_id: int | None, reason: str) -> None:
+    analytics.record(
+        "subscription.failed",
+        props={**_live_status_of(broadcaster_user_id), "reason": reason},
+    )
+
+
+def _live_status_of(broadcaster_user_id: int | None) -> dict[str, Any]:
+    return {
+        "platform": "kick",
+        "kind": "stream",
+        "account_id": None if broadcaster_user_id is None else str(broadcaster_user_id),
+    }
 
 
 def _signed_by(key: rsa.RSAPublicKey, message: bytes, signature: bytes) -> bool:

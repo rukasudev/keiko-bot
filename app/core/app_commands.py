@@ -52,6 +52,14 @@ async def listed_commands(
     return (*slash, *menus)
 
 
+def run_of(command: Any) -> tuple[str, str]:
+    """The kind of run an app command makes and the name it is recorded by: `slash`
+    with its English path, or `context_menu` with the menu's name."""
+    if isinstance(command, app_commands.ContextMenu):
+        return "context_menu", str(command.name)
+    return "slash", english_path(command) or str(getattr(command, "qualified_name", ""))
+
+
 def english_path(command: Any) -> str:
     """The English name a reader's report names the app command `command` by, as the
     report's command select values it; empty when there is no command."""

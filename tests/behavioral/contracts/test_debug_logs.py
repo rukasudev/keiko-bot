@@ -1,15 +1,16 @@
-"""Contract for the debug-log sink: the hot window of "why did it break?".
+"""Contract for the debug-log sink: the hot window of "why did it break?", in Loki,
+in the hourly files and in R2.
 
 Three properties carry the whole design, and each one has cost somewhere else
 in this file if it breaks:
 
 - Recording never blocks, never raises, never grows without bound. A command
   must not fail because a log could not be written.
-- Persisting never logs. This sink runs underneath `logging`, so a warning
-  about a failed write is itself a write — that is a loop, not a message.
+- Pushing never logs. This sink runs underneath `logging`, so a warning
+  about a failed push is itself a push — that is a loop, not a message.
 - The full traceback survives. It is the reason this exists: the Discord embed
   truncates to the last 15 frames and 3000 characters
-  (`format_traceback_message`), and the container deletes the log file.
+  (`format_traceback_message`).
 """
 
 import asyncio
@@ -19,41 +20,45 @@ import io
 import json
 import logging
 import os
+import sys
 import zipfile
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
 
 import discord
 import pyrage
 import pytest
+import requests
 from bson import ObjectId, json_util
 from pyrage import x25519
 
-from app.commands.admin.service import send_log_file_from_channel_by_date
+from app import logger as app_logger
 from app.config import AppConfig
-from app.constants import Commands
+from app.constants import Commands, Observability
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
-from app.core import debug_logs, logs_archive
+from app.core import analytics, debug_logs, logs_archive
 from app.core import jobs as analytics_cog
 from app.core.jobs import Analytics
-from app.core.logs_archive import FILENAME
 from app.core.trace import trace_scope
-from app.core.utils import fill, ml
 from app.data import data, wait
-from app.logger import CustomTimedRotatingFileHandler, LoggerHooks, StoredLogsHandler
+from app.integrations import r2
+from app.logger import HourlyLogFiles, StoredLogsHandler, record_fields
 from app.migrations.runner import declared_structure
+from tests.behavioral.harness.locators import walk_items
 from tests.generators.moderations import seed_cog
 from tests.helpers.assertions import keys_in, values_in
+from tests.helpers.components import card_texts
 from tests.helpers.config import production_config
+from tests.helpers.logs import FakeChannel, shown
 from tests.helpers.loop import (
     MIN_TICKS,
     blocking_rows,
     slow,
     ticks_while,
 )
-from tests.mocks.database import fake_store
+from tests.mocks.loki import FakeLoki
+from tests.mocks.r2 import R2_CONFIG, FakeS3
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared_contract("debug_logs")]
 
@@ -79,8 +84,10 @@ def install_handler():
     return handler
 
 
-def stored():
-    return list(fake_store().guild.logs.find({}))
+@pytest.fixture
+def loki(monkeypatch):
+    """The sink configured with a Loki stack that answers from memory."""
+    return FakeLoki.install(monkeypatch)
 
 
 def test_a_full_queue_drops_the_record_instead_of_raising():
@@ -123,7 +130,7 @@ def test_disabling_the_sink_stops_recording():
     assert debug_logs.stats()["recorded"] == 0
 
 
-def test_a_failing_write_never_produces_another_log(monkeypatch):
+def test_a_failing_write_never_produces_another_log(loki):
     """A logger call here would be recorded, fail, and log again — forever.
 
     Broke as: the analytics writer reports failures with `logger.warn`. Copying
@@ -132,11 +139,7 @@ def test_a_failing_write_never_produces_another_log(monkeypatch):
     """
     handler = install_handler()
     logging.getLogger().addHandler(handler)
-
-    async def explode(_documents):
-        raise ConnectionError("mongo is down")
-
-    monkeypatch.setattr(data().guild_logs, "insert_logs", explode)
+    loki.answers = [requests.ConnectionError("loki is down")]
 
     debug_logs.record(debug_logs.build_document(level="ERROR", message="boom"))
 
@@ -145,7 +148,7 @@ def test_a_failing_write_never_produces_another_log(monkeypatch):
 
     try:
         assert len(reported) == 1
-        assert isinstance(reported[0], ConnectionError)
+        assert isinstance(reported[0], requests.ConnectionError)
         # The queue is not refilled by the failure handling itself.
         assert debug_logs.stats()["queue_depth"] == 0
         assert debug_logs.stats()["failed"] == 1
@@ -153,23 +156,19 @@ def test_a_failing_write_never_produces_another_log(monkeypatch):
         logging.getLogger().removeHandler(handler)
 
 
-def test_flushing_without_arguments_still_reports_the_failure(monkeypatch, capsys):
+def test_flushing_without_arguments_still_reports_the_failure(loki, capsys):
     """The guard is the default, not something a caller has to remember.
 
     Broke as: `flush(on_error=None)` swallowed the exception entirely when the
     argument was omitted, so a second caller would lose write failures in
     silence. Every caller getting it right is not an invariant.
     """
-
-    async def explode(_documents):
-        raise ConnectionError("mongo is down")
-
-    monkeypatch.setattr(data().guild_logs, "insert_logs", explode)
+    loki.answers = [requests.ConnectionError("loki is down")]
     debug_logs.record(debug_logs.build_document(level="ERROR", message="boom"))
 
     wait(debug_logs.flush())
 
-    assert "mongo is down" in capsys.readouterr().err
+    assert "loki is down" in capsys.readouterr().err
     assert debug_logs.stats()["failed"] == 1
 
 
@@ -177,15 +176,15 @@ def test_the_failure_reporter_does_not_call_the_logger(capsys):
     handler = install_handler()
     logging.getLogger().addHandler(handler)
     try:
-        debug_logs.report_flush_failure(ConnectionError("mongo is down"))
+        debug_logs.report_flush_failure(ConnectionError("loki is down"))
     finally:
         logging.getLogger().removeHandler(handler)
 
-    assert "mongo is down" in capsys.readouterr().err
+    assert "loki is down" in capsys.readouterr().err
     assert debug_logs.stats()["recorded"] == 0
 
 
-def test_the_whole_traceback_is_stored_not_the_truncated_embed_version():
+def test_the_whole_traceback_is_stored_not_the_truncated_embed_version(loki):
     handler = install_handler()
 
     try:
@@ -198,20 +197,20 @@ def test_the_whole_traceback_is_stored_not_the_truncated_embed_version():
         handler.emit(record)
 
     wait(debug_logs.flush())
-    document = stored()[0]
+    document = loki.documents[0]
 
     assert "ValueError: the real cause" in document["traceback"]
     assert "Traceback (most recent call last)" in document["traceback"]
 
 
-def test_a_log_written_inside_a_trace_carries_the_session():
+def test_a_log_written_inside_a_trace_carries_the_session(loki):
     handler = install_handler()
 
     with trace_scope("block_links", guild_id="99", user_id="7", source="slash"):
         handler.emit(make_record("inside the flow"))
 
     wait(debug_logs.flush())
-    document = stored()[0]
+    document = loki.documents[0]
 
     assert document["guild_id"] == "99"
     assert document["user_id"] == "7"
@@ -219,26 +218,26 @@ def test_a_log_written_inside_a_trace_carries_the_session():
     assert document["message"] == "inside the flow"
 
 
-def test_record_metadata_points_at_the_code_that_logged():
+def test_record_metadata_points_at_the_code_that_logged(loki):
     handler = install_handler()
     handler.emit(make_record("where am i"))
     wait(debug_logs.flush())
 
-    document = stored()[0]
+    document = loki.documents[0]
     assert document["module"] == "thing.py"
     assert document["line"] == 42
     assert document["level"] == "INFO"
     assert document["v"] == debug_logs.SCHEMA_VERSION
 
 
-def test_every_stored_line_names_the_release_that_wrote_it(monkeypatch):
+def test_every_stored_line_names_the_release_that_wrote_it(monkeypatch, loki):
     """A line from before a deploy and one from after it read alike without this."""
     monkeypatch.setenv("APP_VERSION", "v1.4.0")
     handler = install_handler()
     handler.emit(make_record("after the deploy"))
     wait(debug_logs.flush())
 
-    assert stored()[0]["app_version"] == "v1.4.0"
+    assert loki.documents[0]["app_version"] == "v1.4.0"
 
 
 def test_an_oversized_message_keeps_its_tail():
@@ -250,122 +249,25 @@ def test_an_oversized_message_keeps_its_tail():
     assert document["message"].startswith("…")
 
 
-def test_the_logs_collection_expires_so_mongo_stays_a_window():
-    ttl = [
-        spec["expireAfterSeconds"]
-        for spec in declared_structure()["guild"]["logs"].values()
-        if "expireAfterSeconds" in spec
-    ]
-
-    assert ttl == [constants.DEBUG_LOGS_TTL_SECONDS]
-    assert constants.DEBUG_LOGS_TTL_SECONDS == 60 * 60 * 24 * 30
-
-
-def test_every_query_the_sink_supports_has_an_index():
-    keyed = {
-        tuple(field for field, _direction in spec["key"])
-        for spec in declared_structure()["guild"]["logs"].values()
-    }
-
-    assert ("level", "ts") in keyed
-    assert ("guild_id", "ts") in keyed
-    assert ("session_id", "ts") in keyed
-
-
-def test_the_daily_export_round_trips_through_gzipped_json_lines():
-    day = datetime(2026, 8, 20, tzinfo=timezone.utc)
-    wait(
-        data().guild_logs.insert_logs(
-            [
-                debug_logs.build_document(
-                    level="INFO", message="second", ts=day.replace(hour=9)
-                ),
-                debug_logs.build_document(
-                    level="ERROR", message="first", ts=day.replace(hour=1)
-                ),
-            ]
-        )
-    )
-
-    payload, written = logs_archive.build_archive(day)
-
-    assert written == 2
-    lines = gzip.decompress(payload).decode("utf-8").strip().split("\n")
-    records = [json.loads(line) for line in lines]
-
-    assert [record["message"] for record in records] == ["first", "second"]
-    assert "_id" not in records[0]
-    assert records[0]["ts"].startswith("2026-08-20T01:00")
-
-
-def test_the_export_only_takes_the_day_it_was_asked_for():
-    day = datetime(2026, 8, 20, tzinfo=timezone.utc)
-    wait(
-        data().guild_logs.insert_logs(
-            [
-                debug_logs.build_document(
-                    level="INFO", message="today", ts=day.replace(hour=12)
-                ),
-                debug_logs.build_document(
-                    level="INFO", message="yesterday", ts=day - timedelta(hours=1)
-                ),
-                debug_logs.build_document(
-                    level="INFO", message="tomorrow", ts=day + timedelta(days=1)
-                ),
-            ]
-        )
-    )
-
-    payload, written = logs_archive.build_archive(day)
-
-    assert written == 1
-    assert "today" in gzip.decompress(payload).decode("utf-8")
-
-
-def test_an_empty_day_produces_no_file_to_post():
-    payload, written = logs_archive.build_archive(
-        datetime(2026, 1, 1, tzinfo=timezone.utc)
-    )
-
-    assert payload is None
-    assert written == 0
-
-
-class _NoopCoroutine:
-    def __await__(self):
-        yield
-        return None
-
-    def close(self):
-        return None
-
-
-class _FakeChannel:
-    def __init__(self, sends):
-        self._sends = sends
-
-    def send(self, **kwargs):
-        self._sends.append(kwargs)
-        return _NoopCoroutine()
-
-
 @pytest.fixture
-def both_handlers():
+def both_handlers(monkeypatch):
     """Both sinks on the same logger, in the order the bot installs them.
 
     StoredLogsHandler is created in `LoggerHooks.start()` and DiscordLogsHandler
-    by the admin cog, so the stored one always runs first. That ordering matters:
-    the embed footer reads `record.asctime`, which only exists once something has
+    by the bot's setup, so the stored one always runs first. That ordering matters:
+    an embed's footer reads `record.asctime`, which only exists once something has
     formatted the record.
     """
     from types import SimpleNamespace
     from unittest.mock import MagicMock
 
     from app import logger as logger_module
+    from app.core import analytics
     from app.core import trace as trace_service
+    from tests.helpers.logs import run_now
 
     sends = []
-    channel = _FakeChannel(sends)
+    channel = FakeChannel("all", sends)
     bot = SimpleNamespace(
         loop=MagicMock(),
         config=SimpleNamespace(
@@ -378,21 +280,24 @@ def both_handlers():
     )
 
     trace_service.clear_sinks()
+    monkeypatch.setattr(analytics, "_OBSERVERS", list(analytics._OBSERVERS))
     stored_handler = StoredLogsHandler()
     discord_handler = logger_module.DiscordLogsHandler(bot)
-    discord_handler.schedule_send = lambda coroutine: coroutine.close()
+    discord_handler.schedule_send = run_now
 
     yield SimpleNamespace(sends=sends, discord=discord_handler, stored=stored_handler)
 
     logging.getLogger().removeHandler(stored_handler)
-    logging.getLogger().removeHandler(discord_handler)
+    discord_handler.close()
     trace_service.clear_sinks()
 
 
-def test_the_discord_embed_survives_the_stored_handler_being_installed(both_handlers):
+def test_the_discord_embed_survives_the_stored_handler_being_installed(
+    both_handlers, loki
+):
     """Adding a sink to the root logger must not degrade the existing one.
 
-    The embed is the surface a person reads while on call; the stored document
+    The error card is the surface a person reads while on call; the stored document
     is the one queried afterwards. Both come off the same record, and nothing
     pinned that they stay independent.
     """
@@ -401,20 +306,18 @@ def test_the_discord_embed_survives_the_stored_handler_being_installed(both_hand
         extra={"guild_id": 4242, "log_type": logconstants.COMMAND_ERROR_TYPE},
     )
 
-    embed = both_handlers.sends[0]["embed"]
-    fields = {field.name: field.value for field in embed.fields}
+    card = shown(both_handlers.sends[0]["view"])
 
-    assert embed.title == logconstants.COMMAND_ERROR_TITLE
-    assert fields["Guild ID"] == "4242"
-    assert embed.footer.text.startswith("• ")
+    assert card.startswith("### ❌ twitch subscription failed")
+    assert "In `4242`" in card
 
     wait(debug_logs.flush())
-    document = stored()[0]
+    document = loki.documents[0]
     assert document["guild_id"] == "4242"
     assert document["message"] == "twitch subscription failed"
 
 
-def test_both_sinks_read_the_same_identity_from_one_record(both_handlers):
+def test_both_sinks_read_the_same_identity_from_one_record(both_handlers, loki):
     """One source of truth for ids: the embed and the document cannot disagree.
 
     Before `record_identity`, each handler derived guild/user/channel on its own,
@@ -427,13 +330,11 @@ def test_both_sinks_read_the_same_identity_from_one_record(both_handlers):
     )
     logging.getLogger().error("failed in flow", extra={"context": context})
 
-    fields = {
-        field.name: field.value for field in both_handlers.sends[0]["embed"].fields
-    }
+    card = shown(both_handlers.sends[0]["view"])
     wait(debug_logs.flush())
-    document = stored()[0]
+    document = loki.documents[0]
 
-    assert fields["Guild Id"] == "77"
+    assert "By <@8> in `77`" in card
     assert document["guild_id"] == "77"
     assert document["user_id"] == "8"
     assert document["channel_id"] == "9"
@@ -443,98 +344,6 @@ def test_an_error_still_routes_to_the_error_channel(both_handlers):
     logging.getLogger().error("boom", extra={"guild_id": 1})
 
     assert len(both_handlers.sends) == 1
-
-
-def run_export(channel, day=None):
-    """Drives the cog's task body without starting its loop."""
-    import asyncio
-    from types import SimpleNamespace
-
-    from app.core.jobs import Analytics
-
-    bot = SimpleNamespace(
-        config=SimpleNamespace(ADMIN_LOGS_FILES_CHANNEL_ID=7),
-        get_channel=lambda _id: channel,
-    )
-    return asyncio.get_event_loop().run_until_complete(
-        Analytics.export_daily_logs.coro(SimpleNamespace(bot=bot))
-    )
-
-
-def test_the_daily_export_posts_yesterday_to_the_files_channel():
-    sends = []
-
-    class Channel:
-        async def send(self, content, file=None):
-            sends.append((content, file))
-
-    yesterday = logs_archive.previous_day()
-    wait(
-        data().guild_logs.insert_logs(
-            [
-                debug_logs.build_document(
-                    level="ERROR", message="yesterday's failure", ts=yesterday
-                )
-            ]
-        )
-    )
-
-    run_export(Channel())
-
-    assert len(sends) == 1
-    content, sent_file = sends[0]
-    assert yesterday.strftime("%Y-%m-%d") in content
-    assert sent_file.filename.endswith(".jsonl.gz")
-
-
-def test_a_quiet_day_posts_nothing_at_all():
-    """An empty file every morning is noise that trains people to ignore it."""
-    sends = []
-
-    class Channel:
-        async def send(self, content, file=None):
-            sends.append(content)
-
-    run_export(Channel())
-
-    assert sends == []
-
-
-def test_a_missing_channel_does_not_raise():
-    assert run_export(None) is None
-
-
-def test_the_export_failing_never_takes_down_the_loop(monkeypatch):
-    class Channel:
-        async def send(self, content, file=None):
-            raise RuntimeError("discord is down")
-
-    wait(
-        data().guild_logs.insert_logs(
-            [
-                debug_logs.build_document(
-                    level="INFO", message="something", ts=logs_archive.previous_day()
-                )
-            ]
-        )
-    )
-
-    assert run_export(Channel()) is None
-
-
-def test_the_export_message_exists_in_both_locales():
-    """Copy lives in YAML, so the pt-br half cannot silently go missing."""
-    day = datetime(2026, 8, 20, tzinfo=timezone.utc)
-
-    english = logs_archive.build_message(day, 5, "en-us")
-    portuguese = logs_archive.build_message(day, 5, "pt-br")
-
-    assert "2026-08-20" in english and "2026-08-20" in portuguese
-    assert "5" in english and "5" in portuguese
-    assert english != portuguese
-    for rendered in (english, portuguese):
-        assert "texts.admin_logs" not in rendered
-        assert "—" not in rendered and "–" not in rendered
 
 
 def test_every_field_the_sink_builds_is_a_column_the_index_stores():
@@ -547,6 +356,23 @@ def test_every_field_the_sink_builds_is_a_column_the_index_stores():
     assert persisted <= set(tools_store.COLUMNS), (
         f"not indexable: {persisted - set(tools_store.COLUMNS)}"
     )
+
+
+def test_an_error_whose_card_cannot_be_read_still_reaches_the_sink(monkeypatch):
+    """An error's line carries what its card says it is, and when the card cannot be
+    read the line is kept without it, never lost."""
+    record = logging.LogRecord("app", logging.ERROR, __file__, 1, "boom", None, None)
+    assert record_fields(record)["error"] == "boom"
+
+    def unreadable(*_args, **_kwargs):
+        raise RuntimeError("the registry is not loaded")
+
+    monkeypatch.setattr(app_logger, "error_facts", unreadable)
+
+    fields = record_fields(record)
+
+    assert fields["message"] == "boom"
+    assert "error" not in fields
 
 
 def reading(reads):
@@ -580,7 +406,7 @@ async def wait_for(predicate, timeout=2.0):
     return predicate()
 
 
-async def test_a_log_reaches_mongo_without_waiting_for_any_tick(writer):
+async def test_a_log_reaches_the_log_sink_without_waiting_for_any_tick(writer, loki):
     """The whole point of the writer: no poll interval stands between a line
     being logged and it being queryable.
 
@@ -590,40 +416,38 @@ async def test_a_log_reaches_mongo_without_waiting_for_any_tick(writer):
     handler = install_handler()
     handler.emit(make_record("written straight away", level=logging.ERROR))
 
-    assert await wait_for(lambda: len(stored()) == 1), "record never reached Mongo"
-    assert stored()[0]["message"] == "written straight away"
+    assert await wait_for(lambda: len(loki.documents) == 1), "never reached Loki"
+    assert loki.messages == ["written straight away"]
 
 
-async def test_a_line_logged_on_another_thread_wakes_the_writer(writer):
+async def test_a_line_logged_on_another_thread_wakes_the_writer(writer, loki):
     """`logging` runs on the thread that called it; the writer lives on the loop."""
     handler = install_handler()
     await asyncio.to_thread(
         handler.emit, make_record("from a worker", level=logging.INFO)
     )
 
-    assert await wait_for(lambda: len(stored()) == 1), "record never reached Mongo"
+    assert await wait_for(lambda: len(loki.documents) == 1), "never reached Loki"
 
 
-async def test_a_burst_is_written_in_batches_not_one_document_at_a_time(
-    monkeypatch, writer
-):
+def loki_values(request):
+    return [value for stream in request.streams for value in stream["values"]]
+
+
+async def test_a_burst_is_written_in_batches_not_one_document_at_a_time(writer, loki):
     """A busy on_message must not cost one round trip per line."""
-    batches = []
-
-    async def insert_logs(docs):
-        batches.append(len(docs))
-
-    monkeypatch.setattr(data().guild_logs, "insert_logs", insert_logs)
-
     for index in range(600):
         debug_logs.record(debug_logs.build_document(level="INFO", message=f"L{index}"))
 
-    assert await wait_for(lambda: sum(batches) == 600), f"only wrote {sum(batches)}"
-    assert len(batches) < 600, "every document went out on its own round trip"
-    assert max(batches) <= constants.DEBUG_LOGS_FLUSH_BATCH
+    assert await wait_for(lambda: len(loki.documents) == 600), (
+        f"only pushed {len(loki.documents)}"
+    )
+    pushes = [len(loki_values(request)) for request in loki.accepted]
+    assert len(pushes) < 600, "every line went out on its own round trip"
+    assert max(pushes) <= constants.DEBUG_LOGS_FLUSH_BATCH
 
 
-async def test_stopping_the_writer_drains_what_is_still_queued():
+async def test_stopping_the_writer_drains_what_is_still_queued(loki):
     """Shutdown must not drop the last lines before the process goes away."""
     debug_logs.start_writer()
     for index in range(5):
@@ -631,166 +455,314 @@ async def test_stopping_the_writer_drains_what_is_still_queued():
 
     await debug_logs.stop_writer()
 
-    assert len(stored()) == 5
+    assert loki.messages == [f"L{index}" for index in range(5)]
 
 
-async def test_a_failing_write_leaves_the_writer_alive(monkeypatch, capsys, writer):
+@pytest.fixture
+def short_backoff(monkeypatch):
+    """Loki's backoff in hundredths of a second, so a test waits it out."""
+    monkeypatch.setattr(Observability, "LOKI_BACKOFF_SECONDS", (0.05, 0.2))
+    return Observability.LOKI_BACKOFF_SECONDS
+
+
+async def test_a_failing_write_leaves_the_writer_alive(
+    capsys, writer, loki, short_backoff
+):
     """One bad batch must not silently end logging for the rest of the process."""
-
-    async def refuse(docs):
-        raise ConnectionError("mongo is down")
-
-    monkeypatch.setattr(data().guild_logs, "insert_logs", refuse)
+    loki.answers = [requests.ConnectionError("loki is down")]
     debug_logs.record(debug_logs.build_document(level="ERROR", message="first"))
     assert await wait_for(lambda: debug_logs.stats()["failed"] == 1)
 
-    monkeypatch.undo()
     debug_logs.record(debug_logs.build_document(level="INFO", message="after recovery"))
 
-    assert await wait_for(
-        lambda: any(document["message"] == "after recovery" for document in stored())
-    )
+    assert await wait_for(lambda: "after recovery" in loki.messages)
+    assert loki.messages == ["first", "after recovery"], "the held line went first"
     assert debug_logs.writer_running()
-    assert "mongo is down" in capsys.readouterr().err
+    assert "loki is down" in capsys.readouterr().err
 
 
-async def test_the_daily_file_is_posted_naming_its_day_without_a_colon(tmp_path):
-    """The daily log file's line names its day the way the structured export names its own.
+@pytest.mark.parametrize(
+    "refusal", [429, 503, requests.ConnectionError("loki is unreachable")]
+)
+async def test_loki_refusing_for_a_while_keeps_the_lines_and_waits_before_trying_again(
+    loki, short_backoff, refusal
+):
+    """A push Loki refuses for a while (429, a 5xx, the network) keeps its lines and
+    waits the backoff, doubling, before trying them again; nothing is counted lost."""
+    loki.answers = [refusal, refusal]
+    debug_logs.record(debug_logs.build_document(level="INFO", message="kept"))
 
-    The structured export and the backup lines drop the colon after "for" in this wave; the
-    line the rotating handler posts with the daily file, and the one `/admin logs` answers
-    with when it finds that file again, still read "Here is my log file for: **date**!".
+    await debug_logs.flush()
+    await debug_logs.flush()
 
-    Guaranteed: both read "Here is my log file for **date**!", and `/admin logs` still finds
-    the file by its date.
-    """
-    channel = SimpleNamespace(send=AsyncMock())
-    handler = CustomTimedRotatingFileHandler(
-        str(tmp_path / "keiko_log.log"), when="MIDNIGHT"
-    )
-    handler.bot = SimpleNamespace(
-        get_channel=lambda channel_id: channel,
-        config=SimpleNamespace(ADMIN_LOGS_FILES_CHANNEL_ID=1),
-        loop=asyncio.get_running_loop(),
-    )
-    handler.emit(logging.makeLogRecord({"msg": "a line of the day"}))
+    assert len(loki.attempts) == 1, "the second flush waited the backoff"
+    assert debug_logs.stats()["held"] == 1
+    assert 0 < debug_logs.retry_in() <= short_backoff[0]
 
-    handler.doRollover()
-    await asyncio.sleep(0)
+    await asyncio.sleep(short_backoff[0])
+    await debug_logs.flush()
+
+    assert len(loki.attempts) == 2
+    assert short_backoff[0] < debug_logs.retry_in() <= short_backoff[1], "it doubled"
+
+    await asyncio.sleep(short_backoff[0] * 2)
+    await debug_logs.flush()
+
+    assert loki.messages == ["kept"]
+    assert debug_logs.stats()["held"] == 0
+    assert debug_logs.stats()["dropped_last_hour"] == 0
+    assert debug_logs.stats()["last_success_at"] is not None
+
+
+async def test_loki_refusing_for_good_drops_the_lines_and_counts_them_by_status(
+    loki, capsys
+):
+    """A push Loki refuses for good (a 400: a line too old or too long) is dropped,
+    counted by status and as lost this hour, and the next lines still go."""
+    loki.answers = [400]
+    for message in ("refused", "also refused"):
+        debug_logs.record(debug_logs.build_document(level="INFO", message=message))
+
+    await debug_logs.flush()
+    debug_logs.record(debug_logs.build_document(level="INFO", message="accepted"))
+    await debug_logs.flush()
+
+    stats = debug_logs.stats()
+    assert loki.messages == ["accepted"]
+    assert (stats["rejected"], stats["rejected_by_reason"]) == (2, {"400": 2})
+    assert stats["dropped_last_hour"] == 2
+    assert stats["held"] == 0
+    assert "400" in capsys.readouterr().err
+
+
+async def test_a_line_reaches_loki_in_its_stream_with_the_ids_to_filter_by(
+    monkeypatch,
+):
+    """Labels are the few values a stream is chosen by: the app, the environment, the
+    level and the source; the ids an investigation filters by travel as metadata,
+    and the line is the whole document."""
+    loki = FakeLoki.install(monkeypatch, environment="prod")
+    handler = install_handler()
+
+    with trace_scope("block_links", guild_id="99", user_id="7", source="slash") as run:
+        handler.emit(make_record("inside the flow", level=logging.WARNING))
+    await debug_logs.flush()
+
+    (request,) = loki.accepted
+    assert request.url == "https://logs-prod-000.grafana.example/loki/api/v1/push"
+    assert request.headers["Content-Encoding"] == "gzip"
+    assert request.auth == ("123456", "glc-not-a-token")
+    assert loki.streams() == [
+        {"app": "keiko", "env": "prod", "level": "WARNING", "source": "slash"}
+    ]
+    _nanoseconds, line, metadata = loki.values()[0]
+    assert json.loads(line)["message"] == "inside the flow"
+    assert metadata["trace_id"] == run.id
+    assert metadata["session_id"] == run.session_id
+    assert (metadata["guild_id"], metadata["user_id"]) == ("99", "7")
+
+
+async def test_without_loki_nothing_is_pushed_and_the_queue_still_empties(monkeypatch):
+    """Without the Loki parameters the lines stay on stdout and in the hourly files:
+    nothing is pushed, and the queue never fills up waiting for a push."""
+    loki = FakeLoki.install(monkeypatch)
+    debug_logs.configure(SimpleNamespace(is_prod=lambda: False))
+    debug_logs.record(debug_logs.build_document(level="INFO", message="local only"))
+
+    await debug_logs.flush()
+
+    assert loki.attempts == []
+    assert debug_logs.stats()["queue_depth"] == 0
+
+
+def test_a_line_logged_through_the_wrapper_names_its_caller(loki):
+    """`logger.info` and its siblings are wrappers: the line names the module, the
+    function and the line that called them, never the wrapper's own."""
+    from app import logger as keiko_logger
+
+    handler = install_handler()
+    logging.getLogger().addHandler(handler)
+    try:
+        expected = sys._getframe().f_lineno + 1
+        keiko_logger.info("from the caller")
+        keiko_logger.warn("a warning from the caller")
+        keiko_logger.error("an error from the caller")
+    finally:
+        logging.getLogger().removeHandler(handler)
+    wait(debug_logs.flush())
+
+    assert [
+        (document["module"], document["function"], document["line"])
+        for document in loki.documents
+    ] == [
+        (
+            "test_debug_logs.py",
+            "test_a_line_logged_through_the_wrapper_names_its_caller",
+            line,
+        )
+        for line in (expected, expected + 1, expected + 2)
+    ]
+
+
+def created_at(moment):
+    """A record made at `moment`, as `logging` stamps it."""
+    record = make_record(f"logged at {moment:%H:%M}")
+    record.created = moment.timestamp()
+    return record
+
+
+@pytest.fixture
+def hourly(tmp_path):
+    """The hourly files handler on a folder of its own, installed as the process does."""
+    handler = HourlyLogFiles(tmp_path / "logs")
+    logging.getLogger().addHandler(handler)
+    yield handler
+    logging.getLogger().removeHandler(handler)
     handler.close()
 
-    line = channel.send.call_args.args[0]
-    assert line.startswith(":package: Here is my log file for **")
-    assert line.endswith("**!")
+
+def lines_in(payload):
+    return [json.loads(line) for line in gzip.decompress(payload).splitlines()]
 
 
-async def test_admin_logs_finds_the_file_and_names_its_day_without_a_colon():
-    posted = SimpleNamespace(
-        content=":package: Here is my log file for **2026-10-01**!",
-        attachments=[
-            SimpleNamespace(
-                url="https://cdn.discordapp.com/keiko_log.log", filename="keiko_log.log"
-            )
-        ],
+R2_SETTINGS = r2.Settings(
+    endpoint=R2_CONFIG["R2_ENDPOINT"],
+    bucket=R2_CONFIG["R2_BUCKET"],
+    access_key_id=R2_CONFIG["R2_ACCESS_KEY_ID"],
+    secret_access_key=R2_CONFIG["R2_SECRET_ACCESS_KEY"],
+)
+
+
+HOUR = datetime(2026, 12, 10, 13, tzinfo=timezone.utc)
+
+
+def test_each_hour_is_one_file_gzipped_and_uploaded_with_its_record_count(
+    hourly, monkeypatch
+):
+    """Every line goes to the file of its UTC hour; once the hour ends, the file is
+    gzipped and uploaded to R2 under its day, with its record count as metadata, and
+    the hour under way stays open on disk."""
+    bucket = FakeS3.install(monkeypatch)
+    for minute in (10, 50):
+        hourly.emit(created_at(HOUR + timedelta(minutes=minute)))
+    hourly.emit(created_at(HOUR + timedelta(hours=1, minutes=5)))
+
+    shipped = logs_archive.ship_hours(
+        hourly.directory, R2_SETTINGS, HOUR + timedelta(hours=1), HOUR
     )
 
-    async def history(limit=None):
-        yield posted
+    key = "logs/2026/12/10/keiko_logs_2026-12-10T13.jsonl.gz"
+    assert bucket.keys() == [key]
+    assert bucket.metadata(key) == {"records": "2"}
+    assert [line["message"] for line in lines_in(bucket.body(key))] == [
+        "logged at 13:10",
+        "logged at 13:50",
+    ]
+    assert (shipped.folded, shipped.uploaded, shipped.failure) == (1, 1, None)
+    assert sorted(path.name for path in hourly.directory.glob("*.jsonl")) == [
+        "keiko_logs_2026-12-10T14.jsonl"
+    ], "the hour under way is still being written"
 
-    channel = MagicMock(spec=discord.TextChannel, history=history)
-    interaction = SimpleNamespace(
-        client=SimpleNamespace(
-            get_channel=lambda channel_id: channel,
-            config=SimpleNamespace(ADMIN_LOGS_FILES_CHANNEL_ID=1),
-        ),
-        followup=SimpleNamespace(send=AsyncMock()),
+
+def test_an_hour_that_fails_to_upload_stays_and_goes_at_the_next_pass(
+    hourly, monkeypatch, capsys
+):
+    """An upload R2 refuses keeps the file, says so on stderr without logging, and the
+    next pass uploads it."""
+    bucket = FakeS3.install(monkeypatch)
+    bucket.failure = ConnectionError("r2 is down")
+    hourly.emit(created_at(HOUR))
+    hourly.close_hours_before(HOUR + timedelta(hours=1))
+
+    failed = logs_archive.ship_hours(
+        hourly.directory, R2_SETTINGS, HOUR + timedelta(hours=1), HOUR
+    )
+    bucket.failure = None
+    shipped = logs_archive.ship_hours(
+        hourly.directory, R2_SETTINGS, HOUR + timedelta(hours=2), HOUR
     )
 
-    await send_log_file_from_channel_by_date("2026-10-01", interaction)
+    assert "r2 is down" in failed.failure and "r2 is down" in capsys.readouterr().err
+    assert (shipped.uploaded, shipped.failure) == (1, None)
+    assert bucket.keys() == ["logs/2026/12/10/keiko_logs_2026-12-10T13.jsonl.gz"]
 
-    assert interaction.followup.send.await_args.args[0] == (
-        ":page_facing_up: Here is my log file for **2026-10-01**! "
-        "https://cdn.discordapp.com/keiko_log.log"
+
+def test_an_hour_written_again_after_a_restart_is_uploaded_whole(hourly, monkeypatch):
+    """A restart inside an hour ships the partial hour at the stop and the rest at the
+    end of the hour: R2 keeps one object per hour, with every line of both."""
+    bucket = FakeS3.install(monkeypatch)
+    hourly.emit(created_at(HOUR + timedelta(minutes=10)))
+    hourly.close_hours_before(HOUR + timedelta(hours=1))
+    logs_archive.ship_hours(
+        hourly.directory, R2_SETTINGS, HOUR + timedelta(hours=1), HOUR
     )
 
-
-def files_channel_answering(*messages):
-    async def history(limit=None):
-        for message in messages:
-            yield message
-
-    return SimpleNamespace(
-        client=SimpleNamespace(
-            get_channel=lambda channel_id: MagicMock(
-                spec=discord.TextChannel, history=history
-            ),
-            config=SimpleNamespace(ADMIN_LOGS_FILES_CHANNEL_ID=1),
-        ),
-        followup=SimpleNamespace(send=AsyncMock()),
+    hourly.emit(created_at(HOUR + timedelta(minutes=40)))
+    hourly.close_hours_before(HOUR + timedelta(hours=1))
+    logs_archive.ship_hours(
+        hourly.directory, R2_SETTINGS, HOUR + timedelta(hours=1), HOUR
     )
 
+    key = "logs/2026/12/10/keiko_logs_2026-12-10T13.jsonl.gz"
+    assert bucket.metadata(key) == {"records": "2"}
+    assert [line["message"] for line in lines_in(bucket.body(key))] == [
+        "logged at 13:10",
+        "logged at 13:40",
+    ]
 
-async def test_admin_logs_answers_with_the_daily_log_never_the_backup_of_that_day():
-    """`/admin logs <date>` answers with that day's log file, whatever else names the day.
 
-    Broke as: the lookup answered with the first message whose text held the date, and
-    the daily backup's message names its date too, so for today it answered with the
-    sealed backup's link. Shared behaviour: `send_log_file_from_channel_by_date`
-    (`app/commands/admin/service.py`) over the logs files channel the backup and the archive share.
-    Guaranteed: only a file named like a daily log is an answer.
-    """
-    interaction = files_channel_answering(
-        SimpleNamespace(
-            content=":lock: Here is my encrypted database backup for **2026-10-01**!",
-            attachments=[
-                SimpleNamespace(
-                    url="https://cdn.discordapp.com/keiko_backup_2026-10-01.zip.age",
-                    filename="keiko_backup_2026-10-01.zip.age",
-                )
-            ],
-        ),
-        SimpleNamespace(
-            content=":package: Here is my log file for **2026-10-01**!",
-            attachments=[
-                SimpleNamespace(
-                    url="https://cdn.discordapp.com/keiko_logs_2026-10-01.jsonl.gz",
-                    filename="keiko_logs_2026-10-01.jsonl.gz",
-                )
-            ],
-        ),
+def test_uploaded_files_go_after_48_hours_and_the_others_after_7_days(
+    hourly, monkeypatch
+):
+    """A local file stays 48 hours once R2 holds it; one that never reached R2 (no R2,
+    or R2 failing) stays 7 days, so the disk never fills."""
+    bucket = FakeS3.install(monkeypatch)
+    for hours_ago in (49, 47):
+        hourly.emit(created_at(HOUR - timedelta(hours=hours_ago)))
+    hourly.close_hours_before(HOUR)
+    uploaded = logs_archive.ship_hours(hourly.directory, R2_SETTINGS, HOUR, HOUR)
+    for days_ago in (8, 6):
+        hourly.emit(created_at(HOUR - timedelta(days=days_ago)))
+    hourly.close_hours_before(HOUR)
+
+    shipped = logs_archive.ship_hours(hourly.directory, None, HOUR, HOUR)
+
+    kept = sorted(path.name for path in hourly.directory.rglob("*.jsonl.gz"))
+    assert kept == [
+        "keiko_logs_2026-12-04T13.jsonl.gz",
+        "keiko_logs_2026-12-08T14.jsonl.gz",
+    ]
+    assert (uploaded.deleted, shipped.deleted) == (1, 1)
+    assert len(bucket.keys()) == 2, "R2 keeps what the disk let go"
+    assert (
+        Observability.LOG_FILES_KEPT_HOURS,
+        Observability.LOG_FILES_UNSENT_DAYS,
+    ) == (48, 7)
+
+
+def test_loki_and_the_hourly_file_hold_exactly_the_line_the_sink_received(hourly, loki):
+    """Loki and the hourly files are written from the same document the sink queue
+    receives, so what the privacy scenario proves of that queue (no accepted value,
+    no refused value, no typed text) holds for Loki and for every file in R2."""
+    handler = install_handler()
+    record = created_at(HOUR + timedelta(minutes=5))
+    handler.emit(record)
+    hourly.emit(record)
+    queued = debug_logs.drain()
+    for document in queued:
+        debug_logs.record(document)
+
+    wait(debug_logs.flush())
+
+    (written,) = (
+        (hourly.directory / HourlyLogFiles.file_name(HOUR)).read_text().splitlines()
     )
-
-    await send_log_file_from_channel_by_date("2026-10-01", interaction)
-
-    assert interaction.followup.send.await_args.args[0].endswith(
-        "https://cdn.discordapp.com/keiko_logs_2026-10-01.jsonl.gz"
+    assert (
+        json.loads(written)
+        == loki.documents[0]
+        == json.loads(debug_logs.line_of(queued[0]))
     )
-
-
-async def test_admin_logs_skips_a_message_that_carries_no_file():
-    """Broke as: a backup summary posted without a file names its date, and the lookup read
-    `message.attachments[0]` and raised IndexError instead of reading on."""
-    interaction = files_channel_answering(
-        SimpleNamespace(
-            content=":lock: Here is my encrypted database backup for **2026-10-01**!",
-            attachments=[],
-        ),
-        SimpleNamespace(
-            content=":package: Here is my log file for **2026-10-01**!",
-            attachments=[
-                SimpleNamespace(
-                    url="https://cdn.discordapp.com/keiko_log.log",
-                    filename="keiko_log.log",
-                )
-            ],
-        ),
-    )
-
-    await send_log_file_from_channel_by_date("2026-10-01", interaction)
-
-    assert interaction.followup.send.await_args.args[0].endswith(
-        "https://cdn.discordapp.com/keiko_log.log"
-    )
+    assert record_fields(record)["ts"] == HOUR + timedelta(minutes=5)
 
 
 TEN_MB = 10 * 1024 * 1024
@@ -883,13 +855,23 @@ SECRET = "sk-not-for-discord"
 RECIPIENT = IDENTITY.to_public()
 
 
+def sent_as_files(content, file, view, files):
+    """A message as the pairs of what it says and each file it carries: a files card
+    says its texts with its first file."""
+    if view is None:
+        return [(content, file)] if file is not None else [(content, None)]
+
+    said = "\n".join(card_texts(view))
+    return [(said if index == 0 else None, sent) for index, sent in enumerate(files)]
+
+
 class Channel:
     def __init__(self, limit=TEN_MB):
         self.guild = SimpleNamespace(filesize_limit=limit)
         self.sends = []
 
-    async def send(self, content=None, file=None):
-        self.sends.append((content, file))
+    async def send(self, content=None, file=None, view=None, files=()):
+        self.sends.extend(sent_as_files(content, file, view, files))
 
     def history(self, limit=100, before=None, **kwargs):
         """A channel with nothing older on it: the retention suite covers what is."""
@@ -910,7 +892,15 @@ async def run_backup(channel, public_key=PUBLIC_KEY):
         get_channel=lambda _id: channel,
         user=SimpleNamespace(id=4242),
     )
-    return await Analytics.post_daily_backup.coro(SimpleNamespace(bot=bot))
+    return await run_night(bot)
+
+
+async def run_night(bot):
+    """The night's backup, then the pass that archives the months and posts the
+    night's files card, as the cog runs them."""
+    night = SimpleNamespace(bot=bot, backup=None)
+    await Analytics.post_daily_backup.coro(night)
+    return await Analytics.archive_months.coro(night)
 
 
 @pytest.fixture
@@ -955,6 +945,11 @@ def stored_databases(deps):
     )
     client.guild.logs.insert_one({"_id": ObjectId(), "message": "a debug line"})
     return SimpleNamespace(server_id="1")
+
+
+def as_posted(payload):
+    """`payload` as a channel receives a file, to read it the way a posted one is read."""
+    return SimpleNamespace(fp=io.BytesIO(payload))
 
 
 def files_in(sent):
@@ -1041,12 +1036,7 @@ async def test_one_file_holds_every_collection(stored_databases):
         "keiko.settings": 1,
         "reminders.birthdays": 1,
     }
-    assert content == fill(
-        ml("texts.admin_logs.daily_backup", "en-us"),
-        date=today(),
-        collections=8,
-        documents=9,
-    )
+    assert "-# 8 collections and 9 documents" in content.splitlines()
 
 
 async def test_documents_come_back_with_their_ids_and_types(stored_databases):
@@ -1187,6 +1177,17 @@ def test_expiring_collections_are_packed_after_the_settings(stored_databases, de
     )
 
 
+async def test_the_backup_carries_the_run_log(stored_databases):
+    """The runs are kept for good in Mongo alone, so the nightly backup copies them
+    with the rest of the events."""
+    analytics.record(
+        "command.finished", guild_id="1", props={"kind": "slash", "outcome": "ran"}
+    )
+    await analytics.flush()
+
+    assert ("events", "commands") in logs_archive.backed_up_collections()
+
+
 async def test_a_backup_over_the_limit_is_packed_into_files_under_it(
     stored_databases, deps
 ):
@@ -1254,48 +1255,45 @@ async def test_the_settings_go_out_when_only_they_fit_under_the_limit(
         "reminders/birthdays.jsonl",
     } <= sent, "the settings were left out with the analytics"
     assert "guild/analytics_events.jsonl" not in sent
-    assert "guild.analytics_events" in channel.sends[0][0], "the summary names it"
+    assert "guild.analytics_events" in channel.sends[0][0], "the files card names it"
     assert "guild.analytics_events" in caplog.text
 
 
-@pytest.mark.parametrize(
-    "locale, counted",
-    [
-        ("en-us", "(3 collections, 12 documents)"),
-        ("pt-br", "(3 coleções, 12 documentos)"),
-    ],
-)
-def test_the_summary_counts_what_went_and_names_what_was_left_out(locale, counted):
-    """The backup summary's two lines read two different values.
+async def test_the_summary_counts_what_went_and_names_what_was_left_out():
+    """The backup's item on the files card reads two different values.
 
     Broke as: both lines read one fact, `$collections`, declared a number: the
     first line got how many collections went, the line of what was left out got
     their names, so a value of the wrong kind was one rename away from either
-    line. Shared behaviour: `logs_archive.build_summary` and the global facts
-    `collections` and `skipped_collections` of `app/core/global.yml`. Consumer
-    that exposed it: the facts audit of the copy. Guaranteed: in both languages
-    the first line counts the collections and documents that went, the last
-    line names each collection left out, and no `$` name is left unfilled.
+    line. Shared behaviour: `logs_archive.backup_kept` and the files card of
+    `logs_archive.post_files_card`. Consumer that exposed it: the facts audit of
+    the copy. Guaranteed: the backup's item counts the collections and documents
+    that went, says how many files carry it, and names each collection left out as
+    a problem, with the way to copy it still.
     """
+    now = datetime(2026, 11, 16, 1, 0, tzinfo=timezone.utc)
     files = [
         logs_archive.BackupFile("a.zip", b"", {"guild.cogs": 3, "guild.settings": 2}),
         logs_archive.BackupFile("b.zip", b"", {"guild.members": 7}),
     ]
-
-    summary = logs_archive.build_summary(
-        datetime(2026, 11, 16, 3, 0, tzinfo=timezone.utc),
-        files,
-        ["events.messages", "guild.logs"],
-        locale,
+    backup = logs_archive.backup_kept(
+        now, files, "channel", ["events.messages", "guild.logs"]
+    )
+    channel = Channel()
+    bot = SimpleNamespace(
+        config=SimpleNamespace(ADMIN_LOGS_FILES_CHANNEL_ID=7),
+        get_channel=lambda _id: channel,
     )
 
-    went, _parts, left_out = summary.splitlines()
-    assert counted in went
-    assert "`events.messages`, `guild.logs`" in left_out
-    assert left_out.startswith(
-        ml("texts.admin_logs.daily_backup_skipped", locale).split("$")[0]
+    assert await logs_archive.post_files_card(bot, now, backup, [])
+
+    said = channel.sends[0][0].splitlines()
+    assert "-# 3 collections and 12 documents" in said
+    assert "-# In 2 files, one per message" in said
+    assert (
+        "> ⚠️ Left out of the backup, too large for this channel: `events.messages` "
+        "and `guild.logs`. A manual `mongodump` still copies them" in said
     )
-    assert "$" not in summary
 
 
 async def test_a_failing_pass_is_an_error_and_never_takes_down_the_loop(
@@ -1385,13 +1383,207 @@ async def test_without_a_valid_public_key_nothing_is_read_or_posted(
     assert "never posted unencrypted" in caplog.text
 
 
-class MonthChannel:
+def bot_with_r2(channel, public_key=PUBLIC_KEY):
+    """A bot whose configuration names an R2 bucket, the files channel and the key."""
+    return SimpleNamespace(
+        config=SimpleNamespace(
+            ADMIN_LOGS_FILES_CHANNEL_ID=7, BACKUP_AGE_PUBLIC_KEY=public_key, **R2_CONFIG
+        ),
+        get_channel=lambda _id: channel,
+        user=SimpleNamespace(id=4242),
+        guilds=[],
+    )
+
+
+class CardChannel:
+    """The logs files channel as a card reaches it: every message with its view and
+    its files."""
+
     def __init__(self, limit=TEN_MB):
         self.guild = SimpleNamespace(filesize_limit=limit)
-        self.sends = []
+        self.posted = []
 
-    async def send(self, content=None, file=None):
-        self.sends.append((content, file))
+    async def send(self, **message):
+        self.posted.append(message)
+
+
+NIGHT = datetime(2026, 12, 10, 1, 30, tzinfo=timezone.utc)
+
+
+async def test_with_r2_the_files_card_links_each_file_and_counts_the_logs(
+    monkeypatch,
+):
+    """With R2 the night's one card links the backup and each archived month for
+    download, counts the day before's logs from the records each hourly object
+    carries, and the message carries no file."""
+    bucket = FakeS3.install(monkeypatch)
+    for hour, records in ((3, "1200"), (4, "4")):
+        key = r2.log_key(datetime(2026, 12, 9, hour, tzinfo=timezone.utc))
+        bucket.objects[key] = SimpleNamespace(
+            bucket="keiko-test", body=b"", metadata={"records": records}
+        )
+    backup = logs_archive.Kept(
+        "backup",
+        "r2",
+        "kept",
+        key=r2.backup_key(NIGHT),
+        collections=44,
+        documents=2847,
+    )
+    november = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    month = logs_archive.Kept(
+        "events", "r2", "kept", key=r2.events_key(november), events=380
+    )
+    channel = CardChannel()
+
+    await logs_archive.post_files_card(
+        bot_with_r2(channel), NIGHT, backup, [(november, month)]
+    )
+
+    [posted] = channel.posted
+    assert card_texts(posted["view"])[1:5] == [
+        "Stored in R2 `keiko-test`",
+        "-# Download links last 7 days",
+        "💾 **Backup of December 10**\n-# 44 collections and 2,847 documents\n"
+        "-# Sealed with age and kept 30 days",
+        "🗂️ **Logs of December 9**\n-# 1,204 records in 2 hourly files\n"
+        "-# Kept 90 days and searchable for 14",
+    ]
+    assert [
+        item.label
+        for item in walk_items(posted["view"])
+        if isinstance(item, discord.ui.Button) and item.url
+    ] == ["Download", "Download"]
+    assert "files" not in posted
+
+
+async def test_without_r2_the_files_card_carries_each_file_under_the_limit():
+    """Without R2 the night's one card shows each file inside it, the message carries
+    those same files, and a part that would take the message over the channel's
+    upload limit follows in a message of its own."""
+    channel = CardChannel(limit=150)
+    files = [
+        logs_archive.BackupFile(
+            f"keiko_backup_2026-12-10_{part}-of-2.zip.age", b"x" * 60, {"guild.cogs": 1}
+        )
+        for part in (1, 2)
+    ]
+    backup = logs_archive.backup_kept(NIGHT, files, "channel")
+    november = datetime(2026, 11, 1, tzinfo=timezone.utc)
+    month = logs_archive.month_kept(
+        november,
+        [logs_archive.ArchiveFile("keiko_events_2026-11.jsonl.gz.age", b"y" * 60, 9)],
+        "channel",
+    )
+    bot = SimpleNamespace(
+        config=SimpleNamespace(ADMIN_LOGS_FILES_CHANNEL_ID=7),
+        get_channel=lambda _id: channel,
+    )
+
+    await logs_archive.post_files_card(bot, NIGHT, backup, [(november, month)])
+
+    card, *after = channel.posted
+    shown = [
+        item.media.url
+        for item in walk_items(card["view"])
+        if isinstance(item, discord.ui.File)
+    ]
+    carried = [sent.filename for sent in card["files"]]
+    assert carried == [
+        "keiko_backup_2026-12-10_1-of-2.zip.age",
+        "keiko_events_2026-11.jsonl.gz.age",
+    ]
+    assert shown == [f"attachment://{name}" for name in carried]
+    assert [message["file"].filename for message in after] == [
+        "keiko_backup_2026-12-10_2-of-2.zip.age"
+    ]
+
+
+async def test_with_r2_the_backup_is_one_sealed_object_with_every_collection(
+    stored_databases, deps, monkeypatch
+):
+    """With R2 the daily backup is one object under its day, sealed like the files
+    the channel gets: no parts and no collection left out, however large, its counts
+    as metadata, and nothing posted to the channel."""
+    for index in range(40):
+        deps.mongo_client.guild.analytics_events.insert_one(
+            {"_id": ObjectId(), "guild_id": str(index), "event": noise(1500)}
+        )
+    bucket = FakeS3.install(monkeypatch)
+    channel = Channel(limit=8 * 1024)
+
+    await Analytics.post_daily_backup.coro(SimpleNamespace(bot=bot_with_r2(channel)))
+
+    now = datetime.now(timezone.utc)
+    key = f"backups/{now:%Y/%m}/keiko_backup_{today()}.zip.age"
+    assert bucket.keys() == [key]
+    assert channel.sends == [], "the channel got a file R2 already keeps"
+    files = files_in(as_posted(bucket.body(key)))
+    assert {"guild/analytics_events.jsonl", "guild/settings.jsonl"} <= set(files)
+    counts = json.loads(files["manifest.json"])["collections"]
+    assert bucket.metadata(key) == {
+        "collections": str(len(counts)),
+        "documents": str(sum(counts.values())),
+    }
+    assert SECRET not in bucket.body(key).decode("latin-1")
+    with pytest.raises(pyrage.DecryptError):
+        pyrage.decrypt(bucket.body(key), [x25519.Identity.generate()])
+
+
+def backups_kept(events):
+    return [
+        {name: value for name, value in event["props"].items() if value is not None}
+        for event in events
+        if event["type"] == "job.files_kept" and event["props"]["kind"] == "backup"
+    ]
+
+
+def refused():
+    return discord.Forbidden(
+        type("Response", (), {"status": 403, "reason": "Forbidden"})(),
+        {"code": 50013, "message": "Missing Permissions"},
+    )
+
+
+class FilesChannel:
+    """The logs files channel: what is on it, what the backup sends to it, and what
+    each pass read of its history."""
+
+    def __init__(self, *posted, history_fails=False, history_fails_after=None):
+        self.guild = SimpleNamespace(filesize_limit=TEN_MB)
+        self.posted = list(posted)
+        self.history_fails = history_fails
+        self.history_fails_after = history_fails_after
+        self.sends = []
+        self.walks = []
+
+    async def send(self, content=None, file=None, view=None, files=()):
+        self.sends.extend(sent_as_files(content, file, view, files))
+
+    def history(self, limit=100, before=None, after=None, oldest_first=None):
+        """What Discord answers: what is still there between `after` and `before`,
+        oldest first when asked or when `after` is given, newest first otherwise."""
+        if self.history_fails:
+            raise refused()
+        oldest = oldest_first if oldest_first is not None else after is not None
+        walked = []
+        self.walks.append(walked)
+
+        async def walk():
+            ordered = sorted(
+                self.posted, key=lambda posted: posted.created_at, reverse=not oldest
+            )
+            for message in ordered:
+                inside = (before is None or message.created_at < before) and (
+                    after is None or message.created_at > after
+                )
+                if inside and not message.deleted:
+                    if len(walked) == self.history_fails_after:
+                        raise refused()
+                    walked.append(message)
+                    yield message
+
+        return walk()
 
 
 def bot_with(channel=None, guilds=(), public_key=PUBLIC_KEY):
@@ -1402,6 +1594,167 @@ def bot_with(channel=None, guilds=(), public_key=PUBLIC_KEY):
         get_channel=lambda _id: channel,
         guilds=list(guilds),
     )
+
+
+@pytest.mark.parametrize("where", ["r2", "channel", "channel refused"])
+async def test_the_night_records_where_its_backup_went_for_the_daily_report(
+    stored_databases, monkeypatch, analytics_events, where
+):
+    """Each night records where its backup went and how it ended, which is all the
+    daily report reads: kept in R2 at once; without R2, built when it is made and
+    kept in the channel only once the files card carrying it was posted, failed with
+    the error that refused the card."""
+    FakeS3.install(monkeypatch)
+    channel = FilesChannel()
+    bot = bot_with_r2(channel) if where == "r2" else bot_with(channel)
+    bot.user = SimpleNamespace(id=BOT_ID)
+    if where == "channel refused":
+
+        async def refuse(**_message):
+            raise refused()
+
+        channel.send = refuse
+
+    await run_night(bot)
+
+    *built, night = backups_kept(analytics_events)
+    assert [one["outcome"] for one in built] == ([] if where == "r2" else ["built"])
+    assert night == {
+        "kind": "backup",
+        "place": "r2" if where == "r2" else "channel",
+        "outcome": "failed" if where == "channel refused" else "kept",
+        "files": 1,
+        "collections": 8,
+        "documents": 9,
+        "events": 0,
+        **({"reason": type(refused()).__name__} if where == "channel refused" else {}),
+    }
+
+
+@pytest.mark.regression
+async def test_a_restart_between_the_backup_and_its_card_still_posts_the_backup(
+    stored_databases, analytics_events, monkeypatch
+):
+    """Broke as: without R2 the backup built at 01:00 waited in memory for the files
+    card of 01:30, so a restart between the two jobs lost the night's backup, with
+    nothing recorded and nothing to catch it up.
+    Shared behaviour: the night jobs of `Analytics` (`app/core/jobs.py`).
+    Exposed by: the architecture review of the merged logs and admin branch.
+    Guaranteed: the build is recorded as built, the process that boots after it
+    builds the lost night again and its files card carries it, and a night already
+    kept is never built twice."""
+    monkeypatch.setattr(constants, "BACKUP_HOUR", 0)
+    monkeypatch.setattr(constants, "BACKUP_MINUTE", 0)
+    monkeypatch.setattr(constants, "ANALYTICS_ARCHIVE_HOUR", 23)
+    monkeypatch.setattr(constants, "ANALYTICS_ARCHIVE_MINUTE", 59)
+    channel = FilesChannel()
+    bot = bot_with(channel)
+    bot.user = SimpleNamespace(id=BOT_ID)
+    boot = datetime.now(timezone.utc).replace(hour=0, minute=0, second=30)
+
+    await Analytics(bot).post_daily_backup()
+    await analytics.flush()
+    restarted = Analytics(bot)
+    await restarted.catch_up_night(boot)
+    await restarted.archive_months()
+    await analytics.flush()
+    await Analytics(bot).catch_up_night(boot)
+
+    outcomes = [night["outcome"] for night in backups_kept(analytics_events)]
+    carried = [sent.filename for _said, sent in channel.sends if sent is not None]
+    assert outcomes == ["built", "built", "kept"]
+    assert carried[0] == f"keiko_backup_{today()}.zip.age"
+
+
+BOT_ID = 4242
+
+
+SOMEONE_ELSE = 777
+
+
+PASS_AT = datetime(2026, 10, 6, 1, tzinfo=timezone.utc)
+
+
+def gone():
+    return discord.NotFound(
+        type("Response", (), {"status": 404, "reason": "Not Found"})(),
+        {"code": 10008, "message": "Unknown Message"},
+    )
+
+
+class Posted:
+    """A message already on the channel: who posted it, its files, how old it is (from
+    `now`, the real clock by default), and how its deletes go."""
+
+    def __init__(
+        self,
+        *filenames,
+        days_ago,
+        author_id=BOT_ID,
+        failures=0,
+        gone_already=False,
+        now=None,
+    ):
+        self.author = SimpleNamespace(id=author_id)
+        self.attachments = [SimpleNamespace(filename=name) for name in filenames]
+        self.created_at = (now or datetime.now(timezone.utc)) - timedelta(days=days_ago)
+        self.failures = failures
+        self.gone_already = gone_already
+        self.attempts = 0
+        self.deleted = False
+
+    @property
+    def name(self):
+        return " + ".join(attachment.filename for attachment in self.attachments)
+
+    async def delete(self):
+        self.attempts += 1
+        if self.gone_already:
+            self.deleted = True
+            raise gone()
+        if self.failures:
+            self.failures -= 1
+            raise refused()
+        self.deleted = True
+
+
+def still_there(posted):
+    return [message.name for message in posted if not message.deleted]
+
+
+def warnings_with(caplog, text):
+    return [record for record in caplog.records if text in record.getMessage()]
+
+
+async def test_with_r2_a_failing_upload_is_an_error_and_keeps_the_old_backups(
+    stored_databases, monkeypatch, caplog
+):
+    """An upload R2 refuses is an error that never stops the loop, and the channel's
+    old backups stay, since no new copy was kept."""
+    bucket = FakeS3.install(monkeypatch)
+    bucket.failure = ConnectionError("r2 is down")
+    old = Posted("keiko_backup_2026-09-01.zip.age", days_ago=31)
+    channel = FilesChannel(old)
+
+    with caplog.at_level(logging.WARNING):
+        await Analytics.post_daily_backup.coro(
+            SimpleNamespace(bot=bot_with_r2(channel))
+        )
+
+    failures = warnings_with(caplog, "Daily backup failed")
+    assert failures and failures[0].levelno == logging.ERROR
+    assert "r2 is down" in caplog.text
+    assert still_there([old]) == [old.name]
+    assert bucket.keys() == []
+
+
+class MonthChannel:
+    def __init__(self, limit=TEN_MB):
+        self.guild = SimpleNamespace(filesize_limit=limit)
+        self.sends = []
+
+    async def send(self, content=None, file=None, view=None, files=()):
+        self.sends.extend(sent_as_files(content, file, view, files))
 
 
 class Frozen(datetime):
@@ -1421,7 +1774,7 @@ def frozen_clock(monkeypatch):
 async def run_archive(channel, public_key=PUBLIC_KEY):
     """Drives the cog's task body without starting its loop."""
     bot = bot_with(channel, public_key=public_key)
-    return await Analytics.archive_months.coro(SimpleNamespace(bot=bot))
+    return await Analytics.archive_months.coro(SimpleNamespace(bot=bot, backup=None))
 
 
 def last_month():
@@ -1538,18 +1891,46 @@ async def test_each_months_events_go_out_in_one_file_with_one_message(deps):
     ], "October is still running and is not posted"
     (august, first), (content, sent) = channel.sends
     assert [line["_id"] for line in lines_of(first)] == [before["_id"]]
-    assert august == fill(
-        ml("texts.admin_logs.monthly_events", "en-us"), month="2026-08", count=1
-    )
-    assert content == fill(
-        ml("texts.admin_logs.monthly_events", "en-us"), month=label(), count=3
-    )
+    said = august.splitlines()
+    assert said[3:7] == [
+        "**🗃️ Events of August**",
+        "-# 1 event sealed with age",
+        f"**🗃️ Events of {last_month():%B}**",
+        "-# 3 events sealed with age",
+    ], "both months on the night's one card"
+    assert content is None
     assert [line["_id"] for line in lines_of(sent)] == [
         event["_id"] for event in inside
     ]
     assert "link" not in lines_of(sent)[1]["props"], (
         "a private prop left in the archive"
     )
+
+
+@pytest.mark.usefixtures("frozen_clock")
+async def test_with_r2_each_month_is_one_sealed_object_kept_for_good(deps, monkeypatch):
+    """With R2 each complete month is one object under `events/`, kept for good, with
+    its event count as metadata, marked as kept, and nothing posted to the channel."""
+    month = last_month()
+    inside = [
+        store_event(deps, month + timedelta(days=1)),
+        store_event(deps, month + timedelta(days=20), guild_id="2"),
+    ]
+    bucket = FakeS3.install(monkeypatch)
+    channel = MonthChannel(limit=5000)
+
+    await Analytics.archive_months.coro(
+        SimpleNamespace(bot=bot_with_r2(channel), backup=None)
+    )
+
+    key = f"events/keiko_events_{label()}.jsonl.gz.age"
+    assert bucket.keys() == [key], "August had no events and keeps no object"
+    assert channel.sends == []
+    assert bucket.metadata(key) == {"events": "2"}
+    assert [line["_id"] for line in lines_of(as_posted(bucket.body(key)))] == [
+        event["_id"] for event in inside
+    ]
+    assert {"2026-08", label()} <= posted_months(deps)
 
 
 @pytest.mark.usefixtures("frozen_clock")
@@ -1769,10 +2150,7 @@ async def test_a_month_over_the_upload_limit_goes_in_files_under_it(deps):
         f"keiko_events_{label()}_{index}-of-{len(parts)}.jsonl.gz.age"
         for index in range(1, len(parts) + 1)
     ]
-    assert (
-        fill(ml("texts.admin_logs.files_parts", "en-us"), files=len(parts))
-        in (channel.sends[0][0])
-    )
+    assert f"-# In {len(parts)} files, one per message" in channel.sends[0][0]
     assert [content for content, _part in channel.sends[1:]] == [None] * (
         len(parts) - 1
     )
@@ -1909,7 +2287,7 @@ async def test_measuring_never_creates_a_profile_and_never_undoes_a_forget(deps)
     profiles.insert_one(
         {"_id": "2", "joined_at": datetime(2026, 1, 2, tzinfo=timezone.utc)}
     )
-    await data().analytics_lifetime.delete_by_guild("2")
+    await data().databases.delete_guild_rows("analytics", "lifetime", "2", "_id")
     guilds = [
         SimpleNamespace(id=1, member_count=12),
         SimpleNamespace(id=2, member_count=800),
@@ -1968,106 +2346,6 @@ async def test_measuring_the_guilds_never_freezes_the_bot(deps, monkeypatch):
     assert ticks >= MIN_TICKS
 
 
-BOT_ID = 4242
-
-
-SOMEONE_ELSE = 777
-
-
-PASS_AT = datetime(2026, 10, 6, 1, tzinfo=timezone.utc)
-
-
-def refused():
-    return discord.Forbidden(
-        type("Response", (), {"status": 403, "reason": "Forbidden"})(),
-        {"code": 50013, "message": "Missing Permissions"},
-    )
-
-
-def gone():
-    return discord.NotFound(
-        type("Response", (), {"status": 404, "reason": "Not Found"})(),
-        {"code": 10008, "message": "Unknown Message"},
-    )
-
-
-class Posted:
-    """A message already on the channel: who posted it, its files, how old it is (from
-    `now`, the real clock by default), and how its deletes go."""
-
-    def __init__(
-        self,
-        *filenames,
-        days_ago,
-        author_id=BOT_ID,
-        failures=0,
-        gone_already=False,
-        now=None,
-    ):
-        self.author = SimpleNamespace(id=author_id)
-        self.attachments = [SimpleNamespace(filename=name) for name in filenames]
-        self.created_at = (now or datetime.now(timezone.utc)) - timedelta(days=days_ago)
-        self.failures = failures
-        self.gone_already = gone_already
-        self.attempts = 0
-        self.deleted = False
-
-    @property
-    def name(self):
-        return " + ".join(attachment.filename for attachment in self.attachments)
-
-    async def delete(self):
-        self.attempts += 1
-        if self.gone_already:
-            self.deleted = True
-            raise gone()
-        if self.failures:
-            self.failures -= 1
-            raise refused()
-        self.deleted = True
-
-
-class FilesChannel:
-    """The logs files channel: what is on it, what the backup sends to it, and what
-    each pass read of its history."""
-
-    def __init__(self, *posted, history_fails=False, history_fails_after=None):
-        self.guild = SimpleNamespace(filesize_limit=TEN_MB)
-        self.posted = list(posted)
-        self.history_fails = history_fails
-        self.history_fails_after = history_fails_after
-        self.sends = []
-        self.walks = []
-
-    async def send(self, content=None, file=None):
-        self.sends.append((content, file))
-
-    def history(self, limit=100, before=None, after=None, oldest_first=None):
-        """What Discord answers: what is still there between `after` and `before`,
-        oldest first when asked or when `after` is given, newest first otherwise."""
-        if self.history_fails:
-            raise refused()
-        oldest = oldest_first if oldest_first is not None else after is not None
-        walked = []
-        self.walks.append(walked)
-
-        async def walk():
-            ordered = sorted(
-                self.posted, key=lambda posted: posted.created_at, reverse=not oldest
-            )
-            for message in ordered:
-                inside = (before is None or message.created_at < before) and (
-                    after is None or message.created_at > after
-                )
-                if inside and not message.deleted:
-                    if len(walked) == self.history_fails_after:
-                        raise refused()
-                    walked.append(message)
-                    yield message
-
-        return walk()
-
-
 async def run_backup_pass(channel, public_key=PUBLIC_KEY):
     """Drives the cog's task body without starting its loop."""
     bot = SimpleNamespace(
@@ -2077,19 +2355,11 @@ async def run_backup_pass(channel, public_key=PUBLIC_KEY):
         get_channel=lambda _id: channel,
         user=SimpleNamespace(id=BOT_ID),
     )
-    return await Analytics.post_daily_backup.coro(SimpleNamespace(bot=bot))
-
-
-def still_there(posted):
-    return [message.name for message in posted if not message.deleted]
+    return await run_night(bot)
 
 
 def deleted(posted):
     return [message.name for message in posted if message.deleted]
-
-
-def warnings_with(caplog, text):
-    return [record for record in caplog.records if text in record.getMessage()]
 
 
 @pytest.fixture
@@ -2101,15 +2371,10 @@ def stored_settings(deps):
 
 
 @pytest.fixture
-def text_log_name(tmp_path, monkeypatch):
-    """The name Discord gets for the text log the rotating handler posts."""
-    monkeypatch.chdir(tmp_path)
-    hooks = SimpleNamespace()
-    LoggerHooks.set_timed_rotating_file_handler(hooks)
-    posted = discord.File(hooks.file_handler.baseFilename)
-    posted.close()
-    hooks.file_handler.close()
-    return posted.filename
+def text_log_name():
+    """The name Discord gave the text log the rotating handler posted every night, before
+    the hourly files: `logs/keiko_log.log`, as posted."""
+    return "keiko_log.log"
 
 
 async def test_each_kind_goes_past_its_age_and_stays_inside_it(stored_settings):
@@ -2211,7 +2476,7 @@ async def test_every_name_keiko_gives_its_files_is_known_by_its_kind(
     ]
     backups = [Posted(part.filename, days_ago=400) for part in [*whole, *split]]
     logs = [
-        Posted(FILENAME.format(date="2025-09-01"), days_ago=400),
+        Posted("keiko_logs_2025-09-01.jsonl.gz", days_ago=400),
         Posted(text_log_name, days_ago=400),
     ]
     events = [Posted(part.filename, days_ago=400) for part in archived]
@@ -2269,7 +2534,7 @@ async def test_old_backups_go_only_on_a_day_a_backup_went_out_old_logs_every_day
         )
     if failure == "post refused":
 
-        async def refuse(content=None, file=None):
+        async def refuse(content=None, file=None, **_message):
             raise refused()
 
         channel.send = refuse
@@ -2510,3 +2775,42 @@ def test_the_ttl_index_is_created_in_the_audit_database():
     assert structure["guild"]["blocked_links"]["guild_id_1_created_at_-1"] == {
         "key": [["guild_id", 1], ["created_at", -1]]
     }
+
+
+async def test_a_night_with_loki_and_r2_keeps_each_file_in_its_place_and_none_in_mongo(
+    stored_databases, deps, monkeypatch, hourly, loki, frozen_clock
+):
+    """A night of jobs with Loki and R2 configured: the hours that ended go to R2
+    under `logs/`, the backup under `backups/`, each complete month under `events/`,
+    the lines logged meanwhile reach Loki, the channel only loses its old files, and
+    no log line is written to Mongo."""
+    stored_logs = deps.mongo_client.guild.logs.count_documents({})
+    bucket = FakeS3.install(monkeypatch)
+    noon = Frozen.now(timezone.utc)
+    hourly.emit(created_at(noon - timedelta(minutes=50)))
+    store_event(deps, last_month() + timedelta(days=2))
+    old = Posted("keiko_logs_2026-07-01.jsonl.gz", days_ago=91, now=noon)
+    channel = FilesChannel(old)
+    cog = SimpleNamespace(bot=bot_with_r2(channel))
+
+    sink = install_handler()
+    logging.getLogger().addHandler(sink)
+    try:
+        await Analytics.upload_log_files.coro(cog)
+        await Analytics.post_daily_backup.coro(cog)
+        await Analytics.archive_months.coro(cog)
+        logging.getLogger("app.test").info("the night is over")
+    finally:
+        logging.getLogger().removeHandler(sink)
+    await debug_logs.flush()
+
+    assert bucket.keys() == [
+        "backups/2026/10/keiko_backup_2026-10-05.zip.age",
+        f"events/keiko_events_{label()}.jsonl.gz.age",
+        "logs/2026/10/05/keiko_logs_2026-10-05T11.jsonl.gz",
+    ]
+    assert "the night is over" in loki.messages
+    assert channel.sends == [] and still_there([old]) == []
+    assert deps.mongo_client.guild.logs.count_documents({}) == stored_logs, (
+        "a log line was written to guild.logs"
+    )

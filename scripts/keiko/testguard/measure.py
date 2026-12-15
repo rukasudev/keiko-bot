@@ -53,8 +53,8 @@ CHANGES = (
         "activation_word",
         'One word of the activation message: "Ativei" reads "Liguei"',
         "app/languages/commands.yml",
-        'pt-br: "Ativei o comando',
-        'pt-br: "Liguei o comando',
+        'pt-br: "Ativei a funcionalidade **$feature** em $date, a pedido de $user! 🚀',
+        'pt-br: "Liguei a funcionalidade **$feature** em $date, a pedido de $user! 🚀',
     ),
     Change(
         "title_case",
@@ -65,10 +65,10 @@ CHANGES = (
     ),
     Change(
         "red_to_grey",
-        "Every red button of the forms is drawn grey",
-        "app/forms/discord/views.py",
-        '"danger": discord.ButtonStyle.danger,',
-        '"danger": discord.ButtonStyle.secondary,',
+        "Every red button is drawn grey",
+        "app/ui/buttons.py",
+        "    return discord.ButtonStyle[style]\n",
+        '    return discord.ButtonStyle["secondary" if style == "danger" else style]\n',
     ),
     Change(
         "validator",

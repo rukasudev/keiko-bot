@@ -285,7 +285,7 @@ def render(current: Section, baseline: Section | None, found: Section) -> str:
         list(_coverage_lines(current, baseline, found)),
         list(_mutant_lines(current, baseline, found)),
         list(_ledger_lines(current, baseline)),
-        list(_change_lines(current, baseline)),
+        list(change_lines(current, baseline)),
         list(_time_lines(current, baseline)),
         list(_verdict_lines(found)),
     ]
@@ -329,7 +329,9 @@ def _was(baseline: Section | None, *keys: str) -> str:
     return str(value)
 
 
-def _change_lines(current: Section, baseline: Section | None):
+def change_lines(current: Section, baseline: Section | None):
+    """The change cost table: each standard change's failing tests beside the
+    baseline's, a dash where the baseline could not apply it."""
     changes = current.get("changes")
     yield "4. Change cost (each change alone, on a copy, whole suite)"
     if not changes:
@@ -342,8 +344,10 @@ def _change_lines(current: Section, baseline: Section | None):
         if not change.get("applies"):
             yield f"   {key:<16} does not apply"
             continue
-        was = earlier.get(key)
-        before = f"{was['failing_tests']}/{was['goldens']}" if was else "-"
+        was = earlier.get(key) or {}
+        before = (
+            f"{was['failing_tests']}/{was['goldens']}" if was.get("applies") else "-"
+        )
         yield (
             f"   {key:<16} {change['failing_tests']:13d} {change['failing_files']:6d}"
             f" {change['goldens']:7d} {change['other_tests']:6d}  {before}"

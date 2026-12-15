@@ -102,14 +102,16 @@ class DBConfigs:
         "keiko.integrations",
     )
 
-    ADMIN_CONFIGS_LIST: Final[list] = [
-        ADMIN_GUILD_ID,
+    ADMIN_CHANNELS: Final[tuple[str, ...]] = (
         ADMIN_LOGS_CHANNEL_ID,
+        ADMIN_LOGS_COMMAND_CALL_ID,
         ADMIN_LOGS_ERROR_CHANNEL_ID,
-        ADMIN_LOGS_FILES_CHANNEL_ID,
         ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID,
+        ADMIN_LOGS_FILES_CHANNEL_ID,
+        ADMIN_REPORTS_CHANNEL_ID,
         ADMIN_DUMP_CHANNEL_ID,
-    ]
+    )
+    ADMIN_CONFIGS_LIST: Final[list] = [ADMIN_GUILD_ID, *ADMIN_CHANNELS]
 
 
 class Migrations:
@@ -157,6 +159,8 @@ class Dependencies:
         "translate",
         "stream_elements",
         "kick",
+        "loki",
+        "r2",
     )
     LATENCY_BUCKETS: Final[tuple[float, ...]] = (
         0.001,
@@ -198,6 +202,27 @@ class Dependencies:
         ("channel_send", "POST", r"/channels/\d+/messages$"),
         ("attachments_refresh", "POST", r"/attachments/refresh-urls$"),
     )
+
+
+class Observability:
+    """Where Keiko's log lines go and how long each copy stays: Grafana Cloud Loki,
+    the hourly files on disk and in Cloudflare R2."""
+
+    GRAFANA_URL: Final[str] = ""
+    GRAFANA_LOGS_DATASOURCE: Final[str] = ""
+    LOKI_APP_LABEL: Final[str] = "keiko"
+    LOKI_BACKOFF_SECONDS: Final[tuple[float, float]] = (5.0, 60.0)
+    DROPS_WINDOW_MINUTES: Final[int] = 60
+    LOKI_SILENT_MINUTES: Final[int] = 15
+    LOGS_DIRECTORY: Final[str] = "logs"
+    LOG_FILE_STEM: Final[str] = "keiko_logs_%Y-%m-%dT%H"
+    LOG_FILES_UPLOADED_FOLDER: Final[str] = "uploaded"
+    LOG_FILES_UPLOAD_MINUTE: Final[int] = 2
+    LOG_FILES_KEPT_HOURS: Final[int] = 48
+    LOG_FILES_UNSENT_DAYS: Final[int] = 7
+    R2_LINK_SECONDS: Final[int] = 7 * 24 * 60 * 60
+    BACKUPS_KEPT_DAYS: Final[int] = 30  # the bucket lock on backups/
+    R2_ATTEMPTS: Final[int] = 3
 
 
 class FeaturePermissions:
@@ -252,9 +277,9 @@ class Commands:
     ANALYTICS_FLUSH_SECONDS: Final[float] = 5.0
     ANALYTICS_FLUSH_BATCH: Final[int] = 200
     ANALYTICS_FLUSH_MAX_BATCHES: Final[int] = 25
-    ANALYTICS_MAX_PROPS: Final[int] = 12
+    ANALYTICS_MAX_PROPS: Final[int] = 16
     ANALYTICS_MAX_VALUE_LENGTH: Final[int] = 64
-    ANALYTICS_ATTEMPTS_WINDOW_SECONDS: Final[int] = 60 * 60 * 24
+    ANALYTICS_PRIVATE_VALUE_LENGTH: Final[int] = 100
     ANALYTICS_TIMELINE_READ_LIMIT: Final[int] = 25
     ANALYTICS_REPORT_READ_LIMIT: Final[int] = 10000
     ANALYTICS_DIGEST_HOUR: Final[int] = 9
@@ -272,12 +297,16 @@ class Commands:
         "props",
         "v",
     )
-    ANALYTICS_JOURNEY_HISTORY_LIMIT: Final[int] = 4
-    ANALYTICS_JOURNEY_DEBOUNCE_SECONDS: Final[float] = 1.0
     ANALYTICS_RECOVERY_WINDOW_SECONDS: Final[int] = 60 * 60
     ANALYTICS_RECOVERY_MAX_PENDING: Final[int] = 256
     ANALYTICS_LIFETIME_ADMINS_MAX: Final[int] = 25
     ANALYTICS_OVERVIEW_DAYS: Final[int] = 30
+    ADMIN_FIND_SERVERS: Final[int] = 20
+    ADMIN_FIND_PEOPLE: Final[int] = 5
+    ADMIN_FIND_LENGTH: Final[int] = 100
+    ADMIN_LATEST_EVENTS: Final[int] = 5
+    ADMIN_EXACT_DATE_DAYS: Final[int] = 14
+    ADMIN_BACKUP_LOOKBACK_HOURS: Final[int] = 26
     COMMAND_LATENCY_EDGES_MS: Final[tuple[int, ...]] = (250, 500, 1000, 2000, 5000)
     TRACE_RUNS_SLOW_MS: Final[int] = 2000
     TRACE_RUNS_SLOW_SESSION_MS: Final[int] = 15 * 60 * 1000
@@ -298,7 +327,6 @@ class Commands:
         10000,
     )
     STREAM_ELEMENTS_TIMEOUT_SECONDS: Final[float] = 5.0
-    REDIS_ATTEMPTS_WINDOW: Final[str] = "window:attempts:{guild_id}:{feature}"
     REDIS_REPORT_WINDOW: Final[str] = "window:report:{user_id}"
 
     DEBUG_LOGS_TTL_SECONDS: Final[int] = 60 * 60 * 24 * 30
@@ -308,8 +336,6 @@ class Commands:
     DEBUG_LOGS_FLUSH_MAX_BATCHES: Final[int] = 25
     DEBUG_LOGS_MESSAGE_MAX_LENGTH: Final[int] = 8000
     DEBUG_LOGS_TRACEBACK_MAX_LENGTH: Final[int] = 16000
-    DEBUG_LOGS_EXPORT_HOUR: Final[int] = 0
-    DEBUG_LOGS_EXPORT_MINUTE: Final[int] = 30
     BACKUP_HOUR: Final[int] = 1
     BACKUP_MINUTE: Final[int] = 0
     BACKUP_RETENTION_DAYS: Final[int] = 30
@@ -491,6 +517,7 @@ class Commands:
         discord.Locale.brazil_portuguese.value: "America/Sao_Paulo",
         discord.Locale.british_english.value: "Europe/London",
     }
+    SERVER_INVITER_AUDIT_READ_LIMIT: Final[int] = 5
 
     FEATURE_STATS_DAYS: Final[int] = 7
     SERVER_TIMEZONES: Final[dict[str, str]] = {
@@ -601,6 +628,7 @@ class DiscordLimits:
     SELECT_OPTIONS: Final[int] = 25
     SELECT_VALUES: Final[int] = 25
     AUTOCOMPLETE_CHOICES: Final[int] = 25
+    CHOICE_NAME: Final[int] = 100
     BUTTONS_PER_ROW: Final[int] = 5
     BUTTON_LABEL: Final[int] = 80
     INTERACTION_TOKEN_SECONDS: Final[int] = 900
@@ -622,33 +650,24 @@ class DiscordLimits:
     BULK_DELETE_DAYS: Final[int] = 14  # older messages cannot be bulk deleted
 
 
-class TraceTitles:
-    """What the admin log channel calls each kind of event."""
+class LogChannels:
+    """How the cards of the admin log channels are posted, edited and capped."""
 
-    OUTCOME_LABELS: Final[dict[str, str]] = {
-        "added": "Item Added",
-        "removed": "Item Removed",
-        "edited": "Config Edited",
-        "enabled": "Command Enabled",
-        "disabled": "Command Disabled",
-        "paused": "Command Paused",
-        "resumed": "Command Resumed",
-        "saved": "Setup Saved",
-        "discarded": "Setup Discarded",
-        "abandoned": "Setup Abandoned",
-        "in progress": "Setup In Progress",
-        "failure": "Command Error",
-    }
-
-    SOURCE_TITLES: Final[dict[str, str]] = {
-        "webhook": "🔔 Webhook Event",
-        "job": "⏰ Scheduled Job",
-        "internal": "👂 Listener Event",
-    }
-
-    GENERIC_RESULTS: Final[frozenset] = frozenset({"in progress", "success"})
-
-    DEFAULT: Final[str] = "▶️ Command Run"
+    DAY_CARD_EDIT_SECONDS: Final[int] = 600
+    DAY_CARD_LOOP_SECONDS: Final[int] = 60
+    DAY_CARD_LINES: Final[int] = 5  # the runs a group of the day card lists
+    REPORT_PROBLEMS: Final[int] = 5  # the problems an item of the daily report quotes
+    DAY_CARD_KEPT_DAYS: Final[int] = 90  # how long a day card's message id is kept
+    ERROR_REPEAT_WINDOW_SECONDS: Final[int] = 3600
+    ERROR_CARDS_HELD: Final[int] = 256  # error signatures held for their repeats
+    ERROR_FRAMES: Final[int] = 4  # the last frames of a traceback the error card shows
+    ERROR_FRAME_LINE: Final[int] = 120  # a traceback line, cut beyond this
+    RUN_CARD_LINES: Final[int] = 20  # the timed lines a run card lists
+    SINCE_START_PAGE: Final[int] = 20  # the lines of one page of "Since the start"
+    DAILY_REPORT_HOUR: Final[int] = 0
+    DAILY_REPORT_MINUTE: Final[int] = 5
+    TOO_MANY_EDITS_CODE: Final[int] = 30046  # Discord refuses an edit of an old message
+    SUBJECT: Final[str] = "logs"  # the subject guild.messages keeps a day card under
 
 
 class LogTypes:

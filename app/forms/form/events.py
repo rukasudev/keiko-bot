@@ -178,4 +178,6 @@ class CommitFailed(Event):
 
 @dataclass(frozen=True)
 class Expired(Event):
-    """The session outlived its deadline."""
+    """The session outlived its deadline, or Keiko stopped while it was open."""
+
+    reason: str = "idle"

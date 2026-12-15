@@ -12,7 +12,8 @@ import discord
 from pydantic import BaseModel
 
 from app.constants import DiscordLimits
-from app.core import i18n
+from app.core import analytics, i18n
+from app.core.app_commands import run_of
 from app.core.commands import GLOBAL, message_action
 from app.core.design import ButtonLook, look, row
 from app.core.facts import facts
@@ -164,21 +165,124 @@ class MessageActionButton(
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        """Open what the action names, refusing an admin's action to anyone else."""
+        """Open what the action names, refusing an admin's action to anyone else; the
+        click is one run, unless what it opens is a form session."""
         name, _, about = (self.custom_id or "").removeprefix("ka:").partition(":")
         handler = message_action(name)
+        analytics.mark_source(interaction, "message_action")
 
         if handler.for_admins and not await may_configure(interaction):
             await refuse_member(interaction)
             return
 
-        await handler.opens(interaction, about)
+        try:
+            await handler.opens(interaction, about)
+        except Exception as error:
+            analytics.finished(
+                interaction,
+                "action",
+                "failed",
+                action=name,
+                reason="failed",
+                error_type=type(error).__name__,
+            )
+            raise
+
+        analytics.finished(interaction, "action", "ran", action=name)
+
+
+def routed_select(
+    name: str,
+    about: str,
+    placeholder: str,
+    options: Sequence[tuple[str, str]],
+) -> MessageActionSelect:
+    """The routed select of the action `name`, one option per `(value, description)`
+    in the order given and at most Discord's 25, its custom id cut as the button's."""
+    head = f"ks:{name}:"
+    custom_id = head + about[: DiscordLimits.CUSTOM_ID - len(head)]
+    shown = [
+        discord.SelectOption(
+            label=value[: DiscordLimits.SELECT_OPTION_TEXT],
+            value=value[: DiscordLimits.SELECT_OPTION_TEXT],
+            description=description[: DiscordLimits.SELECT_OPTION_TEXT] or None,
+        )
+        for value, description in options[: DiscordLimits.SELECT_OPTIONS]
+    ]
+    return MessageActionSelect(custom_id, placeholder, shown)
+
+
+class MessageActionSelect(
+    discord.ui.DynamicItem[discord.ui.Select[Any]],
+    template=r"ks:(?P<action>[a-z_]+):(?P<about>.*)",
+):
+    """A select a message carries whose pick opens what its action names, answered by
+    the command that owns the action with what the message was about and the value
+    picked, after a restart too."""
+
+    def __init__(
+        self,
+        custom_id: str,
+        placeholder: str | None,
+        options: Sequence[discord.SelectOption],
+    ) -> None:
+        super().__init__(
+            discord.ui.Select(
+                custom_id=custom_id, placeholder=placeholder, options=list(options)
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(
+        cls,
+        _interaction: discord.Interaction,
+        item: discord.ui.Item[Any],
+        _match: Any,
+    ) -> MessageActionSelect:
+        """The select discord.py found on a message no view holds any more."""
+        select = cast(discord.ui.Select[Any], item)
+        return cls(select.custom_id or "", select.placeholder, select.options)
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        """Open what the action names with the value picked, refusing an admin's action
+        to anyone else; the pick is one run, unless what it opens is a form session."""
+        name, _, about = (self.custom_id or "").removeprefix("ks:").partition(":")
+        values = (getattr(interaction, "data", None) or {}).get("values") or [""]
+        picked = str(values[0])
+        handler = message_action(name)
+        analytics.mark_source(interaction, "message_action")
+
+        if handler.for_admins and not await may_configure(interaction):
+            await refuse_member(interaction)
+            return
+
+        try:
+            await handler.opens(interaction, f"{about}:{picked}" if about else picked)
+        except Exception as error:
+            analytics.finished(
+                interaction,
+                "action",
+                "failed",
+                action=name,
+                reason="failed",
+                error_type=type(error).__name__,
+            )
+            raise
+
+        analytics.finished(interaction, "action", "ran", action=name)
 
 
 async def refuse_member(interaction: discord.Interaction, feature: str = "") -> None:
     """Tell a member who may not configure Keiko so, privately, in the server's
     language, under its picture: who may and how to become one, then the invite to
     add Keiko to their own server, naming `feature` when the member tried one."""
+    analytics.finished(
+        interaction,
+        _refused_kind(interaction),
+        "stopped",
+        cog=feature or None,
+        reason="no_permission",
+    )
     locale = await interaction_language(interaction)
     key = "commands.responses.admin_only"
     named = change_label(feature, locale) if feature else ""
@@ -197,3 +301,14 @@ async def refuse_member(interaction: discord.Interaction, feature: str = "") -> 
     await interaction.response.send_message(
         view=view, ephemeral=True, **sent_files(view.files)
     )
+
+
+def _refused_kind(interaction: discord.Interaction) -> str:
+    if (
+        getattr(interaction, "type", None)
+        == discord.InteractionType.application_command
+    ):
+        return run_of(interaction.command)[0]
+
+    custom_id = str((getattr(interaction, "data", None) or {}).get("custom_id") or "")
+    return "action" if custom_id.startswith(("ka:", "ks:")) else "setup"

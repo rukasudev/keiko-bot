@@ -14,6 +14,7 @@ dependency, from a closed list, never an id.
 
 import ast
 import os
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import detectlanguage
@@ -31,6 +32,7 @@ from app import integrations
 from app.bot import DiscordBot, discord_latency
 from app.constants import DBConfigs, Dependencies
 from app.core import metrics
+from app.integrations import loki, r2
 from app.integrations.kick import KickClient
 from app.integrations.notion import NotionIntegration
 from app.integrations.reminders.client import ReminderWebhook
@@ -38,6 +40,7 @@ from app.integrations.twitch.client import TwitchClient
 from app.integrations.youtube.client import YoutubeClient
 from app.migrations import runner
 from tests.mocks.database import FakeAsyncMongoClient, MockMongoClient
+from tests.mocks.r2 import FakeS3
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared_contract("outside_calls")]
 
@@ -203,6 +206,55 @@ def test_every_integration_sends_through_the_shared_client(
         "every request is bounded"
     )
     assert calls(dependency) == before + len(web)
+
+
+def test_a_push_to_loki_goes_through_the_shared_client_timed_as_loki(web):
+    """Each push is one bounded, timed request, its credentials in the Basic auth and
+    never in the address."""
+    before = calls("loki")
+    stack = loki.Settings(
+        "https://logs-prod-000.grafana.example", "123456", "glc-secret"
+    )
+    entry = loki.Entry(
+        labels={"app": "keiko"}, ts=datetime.now(timezone.utc), line="{}"
+    )
+
+    assert loki.push(stack, [entry]) == 200
+
+    assert calls("loki") == before + 1
+    assert web[0].options["timeout"] == DEFAULT_TIMEOUT
+    assert web[0].options["auth"] == ("123456", "glc-secret")
+    assert "glc-secret" not in web[0].url
+
+
+R2_SETTINGS = r2.Settings(
+    "https://account.r2.example", "keiko-test", "key-id", "secret-key"
+)
+
+
+def test_every_call_to_r2_is_timed_as_r2(monkeypatch):
+    FakeS3.install(monkeypatch)
+    bucket = r2.ObjectStore(R2_SETTINGS)
+    before = calls("r2")
+
+    bucket.put_bytes("backups/a.zip.age", b"sealed", {})
+    bucket.head("backups/a.zip.age")
+    bucket.list_keys("backups/")
+    bucket.get("backups/a.zip.age")
+    bucket.presigned_get("backups/a.zip.age")
+
+    assert calls("r2") == before + 5
+
+
+def test_the_r2_client_is_its_own_and_bounded_in_time():
+    client = r2.s3_client(R2_SETTINGS)
+
+    assert client.meta.endpoint_url == "https://account.r2.example"
+    assert client.meta.region_name == "auto"
+    assert (
+        client.meta.config.connect_timeout == Dependencies.HTTP_CONNECT_TIMEOUT_SECONDS
+    )
+    assert client.meta.config.read_timeout == Dependencies.HTTP_READ_TIMEOUT_SECONDS
 
 
 def test_nothing_calls_requests_but_the_shared_client_and_its_named_exceptions():
@@ -466,6 +518,8 @@ def test_the_latency_label_is_the_dependency_from_a_closed_list():
         "notion",
         "translate",
         "kick",
+        "loki",
+        "r2",
     }
     with pytest.raises(ValueError):
         metrics.record_dependency_latency("guild:1234", 0.1)
@@ -662,7 +716,7 @@ def test_no_secret_reaches_a_url_any_integration_requests(
 
     twitch.get_user_info("gaules")
     twitch.subscribe_to_stream_online_event("123")
-    twitch.unsubscribe_from_stream_event("sub-1")
+    twitch.unsubscribe_from_stream_event({"id": "sub-1"})
     youtube.get_channel_id_from_username("pewdiepie")
     youtube.get_video_info("video-1")
     youtube.subscribe_to_new_video_event("UC-channel")

@@ -5,7 +5,11 @@ from app.constants import LogTypes as logconstants
 from app.core import dispatch
 from app.core.commands import WebhookEvent
 from app.integrations.http import webhooks
-from app.integrations.twitch.client import MESSAGE_TYPE, MESSAGE_TYPE_REVOCATION
+from app.integrations.twitch.client import (
+    MESSAGE_TYPE,
+    MESSAGE_TYPE_REVOCATION,
+    record_revocation,
+)
 
 
 @webhooks.route("/twitch", methods=["POST"])
@@ -28,6 +32,7 @@ def twitch_webhook():
             f"Twitch revoked the {event_type} subscription: {subscription.get('status')}",
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
+        record_revocation(subscription)
         return "Revocation received", 200
 
     broadcaster = (data.get("event") or {}).get("broadcaster_user_name") or ""

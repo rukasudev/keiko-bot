@@ -293,6 +293,7 @@ class FakeInteraction:
         self.created_at = FIXED_MESSAGE_TIME
         self.client = SimpleNamespace(app_commands=[], user=BOT_USER, tree=tree)
         self.command = None
+        self.extras: dict[str, Any] = {}
         # Discord's token of this interaction, which its followups post and edit with.
         self.token = f"interaction-token-{self.id}"
         self.application_id = BOT_USER.id

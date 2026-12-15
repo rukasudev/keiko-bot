@@ -6,8 +6,8 @@ event per day goes to `analytics.counts`; the state its events add up to goes to
 names the props an event must carry to advance it, and `VALUE_RULE` advances every
 event the catalog marks `counts_as_value`); Keiko's own totals go to `analytics.keiko`: every event per day,
 each command's calls, failures and latency, and the tallies an event declares in
-`tally`. The activity and interactions documents land in the `events` database,
-and the closed traces the trace sink queued in `traces.runs`.
+`tally`. The activity, interactions and commands documents land in the `events`
+database, and the closed traces the trace sink queued in `traces.runs`.
 Reference: docs/analytics.md §4 and docs/data-model.md, "Analytics storage"
 """
 
@@ -78,6 +78,7 @@ async def persist(batch: list[dict[str, Any]]) -> None:
     await _safely(
         store.events_interactions.insert_many, numbers.documents["interactions"]
     )
+    await _safely(store.events_commands.insert_many, numbers.documents["commands"])
     await _safely(store.analytics_counts.increment, numbers.counts, moment)
     await _safely(
         store.analytics_keiko.increment, numbers.keiko, moment, numbers.keiko_labels
@@ -146,7 +147,9 @@ def derive(
     batch: list[dict[str, Any]], declarations: Mapping[str, EventDeclaration]
 ) -> Numbers:
     """What one batch adds to each destination, folded so each document is one write."""
-    numbers = Numbers({"activity": [], "interactions": []}, {}, {}, {}, {}, {})
+    numbers = Numbers(
+        {"activity": [], "interactions": [], "commands": []}, {}, {}, {}, {}, {}
+    )
 
     for envelope in batch:
         fact = _fact(envelope)

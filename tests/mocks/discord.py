@@ -577,6 +577,7 @@ class MockGuild:
         self.pages_fetched = 0
         # Every change Keiko made to the server's AutoMod, oldest first.
         self.automod_log: list[Any] = []
+        self.audit_logs = audit_log()
 
         for channel in [*self.text_channels, *self.voice_channels]:
             channel.guild = self
@@ -961,6 +962,35 @@ def create_guild(
     guild.me.guild_permissions = discord.Permissions.all()
 
     return guild
+
+
+def audit_log(*entries: Any, refused: bool = False) -> Any:
+    """A server's audit log as discord.Guild.audit_logs reads it: `entries`, newest
+    first, those of the action asked, or Discord's 403 for a bot without View Audit
+    Log."""
+
+    async def read(*, action: Any = None, limit: int | None = 100, **_filters: Any):
+        if refused:
+            raise discord.Forbidden(
+                SimpleNamespace(status=403, reason="Forbidden"),
+                {"code": 50013, "message": "Missing Permissions"},
+            )
+
+        asked = [entry for entry in entries if action in (None, entry.action)]
+        for entry in asked[:limit]:
+            yield entry
+
+    return read
+
+
+def bot_added(user_id: int, bot_id: int) -> SimpleNamespace:
+    """The audit log entry Discord writes when `user_id` adds the bot `bot_id` to a
+    server."""
+    return SimpleNamespace(
+        action=discord.AuditLogAction.bot_add,
+        user_id=user_id,
+        target=SimpleNamespace(id=bot_id),
+    )
 
 
 def create_member(

@@ -7,7 +7,7 @@ from app import logger
 from app.bot import DiscordBot
 from app.constants import LogTypes as logconstants
 from app.core import analytics, metrics, utils
-from app.core.app_commands import english_path
+from app.core.app_commands import english_path, run_of
 from app.core.trace import trace_scope
 from app.exceptions import ErrorContext
 from app.types.cogs import Cog
@@ -77,6 +77,16 @@ class Errors(Cog, name="errors"):
             cog=feature,
             actor=analytics.actor("user", interaction.user.id),
             props={"command": command_name, "error_type": type(failure).__name__},
+        )
+        kind, name = run_of(interaction.command)
+        analytics.finished(
+            interaction,
+            kind,
+            "failed",
+            command=name,
+            cog=feature,
+            reason="failed",
+            error_type=type(failure).__name__,
         )
         metrics.record_interaction("failed", failure)
 

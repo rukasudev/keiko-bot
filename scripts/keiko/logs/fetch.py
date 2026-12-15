@@ -1,11 +1,15 @@
-"""Reads the Discord logs channel over REST. No gateway, no bot.
+"""Reads the hourly log files in R2, and the daily ones the Discord logs channel kept
+before them. No gateway, no bot.
 
-Instantiating `DiscordBot` to read message history would run `setup_hook`, load
-every cog and open a gateway session with the production token — a large side
-effect for a read. The REST endpoint needs none of that.
+R2 holds one file per hour under `logs/` for 90 days, read with the laptop's read-only
+token (`R2_ENDPOINT`, `R2_READ_ACCESS_KEY_ID`, `R2_READ_SECRET_ACCESS_KEY`,
+`R2_READ_BUCKET`), never the bot's own write token. The bucket layout is the bot's,
+`app/integrations/r2.py`.
 
-The channel holds one message per day, so a full backfill of several years is
-roughly a dozen requests.
+The channel is read over REST: instantiating `DiscordBot` to read message history
+would run `setup_hook`, load every cog and open a gateway session with the production
+token — a large side effect for a read. The channel holds one message per day, so a
+full backfill of several years is roughly a dozen requests.
 """
 
 import os
@@ -13,9 +17,18 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
+from datetime import datetime, timedelta
 from typing import Any
 
+from app.integrations import r2
+
 API = "https://discord.com/api/v10"
+R2_READ_ENV = (
+    "R2_ENDPOINT",
+    "R2_READ_BUCKET",
+    "R2_READ_ACCESS_KEY_ID",
+    "R2_READ_SECRET_ACCESS_KEY",
+)
 PAGE = 100
 MAX_ATTEMPTS = 5
 
@@ -107,3 +120,61 @@ def iter_log_attachments(channel: str | None = None) -> Iterator[dict[str, Any]]
 
 def download(url: str) -> bytes:
     return _request(url, {"User-Agent": "KeikoLogTool (internal)"})
+
+
+def has_r2() -> bool:
+    """Whether the read-only R2 token is set."""
+    return all(os.getenv(name) for name in R2_READ_ENV)
+
+
+def has_channel() -> bool:
+    """Whether a bot token and the logs files channel are set."""
+    return bool(
+        (os.getenv("DISCORD_BOT_TOKEN_PROD") or os.getenv("DISCORD_BOT_TOKEN"))
+        and os.getenv("ADMIN_LOGS_FILES_CHANNEL_ID")
+    )
+
+
+def r2_bucket() -> r2.ObjectStore:
+    """The bucket of the hourly files, read with the read-only token."""
+    if not has_r2():
+        raise FetchError(
+            f"Set {', '.join(R2_READ_ENV)} (the read-only R2 token) before syncing "
+            "from R2."
+        )
+
+    endpoint, bucket, key_id, secret = (os.environ[name] for name in R2_READ_ENV)
+    return r2.ObjectStore(r2.Settings(endpoint, bucket, key_id, secret))
+
+
+def iter_r2_log_files(bucket: r2.ObjectStore) -> Iterator[dict[str, Any]]:
+    """Every hourly log file in R2, newest first, named by its key."""
+    for key in sorted(bucket.list_keys(r2.LOGS_PREFIX), reverse=True):
+        yield {
+            "filename": os.path.basename(key),
+            "key": key,
+            "message_id": f"r2:{key}",
+        }
+
+
+def iter_r2_hours(
+    bucket: r2.ObjectStore, start: datetime, end: datetime
+) -> Iterator[dict[str, Any]]:
+    """The hourly log files R2 keeps for the hours from `start` up to `end`, oldest
+    first, named by key: one listing per UTC day."""
+    hour = start.replace(minute=0, second=0, microsecond=0)
+    kept: set[str] = set()
+    listed = None
+
+    while hour < end:
+        if listed != hour.date():
+            listed = hour.date()
+            kept = set(bucket.list_keys(os.path.dirname(r2.log_key(hour)) + "/"))
+        key = r2.log_key(hour)
+        if key in kept:
+            yield {
+                "filename": os.path.basename(key),
+                "key": key,
+                "message_id": f"r2:{key}",
+            }
+        hour += timedelta(hours=1)

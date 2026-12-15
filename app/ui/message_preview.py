@@ -4,7 +4,7 @@ from typing import Any
 import discord
 
 from app.constants import ViewConstants as view_constants
-from app.core import design
+from app.core import analytics, design
 from app.core.utils import ml
 from app.ui.buttons import button_style
 from app.ui.embed import PlatformLink
@@ -81,5 +81,6 @@ class MessagePreviewView(discord.ui.View):
     async def next_message(
         self, interaction: discord.Interaction, _button: discord.ui.Button
     ):
+        analytics.clicked(interaction, "next_message")
         self.index = (self.index + 1) % len(self.pages)
         await interaction.response.edit_message(**self._payload(), view=self)

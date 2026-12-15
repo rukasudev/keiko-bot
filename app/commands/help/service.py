@@ -189,13 +189,13 @@ async def send_commands(
     )
     view.add_select(HelpSelect(copy["placeholder"], fields), first=True)
     if configures:
-        view.add_item(_setup_button(locale))
+        view.add_item(_setup_button(locale, "commands_button"))
     await view.send(ephemeral=True)
 
 
-def _setup_button(locale: str) -> GenericButton:
+def _setup_button(locale: str, source: str) -> GenericButton:
     async def open_dashboard(interaction: discord.Interaction) -> None:
-        await opener("setup")(interaction, "help_button")
+        await opener("setup")(interaction, source)
 
     return copy_button("setup.ui.buttons.dashboard", open_dashboard, locale)
 
@@ -239,7 +239,7 @@ async def send_help(
         button_style(shown.style),
         emoji=shown.emoji or None,
     )
-    setup = [_setup_button(locale)] if configures else []
+    setup = [_setup_button(locale, "help_button")] if configures else []
     buttons = discord.ui.ActionRow(
         *setup, commands, SupportButton(locale), InviteButton(locale, "help")
     )

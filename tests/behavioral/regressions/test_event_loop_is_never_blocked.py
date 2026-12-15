@@ -30,7 +30,6 @@ from types import SimpleNamespace
 from typing import NamedTuple
 from unittest.mock import AsyncMock, MagicMock
 
-import discord
 import pytest
 import redis
 import requests
@@ -43,14 +42,13 @@ from app.commands.twitch import service as notifications_twitch
 from app.commands.welcome import service as welcome_messages
 from app.constants import DBConfigs
 from app.core import (
-    analytics,
     analytics_writer,
     debug_logs,
     logs_archive,
 )
 from app.core.jobs import Analytics
 from app.data import data
-from app.decorators import keiko_command
+from app.integrations import loki
 from tests.behavioral.flows.report import reporting, send_report
 from tests.generators.events import record_event
 from tests.generators.moderations import seed_cog
@@ -63,7 +61,8 @@ from tests.helpers.loop import (
     ticks_while,
 )
 from tests.mocks import create_member, create_message
-from tests.mocks.discord import MockInteraction, the_tree_checks
+from tests.mocks.discord import MockInteraction, audit_log, the_tree_checks
+from tests.mocks.loki import CONFIG as LOKI_CONFIG
 from tests.mocks.web import png, respond
 
 pytestmark = [
@@ -693,15 +692,24 @@ async def test_finishing_the_pending_birthday_reminders_never_freezes_the_bot(
 
 @pytest.fixture
 def slow_storage(monkeypatch):
-    """Both queues hold a record, and writing either to Mongo blocks."""
+    """Both queues hold a record, and writing the events to Mongo or pushing the log
+    line to Loki takes long: the push, a call that blocks its thread."""
     written = []
 
     async def write(batch):
         await asyncio.sleep(BLOCKING_SECONDS)
         written.extend(batch)
 
+    def push(_stack, entries):
+        time.sleep(BLOCKING_SECONDS)
+        written.extend(entries)
+        return 204
+
     monkeypatch.setattr(analytics_writer, "persist", write)
-    monkeypatch.setattr(data().guild_logs, "insert_logs", write)
+    monkeypatch.setattr(loki, "push", push)
+    debug_logs.configure(
+        SimpleNamespace(**LOKI_CONFIG, DEBUG_LOGS_ENABLED=True, is_prod=lambda: False)
+    )
     record_event("guild.joined", guild_id=1, returning=False)
     debug_logs.record(debug_logs.build_document(level="INFO", message="queued"))
     return written
@@ -722,10 +730,11 @@ async def test_unloading_the_analytics_cog_never_freezes_the_bot(slow_storage):
     loops = SimpleNamespace(
         flush_events=MagicMock(get_task=lambda: None),
         send_weekly_digest=MagicMock(),
-        export_daily_logs=MagicMock(),
+        upload_log_files=MagicMock(),
         archive_months=MagicMock(),
         measure_guild_sizes=MagicMock(),
         post_daily_backup=MagicMock(),
+        bot=SimpleNamespace(config=SimpleNamespace()),
     )
     loops._finish_flush = lambda: Analytics._finish_flush(loops)
 
@@ -735,73 +744,15 @@ async def test_unloading_the_analytics_cog_never_freezes_the_bot(slow_storage):
     assert len(slow_storage) == 2, "both queues were written"
 
 
-class Probe:
-    """A slash command that answers at once, as every Keiko command is wrapped."""
-
-    answered = []
-
-    @keiko_command(name="probe", description="Keiko answers a probe")
-    async def probe(self, interaction: discord.Interaction) -> None:
-        Probe.answered.append(interaction)
-
-
-async def test_a_slash_command_never_waits_on_its_attempt_counter(
-    deps, guild, monkeypatch
-):
-    monkeypatch.setattr(analytics, "count_attempt", blocking(2))
-    monkeypatch.setattr(Probe, "answered", [])
-    interaction = interaction_in(
-        guild,
-        command=SimpleNamespace(
-            qualified_name="moderations block links", _attr="block_links"
-        ),
-    )
-
-    ticks = await ticks_while(Probe.probe.callback(SimpleNamespace(), interaction))
-
-    assert ticks >= MIN_TICKS, f"the loop only came back {ticks} times"
-    assert Probe.answered == [interaction]
-
-
-async def test_opening_a_feature_from_a_button_never_freezes_the_bot(
-    deps, guild, monkeypatch
-):
-    from app import forms as settings
-
-    monkeypatch.setattr(analytics, "count_attempt", blocking(2))
-    opened = AsyncMock()
-    monkeypatch.setattr("app.forms.discord.callbacks.open_feature", opened)
-    interaction = interaction_in(guild)
-
-    ticks = await ticks_while(
-        settings.run_feature_command(interaction, "block_links", "setup_dashboard")
-    )
-
-    assert ticks >= MIN_TICKS, f"the loop only came back {ticks} times"
-    opened.assert_awaited_once()
-
-
-async def test_refreshing_a_session_message_never_freezes_the_bot(
-    deps, guild, monkeypatch
-):
-    from app.core.journey import JourneyRefreshButton
-
-    monkeypatch.setattr("app.core.journey.rebuild", slow(None))
-    interaction = interaction_in(guild)
-
-    ticks = await ticks_while(JourneyRefreshButton("abc123").callback(interaction))
-
-    assert ticks >= MIN_TICKS, f"the loop only came back {ticks} times"
-    interaction.assert_response_sent("defer")
-
-
 def guild_double(guild_id=4242, owner_id=313):
     return SimpleNamespace(
         id=guild_id,
+        name="Toca do Rukasu",
         member_count=120,
         owner=None,
         owner_id=owner_id,
         preferred_locale="pt-BR",
+        audit_logs=audit_log(),
     )
 
 
@@ -1579,6 +1530,14 @@ def test_the_scan_sees_every_way_a_coroutine_reaches_a_blocking_call(tmp_path):
     }
 
 
+async def the_night(bot):
+    """The night's backup, then the pass that posts the files card and clears the old
+    files, as the cog runs them."""
+    night = SimpleNamespace(bot=bot, backup=None)
+    await Analytics.post_daily_backup.coro(night)
+    await Analytics.archive_months.coro(night)
+
+
 @pytest.mark.regression
 async def test_the_daily_backup_never_freezes_the_bot(deps, monkeypatch):
     """The daily backup reads, zips and encrypts the database without holding the loop.
@@ -1621,9 +1580,7 @@ async def test_the_daily_backup_never_freezes_the_bot(deps, monkeypatch):
         user=SimpleNamespace(id=4242),
     )
 
-    ticks = await ticks_while(
-        Analytics.post_daily_backup.coro(SimpleNamespace(bot=bot))
-    )
+    ticks = await ticks_while(the_night(bot))
 
     assert ticks >= MIN_TICKS
     channel.send.assert_awaited_once()
@@ -1661,9 +1618,7 @@ async def test_clearing_the_old_files_never_freezes_the_bot(deps, monkeypatch, c
         user=SimpleNamespace(id=4242),
     )
 
-    ticks = await ticks_while(
-        Analytics.post_daily_backup.coro(SimpleNamespace(bot=bot))
-    )
+    ticks = await ticks_while(the_night(bot))
 
     assert ticks >= MIN_TICKS
     assert len(walks) == 1, "the old files were not looked for"

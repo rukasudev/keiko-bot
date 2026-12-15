@@ -32,6 +32,18 @@ class Subscriptions(Repository):
             upsert=True,
         )
 
+    async def find_account(self, platform: str, field: str, value: Any) -> str | None:
+        """The account on one platform whose `state.<field>` Keiko stored as `value`,
+        None when it stored none."""
+        stored = await self._collection.find_one(
+            {
+                "_id": {"$gte": f"{platform}:", "$lt": f"{platform};"},
+                f"state.{field}": value,
+            },
+            {"_id": True},
+        )
+        return str(stored["_id"]).partition(":")[2] if stored else None
+
     async def clear_subscription_ids(
         self, platform: str, subscription_ids: Sequence[str]
     ) -> None:
@@ -43,10 +55,4 @@ class Subscriptions(Repository):
                 "state.subscription_id": {"$in": list(subscription_ids)},
             },
             {"$set": {"state.subscription_id": None}},
-        )
-
-    async def count_subscriptions(self, platform: str) -> int:
-        """How many accounts Keiko follows on one platform."""
-        return await self._collection.count_documents(
-            {"_id": {"$gte": f"{platform}:", "$lt": f"{platform};"}}
         )

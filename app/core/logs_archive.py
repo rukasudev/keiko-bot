@@ -1,32 +1,36 @@
-"""What Keiko keeps on the logs files channel, and for how long: the daily logs, each
-month's analytics events and the daily backup.
+"""What Keiko keeps of its logs, its events and its database, where and for how long:
+the hourly log files, each month's analytics events and the daily backup.
 
-Mongo keeps logs 30 days (`DEBUG_LOGS_TTL_SECONDS`); once a day the previous day goes to
-the channel as gzipped JSON Lines, one record per line. It reads Mongo rather than the
-rotated `.log`, which lives inside the container with no volume, so a deploy takes that
-day's file with it; the export has no such hole, and it keeps the full traceback that the
-Discord embeds have to truncate.
+Every log line goes to the file of its UTC hour (`HourlyLogFiles`, `app/logger.py`).
+Once an hour ends, the file is gzipped and uploaded to R2 (`logs/`, kept 90 days by
+the bucket), and the local copy is deleted 48 hours later; without R2 it stays on disk
+7 days. Each complete month of events goes to R2 once (`events/`, kept for good), with
+no server or member in it, and a backup of Keiko's databases goes to R2 every day
+(`backups/`, kept 31 days by the bucket), as one object. Both are sealed to one age
+public key, so only the holder of the private key opens them.
 
-Each complete month of events goes out once, with no server or member in it, and a backup
-of Keiko's databases goes out every day. Both are sealed to one age public key, so only
-the holder of the private key opens them. Right after the backup, Keiko's own files past
-their kind's age are deleted: backups after 30 days, daily logs after 90
-(`DAILY_LOGS_RETENTION_DAYS`), the monthly archive never.
+Without R2 the backup and the archive are posted to the logs files channel as before,
+in parts under its upload limit. Right after the backup, Keiko's own files on that
+channel past their kind's age are deleted: backups after 30 days, the daily logs of
+before the hourly files after 90 (`DAILY_LOGS_RETENTION_DAYS`), the monthly archive
+never.
 """
 
 import gzip
 import heapq
 import io
 import json
+import os
 import re
 import secrets
 import shutil
 import zipfile
 from collections import Counter
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta, timezone
 from hashlib import blake2b
+from pathlib import Path
 from typing import Any
 
 import discord
@@ -36,16 +40,15 @@ from pyrage import x25519
 
 from app import logger
 from app.constants import Commands as constants
-from app.constants import DBConfigs
+from app.constants import DBConfigs, DiscordLimits, Observability
 from app.constants import LogTypes as logconstants
+from app.core import debug_logs
 from app.core.analytics import events_catalog
+from app.core.threads import to_thread
 from app.core.trace import as_utc
-from app.core.utils import fill, ml
 from app.data import data, iterate, wait
+from app.integrations import r2
 from app.migrations.runner import declared_structure
-
-FILENAME = "keiko_logs_{date}.jsonl.gz"
-ADMIN_LOCALE = "en-us"
 
 
 def files_channel(bot: Any, job: str) -> Any:
@@ -71,25 +74,6 @@ def sealing_key(bot: Any, job: str) -> x25519.Recipient | None:
             log_type=logconstants.COMMAND_WARN_TYPE,
         )
     return recipient
-
-
-def previous_day(now: datetime | None = None) -> datetime:
-    return (now or datetime.now(timezone.utc)) - timedelta(days=1)
-
-
-def serialize(document: dict[str, Any]) -> str:
-    """Line-oriented and tool-friendly: no `_id`, timestamps as ISO-8601."""
-    record = {key: value for key, value in document.items() if key != "_id"}
-    timestamp = record.get("ts")
-    if isinstance(timestamp, datetime):
-        record["ts"] = timestamp.isoformat()
-    return json.dumps(record, ensure_ascii=False, default=str)
-
-
-def build_archive(day: datetime) -> tuple[bytes | None, int]:
-    """Stream one day into a gzip buffer. Returns (payload, record count)."""
-    documents = iterate(data().guild_logs.iter_logs_for_day(day))
-    return gzip_lines(serialize(document) for document in documents)
 
 
 def gzip_lines(lines: Iterable[str]) -> tuple[bytes | None, int]:
@@ -118,35 +102,6 @@ def part_names(stem: str, extension: str, total: int) -> list[str]:
 def build_file(filename: str, payload: bytes) -> discord.File:
     """A payload as the attachment a channel receives."""
     return discord.File(io.BytesIO(payload), filename=filename)
-
-
-async def send_files(
-    channel: Any, content: str, files: list[tuple[str, bytes]]
-) -> None:
-    """`content` with the first file, then every other file in a message of its own."""
-    attachments = [build_file(filename, payload) for filename, payload in files]
-    await channel.send(content, file=attachments[0] if attachments else None)
-
-    for attachment in attachments[1:]:
-        await channel.send(file=attachment)
-
-
-def build_daily_file(day: datetime) -> tuple[discord.File | None, int]:
-    payload, written = build_archive(day)
-    if not payload:
-        return None, 0
-
-    filename = FILENAME.format(date=day.strftime("%Y-%m-%d"))
-    return build_file(filename, payload), written
-
-
-def build_message(day: datetime, written: int, locale: str = ADMIN_LOCALE) -> str:
-    """The admin channel has no user, so the bot's own locale is the one used."""
-    return fill(
-        ml("texts.admin_logs.daily_export", locale),
-        date=day.strftime("%Y-%m-%d"),
-        count=written,
-    )
 
 
 def age_recipient(public_key: str | None) -> x25519.Recipient | None:
@@ -204,36 +159,44 @@ async def months_to_archive(now: datetime) -> list[datetime]:
     return [month for month in reversed(months) if not await is_archived(month)]
 
 
+async def night_missed(now: datetime) -> bool:
+    """Whether the backup of `now`'s UTC day, due by `now`, was never kept or skipped
+    since its hour: the night a restart or a stop lost."""
+    due = now.astimezone(timezone.utc).replace(
+        hour=constants.BACKUP_HOUR,
+        minute=constants.BACKUP_MINUTE,
+        second=0,
+        microsecond=0,
+    )
+    if now < due:
+        return False
+
+    nights = await data().events_activity.find_by_guild(
+        None, types=("job.files_kept",), since=due
+    )
+    return not any(
+        night["props"].get("kind") == "backup"
+        and night["props"].get("outcome") in ("kept", "skipped")
+        for night in nights
+    )
+
+
 def build_month_files(
-    month: datetime, limit: int, recipient: x25519.Recipient
+    month: datetime, limit: int | None, recipient: x25519.Recipient
 ) -> list[ArchiveFile]:
     """The month's events as gzipped Extended JSON Lines sealed to `recipient`, in halves
-    of the month until every file fits in `limit` bytes; none when nothing was recorded.
-    Sessions are hashed with a key drawn for this pass alone and never kept."""
+    of the month until every file fits in `limit` bytes, or in one file without a
+    limit; none when nothing was recorded. Sessions are hashed with a key drawn for
+    this pass alone and never kept."""
     key = secrets.token_bytes(32)
-    parts = _parts(month, _month_after(month), plaintext_limit(limit), key)
+    budget = plaintext_limit(limit) if limit else None
+    parts = _parts(month, _month_after(month), budget, key)
     names = part_names(f"keiko_events_{month:%Y-%m}", ".jsonl.gz.age", len(parts))
 
     return [
         ArchiveFile(name, seal(payload, recipient), count)
         for name, (payload, count) in zip(names, parts)
     ]
-
-
-def build_month_message(
-    month: datetime, files: list[ArchiveFile], locale: str = ADMIN_LOCALE
-) -> str:
-    """The month in one message: what it holds, and in how many files."""
-    lines = [
-        fill(
-            ml("texts.admin_logs.monthly_events", locale),
-            month=month.strftime("%Y-%m"),
-            count=sum(part.count for part in files),
-        )
-    ]
-    if len(files) > 1:
-        lines.append(fill(ml("texts.admin_logs.files_parts", locale), files=len(files)))
-    return "\n".join(lines)
 
 
 async def mark_archived(
@@ -281,7 +244,7 @@ def without_identity(event: Mapping[str, Any], key: bytes) -> dict[str, Any]:
 
 
 def _parts(
-    start: datetime, end: datetime, limit: int, key: bytes
+    start: datetime, end: datetime, limit: int | None, key: bytes
 ) -> list[tuple[bytes, int]]:
     payload, count = gzip_lines(
         json_util.dumps(
@@ -297,7 +260,7 @@ def _parts(
         return []
 
     middle = start + (end - start) / 2
-    if len(payload) <= limit or count == 1 or middle == start:
+    if limit is None or len(payload) <= limit or count == 1 or middle == start:
         return [(payload, count)]
     return _parts(start, middle, limit, key) + _parts(middle, end, limit, key)
 
@@ -347,11 +310,12 @@ def backed_up_collections() -> list[tuple[str, str]]:
 
 
 def build_backup(
-    now: datetime, limit: int, recipient: x25519.Recipient
+    now: datetime, limit: int | None, recipient: x25519.Recipient
 ) -> tuple[list[BackupFile], list[str]]:
     """Sealed zips of at most `limit` bytes, packed one collection at a time in order,
-    and the collections too large on their own."""
-    budget = plaintext_limit(limit)
+    and the collections too large on their own; one zip of every collection without a
+    limit."""
+    budget = plaintext_limit(limit) if limit else None
     singles: list[_Single] = []
     skipped: list[str] = []
 
@@ -366,7 +330,7 @@ def build_backup(
     for pack in _packs(singles, budget):
         payload, counts = _merged(pack, now)
         encrypted = seal(payload, recipient)
-        if len(encrypted) > limit:
+        if limit and len(encrypted) > limit:
             skipped.extend(counts)
         else:
             sealed.append((encrypted, counts))
@@ -379,44 +343,13 @@ def build_backup(
     return files, skipped
 
 
-def build_summary(
-    now: datetime,
-    files: list[BackupFile],
-    skipped: list[str],
-    locale: str = ADMIN_LOCALE,
-) -> str:
-    """The pass in one message: what went, in how many files, and what was left out."""
-    counts = {name: count for part in files for name, count in part.counts.items()}
-    lines = [
-        fill(
-            ml("texts.admin_logs.daily_backup", locale),
-            date=now.strftime("%Y-%m-%d"),
-            collections=len(counts),
-            documents=sum(counts.values()),
-        )
-    ]
-
-    if len(files) > 1:
-        lines.append(fill(ml("texts.admin_logs.files_parts", locale), files=len(files)))
-    if skipped:
-        names = ", ".join(f"`{name}`" for name in skipped)
-        lines.append(
-            fill(
-                ml("texts.admin_logs.daily_backup_skipped", locale),
-                skipped_collections=names,
-            )
-        )
-
-    return "\n".join(lines)
-
-
-def _packs(singles: list[_Single], limit: int) -> list[list[_Single]]:
+def _packs(singles: list[_Single], limit: int | None) -> list[list[_Single]]:
     packs: list[list[_Single]] = []
     current: list[_Single] = []
     size = 0
 
     for single in singles:
-        if current and size + len(single.payload) > limit:
+        if current and limit and size + len(single.payload) > limit:
             packs.append(current)
             current, size = [], 0
         current.append(single)
@@ -446,7 +379,7 @@ def _merged(pack: list[_Single], now: datetime) -> tuple[bytes, dict[str, int]]:
 
 
 def _zipped(
-    pair: tuple[str, str], now: datetime, limit: int
+    pair: tuple[str, str], now: datetime, limit: int | None
 ) -> tuple[bytes, dict[str, int]] | None:
     database, collection = pair
     written = 0
@@ -462,7 +395,7 @@ def _zipped(
                 )
                 stream.write((line + "\n").encode("utf-8"))
                 written += 1
-                if buffer.tell() > limit:
+                if limit and buffer.tell() > limit:
                     return None
 
         counts = {f"{database}.{collection}": written}
@@ -470,7 +403,209 @@ def _zipped(
         archive.writestr("manifest.json", json.dumps(manifest, indent=2))
 
     payload = buffer.getvalue()
-    return (payload, counts) if len(payload) <= limit else None
+    return (payload, counts) if not limit or len(payload) <= limit else None
+
+
+async def store_backup(
+    target: r2.Settings, now: datetime, recipient: x25519.Recipient
+) -> BackupFile | None:
+    """Build the backup of every collection off the loop as one sealed object, with no
+    parts, and keep it in R2 under its day; None when there was nothing to read."""
+    files, _skipped = await to_thread(build_backup, now, None, recipient)
+    if not files:
+        return None
+
+    whole = files[0]
+    collections, documents = len(whole.counts), sum(whole.counts.values())
+    await _put(
+        target,
+        r2.backup_key(now),
+        whole.payload,
+        {"collections": str(collections), "documents": str(documents)},
+    )
+    logger.info(
+        f"Daily backup kept in R2 as {r2.backup_key(now)}: {collections} collections, "
+        f"{documents} documents",
+        log_type=logconstants.COMMAND_INFO_TYPE,
+    )
+    return whole
+
+
+async def store_month(
+    target: r2.Settings, month: datetime, recipient: x25519.Recipient
+) -> list[ArchiveFile]:
+    """Build the month's events off the loop as one sealed object and keep it in R2 for
+    good; nothing is kept for a month without events."""
+    files = await to_thread(build_month_files, month, None, recipient)
+    for archived in files:
+        await _put(
+            target,
+            r2.events_key(month),
+            archived.payload,
+            {"events": str(archived.count)},
+        )
+        logger.info(
+            f"Events archive of {month:%Y-%m} kept in R2 as {r2.events_key(month)}: "
+            f"{archived.count} events",
+            log_type=logconstants.COMMAND_INFO_TYPE,
+        )
+    return files
+
+
+async def _put(
+    target: r2.Settings, key: str, payload: bytes, metadata: dict[str, str]
+) -> None:
+    bucket = await to_thread(r2.ObjectStore, target)
+    await to_thread(bucket.put_bytes, key, payload, metadata)
+
+
+@dataclass(frozen=True)
+class Shipped:
+    """One pass over the hourly log files: the hours folded, the files uploaded and
+    deleted, and the failure that stopped the uploads."""
+
+    folded: int
+    uploaded: int
+    deleted: int
+    failure: str | None
+
+
+def hour_start(moment: datetime) -> datetime:
+    """The first moment, in UTC, of the hour `moment` is in."""
+    return moment.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
+
+
+async def ship_log_files(config: Any, before: datetime) -> Shipped | None:
+    """Close the hours of the log files that began before `before`, fold each into its
+    gzip file, upload what R2 lacks and delete the old files, off the loop; None
+    without hourly files. Never logs: a failure goes to stderr and to the counters of
+    `debug_logs.stats()`."""
+    files = logger.hourly_files()
+    if files is None:
+        return None
+
+    files.close_hours_before(before)
+    try:
+        shipped = await to_thread(
+            ship_hours,
+            files.directory,
+            r2.settings(config),
+            before,
+            datetime.now(timezone.utc),
+        )
+    except Exception as error:  # noqa: BLE001 - reported out of band, never logged
+        debug_logs.report_flush_failure(error, "log files pass")
+        shipped = Shipped(0, 0, 0, f"{type(error).__name__}: {error}")
+
+    debug_logs.count_uploads(shipped.uploaded, shipped.failure is not None)
+    return shipped
+
+
+def ship_hours(
+    directory: Path, target: r2.Settings | None, before: datetime, now: datetime
+) -> Shipped:
+    """Fold every hour before `before`, upload the folded files to `target` when there
+    is one, and delete the files past their age: uploaded after
+    `LOG_FILES_KEPT_HOURS`, never uploaded after `LOG_FILES_UNSENT_DAYS`."""
+    folded = 0
+    for path in sorted([*directory.glob("*.jsonl"), *directory.glob("*.folding")]):
+        hour = hour_of(path.name)
+        if hour is not None and hour < before:
+            _fold(directory, path, hour)
+            folded += 1
+
+    uploaded, failure = (
+        _upload(directory, r2.ObjectStore(target)) if target else (0, None)
+    )
+    deleted = _delete_old(
+        directory / Observability.LOG_FILES_UPLOADED_FOLDER,
+        now - timedelta(hours=Observability.LOG_FILES_KEPT_HOURS),
+    ) + _delete_old(
+        directory, now - timedelta(days=Observability.LOG_FILES_UNSENT_DAYS)
+    )
+    return Shipped(folded, uploaded, deleted, failure)
+
+
+def day_lines(directory: Path, day: date) -> bytes:
+    """Every line the hourly files of `day` hold, hour by hour: the ones folded and
+    the ones uploaded included, the open hour as far as it is written."""
+    found = []
+    for path in [
+        *directory.glob("*.jsonl*"),
+        *(directory / Observability.LOG_FILES_UPLOADED_FOLDER).glob("*.jsonl.gz"),
+    ]:
+        hour = hour_of(path.name)
+        if hour is None or hour.date() != day or path.suffix == ".writing":
+            continue
+        found.append((hour, path.suffix != ".gz", path.name, path))
+
+    lines = b""
+    for _hour, raw, _name, path in sorted(found):
+        held = path.read_bytes()
+        lines += held if raw else gzip.decompress(held)
+    return lines
+
+
+def hour_of(name: str) -> datetime | None:
+    """The hour a log file's name holds, or None for any other file."""
+    try:
+        hour = datetime.strptime(name.split(".")[0], Observability.LOG_FILE_STEM)
+    except ValueError:
+        return None
+    return hour.replace(tzinfo=timezone.utc)
+
+
+def _fold(directory: Path, path: Path, hour: datetime) -> None:
+    taken = (
+        path if path.suffix == ".folding" else path.with_name(f"{path.name}.folding")
+    )
+    if taken != path:
+        os.replace(path, taken)
+
+    folded = directory / f"{hour.strftime(Observability.LOG_FILE_STEM)}.jsonl.gz"
+    sent = directory / Observability.LOG_FILES_UPLOADED_FOLDER / folded.name
+    earlier = next((file for file in (folded, sent) if file.exists()), None)
+    lines = gzip.decompress(earlier.read_bytes()) if earlier else b""
+
+    writing = folded.with_name(f"{folded.name}.writing")
+    writing.write_bytes(gzip.compress(lines + taken.read_bytes(), mtime=0))
+    os.replace(writing, folded)
+    sent.unlink(missing_ok=True)
+    taken.unlink()
+
+
+def _upload(directory: Path, bucket: r2.ObjectStore) -> tuple[int, str | None]:
+    (directory / Observability.LOG_FILES_UPLOADED_FOLDER).mkdir(exist_ok=True)
+    uploaded = 0
+
+    for path in sorted(directory.glob("*.jsonl.gz")):
+        hour = hour_of(path.name)
+        if hour is None:
+            continue
+
+        records = gzip.decompress(path.read_bytes()).count(b"\n")
+        try:
+            bucket.put_file(r2.log_key(hour), str(path), {"records": str(records)})
+        except Exception as error:  # noqa: BLE001 - reported out of band, never logged
+            debug_logs.report_flush_failure(error, "log file upload")
+            return uploaded, f"{type(error).__name__}: {error}"
+
+        os.replace(
+            path, directory / Observability.LOG_FILES_UPLOADED_FOLDER / path.name
+        )
+        uploaded += 1
+
+    return uploaded, None
+
+
+def _delete_old(directory: Path, cutoff: datetime) -> int:
+    deleted = 0
+    for path in directory.glob("*.jsonl.gz"):
+        hour = hour_of(path.name)
+        if hour is not None and hour < cutoff:
+            path.unlink(missing_ok=True)
+            deleted += 1
+    return deleted
 
 
 @dataclass(frozen=True)
@@ -514,16 +649,12 @@ class Cleared:
 
 
 def daily_logs() -> Kind:
-    """The daily log files: the structured export and the text log the rotating handler posts."""
+    """The daily log files of before the hourly ones: the structured export and the
+    text log the rotating handler posted."""
     return Kind(
         r"keiko_logs_\d{4}-\d{2}-\d{2}\.jsonl\.gz|keiko_log\.log",
         constants.DAILY_LOGS_RETENTION_DAYS,
     )
-
-
-def is_daily_log(filename: str) -> bool:
-    """Whether `filename` names one of the daily log files."""
-    return re.fullmatch(daily_logs().pattern, filename) is not None
 
 
 def expiring_kinds(with_backups: bool) -> list[Kind]:
@@ -609,3 +740,252 @@ async def delete_old_files(
         failures=dict(failures),
         stopped=stopped,
     )
+
+
+@dataclass
+class Kept:
+    """What one night kept of one kind of file: where (`r2`, `channel` or nowhere),
+    whether it was kept, failed or skipped and why, what it held, and the files a
+    card attaches when no bucket keeps them."""
+
+    kind: str
+    place: str
+    outcome: str
+    key: str = ""
+    collections: int = 0
+    documents: int = 0
+    events: int = 0
+    reason: str = ""
+    files: list[tuple[str, bytes]] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)
+
+    def record(self) -> None:
+        """Record the night's outcome as `job.files_kept`, for the daily report."""
+        from app.core import analytics
+
+        analytics.record(
+            "job.files_kept",
+            props={
+                "kind": self.kind,
+                "place": self.place,
+                "outcome": self.outcome,
+                "files": len(self.files) or (1 if self.key else 0),
+                "collections": self.collections,
+                "documents": self.documents,
+                "events": self.events,
+                "reason": self.reason or None,
+            },
+        )
+
+
+def backup_kept(
+    now: datetime, files: list[BackupFile], place: str, skipped: list[str] = ()
+) -> Kept:
+    """The backup a night built, as kept in R2 under its day or as the files the
+    card carries."""
+    counts = {name: count for part in files for name, count in part.counts.items()}
+    return Kept(
+        "backup",
+        place,
+        "kept" if files else "skipped",
+        key=r2.backup_key(now) if place == "r2" else "",
+        collections=len(counts),
+        documents=sum(counts.values()),
+        reason="" if files else "nothing_to_read",
+        files=[]
+        if place == "r2"
+        else [(part.filename, part.payload) for part in files],
+        skipped=list(skipped),
+    )
+
+
+def month_kept(month: datetime, files: list[ArchiveFile], place: str) -> Kept:
+    """A month's events a night archived, as kept in R2 or as the files the card
+    carries."""
+    return Kept(
+        "events",
+        place,
+        "kept" if files else "skipped",
+        key=r2.events_key(month) if place == "r2" else "",
+        events=sum(part.count for part in files),
+        files=[]
+        if place == "r2"
+        else [(part.filename, part.payload) for part in files],
+    )
+
+
+async def post_files_card(
+    bot: Any, now: datetime, backup: Kept | None, events: list[tuple[datetime, Kept]]
+) -> bool:
+    """Post the night's files card to the logs files channel: the backup, the logs of
+    the day before and the months archived, each a download link when R2 keeps it,
+    else carried inside the card; False when the channel is missing."""
+    from app.core import log_cards
+
+    channel = files_channel(bot, "Files card")
+    if channel is None:
+        return False
+
+    target = r2.settings(bot.config)
+    if target is not None:
+        environment = "prod" if getattr(bot.config, "is_prod", bool)() else "dev"
+        night = await to_thread(_stored_night, target, now, backup, events, environment)
+        await channel.send(view=log_cards.files_card(night))
+        return True
+
+    night, carried, after = await to_thread(
+        _attached_night, now, backup, events, channel.guild.filesize_limit
+    )
+    await channel.send(
+        view=log_cards.files_card(night),
+        files=[build_file(name, payload) for name, payload in carried],
+    )
+    for name, payload in after:
+        await channel.send(file=build_file(name, payload))
+    return True
+
+
+def _stored_night(
+    target: r2.Settings,
+    now: datetime,
+    backup: Kept | None,
+    events: list[tuple[datetime, Kept]],
+    environment: str,
+) -> Any:
+    from app.core import log_cards
+
+    bucket = r2.ObjectStore(target)
+    day = now.date()
+    stored = []
+    if backup is not None and backup.outcome == "kept":
+        stored.append(
+            log_cards.StoredFile(
+                "💾",
+                f"Backup of {log_cards.day_name(day)}",
+                (
+                    _held(backup),
+                    f"Sealed with age and kept {Observability.BACKUPS_KEPT_DAYS} days",
+                ),
+                link=("Download", bucket.presigned_get(backup.key)),
+            )
+        )
+
+    yesterday = day - timedelta(days=1)
+    start, end = log_cards.day_window(yesterday)
+    keys = bucket.list_keys(f"{r2.LOGS_PREFIX}{yesterday:%Y/%m/%d}/")
+    records = sum(int((bucket.head(key) or {}).get("records") or 0) for key in keys)
+    grafana = log_cards.grafana_explore("", start, end, environment)
+    stored.append(
+        log_cards.StoredFile(
+            "🗂️",
+            f"Logs of {log_cards.day_name(yesterday)}",
+            (
+                f"{log_cards.plural(records, 'record')} in "
+                f"{log_cards.plural(len(keys), 'hourly file')}",
+                "Kept 90 days and searchable for 14",
+            ),
+            link=("Open in Grafana", grafana) if grafana else None,
+        )
+    )
+
+    for month, kept in events:
+        if kept.outcome == "kept":
+            stored.append(
+                log_cards.StoredFile(
+                    "🗃️",
+                    f"Events of {month:%B}",
+                    (
+                        f"{log_cards.plural(kept.events, 'event')} sealed with age",
+                        "Kept for good and posted on the 1st",
+                    ),
+                    link=("Download", bucket.presigned_get(kept.key)),
+                )
+            )
+    return log_cards.NightFiles(day, tuple(stored), bucket=target.bucket)
+
+
+def _attached_night(
+    now: datetime,
+    backup: Kept | None,
+    events: list[tuple[datetime, Kept]],
+    limit: int,
+) -> tuple[Any, list[tuple[str, bytes]], list[tuple[str, bytes]]]:
+    from app.core import log_cards
+
+    day = now.date()
+    yesterday = day - timedelta(days=1)
+    kinds: list[tuple[Any, list[tuple[str, bytes]]]] = []
+    if backup is not None and backup.files:
+        said = (_held(backup), "Sealed with age", *_parts_said(backup))
+        title = f"Backup of {log_cards.day_name(day)}"
+        shown = log_cards.StoredFile("💾", title, said, problems=_left_out(backup))
+        kinds.append((shown, backup.files))
+
+    logs = _day_of_logs(yesterday)
+    if logs is not None:
+        name, payload, records = logs
+        said = (log_cards.plural(records, "record"),)
+        title = f"Logs of {log_cards.day_name(yesterday)}"
+        kinds.append((log_cards.StoredFile("🗂️", title, said), [(name, payload)]))
+
+    for month, kept in events:
+        if kept.files:
+            sealed = f"{log_cards.plural(kept.events, 'event')} sealed with age"
+            said = (sealed, *_parts_said(kept))
+            title = f"Events of {month:%B}"
+            kinds.append((log_cards.StoredFile("🗃️", title, said), kept.files))
+
+    carried: list[tuple[str, bytes]] = []
+    after: list[tuple[str, bytes]] = []
+    stored = []
+    for shown, files in kinds:
+        first = files[0]
+        fits = len(carried) < DiscordLimits.FILES_PER_MESSAGE and (
+            sum(len(payload) for _name, payload in carried) + len(first[1]) <= limit
+        )
+        (carried if fits else after).append(first)
+        after.extend(files[1:])
+        stored.append(replace(shown, attachment=first[0] if fits else None))
+    return log_cards.NightFiles(day, tuple(stored)), carried, after
+
+
+def _parts_said(kept: Kept) -> list[str]:
+    from app.core import log_cards
+
+    if len(kept.files) > 1:
+        return [f"In {log_cards.plural(len(kept.files), 'file')}, one per message"]
+    return []
+
+
+def _left_out(kept: Kept) -> tuple[str, ...]:
+    from app.core import log_cards
+
+    if not kept.skipped:
+        return ()
+
+    names = log_cards.and_list([f"`{name}`" for name in kept.skipped])
+    copies = "it" if len(kept.skipped) == 1 else "them"
+    return (
+        f"Left out of the backup, too large for this channel: {names}. "
+        f"A manual `mongodump` still copies {copies}",
+    )
+
+
+def _held(backup: Kept) -> str:
+    from app.core import log_cards
+
+    collections = log_cards.plural(backup.collections, "collection")
+    return f"{collections} and {log_cards.plural(backup.documents, 'document')}"
+
+
+def _day_of_logs(day: Any) -> tuple[str, bytes, int] | None:
+    files = logger.hourly_files()
+    if files is None:
+        return None
+
+    lines = day_lines(files.directory, day)
+    if not lines:
+        return None
+
+    name = f"keiko_logs_{day:%Y-%m-%d}.jsonl.gz"
+    return name, gzip.compress(lines, mtime=0), lines.count(b"\n")

@@ -378,23 +378,6 @@ recent:
     actions: [permissions]
 
 # open: the message an admin job posts -> its line
-admin_logs:
-  daily_export:
-    en-us: ":card_index_dividers: Here is my structured log for **$date**! ($count records)"
-    pt-br: ":card_index_dividers: Aqui está o meu log estruturado de **$date**! ($count registros)"
-  daily_backup:
-    en-us: ":floppy_disk: Here is my encrypted database backup for **$date**! ($collections collections, $documents documents)"
-    pt-br: ":floppy_disk: Aqui está o meu backup criptografado do banco de dados de **$date**! ($collections coleções, $documents documentos)"
-  daily_backup_skipped:
-    en-us: "I'm sorry, but these were too big for this channel even on their own, so I left them out: $skipped_collections. A manual `mongodump` still copies them!"
-    pt-br: "Desculpe, mas estas ficaram grandes demais para este canal, mesmo sozinhas, então deixei de fora: $skipped_collections. Um `mongodump` manual ainda copia essas coleções!"
-  monthly_events:
-    en-us: ":card_file_box: Here is my events archive for **$month**! ($count events)"
-    pt-br: ":card_file_box: Aqui está o meu arquivo de eventos de **$month**! ($count eventos)"
-  files_parts:
-    en-us: I sent it in $files files, one per message.
-    pt-br: Enviei em $files arquivos, um por mensagem.
-
 job_failed:
   text:
     en-us: I'm sorry, but I couldn't finish this task. Try again later, or tell me with the button below!

@@ -24,16 +24,17 @@ One event `record` accepts: where it lands, who causes it and what it carries.
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
 | `version` | number | required | Versions the event's props; every envelope carries it as `v`. Examples: `1`. Rules: minimum 1. |
-| `collection` | one of `changes`, `activity`, `interactions`, `none` | required | Says where the event lands: `changes` written at once and kept, `activity` and `interactions` in the writer's batch for their TTL, `none` counted with no document. |
+| `collection` | one of `changes`, `activity`, `interactions`, `commands`, `none` | required | Says where the event lands: `changes` written at once and kept, `activity` and `interactions` in the writer's batch for their TTL, `commands` in the writer's batch and kept, `none` counted with no document. |
 | `description` | text | required | Says what happened, for whoever reads the data; no code reads it. Rules: minLength 1. |
 | `recorded_in` | text | required | Points to where the code records the event; every `app/...` path it cites must be a file of the repository. Examples: `"app/core/events.py — Events.on_guild_join"`. Rules: minLength 1. |
 | `actor` | one of `user`, `bot`, `job` | required | Gives the actor kind when the call names none; a `user` actor gets the trace's user id. |
 | `props` | list of text | `[]` | Lists the props the event may carry; `record` drops any other and counts it in `undeclared_props`, and none of them is guaranteed present. Examples: `["command", "source", "is_admin"]`. |
-| `private_props` | list of text | `[]` | Keeps these props in the database and out of the monthly archive; the edge case it serves is a value a member wrote, such as a link's address. Examples: `["link"]`. |
+| `private_props` | list of text | `[]` | Keeps these props in the database and out of the monthly archive, each string cut at 100 characters; the edge case it serves is a value a member wrote, such as a link's address or a value Keiko refused. Examples: `["link"]`. |
 | `counts_as_value` | yes or no | `false` | Marks the feature doing its job: the reports count the event as delivered value and the writer advances the server's value fields with it, so the event writes no `lifetime` of its own. |
-| `scope` | one of `server`, `keiko` | `"server"` | Says what the event is about: `server` names the call's or the trace's server, `keiko` is Keiko itself and names no server whatever the trace's; only `keiko.settings_changed` is `keiko`. |
+| `scope` | one of `server`, `keiko` | `"server"` | Says what the event is about: `server` names the call's or the trace's server, `keiko` is Keiko itself and names no server whatever the trace's. |
 | `tally` | Tally or null | `null` | Adds the event to a tally of Keiko's own in `analytics.keiko`; only `link.blocked` keeps one, by site. Examples: `{"by": "host", "label": "site", "name": "blocked"}`. |
 | `lifetime` | Lifetime or null | `null` | Says how the writer advances the server's `analytics.lifetime` with the event. |
+| `run_line` | text or null | `null` | Gives the line, in English, that the card of the run which recorded the event shows in the log channels, in place of `Ran <command>`. Examples: `"Opened the help"`. Rules: minLength 1. |
 
 ## Tally
 

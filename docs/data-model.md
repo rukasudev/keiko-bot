@@ -17,7 +17,7 @@ key. How the change then reaches the database is in `docs/migrations.md`.
   rewrites `options`.
 - **The event says who caused it.** `events.changes`: someone changed something.
   `events.activity`: a command acted. `events.interactions`: someone asked for
-  something.
+  something. `events.commands`: one run of a command ended.
 - **Hot data lives apart from cold data.** What changes on every message (XP,
   giveaway entries) gets its own collection and batched writes, away from the
   documents that are mostly read.
@@ -77,19 +77,20 @@ key. How the change then reaches the database is in `docs/migrations.md`.
 |---|---|---|---|
 | `keiko` | `settings` | Keiko (one document) | `options`: presence, the prefix of a new server, Keiko's owner, the operator server and channels |
 | `keiko` | `integrations` | integration | `options`: on or off, the settings it needs |
-| `keiko` | `subscriptions` | external account Keiko follows (`twitch:{login}`, `youtube:{handle}`, `kick:{slug}`) | `state`: the last live, the hub confirmation, Kick's broadcaster id and subscription id |
+| `keiko` | `subscriptions` | external account Keiko follows (`twitch:{login}`, `youtube:{handle}`, `kick:{slug}`) | `state`: the last live, the hub confirmation, the platform's id of the account (Twitch's `user_id`, YouTube's `channel_id`, Kick's `broadcaster_user_id`), kept when Keiko subscribes, and at each start for an account that has none (Twitch's `TwitchIds` pass, YouTube's start renewal, Kick's resync), so an event that names only the id is told by the followed name (`find_account`), and Kick's subscription id |
 | `keiko` | `schedules` | thing set for a time | a reminder on the reminders API, or a job due on Keiko's own loop at its `due_at` (a YouTube hub renewal, a live's next check, the roles by time daily pass) |
 | `guild` | `settings` | server | `options`: language, time zone, prefix, the Tutores do Keiko's roles (`managers`); `state`: owner, Keiko present, joined, left |
 | `guild` | `cogs` | server and cog | `enabled`, `options` (what the form saved), `state` (what Keiko learned, `schema_version` included) |
 | `guild` | `members` | server and member | `options`: the birthday; `state`: what Keiko keeps about the member |
 | `guild` | `messages` | message Keiko posted and will edit | the cog, the subject, the channel, the message id |
 | `guild` | `levels` | server and member | XP, the level reached, the last milestone and its day, the role by level last given and its day, the messages and seconds in a call, the chat and call days and streaks, the XP of the week and of the month, what the member wrote about themselves; TTL 365 days on `updated_at` | new | XP and levels (`schema/0009`) |
-| `guild` | `logs` | log record | the debug logs, with the full traceback; 30 days (`docs/releasing.md`, "Reading the logs") |
+| `guild` | `logs` | log record | the debug logs of before Loki, no longer written; its 30-day TTL empties it, and a later release drops it (`docs/releasing.md`, "Reading the logs") |
 | `guild` | `logs_files` | one mark (`_id: "retention"`) | how far back the logs files channel holds none of Keiko's files past their age (`docs/releasing.md`, "What the logs files channel keeps") |
 | `guild` | `analytics_archives` | month posted as a file (`_id` the month, `2026-09`) | `posted_at`, `events`, `files`; kept, twelve a year (below, "The monthly archive") |
 | `events` | `changes` | change | what changed in a config, in the server settings or in Keiko's presence; written at once, kept forever |
 | `events` | `activity` | thing a command did | a blocked link, a delivery Discord refused, a greeting; written in the batch, 90 days |
-| `events` | `interactions` | thing someone asked for | a command, a button, a setup, a failure; written in the batch, 90 days |
+| `events` | `interactions` | thing someone asked for | a command, a button, a setup, a failure, every click; written in the batch, 90 days |
+| `events` | `commands` | one run of a command | `command.finished`: how the run started (`kind`, `source`, `action`), how it ended (`outcome`, `reason`, `error_type`) and, for a form session, where it stopped (`step_key`, `step_index`, `steps_total`, `ms_on_step`, `refusals`, `last_refusal`, `last_refusal_field`), never a value typed; written in the batch, kept for good, erased by Forget analytics on a server's `/admin` card (`schema/0010`) |
 | `analytics` | `counts` | server and month | how many of each event type, day by day; 400 days after its last update |
 | `analytics` | `lifetime` | server | setups, value delivered, errors, size; 365 days after Keiko left the server |
 | `analytics` | `keiko` | Keiko-wide counter | totals across every server; kept, since they name no server and no member |
@@ -117,7 +118,7 @@ guild.settings
   _id: "921659827523051530",
   options: {language: "pt-br", timezone: "America/Sao_Paulo", prefix: "ke!",
             managers: ["1180..."]},  the roles of the Tutores do Keiko, none by default
-  state: {owner_id, present: true, joined_at, left_at},
+  state: {owner_id, added_by, name, present: true, joined_at, left_at},
   updated_at
 }
 
@@ -157,6 +158,15 @@ keiko.schedules
   created_at, updated_at
 }
 ```
+
+`guild.settings.state.added_by` is who added Keiko to the server, read once at the
+join from the server's audit log (the `bot_add` entry whose target is Keiko, which
+View Audit Log lets Keiko read); it is absent when the audit log does not say (no
+permission, no entry), unset on a return whose inviter is unknown, and never
+backfilled, so a screen falls back to `owner_id`. `state.name` is the server's name,
+written at the join and on every rename (`on_guild_update`), so a server Keiko left
+can still be named on the screens that inspect it; no log channel message ever
+writes it.
 
 Each collection has one async repository in `app/data/<database>/<collection>.py`,
 reached as `data().<database>_<collection>` (`data().guild_cogs`,
@@ -263,8 +273,8 @@ default (`find_ranking`), and the reader's `rank_of` in it, from what is written
 `keiko.settings` is one document, `_id: "keiko"`:
 `options {presence: {status, activity, description, rotates}, prefix, owner_id, operator: {admin_guild_id, admin_*_channel_id...}}`,
 the operator ids stored as numbers; `rotates` is whether Keiko's status rotates
-through the lines of `app/core/presence.yml` (false while an operator pinned one with
-`/config update`). `keiko.integrations` is one document per
+through the lines of `app/core/presence.yml` (false while an operator pinned one on
+the Keiko card of `/admin`). `keiko.integrations` is one document per
 integration, `_id` its name, `options` its switch and settings; the backup leaves it
 out.
 
@@ -322,7 +332,7 @@ Every event has the same envelope. The collection says who caused it, and with
 that its retention and the moment it is written.
 
 ```
-events.changes | events.activity | events.interactions
+events.changes | events.activity | events.interactions | events.commands
 {
   _id, ts,                             ts in UTC
   type: "link.blocked",                declared in app/analytics/catalog.yml, with its collection
@@ -337,13 +347,16 @@ events.changes | events.activity | events.interactions
 One call writes every event: `analytics.record(type, guild_id=, cog=, actor=,
 props=, session_id=)` (`app/core/analytics.py`, `docs/analytics.md` §1).
 A change is written at once and kept; activity and interactions are written in
-the analytics writer's batch and expire 90 days after `ts`; a type whose
-collection is `none` (`value.delivered`) has no document and is only counted.
-`app/data/events/{changes,activity,interactions}.py` read and delete them by
+the analytics writer's batch and expire 90 days after `ts`; a run
+(`command.finished`) is written in the same batch to `events.commands` and kept
+for good, one document a run, so a server's whole life of runs is read without
+the 90-day events; a type whose collection is `none` (`value.delivered`) has no
+document and is only counted.
+`app/data/events/{changes,activity,interactions,commands}.py` read and delete them by
 server, cog, type, time and actor, every read with its Mongo limit, and never
 name a command: a command's prop paths (`props.host` for the sites block links
 counts) stay in its service. A history reads at most `EVENTS_HISTORY_READ_LIMIT`,
-the /admin guild timeline `ANALYTICS_TIMELINE_READ_LIMIT` from each collection, and
+a server's latest events on its `/admin` card `ANALYTICS_TIMELINE_READ_LIMIT` from each collection, and
 a report the newest `ANALYTICS_REPORT_READ_LIMIT` events of its type. Counts by type,
 by site or by member are aggregations (`count_by_field`), never a read of
 every document.
@@ -383,7 +396,7 @@ servers with small ones. It is a measurement, not an event: nothing goes to the
 event collections or the queue, and the lifetime is written through the same
 `lifetime_operation` the writer uses, with `upsert=False`. It never creates a
 lifetime: a lifetime is still born from a guild's first event, so the reports keep
-counting the guilds they counted, and a guild `/admin forget` erased stays
+counting the guilds they counted, and a guild Forget analytics erased stays
 erased. A guild whose member count Discord does not report is left as it was.
 
 ### The monthly archive
@@ -391,11 +404,12 @@ erased. A guild whose member count Discord does not report is left as it was.
 Activity and interactions live 90 days, then only the daily counts remain, so each
 month also leaves as a file a funnel can be rebuilt from (changes are kept for good
 and not archived). The `Analytics` cog (`Analytics.archive_months`,
-`app/core/logs_archive.py`) runs a pass every day at the same hour and posts, oldest
+`app/core/logs_archive.py`) runs a pass every day at the same hour and keeps, oldest
 first, every complete month no pass has posted whose first day the raw events still
-reach (`logs_archive.months_to_archive`), on the logs files channel: one message in
-Keiko's voice (`texts.admin_logs.monthly_events`) with the file attached, then the
-month's mark in `guild.analytics_archives`. A day the bot was down, a pass that failed, or a
+reach (`logs_archive.months_to_archive`), in R2 as one object,
+`events/keiko_events_<YYYY-MM>.jsonl.gz.age`, kept for good; without R2, on the
+logs files channel: one message in Keiko's voice (`texts.admin_logs.monthly_events`)
+with the file attached. Then the month's mark in `guild.analytics_archives`. A day the bot was down, a pass that failed, or a
 month that failed alone (it never holds the months after it) is caught up by the
 next pass while the month's first day is inside the 90 days; a month that
 started earlier has already lost its first events and is left. A month without
@@ -417,13 +431,14 @@ whose name ends in `_id` and every property the catalog lists in `private_props`
 blocked link's address). The catalog declares no property that names a person or
 a server, so the file rebuilds a funnel without telling servers apart.
 
-The session id leaves only as a keyed hash: the daily log exports on the same
-channel carry the stored one next to the guild and user ids, so the archive
+The session id leaves only as a keyed hash: the log lines (Loki, the hourly
+files, the daily exports of before) carry the stored one next to the guild and user
+ids, so the archive
 writes `blake2b(session_id, key, digest_size=8)` instead, under a key drawn for
 each monthly pass (`secrets.token_bytes`) and never stored. A session still groups
 its events inside a month's file, but no line matches a stored session id or
-another pass's hash, and the daily exports a line could be matched to by its `ts`
-are deleted after 90 days.
+another pass's hash, and the log lines a line could be matched to by its `ts`
+are gone after 90 days.
 
 Though it names no one, the file is sealed to the age public key the daily
 backup uses too (`logs_archive.seal`, SSM `/keiko/backup/age_public_key`,
@@ -458,8 +473,7 @@ that starts again.
 | | | `claim:kick:event:{message_id}` (`Commands.REDIS_KICK_EVENT_CLAIM`), one message Kick may deliver again, given back when the command could not take it | 24 h |
 | `throttle:` | do not try again yet | `throttle:stream_elements:channel:{streamer}` (`Commands.REDIS_STREAM_ELEMENTS_CHANNEL_THROTTLE`) | 5 min |
 | | | `throttle:stream_elements:warned:{streamer}` (`Commands.REDIS_STREAM_ELEMENTS_WARNED_THROTTLE`) | 30 min |
-| `window:` | a count over a fixed period | `window:attempts:{guild_id}:{feature}` (`Commands.REDIS_ATTEMPTS_WINDOW`) | 24 h from the first count |
-| | | `window:report:{user_id}` (`Commands.REDIS_REPORT_WINDOW`), the reports a member sent that reached the team: counted before the post, given back (`INCRBY -1`) when the send is refused or nothing is posted | 24 h from the first count |
+| `window:` | a count over a fixed period | `window:report:{user_id}` (`Commands.REDIS_REPORT_WINDOW`), the reports a member sent that reached the team: counted before the post, given back (`INCRBY -1`) when the send is refused or nothing is posted | 24 h from the first count |
 | | | `window:youtube:unseen:{video_id}` (`Commands.REDIS_YOUTUBE_UNSEEN_WINDOW`), the hub's deliveries of a video YouTube does not show yet: each one answered 503 so the hub delivers it again, until `Commands.YOUTUBE_UNSEEN_RETRIES`, then 204 | 24 h from the first count |
 
 - A key template lives in `app/constants.py`, named `REDIS_*` or `CACHE_*`, and

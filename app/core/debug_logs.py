@@ -1,66 +1,119 @@
-"""Debug logs: the hot window of "why did it break?", kept in Mongo for 30 days.
+"""Debug logs: the hot window of "why did it break?", pushed to Grafana Cloud Loki and
+searchable there for 14 days.
 
-This is the fourth kind of signal in docs/analytics.md, and the only one that
-had no durable home: operational lives in Prometheus, product analytics in
-`events.activity`, `events.interactions` and `guild.analytics_*`, changes in
-`events.changes`, and debug lived only in a log
-file that the container deletes and in Discord embeds that truncate tracebacks.
+This is the fourth kind of signal in docs/analytics.md: operational lives in
+Prometheus, product analytics in `events.activity`, `events.interactions` and the
+`analytics` database, changes in `events.changes`, and debug lines in Loki, in the
+hourly files on disk and in R2 (`HourlyLogFiles`, `app/logger.py`), and on stdout.
 
 Deliberately NOT `analytics.record`: that path validates against the catalog and
 `sanitize_props` strips free text, which is exactly what a log message and a
-traceback are. Same rails — a bounded queue drained by the Analytics cog — and
-a separate destination, so neither contract has to bend for the other.
+traceback are. Same rails, a bounded queue, and a separate destination, so neither
+contract has to bend for the other.
 
-Writes leave on a writer task of the bot's loop, not on a timer and not in
-`emit`. `logging` runs on whatever thread called it, and the Mongo client lives
-on the loop, so writing inside `emit` would put a round trip in front of every
-log call in `app/`. Recording a line wakes the writer, so a line on a quiet bot
-is written at once, and the writer drains whatever else is already queued into
-one `insert_many`, so a burst on `on_message` costs one round trip per 200 lines
-rather than 200.
+Pushes leave on a writer task of the bot's loop, not on a timer and not in `emit`.
+`logging` runs on whatever thread called it, and a push is an HTTP round trip, so
+pushing inside `emit` would put one in front of every log call in `app/`. Recording a
+line wakes the writer, so a line on a quiet bot is pushed at once, and the writer
+takes whatever else is already queued into the same request, up to
+`DEBUG_LOGS_FLUSH_BATCH` lines. A push Loki refuses for a while (429, a 5xx, the
+network) keeps its lines and waits `Observability.LOKI_BACKOFF_SECONDS`, doubling up
+to the longest, while the queue holds the new ones; a push Loki refuses for good
+(another 4xx) drops its lines and counts them by status. Without the Loki parameters
+nothing is pushed: stdout and the hourly files keep the lines.
 
 Two invariants the tests pin:
 
 - Recording a log never blocks, never raises, and never grows without bound.
-- Persisting a log never logs. The sink runs underneath `logging`, so a warning
-  about a failed write would be recorded, fail, and warn again. Write failures
-  go to stderr via `report_flush_failure`, and a record that cannot even be
-  built goes out through `logging.Handler.handleError`.
+- Pushing a log never logs. The sink runs underneath `logging`, so a warning about a
+  failed push would be recorded, fail, and warn again. Failures go to stderr via
+  `report_flush_failure` and to the counters of `stats()`, and a record that cannot
+  even be built goes out through `logging.Handler.handleError`.
 """
 
 import asyncio
+import json
 import queue
 import sys
+import time
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
+
+import requests
 
 from app.config import app_version
 from app.constants import Commands as constants
+from app.constants import Observability
+from app.core.threads import to_thread
 from app.core.trace import current_trace
+from app.integrations import loki
 
 SCHEMA_VERSION = 1
+
+ENTRY_METADATA = (
+    "trace_id",
+    "session_id",
+    "guild_id",
+    "user_id",
+    "feature",
+    "log_type",
+    "app_version",
+)
 
 _QUEUE: "queue.Queue[dict[str, Any]]" = queue.Queue(
     maxsize=constants.DEBUG_LOGS_QUEUE_MAXSIZE
 )
+_HELD: list[dict[str, Any]] = []
 _ENABLED = True
 _ENVIRONMENT = "dev"
-_STATS: dict[str, int] = {"recorded": 0, "dropped": 0, "flushed": 0, "failed": 0}
-_writer: Optional["_Writer"] = None
+_LOKI: loki.Settings | None = None
+_STATS: dict[str, int] = {
+    "recorded": 0,
+    "dropped": 0,
+    "pushed": 0,
+    "rejected": 0,
+    "failed": 0,
+    "files_uploaded": 0,
+    "files_failed": 0,
+}
+_REJECTED: dict[str, int] = {}
+_MOMENTS: dict[str, datetime | None] = {"pushed": None, "uploaded": None}
+_RETRY: dict[str, float] = {"at": 0.0, "waited": 0.0}
+_LOST: list[list[int]] = [[0, 0] for _ in range(Observability.DROPS_WINDOW_MINUTES)]
+_writer: "_Writer | None" = None
 
 
 def configure(config: Any) -> None:
-    global _ENABLED, _ENVIRONMENT
+    global _ENABLED, _ENVIRONMENT, _LOKI
     _ENABLED = bool(getattr(config, "DEBUG_LOGS_ENABLED", True))
     _ENVIRONMENT = "prod" if getattr(config, "is_prod", bool)() else "dev"
+    _LOKI = loki.settings(config)
 
 
 def is_enabled() -> bool:
     return _ENABLED
 
 
-def stats() -> dict[str, int]:
-    return {**_STATS, "queue_depth": _QUEUE.qsize()}
+def stats() -> dict[str, Any]:
+    """What the sink did since the process started: lines recorded, dropped, pushed,
+    refused and held, the lines lost in the last hour, and the last push and upload."""
+    return {
+        **_STATS,
+        "queue_depth": _QUEUE.qsize(),
+        "held": len(_HELD),
+        "rejected_by_reason": dict(_REJECTED),
+        "dropped_last_hour": dropped_last_hour(),
+        "last_success_at": _MOMENTS["pushed"],
+        "last_upload_at": _MOMENTS["uploaded"],
+    }
+
+
+def dropped_last_hour() -> int:
+    """The lines that will never reach Loki, lost in the last
+    `Observability.DROPS_WINDOW_MINUTES` minutes."""
+    minute = int(time.time() // 60)
+    window = Observability.DROPS_WINDOW_MINUTES
+    return sum(count for stamp, count in _LOST if minute - stamp < window)
 
 
 def record(document: dict[str, Any]) -> bool:
@@ -72,11 +125,20 @@ def record(document: dict[str, Any]) -> bool:
         _QUEUE.put_nowait(document)
     except queue.Full:
         _STATS["dropped"] += 1
+        _count_lost(1)
         return False
 
     _STATS["recorded"] += 1
     _wake_the_writer()
     return True
+
+
+def _count_lost(lines: int) -> None:
+    minute = int(time.time() // 60)
+    slot = _LOST[minute % len(_LOST)]
+    if slot[0] != minute:
+        slot[0], slot[1] = minute, 0
+    slot[1] += lines
 
 
 def build_document(
@@ -93,8 +155,12 @@ def build_document(
     interaction_id: Any | None = None,
     channel_id: Any | None = None,
     ts: datetime | None = None,
+    error: str | None = None,
+    signature: str | None = None,
+    subject: str | None = None,
 ) -> dict[str, Any]:
-    """One log line as a document, correlated to the trace that produced it.
+    """One log line as a document, correlated to the trace that produced it; an error
+    also carries its card's title, signature and subject.
 
     `session_id` is what makes this worth querying: filtering by it returns the
     whole timeline of a single interaction instead of one line out of context.
@@ -123,6 +189,9 @@ def build_document(
         ),
         "env": _ENVIRONMENT,
         "app_version": app_version(),
+        "error": error,
+        "signature": signature,
+        "subject": subject,
     }
 
 
@@ -148,6 +217,38 @@ def clip_tail(value: str | None, limit: int) -> str | None:
     return ELLIPSIS + value[-(limit - len(ELLIPSIS)) :]
 
 
+def line_of(document: dict[str, Any]) -> str:
+    """A document as the one JSON line Loki and the hourly files hold: no `_id`, the
+    time in ISO-8601."""
+    fields = {key: value for key, value in document.items() if key != "_id"}
+    if isinstance(fields.get("ts"), datetime):
+        fields["ts"] = fields["ts"].isoformat()
+    return json.dumps(fields, ensure_ascii=False, default=str)
+
+
+def entry_of(document: dict[str, Any]) -> loki.Entry:
+    """A document as a Loki entry: its stream's labels, and the ids an investigation
+    filters by as metadata."""
+    labels = {
+        "app": Observability.LOKI_APP_LABEL,
+        "env": document.get("env") or _ENVIRONMENT,
+    }
+    for name in ("level", "source"):
+        if document.get(name):
+            labels[name] = str(document[name])
+
+    return loki.Entry(
+        labels=labels,
+        ts=document.get("ts") or datetime.now(timezone.utc),
+        line=line_of(document),
+        metadata={
+            name: str(document[name])
+            for name in ENTRY_METADATA
+            if document.get(name) not in (None, "")
+        },
+    )
+
+
 def drain(limit: int = constants.DEBUG_LOGS_FLUSH_BATCH) -> list[dict[str, Any]]:
     batch: list[dict[str, Any]] = []
     while len(batch) < limit:
@@ -158,8 +259,8 @@ def drain(limit: int = constants.DEBUG_LOGS_FLUSH_BATCH) -> list[dict[str, Any]]
     return batch
 
 
-def report_flush_failure(error: Exception) -> None:
-    """Where a failed write is reported, and why it is not the logger.
+def report_flush_failure(error: Exception, what: str = "debug log push") -> None:
+    """Where a failed push or upload is reported, and why it is not the logger.
 
     This module drains the logger. A `logger.warn` here would be recorded by
     StoredLogsHandler, queued, fail on the same broken connection, and warn
@@ -170,56 +271,111 @@ def report_flush_failure(error: Exception) -> None:
     invariant.
     """
     print(
-        f"[keiko] debug log flush failed: {type(error).__name__}: {error}",
+        f"[keiko] {what} failed: {type(error).__name__}: {error}",
         file=sys.stderr,
     )
 
 
+def retry_in() -> float | None:
+    """Seconds until the lines Loki held back are pushed again, None when none wait."""
+    if not _HELD:
+        return None
+    return max(0.0, _RETRY["at"] - time.monotonic())
+
+
 async def flush(on_error=report_flush_failure) -> int:
-    """Drain the queue into Mongo, a bounded number of batches at a time."""
-    flushed = 0
+    """Push what is held and queued to Loki, a bounded number of batches at a time,
+    unless Loki asked to wait; answers how many lines left the queue for good."""
+    settled = 0
     for _ in range(constants.DEBUG_LOGS_FLUSH_MAX_BATCHES):
-        batch = drain()
+        if _HELD and time.monotonic() < _RETRY["at"]:
+            break
+
+        batch = _take()
         if not batch:
             break
+
         written = await _write(batch, on_error=on_error)
         if not written:
             break
-        flushed += written
+        settled += written
 
-    return flushed
+    return settled
+
+
+def _take() -> list[dict[str, Any]]:
+    limit = constants.DEBUG_LOGS_FLUSH_BATCH
+    batch = _HELD[:limit]
+    del _HELD[:limit]
+    return batch + drain(limit - len(batch))
 
 
 async def _write(batch: list[dict[str, Any]], on_error=None) -> int:
-    """Imported lazily: `app.logger` imports this module before the data layer."""
-    if not batch:
-        return 0
-
-    from app.data import data
+    report = on_error or report_flush_failure
+    stack = _LOKI
+    if not batch or stack is None:
+        return len(batch)
 
     try:
-        await data().guild_logs.insert_logs(batch)
+        status = await to_thread(loki.push, stack, [entry_of(item) for item in batch])
+    except (requests.RequestException, OSError) as error:
+        return _hold_back(batch, error, report)
     except Exception as error:  # noqa: BLE001 - reported out of band, never logged
         _STATS["failed"] += len(batch)
-        (on_error or report_flush_failure)(error)
-        return 0
+        _count_lost(len(batch))
+        report(error)
+        return len(batch)
 
-    _STATS["flushed"] += len(batch)
+    if status < 300:
+        _STATS["pushed"] += len(batch)
+        _MOMENTS["pushed"] = datetime.now(timezone.utc)
+        _RETRY.update(at=0.0, waited=0.0)
+        return len(batch)
+
+    if status == 429 or status >= 500:
+        return _hold_back(batch, ConnectionError(f"Loki answered {status}"), report)
+
+    _STATS["rejected"] += len(batch)
+    _REJECTED[str(status)] = _REJECTED.get(str(status), 0) + len(batch)
+    _count_lost(len(batch))
+    report(ValueError(f"Loki refused {len(batch)} line(s) with {status}"))
     return len(batch)
 
 
-class _Writer:
-    """Drains the queue into Mongo as records arrive, on the loop that holds the client.
+def _hold_back(batch: list[dict[str, Any]], error: Exception, report) -> int:
+    first, longest = Observability.LOKI_BACKOFF_SECONDS
+    waited = min(longest, _RETRY["waited"] * 2) if _RETRY["waited"] else first
+    _RETRY.update(at=time.monotonic() + waited, waited=waited)
+    _HELD[:0] = batch
+    _STATS["failed"] += len(batch)
+    report(error)
+    return 0
 
-    Woken by every record, from any thread, it writes the first line at once and
+
+def count_uploads(uploaded: int, failed: bool) -> None:
+    """Count a pass of the hourly files' upload: the files it stored, and whether one
+    failed."""
+    _STATS["files_uploaded"] += uploaded
+    if failed:
+        _STATS["files_failed"] += 1
+    if uploaded:
+        _MOMENTS["uploaded"] = datetime.now(timezone.utc)
+
+
+class _Writer:
+    """Pushes the queue to Loki as records arrive, on the bot's loop.
+
+    Woken by every record, from any thread, it pushes the first line at once and
     whatever is queued with it as one batch: no latency when the bot is quiet,
-    and batching exactly when there is enough traffic to need it.
+    and batching exactly when there is enough traffic to need it. Lines Loki held
+    back wake it again once the wait is over.
     """
 
     def __init__(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop
         self.woken = asyncio.Event()
         self.stopping = False
+        self.timer: asyncio.TimerHandle | None = None
 
     def start(self) -> "_Writer":
         self.task = self.loop.create_task(self._run())
@@ -231,16 +387,25 @@ class _Writer:
         except RuntimeError:
             pass
 
+    def stop_waiting(self) -> None:
+        if self.timer is not None:
+            self.timer.cancel()
+            self.timer = None
+
     async def _run(self) -> None:
         while True:
             await self.woken.wait()
             self.woken.clear()
-            batch = drain()
-            while batch:
-                await _write(batch)
-                batch = drain()
+            while await flush():
+                pass
+
             if self.stopping:
                 return
+
+            self.stop_waiting()
+            waiting = retry_in()
+            if waiting is not None:
+                self.timer = self.loop.call_later(waiting, self.woken.set)
 
 
 def _wake_the_writer() -> None:
@@ -260,13 +425,14 @@ def start_writer() -> None:
 
 
 async def stop_writer(timeout: float = 2.0) -> None:
-    """Let the writer write what is queued, for up to `timeout` seconds, and stop it."""
+    """Let the writer push what is queued, for up to `timeout` seconds, and stop it."""
     global _writer
     writer, _writer = _writer, None
     if writer is None:
         return
 
     writer.stopping = True
+    writer.stop_waiting()
     writer.woken.set()
     done, _pending = await asyncio.wait({writer.task}, timeout=timeout)
     if not done:
@@ -278,10 +444,17 @@ def writer_running() -> bool:
 
 
 def reset() -> None:
-    """Test hook: forget queued documents, the writer and counters."""
-    global _ENABLED, _writer
+    """Test hook: forget queued and held lines, the writer, Loki and the counters."""
+    global _ENABLED, _LOKI, _writer
     _writer = None
     drain(limit=constants.DEBUG_LOGS_QUEUE_MAXSIZE)
+    _HELD.clear()
     _ENABLED = True
+    _LOKI = None
     for key in _STATS:
         _STATS[key] = 0
+    _REJECTED.clear()
+    _MOMENTS.update(pushed=None, uploaded=None)
+    _RETRY.update(at=0.0, waited=0.0)
+    for slot in _LOST:
+        slot[0], slot[1] = 0, 0

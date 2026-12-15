@@ -551,37 +551,20 @@ def test_the_snapshot_holds_one_line_per_collection_with_the_ledger_included():
 def test_the_shipped_files_form_a_clean_plan_from_an_empty_ledger():
     versions, _problems = runner.read_versions()
     current = runner.plan(versions, [])
+    shipped = {
+        kind: sorted(
+            f"{kind}/{path.stem}"
+            for path in (runner.MIGRATIONS / kind).glob("*.py")
+            if runner.VERSION_FILE.fullmatch(path.name)
+        )
+        for kind in runner.KINDS
+    }
 
     assert current.problems == ()
     assert [found.label for found in current.pending] == [
-        "schema/0001_baseline",
-        "schema/0002_guild_and_keiko",
-        "schema/0003_members_and_schedules",
-        "schema/0004_subscriptions_and_messages",
-        "schema/0005_events",
-        "schema/0006_analytics_and_traces",
-        "schema/0007_youtube_lives",
-        "schema/0008_kick_lives",
-        "schema/0009_levels",
-        "data/0001_bot_defaults",
-        "data/0002_server_settings",
-        "data/0003_cogs_and_keiko",
-        "data/0004_members_and_schedules",
-        "data/0005_subscriptions_and_messages",
-        "data/0006_events",
-        "data/0007_analytics",
-        "data/0008_notice_mentions",
-        "data/0009_role_ladder",
-        "data/0010_notice_messages_mode",
-        "data/0011_welcome_messages_mode",
-        "data/0012_reaction_roles_reply",
-        "data/0013_birthdays_self_registration",
-        "data/0014_role_ladder_accumulate",
-        "data/0015_block_links_websites_as_code",
-        "data/0016_server_settings_managers_and_invite",
-        "data/0017_server_settings_without_invite",
-        "data/0018_presence_rotates",
+        label for kind in runner.KINDS for label in shipped[kind]
     ]
+    assert all(shipped.values())
 
 
 def _imports(path):
@@ -1009,10 +992,12 @@ def test_a_lapse_report_older_than_the_hub_confirmation_is_not_copied():
 
 def test_the_new_homes_hold_only_the_indexes_their_reads_need():
     """The accounts Keiko follows are read by `_id` alone; the messages it edits by
-    `_id`, and counted by their command and subject across servers."""
+    `_id`, and counted by their command and subject across servers; a day card's
+    message is forgotten at its `expires_at`."""
     structure = runner.declared_structure()
 
     assert structure["keiko"]["subscriptions"] == {}
     assert [spec["key"] for spec in structure["guild"]["messages"].values()] == [
-        [["cog", 1], ["subject", 1]]
+        [["cog", 1], ["subject", 1]],
+        [["expires_at", 1]],
     ]

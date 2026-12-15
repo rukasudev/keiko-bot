@@ -284,14 +284,15 @@ def winner(overrides: Sequence[Chosen], scope: Scope | None) -> Chosen | None:
 
 
 def explain(rule: When | None, scope: Scope) -> str:
-    """The rule and how it went, for the journey: `mode is 'custom' (yes)`."""
+    """The rule and how it went, never the value: `mode is 'a' (yes, a value)`."""
     if rule is None:
         return "no rule"
 
     if isinstance(rule, Leaf):
         value = scope.resolve(rule.key)
         outcome = "yes" if _leaf(rule, value) else "no"
-        return f"{_describe_leaf(rule)} ({outcome}, got {value!r})"
+        presence = "no value" if value in EMPTY else "a value"
+        return f"{_describe_leaf(rule)} ({outcome}, {presence})"
 
     if isinstance(rule, All):
         return "all(" + "; ".join(explain(child, scope) for child in rule.all) + ")"

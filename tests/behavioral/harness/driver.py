@@ -152,8 +152,10 @@ class FormScenario:
         """A member runs the app command `command` of `binding` (its cog), as
         discord.py runs it: the interaction carries the command and passes
         Keiko's tree check (the server's language spoken from then on, the
-        member's own kept as the reader's), then the callback gets `args`.
-        Returns the interaction sent."""
+        member's own kept as the reader's), then the callback gets `args`, and
+        a callback that returns reaches the completion listener
+        (`Events.on_app_command_completion`). Returns the interaction sent."""
+        from app.core.events import Events
         from tests.mocks.discord import the_tree_checks
 
         self.store.record("command", actor="user", target=f"/{command.qualified_name}")
@@ -162,6 +164,7 @@ class FormScenario:
         interaction.extras = {}
         await the_tree_checks(interaction)
         await command.callback(binding, interaction, *args)
+        await Events(SimpleNamespace()).on_app_command_completion(interaction, command)
         self.store.step_provider = self._current_step_key
         return interaction
 
@@ -289,6 +292,14 @@ class FormScenario:
         self.store.record("restart", actor="clock")
         RUNTIME.reset()
 
+    async def stop(self) -> None:
+        """Keiko stops the way a deploy stops it: its close path records every form
+        still open as stopped by the restart, then, as `restart`, every session is
+        forgotten and no view survives."""
+        self.store.record("stop", actor="clock")
+        await RUNTIME.interrupt()
+        RUNTIME.reset()
+
     async def click_after_restart(
         self,
         target: str | discord.ui.Item,
@@ -339,6 +350,29 @@ class FormScenario:
         interaction = self.interaction(on_message=on_message)
         interaction.data = {"custom_id": custom_id}
         await _route(interaction, custom_id, discord.ui.Button(custom_id=custom_id))
+        return interaction
+
+    async def pick_custom_id(
+        self, custom_id: str, value: str, *, on_message: FakeMessage | None = None
+    ) -> FakeInteraction:
+        """A pick of `value` in a select Discord delivers by its custom id alone to a
+        bot that holds no view for it (a log card's select drawn before a restart),
+        routed through the dynamic items as discord.py routes it, the value in the
+        interaction's data. Returns the interaction sent."""
+        self.store.record(
+            "pick_custom_id",
+            actor="user",
+            message=on_message.id if on_message is not None else None,
+            value=value,
+        )
+        interaction = self.interaction(on_message=on_message)
+        interaction.data = {"custom_id": custom_id, "values": [value]}
+        option = discord.SelectOption(label=value, value=value)
+        await _route(
+            interaction,
+            custom_id,
+            discord.ui.Select(custom_id=custom_id, options=[option]),
+        )
         return interaction
 
     async def submit_modal_after_restart(self) -> FakeInteraction:

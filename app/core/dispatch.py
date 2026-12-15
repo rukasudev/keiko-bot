@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
+from app.core import analytics
 from app.core.commands import (
     GuildJoined,
     GuildLeft,
@@ -33,7 +35,7 @@ from app.core.commands import (
     voice_hooks,
     webhook_handlers,
 )
-from app.core.trace import GuildWork, Outcome
+from app.core.trace import GuildWork, Outcome, current_trace
 
 
 async def member_joined(work: GuildWork, context: MemberJoined) -> None:
@@ -69,13 +71,34 @@ async def message_sent(
 
     if message.prefix and message.content.startswith(message.prefix):
         for key, answer in prefix_hooks():
+            started = time.monotonic()
             answered = await work.run(key, answer(message))
             if answered.outcome is not Outcome.DELIVERED or answered.value is True:
+                _prefix_finished(message, key, answered.outcome, started)
                 message = replace(message, prefix_handled=True)
                 break
 
     for key, hook in message_hooks():
         await work.run(key, hook(message))
+
+
+def _prefix_finished(
+    message: MessageSent, key: str, outcome: Outcome, started: float
+) -> None:
+    failed = outcome is not Outcome.DELIVERED
+    analytics.record(
+        "command.finished",
+        guild_id=message.guild_id,
+        cog=key,
+        actor=analytics.actor("user", message.user_id),
+        props={
+            "kind": "prefix",
+            "source": "prefix",
+            "outcome": "failed" if failed else "ran",
+            "reason": "failed" if failed else None,
+            "duration_ms": int((time.monotonic() - started) * 1000),
+        },
+    )
 
 
 async def message_edited(work: GuildWork, context: MessageEdited) -> None:
@@ -118,7 +141,16 @@ def reminder(fired: Reminder) -> bool:
     if handler is None:
         return False
 
-    handler(fired)
+    running = current_trace()
+    if running is None:
+        handler(fired)
+        return True
+
+    before, running.job = running.job, fired.title
+    try:
+        handler(fired)
+    finally:
+        running.job = before
     return True
 
 

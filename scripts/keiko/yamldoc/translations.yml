@@ -778,6 +778,11 @@ form.yml/ItemsSpec.label:
   pt-br: Como os itens se chamam juntos, o subtítulo sobre eles na tela de um grupo recolhido com
     o mesmo título da lista, com o contador ao lado entre parênteses; o título da lista quando não
     é declarado.
+form.yml/ItemsSpec.item:
+  en-us: What one item is called, in English, as the log channels tell that one was added
+    to or removed from the feature; `Item` when left out.
+  pt-br: Como um item se chama, em inglês, quando os canais de log contam que um foi adicionado
+    à funcionalidade ou removido dela; `Item` quando não é declarado.
 form.yml/Search:
   en-us: How an admin finds an item of a list by its member.
   pt-br: Como um admin acha um item de uma lista pelo membro.
@@ -3247,10 +3252,12 @@ design/components/*.yml/Action:
     nesta linha; ou o lugar dos botões que uma funcionalidade acrescenta, que usam a aparência
     deles.'
 design/components/*.yml/Action.name:
-  en-us: The button's name in app/languages/buttons.yml, whose label and look it takes; left
-    out for the place of a feature's buttons.
+  en-us: The button's name in app/languages/buttons.yml, whose label and look it takes; an
+    operator's own button, labelled in its code, when the row writes both its style and its
+    emoji; left out for the place of a feature's buttons.
   pt-br: O nome do botão em app/languages/buttons.yml, de onde vêm o texto e a aparência dele;
-    omitido no lugar dos botões de uma funcionalidade.
+    um botão próprio da operação, com o texto escrito no código, quando a linha escreve o
+    estilo e o emoji dele; omitido no lugar dos botões de uma funcionalidade.
 design/components/*.yml/Action.style:
   en-us: A colour of its own in this row; the button's look in tokens.yml when left out.
   pt-br: Uma cor própria nesta linha; a aparência do botão em tokens.yml quando omitida.
@@ -3441,9 +3448,11 @@ catalog.yml/EventDeclaration.version:
   pt-br: Versiona as props do evento; todo envelope leva a versão como `v`.
 catalog.yml/EventDeclaration.collection:
   en-us: 'Says where the event lands: `changes` written at once and kept, `activity` and `interactions`
-    in the writer''s batch for their TTL, `none` counted with no document.'
+    in the writer''s batch for their TTL, `commands` in the writer''s batch and kept, `none`
+    counted with no document.'
   pt-br: 'Diz onde o evento vai parar: `changes` é gravado na hora e guardado, `activity`
-    e `interactions` vão no lote do writer pelo TTL delas, e `none` é contado sem documento.'
+    e `interactions` vão no lote do writer pelo TTL delas, `commands` vai no lote do writer
+    e é guardado, e `none` é contado sem documento.'
 catalog.yml/EventDeclaration.description:
   en-us: Says what happened, for whoever reads the data; no code reads it.
   pt-br: Diz o que aconteceu, para quem lê os dados; nenhum código lê isto.
@@ -3463,10 +3472,12 @@ catalog.yml/EventDeclaration.props:
   pt-br: Lista as props que o evento pode levar; o `record` descarta qualquer outra e a conta
     em `undeclared_props`, e nenhuma delas tem presença garantida.
 catalog.yml/EventDeclaration.private_props:
-  en-us: Keeps these props in the database and out of the monthly archive; the edge case it
-    serves is a value a member wrote, such as a link's address.
-  pt-br: Guarda estas props no banco e fora do arquivo mensal; o caso que isso cobre é um
-    valor que um membro escreveu, como o endereço de um link.
+  en-us: Keeps these props in the database and out of the monthly archive, each string cut
+    at 100 characters; the edge case it serves is a value a member wrote, such as a link's
+    address or a value Keiko refused.
+  pt-br: Guarda estas props no banco e fora do arquivo mensal, cada texto cortado em 100
+    caracteres; o caso que isso cobre é um valor que um membro escreveu, como o endereço
+    de um link ou um valor que o Keiko recusou.
 catalog.yml/EventDeclaration.counts_as_value:
   en-us: 'Marks the feature doing its job: the reports count the event as delivered value
     and the writer advances the server''s value fields with it, so the event writes no `lifetime`
@@ -3476,11 +3487,9 @@ catalog.yml/EventDeclaration.counts_as_value:
     não escreve um `lifetime` próprio.'
 catalog.yml/EventDeclaration.scope:
   en-us: 'Says what the event is about: `server` names the call''s or the trace''s server,
-    `keiko` is Keiko itself and names no server whatever the trace''s; only `keiko.settings_changed`
-    is `keiko`.'
+    `keiko` is Keiko itself and names no server whatever the trace''s.'
   pt-br: 'Diz do que o evento trata: `server` aponta o servidor da chamada ou do trace, `keiko`
-    é o próprio Keiko e não aponta servidor nenhum, seja qual for o do trace; só `keiko.settings_changed`
-    é `keiko`.'
+    é o próprio Keiko e não aponta servidor nenhum, seja qual for o do trace.'
 catalog.yml/EventDeclaration.tally:
   en-us: Adds the event to a tally of Keiko's own in `analytics.keiko`; only `link.blocked`
     keeps one, by site.
@@ -3489,6 +3498,11 @@ catalog.yml/EventDeclaration.tally:
 catalog.yml/EventDeclaration.lifetime:
   en-us: Says how the writer advances the server's `analytics.lifetime` with the event.
   pt-br: Diz como o writer avança o `analytics.lifetime` do servidor com o evento.
+catalog.yml/EventDeclaration.run_line:
+  en-us: Gives the line, in English, that the card of the run which recorded the event shows
+    in the log channels, in place of `Ran <command>`.
+  pt-br: Dá a linha, em inglês, que o card da execução que registrou o evento mostra nos
+    canais de log, no lugar de `Ran <comando>`.
 catalog.yml/Tally:
   en-us: A tally of Keiko's own the event adds to, split by the value of one prop.
   pt-br: Uma contagem do próprio Keiko à qual o evento soma, separada pelo valor de uma prop.

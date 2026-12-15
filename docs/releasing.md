@@ -83,12 +83,10 @@ new version instead.
    printing it and the way out; the container itself keeps retrying every few
    minutes until someone stops it. The way out is `docker stop keiko-bot`,
    which ends the wait at once, or running the previous version again (below).
-   To find such a start afterwards: the same day, query `guild.logs` for
-   `level` CRITICAL. Later, once the daily file that holds it is on the logs
-   channel, run `python -m scripts.keiko logs sync --incremental` and then
-   `python -m scripts.keiko logs errors --level CRITICAL --since 7d`. The errors
-   view reads the local index that `logs sync` builds, and shows ERROR by
-   default.
+   To find such a start afterwards, run
+   `python -m scripts.keiko logs errors --level CRITICAL --since 7d`: it reads Loki
+   for the last 14 days and the hourly files of R2 before them ("Reading the logs"
+   below), and shows ERROR and above by default.
 6. Once the check passes, the new image cleans Redis (`python -m app.migrations
    redis-cleanup`, after its `--dry-run`) and then checks it (`redis-check`). The
    cleanup unlinks, with SCAN and UNLINK in batches, every key of a retired family
@@ -126,6 +124,27 @@ them (`AppConfig.get_ssm_configs`).
   bot right after, so its start subscribes every followed channel on its new callback; the
   old callbacks answer 403 until their leases end, five days at most.
 - A leaked callback token is revoked only by rotating that secret.
+- Seven optional parameters send the logs to Grafana Cloud Loki and the files to
+  Cloudflare R2. The bot starts without any of them: without the three of Loki the
+  logs stay on stdout and in the hourly files; without the four of R2 the backup and
+  the monthly archive are posted to the logs files channel as before, and the hourly
+  files stay on disk 7 days. Locally, the same values go in `.env` under the names of
+  the second column, with the dev bucket and its token.
+
+  | Parameter | Locally | Type |
+  |---|---|---|
+  | `/keiko/loki/url` | `LOKI_URL` | String, the Loki card's URL |
+  | `/keiko/loki/user` | `LOKI_USER` | String, the Loki card's user |
+  | `/keiko/loki/token` | `LOKI_TOKEN` | SecureString, a `logs:write` access policy token |
+  | `/keiko/r2/endpoint` | `R2_ENDPOINT` | String, `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |
+  | `/keiko/r2/bucket` | `R2_BUCKET` | String, `keiko-prod` (`keiko-dev` locally) |
+  | `/keiko/r2/access_key_id` | `R2_ACCESS_KEY_ID` | SecureString, a token with Object Read & Write on that bucket only |
+  | `/keiko/r2/secret_access_key` | `R2_SECRET_ACCESS_KEY` | SecureString |
+
+  The bot reads them at start (`AppConfig`), so a change needs a restart. Its R2
+  client is its own (`app/integrations/r2.py`), apart from the SSM one, so neither
+  provider's keys reach the other. The laptop reads R2 with a read-only token of its
+  own (`R2_READ_*`, "Reading the logs" below), never the bot's.
 - The nginx access log on the VPS keeps query strings, so it holds those tokens; keep the log
   private. On the way in they travel encrypted, because the callback is built from
   `WEBHOOK_URL`, which is https: Twitch EventSub already refuses any other callback.
@@ -164,23 +183,47 @@ with the margin Discord's round crop of an author icon needs):
 
 ## Backup and restore
 
-Every day at 01:00 UTC the bot posts a backup of its own databases on the logs
-files channel, and once a month, at 01:30 UTC, the analytics events of the month
-just ended (a month a pass missed goes out on the next pass that can, while its
-events last). Both are sealed to one age public key, so nobody who can read the
-channel can read them; only the private key opens them, and the bot never holds
-it.
+Every day at 01:00 UTC the bot keeps a backup of its own databases in R2, and once a
+month, at 01:30 UTC, the analytics events of the month just ended (a month a pass
+missed goes out on the next pass that can, while its events last). Both are sealed to
+one age public key, so nobody who can read the bucket or the channel can read them;
+only the private key opens them, and the bot never holds it.
+
+| What | Key in R2 | Kept |
+|---|---|---|
+| Backup | `backups/YYYY/MM/keiko_backup_<YYYY-MM-DD>.zip.age`, one object of every collection, no parts | 31 days (the bucket's lifecycle on `backups/`; a 30-day lock on `keiko-prod`) |
+| Monthly events archive | `events/keiko_events_<YYYY-MM>.jsonl.gz.age` | for good |
+| Hourly log files | `logs/YYYY/MM/DD/keiko_logs_<YYYY-MM-DDTHH>.jsonl.gz` | 90 days (the lifecycle on `logs/`) |
+
+The backup object carries `collections` and `documents` as metadata, the archive
+`events`, and each hourly file `records`. After the archive, at 01:30 UTC, one files
+card on the logs files channel tells the night: the backup and each archived month
+with a download link, and the day before's logs as records in hourly files with a
+Grafana link. Without R2 (any of its four parameters missing) the backup is built at
+01:00 as before, in parts under the channel's upload limit, with a collection too
+large on its own left out and named, and the card at 01:30 carries the night's files
+inside it (the backup, the day before's logs joined from the hourly files, and any
+month archived), with a part that would take the message over the limit in a message
+of its own; that fallback keeps a missing parameter from ever stopping the backup.
+Each night records `job.files_kept` (where the backup and each month went and how it
+ended; without R2, the backup is recorded `built` at 01:00 and `kept` once its card
+is posted), which the Daily report reads for its backup line. A night a restart or a
+stop lost (no backup kept or skipped since 01:00 of the UTC day) is built again when
+Keiko boots, and past 01:30 its files card is posted at once, as a missed month is
+caught up. A pass whose upload or card fails is an error in the log channel, and the
+channel's old backups stay until a new one is kept.
 
 The backup leaves out four collections on purpose
 (`DBConfigs.BACKUP_SKIPPED_COLLECTIONS`): `configs.integrations` and
 `keiko.integrations` (each integration's settings, which can hold third-party
 credentials; `keiko.integrations` is the one the bot reads), `audit.errors` (raw
 exception text, which can quote a URL with a key in it) and `guild.logs` (the debug
-logs, see below). A full restore needs them from elsewhere: re-create the Notion
+logs of before Loki, no longer written and emptied by its TTL). A full restore needs
+them from elsewhere: re-create the Notion
 document in `keiko.integrations` by hand (`_id: "notion"`,
 `options: {enabled, database_id}`; its token stays in SSM), since the bot reads it at
-start and, without it, starts with Notion off; `audit.errors` and `guild.logs` start
-empty, and the last 90 days of logs stay readable in the daily log files.
+start and, without it, starts with Notion off; `audit.errors` starts empty, and the
+last 90 days of logs stay readable in the hourly files in R2.
 
 1. Make the key pair once, on your own machine, and keep `key.txt` offline (it is
    the only way to open any backup or archive, so keep a second copy):
@@ -198,12 +241,15 @@ empty, and the last 90 days of logs stay readable in the daily log files.
 
    Without it nothing is posted, and the log channel says so every day.
 
-3. Restore a backup: download `keiko_backup_<date>.zip.age` (or each
-   `_<n>-of-<total>` part, each a zip of its own), open it, and import each
-   collection, one canonical Extended JSON Lines file per collection, with its
-   `_id` and types:
+3. Restore a backup: download `keiko_backup_<date>.zip.age` from R2 (with the
+   laptop's read-only token, or from the dashboard), or from the channel each
+   `_<n>-of-<total>` part (each a zip of its own) of a backup posted there, open it,
+   and import each collection, one canonical Extended JSON Lines file per
+   collection, with its `_id` and types:
 
    ```bash
+   aws s3 cp --endpoint-url "$R2_ENDPOINT" \
+     s3://keiko-prod/backups/2026/10/keiko_backup_2026-10-05.zip.age .
    age -d -i key.txt keiko_backup_2026-10-05.zip.age > backup.zip
    unzip backup.zip -d backup                        # manifest.json counts each collection
    mongoimport --uri "$MONGO_URL" --db guild --collection cogs \
@@ -225,14 +271,21 @@ private key for as long as you keep the files it opens.
 
 ### What the logs files channel keeps
 
-Right after the backup, the same daily pass deletes the bot's own files on that
-channel once they are past their kind's age (`logs_archive.delete_old_files`, `app/core/logs_archive.py`):
+With R2 configured, no file is posted to the channel any more: the backup and the
+archive go to R2, and the daily logs gave way to the hourly files. The channel keeps
+the files posted before, and the backup and the archive of a night R2 was not
+configured. Right after the backup, the same daily pass deletes the bot's own files
+on that channel once they are past their kind's age
+(`logs_archive.delete_old_files`, `app/core/logs_archive.py`):
 
 | Kind | File names | Kept |
 | --- | --- | --- |
-| Backup | `keiko_backup_<YYYY-MM-DD>.zip.age`, or `_<n>-of-<total>` parts | 30 days (`Commands.BACKUP_RETENTION_DAYS`), and deleted only on a day a new backup went out, so failing backups never take the last copies |
-| Daily log | `keiko_logs_<YYYY-MM-DD>.jsonl.gz` (the export, since 2026-08) and `keiko_log.log` (the text file, since 2024-03, still posted daily and at each start) | 90 days (`Commands.DAILY_LOGS_RETENTION_DAYS`): they carry guild, user and session ids |
+| Backup | `keiko_backup_<YYYY-MM-DD>.zip.age`, or `_<n>-of-<total>` parts | 30 days (`Commands.BACKUP_RETENTION_DAYS`), and deleted only on a day a new backup was kept, in R2 or on the channel, so failing backups never take the last copies |
+| Daily log | `keiko_logs_<YYYY-MM-DD>.jsonl.gz` (the export, 2026-08 until the hourly files) and `keiko_log.log` (the text file, 2024-03 until the hourly files) | 90 days (`Commands.DAILY_LOGS_RETENTION_DAYS`): they carry guild, user and session ids |
 | Monthly events archive | `keiko_events_<YYYY-MM>.jsonl.gz.age`, or its parts | for good: it names no server and no member |
+
+Once the channel holds no daily log younger than 90 days, a later release removes
+this cleanup and the channel source of `make logs`.
 
 A file counts only when the bot posted it and every file of its message fully
 matches one kind's names; anything else (another author's file, any other name,
@@ -350,6 +403,7 @@ threshold to tune against real traffic:
 | Webhook refusal flood | `sum by (route, status) (increase(keiko_webhook_refusals_total[15m])) > 20` | 0m | a route refusing in bulk: someone is flooding it |
 | Memory near the limit | `max(process_resident_memory_bytes) > 1.29e9` | 15m | the process uses 80% of the container's `MEMORY_LIMIT` (1536 MiB); the deploy's limit kills it at 100% |
 | Memory growing | `deriv(process_resident_memory_bytes[6h]) * 86400 > 10e6` | 6h | the process gained more than 10 MB a day for six hours; `keiko_held_entries` says which structure grows, or none does and the growth is outside Python's objects |
+| No log line in Loki | in Grafana's alerting on the Loki data source: `sum(count_over_time({app="keiko", env="prod"}[15m])) < 1` | 15m | no line reached Loki in 15 minutes: the bot is down, or its push is failing (`debug_logs.stats()`, stderr in `docker logs`) |
 | Dependency slow | `histogram_quantile(0.95, sum by (le, dependency) (rate(keiko_dependency_latency_seconds_bucket[10m]))) > 5 and sum by (dependency) (rate(keiko_dependency_latency_seconds_count[10m])) > 0.02` | 10m | one call in twenty to one dependency took more than five seconds for ten minutes: it is on its way to its timeout, and every feature behind it with it; the `dependency` label names which, and the second half keeps a dependency called a few times an hour from paging on one slow call |
 
 `discord_event_on_interaction_total` without autocomplete is the denominator:
@@ -392,17 +446,16 @@ one, which reads zero for a loop that is always three seconds behind.
 `HEARTBEAT_URL` is optional: empty turns the ping off (the local default), and in
 production it is the SSM parameter `/keiko/heartbeat/url`, read without failing
 the boot when it was never created or the bot may not read it. A failed ping is a
-warning under a silent trace: stored in `guild.logs`, never posted, and it names
+warning under a silent trace: pushed to Loki, never posted, and it names
 the error type only, because the URL carries the monitor's token. For the same
 reason `urllib3` logs at INFO at most (`app/logger.py`): at DEBUG it writes every
-request line, path included, and `DEBUG=true` sends DEBUG records to the log file
-uploaded to Discord every day.
+request line, path included.
 
 ### The version it runs
 
 `app_version()` (`app/config.py`) reads `APP_VERSION`, which the deploy sets to
 the release tag, and is the one place that does; it reads `dev` anywhere else.
-The version is on every analytics envelope, every `guild.logs` document, the
+The version is on every analytics envelope, every log line, the
 `Version` field of every trace and journey message, the startup message, and
 `keiko_build_info`.
 
@@ -411,19 +464,20 @@ The version is on every analytics envelope, every `guild.logs` document, the
 | Situation | What happens |
 |---|---|
 | Mongo down | the batch is dropped, a warning is logged, commands keep working |
-| Redis down | events and counts are unaffected, since the writer writes no Redis key; the attempts window reads 0, so the trace loses its repeated-run footnote |
+| Redis down | events and counts are unaffected, since the writer writes no Redis key |
 | Queue full | the newest event is dropped and counted |
 | Event not in the catalog | dropped and counted |
 | Exception inside `record` | swallowed at the boundary, never propagates |
 | Mongo down when a change is written | the change is lost, counted in `change_failures` and logged as a warning; the command goes on |
-| Bot stops: a deploy's SIGTERM, `/admin shutdown`, a run that fails | both queues are written before the process ends (`run` in `app/bot.py`); a start Discord refused writes them again after its five-minute wait, unless a SIGTERM ends the wait first |
+| Bot stops: a deploy's SIGTERM, `/admin`'s Restart (the same SIGTERM), a run that fails | both queues are written before the process ends (`run` in `app/bot.py`); a start Discord refused writes them again after its five-minute wait, unless a SIGTERM ends the wait first |
 | SIGKILL, an OOM kill or a hard crash of the interpreter | up to a few seconds of queued events are lost, by design |
 
 `ANALYTICS_ENABLED=false` turns `record` into a no-op without a deploy, except for a
 change: `events.changes` is the only history a server has, so a `collection: changes`
 event is still written, and only the queue and the journey go quiet
 (`tests/behavioral/regressions/test_analytics.py`).
-`/admin pipeline` shows emitted, flushed, dropped, unknown and queue depth.
+The `/admin` hub quotes a problem when events were dropped since the last restart, when the
+logs stop reaching Grafana, or when last night's backup was not stored.
 
 ## The event loop and its threads
 
@@ -457,9 +511,9 @@ thread (`tests/behavioral/regressions/test_cache_and_data.py`, which also refuse
 `asyncio.to_thread` and `run_in_executor` anywhere else in `app/`). `app.data.wait`
 gives up after `DBConfigs.MONGO_THREAD_WAIT_SECONDS` with a `TimeoutError`, cancelling
 the read, so no thread waits forever on a loop that is gone. What a thread is handed never walks
-Discord's cache, which the loop changes as servers and channels come and go: `/admin
-overview` counts servers, members and channels on the loop and hands over only its Mongo,
-Redis and Twitch reads.
+Discord's cache, which the loop changes as servers and channels come and go: the `/admin`
+hub and its find read servers on the loop and hand over only their Mongo, Twitch and
+reminders reads.
 
 A stop has thirty seconds before Docker kills the process (step 1 of "What a deploy
 does to the running bot"). Closing the loop drops the calls still queued and waits for
@@ -474,33 +528,73 @@ own, bound with `app.data.bind_loop` (`tests/behavioral/contracts/test_graceful_
 
 The Discord channels render logs for a person to read, and rendering costs
 information: `format_traceback_message` keeps the last 15 frames and 3000
-characters. The container has no volume, so its log file goes with each deploy.
-Three pieces keep everything:
+characters. Every record at INFO and above, the full traceback included, goes to
+three places at once (`app/logger.py`):
 
 | Piece | Where | Holds |
 |---|---|---|
-| `StoredLogsHandler` | `app/logger.py` | every record, into a queue |
-| `guild.logs` | Mongo, 30-day TTL | the hot window, with the full traceback |
-| daily `.jsonl.gz` | the logs files channel, 90 days | the archive, one file per day |
+| `StoredLogsHandler`, `debug_logs` | Grafana Cloud Loki, 14 days | every line within seconds, searchable |
+| `HourlyLogFiles` | `/app/logs` (`/opt/keiko/logs` on the host), then R2 `logs/`, 90 days | one JSON Lines file per UTC hour |
+| the console | `docker logs keiko-bot` | the text lines, while the container lives |
 
-The daily files carry guild, user and session ids, so the channel keeps them 90
-days (`Commands.DAILY_LOGS_RETENTION_DAYS`), and the `keiko_log.log` text files the
-rotating handler posts beside them as well ("What the logs files channel keeps",
-above). Every document names the release that wrote it (`app_version`), so a line from
-before a deploy and one from after it never read alike.
+Each line is the same JSON document in Loki and in the files: its time, level,
+message, the module, function and line that logged it, the traceback, the trace,
+session, server and user ids, and the release that wrote it (`app_version`), so a
+line from before a deploy and one from after it never read alike. An error's line
+also carries what its error card says it is (`error`, `signature`, `subject`), so the
+log reader groups and names errors as the cards do. In Loki, the
+stream labels are `app="keiko"`, `env` (`prod` or `dev`), `level` and `source`;
+`trace_id`, `session_id`, `guild_id`, `user_id`, `feature`, `log_type` and
+`app_version` are structured metadata, filtered with `| trace_id="..."`.
 
-Inside 30 days, query `guild.logs` directly; `session_id` returns every line of
-one interaction. Older than that, up to 90 days, the daily files are the source,
-and `python -m scripts.keiko logs sync` indexes them into a local SQLite with
-full-text search (the channel holds nothing older; what a local index already read
-stays on that machine):
+The push (`app/integrations/loki.py`) leaves on a writer task as records arrive, up
+to `DEBUG_LOGS_FLUSH_BATCH` lines per request. A push Loki refuses for a while
+(429, a 5xx, the network) keeps its lines and tries again after
+`Observability.LOKI_BACKOFF_SECONDS`, 5 seconds doubling up to 60, while the queue
+of 5,000 holds the new ones; a push Loki refuses for good (another 4xx) drops its
+lines, counted by status. `debug_logs.stats()` counts what was pushed, refused,
+held and lost in the last hour, and the last push and upload. None of it ever logs:
+a failure goes to stderr.
+
+Every hour, at two past (`Analytics.upload_log_files`), the hours that ended are
+gzipped and uploaded with their record count; a stop does the same with the hour
+it cuts short. A local file goes 48 hours after its upload; one that never reached
+R2 (no R2, or R2 failing) goes after 7 days, and an upload that failed is tried
+again the next hour. A restart inside an hour uploads the whole hour again at its
+end, so R2 keeps one object per hour.
+
+Inside 14 days, search Loki in Grafana's Explore: `{app="keiko", env="prod"}`, then
+`| trace_id="<id>"` for every line of one run. From a terminal, or for an agent,
+the log reader (`make logs`, `scripts/keiko/logs/`) answers the same questions over
+the whole 90 days: it reads Loki for the last 14 days, the current hour included,
+and the hourly files of R2 before them, downloaded once into a local SQLite index
+(`~/.keiko/logs.db`); an hour both hold is read from Loki. Its tokens are the
+laptop's own, never the bot's and never in SSM: `LOKI_URL`, `LOKI_USER` and
+`LOKI_READ_TOKEN` (a Grafana access policy with `logs:read` only), and
+`R2_ENDPOINT`, `R2_READ_BUCKET`, `R2_READ_ACCESS_KEY_ID` and
+`R2_READ_SECRET_ACCESS_KEY` (an Object Read token on `keiko-prod`), from the shell or
+the local `.env`. `trace` also reads the run's `traces.runs` record, from `MONGO_URL`
+(`--mongo dev`, the default) or `MONGO_URL_PROD` (`--mongo prod`, a read-only user).
+Each command takes `--env prod|dev` and `--json`, and ends with the sources it read:
 
 ```bash
-python -m scripts.keiko logs sync --incremental   # index new daily files
-python -m scripts.keiko logs errors --since 7d    # repeated failures, grouped
-python -m scripts.keiko logs query "ConnectionError" --traceback
-python -m scripts.keiko logs query --session a1b2c3
+python -m scripts.keiko logs errors --since 24h      # failures grouped as the error cards group them
+python -m scripts.keiko logs trace 526cff            # every line of one run, and its traces.runs record
+python -m scripts.keiko logs server 921659827523051530 --since 7d
+python -m scripts.keiko logs find "Unknown interaction" --since 30d
 ```
+
+`query` is `find` under its old name. The daily files posted to the logs files channel
+before the hourly ones are read once `sync` indexed them, while the channel keeps them
+(`DISCORD_BOT_TOKEN_PROD`, `ADMIN_LOGS_FILES_CHANNEL_ID`); `sync` also indexes every
+hourly file of R2 at once, and `--source r2` or `--source channel` reads one:
+
+```bash
+python -m scripts.keiko logs sync --incremental   # index new hourly and daily files
+```
+
+The skill `.claude/skills/keiko-investigate/SKILL.md` turns an error, a log card or
+a print of one into these commands.
 
 `scripts/` never ships in the deploy image and `app/` never imports it
 (`tests/scripts/test_scripts_boundary.py`).
@@ -508,115 +602,50 @@ python -m scripts.keiko logs query --session a1b2c3
 How a log call becomes one message per unit of work (the trace, its boundaries,
 silent and quiet traces) is `docs/analytics.md`, "The trace".
 
-### The journey
+### The log channels
 
-A configuration attempt spans many interactions, whose traces are quiet, so a
-form session posts one message, its journey (`app/core/journey.py`), edited until
-the session ends. A saved session reads as a summary:
+Each admin log channel gets one card per unit of work, never one per line
+(`app/core/log_cards.py` builds them from plain data, `DiscordLogsHandler` in
+`app/logger.py` posts and edits them; the bot creates the handler before any cog
+loads). A card never writes a server's name: a server is its ID in code style on the
+line that names who acted (`By @x in `1001``), and its grey **Inspect** button
+(`ka:inspect_server:<id>`) opens it for an operator alone; a card about several
+servers carries a select of their IDs instead. Only a server's Today and Since the
+start, opened privately from those, name it.
 
-```
-✅ Setup Saved
-`/setup`
-User @rukasu · Guild `1` · Source `slash` · Admin `yes` · 1m26s · saved
-`00:18:10` `/setup` started
-`00:18:10` setup opened
-`00:19:08` ⚠️ `Link or Website` rejected — link-not-recognized (try 1)
-`00:19:36` 🟢 feature enabled
-`00:19:36` ✅ saved: Link Settings, Permissions, Your Links · 1 item · 9 steps, 1-5m
-• session 3cf778 | 2026-09-14 00:18:10
-```
+| Channel | Gets |
+|---|---|
+| Commands | one **day card** per UTC day (the day's runs grouped by how they ended, at most `LogChannels.DAY_CARD_LINES` per group, a select of the day's servers), and its thread, with one **run card** per run posted when the run ends |
+| Errors | one **error card** per error signature, edited with ×N while it repeats within `ERROR_REPEAT_WINDOW_SECONDS`, naming the last run's `trace_id` |
+| System | the **start card**, once per process, edited when the same process reconnects; the **daily report** at 00:05 UTC for the day before; the weekly digest; a record logged outside any trace that is not an error |
+| Bot actions | the **join and leave cards** (the system channel while none is set), and the birthday reconciliation |
 
-A session that went wrong keeps every step:
+Every run (a slash command, a context menu, a prefix command, a routed action, a
+form session) records one `command.finished`, and the handler turns it into its run
+card as an analytics observer, so the thread and the day card read the same events.
+The day card is posted at the day's first run, kept in `guild.messages` (subject
+`day:<YYYY-MM-DD>`, expiring after 90 days) so a restart edits the same card, and
+drawn again from `events.commands` at most every `DAY_CARD_EDIT_SECONDS`; an edit
+Discord refuses (30046) waits for the next window. A form session's run card tells
+its story (`app/core/journey.py`): where it was opened from, each step by its English
+name (Intro, Review, Settings, a step's title, `List › Item`) with its time, and how it
+ended. The story reads nothing and posts nothing until the session ends, and its lines
+never hold a value: a refusal names the step and the error key, an edit names nothing,
+an item added or removed is named by what its list calls one (`items.item` in the
+form, `Link added`). A step drawn again in a row is one line, and a saved setup ends
+on Saved, its card's header already saying it was turned on. A run outside a form
+tells what its events say it did, from the catalog's `run_line` (`Opened the help`),
+since `keiko_command` stamps the interaction with its trace and the run's end carries
+it; a run whose events say nothing reads `Ran <command>`.
 
-```
-❌ Command Error
-`/setup`
-User @rukasu · Guild `1` · Source `slash` · Admin `yes` · 52s · failure
-`00:18:10` `/setup` started
-`00:18:10` setup opened
-`00:18:10` step: 🚫 Link Blocking (intro)
-`00:18:16` step: Link Settings (card)
-`00:18:53` step: Permissions (multi_pick)
-`00:18:57` step: ✅ Alright? (review)
-`00:19:02` ❌ setup failed at `✅ Alright?`: ServerSelectionTimeoutError
-• session 9a1c04 | 2026-09-14 00:18:10
-```
-
-**A save is read for what it configured.** Journey lines carry a `kind`, and the
-step lines (`setup.step_viewed`, `setup.step_back`) are `step`. When a session
-ends `saved`, or takes an edit (`edited`), `journey.record` drops them before adding the final
-line, so the outcome is never the line the 20-line cap cuts. The summary comes
-from `setup.completed` props the engine computes: `configured_steps` (step keys,
-rendered as their titles) and `item_count`, never a value. A failure, a discard
-or an expiry keeps every step, because that is when the path matters, and
-`rebuild` applies the same rule. A failed commit emits `feature.commit_failed`
-with the commit kind, the step and the exception type, and the journey closes as
-`❌ failure` with that line.
-
-Outcomes: `✅ saved` · `🔧 edited` · `🚫 discarded` · `⏸️ paused` · `▶️ resumed` ·
-`🛑 disabled` · `⌛ abandoned` · `❌ failure` · `⏳ in progress`.
-
-A panel stays open after an edit, a pause and a resume, so those are steps of its
-story (`ACTIONS`, beside an item added or removed), never its end: the story closes
-when the panel does, named by its last change (`observability.ended_as`), and the
-adapter names that change from the commit too (`journey.acted`, through
-`observability.saved_change`), so the name holds with the events off. A delete
-(`feature.disabled`) still ends the story at once. `rebuild` reads an expired panel
-as its last change, not as abandoned. A setup ends on its activation card; the panel
-its button opens is a manager of its own, with its own `feature.manager_opened` and
-its own story.
-
-An edit lists **which fields changed and nothing else** — never a value, before
-or after. The values already live in the feature's document; the log has no reason to
-hold a second copy.
-
-The 24h history of the same feature in the same server is read **once, when the
-journey opens** (`analytics_reports.setup_sessions(feature, guild_id=, since=)`), one
-query bounded by that window. The read is a task on the running loop (`journey._read_recent_attempts`), so
-the form never waits on it: the footnote is set when it lands, which is before the debounced
-first render unless the read is slower than that, and then the next render
-carries it.
-
-Discord's message-edit bucket is **per channel**, and every session writes to the
-same log channel, so a session is not rewritten on every step. It is published
-when it opens, when it ends, and when a failure happens: two calls for a normal
-session. `publish_journey` is scheduled, never awaited by the caller: a form step must
-not spend part of Discord's three-second window on a round trip of ours.
-Renders are debounced (`ANALYTICS_JOURNEY_DEBOUNCE_SECONDS`) and coalesced.
-Losing a frame costs a frame, never the command.
-
-Every line of a journey came from an event that is already stored, so
-`journey.rebuild(session_id)` reconstructs the story from the session's interactions
-(`{session_id, ts}`) and the server's changes since its first one.
-`JourneyRefreshButton` (`app/core/journey.py`), a `DynamicItem` whose custom id
-carries the session, keeps working across restarts and repairs a stale message: a
-session interrupted by a restart, stuck on `⏳ in progress`, is recomputed from
-storage, `⌛ abandoned` included once the view's lifetime has passed.
-
-The shared listeners run `Runtime.sweep` every `ViewConstants.FORM_SWEEP_SECONDS`
-(`Events.sweep_forms`, `app/core/events.py`). A pass hands every due session to
-`decide` as `Expired` through `Runtime.expire_stale`, under a quiet trace; the
-decision emits `setup.abandoned`, and the adapter closes the journey and takes the
-controls off the message; the same pass forgets closed sessions past their deadline,
-with their adapter state. A session's deadline counts from its last accepted event
-(`FormSession.touched`; `ViewConstants.LONG_TIMEOUT_SECONDS`), and a parent waiting
-on a child still in use is not due. Taking the controls off needs the latest
-interaction's token, which Discord honours for fifteen minutes
-(`DiscordLimits.INTERACTION_TOKEN_SECONDS`), so a pass past that window closes the
-journey without calling Discord, and the next click on the message closes it
-through its own interaction. A manager panel that saved a change
-(`FormSession.changes_saved`) ends `completed` when it expires or another panel's
-Disable closes it, never abandoned, its story closed as its last change (`➕ added`,
-`➖ removed` or `🔧 edited`); a panel that saved nothing still ends abandoned.
-
-Every completed root session closes its own story in `Runtime._close`: a pause,
-resume or disable from the panel ends as `⏸️ paused`, `▶️ resumed` or
-`🛑 disabled` and an activation as `✅ saved` (`observability.completed_as`, read
-from the decision's `Finalize`), through `observability.ended_as`. The
-`feature.*` events usually close it first; the adapter's close is what keeps a
-story from staying `⏳ in progress` in memory when they never reach the journey
-(`ANALYTICS_ENABLED=false`). Otherwise, with the events off, the journey has
-nothing to render, and the log falls back to the per-interaction trace.
+A job posts only when it fails, as its error card, named as the command that runs it
+declares it in `Command.jobs` (a schedule kind, a reminder title or a job of its own:
+`Birthday notices` with the command's emoji); a reminder's work runs as the job of its
+title. The registry refuses a schedule kind or a reminder title with no name there.
+The Daily report's jobs line reads the same names, in the order the commands are
+declared: `<name> in <n> servers` when the job fans out, else `<count> <name>s`. A
+server's Since the start tells each change once, Keiko's own joining and leaving
+without who added it, and a run only when it changed nothing.
 
 An error that names a form session gets a ✅ reaction once the same person uses
 the same feature in the same server without a failure, in that session or a new
@@ -624,6 +653,10 @@ one (`journey.recovered` with `journey.recovery_key`, called from
 `observability.log_effects`): the person carried on. An error nobody got past keeps
 none, and the handler forgets a pending error after
 `Commands.ANALYTICS_RECOVERY_WINDOW_SECONDS`.
+
+Log Inspection on a card reads the server from its Inspect button, or from its
+select when the card names one server; a card of several asks for the select. An old
+embed is still read from its fields.
 
 ## Reading the analytics
 
@@ -638,7 +671,8 @@ a decision and keeps the rest short:
 
 ```
 📊 Keiko — week of 08/08 – 14/08
-82 guilds (+3 joined, -1 left) · 14 delivered value this week
+82 guilds (+3 joined, -1 left)
+14 of them delivered value this week
 
 ⚠️ Needs attention
 • block_links: 4 setups died at `custom_link` (repeated validation failure)
@@ -647,13 +681,15 @@ a decision and keeps the rest short:
 
 📉 Settings nobody uses
 • welcome_messages / `welcome_custom_image` — 0 of 31 guilds
-• block_links / `mode` — 0 of 9 guilds — all on the default `block_all`
+• block_links / `mode` — 0 of 9 guilds, all on the default `block_all`
 
 ⏱️ Slowest steps
 • block_links / `custom_link` — median 48s
 
 ✅ Delivered value
-• 210 links blocked · 47 welcomes sent · 8 birthdays celebrated
+• 210 links blocked
+• 47 welcomes sent
+• 8 birthdays celebrated
 ```
 
 The window is a rolling 7 days with no stored watermark, so a restart never
@@ -666,32 +702,30 @@ delivered totals come from Keiko's own `day:YYYY-MM` counters. The drop-off and
 step-time sections are rebuilt from the raw events, so they cover the 90 days those
 are kept, and say so. Tunables live in `Commands.ANALYTICS_DIGEST_*`.
 
-### /admin insights
+### The /admin hub
 
-One command, eight reports, built on `ReportBrowser` (`app/ui/report_browser.py`), a
-generic primitive: a select swaps which section is on screen and **edits** the
-message rather than sending another one. Sections are built lazily, so an expensive
-report only runs when you ask for it.
+`/admin` is the one operator command of the admin server, for an Administrator
+there (`app/commands/admin/`). Without an option it opens the hub: how long Keiko
+has been online, its latency, its memory, how many commands failed in 30 days and
+the last restart, a `> ⚠️` line for each pipeline that is not keeping what it
+should, and one row per area:
 
-| Section | Answers |
+| Row | Opens |
 |---|---|
-| 🛑 Where setups die | the step people give up on, and what failed there |
-| 🧱 Friction | validations that reject people the most |
-| 🧊 Abandoned features | configured and never delivered anything |
-| 🧮 Settings nobody uses | fill rate per field, from stored configuration |
-| ⏱️ Slowest steps | median time per step, and what people picked |
-| 📉 Funnel | every feature side by side |
-| 🚪 Churn | removed vs retained, always with N |
-| 🩺 Pipeline health | the analytics pipeline itself |
+| 🏠 Servers, 👤 People | Find: a server or a person by name or ID; a server's card (owner, deliveries, settings, the features on, the latest events, History, Full timeline, Forget analytics) and a person's (the servers they added Keiko to, then the ones they own whose inviter is unknown) |
+| 📡 Subscriptions | each Twitch streamer and YouTube renewal with how many servers follow it, the ones nobody needs quoted; Sync asks, then removes them |
+| 🐶 Keiko | the status, the activity, the rotation (pin one, or rotate again) and the seven operator channels, each saved at once |
+| 🧪 Previews | posts a command's real card (the welcome, a level up, the digest, the podium) for a member in a channel of the admin server, saving nothing |
 
-Two commands stay separate because they take an argument and one of them
-deletes data: `/admin guild <id>` and `/admin forget <id>`.
+Under the card: Today's log (today's hourly files joined as one attachment, or
+Grafana when it is over what Discord takes), Sync commands (the global commands
+and the admin server's) and Restart, which asks and then stops Keiko as a deploy
+does, so Docker starts it again. `/admin find:` opens a server or a person at once,
+and Log Inspection and User Inspect, the two menus, open the server a log card is
+about and a person's card. Forget analytics asks first, with the counts it erases.
 
-A repeated attempt adds a footnote to the log message of the run itself
-(`analytics.count_attempt` + `Trace.footnote`), so "why did they run it again"
-is answered in place. The count runs in a thread while the command runs
-(`analytics.counting_attempt`), and the footnote is written however the command
-ends, so the run that raised keeps it.
+The reports of before (`ReportBrowser` over `app/commands/admin/analytics.py`) wait
+for the Reports screens after v1; the weekly digest above still reads them.
 
 Two reading rules the surfaces enforce for you:
 

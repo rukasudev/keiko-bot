@@ -18,7 +18,7 @@ from tests.behavioral.flows.birthdays import birthday_command_on  # noqa: F401
 from tests.behavioral.harness import golden as golden_module
 from tests.behavioral.harness.driver import FormScenario
 from tests.behavioral.harness.stories import write_stories
-from tests.helpers.logs import discord_logs  # noqa: F401
+from tests.helpers.logs import discord_logs, stored_documents, stored_lines  # noqa: F401
 from tests.helpers.slash_tree import synced_tree
 from tests.mocks.discord import create_guild, create_member
 
@@ -176,53 +176,26 @@ def golden(request, golden_books) -> GoldenCheck:
     )
 
 
-class _Sent:
-    """What `channel.send` hands back: an awaitable the handler may close unawaited."""
-
-    def __await__(self):
-        yield
-        return None
-
-    def close(self):
-        return None
-
-
-class LogChannel:
-    """One admin log channel, recording each embed the moment it is posted."""
-
-    def __init__(self):
-        self.embeds = []
-
-    def send(self, embed=None, **kwargs):
-        self.embeds.append(embed)
-        return _Sent()
-
-
 @pytest.fixture
 def log_channels(monkeypatch):
     """The handler pair `LoggerHooks.start` installs, posting into fake channels.
 
-    Each admin channel is its own `LogChannel`, so a test says where a message
+    Each admin channel is its own `FakeChannel`, so a test says where a message
     went and not only that one was sent; `traces` holds every trace that closed,
-    posted or not.
+    posted or not, and `settled` waits for what the handler scheduled.
     """
     from app import logger as logger_module
+    from app.core import analytics
     from app.core import journey as journey_service
     from app.core import trace as trace_service
+    from tests.helpers.logs import Deliveries, FakeChannel, log_bot
 
-    channels = {channel_id: LogChannel() for channel_id in (1, 2, 3, 4)}
-    bot = SimpleNamespace(
-        loop=None,
-        config=SimpleNamespace(
-            ADMIN_LOGS_CHANNEL_ID=1,
-            ADMIN_LOGS_ERROR_CHANNEL_ID=2,
-            ADMIN_LOGS_COMMAND_CALL_ID=3,
-            ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID=4,
-        ),
-        get_channel=channels.get,
-    )
+    names = ("logs", "errors", "calls", "actions", "files")
+    channels = {name: FakeChannel(name) for name in names}
+    bot = log_bot(channels, loop=None)
     closed = []
     monkeypatch.setattr(trace_service, "_sinks", [])
+    monkeypatch.setattr(analytics, "_OBSERVERS", list(analytics._OBSERVERS))
     monkeypatch.setattr(journey_service, "_PUBLISHER", journey_service._PUBLISHER)
     monkeypatch.setattr(
         journey_service, "_RECOVERY_LISTENER", journey_service._RECOVERY_LISTENER
@@ -231,16 +204,22 @@ def log_channels(monkeypatch):
     folding = logger_module.TraceFoldingHandler()
     logger_module.logger.addHandler(folding)
     handler = logger_module.DiscordLogsHandler(bot)
+    deliveries = Deliveries()
+    handler.schedule_send = deliveries
 
     yield SimpleNamespace(
-        logs=channels[1],
-        errors=channels[2],
-        calls=channels[3],
-        actions=channels[4],
+        logs=channels["logs"],
+        errors=channels["errors"],
+        calls=channels["calls"],
+        actions=channels["actions"],
+        files=channels["files"],
         traces=closed,
+        bot=bot,
+        handler=handler,
+        settled=deliveries.settled,
     )
 
-    logger_module.logger.removeHandler(handler)
+    handler.close()
     logger_module.logger.removeHandler(folding)
 
 

@@ -62,6 +62,7 @@ class SubscriptionFeature(GenericCogFeature):
 
     item_key: str = ""
     external: str = ""
+    kind: str = ""
     lookup_result: str = "user_id"
     subscribe: Subscribe
     unsubscribe: Subscribe
@@ -239,6 +240,15 @@ async def platform_announcers(external: str, name: str) -> int:
     summed over every command that follows the platform."""
     features = platform_features(external)
     return sum([await feature.announcers(name) for feature in features])
+
+
+async def platform_kinds(external: str, name: str) -> list[str]:
+    """The kind of notice each command following `name` on the platform `external`
+    announces, once each."""
+    features = platform_features(external)
+    return sorted(
+        {feature.kind for feature in features if await feature.followers(name)}
+    )
 
 
 async def platform_followed(external: str) -> list[str]:

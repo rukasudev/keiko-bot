@@ -63,19 +63,19 @@ entries:
     so a second caller would lose write failures in silence. Every caller getting it right
     is not an invariant.'
 - id: pb-010
-  test: tests/behavioral/contracts/test_debug_logs.py::test_a_log_reaches_mongo_without_waiting_for_any_tick
+  test: tests/behavioral/contracts/test_debug_logs.py::test_a_log_reaches_the_log_sink_without_waiting_for_any_tick
   guarantee: 'The whole point of the writer: no poll interval stands between a line being
     logged and it being queryable.'
   broke: writes rode the analytics cog's 5-second loop, so a crash inside that window lost
     exactly the records that explained it.
 - id: pb-011
-  test: tests/behavioral/contracts/test_debug_logs.py::test_admin_logs_answers_with_the_daily_log_never_the_backup_of_that_day
+  test: tests/scripts/test_logs_fetch.py::test_only_a_daily_log_file_is_read_never_a_backup
   guarantee: only a file named like a daily log is an answer.
   broke: the lookup answered with the first message whose text held the date, and the daily
     backup's message names its date too, so for today it answered with the sealed backup's
     link.
 - id: pb-012
-  test: tests/behavioral/contracts/test_debug_logs.py::test_admin_logs_skips_a_message_that_carries_no_file
+  test: tests/scripts/test_logs_fetch.py::test_a_message_without_a_file_is_skipped
   guarantee: admin logs skips a message that carries no file
   broke: a backup summary posted without a file names its date, and the lookup read `message.attachments[0]`
     and raised IndexError instead of reading on.
@@ -92,8 +92,8 @@ entries:
     over the upload limit fell back one databa…'
 - id: pb-014
   test: tests/behavioral/contracts/test_debug_logs.py::test_the_summary_counts_what_went_and_names_what_was_left_out
-  guarantee: in both languages the first line counts the collections and documents that went,
-    the last line names each collection left out, and no `$` name is left unfilled.
+  guarantee: the backup's item on the files card counts the collections and documents that
+    went, says how many files carry it, and names each collection left out.
   broke: 'both lines read one fact, `$collections`, declared a number: the first line got
     how many collections went, the line of what was left out got their names, so a value of
     the wrong kind was one rename away from either line.'
@@ -159,11 +159,9 @@ entries:
     so everything after it — further items, and the `saved` that ends the setup — reached
     nothing.'
 - id: pb-023
-  test: tests/behavioral/contracts/test_journey.py::test_opening_a_panel_reads_only_this_servers_last_day
-  guarantee: the footnote still lists what this server tried on this feature in the last 24
-    hours, read from this server's events of that window only, so the read is bounded by the
-    window and not by the whole bot, and the read runs in a worker thread whenever a loop
-    runs, so opening a panel never waits on it.
+  test: tests/behavioral/contracts/test_journey.py::test_opening_a_session_reads_and_posts_nothing
+  guarantee: opening a session reads no history and posts nothing, so it never waits on a
+    read; its story is told once, on the run card it ends with
   broke: 'every form that opened (a slash command, a `/setup` button, a manager panel) asked
     `journey.recent_attempts` for the footnote of its log message, and that ran `analytics_reports.setup_sessions(feature)`:
     seven queries that brought every setup event of the feature, from every server, for the
@@ -210,7 +208,7 @@ entries:
     the failure was never retrieved and asyncio logged it when the garbage collector ran,
     inside whatever test ran then (th…
 - id: pb-031
-  test: tests/behavioral/contracts/test_trace_embed_format.py::test_the_same_kind_of_event_always_carries_the_same_emoji
+  test: tests/behavioral/contracts/test_log_cards.py::test_the_same_kind_of_event_always_carries_the_same_emoji
   guarantee: the same kind of event always carries the same emoji
   broke: a form session rendered under a different icon than a plain command, so the channel
     could not be scanned by shape.
@@ -659,7 +657,7 @@ entries:
     Brazilian server never matched and fell back to `en-us`. Shared behaviour: the language
     a new server''s settings get from the join''s…'
 - id: pb-086
-  test: tests/behavioral/regressions/test_admin.py::test_paging_back_and_forth_keeps_one_history_button
+  test: tests/behavioral/regressions/test_admin.py::test_the_server_card_holds_one_history_button_however_often_it_opens
   guarantee: the view holds the Next button and, from the guild page on, one History button.
   broke: every turn to the guild page added another History button, so paging back and forth
     stacked them under the inspection, and the 25th turn would have overflowed the view.
@@ -2062,3 +2060,182 @@ entries:
     opened from a panel among the bot''s sessions taken out; a screen whose opening Discord
     refused then stayed in the bot''s memory for good, since the sweep forgets only the sessions
     it holds.'
+- id: pb-294
+  test: tests/behavioral/regressions/test_logging.py::test_a_skip_rule_never_logs_what_was_typed
+  guarantee: the skip is still logged, naming the rule and whether a value was there, and
+    no stored log line holds what was typed.
+  broke: the line that says a step was skipped by its `when` rule carried the value it read,
+    so the link an admin typed on block links' card (`twitch.tv`) reached stdout, the log
+    file and the stored logs.
+- id: pb-295
+  test: tests/behavioral/contracts/test_analytics_catalog.py::test_no_event_declares_more_props_than_a_document_keeps
+  guarantee: every prop an event declares fits under the cap the sanitizer keeps.
+  broke: '`command.finished` needs 15 props, and the sanitizer kept at most 12, silently dropping
+    the rest.'
+- id: pb-296
+  test: tests/behavioral/regressions/test_analytics.py::test_a_command_that_answers_leaves_one_run_that_ran
+  guarantee: one run of /help is one `command.finished`, which says it was a slash command
+    that ran.
+  broke: a run was only an event kept 90 days, so who ran what and how it ended was gone after
+    three months.
+- id: pb-297
+  test: tests/behavioral/regressions/test_analytics.py::test_an_abandoned_setup_leaves_one_run_that_says_where_it_stopped
+  guarantee: the run names the step it stopped on, its place and how many steps the form walks.
+  broke: an abandoned setup said only its step key, never which step of how many, so where
+    setups die could not be told from how long they are.
+- id: pb-298
+  test: tests/behavioral/regressions/test_analytics.py::test_each_stop_leaves_its_own_reason_on_the_run
+  guarantee: the first run recorded names how it ended and why.
+  broke: a restart read as a timeout, and a second session, a member refused or a setup left
+    after refusals left no trace of why the run stopped.
+- id: pb-299
+  test: tests/behavioral/regressions/test_analytics.py::test_a_setup_left_after_two_refusals_names_the_last_one
+  guarantee: the run counts the refusals on its last step and names the last error and its
+    field, never the value.
+  broke: the end of a setup said nothing of the refusals before it, so a field that drives
+    people away could not be found.
+- id: pb-300
+  test: tests/behavioral/regressions/test_analytics.py::test_each_entry_point_leaves_its_own_source_on_the_run
+  guarantee: the run says which kind of entry it was and where it came from.
+  broke: /configurar's option, a routed button on a message, a context menu and a prefix command
+    all read as `slash`, and no run kept where it came from for good, so how people reach
+    Keiko could not be told apart.
+- id: pb-301
+  test: tests/behavioral/regressions/test_analytics.py::test_the_two_help_screens_name_their_own_configure_button
+  guarantee: the dashboard each one opens records its own source.
+  broke: /ajuda's Configurar and /comandos' Configurar both said `help_button`, so which help
+    screen leads people to configure Keiko was lost.
+- id: pb-302
+  test: tests/behavioral/regressions/test_analytics.py::test_a_setup_that_cannot_save_leaves_a_failed_run
+  guarantee: the run says it failed, why and with which error.
+  broke: a failed save was only `feature.commit_failed`, kept 90 days, so a run that broke
+    on save was gone from the run log.
+- id: pb-303
+  test: tests/behavioral/regressions/test_analytics.py::test_a_click_outside_a_form_is_recorded_by_its_control
+  guarantee: a click outside a form is one `component.clicked` named by its control, and a
+    form's click or an id no item names records none here.
+  broke: action buttons on messages, the persistent buttons and every view outside a form
+    recorded no click, so what people press could not be counted.
+- id: pb-304
+  test: tests/behavioral/regressions/test_logging.py::test_the_join_records_who_added_keiko
+  guarantee: when the audit log says who added Keiko, the server's settings keep that person,
+    the join event names them as its actor and the join card names them; another bot's entry
+    is never taken for Keiko's.
+  broke: the join recorded only the server's owner, and its log line named the owner as who
+    invited Keiko, so who added Keiko was never known.
+- id: pb-305
+  test: tests/behavioral/regressions/test_logging.py::test_a_join_without_view_audit_log_still_completes
+  guarantee: 'the join completes without it: the settings and the join event are saved, no
+    inviter is stored, the event''s actor stays the bot, and the join card is no failure and
+    names the owner.'
+  broke: knowing who added Keiko asks Discord for the server's audit log, which a server that
+    did not grant View Audit Log refuses with a 403; left to raise, that refusal would end
+    the join before the server's settings and its join event were saved.
+- id: pb-306
+  test: tests/behavioral/regressions/test_logging.py::test_the_server_name_is_kept_and_follows_a_rename
+  guarantee: the server's name is stored when Keiko joins and replaced when the server is
+    renamed.
+  broke: a server was known only by its ID, so the screens that inspect a server Keiko left
+    had no name to show.
+- id: pb-307
+  test: tests/behavioral/regressions/test_logging.py::test_no_log_card_holds_the_server_name
+  guarantee: no card posted to a log channel holds the server's name, before or after a rename.
+  broke: the server's name is stored from now on, and a log card that printed it would put
+    it in the admin log channels, which name a server only by its ID.
+- id: pb-308
+  test: tests/behavioral/regressions/test_analytics.py::test_a_page_turn_of_a_generic_view_is_recorded_by_its_button
+  guarantee: each page turn is one `component.clicked` named after its button in the design
+    catalog.
+  broke: the views of app/ui draw items with random ids, so their clicks were never counted.
+- id: pb-309
+  test: tests/scripts/test_testguard.py::test_every_standard_change_applies_to_the_current_source
+  guarantee: each standard change finds its text exactly once in its file, so every probe
+    edits the source it names.
+  broke: the activation text was reworded and the forms' red style moved into the design catalog,
+    so two of the five standard changes matched nothing and the guard printed "does not apply"
+    for weeks, testing nothing.
+- id: pb-310
+  test: tests/behavioral/regressions/test_logging.py::test_join_and_leave_cards_go_to_the_bot_actions_channel
+  guarantee: the join and leave cards go to the bot actions channel, or to the system channel
+    while none is set.
+  broke: a server joining or leaving was logged inside its listener's trace, so it posted
+    to the system channel although the bot actions channel exists for it.
+- id: pb-311
+  test: tests/behavioral/regressions/test_logging.py::test_inspect_is_refused_to_anyone_who_is_not_an_operator
+  guarantee: anyone without Administrator on the admin server gets the refusal, privately,
+    and no server's name.
+  broke: (new with the cards) Inspect and the day card's select sit on messages anyone in
+    the log channels can click, and they open a server's name.
+- id: pb-312
+  test: tests/behavioral/regressions/test_logging.py::test_log_inspection_opens_the_server_a_card_names
+  guarantee: on a card about one server it opens that server, read from the card's Inspect
+    button; on a card of several it answers which select to pick in; on an old embed it still
+    reads the fields.
+  broke: Log Inspection read `message.embeds[0].fields`, and the log cards carry no embed,
+    so inspecting one raised.
+- id: pb-313
+  test: tests/behavioral/regressions/test_logging.py::test_an_edit_discord_refuses_waits_for_the_next_window
+  guarantee: a refused edit raises nothing, keeps the card to draw again, and the next window's
+    edit lands.
+  broke: (new with the day card) Discord refuses edits of a message edited too often (30046),
+    and a refusal raised inside the delivery would end its loop.
+- id: pb-314
+  test: tests/behavioral/regressions/test_logging.py::test_a_restart_keeps_editing_the_same_day_card
+  guarantee: after a restart the next run goes to the thread of the card posted before it,
+    and that card is the one edited.
+  broke: the day's card lived in memory only, so a restart posted a second card for the same
+    day and its runs went to a second thread.
+- id: pb-315
+  test: tests/behavioral/regressions/test_logging.py::test_a_second_ready_edits_the_start_card_instead_of_posting
+  guarantee: one start card per process; a READY or a RESUMED after the first edits it with
+    when Keiko came back and how long it was away, and the ready time stays the first one.
+  broke: '`on_ready` logged its 14-line banner on every READY, reconnects included, and set
+    `bot.ready_time` again each time, so the system channel got a "started" message per reconnect
+    and /admin''s uptime and last restart were wrong.'
+- id: pb-316
+  test: tests/behavioral/regressions/test_logging.py::test_a_server_that_left_stayed_the_same_days_on_its_card_and_in_the_report
+  guarantee: a server whose lifetime has no join counts its days from its settings' join,
+    and the card and the removal event say the same number.
+  broke: the leave card counted the days from the join the server's settings kept, while the
+    removal event the Daily report reads counted them from the join the analytics lifetime
+    kept, which a server added before the lifetime existed never had, so the card said "after
+    21 days" and the report "One left afte…
+- id: pb-317
+  test: tests/scripts/test_testguard.py::test_a_change_the_baseline_could_not_apply_is_reported_without_a_before
+  guarantee: a change that applies now and did not before is reported with its counts and
+    no baseline figure.
+  broke: a standard change fixed to apply again crashed the report, since its baseline entry
+    holds no counts, and the guard printed no verdict after its run.
+- id: pb-318
+  test: tests/behavioral/contracts/test_logger_trace.py::test_the_daily_report_opens_the_thread_its_day_card_started
+  guarantee: the report of a day whose card started a thread opens that thread.
+  broke: the day card was kept under the commands channel's own id and the Daily report looked
+    it up under the configured id, so the report built from the real path had no Open the
+    thread where the approved card has one.
+- id: pb-319
+  test: tests/behavioral/regressions/test_admin.py::test_the_keiko_row_joins_its_two_sentences_as_its_activity_ends
+  guarantee: an activity that ends in punctuation or an emoji is followed by the next sentence
+    alone, any other by ". ".
+  broke: an activity that ended in an emoji read "Idle and playing Frisbee! 🥏 . The status
+    rotates" on the hub, a stray period after the emoji.
+- id: pb-320
+  test: tests/behavioral/regressions/test_admin.py::test_the_two_menus_open_nothing_for_anyone_who_is_not_an_operator
+  guarantee: Discord offers both menus to Administrators alone, and anyone else who reaches
+    one gets the refusal /admin gives, privately, and no server's name.
+  broke: Log Inspection and User Inspect opened the server card and People for anyone on the
+    admin server, and their Back went to the hub, with Restart, Sync commands, Edit channels
+    and Forget analytics, no Administrator asked.
+- id: pb-321
+  test: tests/behavioral/regressions/test_logging.py::test_a_card_discord_refuses_is_reported_out_of_band
+  guarantee: the refusal is written on stderr, as the Loki sink reports its own failures,
+    and never through logging, which would feed the same channel again.
+  broke: 'an error card, a run card, a day card''s edit or the start card that Discord refused
+    ended in `except Exception: pass`, so a log channel could stay silent with nothing saying
+    why.'
+- id: pb-322
+  test: tests/behavioral/contracts/test_debug_logs.py::test_a_restart_between_the_backup_and_its_card_still_posts_the_backup
+  guarantee: the build is recorded as built, the process that boots after it builds the lost
+    night again and its files card carries it, and a night already kept is never built twice.
+  broke: without R2 the backup built at 01:00 waited in memory for the files card of 01:30,
+    so a restart between the two jobs lost the night's backup, with nothing recorded and nothing
+    to catch it up.

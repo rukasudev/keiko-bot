@@ -287,6 +287,23 @@ def test_every_past_bug_in_the_ledger_still_has_its_test():
     )
 
 
+def test_every_standard_change_applies_to_the_current_source():
+    """Broke as: the activation text was reworded and the forms' red style moved into
+    the design catalog, so two of the five standard changes matched nothing and the
+    guard printed "does not apply" for weeks, testing nothing.
+    Shared behaviour: `measure.CHANGES`, the probes of the guard's change cost.
+    Exposed by: `activation_word` and `red_to_grey`.
+    Guaranteed: each standard change finds its text exactly once in its file, so
+    every probe edits the source it names."""
+    root = Path(__file__).resolve().parents[2]
+    missed = {
+        change.key: (root / change.path).read_text(encoding="utf-8").count(change.old)
+        for change in measure.CHANGES
+        if (root / change.path).read_text(encoding="utf-8").count(change.old) != 1
+    }
+    assert missed == {}
+
+
 def test_line_ranges_round_trip():
     assert measure.ranges([1, 2, 3, 5, 7, 8]) == "1-3,5,7-8"
     assert measure.lines_of("1-3,5,7-8") == [1, 2, 3, 5, 7, 8]
@@ -314,6 +331,31 @@ def _measurement(missing="", status="killed", caught=4):
         "mutants": {"status": {"app/x.py::f::0::bool#0": status}, "gone": []},
         "changes": {"validator": {"applies": True, "exit": 1, "failing_tests": caught}},
     }
+
+
+def test_a_change_the_baseline_could_not_apply_is_reported_without_a_before():
+    """Broke as: a standard change fixed to apply again crashed the report, since its
+    baseline entry holds no counts, and the guard printed no verdict after its run.
+    Shared behaviour: the change table of the guard's report.
+    Exposed by: `activation_word` and `red_to_grey`, pointed at today's source.
+    Guaranteed: a change that applies now and did not before is reported with its
+    counts and no baseline figure."""
+    counted = {
+        "applies": True,
+        "exit": 1,
+        "failing_tests": 3,
+        "failing_files": 1,
+        "goldens": 2,
+        "other_tests": 1,
+        "caught_by": [],
+    }
+    now = {"changes": {"red_to_grey": counted}}
+    before = {"changes": {"red_to_grey": {"applies": False}}}
+
+    table = list(compare.change_lines(now, before))
+
+    [line] = [line for line in table if "red_to_grey" in line]
+    assert line.split()[1:] == ["3", "1", "2", "1", "-"]
 
 
 def test_the_verdict_is_safe_when_nothing_was_lost():

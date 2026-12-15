@@ -11,6 +11,7 @@ from typing import Any
 import discord
 
 from app.constants import ViewConstants as view_constants
+from app.core import analytics
 from app.ui.select import Select
 
 
@@ -58,6 +59,7 @@ class ReportBrowserView(discord.ui.View):
         )
 
     async def show_selected(self, interaction: discord.Interaction) -> None:
+        analytics.clicked(interaction, "report_section")
         selected = self.selected_options[0] if self.selected_options else None
         section = self.sections.get(selected)
         if not section:

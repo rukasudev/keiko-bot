@@ -35,6 +35,9 @@ def youtube_webhook():  # noqa: C901
         )
 
         if from_the_hub and mode == "denied":
+            from app.integrations.youtube.hub import record_denial
+
+            record_denial(channel_id)
             logger.error(
                 f"youtube subscription of channel {channel_id} denied by the hub",
                 log_type=logconstants.COMMAND_ERROR_TYPE,

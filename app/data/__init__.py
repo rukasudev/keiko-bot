@@ -15,6 +15,7 @@ from app.data.analytics.lifetime import Lifetime
 from app.data.collection import Client
 from app.data.events.activity import Activity
 from app.data.events.changes import Changes
+from app.data.events.commands import Commands
 from app.data.events.interactions import Interactions
 from app.data.guild.analytics_archives import Archives
 from app.data.guild.cogs import Cogs
@@ -26,7 +27,7 @@ from app.data.keiko.integrations import Integrations
 from app.data.keiko.schedules import Schedules
 from app.data.keiko.settings import Settings as KeikoSettings
 from app.data.keiko.subscriptions import Subscriptions
-from app.data.logs import Logs, LogsFiles
+from app.data.logs import LogsFiles
 from app.data.migrations.changelog import Changelog
 from app.data.traces.runs import Runs
 from app.data.util import Databases
@@ -45,7 +46,6 @@ class Data:
     guild_members: Members
     guild_messages: Messages
     guild_levels: Levels
-    guild_logs: Logs
     guild_logs_files: LogsFiles
     guild_analytics_archives: Archives
     keiko_settings: KeikoSettings
@@ -55,6 +55,7 @@ class Data:
     events_changes: Changes
     events_activity: Activity
     events_interactions: Interactions
+    events_commands: Commands
     analytics_counts: Counts
     analytics_keiko: Keiko
     analytics_lifetime: Lifetime
@@ -78,7 +79,6 @@ def build(client: Client) -> Data:
         guild_members=Members(guild["members"]),
         guild_messages=Messages(guild["messages"]),
         guild_levels=Levels(guild["levels"]),
-        guild_logs=Logs(guild["logs"]),
         guild_logs_files=LogsFiles(guild["logs_files"]),
         guild_analytics_archives=Archives(guild["analytics_archives"]),
         keiko_settings=KeikoSettings(keiko["settings"]),
@@ -88,6 +88,7 @@ def build(client: Client) -> Data:
         events_changes=Changes(events["changes"]),
         events_activity=Activity(events["activity"]),
         events_interactions=Interactions(events["interactions"]),
+        events_commands=Commands(events["commands"]),
         analytics_counts=Counts(analytics["counts"]),
         analytics_keiko=Keiko(analytics["keiko"]),
         analytics_lifetime=Lifetime(analytics["lifetime"]),

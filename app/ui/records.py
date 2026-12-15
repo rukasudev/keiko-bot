@@ -13,7 +13,7 @@ from pydantic import Field
 
 from app.constants import DiscordLimits
 from app.constants import ViewConstants as view_constants
-from app.core import design, i18n, markdown
+from app.core import analytics, design, i18n, markdown
 from app.core.commands import Open
 from app.core.conditions import Override
 from app.core.facts import Facts
@@ -238,6 +238,7 @@ class RecordsBrowser:
             data=self.to_fields(records, interaction),
             sep=self.sep,
             named=self.named,
+            locale=parse_locale(self.locale) if self.locale else "",
         )
         if shown.filter:
             view.add_item(self._filter_button(shown.filter, filtered=bool(chosen)))
@@ -404,6 +405,7 @@ class FilterPicker(discord.ui.View):
         )
 
     async def _on_select(self, interaction: discord.Interaction) -> None:
+        analytics.clicked(interaction, "filter")
         self.response = [
             picked if isinstance(picked, str) else str(picked.id)
             for picked in self.select.values
@@ -411,9 +413,11 @@ class FilterPicker(discord.ui.View):
         await interaction.response.defer()
 
     async def _on_confirm(self, interaction: discord.Interaction) -> None:
+        analytics.clicked(interaction, "confirm")
         await self.chosen(interaction)
 
     async def _on_cancel(self, interaction: discord.Interaction) -> None:
+        analytics.clicked(interaction, "cancel")
         self.response = []
         await self.chosen(interaction)
 
