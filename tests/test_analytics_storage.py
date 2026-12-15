@@ -642,8 +642,8 @@ def test_a_counter_never_outlives_its_window_when_redis_drops_midway(
 ):
     """Broke as: `increment_redis_key_with_expiration` sent INCRBY and EXPIRE in two
     round trips, so a connection lost between them left an analytics counter with no
-    TTL, kept forever. Shared behaviour: every expiring counter (the attempt count of
-    `analytics.count_attempt`, the hot window of `analytics_writer`). Guaranteed: a
+    TTL, kept forever. Shared behaviour: every expiring counter (a member's reports
+    of the day, the deliveries of a YouTube video not visible yet). Guaranteed: a
     counter is written with its TTL in one round trip, or not at all."""
     from app.core import cache
 

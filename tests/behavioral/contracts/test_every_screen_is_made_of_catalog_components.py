@@ -55,6 +55,9 @@ FRAME = "setup_frame"
 PICTURED = "looked_up_picture"
 EMBED = "drawn only as an embed, which keeps no screen to name its component"
 UNSHOWN = {
+    "admin": "the operator screens of the admin server, in English, drawn by no golden "
+    "path or story; tests/behavioral/regressions/test_admin.py holds each to its "
+    "approved payload",
     "expired": "its line is written over the closed message outside the screen model",
     "live_notice": EMBED,
     "message_actions": "its buttons sit under the message of another component "

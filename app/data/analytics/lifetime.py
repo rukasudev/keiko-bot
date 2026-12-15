@@ -68,8 +68,3 @@ class Lifetime(Repository):
         )
         never = self._collection.find({"removed_at": None, "last_value_at": None})
         return [*await quiet.to_list(), *await never.to_list()]
-
-    async def delete_by_guild(self, guild_id: Any) -> int:
-        """Delete a server's lifetime."""
-        result = await self._collection.delete_many({"_id": str(guild_id)})
-        return result.deleted_count

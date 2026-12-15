@@ -113,9 +113,9 @@ the helpers it calls, and the whole of `app/commands` is linted by ruff and type
 | `reminders` | Reminder title → sync handler, run on the Flask thread. |
 | `webhooks` | Webhook event name (`<service>.<event>`) → sync handler, run on the Flask thread (`kick.stream.online` and `kick.stream.offline` of `notifications_kick`, dispatched by `app/integrations/kick/webhook.py` with the lowercased channel slug as the subject). |
 | `schedules` | Schedule kind (the `kind` of a `keiko.schedules` entry) → async handler, run on the bot's loop with the entries of that kind that are due; the handler deletes or moves each one it took (`youtube_live` of `notifications_youtube_live`, a scheduled live read again at its time; `role_ladder` of `default_roles`, one server's daily pass of the roles by time, due at the server's next midnight and moved there before the pass runs; `levels_digest` of `levels`, one server's daily digest of who leveled up, due at its next midnight while it announces once a day). |
-| `previews` | Preview name → async handler the operator's `/admin debug` runs to post a screen through its real code path and write nothing (`level_up`, `digest` and `podium` of `levels`, `test-level-up`, `test-digest`, `test-podium`). |
+| `previews` | Preview name → async handler `(interaction, member=, channel=)` the operator's `/admin` Previews runs to post a card in a channel through its real code path and write nothing, returning the message posted (`welcome` of `welcome_messages`; `level_up`, `digest` and `podium` of `levels`). |
 | `opens` | What a button on another command's screen opens of this one: `async (interaction, source)`. |
-| `actions` | The buttons a message carries that this command answers, by name (`report_problem` for /report, `permissions` for /setup): a `MessageActionHandler(opens, for_admins)`, `opens` called `async (interaction, about)` with what the message was about. A message names them in its copy (`actions:` of an error block, a Response or an `ActionText` line); `app/ui/message_actions.py` draws them in the order of the catalog's `message_actions` row and routes their clicks, after a restart too. |
+| `actions` | The buttons a message carries that this command answers, by name (`report_problem` for /report, `permissions` for /setup): a `MessageActionHandler(opens, for_admins)`, `opens` called `async (interaction, about)` with what the message was about; one a log card draws also gives its `label` and its `look` (a `lambda` reading its row of the design catalog, `look("admin", "log_cards", "inspect")`), and one that is no button the `control` a run card names it by (`Server select under the day card`) and the `run_line` its run card opens with (`Picked a server under the day card`; a button's opens `Pressed <label>`). A message names them in its copy (`actions:` of an error block, a Response or an `ActionText` line); `app/ui/message_actions.py` draws them in the order of the catalog's `message_actions` row and routes their clicks, after a restart too. |
 | `group` | The parent slash group its slash commands sit under, a key of `PARENT_GROUPS` in `app/core/commands.py` (typed `ParentGroup`); only `moderations` is a group on Discord today (/moderação, shown to whoever may manage messages), and a parent group no command uses is left out of Discord. |
 | `on_setup`, `emoji` | Its row on /setup and the greeting; a command without `on_setup` is not offered there. |
 | `category` | Where /setup places it, a key of `PARENT_GROUPS`; the `group` unless declared. A command on /setup needs one. |
@@ -228,9 +228,9 @@ the standard library, so the form engine may read it like the pure calendar.
 module of every cog of a command that is no slash subgroup, each loaded as an
 extension through its `setup(bot)`; `startup_extensions()` is the core cogs and the
 extensions of every command that is not `lazy`; `lazy_commands()` load on ready;
-`extension_paths(name)` turns a core cog or a command key (`/admin cogs reload help`)
-into its modules; and `extension_names()` is what `/admin cogs` completes: the core
-cogs, then every command with a cog that loads as an extension. A command whose cogs
+`extension_paths(name)` turns a core cog or a command key into its modules; and
+`extension_names()` names the core cogs, then every command with a cog that loads as
+an extension. A command whose cogs
 are all subgroups is reached through `groups`, and reloading `groups` attaches the
 subgroups again from the registry without importing their modules again.
 

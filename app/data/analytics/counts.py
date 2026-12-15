@@ -54,8 +54,3 @@ class Counts(Repository):
     async def find_by_month(self, month: str) -> list[Document]:
         """Every server's counts for one month."""
         return await self._collection.find({"month": month}).to_list()
-
-    async def delete_by_guild(self, guild_id: Any) -> int:
-        """Delete every month of a server's counts."""
-        result = await self._collection.delete_many({"guild_id": str(guild_id)})
-        return result.deleted_count

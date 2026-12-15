@@ -19,8 +19,12 @@ what configures Keiko shows to every member (a Tutor do Keiko holds no permissio
 its own), and /moderação only to whoever may manage messages.
 """
 
+from importlib import import_module
+from types import SimpleNamespace
+
 import discord
 import pytest
+from discord.ext import commands as ext
 
 from tests.helpers.slash_tree import built_tree, synced_tree
 
@@ -157,3 +161,34 @@ async def test_what_configures_keiko_shows_to_every_member_and_moderation_to_mod
 
     assert command["type"] == kind.value
     assert command["default_member_permissions"] == permissions
+
+
+async def test_the_admin_server_holds_one_slash_command_and_the_two_menus():
+    """/admin is the one slash command of the operator, for an Administrator of the
+    admin server alone, beside Log Inspection and User Inspect, registered on the
+    admin server alone and offered to its Administrators alone."""
+    async with ext.Bot(
+        command_prefix="!", intents=discord.Intents.default(), help_command=None
+    ) as bot:
+        bot.config = SimpleNamespace(ADMIN_GUILD_ID=4242)
+        bot.app_commands = []
+        await import_module("app.commands.admin.cog").setup(bot)
+        await import_module("app.commands.admin.log").setup(bot)
+        menus = bot.tree.get_commands(guild=discord.Object(4242))
+        everywhere = bot.tree.get_commands()
+        owned = [
+            command for cog in bot.cogs.values() for command in cog.get_app_commands()
+        ]
+
+    assert everywhere == [], "nothing of the operator's reaches every server"
+    assert [(command.name, command.default_permissions) for command in owned] == [
+        ("admin", discord.Permissions.none())
+    ]
+    assert sorted((menu.name, menu.type) for menu in menus) == [
+        ("Log Inspection", discord.AppCommandType.message),
+        ("User Inspect", discord.AppCommandType.user),
+    ]
+    assert all(
+        menu.default_permissions == discord.Permissions(administrator=True)
+        for menu in menus
+    )

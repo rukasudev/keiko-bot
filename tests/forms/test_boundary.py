@@ -370,6 +370,7 @@ def test_the_services_never_redefine_a_name_the_responses_package_owns():
 
 
 UI_FOLDER = os.path.join(ROOT, "app", "ui")
+LOG_CARDS = os.path.join(ROOT, "app", "core", "log_cards.py")
 COMMANDS = os.path.join(ROOT, "app", "commands")
 BUTTON_STYLE_NAMES = {"primary", "secondary", "success", "danger"}
 COLOUR_HEX = re.compile(r"\b0x[0-9A-Fa-f]{6}\b|[\"']#?[0-9A-Fa-f]{6}[\"']")
@@ -387,17 +388,6 @@ KEPT_LOOKS = {
 arrows are labelled by symbols no button of app/languages/buttons.yml holds, so no
 token can carry their look (records.yml says so in `in_code`)."""
 KEPT_OPERATOR_LOOKS = {
-    "app/commands/admin/log_inspection.py": (
-        "LogInspectionView.__init__",
-        "LogInspectionView._get_offline_guild_info_embed",
-        "LogInspectionView.get_guild_info_embed",
-        "LogInspectionView.get_user_info_embed",
-        "UserInspectionView._get_embed",
-    ),
-    "app/commands/admin/subscriptions.py": (
-        "generate_guilds_by_twitch_subscription_view",
-        "generate_reminders_by_streamer_view",
-    ),
     "app/commands/report/service.py": ("_status_refused", "set_status", "team_ticket"),
 }
 """The screens only Keiko's team sees, on its admin server and in English, whose
@@ -407,7 +397,12 @@ them."""
 
 
 def _drawing_files():
-    return [*python_files(SETTINGS), *python_files(UI_FOLDER), *python_files(COMMANDS)]
+    return [
+        *python_files(SETTINGS),
+        *python_files(UI_FOLDER),
+        *python_files(COMMANDS),
+        LOG_CARDS,
+    ]
 
 
 def _kept(path):

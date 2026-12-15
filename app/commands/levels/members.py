@@ -1262,14 +1262,15 @@ async def setup(bot: DiscordBot) -> None:
 async def preview_level_up(
     interaction: discord.Interaction,
     member: Any = None,
+    channel: Any = None,
     level: int = 5,
     role: Any = None,
-    channel: Any = None,
-) -> str:
+) -> Any:
     """Post, for an operator, the level up card of `member` (the caller by default)
     at `level` in `channel` (the current one by default), with the server's own
     message, Keiko's default when XP is not set up, in the server's language, and
-    the line of `role` without giving it; nothing is written."""
+    the line of `role` without giving it; nothing is written. Returns the message
+    posted."""
     guild: Any = interaction.guild
     where: Any = channel or interaction.channel
     target = member or interaction.user
@@ -1279,21 +1280,24 @@ async def preview_level_up(
     saved = settings_of(config).message if config else ""
     template = saved or str(card_default("levels", "levelup_message", locale) or "")
     level_up = LevelUp(str(target.id), level, str(role.id) if role else None)
-    await post_level_up(where, (target, guild), level_up, template, locale)
-    return f"Level up of {target.display_name} at level {level} posted in #{where.name}"
+    return await post_level_up(where, (target, guild), level_up, template, locale)
 
 
 async def preview_digest(
-    interaction: discord.Interaction, people: int = 14, channel: Any = None
-) -> str:
+    interaction: discord.Interaction,
+    member: Any = None,
+    channel: Any = None,
+    people: int = 14,
+) -> Any:
     """Post, for an operator, the digest card of yesterday in `channel` (the current
-    one by default) as if `people` members of the server, humans first and cycling
-    when it has fewer, leveled up at made-up levels from the highest down;
-    nothing is read from or written to anyone's XP."""
+    one by default) as if `people` members of the server leveled up at made-up levels
+    from the highest down, `member` first when given, then the humans and cycling
+    when it has fewer; nothing is read from or written to anyone's XP. Returns the
+    message posted."""
     guild: Any = interaction.guild
     where: Any = channel or interaction.channel
     guild_id = str(guild.id)
-    found = _humans_first(guild, people, interaction.user)
+    found = _humans_first(guild, people, member or interaction.user, member)
     leveled = [
         {"user_id": str(member.id), "level": max(1, 60 - index)}
         for index, member in enumerate(found)
@@ -1301,26 +1305,34 @@ async def preview_digest(
     day = await local_day(guild_id, utc_now()) - timedelta(days=1)
     locale = await server_language(guild_id)
     shown = leveled[: constants.LEVELS_DIGEST_MENTIONS]
-    await post_digest(where, guild, (shown, len(leveled)), day, locale)
-    return f"Digest of {people} member(s) posted in #{where.name}"
+    return await post_digest(where, guild, (shown, len(leveled)), day, locale)
 
 
-def _humans_first(guild: Any, count: int, fallback: Any) -> list[Any]:
+def _humans_first(
+    guild: Any, count: int, fallback: Any, first: Any = None
+) -> list[Any]:
     found = sorted(guild.members, key=lambda member: bool(member.bot)) or [fallback]
+    if first is not None:
+        found = [first, *(member for member in found if member.id != first.id)]
     return [found[index % len(found)] for index in range(count)]
 
 
 async def preview_podium(
-    interaction: discord.Interaction, period: str = "week", people: int = 10
-) -> str:
-    """Post, for an operator, in the current channel the first page of the ranking
-    of `period` as if `people` members of the server, cycling, had made-up XP from
-    the highest down, its period select and arrows shown but off; nothing is read
-    from or written to anyone's XP."""
+    interaction: discord.Interaction,
+    member: Any = None,
+    channel: Any = None,
+    period: str = "week",
+    people: int = 10,
+) -> Any:
+    """Post, for an operator, in `channel` (the current one by default) the first
+    page of the ranking of `period` as if `people` members of the server, `member`
+    first when given, cycling, had made-up XP from the highest down, its period
+    select and arrows shown but off; nothing is read from or written to anyone's
+    XP. Returns the message posted."""
     guild: Any = interaction.guild
-    where: Any = interaction.channel
+    where: Any = channel or interaction.channel
     guild_id = str(guild.id)
-    found = _humans_first(guild, people, interaction.user)
+    found = _humans_first(guild, people, member or interaction.user, member)
     ranked = [
         Ranked(
             place=index + 1,
@@ -1345,7 +1357,6 @@ async def preview_podium(
     for item in view.walk_children():
         if isinstance(item, (discord.ui.Button, discord.ui.Select)):
             item.disabled = True
-    await where.send(
+    return await where.send(
         view=view, files=list(files), allowed_mentions=discord.AllowedMentions.none()
     )
-    return f"Podium of the {period} with {people} member(s) posted"
