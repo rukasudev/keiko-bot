@@ -2251,6 +2251,12 @@ entries:
   guarantee: the check fails on a restart soon after a late ready
   broke: the settle time counted from the first poll, so a bot that logged READY after that
     time was over passed on the same poll, and a crash seconds later went unseen by the deploy.
+- id: pb-325
+  test: tests/test_release_workflow.py::test_the_rollback_empties_the_database_by_name_before_it_restores
+  guarantee: the rollback empties the database by name before it restores
+  broke: the documented rollback was `mongorestore --drop` alone, which keeps what the release
+    created, its ledger included, so the next deploy of the release applied nothing and served
+    the copies of its first run.
 - id: pb-326
   test: tests/test_release_workflow.py::test_the_previous_version_goes_only_once_the_new_one_is_ready
   guarantee: the previous version goes only once the new one is ready

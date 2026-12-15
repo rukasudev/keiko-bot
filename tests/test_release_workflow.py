@@ -707,3 +707,41 @@ def test_the_check_says_so_when_docker_logs_itself_fails(deploy_check):
         "No such container: keiko-bot" in result.out
     ), result.out
 
+
+def _rollback_commands():
+    text = (ROOT / "docs" / "migrations.md").read_text()
+    section = text.split("\n## Rollback\n", 1)[1].split("\n## ", 1)[0]
+    blocks = re.findall(r"```bash\n(.*?)```", section, re.S)
+    return [re.sub(r"\\\n\s*", "", block).strip() for block in blocks]
+
+
+def test_the_rollback_empties_the_database_by_name_before_it_restores():
+    """Broke as: the documented rollback was `mongorestore --drop` alone, which keeps
+    what the release created, its ledger included, so the next deploy of the release
+    applied nothing and served the copies of its first run."""
+    commands = _rollback_commands()
+    [drop] = [command for command in commands if "dropDatabase" in command]
+    [restore] = [command for command in commands if "--drop " in f"{command} "]
+    named = re.search(r"for \(const name of \[([^\]]*)\]\)", drop)
+
+    assert commands.index(drop) < commands.index(restore)
+    assert named, "the databases are written out, never picked by a filter"
+    names = re.findall(r'"([\w-]+)"', named.group(1))
+    assert names and not {"admin", "config", "local"} & set(names), names
+    for system in ("admin", "config", "local"):
+        assert f"--nsExclude '{system}.*'" in restore, restore
+    assert any("--dryRun" in command for command in commands), (
+        "the dump's own databases are listed from the archive"
+    )
+
+
+def test_the_rollback_drops_the_databases_the_release_declares():
+    """A schema file that adds a database fails here until the rollback names it, so
+    the ledger and every new collection go with a rollback."""
+    snapshot = json.loads((ROOT / "app" / "migrations" / "snapshot.json").read_text())
+    [drop] = [command for command in _rollback_commands() if "dropDatabase" in command]
+    named = re.search(r"for \(const name of \[([^\]]*)\]\)", drop).group(1)
+
+    assert sorted(re.findall(r'"([\w-]+)"', named)) == sorted(
+        {collection.split(".")[0] for collection in snapshot}
+    )
