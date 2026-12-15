@@ -1,4 +1,4 @@
-"""Reads the two shapes a Keiko log file can have.
+"""Reads the two shapes a Keiko log file can have, and the lines Loki answers.
 
 The Discord logs channel holds years of daily attachments, and they are not all
 the same: everything before the Mongo sink is the plain-text render of
@@ -36,16 +36,25 @@ def empty_record() -> dict[str, Any]:
 def parse_jsonl_gz(payload: bytes) -> Iterator[dict[str, Any]]:
     """The structured export: already the shape the store wants."""
     for line in gzip.decompress(payload).decode("utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            document = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        record = empty_record()
-        record.update({key: document.get(key) for key in FIELDS if key in document})
-        yield record
+        record = parse_jsonl_line(line)
+        if record is not None:
+            yield record
+
+
+def parse_jsonl_line(line: str) -> dict[str, Any] | None:
+    """One line of the structured shape, as an hourly file and Loki hold it, as a
+    record; None when the line is not one."""
+    try:
+        document = json.loads(line.strip()) if line.strip() else None
+    except json.JSONDecodeError:
+        return None
+
+    if not isinstance(document, dict):
+        return None
+
+    record = empty_record()
+    record.update({key: document.get(key) for key in FIELDS if key in document})
+    return record
 
 
 def parse_text_log(payload: bytes) -> Iterator[dict[str, Any]]:
