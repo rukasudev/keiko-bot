@@ -1,0 +1,33 @@
+# The rehearsal VM: AlmaLinux 9.5, 1 vCPU, about 3.6 GB of memory and 49 GB of disk, as on the VPS.
+# The VPS is x86_64, so the image built here is not the one production runs.
+minimumLimaVersion: 2.0.0
+vmType: vz
+arch: aarch64
+cpus: 1
+memory: 3860MiB
+disk: 50GiB
+
+images:
+- location: https://vault.almalinux.org/9.5/cloud/aarch64/images/AlmaLinux-9-GenericCloud-9.5-20241120.aarch64.qcow2
+  arch: aarch64
+  digest: sha256:5ede4affaad0a997a2b642f1628b6268bd8eba775f281346b75be3ed20ec369e
+
+# Nothing of the Mac is mounted: files go in with `vm.sh push-file`, `push-source` or `push-tools`.
+mounts: []
+
+# Docker comes from Docker's own repository (provision.sh), as on the VPS.
+containerd:
+  system: false
+  user: false
+
+# Only 5000 (webhooks) and 8000 (metrics) reach the Mac, as 15000 and 18000, from any guest address.
+portForwards:
+- guestIP: 0.0.0.0
+  guestPort: 5000
+  hostPort: 15000
+- guestIP: 0.0.0.0
+  guestPort: 8000
+  hostPort: 18000
+- guestIP: 0.0.0.0
+  guestPortRange: [1, 65535]
+  ignore: true

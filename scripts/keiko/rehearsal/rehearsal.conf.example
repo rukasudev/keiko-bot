@@ -1,0 +1,28 @@
+# The rehearsal's values that are not secret, in shell syntax: vm.sh reads VM_NAME from
+# ~/.keiko/rehearsal.conf, and the scripts source /opt/keiko-rehearsal/in/rehearsal.conf.
+
+# The Lima VM's name.
+VM_NAME=keiko-rehearsal
+
+# Production Keiko's application id (Developer Portal, General Information). Public; the
+# guard refuses a token whose bot id is this one.
+PROD_BOT_ID=
+
+# The dev operator ids Keiko Canary uses today (dev keiko.settings, options.operator).
+# overlay.sh writes them over production's in the restored copy, so the rehearsal never
+# posts in production's admin channels.
+OPERATOR_ADMIN_GUILD_ID=
+OPERATOR_ADMIN_REPORTS_CHANNEL_ID=
+OPERATOR_ADMIN_LOGS_CHANNEL_ID=
+OPERATOR_ADMIN_LOGS_COMMAND_CALL_ID=
+OPERATOR_ADMIN_LOGS_ERROR_CHANNEL_ID=
+OPERATOR_ADMIN_LOGS_FILES_CHANNEL_ID=
+OPERATOR_ADMIN_DUMP_CHANNEL_ID=
+OPERATOR_ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID=
+
+# Atlas's major version, and a Redis like production's.
+MONGO_IMAGE=mongo:7.0
+REDIS_IMAGE=redis:7
+
+# Pin Docker to the VPS's version (docker version on the VPS); empty takes the latest.
+DOCKER_CE_VERSION=
