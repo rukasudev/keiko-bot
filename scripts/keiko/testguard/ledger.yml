@@ -2246,3 +2246,21 @@ entries:
   broke: the join and leave cards were posted with no failure report at all, so when Discord
     refused one the bot actions channel stayed silent with nothing saying why, and the count
     of failed log cards missed it.
+- id: pb-324
+  test: tests/test_release_workflow.py::test_the_check_fails_on_a_restart_soon_after_a_late_ready
+  guarantee: the check fails on a restart soon after a late ready
+  broke: the settle time counted from the first poll, so a bot that logged READY after that
+    time was over passed on the same poll, and a crash seconds later went unseen by the deploy.
+- id: pb-325
+  test: tests/test_release_workflow.py::test_the_rollback_empties_the_database_by_name_before_it_restores
+  guarantee: the rollback empties the database by name before it restores
+  broke: the documented rollback was `mongorestore --drop` alone, which keeps what the release
+    created, its ledger included, so the next deploy of the release applied nothing and served
+    the copies of its first run.
+- id: pb-326
+  test: tests/test_release_workflow.py::test_the_previous_version_goes_only_once_the_new_one_is_ready
+  guarantee: the previous version goes only once the new one is ready
+  broke: the deploy removed the stopped container before the new one started and pruned its
+    image, so a version that failed the ready check left nothing to go back to; and a run
+    cancelled during the check skipped the fallback, leaving the unchecked version running
+    and the checked one stopped.

@@ -245,8 +245,9 @@ transaction lifetime. The cost is that a file's dry run does not see what the
 files before it would write, so its counts are read on the database as it is now.
 A file that reads what an earlier pending file writes prints zeros there. Its real
 numbers come from a rehearsal of the release on a restored dump: restore the
-`mongodump` taken for the rollback into a throwaway replica set (the colima recipe of
-`CLAUDE.md`, "The gate"), run `migrate` against it, and read that file's
+`mongodump` taken for the rollback into the rehearsal VM's replica set
+(`scripts/keiko/rehearsal/restore.sh`), run the release's migration steps against it
+(`scripts/keiko/rehearsal/deploy.sh <tag> --migrations-only`), and read that file's
 `counts` and `notes` in `migrations.changelog` (or on its `status` line).
 The schema step is listed, not rehearsed: no collection or index is created, so a
 data file that needs one a pending schema file creates runs without it. The dry
@@ -262,9 +263,10 @@ run does not take the lock, and it fails when another run holds it.
   `docker stop` the old container, then `migrate`, so nothing the old version
   writes during the copy lands in a collection already copied; a failed `migrate`
   starts the old container again (`docker start keiko-bot`, the same name and
-  arguments) and fails the job. Then "Replace the running container" starts the new
-  version. Redis is cleaned only after "Check the bot stayed up", once the new
-  version serves.
+  arguments) and fails the job. Then "Replace the running container" keeps the old
+  container aside and starts the new version; if it fails its ready check, the old
+  one starts again on the migrated database (`docs/releasing.md`). Redis is cleaned
+  only after "Check the bot stayed up", once the new version serves.
 - **CI**: the `mongo` job in `.github/workflows/ci.yml` starts a single-node
   replica set and runs `migrate` twice from empty. It fails when the second run
   applies anything or changes any count. Then it runs `verify`, compares
@@ -274,20 +276,83 @@ run does not take the lock, and it fails when another run holds it.
 
 ## Rollback
 
-Nothing undoes a migration. The rollback is restoring the `mongodump` taken before
-the release, then deploying the older image. The deploy does not take the dump:
-take it by hand before you publish a release that has data migrations.
+Nothing undoes a migration. The rollback is the `mongodump` taken before the release,
+restored over a database emptied of everything the release added, then the older
+image. The deploy does not take the dump: before you publish a release that has data
+migrations, stop the bot, take the dump, start it again.
 
 ```bash
 mongodump --uri "<production url>" --gzip --archive=keiko-before-v1.0.1.archive
-mongorestore --uri "<production url>" --gzip --archive=keiko-before-v1.0.1.archive --drop
 ```
+
+`mongorestore --drop` alone is not a rollback. It drops only the collections the dump
+holds. The databases and collections the release created stay, the ledger
+`migrations.changelog` among them. The next deploy of the release then finds every
+file applied and copies nothing again, so what the older version wrote in between
+never reaches the release's collections. So, with the bot stopped
+(`docker stop -t 30 keiko-bot`):
+
+1. List the databases the dump holds, read from the archive (nothing is written):
+
+   ```bash
+   mongorestore --uri "<production url>" --gzip --archive=keiko-before-v1.0.1.archive \
+     --dryRun -v 2>&1 | sed -n 's/.*archive prelude `\([^.`]*\)\..*/\1/p' | sort -u
+   ```
+
+2. List the databases the server holds:
+
+   ```bash
+   mongosh "<production url>" --quiet --eval \
+     'db.adminCommand({listDatabases: 1, nameOnly: true}).databases.forEach(d => print(d.name))'
+   ```
+
+   Every name here that the first list lacks came with a release since the dump. For
+   v1.0.0 they are `analytics`, `keiko`, `migrations` and `traces`; its new
+   collections inside `events` and `guild` are dropped with those two databases.
+
+3. Drop the databases the release declares, each written out by name: the names
+   before the dot in the release's `app/migrations/snapshot.json`, which holds the
+   ledger's own `migrations`. For v1.0.0, the six databases `schema/0001_baseline`
+   declares and the four v1.0.0 added. Never write `admin`, `config` or `local`, and
+   never build the list with a filter. A database either list shows outside these,
+   other than `admin`, `config` and `local`, stops the rollback for a person to
+   check; it never goes in the list:
+
+   ```bash
+   mongosh "<production url>" --quiet --eval \
+     'for (const name of ["analytics", "audit", "configs", "events", "guild", "keiko", "migrations", "notifications", "reminders", "traces"]) printjson(db.getSiblingDB(name).dropDatabase())'
+   ```
+
+4. Restore the dump, leaving out the system databases:
+
+   ```bash
+   mongorestore --uri "<production url>" --gzip --archive=keiko-before-v1.0.1.archive \
+     --drop --nsExclude 'admin.*' --nsExclude 'config.*' --nsExclude 'local.*'
+   ```
+
+5. Check it: step 2 now lists only the dump's databases besides `admin`, `config`
+   and `local`, and the release's image reports every one of its files as pending:
+
+   ```bash
+   docker run --rm -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_REGION \
+     <release image> python -m app.migrations status
+   ```
+
+6. Start the older version (`docs/releasing.md`, "Run a previous version again").
+
+On the VPS, `mongodump`, `mongorestore` and `mongosh` run from the Mongo image:
+`docker run --rm -v "$PWD:/dump" -w /dump --entrypoint <tool> mongo:7.0 <arguments>`.
+The rehearsal's `scripts/keiko/rehearsal/restore.sh` computes the list of step 3 on a
+database that exists only for the rehearsal; on production it is written out.
 
 An older image also starts on the migrated database without a restore. Its code
 knows fewer files than the ledger holds; the runner reports the newer ones as
 `newer` and changes nothing, and the boot check only asks that every file the code
 knows is applied. That works because a release only adds. It is the quick way back
-when the data is fine and only the code is wrong.
+when the data is fine and only the code is wrong, and it is what the deploy does
+itself when the new version fails its ready check (`docs/releasing.md`). When the
+release copied data into new collections, as v1.0.0 does, that way back leaves the
+copies behind: restore the dump as above before deploying the release again.
 
 ## A fresh database
 

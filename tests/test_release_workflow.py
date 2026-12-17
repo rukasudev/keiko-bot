@@ -18,6 +18,7 @@ import pytest
 import yaml
 
 from app.constants import DBConfigs
+from scripts.keiko.rehearsal import release_steps
 
 pytestmark = [pytest.mark.unit, pytest.mark.slow]
 
@@ -250,38 +251,72 @@ def test_the_data_migrates_only_once_the_old_version_has_stopped():
     }
 
 
-FAKE_MIGRATING_DOCKER = r"""#!/bin/bash
+FAKE_CONTAINERS_DOCKER = r"""#!/bin/bash
 echo "$*" >> "$FAKE_STATE/calls"
+names="$FAKE_STATE/containers"
+has() { grep -qx "$1" "$names"; }
 case "$1" in
-  stop|start) ;;
-  run) exit "${MIGRATE_CODE:-0}" ;;
+  stop|start) has "${!#}" ;;
+  rm)
+    has "$2" || exit 1
+    grep -vx "$2" "$names" > "$names.new"
+    mv "$names.new" "$names"
+    ;;
+  rename)
+    has "$2" && ! has "$3" || exit 1
+    { grep -vx "$2" "$names"; echo "$3"; } > "$names.new"
+    mv "$names.new" "$names"
+    ;;
+  container) [ "$2" = inspect ] && has "$3" ;;
+  inspect) echo "${INSPECTED:-running 0}" ;;
+  run)
+    if [ "$2" = "--rm" ]; then exit "${MIGRATE_CODE:-0}"; fi
+    shift
+    while [ $# -gt 0 ]; do
+      if [ "$1" = "--name" ]; then echo "$2" >> "$names"; fi
+      shift
+    done
+    ;;
   *) echo "unexpected docker call: $*" >&2; exit 2 ;;
 esac
 """
 
+FAKE_SLEEP = r"""#!/bin/bash
+echo $(( $(cat "$FAKE_STATE/polls") + 1 )) > "$FAKE_STATE/polls"
+echo $(( $(cat "$FAKE_STATE/slept") + $1 )) > "$FAKE_STATE/slept"
+"""
+
 
 @pytest.fixture
-def migrate_step(tmp_path):
-    """Runs the migrate step's own script with `bash -e` against a fake `docker` that
-    records every call, its `run` exiting with `MIGRATE_CODE`."""
-    step = _step("Stop the running container and migrate")
+def deploy_step(tmp_path):
+    """Runs one deploy step's own script with `bash -e` against a fake `docker` that
+    keeps the containers' names, records every call and lets `docker run --rm` exit
+    with `MIGRATE_CODE`, and a `sleep` that only counts."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "docker").write_text(FAKE_MIGRATING_DOCKER)
-    (bin_dir / "docker").chmod(0o755)
-    script = step["run"].replace("${{ env.REGISTRY }}:${{ env.VERSION }}", "keiko:v1")
+    for name, source in (("docker", FAKE_CONTAINERS_DOCKER), ("sleep", FAKE_SLEEP)):
+        (bin_dir / name).write_text(source)
+        (bin_dir / name).chmod(0o755)
 
-    def run(**scenario):
+    def run(step_name, containers=(), **scenario):
+        step = _step(step_name)
         state = tmp_path / "state"
         state.mkdir(exist_ok=True)
         (state / "calls").write_text("")
+        (state / "containers").write_text("".join(f"{name}\n" for name in containers))
+        for counter in ("polls", "slept"):
+            (state / counter).write_text("0")
         env = {
             "PATH": f"{bin_dir}:/usr/bin:/bin",
             "FAKE_STATE": str(state),
-            "STOP_GRACE_SECONDS": str(_deploy()["env"]["STOP_GRACE_SECONDS"]),
             "VERSION": "v1",
+            **{name: str(value) for name, value in _deploy()["env"].items()},
+            **{name: str(value) for name, value in step.get("env", {}).items()},
             **{name: str(value) for name, value in scenario.items()},
         }
+        script = step["run"].replace(
+            "${{ env.REGISTRY }}:${{ env.VERSION }}", "keiko:v1"
+        )
         result = subprocess.run(
             ["bash", "-e", "-c", script],
             env=env,
@@ -289,27 +324,166 @@ def migrate_step(tmp_path):
             text=True,
             timeout=30,
         )
-        calls = [call.split()[0] for call in (state / "calls").read_text().splitlines()]
-        return SimpleNamespace(code=result.returncode, out=result.stdout, calls=calls)
+        commands = (state / "calls").read_text().splitlines()
+        return SimpleNamespace(
+            code=result.returncode,
+            out=result.stdout,
+            commands=commands,
+            calls=[command.split()[0] for command in commands],
+            containers=set((state / "containers").read_text().split()),
+        )
 
     return run
 
 
-def test_a_migration_that_succeeds_leaves_the_old_container_stopped(migrate_step):
-    result = migrate_step()
+def test_a_migration_that_succeeds_leaves_the_old_container_stopped(deploy_step):
+    result = deploy_step("Stop the running container and migrate", ["keiko-bot"])
 
     assert result.code == 0, result.out
     assert result.calls == ["stop", "run"]
+    assert result.containers == {"keiko-bot"}
 
 
 def test_a_migration_that_fails_starts_the_old_version_again_and_fails_the_job(
-    migrate_step,
+    deploy_step,
 ):
-    result = migrate_step(MIGRATE_CODE=1)
+    result = deploy_step(
+        "Stop the running container and migrate", ["keiko-bot"], MIGRATE_CODE=1
+    )
 
     assert result.code == 1
     assert result.calls == ["stop", "run", "start"]
-    assert "starting the version that was running again" in result.out
+    assert "starting the previous version again" in result.out
+
+
+@pytest.mark.parametrize(
+    "before", [["keiko-bot"], []], ids=["a running version", "no version yet"]
+)
+def test_the_new_version_starts_beside_the_old_container_kept_aside(
+    deploy_step, before
+):
+    """The stopped container is kept, renamed, until the new one is ready: the
+    fallback starts it again as it was, with its own image, name and arguments."""
+    result = deploy_step("Replace the running container", before)
+
+    assert result.code == 0, result.out
+    assert result.containers == {
+        "keiko-bot",
+        *(["keiko-bot-previous"] if before else []),
+    }
+    assert not re.search(r"docker rm keiko-bot(\s|$)", _deploy_script()), (
+        "no step removes the running container by its name"
+    )
+
+
+def test_the_replace_never_removes_a_kept_container(deploy_step):
+    result = deploy_step(
+        "Replace the running container", ["keiko-bot", "keiko-bot-previous"]
+    )
+
+    assert result.code != 0
+    assert result.containers == {"keiko-bot", "keiko-bot-previous"}
+    assert "rm" not in result.calls
+
+
+def test_a_failed_start_brings_the_previous_version_back_as_it_was(deploy_step):
+    result = deploy_step(
+        "Start the previous version again", ["keiko-bot", "keiko-bot-previous"]
+    )
+
+    assert result.code == 0, result.out
+    assert result.containers == {"keiko-bot", "keiko-bot-failed"}
+    assert result.commands.index("rename keiko-bot-previous keiko-bot") < (
+        result.commands.index("start keiko-bot")
+    )
+    assert "run" not in result.calls, (
+        "no migration check and no new container: the old version starts as it was"
+    )
+    assert "The previous version after" in result.out
+    assert "restore the dump before deploying it again" in result.out
+
+
+def test_the_fallback_fails_the_job_when_the_previous_version_does_not_stay_up(
+    deploy_step,
+):
+    result = deploy_step(
+        "Start the previous version again",
+        ["keiko-bot", "keiko-bot-previous"],
+        INSPECTED="restarting 1",
+    )
+
+    assert result.code == 1
+    assert "restarting 1" in result.out
+
+
+def test_with_no_previous_version_the_fallback_says_so_and_fails(deploy_step):
+    result = deploy_step("Start the previous version again", ["keiko-bot"])
+
+    assert result.code == 1
+    assert result.containers == {"keiko-bot-failed"}
+    assert "No previous version to start" in result.out
+
+
+def _steps_run(stopped, how):
+    ran, outcomes, failed, cancelled = [], {}, False, False
+    for step in _deploy()["steps"]:
+        condition = step.get("if", "success()")
+        if not release_steps.holds(condition, outcomes, failed, cancelled):
+            outcomes[step.get("id", "")] = "skipped"
+            continue
+        ran.append(step["name"])
+        outcome = how if step["name"] == stopped else "success"
+        outcomes[step.get("id", "")] = outcome
+        failed = failed or outcome == "failure"
+        cancelled = cancelled or outcome == "cancelled"
+    return ran
+
+
+@pytest.mark.parametrize(
+    ("stopped", "how", "falls_back", "removes_the_kept"),
+    [
+        (None, "success", False, True),
+        ("Check the migrations with the new image", "failure", False, False),
+        ("Stop the running container and migrate", "failure", False, False),
+        ("Replace the running container", "failure", True, False),
+        ("Check the bot stayed up", "failure", True, False),
+        ("Clean Redis once the new version serves", "failure", False, True),
+        ("Check the migrations with the new image", "cancelled", False, False),
+        ("Replace the running container", "cancelled", True, False),
+        ("Check the bot stayed up", "cancelled", True, False),
+    ],
+)
+def test_the_previous_version_goes_only_once_the_new_one_is_ready(
+    stopped, how, falls_back, removes_the_kept
+):
+    """Broke as: the deploy removed the stopped container before the new one started
+    and pruned its image, so a version that failed the ready check left nothing to go
+    back to; and a run cancelled during the check skipped the fallback, leaving the
+    unchecked version running and the checked one stopped.
+
+    The fallback runs whenever the new container was started and did not pass the
+    check, cancelled runs included; the old container and the images no container
+    uses go only after the check passed."""
+    ran = _steps_run(stopped, how)
+
+    assert ("Start the previous version again" in ran) == falls_back, ran
+    assert ("Remove the kept containers" in ran) == removes_the_kept, ran
+    assert ("Remove images no container uses" in ran) == (stopped is None), ran
+    if removes_the_kept:
+        assert ran.index("Check the bot stayed up") < ran.index(
+            "Remove the kept containers"
+        )
+
+
+def test_a_container_kept_by_a_run_that_did_not_finish_stops_the_deploy(deploy_step):
+    result = deploy_step(
+        "Check the migrations with the new image", ["keiko-bot", "keiko-bot-previous"]
+    )
+
+    assert result.code == 1
+    assert "left by a run that did not finish" in result.out, result.out
+    assert result.containers == {"keiko-bot", "keiko-bot-previous"}
+    assert "rm" not in result.calls and "rename" not in result.calls
 
 
 def test_redis_is_cleaned_and_checked_once_the_old_version_has_stopped():
@@ -379,11 +553,6 @@ case "$1" in
 esac
 """
 
-FAKE_SLEEP = r"""#!/bin/bash
-echo $(( $(cat "$FAKE_STATE/polls") + 1 )) > "$FAKE_STATE/polls"
-echo $(( $(cat "$FAKE_STATE/slept") + $1 )) > "$FAKE_STATE/slept"
-"""
-
 
 def _check_step():
     steps = _deploy()["steps"]
@@ -413,6 +582,7 @@ def deploy_check(tmp_path):
             "FAKE_STATE": str(state),
             "LOGGED_READY": DBConfigs.READY_PHRASE,
             "LOGGED_REFUSED": DBConfigs.FATAL_START_PHRASE,
+            **{name: str(value) for name, value in _deploy()["env"].items()},
             **{name: str(value) for name, value in step.get("env", {}).items()},
             **{name: str(value) for name, value in scenario.items()},
         }
@@ -436,12 +606,15 @@ def deploy_check(tmp_path):
 
 def test_the_check_waits_for_less_than_a_refused_start_waits_to_restart():
     env = _check_step()["env"]
-    settle = int(env["SETTLE_SECONDS"])
+    settle = int(_deploy()["env"]["SETTLE_SECONDS"])
     deadline = int(env["READY_DEADLINE_SECONDS"])
 
     assert env["READY"] == DBConfigs.READY_PHRASE
     assert env["REFUSED_START"] == DBConfigs.FATAL_START_PHRASE
-    assert 30 <= settle < deadline < DBConfigs.FATAL_START_BACKOFF_SECONDS
+    assert 30 <= settle < deadline
+    assert deadline + settle < DBConfigs.FATAL_START_BACKOFF_SECONDS, (
+        "a bot ready at the deadline is still watched for the settle time"
+    )
 
 
 def test_the_check_passes_once_the_bot_is_ready_and_has_stayed_up(deploy_check):
@@ -449,7 +622,7 @@ def test_the_check_passes_once_the_bot_is_ready_and_has_stayed_up(deploy_check):
 
     assert result.code == 0, result.out
     assert result.out.rstrip().endswith("running 0"), result.out
-    assert result.slept >= int(_check_step()["env"]["SETTLE_SECONDS"]), (
+    assert result.slept >= int(_deploy()["env"]["SETTLE_SECONDS"]), (
         "it watches the restart count for as long as the old 30 s wait did"
     )
 
@@ -464,7 +637,7 @@ def test_the_check_fails_at_once_on_a_refused_start(deploy_check, flags):
 
     assert result.code == 1
     assert f"{DBConfigs.FATAL_START_PHRASE}: LoginFailure" in result.out, result.out
-    assert "docker stop keiko-bot" in result.out
+    assert "starts the previous version" in result.out
     assert result.polls == 1, "on the poll that saw the line"
 
 
@@ -482,6 +655,36 @@ def test_the_check_fails_on_a_restart_right_after_the_bot_is_ready(deploy_check)
 
     assert result.code == 1, result.out
     assert "restarted 1 time" in result.out
+
+
+def _polls_past_the_settle_time():
+    env = {**_deploy()["env"], **_check_step()["env"]}
+    return int(env["SETTLE_SECONDS"]) // int(env["POLL_SECONDS"]) + 4
+
+
+def test_the_check_fails_on_a_restart_soon_after_a_late_ready(deploy_check):
+    """Broke as: the settle time counted from the first poll, so a bot that logged READY
+    after that time was over passed on the same poll, and a crash seconds later went
+    unseen by the deploy."""
+    late = _polls_past_the_settle_time()
+
+    result = deploy_check(READY_AT=late, RESTART_AT=late + 2)
+
+    assert result.code == 1, result.out
+    assert "restarted 1 time" in result.out
+
+
+def test_the_check_watches_a_late_ready_bot_for_the_whole_settle_time(deploy_check):
+    env = {**_deploy()["env"], **_check_step()["env"]}
+    late = _polls_past_the_settle_time()
+
+    result = deploy_check(READY_AT=late)
+
+    assert result.code == 0, result.out
+    assert result.slept >= late * int(env["POLL_SECONDS"]) + int(env["SETTLE_SECONDS"])
+    assert f"was ready after {late * int(env['POLL_SECONDS'])} s" in result.out, (
+        result.out
+    )
 
 
 def test_the_check_fails_at_the_deadline_with_the_last_lines(deploy_check):
@@ -503,3 +706,42 @@ def test_the_check_says_so_when_docker_logs_itself_fails(deploy_check):
         "docker logs keiko-bot failed: Error response from daemon: "
         "No such container: keiko-bot" in result.out
     ), result.out
+
+
+def _rollback_commands():
+    text = (ROOT / "docs" / "migrations.md").read_text()
+    section = text.split("\n## Rollback\n", 1)[1].split("\n## ", 1)[0]
+    blocks = re.findall(r"```bash\n(.*?)```", section, re.S)
+    return [re.sub(r"\\\n\s*", "", block).strip() for block in blocks]
+
+
+def test_the_rollback_empties_the_database_by_name_before_it_restores():
+    """Broke as: the documented rollback was `mongorestore --drop` alone, which keeps
+    what the release created, its ledger included, so the next deploy of the release
+    applied nothing and served the copies of its first run."""
+    commands = _rollback_commands()
+    [drop] = [command for command in commands if "dropDatabase" in command]
+    [restore] = [command for command in commands if "--drop " in f"{command} "]
+    named = re.search(r"for \(const name of \[([^\]]*)\]\)", drop)
+
+    assert commands.index(drop) < commands.index(restore)
+    assert named, "the databases are written out, never picked by a filter"
+    names = re.findall(r'"([\w-]+)"', named.group(1))
+    assert names and not {"admin", "config", "local"} & set(names), names
+    for system in ("admin", "config", "local"):
+        assert f"--nsExclude '{system}.*'" in restore, restore
+    assert any("--dryRun" in command for command in commands), (
+        "the dump's own databases are listed from the archive"
+    )
+
+
+def test_the_rollback_drops_the_databases_the_release_declares():
+    """A schema file that adds a database fails here until the rollback names it, so
+    the ledger and every new collection go with a rollback."""
+    snapshot = json.loads((ROOT / "app" / "migrations" / "snapshot.json").read_text())
+    [drop] = [command for command in _rollback_commands() if "dropDatabase" in command]
+    named = re.search(r"for \(const name of \[([^\]]*)\]\)", drop).group(1)
+
+    assert sorted(re.findall(r'"([\w-]+)"', named)) == sorted(
+        {collection.split(".")[0] for collection in snapshot}
+    )

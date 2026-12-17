@@ -64,7 +64,7 @@ pytest tests/behavioral -k invalid_day -vv    # one scenario
 pytest tests/ -q                              # full suite, no -x
 pytest -m mongo -q                            # against a real Mongo in MONGO_TEST_URL (CI's mongo job)
 make soak                                     # the memory soak, about 3 minutes
-python -m scripts.keiko soak --minutes 600 --report soak.csv   # the rehearsal's
+python -m scripts.keiko soak --minutes 600 --report soak.csv   # the same, ten hours
 ```
 
 `make test-fast` runs during a round, on every small change (about 15 s); `make test`
@@ -77,6 +77,10 @@ Failures always embed the full interaction transcript — no prints needed.
 certifi's bundle at import.
 
 ### The memory soak
+
+Two soaks, two places: `make soak` is the in-process soak below;
+`scripts/keiko/rehearsal/soak.sh` samples a running container during a release
+rehearsal (`docs/releasing.md`, "Rehearse a release").
 
 `make soak` (`tests/behavioral/soak/`) runs Keiko's real code paths in a loop and
 fails when the process keeps memory per iteration. One iteration is one golden path in
