@@ -1,0 +1,21 @@
+Keiko
+Copyright (C) 2022 rukasudev
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. It is distributed in the hope that it will be useful, but
+WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the LICENSE file for the full text.
+
+Additional term, under section 7(b) of the GNU Affero General Public License:
+
+Anyone who runs this program, modified or not, so that people other than
+themselves interact with it (for example, a Discord bot added to servers) must
+keep the following attribution visible to those people, for example in the
+bot's help command, its profile or its website:
+
+    Based on Keiko by rukasudev (https://github.com/rukasudev/keiko-bot)
+
+The attribution must not be removed or made less visible than the other
+information the program shows about itself.
