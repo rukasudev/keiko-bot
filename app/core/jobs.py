@@ -19,6 +19,7 @@ from app.core import (
     dispatch,
     logs_archive,
     presence,
+    retention,
     trace,
 )
 from app.core.threads import to_thread
@@ -72,9 +73,10 @@ async def hand_due_schedules(now: datetime) -> None:
 
 class Analytics(commands.Cog):
     """Keiko's own scheduled work, timed by the bot's loop: it drains the buffered writes
-    into storage, ships each hour of the log files to R2, and keeps each month's events
-    and the daily backup in R2, or on the logs files channel without it, with the old
-    files' cleanup there, its files built in a thread.
+    into storage, ships each hour of the log files to R2, keeps each month's events and
+    the daily backup in R2, or on the logs files channel without it, with the old
+    files' cleanup there, its files built in a thread, and erases what Keiko kept long
+    enough.
 
     Both queues ride the same loop on purpose: they have the same shape — a
     bounded buffer that must never make a command wait on a database — and a
@@ -91,6 +93,7 @@ class Analytics(commands.Cog):
         self.upload_log_files.start()
         self.archive_months.start()
         self.measure_guild_sizes.start()
+        self.erase_expired_data.start()
         self.post_daily_backup.start()
 
     async def cog_unload(self) -> None:
@@ -99,6 +102,7 @@ class Analytics(commands.Cog):
         self.upload_log_files.cancel()
         self.archive_months.cancel()
         self.measure_guild_sizes.cancel()
+        self.erase_expired_data.cancel()
         self.post_daily_backup.cancel()
         await flush_queues()
 
@@ -212,6 +216,30 @@ class Analytics(commands.Cog):
 
     @measure_guild_sizes.before_loop
     async def before_measure(self) -> None:
+        await self.bot.wait_until_ready()
+
+    @tasks.loop(
+        time=time(
+            hour=constants.ANALYTICS_ARCHIVE_HOUR,
+            minute=constants.ANALYTICS_ARCHIVE_MINUTE,
+        )
+    )
+    async def erase_expired_data(self) -> None:
+        """Erases what Keiko kept long enough, half an hour after the night's backup
+        (`retention.erase_expired`)."""
+        inside = {str(guild.id) for guild in self.bot.guilds}
+
+        try:
+            await retention.erase_expired(inside, datetime.now(timezone.utc))
+        except Exception as error:
+            logger.error(
+                f"Expired data not erased: {type(error).__name__}: {error}",
+                log_type=logconstants.COMMAND_ERROR_TYPE,
+                exc_info=True,
+            )
+
+    @erase_expired_data.before_loop
+    async def before_erase(self) -> None:
         await self.bot.wait_until_ready()
 
     @tasks.loop(time=time(hour=constants.BACKUP_HOUR, minute=constants.BACKUP_MINUTE))

@@ -30,8 +30,8 @@ from pymongo import AsyncMongoClient, MongoClient, monitoring
 
 import app.data as data_layer
 from app.commands.admin import service as admin_service
-from app.constants import DBConfigs, Migrations
-from app.core import analytics_reports
+from app.constants import Commands, DBConfigs, Migrations
+from app.core import analytics_reports, retention
 from app.core.commands import setup_features
 from app.data import Data, build, data
 from app.data.analytics.counts import count_id
@@ -61,6 +61,7 @@ FOLLOWED = {
 
 GUILD = "111"
 OTHER_GUILD = "333"
+GONE_GUILD = "888"
 MEMBER = "222"
 OWNER = "555"
 CHANNEL = "999"
@@ -98,17 +99,48 @@ BY_DESIGN: dict[Shape, str] = {
     ("guild.logs", ()): "iter_documents streams a whole collection to the backup",
     ("guild.settings", ()): "/admin find reads every server Keiko recorded, by name",
     ("guild.settings", ("state.present",)): "the status counts the languages of every "
-    "server Keiko is in, once in a few hours",
+    "server Keiko is in, once in a few hours, and on_ready reads which those are",
+    ("guild.settings", ("state.left_at", "state.present")): "the retention finds the "
+    "servers Keiko left long ago, once a night",
+    **{
+        (f"guild.{name}", ("guild_id",)): "the retention erases a server, once, from "
+        "every collection of `guild`"
+        for name in ("messages", "logs_files", "analytics_archives")
+    },
+    (
+        "events.changes",
+        ("ts",),
+    ): "the retention finds the changes too old, once a night",
 }
 
 BASELINE = importlib.import_module("app.migrations.schema.0001_baseline")
 
+COPIES_OF_V09 = (
+    "guild.block_links",
+    "guild.block_links_totals",
+    "guild.default_roles",
+    "guild.moderations",
+    "guild.notifications_twitch",
+    "guild.notifications_youtube_video",
+    "guild.reminders_birthday",
+    "guild.stream_elements_commands",
+    "guild.welcome_messages",
+    "notifications.notifications_twitch",
+    "reminders.birthdays",
+)
+
 LEGACY: dict[Shape, str] = {
     **{
-        (f"events.{collection}", ("guild_id",)): (
+        (f"events.{collection}", (field,)): (
             "the schema file that drops the audits of before PR 2"
         )
         for collection in BASELINE.STRUCTURE["events"]
+        for field in ("guild_id", "datetime")
+    },
+    ("audit.errors", ("created_at",)): "the schema file that drops v0.9's collections",
+    **{
+        (collection, ("guild_id",)): "the schema file that drops v0.9's collections"
+        for collection in COPIES_OF_V09
     },
 }
 
@@ -289,6 +321,7 @@ async def drive() -> None:
     await drive_analytics(now)
     await drive_analytics_reports(now)
     await drive_logs_and_backup(now)
+    await drive_retention(now)
     await data().migrations_changelog.applied_ids()
 
 
@@ -372,7 +405,7 @@ async def drive_guild_settings(now: datetime) -> None:
     settings = data().guild_settings
     await settings.record_join(GUILD, OWNER, {"language": "en-us"}, "Toca", MEMBER)
     await settings.find_settings(GUILD)
-    await settings.find_guild_ids_with_settings([GUILD, OTHER_GUILD])
+    await settings.find_present_ids()
     await settings.set_option(GUILD, "language", "pt-br")
     await settings.set_name(GUILD, "Toca nova")
     await settings.count_servers_by_owner(OWNER)
@@ -516,6 +549,13 @@ async def drive_logs_and_backup(now: datetime) -> None:
     await data().guild_logs_files.update_retention({"checked_at": now})
     await data().guild_logs_files.find_retention()
     await read_all(data().databases.iter_documents("guild", "logs"))
+
+
+async def drive_retention(now: datetime) -> None:
+    await data().guild_settings.record_join(GONE_GUILD, OWNER, {}, "Toca")
+    await data().guild_settings.record_leave(GONE_GUILD)
+    in_time = now + timedelta(days=Commands.RETENTION_DAYS + 1)
+    await retention.erase_expired((), in_time)
 
 
 def create_collections_read(

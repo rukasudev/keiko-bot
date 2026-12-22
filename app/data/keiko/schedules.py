@@ -35,6 +35,14 @@ class Schedules(Repository):
         """Every schedule of `kind`."""
         return await self._collection.find({"kind": kind}).to_list()
 
+    async def find_schedules_of(self, kind: str, owner: Any) -> list[Document]:
+        """Every schedule of `kind` about something of `owner`, its id
+        `<kind>:<owner>:...`."""
+        first = schedule_id(kind, owner, "")
+        return await self._collection.find(
+            {"_id": {"$gte": first, "$lt": first[:-1] + ";"}}
+        ).to_list()
+
     async def find_schedules_by_reminder(
         self, reminder_id: Any, kind: str | None = None
     ) -> list[Document]:

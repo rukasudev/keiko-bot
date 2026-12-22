@@ -18,12 +18,17 @@ class Settings(Repository):
         stored = await self._collection.find_one({"_id": str(guild_id)})
         return None if stored is None else _flat(stored)
 
-    async def find_guild_ids_with_settings(self, guild_ids: Sequence[Any]) -> set[str]:
-        """The ids among `guild_ids` that have a server document."""
-        found = self._collection.find(
-            {"_id": {"$in": [str(guild_id) for guild_id in guild_ids]}}, {"_id": True}
-        )
+    async def find_present_ids(self) -> set[str]:
+        """The servers recorded as having Keiko."""
+        found = self._collection.find({"state.present": True}, {"_id": True})
         return {str(document["_id"]) async for document in found}
+
+    async def find_ids_left_before(self, moment: datetime, limit: int) -> list[str]:
+        """At most `limit` servers Keiko left at `moment` or before and never came back
+        to, the longest gone first."""
+        found = self._collection.find(_left_before(moment), {"_id": True})
+        found = found.sort("state.left_at", 1).limit(limit)
+        return [str(document["_id"]) async for document in found]
 
     async def record_join(
         self,
@@ -62,6 +67,13 @@ class Settings(Repository):
             {"_id": str(guild_id)},
             {"$set": {"state.present": False, "state.left_at": now, "updated_at": now}},
         )
+
+    async def delete_left(self, guild_id: Any, moment: datetime) -> int:
+        """Forget the server while it is still one Keiko left at `moment` or before."""
+        result = await self._collection.delete_one(
+            {"_id": str(guild_id), **_left_before(moment)}
+        )
+        return result.deleted_count
 
     async def set_name(self, guild_id: Any, name: str) -> Any:
         """The server is called `name` from now."""
@@ -122,6 +134,10 @@ class Settings(Repository):
     async def find_every_server(self) -> list[Document]:
         """Every server document Keiko recorded, the ones it left included."""
         return [_flat(stored) async for stored in self._collection.find({})]
+
+
+def _left_before(moment: datetime) -> dict[str, Any]:
+    return {"state.present": False, "state.left_at": {"$lte": moment}}
 
 
 def _flat(stored: Mapping[str, Any]) -> Document:

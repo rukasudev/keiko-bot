@@ -33,6 +33,7 @@ from app.core import (
     logs_archive,
     markdown,
     presence,
+    retention,
 )
 from app.core.cogs import features_on, find_changes, is_feature_on
 from app.core.commands import commands, setup_features
@@ -1307,8 +1308,12 @@ async def forget_guild(guild_id: str, *, erase: bool = True) -> ErasedRecords:
     store = data().databases
     operation = store.delete_guild_rows if erase else store.count_guild_rows
     found = {"events": 0, "months": 0, "profile": 0, "traces": 0}
-    for kind, database, collection, field in await _guild_places():
-        found[kind] += await operation(database, collection, guild_id, field)
+    for place in await retention.places():
+        kind = _analytics_kind(place)
+        if kind:
+            found[kind] += await operation(
+                place.database, place.collection, guild_id, place.field
+            )
     return {
         "events": found["events"],
         "months": found["months"],
@@ -1317,20 +1322,19 @@ async def forget_guild(guild_id: str, *, erase: bool = True) -> ErasedRecords:
     }
 
 
-async def _guild_places() -> list[tuple[str, str, str, str]]:
-    current = ("changes", "activity", "interactions", "commands")
-    found = await data().databases.collection_names("events")
-    audits = [name for name in found if name not in current]
-    return [
-        *(("events", "events", name, "guild_id") for name in (*current, *audits)),
-        ("events", "guild", "analytics_events", "guild_id"),
-        ("events", "guild", "blocked_links", "guild_id"),
-        ("months", "guild", "analytics_guild_month", "guild_id"),
-        ("months", "analytics", "counts", "guild_id"),
-        ("profile", "guild", "analytics_guild_profile", "_id"),
-        ("profile", "analytics", "lifetime", "_id"),
-        ("traces", "traces", "runs", "guild_id"),
-    ]
+def _analytics_kind(place: retention.Place) -> str:
+    if place.database == "events":
+        return "events"
+
+    return {
+        "guild.analytics_events": "events",
+        "guild.blocked_links": "events",
+        "guild.analytics_guild_month": "months",
+        "analytics.counts": "months",
+        "guild.analytics_guild_profile": "profile",
+        "analytics.lifetime": "profile",
+        "traces.runs": "traces",
+    }.get(f"{place.database}.{place.collection}", "")
 
 
 async def update_admin_configs(bot: Any, configs: dict[str, int]) -> None:

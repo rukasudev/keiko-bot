@@ -63,10 +63,18 @@ async def rename_guild(guild_id: int, name: str) -> None:
     await data().guild_settings.set_name(guild_id, name)
 
 
-async def guilds_without_settings(guild_ids: Sequence[str]) -> list[str]:
-    """The servers among `guild_ids` with no saved settings, found with one query."""
-    recorded = await data().guild_settings.find_guild_ids_with_settings(list(guild_ids))
-    return [guild_id for guild_id in guild_ids if str(guild_id) not in recorded]
+async def presence_changes(guild_ids: Sequence[str]) -> tuple[list[str], list[str]]:
+    """The servers among `guild_ids` not recorded as having Keiko, and the ones
+    recorded so that are not among them, found with one query."""
+    recorded = await data().guild_settings.find_present_ids()
+    joined = [guild_id for guild_id in guild_ids if guild_id not in recorded]
+    return joined, sorted(recorded.difference(guild_ids))
+
+
+async def record_offline_leave(guild_id: str) -> None:
+    """Record as left now a server that removed Keiko while it was off."""
+    await data().guild_settings.record_leave(guild_id)
+    forget_remembered(_settings_memo(guild_id))
 
 
 async def leave_guild(guild_id: str, bot_user_id: str) -> list[str]:

@@ -317,7 +317,7 @@ acesso:
 |---|---|
 | `keiko` | O Keiko como um todo: configurações, integrações, as contas que ele segue, agendamentos |
 | `guild` | O que é de um servidor: configurações, o documento de cada funcionalidade, membros, XP, mensagens publicadas |
-| `events` | O que aconteceu: mudanças, guardadas para sempre, atividade e interações por 90 dias e um documento por execução de comando |
+| `events` | O que aconteceu: mudanças e um documento por execução de comando, por 400 dias, atividade e interações por 90 |
 | `analytics` | Números derivados dos eventos, escritos só pelo writer do analytics |
 | `traces` | Execuções guardadas para depuração, 30 dias |
 | `migrations` | O ledger e o lock do runner |
@@ -363,8 +363,8 @@ O Keiko registra quatro coisas diferentes, cada uma no seu lugar:
 | Tipo | Pergunta | Onde | Por quanto tempo |
 |---|---|---|---|
 | Operacional | Está saudável? | Prometheus, lido pelo Grafana | A retenção do Grafana |
-| Analytics de produto | Como os servidores usam o Keiko? | `events.*` e `analytics.*` no MongoDB | Bruto 90 dias, execuções para sempre |
-| Mudanças | Quem mudou o quê, e quando? | `events.changes`, escrito na hora, nunca em lote | Para sempre |
+| Analytics de produto | Como os servidores usam o Keiko? | `events.*` e `analytics.*` no MongoDB | Bruto 90 dias, execuções 400 dias |
+| Mudanças | Quem mudou o quê, e quando? | `events.changes`, escrito na hora, nunca em lote | 400 dias |
 | Depuração | Por que quebrou? | Grafana Cloud Loki e arquivos por hora no Cloudflare R2 | 14 dias e 90 dias |
 
 ```mermaid

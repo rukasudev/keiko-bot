@@ -365,6 +365,7 @@ def flushing_cog(task):
         upload_log_files=MagicMock(),
         archive_months=MagicMock(),
         measure_guild_sizes=MagicMock(),
+        erase_expired_data=MagicMock(),
         post_daily_backup=MagicMock(),
         bot=SimpleNamespace(config=SimpleNamespace(**R2_CONFIG)),
     )

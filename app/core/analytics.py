@@ -200,9 +200,9 @@ class EventDeclaration(CatalogNode):
         json_schema_extra={"role": "identity"},
     )
     collection: Collection = Field(
-        description="Says where the event lands: `changes` written at once and kept, "
-        "`activity` and `interactions` in the writer's batch for their TTL, `commands` "
-        "in the writer's batch and kept, `none` counted with no document.",
+        description="Says where the event lands: `changes` at once and `commands` in "
+        "the writer's batch, both for 400 days, `activity` and `interactions` in the "
+        "batch for their TTL, `none` counted with no document.",
         json_schema_extra={"role": "data"},
     )
     description: Prose = Field(

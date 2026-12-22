@@ -14,11 +14,12 @@ Guaranteed: only a server Keiko records for the first time gets the guess, and a
 returning one keeps what its admin saved; nothing on a read guesses, a server
 without settings raises `ServerSettingsMissing`; a save refuses a value its key
 cannot hold and drops the settings memo; leaving a server never touches its
-settings and records that Keiko left.
+settings and records that Keiko left, a server that left or came back while the bot
+was offline included.
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -150,9 +151,37 @@ async def test_a_server_joined_while_the_bot_was_offline_is_recorded_on_ready(
         **UNCHOSEN,
     }
     assert state_of(deps, 3)["owner_id"] == "313"
-    asked = [query for query in queries if "_id" in query[0]]
+    asked = [query for query in queries if "state.owner_id" not in query[0]]
     assert len(asked) == 1, "one query finds the servers that already have settings"
     assert "📌 Prefix: ke!" in caplog.text, "the ready line prints the default prefix"
+
+
+async def test_a_server_that_left_or_came_back_while_the_bot_was_offline_says_so(
+    deps, events
+):
+    """Discord fires no `on_guild_remove` for a server that removed Keiko while it was
+    down: its 400 days start when Keiko finds out, its settings and its features as
+    they were; one that came back meanwhile is a server Keiko is in again."""
+    left_at = datetime.now(timezone.utc) - timedelta(days=399)
+    for guild_id, present in (("1", True), ("2", False), ("3", False)):
+        recorded_server(deps.mongo_client, guild_id, **SAVED)
+        state = {
+            "state.present": present,
+            "state.left_at": None if present else left_at,
+        }
+        deps.mongo_client.guild.settings.update_one({"_id": guild_id}, {"$set": state})
+    seed_cog(deps.mongo_client, "block_links", {"guild_id": "1", "enabled": True})
+    deps.bot.guilds = [guild_double(guild_id=2)]
+
+    await events.on_ready()
+
+    assert state_of(deps, 1)["present"] is False
+    assert state_of(deps, 1)["left_at"] > left_at + timedelta(days=398)
+    assert state_of(deps, 2)["present"] is True
+    assert state_of(deps, 3) == {**state_of(deps, 3), "left_at": left_at}
+    assert [settings_of(deps, guild_id) for guild_id in (1, 2, 3)] == [SAVED] * 3
+    cog = await data().guild_cogs.find_cog_by_guild_id("1", "block_links")
+    assert cog["enabled"] is True, "a wrong guess of the gateway turns nothing off"
 
 
 async def test_leaving_a_server_flips_nothing_inside_its_settings(deps):

@@ -24,7 +24,7 @@ One event `record` accepts: where it lands, who causes it and what it carries.
 | Key | Type | Required or default | What it does |
 |---|---|---|---|
 | `version` | number | required | Versions the event's props; every envelope carries it as `v`. Examples: `1`. Rules: minimum 1. |
-| `collection` | one of `changes`, `activity`, `interactions`, `commands`, `none` | required | Says where the event lands: `changes` written at once and kept, `activity` and `interactions` in the writer's batch for their TTL, `commands` in the writer's batch and kept, `none` counted with no document. |
+| `collection` | one of `changes`, `activity`, `interactions`, `commands`, `none` | required | Says where the event lands: `changes` at once and `commands` in the writer's batch, both for 400 days, `activity` and `interactions` in the batch for their TTL, `none` counted with no document. |
 | `description` | text | required | Says what happened, for whoever reads the data; no code reads it. Rules: minLength 1. |
 | `recorded_in` | text | required | Points to where the code records the event; every `app/...` path it cites must be a file of the repository. Examples: `"app/core/events.py — Events.on_guild_join"`. Rules: minLength 1. |
 | `actor` | one of `user`, `bot`, `job` | required | Gives the actor kind when the call names none; a `user` actor gets the trace's user id. |

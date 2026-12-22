@@ -31,9 +31,10 @@ from app.core.commands import (
 from app.core.servers import (
     default_prefix,
     guess_server_settings,
-    guilds_without_settings,
     join_guild,
     leave_guild,
+    presence_changes,
+    record_offline_leave,
     rename_guild,
     server_prefix,
 )
@@ -122,7 +123,7 @@ class Events(Cog, name="events"):
         logger.info(ready_message, log_type=logconstants.APPLICATION_STARTUP_TYPE)
 
         async with trace.listener("on_ready", None) as ready:
-            await ready.run("record", self._record_offline_joins())
+            await ready.run("record", self._record_offline_changes())
 
     @commands.Cog.listener()
     async def on_resumed(self) -> None:
@@ -189,15 +190,18 @@ class Events(Cog, name="events"):
                 trace.run_traced(keep_setup_pictures(), "setup pictures", quiet=True)
             )
 
-    async def _record_offline_joins(self) -> None:
+    async def _record_offline_changes(self) -> None:
         guilds = {str(guild.id): guild for guild in self.bot.guilds}
-        missing = await guilds_without_settings(list(guilds))
+        joined, left = await presence_changes(list(guilds))
 
-        for guild_id in missing:
+        for guild_id in joined:
             guild = guilds[guild_id]
             await join_guild(
                 guild.id, str(guild.owner_id), guess_server_settings(guild), guild.name
             )
+
+        for guild_id in left:
+            await record_offline_leave(guild_id)
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):

@@ -1,6 +1,6 @@
 ---
 name: keiko-data
-description: Use when the maintainer asks how servers use Keiko and the answer is in what Keiko recorded, not in the logs - "quais servidores", "quantos servidores", "me fala os servidores", "servidores com mais X ativados", "com mais alterações", "ativaram mais rápido ao entrar", "saíram depois de dar erro", "saíram sem rodar nada", "rodou pelo slash ou pelos botões", "por onde rodaram", "por que pararam", "onde desistiram", "qual valor foi recusado", or any question about servers, features, runs, entry points, stops or retention. Maps the question to one of the seven named read-only queries of `python -m scripts.keiko data`, or composes a read-only query from the data dictionary below and says it is untested; reads the development database freely and production only after the maintainer's OK; answers with servers by ID, the window, the source, and what the data cannot say. An error, a log card or a trace_id is not a data question - read the logs (`make logs`, the keiko-investigate skill).
+description: Use when the maintainer asks how servers use Keiko and the answer is in what Keiko recorded, not in the logs - "quais servidores", "quantos servidores", "me fala os servidores", "servidores com mais X ativados", "com mais alterações", "ativaram mais rápido ao entrar", "saíram depois de dar erro", "saíram sem rodar nada", "rodou pelo slash ou pelos botões", "por onde rodaram", "por que pararam", "onde desistiram", "qual valor foi recusado", "quantos servidores já passaram pelo Keiko", "quantas funcionalidades foram ativadas", or any question about servers, features, runs, entry points, stops or retention. Maps the question to one of the eight named read-only queries of `python -m scripts.keiko data`, or composes a read-only query from the data dictionary below and says it is untested; reads the development database freely and production only after the maintainer's OK; answers with servers by ID, the window, the source, and what the data cannot say. An error, a log card or a trace_id is not a data question - read the logs (`make logs`, the keiko-investigate skill).
 ---
 
 # Keiko data: answer how servers use Keiko from what it recorded
@@ -48,15 +48,16 @@ at the end.
 
 | The maintainer asks | Query | Reads | Answers from |
 |---|---|---|---|
+| quantos servidores já passaram pelo Keiko, quantas funcionalidades foram ativadas | `totals` | `analytics.keiko` by month: `guild_joined`, `guild_removed`, `feature_enabled\|<feature>`; `guild.settings` by `present`, plus `guild_forgotten`; the operator's server is in it, since a count names no server | all time: a server erased is still counted |
 | os servidores com mais comandos X ativados | `features-on [--kind <category or feature>]` | `guild.cogs` now; a kind is a /setup category (`moderations`, `notifications`, `community`, `integrations`) or a feature key, through the registry | now: the state, no history |
-| os servidores com mais alterações | `most-changes` | `events.changes`: the changes a person made (`feature.*`, `config.changed`), never `guild.*`, `keiko.*` or a pause the bot made when Keiko left | the first change Keiko kept |
-| os servidores que ativaram o comando mais rápido ao entrar | `first-feature` | `events.changes`: each server's first `guild.joined` and its first `feature.enabled` after it; the servers with none listed apart | the first join Keiko kept |
+| os servidores com mais alterações | `most-changes` | `events.changes`: the changes a person made (`feature.*`, `config.changed`), never `guild.*`, `keiko.*` or a pause the bot made when Keiko left | the last 400 days |
+| os servidores que ativaram o comando mais rápido ao entrar | `first-feature` | `events.changes`: each server's first `guild.joined` and its first `feature.enabled` after it; the servers with none listed apart | the joins of the last 400 days |
 | os servidores que saíram depois de dar erro | `left-after-failure [--within 7d]` | `guild.removed`, and in the days before it a run with `outcome: failed` (`events.commands`) or a `command.failed` (`events.interactions`); each row says which | runs since the run log began; `command.failed` for its 90 days |
 | os servidores que saíram sem rodar nada | `left-without-runs` | `guild.removed` with no run between the join before it and it; for a stay that began before the run log, no setup in the removal's snapshot and no `command.invoked`; each row says which | as above |
 | rodou pelo slash ou pelos botões | `entry-points [--command </path, feature or action>]` | `events.commands` by `source` and `action`; then, before the run log, `command.invoked`, `feature.setup_opened` and `feature.manager_opened` by `source` | runs since the run log began; the opening events for their 90 days |
 | por que parou, onde desistiu | `stops [--feature <key>] [--tried]` | `events.commands` with a `reason`, by reason, name and step (`step_key`, i of n), with the refusal seen most and the median `ms_on_step`; `--tried` adds the values Keiko refused | the run log; refused values for 90 days |
 
-Every query leaves out the operator's server and reads only. `--top` cuts every list
+Every query but `totals` leaves out the operator's server, and every one reads only. `--top` cuts every list
 (10 by default) and `--since` every window (all recorded by default).
 
 **The values Keiko refused** (`stops --tried`) are private: what a person typed and
@@ -80,6 +81,9 @@ them into a commit, a PR, an issue, a doc, a log line or a test.
 - **Who added Keiko** (`state.added_by`, the actor of `guild.joined`) and **the
   server's name** (`state.name`) exist only for joins and renames since the release
   that records them, and `added_by` is absent where the audit log did not say.
+- **What happened over 400 days ago**, and a server Keiko left over 400 days ago: its
+  events, settings and features were erased (`docs/data-model.md`, "How long Keiko keeps
+  it"). Only the counts of `totals` reach past it, and they name no server.
 - **A server forgotten** (Forget, `forget_guild` in `app/commands/admin/service.py`)
   has no events, counts, lifetime or runs left; its `guild.settings` and `guild.cogs`
   stay.
@@ -129,8 +133,9 @@ and this tool does not read it. The daily backup in R2 is a copy for a restore, 
   `distinct_admins`, `greeting_sent`, `first_feature`); `keiko.settings_changed`
   (Keiko's own, `guild_id` null). When Keiko leaves, the bot pauses every feature
   that was on: those `feature.paused` carry `actor.kind: bot` and `source: internal`.
-- **Kept:** for good. **Forget:** erased.
-- **Since:** the first audits Keiko kept, copied in by the events migration.
+- **Kept:** 400 days (`app/core/retention.py`). **Forget:** erased.
+- **Since:** the first audits Keiko kept, copied in by the events migration, while they
+  last.
 
 ### `events.commands`
 
@@ -156,7 +161,7 @@ and this tool does not read it. The daily backup in R2 is a copy for a restore, 
     `ms_on_step`, `refusals` (on that step), `last_refusal` (the error key) and
     `last_refusal_field`; never the value typed.
   - `duration_ms`.
-- **Kept:** for good. **Forget:** erased.
+- **Kept:** 400 days (`app/core/retention.py`). **Forget:** erased.
 - **Since:** the deploy of the release that added it; nothing is backfilled.
 
 ### `events.interactions`
@@ -200,7 +205,8 @@ and this tool does not read it. The daily backup in R2 is a copy for a restore, 
 - **One document:** a counter summed over every server: `day:<YYYY-MM>` (every event
   by day), `commands:<YYYY-MM>` (each command's calls, failures, error types and
   latency buckets by day), and the tallies the catalog declares (`blocked:total`,
-  `blocked:site:<host>`).
+  `blocked:site:<host>`). The joins, the leaves and the features turned on of before
+  the counters were counted in by `data/0019`.
 - **Kept:** for good; it names no server, so Forget has nothing to erase.
 
 ### `analytics.lifetime`
@@ -221,7 +227,7 @@ and this tool does not read it. The daily backup in R2 is a copy for a restore, 
   `prefix`, `managers`) and `state`: `present` (Keiko is in it), `joined_at` (the
   last join, rewritten on a return), `left_at`, `owner_id`, `added_by` (who added
   Keiko, absent when unknown) and `name`; `created_at` is the first join.
-- **Kept:** while it exists. **Forget:** kept.
+- **Kept:** while Keiko is in the server, then 400 days after `left_at`. **Forget:** kept.
 - **Since:** `added_by` and `name` since the release that records them, never
   backfilled.
 
@@ -231,8 +237,8 @@ and this tool does not read it. The daily backup in R2 is a copy for a restore, 
   answer to "is it on"; a pause sets it false, and Keiko leaving pauses every
   feature), `options` (what the form saved), `state`, `created_at`, `updated_at`,
   `updated_by`.
-- **Kept:** the state of now, no history (the history is `events.changes`).
-  **Forget:** kept.
+- **Kept:** the state of now, no history (the history is `events.changes`), erased with
+  its server 400 days after Keiko left it. **Forget:** kept.
 
 ### `keiko.subscriptions`
 

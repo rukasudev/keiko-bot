@@ -1,6 +1,7 @@
 """What someone changed: a feature's config, a server setting, Keiko's presence.
 
-Written at once by `analytics.record` and kept for good.
+Written at once by `analytics.record` and kept 400 days
+(`app/core/retention.py`).
 """
 
 from collections.abc import Sequence
@@ -12,7 +13,7 @@ from app.data.events import EventCollection, selection
 
 
 class Changes(EventCollection):
-    """events.changes: every change, kept for good."""
+    """events.changes: every change, kept 400 days."""
 
     async def insert(self, document: Document) -> Any:
         """Write one change."""
