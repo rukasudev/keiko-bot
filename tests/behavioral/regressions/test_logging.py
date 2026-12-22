@@ -43,7 +43,7 @@ from tests.behavioral.harness.driver import FormScenario
 from tests.behavioral.harness.fake_interaction import FakeResponse
 from tests.generators.moderations import seed_cog
 from tests.helpers.components import card_texts
-from tests.helpers.logs import Deliveries, FakeChannel, log_bot, shown
+from tests.helpers.logs import Deliveries, FakeChannel, FakeMessage, log_bot, shown
 from tests.mocks.discord import (
     MockMember,
     MockMessage,
@@ -2332,6 +2332,48 @@ async def test_a_restart_keeps_editing_the_same_day_card(deps, log_channels):
     [day] = log_channels.calls.messages
     assert len(day.thread.cards) == 2, "the run after the restart joined the thread"
     assert "2 commands ran" in shown(day.view), "and the same card was edited"
+
+
+@pytest.mark.regression
+async def test_a_new_days_thread_archives_the_threads_of_the_days_before(
+    deps, log_channels
+):
+    """Broke as: every day card opened a "Commands on ..." thread that stayed open as
+    long as the channel's default allowed, so the admin server's channel list grew one
+    line per day.
+    Shared behaviour: the day threads of `DiscordLogsHandler`. Exposed by: the
+    maintainer's channel list.
+    Guaranteed: when a day's thread opens, the earlier day's thread is archived, and
+    today's and one someone else opened are not; a day's thread hides after a day
+    without runs; a run of the earlier day that ends later still lands in its thread.
+    """
+    ran = {"command": "/help", "kind": "slash", "outcome": "ran", "duration_ms": 5}
+    started_yesterday = {**ran, "duration_ms": 24 * 60 * 60 * 1000}
+    user = analytics.actor("user", "313")
+    analytics.record(
+        "command.finished", guild_id="1001", actor=user, props=started_yesterday
+    )
+    await log_channels.settled()
+    (yesterday,) = log_channels.calls.messages
+    yesterday.thread.created_at -= timedelta(days=1)
+    talk = await FakeMessage(log_channels.calls, {}).create_thread("A talk")
+    talk.owner_id, talk.created_at = 313, yesterday.thread.created_at
+
+    analytics.record("command.finished", guild_id="1001", actor=user, props=ran)
+    await log_channels.settled()
+    _, today = log_channels.calls.messages
+    assert yesterday.thread.archived and not today.thread.archived
+    assert not talk.archived, "a thread someone else opened stays"
+    assert today.thread.auto_archive_duration == 24 * 60
+
+    analytics.record(
+        "command.finished", guild_id="1001", actor=user, props=started_yesterday
+    )
+    await log_channels.settled()
+    assert len(yesterday.thread.cards) == 2, (
+        "a late run of yesterday lands in its thread"
+    )
+    assert len(log_channels.calls.messages) == 2, "and opens no card of its own"
 
 
 @pytest.mark.regression

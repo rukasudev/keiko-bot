@@ -760,7 +760,8 @@ class DiscordLogsHandler(logging.Handler):
         return self.bot.get_channel(self.bot.config.ADMIN_LOGS_COMMAND_CALL_ID)
 
     async def _ensure_day(self, post: DayPost) -> None:
-        """Find the day's card a restart left, or post it and start its thread."""
+        """Find the day's card a restart left, or post it, start its thread and
+        archive the threads of the days before."""
         from app.core import log_cards
         from app.data import data
 
@@ -789,7 +790,8 @@ class DiscordLogsHandler(logging.Handler):
         post.edited_at = time.monotonic()
         post.dirty = False
         post.thread = await post.message.create_thread(
-            name=f"Commands on {log_cards.day_name(post.day)}"
+            name=f"Commands on {log_cards.day_name(post.day)}",
+            auto_archive_duration=channels.DAY_THREAD_ARCHIVE_MINUTES,
         )
         await data().guild_messages.save_message(
             guild_id,
@@ -800,6 +802,18 @@ class DiscordLogsHandler(logging.Handler):
             expires_at=datetime.now(timezone.utc)
             + timedelta(days=channels.DAY_CARD_KEPT_DAYS),
         )
+        await self._archive_days_before(channel, post.day)
+
+    async def _archive_days_before(self, channel, day: date) -> None:
+        try:
+            for thread in channel.threads:
+                if (
+                    thread.owner_id == self.bot.user.id
+                    and thread.created_at.date() < day
+                ):
+                    await thread.edit(archived=True)
+        except Exception as error:
+            debug_logs.report_flush_failure(error, "log_card")
 
     async def day_view(self, day: date):
         """The day card of `day`, drawn from the runs `events.commands` holds."""
