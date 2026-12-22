@@ -2019,7 +2019,12 @@ async def _today_pages(guild_id: str, name: str, day: date) -> Pages:
 async def _story_pages(guild_id: str, name: str) -> Pages:
     store = data().events_changes
     joined = await store.find_by_guild(guild_id, types=["guild.joined"])
-    first = min((log_cards.as_aware(change["ts"]) for change in joined), default=None)
+    server = await data().guild_settings.find_settings(guild_id) or {}
+    known = [server.get("created_at"), *(change["ts"] for change in joined)]
+    first = min(
+        (log_cards.as_aware(each) for each in known if isinstance(each, datetime)),
+        default=None,
+    )
     since = first or datetime(2000, 1, 1, tzinfo=timezone.utc)
     size = LogChannels.SINCE_START_PAGE
     lines = await store.count_story(guild_id, since, log_cards.CHANGED)

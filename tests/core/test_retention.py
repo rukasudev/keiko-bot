@@ -9,11 +9,12 @@ file, every command that keeps something outside Mongo (`Hooks.guild_forgotten`)
 
 Guaranteed: once 400 days passed since Keiko left a server, no document of any
 collection names it, and the others keep theirs; before that, or once Keiko is back,
-nothing goes; a pass that stops halfway ends on the next night, one server that fails
-never holds the others, and a night erases a bounded number, the longest gone first; a
-change and a run go 400 days after they happened, in the v0.9 copies too; how many
-servers passed, joined and left and how many features were turned on answer the same
-before and after.
+nothing goes, a return while the pass runs included; a pass that stops halfway ends on
+the next night, one server that fails never holds the others, and a night erases a
+bounded number, the longest gone first; a change and a run go 400 days after they
+happened, in the v0.9 copies too; how many servers passed, joined and left and how many
+features were turned on answer the same before and after, and no server is erased
+before it is counted.
 """
 
 import copy
@@ -28,6 +29,7 @@ from app.commands.birthdays import service as birthdays_service
 from app.constants import Commands
 from app.core import analytics
 from app.core.jobs import Analytics
+from app.core.servers import join_guild
 from app.data import data, wait
 from app.data.keiko.schedules import schedule_id
 from app.migrations import runner
@@ -109,6 +111,10 @@ def in_every_collection(deps, guild_id: str) -> None:
         )
 
 
+def state_of(deps, guild_id: str) -> dict:
+    return deps.mongo_client.guild.settings.find_one({"_id": guild_id})["state"]
+
+
 def naming(deps, guild_id: str) -> list[str]:
     """Each document of the store that names the server anywhere, by its collection."""
     client = deps.mongo_client
@@ -153,6 +159,32 @@ async def test_a_server_keiko_is_back_in_loses_nothing(deps, present, inside):
     await night(*inside)
 
     assert naming(deps, GONE) == before
+
+
+async def test_a_server_back_while_the_night_runs_loses_nothing(deps, monkeypatch):
+    """Broke as: the servers to erase were read once, so one that added Keiko back
+    while the ones before it were erased lost what it had and what it saved since."""
+    left(deps, GONE, KEPT_DAYS + 9)
+    left(deps, NEIGHBOUR, KEPT_DAYS + 1)
+    in_every_collection(deps, NEIGHBOUR)
+    databases = data().databases
+    delete = databases.delete_guild_rows
+
+    async def back_meanwhile(database, collection, guild_id, field="guild_id"):
+        if not state_of(deps, NEIGHBOUR)["present"]:
+            await join_guild(int(NEIGHBOUR), "9", {}, "Back again")
+            seed_cog(deps.mongo_client, "block_links", {"guild_id": NEIGHBOUR})
+            kept.extend(naming(deps, NEIGHBOUR))
+        return await delete(database, collection, guild_id, field)
+
+    kept: list[str] = []
+    monkeypatch.setattr(databases, "delete_guild_rows", back_meanwhile)
+
+    await night()
+
+    assert naming(deps, GONE) == []
+    assert kept
+    assert naming(deps, NEIGHBOUR) == kept
 
 
 async def test_an_erasure_that_stops_halfway_ends_the_next_night(
@@ -302,6 +334,51 @@ async def test_the_totals_answer_the_same_after_the_erasure(deps):
         {"feature": "levels", "turned_on": 2},
         {"feature": "block_links", "turned_on": 1},
     ]
+
+
+async def servers_that_passed() -> int:
+    return (await totals())[0][0]["servers"]
+
+
+async def test_no_server_goes_uncounted(deps, monkeypatch):
+    """Broke as: the server went first and its count after it, through the queue that
+    may drop an event, so a failed write lost the server from the total for good."""
+    deps.mongo_client.guild.settings.delete_many({})
+    recorded_server(deps.mongo_client, NEIGHBOUR)
+    left(deps, GONE, KEPT_DAYS + 1)
+    keiko = data().analytics_keiko
+    increment = keiko.increment
+
+    async def failing(*_given):
+        raise ConnectionError("Mongo hung up")
+
+    monkeypatch.setattr(keiko, "increment", failing)
+    await night(NEIGHBOUR)
+
+    assert await servers_that_passed() == 2
+    assert "guild.settings" in naming(deps, GONE), "the next night still finds it"
+
+    monkeypatch.setattr(keiko, "increment", increment)
+    monkeypatch.setattr(analytics, "_ENABLED", False)
+    await night(NEIGHBOUR)
+
+    assert naming(deps, GONE) == []
+    assert await servers_that_passed() == 2
+
+
+async def test_a_schedule_about_something_of_the_server_goes_with_it(deps):
+    """A kind may keep one schedule per thing of a server, its id
+    `<kind>:<server>:<thing>`."""
+    left(deps, GONE, KEPT_DAYS + 1)
+    for subject in ((GONE,), (GONE, "weekly"), (f"{GONE}9", "weekly")):
+        deps.mongo_client.keiko.schedules.insert_one(
+            {"_id": schedule_id("levels_digest", *subject), "kind": "levels_digest"}
+        )
+
+    await night()
+
+    kept = [each["_id"] for each in deps.mongo_client.keiko.schedules.find({})]
+    assert kept == [f"levels_digest:{GONE}9:weekly"]
 
 
 def test_forget_analytics_erases_what_a_server_did_and_keeps_what_it_chose(deps):

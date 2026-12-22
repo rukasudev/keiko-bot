@@ -108,7 +108,9 @@ TOTALS = {
 }
 
 
-def test_the_past_is_counted_once_however_often_it_runs(monkeypatch):
+def test_the_past_is_counted_once_and_a_second_run_adds_nothing_to_it(monkeypatch):
+    """The leave the first run dates is of the day it ran: a second run counts it there,
+    which the ledger prevents, and leaves every day of the past as it was."""
     runs = run_offline(monkeypatch, MIGRATION)
     client = MockMongoClient()
     seed(client)

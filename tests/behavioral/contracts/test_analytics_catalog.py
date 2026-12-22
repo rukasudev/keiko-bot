@@ -43,7 +43,8 @@ def _emit_literals():
     """Every string literal handed to a record or emit call under app/.
 
     `record` is the service entry point; `emit` and `emit_event` are the form
-    engine's, whose events the adapter hands to `record` with the session.
+    engine's, whose events the adapter hands to `record` with the session;
+    `count_at_once` counts an event that may not be dropped.
     """
     literals = []
     for root, _, files in os.walk(APP_ROOT):
@@ -62,7 +63,7 @@ def _emit_literals():
                     if isinstance(func, ast.Attribute)
                     else getattr(func, "id", None)
                 )
-                if called not in ("record", "emit", "emit_event"):
+                if called not in ("record", "emit", "emit_event", "count_at_once"):
                     continue
                 first = node.args[0]
                 if isinstance(first, ast.Constant) and isinstance(first.value, str):

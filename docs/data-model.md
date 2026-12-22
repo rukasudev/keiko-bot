@@ -472,13 +472,15 @@ The `Analytics` cog erases it once a night (`Analytics.erase_expired_data`,
 `app/core/retention.py`), at the archive's hour, half an hour after the backup:
 
 - **A server Keiko left.** `state.left_at` starts the 400 days, and a server Keiko is in
-  again is never erased: `present` is true, or the bot sees itself in it. For each one,
+  again is never erased: `present` is true, or the bot sees itself in it, asked again
+  when its turn comes. For each one,
   the longest gone first and at most `RETENTION_SERVERS_PER_NIGHT` a night: the
   commands let go of what they keep outside Mongo (the `guild_forgotten` hook: a
   birthday's reminder no other server uses), its schedules go, then its documents in
   every place (below), and `guild.settings` last. A pass that stops halfway finds
   the server again the next night and repeats what is left; one server that fails is
-  logged, never holds the others and is tried again.
+  logged, never holds the others and is tried again. A reminder its API refuses to
+  delete is logged and stays there: it holds a date and names no server.
 - **A change or a run too old**, `RETENTION_DELETE_BATCH` at a time until none is left.
 
 A backup restored brings back what was erased since it was made, and the next night
@@ -504,7 +506,9 @@ joined (`guild_joined`) and left (`guild_removed`) and how many times each featu
 turned on (`feature_enabled|<cog>`); `data/0019` counted there what happened before the
 counters existed, from the events and the dates of the documents. How many different
 servers passed through Keiko is the documents of `guild.settings` plus `guild_forgotten`,
-one for each server erased. `make data ARGS="totals"` reads both. A server that comes
+one for each server erased, written just before its `guild.settings` goes and not
+through the analytics queue, so a count that fails keeps the server for the next night.
+`make data ARGS="totals"` reads both. A server that comes
 back after it was erased is a new one: it starts with no settings and counts again.
 
 ## Redis

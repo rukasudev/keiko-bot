@@ -72,6 +72,9 @@ The catalog's `collection` decides what happens next:
 | `none` | no document | the writer's counts only |
 
 Every event, document or not, goes to the queue and is counted by the writer.
+One does not: `guild.forgotten` is counted by `analytics_writer.count_at_once`, whose
+failed write raises, because the queue may drop an event and nothing is left to count
+an erased server by.
 The `none` events have no document: `value.delivered`, one per welcome, role or
 notice, and `guild.forgotten`, one per server erased 400 days after it removed Keiko,
 which names no server (`docs/data-model.md`, "How long Keiko keeps it").

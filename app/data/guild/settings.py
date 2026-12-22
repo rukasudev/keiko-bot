@@ -40,18 +40,19 @@ class Settings(Repository):
     ) -> Any:
         """Keiko is in the server called `name` from now, owned by `owner_id` and added
         by `added_by`, none when unknown; `options` only where the server has none
-        saved."""
+        saved. A server Discord cannot show has no name, and keeps the name and the
+        owner of before."""
         now = datetime.now(tz=timezone.utc)
         joined: dict[str, Any] = {
             "$set": {
-                "state.owner_id": str(owner_id),
-                "state.name": name,
                 "state.present": True,
                 "state.joined_at": now,
                 "updated_at": now,
             },
             "$setOnInsert": {"options": dict(options), "created_at": now},
         }
+        shown = {"state.owner_id": str(owner_id), "state.name": name}
+        joined["$set" if name else "$setOnInsert"].update(shown)
         if added_by is None:
             joined["$unset"] = {"state.added_by": ""}
         else:
@@ -67,6 +68,13 @@ class Settings(Repository):
             {"_id": str(guild_id)},
             {"$set": {"state.present": False, "state.left_at": now, "updated_at": now}},
         )
+
+    async def is_left_before(self, guild_id: Any, moment: datetime) -> bool:
+        """Whether Keiko left the server at `moment` or before and never came back."""
+        found = await self._collection.find_one(
+            {"_id": str(guild_id), **_left_before(moment)}, {"_id": True}
+        )
+        return found is not None
 
     async def delete_left(self, guild_id: Any, moment: datetime) -> int:
         """Forget the server while it is still one Keiko left at `moment` or before."""

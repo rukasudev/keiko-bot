@@ -201,7 +201,8 @@ class Events(Cog, name="events"):
             )
 
         for guild_id in left:
-            await record_offline_leave(guild_id)
+            if self.bot.get_guild(int(guild_id)) is None:
+                await record_offline_leave(guild_id)
 
     @commands.Cog.listener()
     async def on_member_join(self, member: discord.Member):

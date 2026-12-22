@@ -8,10 +8,9 @@ from datetime import datetime, timedelta
 from app import logger
 from app.constants import Commands as constants
 from app.constants import LogTypes as logconstants
-from app.core import analytics, dispatch
+from app.core import analytics_writer, dispatch
 from app.core.commands import guild_forgotten_hooks
 from app.data import data
-from app.data.keiko.schedules import schedule_id
 
 OF_A_SERVER = ("guild", "events", "notifications", "reminders")
 """The databases whose every collection belongs to servers, the last two of v0.9."""
@@ -69,7 +68,7 @@ async def erase_expired(inside: Collection[str], now: datetime) -> None:
     if failed:
         first, reason = failed[0]
         logger.error(
-            f"Servers not erased, tried again tomorrow: {len(failed)}, the first by "
+            f"{len(failed)} servers not erased, tried again tomorrow. The first one: "
             f"{type(reason).__name__}: {reason}",
             guild_id=first,
             log_type=logconstants.COMMAND_ERROR_TYPE,
@@ -79,27 +78,27 @@ async def erase_expired(inside: Collection[str], now: datetime) -> None:
     records = await _erase_history(expired)
     if servers or records:
         logger.info(
-            f"Erased after {constants.RETENTION_DAYS} days: servers Keiko left, "
-            f"{servers}; old changes and runs, {records}",
+            f"Erased after {constants.RETENTION_DAYS} days: {servers} servers Keiko "
+            f"left and {records} old changes and runs",
             log_type=logconstants.COMMAND_INFO_TYPE,
         )
 
 
 async def _erase_server(guild_id: str, expired: datetime) -> int:
+    if not await data().guild_settings.is_left_before(guild_id, expired):
+        return 0
+
     for _key, forget in guild_forgotten_hooks():
         await forget(guild_id)
     for kind in dispatch.schedule_kinds():
-        await data().keiko_schedules.delete_schedule(schedule_id(kind, guild_id))
+        await data().keiko_schedules.delete_schedules_of(kind, guild_id)
     for place in await places():
         await data().databases.delete_guild_rows(
             place.database, place.collection, guild_id, place.field
         )
 
-    erased = await data().guild_settings.delete_left(guild_id, expired)
-    if erased:
-        analytics.record("guild.forgotten")
-        await analytics.flush()
-    return erased
+    await analytics_writer.count_at_once("guild.forgotten")
+    return await data().guild_settings.delete_left(guild_id, expired)
 
 
 async def _erase_history(expired: datetime) -> int:

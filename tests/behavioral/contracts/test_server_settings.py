@@ -69,6 +69,9 @@ def events(deps, monkeypatch):
     deps.bot.config.PREFIX = "ke!"
     deps.bot.synced = True
     deps.bot.guilds = []
+    deps.bot.get_guild = lambda guild_id: next(
+        (guild for guild in deps.bot.guilds if guild.id == guild_id), None
+    )
     return events_module.Events(deps.bot)
 
 
@@ -182,6 +185,44 @@ async def test_a_server_that_left_or_came_back_while_the_bot_was_offline_says_so
     assert [settings_of(deps, guild_id) for guild_id in (1, 2, 3)] == [SAVED] * 3
     cog = await data().guild_cogs.find_cog_by_guild_id("1", "block_links")
     assert cog["enabled"] is True, "a wrong guess of the gateway turns nothing off"
+
+
+async def test_a_server_joined_while_the_start_compares_them_is_not_one_that_left(
+    deps, events, monkeypatch
+):
+    """Broke as: Keiko's servers were listed before the query, so one that added it in
+    between was dated as left with Keiko in it."""
+    settings = data().guild_settings
+    find_present_ids = settings.find_present_ids
+
+    async def joined_meanwhile():
+        deps.bot.guilds = [guild_double(guild_id=5)]
+        recorded_server(deps.mongo_client, "5", **SAVED)
+        return await find_present_ids()
+
+    monkeypatch.setattr(settings, "find_present_ids", joined_meanwhile)
+
+    await events.on_ready()
+
+    assert state_of(deps, 5)["present"] is True
+
+
+async def test_a_server_back_that_discord_cannot_show_keeps_its_name_and_owner(
+    deps, events
+):
+    """During an outage Discord lists a server by its id alone: Keiko is back in it, and
+    who owns it is what was known."""
+    recorded_server(deps.mongo_client, "6", **SAVED)
+    known = {"state.present": False, "state.owner_id": "66", "state.name": "Toca"}
+    deps.mongo_client.guild.settings.update_one({"_id": "6"}, {"$set": known})
+    unavailable = guild_double(guild_id=6, owner_id=None)
+    unavailable.name = ""
+    deps.bot.guilds = [unavailable]
+
+    await events.on_ready()
+
+    state = state_of(deps, 6)
+    assert (state["present"], state["owner_id"], state["name"]) == (True, "66", "Toca")
 
 
 async def test_leaving_a_server_flips_nothing_inside_its_settings(deps):
