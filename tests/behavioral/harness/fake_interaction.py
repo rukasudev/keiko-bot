@@ -91,6 +91,7 @@ class FakeResponse:
         store = self._interaction.store
         message = store.create(all_embeds, view, ephemeral, sent_files(file, files))
         message.content = content
+        message.interaction_metadata = self._interaction.told_of_it()
         self._interaction._original_response = message
         store.record(
             "send",
@@ -195,6 +196,7 @@ class FakeFollowup:
         store = self._interaction.store
         message = store.create(all_embeds, view, ephemeral, sent_files(file, files))
         message.content, message.sent_with = content, self.token
+        message.interaction_metadata = self._interaction.told_of_it()
         store.record(
             "followup_send",
             message=message.id,
@@ -279,7 +281,7 @@ class FakeInteraction:
         tree=None,
     ):
         FakeInteraction._next_id += 1
-        self.id = FakeInteraction._next_id
+        self._serial = FakeInteraction._next_id
         self.store = store
         self.guild = guild
         self.guild_id = str(guild.id)
@@ -295,11 +297,30 @@ class FakeInteraction:
         self.command = None
         self.extras: dict[str, Any] = {}
         # Discord's token of this interaction, which its followups post and edit with.
-        self.token = f"interaction-token-{self.id}"
+        self.token = f"interaction-token-{self._serial}"
         self.application_id = BOT_USER.id
         self.response = FakeResponse(self)
         self.followup = FakeFollowup(self)
         self._original_response: FakeMessage | None = None
+
+    @property
+    def id(self) -> int:
+        """Its snowflake, which holds when Discord created it."""
+        return discord.utils.time_snowflake(self.created_at) + self._serial
+
+    def told_of_it(self) -> SimpleNamespace:
+        """What Discord writes of this interaction on every message that answers it:
+        its id, whether a command or a press began it, and the message pressed."""
+        kinds = discord.InteractionType
+        pressed = self.message
+        return SimpleNamespace(
+            id=self.id,
+            type=kinds.component if pressed else kinds.application_command,
+            user=self.user,
+            original_response_message_id=None,
+            interacted_message_id=pressed.id if pressed else None,
+            modal_interaction=None,
+        )
 
     @property
     def permissions(self) -> discord.Permissions:

@@ -207,6 +207,8 @@ class FakeMessage:
         # Its plain text, and the interaction token a followup was sent with.
         self.content: str | None = None
         self.sent_with: str | None = None
+        # The interaction it answered, None for a message Keiko posted on its own.
+        self.interaction_metadata: Any = None
         # The admin closed it (Discord's "Dismiss message"): the bot was told nothing.
         self.dismissed = False
         # Real Discord messages always carry created_at; never the wall clock.

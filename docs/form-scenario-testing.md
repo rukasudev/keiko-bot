@@ -65,7 +65,8 @@ command as on Discord, and holds Keiko's app command tree as
 gets `interaction.client = SimpleNamespace(tree=app_command_tree)`.
 A test that needs the bot itself behind every interaction sets
 `scenario.client` (the report's tests give it the admin server, its reports
-channel and the threads on its tickets). A message the harness posts has a `jump_url`, and
+channel and the threads on its tickets). A message the harness posts has a `jump_url` and,
+when it answers an interaction, says which one as Discord does (`interaction_metadata`), and
 `fake_attachment(filename)` (`tests/behavioral/harness/driver.py`) is a file a
 user uploaded, described the way Discord describes one.
 

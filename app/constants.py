@@ -658,20 +658,28 @@ class LogChannels:
 
     DAY_CARD_EDIT_SECONDS: Final[int] = 600
     DAY_CARD_LOOP_SECONDS: Final[int] = 60
-    DAY_CARD_LINES: Final[int] = 5  # the runs a group of the day card lists
+    DAY_CARD_LINES: Final[int] = 5  # the flows a group of the day card lists
+    DAY_CARD_TEXT: Final[int] = 3600  # what its groups may write, less its header
     REPORT_PROBLEMS: Final[int] = 5  # the problems an item of the daily report quotes
     DAY_CARD_KEPT_DAYS: Final[int] = 90  # how long a day card's message id is kept
     DAY_THREAD_ARCHIVE_MINUTES: Final[int] = 1440  # hides a thread after a quiet day
     ERROR_REPEAT_WINDOW_SECONDS: Final[int] = 3600
     ERROR_CARDS_HELD: Final[int] = 256  # error signatures held for their repeats
+    ERROR_CARD_SERVERS: Final[int] = 10  # the servers an error card names
     ERROR_FRAMES: Final[int] = 4  # the last frames of a traceback the error card shows
     ERROR_FRAME_LINE: Final[int] = 120  # a traceback line, cut beyond this
-    RUN_CARD_LINES: Final[int] = 20  # the timed lines a run card lists
+    RUN_CARD_LINES: Final[int] = 20  # the timed lines a flow's card lists
+    FLOW_HOURS: Final[int] = 24  # how long after it began a flow takes actions
+    FLOW_CARD_EDIT_SECONDS: Final[int] = 10  # between two edits of a flow's card
+    FLOWS_HELD: Final[int] = 256  # flows held for their next action
+    FLOW_LINKS_HELD: Final[int] = 4096  # interactions and messages held with their flow
+    SERVER_NAME_LENGTH: Final[int] = 40  # a server's name on a card, cut beyond this
     SINCE_START_PAGE: Final[int] = 20  # the lines of one page of "Since the start"
     DAILY_REPORT_HOUR: Final[int] = 0
     DAILY_REPORT_MINUTE: Final[int] = 5
     TOO_MANY_EDITS_CODE: Final[int] = 30046  # Discord refuses an edit of an old message
-    SUBJECT: Final[str] = "logs"  # the subject guild.messages keeps a day card under
+    ARCHIVED_THREAD_CODE: Final[int] = 50083  # or of a message in an archived thread
+    SUBJECT: Final[str] = "logs"  # what guild.messages keeps the log cards under
 
 
 class LogTypes:

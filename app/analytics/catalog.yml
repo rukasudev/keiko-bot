@@ -39,9 +39,9 @@ events:
       inc: {totals.errors: 1}
 
   command.finished:
-    version: 1
+    version: 2
     collection: commands
-    description: One run ended, kept 400 days, one document per run; a run is a slash command, a context menu, a prefix command, a routed message action or a form session, and it names how it started, how it ended and, for a session, where it stopped, never a value typed.
+    description: One run ended, kept 400 days, one document per run; a run is a slash command, a context menu, a prefix command, a routed message action or a form session, and it names how it started, how it ended, the flow it is part of (the interaction of the command that began it, none for a prefix command and a session) and, for a session, where it stopped, never a value typed.
     recorded_in: app/core/events.py — Events.on_app_command_completion; app/core/errors.py — Errors.on_app_command_error; app/core/dispatch.py — message_sent, for a prefix command; app/ui/message_actions.py — MessageActionButton.callback and refuse_member; app/forms/discord/observability.py — close_journey, for a form session
     actor: user
     props:
@@ -60,6 +60,7 @@ events:
       - step_index
       - steps_total
       - duration_ms
+      - flow_id
 
   feature.setup_opened:
     version: 1
