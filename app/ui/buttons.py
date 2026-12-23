@@ -145,3 +145,15 @@ def copy_button(
         emoji=shown.emoji or None,
         **options,
     )
+
+
+def copy_link(block: str, url: str, locale: str) -> discord.ui.Button[Any]:
+    """The link button of the ButtonCopy block `block` in `locale`, opening `url`: its
+    label, and the emoji its look gives (a link button is always grey)."""
+    shown = button_look(block)
+    return discord.ui.Button(
+        style=discord.ButtonStyle.link,
+        label=ml(f"{block}.label", locale=locale),
+        url=url,
+        emoji=shown.emoji or None,
+    )

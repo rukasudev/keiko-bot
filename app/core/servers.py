@@ -240,6 +240,11 @@ async def withheld_roles(interaction: Any, roles: Iterable[Any]) -> dict[str, st
     return withheld
 
 
+def is_admin_server(guild_id: Any) -> bool:
+    """Whether a server is Keiko's admin server, the one `/admin` lives on."""
+    return str(guild_id) == str(app_module.bot.config.ADMIN_GUILD_ID)
+
+
 def has_premium(_guild_id: str) -> bool:
     """Whether a server has Keiko Premium, the one check every premium option reads:
     none has it until Premium arrives."""

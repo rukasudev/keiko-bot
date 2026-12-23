@@ -145,6 +145,24 @@ def zone_or_utc(name: str | None) -> tzinfo:
         return timezone.utc
 
 
+def clock_label(moment: datetime, zone: tzinfo) -> str:
+    """The time of day `moment` reads in `zone`, on a 24-hour clock: `18:00`."""
+    return moment.astimezone(zone).strftime("%H:%M")
+
+
+def offset_label(moment: datetime, zone: tzinfo) -> str:
+    """How far `zone` is from UTC at `moment`, as a time is told beside it: `UTC-3`,
+    `UTC+5:30`, `UTC`."""
+    offset = moment.astimezone(zone).utcoffset() or timedelta(0)
+    minutes = int(offset.total_seconds() // 60)
+    if not minutes:
+        return "UTC"
+
+    hours, rest = divmod(abs(minutes), 60)
+    sign = "+" if minutes > 0 else "-"
+    return f"UTC{sign}{hours}" + (f":{rest:02d}" if rest else "")
+
+
 def next_day_start(zone: tzinfo, now: datetime) -> datetime:
     """When the next day begins in `zone` after `now`, in UTC."""
     tomorrow = now.astimezone(zone).date() + timedelta(days=1)

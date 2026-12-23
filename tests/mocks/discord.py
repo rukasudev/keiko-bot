@@ -600,6 +600,9 @@ class MockGuild:
     def get_channel(self, channel_id: int) -> MockChannel | None:
         return self._channel_map.get(channel_id)
 
+    def get_channel_or_thread(self, channel_id: int) -> MockChannel | None:
+        return self.get_channel(channel_id)
+
     def get_role(self, role_id: int) -> MockRole | None:
         return next((role for role in self.roles if role.id == role_id), None)
 

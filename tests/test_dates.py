@@ -8,9 +8,11 @@ import pytest
 
 from app.commands.birthdays.service import format_mm_dd_count, format_month_count
 from app.core.dates import (
+    clock_label,
     duration_label,
     format_mm_dd_label,
     nearest_mm_dd_occurrence,
+    offset_label,
     parse_if_time,
     zone_or_utc,
 )
@@ -213,3 +215,20 @@ def test_a_join_date_reads_with_its_year_in_each_locale(locale, expected):
 )
 def test_a_duration_reads_as_its_whole_hours_and_minutes(seconds, locale, expected):
     assert duration_label(seconds=seconds, locale=locale) == expected
+
+
+@pytest.mark.parametrize(
+    "zone, clock, offset",
+    [
+        ("America/Sao_Paulo", "18:00", "UTC-3"),
+        ("Asia/Kolkata", "02:30", "UTC+5:30"),
+        ("UTC", "21:00", "UTC"),
+    ],
+)
+def test_a_moment_reads_as_the_time_of_day_and_the_offset_of_its_zone(
+    zone, clock, offset
+):
+    moment = datetime(2026, 12, 18, 21, tzinfo=timezone.utc)
+
+    assert clock_label(moment=moment, zone=ZoneInfo(zone)) == clock
+    assert offset_label(moment=moment, zone=ZoneInfo(zone)) == offset

@@ -317,14 +317,14 @@ async def find_user(client: Any, user_id: int) -> discord.User | None:
 
 
 async def send_dm(
-    user: Any, embed: discord.Embed, *, view: discord.ui.View | None = None
+    user: Any, embed: discord.Embed | None = None, *, view: Any = None
 ) -> bool:
-    """Send `embed` to `user` by DM, with `view` under it when given: False when there
-    is no user or Discord refuses it, as it does when their DMs are closed."""
+    """Send `embed` to `user` by DM, with `view` under it, or a card's `view` alone:
+    False when there is no user or Discord refuses it, as when their DMs are closed."""
     if user is None:
         return False
 
-    sent: dict[str, Any] = {"embed": embed}
+    sent: dict[str, Any] = {} if embed is None else {"embed": embed}
     if view is not None:
         sent["view"] = view
     try:

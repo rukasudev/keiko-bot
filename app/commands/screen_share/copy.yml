@@ -1,0 +1,796 @@
+# open: fact names -> a fact the code passes
+facts:
+  access:
+    type: enum
+    values: [approval, invite]
+    description: Who may enter the room, whoever asks and the owner lets in on the room's page, or only the members and roles the owner picked.
+  again:
+    type: boolean
+    description: Whether the member had already asked to watch this room a moment ago.
+  answer:
+    type: enum
+    values: [asked, admitted, denied]
+    description: Where a member's ask to watch the room stands, asked and waiting, or what the owner answered.
+  daily:
+    type: boolean
+    description: Whether the member's room time is counted each day, as it is on the free plan.
+  delivered:
+    type: boolean
+    description: Whether the direct message with the member's own link reached them.
+  endless:
+    type: boolean
+    description: Whether the room has no end, which only Keiko Premium gives.
+  free_at:
+    type: text
+    description: When a member's room time of the day comes back, a Discord timestamp each reader sees in their own time.
+  headcount:
+    type: number
+    description: How many people are in the room, its owner included.
+  host:
+    type: text
+    description: The mention of the member who opened the room.
+  hours:
+    type: number
+    description: How many hours of rooms a member opens a day on the free plan.
+  in_room:
+    type: text
+    description: How many people are in the room, its owner included, in words ("3 pessoas na sala").
+  link:
+    type: text
+    description: The room's link anyone may open.
+  password:
+    type: boolean
+    description: Whether the room asks a password of whoever enters it.
+  peak:
+    type: text
+    description: The most people a room that ended had at once, in words ("5 pessoas").
+  permissions:
+    type: text
+    description: The permissions Keiko misses in the channel to post the invite, by Discord's names in one phrase.
+  premium:
+    type: text
+    description: The Keiko Premium mark beside what only Premium gives ("(✨Premium)").
+  reason:
+    type: enum
+    values: [none, expired, owner, replaced, idle]
+    description: Why the room ended, none while it is open, idle when it closed because nobody was sharing its screen or nobody was in it.
+  returned:
+    type: boolean
+    description: Whether the owner came back to the room they already had open instead of opening a new one.
+  room:
+    type: text
+    description: The room's id, the one its page and its links carry.
+  saved:
+    type: boolean
+    description: Whether the owner just saved the room's settings.
+  started:
+    type: boolean
+    description: Whether the owner started the room, which posts its invite and opens its link, or is still setting it up.
+  state:
+    type: enum
+    values: [waiting, live, over]
+    description: Where the room is, open with no screen yet, with its screen shared, or over.
+  subject:
+    type: text
+    description: The room's subject its owner typed, empty when it has none.
+  time:
+    type: text
+    description: The time the room ends, or ended once it is over, on the clock of the server's time zone ("18:00").
+  used:
+    type: text
+    description: How much room time the member used today, in words ("2 h 10 min").
+  value:
+    type: text
+    description: The value a row of the owner's card or of the settings card shows.
+  yours:
+    type: boolean
+    description: Whether the member who tapped Entrar is the one who opened the room.
+  zone:
+    type: text
+    description: How far the server's time zone is from UTC when the room ends ("UTC-3").
+
+command:
+  slash:
+    name:
+      en-us: sharescreen
+      pt-br: tela
+    description:
+      en-us: Keiko opens a room for you to share your screen with the server
+      pt-br: Keiko abre uma sala para você compartilhar sua tela com o servidor
+    # open: parameter names in Python -> the parameter Discord shows
+    params:
+      password:
+        name:
+          en-us: password
+          pt-br: senha
+        description:
+          en-us: A password whoever joins has to type
+          pt-br: Uma senha que quem entrar vai precisar digitar
+
+ui:
+  # open: screen names -> a Card
+  cards:
+    room:
+      title:
+        en-us: 🍿 Want to watch together?
+        pt-br: 🍿 Vamos assistir juntos?
+      description:
+        en-us: Hey! $host opened a screen-share room! Tap **Join** to watch in your browser, on your computer or on your phone. ✨
+        pt-br: Opa! $host abriu uma sala para compartilhar a tela! Toque em **Entrar** e assista pelo navegador, no computador ou no celular. ✨
+      footer: null
+      overrides:
+        - when:
+            all:
+              - key: screen_share.facts.state
+                is: over
+              - key: screen_share.facts.reason
+                is: replaced
+          title:
+            en-us: 👋 This room has closed
+            pt-br: 👋 Essa sala fechou
+          description:
+            en-us: $host opened a new room, so I closed this one. Thanks to everyone who watched together! 🐶
+            pt-br: $host abriu uma sala nova, então fechei esta. Valeu a todo mundo que assistiu junto! 🐶
+        - when:
+            all:
+              - key: screen_share.facts.state
+                is: over
+              - key: screen_share.facts.reason
+                is: idle
+          title:
+            en-us: 👋 This room has closed
+            pt-br: 👋 Essa sala fechou
+          description:
+            en-us: Nobody was sharing the screen, so I closed this room. To open another one, just use `${context.commands.screen_share}` from a call. 🐶
+            pt-br: Ninguém estava compartilhando a tela, então fechei esta sala. Para abrir outra, é só usar `${context.commands.screen_share}` numa call. 🐶
+        - when:
+            key: screen_share.facts.state
+            is: over
+          title:
+            en-us: 👋 This room has closed
+            pt-br: 👋 Essa sala fechou
+          description:
+            en-us: Thanks to everyone who watched together! To open another one, just use `${context.commands.screen_share}` from a call. 🐶
+            pt-br: Valeu a todo mundo que assistiu junto! Para abrir outra, é só usar `${context.commands.screen_share}` numa call. 🐶
+        - when:
+            all:
+              - key: screen_share.facts.state
+                is: live
+              - key: screen_share.facts.access
+                is: invite
+          description:
+            en-us: Hey! $host is screen sharing right now! Tap **Join** and, if you're on the list, I'll send you your link. ✨
+            pt-br: Opa! $host está compartilhando a tela agora! Toque em **Entrar** e, se estiver na lista, eu te mando o seu link. ✨
+        - when:
+            key: screen_share.facts.access
+            is: invite
+          description:
+            en-us: Hey! $host opened a room for invited people only! Tap **Join** and, if you're on the list, I'll send you your link. ✨
+            pt-br: Opa! $host abriu uma sala só para convidados! Toque em **Entrar** e, se estiver na lista, eu te mando o seu link. ✨
+        - when:
+            key: screen_share.facts.state
+            is: live
+          description:
+            en-us: Hey! $host is screen sharing right now! Tap **Join** to watch in your browser, on your computer or on your phone. ✨
+            pt-br: Opa! $host está compartilhando a tela agora! Toque em **Entrar** e assista pelo navegador, no computador ou no celular. ✨
+      # open: line names -> a CardRow
+      rows:
+        subject:
+          description:
+            en-us: "📝 **Subject:** $subject"
+            pt-br: "📝 **Assunto:** $subject"
+          when:
+            key: screen_share.facts.subject
+            present: true
+        headcount:
+          description:
+            en-us: 👥 $in_room
+            pt-br: 👥 $in_room
+          when:
+            key: screen_share.facts.state
+            in: [waiting, live]
+          overrides:
+            - when:
+                key: screen_share.facts.headcount
+                is: 0
+              description:
+                en-us: 👥 Nobody's here yet, be the first!
+                pt-br: 👥 Ninguém chegou ainda, seja o primeiro!
+        password:
+          description:
+            en-us: "🔑 It has a password! Ask $host for it (no gatecrashers :p)"
+            pt-br: "🔑 Tem senha! Peça para $host (sem penetras :p)"
+          when:
+            all:
+              - key: screen_share.facts.state
+                in: [waiting, live]
+              - key: screen_share.facts.password
+                is: true
+              - key: screen_share.facts.access
+                is: approval
+        duration:
+          description:
+            en-us: ⏳ Lasted $duration
+            pt-br: ⏳ Durou $duration
+          when:
+            key: screen_share.facts.state
+            is: over
+        expires:
+          description:
+            en-us: • The room expires at $time ($zone)
+            pt-br: • A sala expira às $time ($zone)
+          when:
+            all:
+              - key: screen_share.facts.state
+                in: [waiting, live]
+              - key: screen_share.facts.endless
+                is: false
+        closed:
+          description:
+            en-us: • The room closed at $time ($zone)
+            pt-br: • A sala fechou às $time ($zone)
+          when:
+            key: screen_share.facts.state
+            is: over
+    owner:
+      title:
+        en-us: 🖥️ Set up your room!
+        pt-br: 🖥️ Configure sua sala!
+      description:
+        en-us: I only post the invite in the channel once you tap **Start room**! 🐶
+        pt-br: Eu só posto o convite no canal quando você tocar em **Iniciar sala**! 🐶
+      overrides:
+        - when:
+            key: screen_share.facts.saved
+            is: true
+          title:
+            en-us: 📡 Your room is live!
+            pt-br: 📡 Sua sala está no ar!
+          description:
+            en-us: All done, I saved your changes! Whoever was already watching stays in the room. 🐶
+            pt-br: Prontinho, salvei as mudanças! Quem já estava assistindo continua na sala. 🐶
+        - when:
+            key: screen_share.facts.returned
+            is: true
+          title:
+            en-us: 🖥️ Your room is still open!
+            pt-br: 🖥️ Sua sala continua aberta!
+          description:
+            en-us: Here are its controls again! 🐶
+            pt-br: Aqui estão os controles dela de novo! 🐶
+        - when:
+            key: screen_share.facts.started
+            is: true
+          title:
+            en-us: 📡 Your room is live!
+            pt-br: 📡 Sua sala está no ar!
+          description:
+            en-us: The invite is already in the channel, so just tap **Go to the room** and share your screen! 🐶
+            pt-br: O convite já está no canal, agora é só tocar em **Ir para a sala** e compartilhar a tela! 🐶
+        - when:
+            key: screen_share.facts.started
+            is: false
+          note:
+            en-us: "Room ID: $room"
+            pt-br: "ID da sala: $room"
+      # open: line names -> a CardRow
+      rows:
+        access:
+          description:
+            en-us: "🚪 **Who gets in:** $value"
+            pt-br: "🚪 **Quem entra:** $value"
+        seats:
+          description:
+            en-us: "👥 **Seats:** $value"
+            pt-br: "👥 **Lugares:** $value"
+        password:
+          description:
+            en-us: "🔑 **Password:** $value"
+            pt-br: "🔑 **Senha:** $value"
+        subject:
+          description:
+            en-us: "📝 **Subject:** $value"
+            pt-br: "📝 **Assunto:** $value"
+          when:
+            key: screen_share.facts.subject
+            present: true
+        ends:
+          description:
+            en-us: "⏳ **Ends:** at $value"
+            pt-br: "⏳ **Encerra:** às $value"
+          overrides:
+            - when:
+                key: screen_share.facts.endless
+                is: true
+              description:
+                en-us: "⏳ **Duration:** $value"
+                pt-br: "⏳ **Duração:** $value"
+        room:
+          description:
+            en-us: "🆔 **Room ID:** $value"
+            pt-br: "🆔 **ID da sala:** $value"
+          when:
+            key: screen_share.facts.started
+            is: true
+        link:
+          description:
+            en-us: "📨 **Invite link:** $value"
+            pt-br: "📨 **Link de convite:** $value"
+          when:
+            all:
+              - key: screen_share.facts.started
+                is: true
+              - key: screen_share.facts.access
+                is: approval
+        people:
+          description:
+            en-us: "👀 **In the room now:** $value"
+            pt-br: "👀 **Na sala agora:** $value"
+          when:
+            key: screen_share.facts.started
+            is: true
+          overrides:
+            - when:
+                key: screen_share.facts.headcount
+                is: 0
+              description:
+                en-us: "👀 **In the room now:** Nobody yet"
+                pt-br: "👀 **Na sala agora:** Ninguém ainda"
+    settings:
+      title:
+        en-us: ⚙️ Setting up your room
+        pt-br: ⚙️ Configurando a sua sala
+      description:
+        en-us: Change whatever you like! Whoever is already watching stays in the room.
+        pt-br: Mude o que quiser! Quem já está assistindo continua na sala.
+      overrides:
+        - when:
+            key: screen_share.facts.started
+            is: false
+          description:
+            en-us: Change whatever you like before you start the room!
+            pt-br: Mude o que quiser antes de iniciar a sala!
+      # open: setting names -> a CardRow
+      rows:
+        access:
+          description:
+            en-us: "🚪 **Who gets in**\n> $value"
+            pt-br: "🚪 **Quem entra**\n> $value"
+          placeholder:
+            en-us: Choose who gets in
+            pt-br: Escolha quem entra
+        subject:
+          description:
+            en-us: "📝 **Subject** (optional)\n> $value"
+            pt-br: "📝 **Assunto** (opcional)\n> $value"
+        password:
+          description:
+            en-us: "🔑 **Password** (optional)\n> $value"
+            pt-br: "🔑 **Senha** (opcional)\n> $value"
+        seats:
+          description:
+            en-us: "👥 **Seats**\n> $value"
+            pt-br: "👥 **Lugares**\n> $value"
+          placeholder:
+            en-us: Choose how many
+            pt-br: Escolha quantos
+        duration:
+          description:
+            en-us: "⏳ **Duration**\n> $value"
+            pt-br: "⏳ **Duração**\n> $value"
+          placeholder:
+            en-us: Choose how long
+            pt-br: Escolha quanto tempo
+    limit:
+      title:
+        en-us: ⏳ Your room time for today is up
+        pt-br: ⏳ Seu tempo de sala de hoje acabou
+      description:
+        en-us: On the free plan, everyone gets $hours hours of rooms a day in this server, all rooms added up. Your time comes back $free_at! 🐶
+        pt-br: No plano grátis, cada pessoa tem $hours horas de sala por dia neste servidor, somando todas as salas. O seu tempo volta $free_at! 🐶
+      # open: line names -> a CardRow
+      rows:
+        premium:
+          description:
+            en-us: "**Would you like rooms with no time limit?** $premium\n-# They're part of **Keiko Premium**, coming soon on keikobot.com."
+            pt-br: "**Gostaria de ter salas sem limite de tempo?** $premium\n-# Elas fazem parte do **Keiko Premium**, que chega em breve no keikobot.com."
+
+  # open: text names -> a text, or a table of texts
+  texts:
+    # open: who may enter -> its label
+    access:
+      approval:
+        en-us: You approve each person
+        pt-br: Você aprova cada pessoa
+      invite:
+        en-us: Only the people you pick
+        pt-br: Só quem você escolher
+    # open: who may enter -> what it does, under its label in the select
+    access_hints:
+      approval:
+        en-us: Even with the link, each person asks to come in and you approve them.
+        pt-br: Mesmo com o link, cada pessoa pede para entrar e você aprova.
+      invite:
+        en-us: Only the members and roles you pick get the link.
+        pt-br: Só os membros e os cargos que você escolher recebem o link.
+    # open: how many seats -> its label
+    seats:
+      limited:
+        en-us: Up to $count people
+        pt-br: Até $count pessoas
+      endless:
+        en-us: No limit
+        pt-br: Sem limite
+    # open: how long -> its label
+    durations:
+      hours:
+        en-us: $hours hours
+        pt-br: $hours horas
+      endless:
+        en-us: No limit
+        pt-br: Sem limite
+    ends_in:
+      en-us: $duration, ends at $time
+      pt-br: $duration, encerra às $time
+    ends_early:
+      en-us: $time (what's left of your $hours hours today)
+      pt-br: $time (o que resta das suas $hours horas de hoje)
+    password_set:
+      en-us: With a password
+      pt-br: Com senha
+    no_password:
+      en-us: No password
+      pt-br: Sem senha
+    settings:
+      en-us: Room settings
+      pt-br: Configurações da sala
+    live:
+      en-us: Live room
+      pt-br: Sala ao vivo
+    # open: one or many -> how many are in the room
+    in_room:
+      one:
+        en-us: 1 person in the room
+        pt-br: 1 pessoa na sala
+      other:
+        en-us: $count people in the room
+        pt-br: $count pessoas na sala
+    # open: one or many -> how many people, in words
+    people:
+      one:
+        en-us: 1 person
+        pt-br: 1 pessoa
+      other:
+        en-us: $count people
+        pt-br: $count pessoas
+    # open: what the select picks -> its placeholder
+    choose:
+      members:
+        en-us: Choose members
+        pt-br: Escolha membros
+      roles:
+        en-us: Choose roles
+        pt-br: Escolha cargos
+    # open: part of the modal -> its text
+    password_modal:
+      title:
+        en-us: Room password
+        pt-br: Senha da sala
+      label:
+        en-us: Password
+        pt-br: Senha
+      description:
+        en-us: Whoever joins through the link types it. Leave it empty to remove it.
+        pt-br: Quem entrar pelo link vai digitar. Deixe vazio para tirar a senha.
+      placeholder:
+        en-us: kittens123
+        pt-br: gatinhos123
+    # open: part of the modal -> its text
+    subject_modal:
+      title:
+        en-us: Room subject
+        pt-br: Assunto da sala
+      label:
+        en-us: Subject
+        pt-br: Assunto
+      description:
+        en-us: It shows on the invite in the channel. Leave it empty to remove it.
+        pt-br: Aparece no convite do canal. Deixe vazio para tirar.
+      placeholder:
+        en-us: Minecraft with the crew
+        pt-br: Minecraft com a turma
+
+  # open: list names -> a Records list
+  records:
+    history:
+      title:
+        en-us: 📜 My rooms
+        pt-br: 📜 Minhas salas
+      description:
+        en-us: Your latest rooms in this server. Today you've used $used of your $hours hours!
+        pt-br: Suas últimas salas neste servidor. Hoje você já usou $used das suas $hours horas!
+      empty:
+        en-us: You haven't opened any room here yet. Join a call and use `${context.commands.screen_share}` to open your first one! 🐶
+        pt-br: Você ainda não abriu nenhuma sala por aqui. Entre numa call e use `${context.commands.screen_share}` para abrir a primeira! 🐶
+      overrides:
+        - when:
+            key: screen_share.facts.daily
+            is: false
+          description:
+            en-us: Your latest rooms in this server.
+            pt-br: Suas últimas salas neste servidor.
+      # open: parts of a room's line -> a line template
+      lines:
+        open:
+          en-us: "**$date**\n-# Open now"
+          pt-br: "**$date**\n-# Aberta agora"
+        over:
+          en-us: "**$date**\n-# Lasted $duration, with up to $peak at once"
+          pt-br: "**$date**\n-# Durou $duration, com até $peak ao mesmo tempo"
+        alone:
+          en-us: "**$date**\n-# Lasted $duration"
+          pt-br: "**$date**\n-# Durou $duration"
+
+  # open: response names -> a Response
+  responses:
+    link:
+      title:
+        en-us: 🔗 The room's link
+        pt-br: 🔗 O link da sala
+      description:
+        en-us: "Copy it and send it to whoever you want to invite! Whoever opens it asks $host to come in. 🐶\n```\n$link\n```"
+        pt-br: "É só copiar e mandar para quem você quiser chamar! Quem abrir pede para $host deixar entrar. 🐶\n```\n$link\n```"
+      footer: null
+    guest:
+      title:
+        en-us: 🎟️ Here's your link!
+        pt-br: 🎟️ Aqui está o seu link!
+      description:
+        en-us: Yay! $host invited you to watch together! This link is yours alone and suuuper secret, so don't tell anyone. 🐶
+        pt-br: Eba! $host te chamou para assistir junto! Esse link é só seu e suuuper secreto, então não conte para ninguém. 🐶
+      footer: null
+      overrides:
+        - when:
+            key: screen_share.facts.yours
+            is: true
+          title:
+            en-us: 🖥️ This room is yours!
+            pt-br: 🖥️ Essa sala é sua!
+          description:
+            en-us: This link takes you into the room with all of its controls. Just tap **Go to the room** and share your screen! 🐶
+            pt-br: Esse link te leva para a sala com todos os controles dela. É só tocar em **Ir para a sala** e compartilhar a tela! 🐶
+        - when:
+            key: screen_share.facts.access
+            is: approval
+          description:
+            en-us: Click **Join** below and ask $host to let you in! 🐶
+            pt-br: Clique em **Entrar** abaixo e peça para $host deixar você se juntar! 🐶
+    asked:
+      title:
+        en-us: 🙋 I asked for you!
+        pt-br: 🙋 Já pedi para você!
+      description:
+        en-us: I asked $host to let you watch. As soon as I have an answer, I'll tell you by direct message! 🐶
+        pt-br: Pedi para $host deixar você assistir. Assim que tiver resposta, eu te aviso por mensagem direta! 🐶
+      footer: null
+      overrides:
+        - when:
+            key: screen_share.facts.again
+            is: true
+          description:
+            en-us: I already asked $host a moment ago, so now it's just a matter of waiting. As soon as I have an answer, I'll tell you by direct message! 🐶
+            pt-br: Eu já pedi para $host há pouco, agora é só esperar. Assim que tiver resposta, eu te aviso por mensagem direta! 🐶
+    ask:
+      title:
+        en-us: 🙋 Someone wants to watch!
+        pt-br: 🙋 Alguém quer assistir!
+      description:
+        en-us: $user asked to watch your room in $channel. Should I let them in? 🐶
+        pt-br: $user pediu para assistir à sua sala em $channel. Deixo entrar? 🐶
+      footer: null
+      overrides:
+        - when:
+            all:
+              - key: screen_share.facts.answer
+                is: admitted
+              - key: screen_share.facts.delivered
+                is: false
+          title:
+            en-us: ✅ You let them in!
+            pt-br: ✅ Entrada liberada!
+          description:
+            en-us: I couldn't send $user a direct message, so they can just tap **Join** on the invite again! 🐶
+            pt-br: Não consegui mandar mensagem direta para $user, então é só tocar em **Entrar** no convite de novo! 🐶
+        - when:
+            key: screen_share.facts.answer
+            is: admitted
+          title:
+            en-us: ✅ You let them in!
+            pt-br: ✅ Entrada liberada!
+          description:
+            en-us: I sent $user the room's link by direct message! 🐶
+            pt-br: Mandei o link da sala para $user por mensagem direta! 🐶
+        - when:
+            key: screen_share.facts.answer
+            is: denied
+          title:
+            en-us: 🚪 Request declined
+            pt-br: 🚪 Pedido recusado
+          description:
+            en-us: I told $user it's a no this time.
+            pt-br: Avisei $user que não foi desta vez.
+    admitted:
+      title:
+        en-us: 🎉 You're in!
+        pt-br: 🎉 Você pode entrar!
+      description:
+        en-us: $host let you watch the room in $channel! This link is yours alone, so don't pass it on. 🐶
+        pt-br: $host deixou você assistir à sala em $channel! Esse link é só seu, então não passe para ninguém. 🐶
+      footer: null
+    denied:
+      title:
+        en-us: 🚪 Not this time
+        pt-br: 🚪 Não foi desta vez
+      description:
+        en-us: I'm sorry, but $host didn't let you into the room in $channel this time. Maybe next time! 🐶
+        pt-br: Sinto muito, mas $host não liberou a sua entrada na sala em $channel desta vez. Quem sabe na próxima! 🐶
+      footer: null
+    end:
+      title:
+        en-us: 🛑 End the room now?
+        pt-br: 🛑 Encerrar a sala agora?
+      description:
+        en-us: I'll send everyone who's watching out of the room, and the link will stop working. To open another one later, just use `${context.commands.screen_share}`.
+        pt-br: Eu tiro todo mundo que está assistindo e o link para de funcionar. Para abrir outra depois, é só usar `${context.commands.screen_share}`.
+      tone: danger
+      card: true
+      answers:
+        now:
+          en-us: End room
+          pt-br: Encerrar sala
+        later:
+          en-us: Back
+          pt-br: Voltar
+    ended:
+      title:
+        en-us: 👋 Room ended successfully!
+        pt-br: 👋 Sala encerrada com sucesso!
+      description:
+        en-us: It stayed open for $duration. Whenever you want another one, just use `${context.commands.screen_share}` again! 🐶
+        pt-br: Ela ficou aberta por $duration. Quando quiser outra, é só usar `${context.commands.screen_share}` de novo! 🐶
+    reset:
+      title:
+        en-us: 🔄 Room time reset successfully!
+        pt-br: 🔄 Tempo de sala resetado com sucesso!
+      description:
+        en-us: I gave you back your $hours hours of rooms for today in this server. Just use `${context.commands.screen_share}` from a call to open one! 🐶
+        pt-br: Devolvi as suas $hours horas de sala de hoje neste servidor. É só usar `${context.commands.screen_share}` numa call para abrir uma! 🐶
+    again:
+      title:
+        en-us: 🖥️ You already have a room open
+        pt-br: 🖥️ Você já tem uma sala aberta
+      description:
+        en-us: It's in $channel. If you open a new one, I'll end that one and everyone in it will leave.
+        pt-br: Ela está em $channel. Se você abrir uma nova, eu encerro essa e todo mundo que está nela sai.
+      card: true
+      answers:
+        now:
+          en-us: See the current one
+          pt-br: Ver a atual
+        later:
+          en-us: Open the new one
+          pt-br: Abrir a nova
+
+  # open: error names -> an ErrorBlock
+  errors:
+    unavailable:
+      title:
+        en-us: Screen rooms closed
+        pt-br: Salas de tela fechadas
+      message:
+        en-us: Oops! I can't open screen rooms right now. Please try again later! 🐶
+        pt-br: Ops! Não consigo abrir salas de tela agora. Tente de novo mais tarde! 🐶
+    not_in_call:
+      title:
+        en-us: You're not in a voice channel
+        pt-br: Você não está num canal de voz
+      message:
+        en-us: Oops! Join a voice channel on this server and use `${context.commands.screen_share}` again! 🐶
+        pt-br: Ops! Entre num canal de voz deste servidor e use `${context.commands.screen_share}` de novo! 🐶
+    cannot_post:
+      title:
+        en-us: I can't post here
+        pt-br: Não consigo postar aqui
+      message:
+        en-us: I'm sorry, but I can't post the room's invite here without **$permissions** in this channel. Ask a moderator to give me that, or use `${context.commands.screen_share}` in another channel! 🐶
+        pt-br: Sinto muito, mas não consigo postar o convite da sala aqui sem **$permissions** neste canal. Peça para a moderação me dar isso, ou use `${context.commands.screen_share}` em outro canal! 🐶
+    not_ended:
+      title:
+        en-us: Your room is still open
+        pt-br: Sua sala continua aberta
+      message:
+        en-us: Oops! I couldn't end it right now. Please try again in a moment! 🐶
+        pt-br: Ops! Não consegui encerrar agora. Tente de novo daqui a pouco! 🐶
+    not_owner:
+      title:
+        en-us: Someone else's room
+        pt-br: Sala de outra pessoa
+      message:
+        en-us: I'm sorry, but only whoever opened this room can change it. To get your own, use `${context.commands.screen_share}` from a call! 🐶
+        pt-br: Sinto muito, mas só quem abriu essa sala pode mexer nela. Para ter a sua, use `${context.commands.screen_share}` numa call! 🐶
+    over:
+      title:
+        en-us: Room ended
+        pt-br: Sala encerrada
+      message:
+        en-us: Oops! This room has already ended. To open another one, use `${context.commands.screen_share}` from a call! 🐶
+        pt-br: Ops! Essa sala já terminou. Para abrir outra, use `${context.commands.screen_share}` numa call! 🐶
+    not_invited:
+      title:
+        en-us: Super secret room
+        pt-br: Sala super secreta
+      message:
+        en-us: I'm sorry, but this room is for invited people only! Want to watch too? Tap **Ask to watch** and I'll check with $host! 🐶
+        pt-br: Sinto muito, mas essa sala é só para convidados! Quer assistir também? Toque em **Pedir para assistir** e eu pergunto para $host! 🐶
+    dms_closed:
+      title:
+        en-us: I couldn't ask
+        pt-br: Não consegui pedir
+      message:
+        en-us: I'm sorry, but $host has direct messages closed. Ask them nicely to let you in from the room's settings! 🐶
+        pt-br: Sinto muito, mas $host está com as mensagens diretas fechadas. Peça gentilmente para essa pessoa te liberar nas configurações da sala! 🐶
+
+  # open: button names -> a CommandButton
+  buttons:
+    enter:
+      label:
+        en-us: Join
+        pt-br: Entrar
+      emoji: 👀
+    copy:
+      label:
+        en-us: Copy link
+        pt-br: Copiar link
+      emoji: 🔗
+    go:
+      label:
+        en-us: Go to the room
+        pt-br: Ir para a sala
+      emoji: 🎬
+    start:
+      label:
+        en-us: Start room
+        pt-br: Iniciar sala
+      style: primary
+      emoji: 📡
+    history:
+      label:
+        en-us: My rooms
+        pt-br: Minhas salas
+      emoji: 📜
+    reset:
+      label:
+        en-us: Reset room time
+        pt-br: Resetar tempo de sala
+      emoji: 🔄
+    end:
+      label:
+        en-us: End room
+        pt-br: Encerrar sala
+      style: danger
+      emoji: 🛑
+    ask:
+      label:
+        en-us: Ask to watch
+        pt-br: Pedir para assistir
+      emoji: 🙋
+    admit:
+      label:
+        en-us: Approve
+        pt-br: Aprovar
+      style: success
+    deny:
+      label:
+        en-us: Decline
+        pt-br: Recusar
+      style: danger

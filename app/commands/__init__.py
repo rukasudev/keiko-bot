@@ -12,6 +12,7 @@ from app.commands import (
     reaction_roles,
     report,
     roles,
+    screen_share,
     setup,
     stream_elements,
     support,
@@ -41,6 +42,7 @@ COMMANDS: tuple[Command, ...] = (
     report.COMMAND,
     support.COMMAND,
     translate.COMMAND,
+    screen_share.COMMAND,
     clear_messages.COMMAND,
     admin.COMMAND,
 )

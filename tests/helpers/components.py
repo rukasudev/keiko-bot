@@ -78,12 +78,13 @@ def option_blocks(message):
 
 
 def button_beside(message, wanted):
-    """The button beside the row of `message` whose text holds `wanted`."""
+    """The button beside the row of `message` whose text holds `wanted`, the button a
+    routed one wraps included."""
     return next(
-        item.accessory
+        wrapped(item.accessory)
         for item in walk_items(message.view)
         if isinstance(item, discord.ui.Section)
-        and isinstance(item.accessory, discord.ui.Button)
+        and isinstance(wrapped(item.accessory), discord.ui.Button)
         and wanted
         in "\n".join(
             child.content

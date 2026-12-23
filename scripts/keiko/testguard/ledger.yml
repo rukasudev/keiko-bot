@@ -2317,3 +2317,127 @@ entries:
   guarantee: no server goes uncounted
   broke: the server went first and its count after it, through the queue that may drop an
     event, so a failed write lost the server from the total for good.
+- id: pb-337
+  test: tests/behavioral/regressions/test_screen_share.py::test_letting_a_member_in_says_the_link_went_by_direct_message
+  guarantee: the link reaches the member by direct message, the channel never carries it,
+    and the owner's answer never names the channel as where it went.
+  broke: '(rooms round 3, discord-15): after Bia let Duda in from her direct messages, Keiko
+    answered "Mandei para @Duda o link da sua sala em #geral", which reads as the link posted
+    in #geral, while it went to Duda by direct message.'
+- id: pb-338
+  test: tests/behavioral/regressions/test_screen_share.py::test_the_owner_who_taps_entrar_on_the_invite_gets_their_own_way_in
+  guarantee: Entrar answers the room's owner privately with Ir para a sala, on a link that
+    enters as the owner.
+  broke: '(rooms round 10): in a room whoever asks may enter, Entrar on the invite was a link
+    to the room''s public page, so Keiko never learned who tapped it; Bia, who opened the
+    room, missed her own card above the invite, tapped Entrar and landed on the join screen,
+    knocking on her own room as a viewer.'
+- id: pb-339
+  test: tests/behavioral/regressions/test_screen_share.py::test_a_room_nobody_shares_in_closes_as_idle_and_counts_only_until_then
+  guarantee: a room the service closes because nobody was sharing says so on its invite, in
+    words of its own, and counts only until it closed, so the member opens a room again the
+    same day.
+  broke: '(rooms, the maintainer''s day limit): a room left open overnight with nothing happening
+    ran until it expired and counted 4 h 20 min of the next day, so /tela answered "Seu tempo
+    de sala de hoje acabou" that afternoon; the rooms service never closed a room nobody used,
+    and the bot had no words for it.'
+- id: pb-340
+  test: tests/behavioral/regressions/test_screen_share.py::test_a_late_report_never_opens_the_invite_of_a_room_that_ended
+  guarantee: once a room ended, its invite keeps saying so whatever arrives after.
+  broke: '(rooms round 20): the rooms service tries a report again when the bot did not take
+    it, so how a room was could arrive after its end, and the invite of the ended room went
+    back to offering Entrar and stayed so.'
+- id: pb-341
+  test: tests/behavioral/regressions/test_screen_share.py::test_my_rooms_counts_every_room_of_the_day_even_the_ones_it_does_not_list
+  guarantee: Minhas salas tells the room time of the whole day, however many rooms it lists.
+  broke: '(rooms round 20, the review): with twelve rooms of 20 minutes in one day, Minhas
+    salas said "Hoje você já usou 3 h 20 min", the time of the ten rooms it lists, while the
+    day''s limit counted the 4 hours of all twelve.'
+- id: pb-342
+  test: tests/behavioral/regressions/test_screen_share.py::test_the_settings_open_with_more_people_let_in_than_a_select_shows
+  guarantee: the settings open showing the first people Discord has room for, and saving a
+    change to them keeps everyone the select does not show.
+  broke: '(rooms round 20, the review): each member the owner lets in joins the room''s list,
+    and Editar put all of them in the member select, which Discord takes 25 of, so past the
+    25th the settings no longer opened.'
+- id: pb-343
+  test: tests/test_screen_share.py::test_the_room_page_names_the_buttons_keiko_draws
+  guarantee: a button the page names on Discord is one Keiko draws, by its name.
+  broke: '(rooms round 20, the review): the room''s page sent the owner to Configurar and
+    a visitor to Pedir para assistir on the room''s message, and that message held neither:
+    the owner''s button is Editar, and Pedir para assistir comes in the answer to Entrar.'
+- id: pb-344
+  test: tests/behavioral/regressions/test_screen_share.py::test_letting_in_a_member_with_closed_messages_says_the_link_did_not_go
+  guarantee: the owner reads that the link went only when it did, and otherwise what the member
+    does to come in.
+  broke: '(writing review before the rooms PR): Duda''s direct messages were closed, so her
+    link never reached her, and Keiko still told Bia "Mandei o link da sala para @Duda por
+    mensagem direta!".'
+- id: pb-345
+  test: tests/behavioral/regressions/test_screen_share.py::test_the_invite_of_picked_people_tells_no_one_to_ask_for_the_password
+  guarantee: the invite speaks of the password only where someone needs it.
+  broke: '(writing review before the rooms PR): a room with a password turned into one of
+    picked people still read "🔑 Tem senha! Peça para @Bia" on its invite, while the service
+    asks no picked person for it and lets nobody else try.'
+- id: pb-346
+  test: tests/behavioral/regressions/test_screen_share.py::test_a_press_on_the_invite_goes_on_with_the_flow_of_its_command
+  guarantee: /tela and the presses on its invite are one flow, told on one log card.
+  broke: (new with the flows) the invite is posted to the channel, so Discord says of no interaction
+    on it, and a press on it was a log card of its own.
+- id: pb-347
+  test: tests/behavioral/regressions/test_screen_share.py::test_a_room_the_service_did_not_end_stays_open_and_its_owner_is_told
+  guarantee: a room is over for Keiko only when the service ended it or no longer has it,
+    and the owner can try again on the same question.
+  broke: '(architecture review before the rooms PR): with the rooms service not answering,
+    Encerrar sala told Bia "Essa sala fechou" and closed the invite, while everyone inside
+    went on watching her screen and tapping Encerrar sala again said the room was over.'
+- id: pb-348
+  test: tests/behavioral/regressions/test_screen_share.py::test_tela_where_keiko_cannot_post_says_which_permission_is_missing
+  guarantee: /tela names the missing permission before the room is set up, and again when
+    it was lost before Iniciar sala.
+  broke: '(architecture review before the rooms PR): in a channel where Keiko may not send
+    messages, Iniciar sala left the card as it was, with dead buttons and no word about it.'
+- id: pb-349
+  test: tests/behavioral/regressions/test_screen_share.py::test_a_room_keiko_could_not_keep_leaves_no_room_and_no_invite
+  guarantee: a start that fails half way takes back what it did and tells the member.
+  broke: '(architecture review before the rooms PR): with the database failing right after
+    the invite was posted, the room and its invite stayed live with no record of them, so
+    nothing could ever close or redraw it, and Bia read nothing.'
+- id: pb-350
+  test: tests/behavioral/regressions/test_screen_share.py::test_the_open_room_goes_on_when_the_new_one_cannot_be_created
+  guarantee: the open room ends only once the new one is up.
+  broke: '(architecture review before the rooms PR): Abrir a nova ended the open room before
+    the service created the new one, so with the service failing Bia lost both.'
+- id: pb-351
+  test: tests/behavioral/regressions/test_screen_share.py::test_the_invite_of_a_room_opened_in_a_thread_closes_with_it
+  guarantee: the invite follows its room in a thread, listed or archived.
+  broke: '(architecture review before the rooms PR): discord.py''s `get_channel` finds no
+    thread, so the invite of a room opened in one never changed again and offered Entrar for
+    good.'
+- id: pb-352
+  test: tests/behavioral/regressions/test_screen_share.py::test_a_room_whose_end_was_never_reported_closes_when_someone_finds_it_gone
+  guarantee: the first person the service answers that the room is gone closes its record
+    and its invite.
+  broke: '(architecture review before the rooms PR): with the bot down when the room ended,
+    its last report was lost; the room stayed open in Keiko''s record, the invite kept Entrar,
+    /tela said there was a room open and the day''s time went on until the room''s latest
+    end.'
+- id: pb-353
+  test: tests/behavioral/regressions/test_screen_share.py::test_discord_failing_on_the_invite_does_not_hide_that_the_room_ended
+  guarantee: an invite Discord cannot change now never stops the answer to who asked.
+  broke: '(architecture review before the rooms PR): Discord answering 503 when the invite
+    was drawn again stopped Encerrar sala half way: the room had ended and Bia still saw the
+    question.'
+- id: pb-354
+  test: tests/behavioral/regressions/test_screen_share.py::test_two_people_let_in_at_once_are_both_on_the_list
+  guarantee: an approval adds one person, whatever the list holds.
+  broke: '(architecture review before the rooms PR): each approval read the room''s list and
+    wrote it back whole, so of two at once the second erased the first, and Entrar refused
+    someone Bia had let in.'
+- id: pb-355
+  test: tests/behavioral/regressions/test_screen_share.py::test_saving_the_settings_keeps_who_was_let_in_while_they_were_open
+  guarantee: Confirmar adds and takes off only who was changed on the card, whatever happened
+    to the list since it opened.
+  broke: '(the service''s review before the rooms PR): Confirmar sent the list of people as
+    it was when the settings opened plus the change made there, so someone Bia had let in
+    meanwhile left the list and had to ask again.'
