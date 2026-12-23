@@ -3447,12 +3447,12 @@ catalog.yml/EventDeclaration.version:
   en-us: Versions the event's props; every envelope carries it as `v`.
   pt-br: Versiona as props do evento; todo envelope leva a versão como `v`.
 catalog.yml/EventDeclaration.collection:
-  en-us: 'Says where the event lands: `changes` written at once and kept, `activity` and `interactions`
-    in the writer''s batch for their TTL, `commands` in the writer''s batch and kept, `none`
-    counted with no document.'
-  pt-br: 'Diz onde o evento vai parar: `changes` é gravado na hora e guardado, `activity`
-    e `interactions` vão no lote do writer pelo TTL delas, `commands` vai no lote do writer
-    e é guardado, e `none` é contado sem documento.'
+  en-us: 'Says where the event lands: `changes` at once and `commands` in the writer''s batch,
+    both for 400 days, `activity` and `interactions` in the batch for their TTL, `none` counted
+    with no document.'
+  pt-br: 'Diz onde o evento vai parar: `changes` na hora e `commands` no lote do writer, os
+    dois por 400 dias, `activity` e `interactions` no lote pelo TTL delas, e `none` é contado
+    sem documento.'
 catalog.yml/EventDeclaration.description:
   en-us: Says what happened, for whoever reads the data; no code reads it.
   pt-br: Diz o que aconteceu, para quem lê os dados; nenhum código lê isto.

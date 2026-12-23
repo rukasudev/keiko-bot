@@ -35,6 +35,19 @@ class Schedules(Repository):
         """Every schedule of `kind`."""
         return await self._collection.find({"kind": kind}).to_list()
 
+    async def find_schedules_of(self, kind: str, owner: Any) -> list[Document]:
+        """Every schedule of `kind` about something of `owner`, its id
+        `<kind>:<owner>:...`."""
+        return await self._collection.find(_of(kind, owner)).to_list()
+
+    async def delete_schedules_of(self, kind: str, owner: Any) -> int:
+        """Delete the schedule of `kind` about `owner` and every one about something of
+        it."""
+        result = await self._collection.delete_many(
+            {"$or": [{"_id": schedule_id(kind, owner)}, _of(kind, owner)]}
+        )
+        return result.deleted_count
+
     async def find_schedules_by_reminder(
         self, reminder_id: Any, kind: str | None = None
     ) -> list[Document]:
@@ -120,3 +133,8 @@ class Schedules(Repository):
         """Delete the schedule saved under `schedule_id`."""
         result = await self._collection.delete_one({"_id": schedule_id})
         return result.deleted_count
+
+
+def _of(kind: str, owner: Any) -> dict[str, Any]:
+    first = schedule_id(kind, owner, "")
+    return {"_id": {"$gte": first, "$lt": first[:-1] + ";"}}

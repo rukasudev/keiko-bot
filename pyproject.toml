@@ -58,6 +58,7 @@ files = [
     "app/integrations/loki.py",
     "app/integrations/r2.py",
     "app/core/replies.py",
+    "app/core/retention.py",
     "app/core/ladder.py",
     "app/core/tallies.py",
     "app/core/cooldowns.py",

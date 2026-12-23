@@ -41,7 +41,7 @@ events:
   command.finished:
     version: 1
     collection: commands
-    description: One run ended, kept for good, one document per run; a run is a slash command, a context menu, a prefix command, a routed message action or a form session, and it names how it started, how it ended and, for a session, where it stopped, never a value typed.
+    description: One run ended, kept 400 days, one document per run; a run is a slash command, a context menu, a prefix command, a routed message action or a form session, and it names how it started, how it ended and, for a session, where it stopped, never a value typed.
     recorded_in: app/core/events.py — Events.on_app_command_completion; app/core/errors.py — Errors.on_app_command_error; app/core/dispatch.py — message_sent, for a prefix command; app/ui/message_actions.py — MessageActionButton.callback and refuse_member; app/forms/discord/observability.py — close_journey, for a form session
     actor: user
     props:
@@ -457,6 +457,14 @@ events:
     lifetime:
       # open: lifetime paths -> $ts or null
       set: {removed_at: $ts}
+
+  guild.forgotten:
+    version: 1
+    collection: none
+    description: Everything a guild left behind was erased, 400 days after it removed the bot; only the count stays.
+    recorded_in: app/core/retention.py — erase_expired
+    actor: job
+    scope: keiko
 
   guild.greeting_sent:
     version: 1

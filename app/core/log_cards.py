@@ -16,6 +16,7 @@ from urllib.parse import quote
 
 import discord
 
+from app.constants import Commands as commands_constants
 from app.constants import DiscordLimits, LogChannels, Observability, ViewConstants
 from app.core import design, markdown
 from app.core.commands import message_action
@@ -912,7 +913,10 @@ def server_since_start(timeline: Timeline) -> NamedCard:
     card_row(
         card.container, "\n".join(lines) or markdown.secondary("Nothing recorded yet")
     )
-    card_footer(card.container, "• Changes and commands are kept for good.")
+    kept = (
+        f"• Changes and commands are kept for {commands_constants.RETENTION_DAYS} days."
+    )
+    card_footer(card.container, kept)
     return card
 
 

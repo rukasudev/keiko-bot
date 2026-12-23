@@ -2,8 +2,9 @@
 Keiko recorded.
 
 Over a throwaway replica set where nine servers' stories were recorded through the
-analytics writer, each of the seven questions returns exactly the servers its story
-says, in order and with its counts, never the operator's own server. Without Mongo:
+analytics writer, each question returns exactly the servers its story says, in order
+and with its counts, never the operator's own server, but in the totals, which name
+none. Without Mongo:
 every query a question sends only reads, production is refused without the
 maintainer's OK and read only from its own URL, and the data dictionary of the
 `keiko-data` skill names every collection and every value an answer is read by.
@@ -696,3 +697,18 @@ def test_the_values_keiko_refused_only_when_asked(stories, capsys):
         ("custom_link", "link-not-recognized", "www twitch", 1),
     ]
     assert "events.interactions (90 days)" in answer["read"]
+
+
+@pytest.mark.mongo
+def test_how_many_joined_left_and_turned_a_feature_on(stories, capsys):
+    answer = asked(capsys, stories, "totals")
+
+    months = block(answer, 1)
+    assert [
+        sum(month[name] for month in months) for name in ("joined", "left", "turned_on")
+    ] == [9, 5, 7]
+    assert [(row["feature"], row["turned_on"]) for row in block(answer, 2)][:2] == [
+        ("notifications_twitch", 2),
+        ("welcome_messages", 2),
+    ]
+    assert "analytics.keiko, " in answer["read"], "kept for good"

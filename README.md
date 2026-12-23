@@ -317,7 +317,7 @@ access pattern:
 |---|---|
 | `keiko` | Keiko as a whole: settings, integrations, the accounts it follows, schedules |
 | `guild` | What belongs to a server: settings, each feature's document, members, XP, posted messages |
-| `events` | What happened: changes, kept forever, activity and interactions for 90 days, and one document per command run |
+| `events` | What happened: changes and one document per command run, for 400 days, activity and interactions for 90 |
 | `analytics` | Numbers derived from the events, written only by the analytics writer |
 | `traces` | Runs kept for debugging, 30 days |
 | `migrations` | The ledger and the runner's lock |
@@ -365,8 +365,8 @@ Keiko records four different things, each in its own place:
 | Kind | Question | Where | For how long |
 |---|---|---|---|
 | Operational | Is it healthy? | Prometheus, read by Grafana | Grafana's retention |
-| Product analytics | How do servers use Keiko? | `events.*` and `analytics.*` in MongoDB | Raw 90 days, runs forever |
-| Changes | Who changed what, and when? | `events.changes`, written right away, never in batches | Forever |
+| Product analytics | How do servers use Keiko? | `events.*` and `analytics.*` in MongoDB | Raw 90 days, runs 400 days |
+| Changes | Who changed what, and when? | `events.changes`, written right away, never in batches | 400 days |
 | Debugging | Why did it break? | Grafana Cloud Loki and hourly files in Cloudflare R2 | 14 days and 90 days |
 
 ```mermaid

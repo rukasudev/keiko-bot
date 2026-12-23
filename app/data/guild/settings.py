@@ -18,12 +18,17 @@ class Settings(Repository):
         stored = await self._collection.find_one({"_id": str(guild_id)})
         return None if stored is None else _flat(stored)
 
-    async def find_guild_ids_with_settings(self, guild_ids: Sequence[Any]) -> set[str]:
-        """The ids among `guild_ids` that have a server document."""
-        found = self._collection.find(
-            {"_id": {"$in": [str(guild_id) for guild_id in guild_ids]}}, {"_id": True}
-        )
+    async def find_present_ids(self) -> set[str]:
+        """The servers recorded as having Keiko."""
+        found = self._collection.find({"state.present": True}, {"_id": True})
         return {str(document["_id"]) async for document in found}
+
+    async def find_ids_left_before(self, moment: datetime, limit: int) -> list[str]:
+        """At most `limit` servers Keiko left at `moment` or before and never came back
+        to, the longest gone first."""
+        found = self._collection.find(_left_before(moment), {"_id": True})
+        found = found.sort("state.left_at", 1).limit(limit)
+        return [str(document["_id"]) async for document in found]
 
     async def record_join(
         self,
@@ -35,18 +40,19 @@ class Settings(Repository):
     ) -> Any:
         """Keiko is in the server called `name` from now, owned by `owner_id` and added
         by `added_by`, none when unknown; `options` only where the server has none
-        saved."""
+        saved. A server Discord cannot show has no name, and keeps the name and the
+        owner of before."""
         now = datetime.now(tz=timezone.utc)
         joined: dict[str, Any] = {
             "$set": {
-                "state.owner_id": str(owner_id),
-                "state.name": name,
                 "state.present": True,
                 "state.joined_at": now,
                 "updated_at": now,
             },
             "$setOnInsert": {"options": dict(options), "created_at": now},
         }
+        shown = {"state.owner_id": str(owner_id), "state.name": name}
+        joined["$set" if name else "$setOnInsert"].update(shown)
         if added_by is None:
             joined["$unset"] = {"state.added_by": ""}
         else:
@@ -62,6 +68,20 @@ class Settings(Repository):
             {"_id": str(guild_id)},
             {"$set": {"state.present": False, "state.left_at": now, "updated_at": now}},
         )
+
+    async def is_left_before(self, guild_id: Any, moment: datetime) -> bool:
+        """Whether Keiko left the server at `moment` or before and never came back."""
+        found = await self._collection.find_one(
+            {"_id": str(guild_id), **_left_before(moment)}, {"_id": True}
+        )
+        return found is not None
+
+    async def delete_left(self, guild_id: Any, moment: datetime) -> int:
+        """Forget the server while it is still one Keiko left at `moment` or before."""
+        result = await self._collection.delete_one(
+            {"_id": str(guild_id), **_left_before(moment)}
+        )
+        return result.deleted_count
 
     async def set_name(self, guild_id: Any, name: str) -> Any:
         """The server is called `name` from now."""
@@ -122,6 +142,10 @@ class Settings(Repository):
     async def find_every_server(self) -> list[Document]:
         """Every server document Keiko recorded, the ones it left included."""
         return [_flat(stored) async for stored in self._collection.find({})]
+
+
+def _left_before(moment: datetime) -> dict[str, Any]:
+    return {"state.present": False, "state.left_at": {"$lte": moment}}
 
 
 def _flat(stored: Mapping[str, Any]) -> Document:

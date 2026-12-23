@@ -7,8 +7,8 @@ how to add a metric to a new feature (usually: you do not have to).
 | Kind | Question it answers | Where it lives | Retention | Lossy |
 |---|---|---|---|---|
 | **Operational** | Is the system healthy? | Prometheus → Grafana (`app/core/metrics.py`, `app/core/monitoring.py`) | Grafana's | yes |
-| **Product analytics** | How do people use Keiko? | `events.activity`, `events.interactions`, `events.commands` (one per run), the `analytics` database (this document) | 90d raw, runs for good, counters 13mo | **yes, by design** |
-| **Changes** | Who changed what, when? | `events.changes` (`analytics.record`) | permanent | **no** |
+| **Product analytics** | How do people use Keiko? | `events.activity`, `events.interactions`, `events.commands` (one per run), the `analytics` database (this document) | 90d raw, runs 400d, a server's counters 13mo, Keiko's own for good | **yes, by design** |
+| **Changes** | Who changed what, when? | `events.changes` (`analytics.record`) | 400d | **no** |
 | **Debug** | Why did it break? | Grafana Cloud Loki + the hourly files in R2 (`docs/releasing.md`, "Reading the logs") | Loki 14d, files 90d | yes |
 
 This page is for whoever adds an event, a metric or a log call. Where each
@@ -66,14 +66,18 @@ The catalog's `collection` decides what happens next:
 
 | `collection` | written | kept |
 |---|---|---|
-| `changes` | at once, by `record` (a thread of its own; `await analytics.written()` waits for it on the loop) | for good |
+| `changes` | at once, by `record` (a thread of its own; `await analytics.written()` waits for it on the loop) | 400 days (the nightly pass of `app/core/retention.py`) |
 | `activity`, `interactions` | by the writer, in the batch `Analytics` (`app/core/jobs.py`) drains every few seconds | 90 days (TTL on `ts`) |
-| `commands` | by the writer, in the same batch | for good, erased by Forget analytics on a server's `/admin` card |
+| `commands` | by the writer, in the same batch | 400 days, the same way; erased by Forget analytics on a server's `/admin` card |
 | `none` | no document | the writer's counts only |
 
 Every event, document or not, goes to the queue and is counted by the writer.
-`value.delivered` is the one `none` event: one per welcome, role or notice, a
-count with no document.
+One does not: `guild.forgotten` is counted by `analytics_writer.count_at_once`, whose
+failed write raises, because the queue may drop an event and nothing is left to count
+an erased server by.
+The `none` events have no document: `value.delivered`, one per welcome, role or
+notice, and `guild.forgotten`, one per server erased 400 days after it removed Keiko,
+which names no server (`docs/data-model.md`, "How long Keiko keeps it").
 
 Inside a form nobody calls `record`. `decide` (`app/forms/form/form.py`)
 returns the events of each decision in `Decision.analytics`, and
@@ -147,7 +151,7 @@ row beside it. The panel's History button reads one cog's changes
 inspection every feature's (`find_changes(guild_id)`, `commands.records.changes`),
 and the /setup History the whole server's, its settings' included, in one query. Either History lists at most
 `EVENTS_HISTORY_READ_LIMIT` (200) changes, the newest: an older change stays in
-`events.changes`, kept for good, but no History shows it. A server setting changed on the /setup
+`events.changes`, kept 400 days, but no History shows it. A server setting changed on the /setup
 settings screen is a `config.changed` with `cog: settings` and
 `changed_keys: [<the key>]`. The history names each line by its lifecycle key
 (`cogs.lifecycle_key(type)` → `commands.records.history.record.<key>`), and a change
@@ -257,7 +261,7 @@ or changes meaning.
 
 ### One run, one document
 
-Every run of a command ends in one `command.finished`, kept for good in
+Every run of a command ends in one `command.finished`, kept 400 days in
 `events.commands`: a slash command, a context menu, a prefix command, a routed
 message action, or a form session (a setup or a panel). It says:
 
@@ -320,7 +324,7 @@ other string `ANALYTICS_MAX_VALUE_LENGTH` (64), and a document keeps at most
 `ANALYTICS_MAX_PROPS` (16) props (`sanitize_props`).
 
 Forget analytics, on a server's `/admin` card, erases every analytics record of a guild
-(`admin.forget_guild`): its events (`events.*`, its runs in `events.commands`
+(`admin.forget_guild`, over the analytics part of what `retention.places` finds): its events (`events.*`, its runs in `events.commands`
 included, and the raw events, audit rows and
 block records of before), its counts and lifetime (and the buckets and profile of
 before) and its runs. It writes what the queue still holds first (the events, the
