@@ -1,6 +1,6 @@
 import type { ClientMessage, Quality } from "../protocol";
 import { MUSIC, keepsSound, openCapture, recordsPage, requestFor, settleFocus, swapSound, tabSoundRequest, warningOf, type FocusControl, type Request, type Support, type Surface, type Warning } from "./capture";
-import { Expected, FORMAT, Fit, MODES, SOUND_BITRATE, Slow, Squeeze, degradationOf, encodingOf, expectedOf, inOrder, isShort, slowed, together, withMusic, withStart, type Degradation, type Falls, type Format, type Picture, type Sending, type Sent } from "./quality";
+import { Expected, FORMAT, Fit, MODES, SOUND_BITRATE, Slow, Squeeze, degradationOf, encodingOf, expectedOf, inOrder, isShort, slowed, together, withMusic, withRates, type Degradation, type Falls, type Format, type Picture, type Sending, type Sent } from "./quality";
 
 export type Level = "good" | "unstable" | "poor";
 
@@ -241,7 +241,7 @@ export class OwnerMedia {
       return this.encode(connection, connection.height);
     }
     if (data.sdp?.type === "answer") {
-      await connection.pc.setRemoteDescription({ type: "answer", sdp: withStart(withMusic(data.sdp.sdp ?? ""), this.quality) });
+      await connection.pc.setRemoteDescription({ type: "answer", sdp: withRates(withMusic(data.sdp.sdp ?? ""), this.quality) });
       for (const candidate of connection.pending.splice(0)) await connection.pc.addIceCandidate(candidate).catch(() => {});
       await this.encode(connection);
     } else if (data.candidate) {

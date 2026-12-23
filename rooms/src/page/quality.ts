@@ -63,6 +63,7 @@ export const MODES: Record<Quality, Mode> = {
 };
 
 export const RELAYED = { height: 720, fps: 30, bitrate: 2_500_000 } as const;
+export const CEILING_KBPS = 12_000;
 export const DEGRADATION = "maintain-resolution";
 const FAST_FPS = 60;
 const SLOW_BITRATE = 400_000;
@@ -126,8 +127,8 @@ export function startKbps(quality: Quality): number {
   return Math.min(MODES[quality].bitrate, RELAYED.bitrate) / 1000;
 }
 
-export function withStart(sdp: string, quality: Quality): string {
-  return formatted(sdp, "video", VIDEO_CODECS, { "x-google-start-bitrate": startKbps(quality) });
+export function withRates(sdp: string, quality: Quality): string {
+  return formatted(sdp, "video", VIDEO_CODECS, { "x-google-start-bitrate": startKbps(quality), "x-google-max-bitrate": CEILING_KBPS });
 }
 
 export function withMusic(sdp: string): string {

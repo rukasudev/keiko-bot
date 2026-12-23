@@ -324,6 +324,13 @@ need to share again:
 Without the variable the group does not show and the room ignores the request, so
 production, whose `[env.production.vars]` leave it out, never offers them.
 
+The owner's page compresses one black frame as soon as it opens (`warmEncoder`, in
+`rooms/src/page/warm.ts`), because the first use of the graphics card's encoder in a
+browser that was just opened takes more than a second, and the first picture would wait
+for it. Each connection also declares its highest bitrate (`CEILING_KBPS`, in
+`rooms/src/page/quality.ts`): without it Chrome checks the line only up to 5 Mb/s at the
+start, and the picture takes seconds to reach the mode's own bitrate.
+
 On a slow connection the owner's browser sends that viewer a smaller picture, each
 connection on its own (`Fit`, in `rooms/src/page/quality.ts`): after a connection's first
 10 seconds, three readings in a row (6 seconds) held back by the network take 1080p to

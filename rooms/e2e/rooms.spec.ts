@@ -104,6 +104,31 @@ test("a guest receives the owner's screen", async ({ browser }) => {
   await guest.context.close();
 });
 
+test("the owner's page wakes the video encoder before a screen is chosen, and a guest's page leaves it alone", async ({ browser }) => {
+  const WOKEN = () => {
+    const held = window as Window & { woken?: string[] };
+    held.woken = [];
+    Object.assign(window, {
+      VideoEncoder: class {
+        static isConfigSupported = async (config: VideoEncoderConfig): Promise<VideoEncoderSupport> => ({ supported: true, config });
+        configure = ({ codec, width, height }: VideoEncoderConfig) => held.woken!.push(`${codec} ${width}x${height}`);
+        encode = () => held.woken!.push("frame");
+        flush = async () => {};
+        close = () => held.woken!.push("closed");
+      },
+    });
+  };
+  const woken = (page: Page) => page.evaluate(() => (window as Window & { woken?: string[] }).woken);
+  const room = await openRoom({ quality: "1080p60" });
+  const owner = await ownerPage(browser, room, true, (page) => page.addInitScript(WOKEN));
+  await expect.poll(() => woken(owner.page)).toEqual(["avc1.64002A 1920x1080", "frame", "closed"]);
+
+  const guest = await guestPage(browser, await link(room, "guest", "1500000000000000005", "Bia"), (page) => page.addInitScript(WOKEN));
+  await guest.page.locator("#app[data-view=room]").waitFor();
+  expect(await woken(guest.page)).toEqual([]);
+  await Promise.all([owner.context.close(), guest.context.close()]);
+});
+
 test("closing the browser's picker says nothing went out before the first share, and that the screen goes on after it", async ({ browser }) => {
   const room = await openRoom();
   const { page, context } = await ownerPage(browser, room);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { QUALITIES } from "../src/protocol";
 import {
+  CEILING_KBPS,
   DEGRADATION,
   MODES,
   RELAYED,
@@ -22,7 +23,7 @@ import {
   startKbps,
   together,
   withMusic,
-  withStart,
+  withRates,
   type Line,
   type Picture,
   type Sending,
@@ -99,14 +100,20 @@ describe("the start of a connection", () => {
     expect(startKbps(quality)).toBe(2500);
   });
 
-  it("writes the start rate on every video codec of the answer, adding the line a codec lacks, and leaves the repair streams and the sound alone", () => {
-    const tuned = lines(withStart(ANSWER, "1080p60"));
-    expect(tuned.slice(tuned.indexOf("a=rtpmap:96 VP8/90000"), tuned.indexOf("a=rtpmap:96 VP8/90000") + 2)).toEqual(["a=rtpmap:96 VP8/90000", "a=fmtp:96 x-google-start-bitrate=2500"]);
-    expect(tuned).toContain("a=fmtp:98 profile-id=0;x-google-start-bitrate=2500");
+  it("writes the start rate and the ceiling on every video codec of the answer, adding the line a codec lacks, and leaves the repair streams and the sound alone", () => {
+    const tuned = lines(withRates(ANSWER, "1080p60"));
+    expect(tuned.slice(tuned.indexOf("a=rtpmap:96 VP8/90000"), tuned.indexOf("a=rtpmap:96 VP8/90000") + 2)).toEqual(["a=rtpmap:96 VP8/90000", "a=fmtp:96 x-google-start-bitrate=2500;x-google-max-bitrate=12000"]);
+    expect(tuned).toContain("a=fmtp:98 profile-id=0;x-google-start-bitrate=2500;x-google-max-bitrate=12000");
     expect(tuned).toContain("a=fmtp:97 apt=96");
     expect(tuned).toContain("a=fmtp:111 minptime=10;useinbandfec=1");
-    expect(withStart(withStart(ANSWER, "1080p60"), "1080p60")).toBe(withStart(ANSWER, "1080p60"));
+    expect(withRates(withRates(ANSWER, "1080p60"), "1080p60")).toBe(withRates(ANSWER, "1080p60"));
     expect(tuned.length).toBe(lines(ANSWER).length + 1);
+  });
+});
+
+describe("the ceiling of a connection", () => {
+  it.each(QUALITIES)("stays above the rate of %s, so the first check of the line reaches it", (quality) => {
+    expect(CEILING_KBPS).toBeGreaterThan(MODES[quality].bitrate / 1000);
   });
 });
 

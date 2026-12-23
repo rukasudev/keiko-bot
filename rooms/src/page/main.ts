@@ -37,6 +37,7 @@ import {
   type State,
   type View,
 } from "./view";
+import { warmEncoder } from "./warm";
 
 const LANG_KEY = "keiko-rooms-lang";
 const IDLE_AFTER = 3500;
@@ -540,6 +541,7 @@ function welcome(message: Extract<ServerMessage, { t: "welcome" }>): void {
   if (message.role === "owner") {
     if (message.token) Object.assign(S, { token: message.token, link: loginOf(message.token, roomId, Date.now() / 1000) } satisfies Partial<State>);
     if (S.token) store(OWNER_KEY, S.token);
+    if (!owner && S.abilities.canShare) void warmEncoder(message.room.quality);
     owner ??= new OwnerMedia(send, message.room.quality, mediaChanged, () => notify(text("notice.lowered")), S.tests);
     void owner.setQuality(message.room.quality);
     owner.closeAll();
