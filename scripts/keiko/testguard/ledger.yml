@@ -2296,3 +2296,24 @@ entries:
   broke: a group listed five commands and the rest was `And N more in the thread`, so on a
     busy day some servers were on no line. Each command is on one page, once, under its server,
     a group that goes on over a page titled again.
+- id: pb-333
+  test: tests/behavioral/contracts/test_server_settings.py::test_a_server_joined_while_the_start_compares_them_is_not_one_that_left
+  guarantee: a server joined while the start compares them is not one that left
+  broke: Keiko's servers were listed before the query, so one that added it in between was
+    dated as left with Keiko in it.
+- id: pb-334
+  test: tests/behavioral/regressions/test_admin.py::test_since_the_start_dates_a_server_that_came_back_from_its_first_day
+  guarantee: the card says the day the server was first recorded and shows every change kept.
+  broke: the story began on the oldest join still kept, so once the first one was erased,
+    400 days on, a server that had left and come back read as new and the changes it made
+    before the return were hidden.
+- id: pb-335
+  test: tests/core/test_retention.py::test_a_server_back_while_the_night_runs_loses_nothing
+  guarantee: a server back while the night runs loses nothing
+  broke: the servers to erase were read once, so one that added Keiko back while the ones
+    before it were erased lost what it had and what it saved since.
+- id: pb-336
+  test: tests/core/test_retention.py::test_no_server_goes_uncounted
+  guarantee: no server goes uncounted
+  broke: the server went first and its count after it, through the queue that may drop an
+    event, so a failed write lost the server from the total for good.
