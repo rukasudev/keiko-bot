@@ -110,7 +110,9 @@ test("the owner's page wakes the video encoder before a screen is chosen, and a 
     held.woken = [];
     Object.assign(window, {
       VideoEncoder: class {
-        static isConfigSupported = async (config: VideoEncoderConfig): Promise<VideoEncoderSupport> => ({ supported: true, config });
+        static async isConfigSupported(config: VideoEncoderConfig): Promise<VideoEncoderSupport> {
+          return { supported: true, config };
+        }
         configure = ({ codec, width, height }: VideoEncoderConfig) => held.woken!.push(`${codec} ${width}x${height}`);
         encode = () => held.woken!.push("frame");
         flush = async () => {};
