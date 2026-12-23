@@ -896,6 +896,40 @@ async def test_since_the_start_turns_a_long_story_one_page_at_a_time(
     assert today[1].startswith("Commands on ")
 
 
+async def test_since_the_start_dates_a_server_that_came_back_from_its_first_day(
+    scenario_factory, operator, deps
+):
+    """Broke as: the story began on the oldest join still kept, so once the first one
+    was erased, 400 days on, a server that had left and come back read as new and the
+    changes it made before the return were hidden.
+
+    Shared behavior affected: `_story_pages` over `events.changes`, which keeps 400
+    days. Guaranteed: the card says the day the server was first recorded and shows
+    every change kept."""
+    first_day = NOW - timedelta(days=500)
+    deps.mongo_client.guild.settings.update_one(
+        {"_id": str(CORGIS)}, {"$set": {"created_at": first_day}}
+    )
+    deps.mongo_client.events.changes.insert_many(
+        [
+            event(
+                "config.changed",
+                guild_id=str(CORGIS),
+                cog="block_links",
+                ts=NOW - timedelta(days=200),
+            ),
+            event("guild.joined", guild_id=str(CORGIS), ts=NOW - timedelta(days=100)),
+        ]
+    )
+    scenario = await opened(scenario_factory, operator, f"server:{CORGIS}")
+
+    await scenario.click("Full timeline")
+
+    shown = "\n".join(on_screen(scenario))
+    assert f"Since Keiko joined on {log_cards.day_name(first_day.date())}" in shown
+    assert "Link Blocking changed" in shown
+
+
 async def history_of(scenario_factory, operator):
     """What the operator reads on the History of Toca dos Corgis."""
     scenario = await opened(scenario_factory, operator, f"server:{CORGIS}")

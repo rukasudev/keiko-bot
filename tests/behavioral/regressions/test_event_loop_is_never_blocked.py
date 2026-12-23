@@ -733,6 +733,7 @@ async def test_unloading_the_analytics_cog_never_freezes_the_bot(slow_storage):
         upload_log_files=MagicMock(),
         archive_months=MagicMock(),
         measure_guild_sizes=MagicMock(),
+        erase_expired_data=MagicMock(),
         post_daily_backup=MagicMock(),
         bot=SimpleNamespace(config=SimpleNamespace()),
     )

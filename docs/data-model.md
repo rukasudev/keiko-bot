@@ -31,6 +31,10 @@ key. How the change then reaches the database is in `docs/migrations.md`.
   key has a TTL: `cache:` (a copy of a document), `claim:` (I already did this),
   `throttle:` (do not try again yet), `window:` (a count over a short period).
   Losing Redis loses speed, never data.
+- **What names a server leaves with it.** Every document of a server is erased 400 days
+  after Keiko leaves it (`app/core/retention.py`; below, "How long Keiko keeps it"), if
+  no TTL took it before. Only a count that names no server and no member is kept for
+  good.
 - **Every in-memory structure has a ceiling.** A cache in the process is an LRU of
   a declared size. What does not fit goes back to the database. A cooldown kept in
   the process (`Cooldowns`, `app/core/cooldowns.py`) holds a key only while its window
@@ -79,7 +83,7 @@ key. How the change then reaches the database is in `docs/migrations.md`.
 | `keiko` | `integrations` | integration | `options`: on or off, the settings it needs |
 | `keiko` | `subscriptions` | external account Keiko follows (`twitch:{login}`, `youtube:{handle}`, `kick:{slug}`) | `state`: the last live, the hub confirmation, the platform's id of the account (Twitch's `user_id`, YouTube's `channel_id`, Kick's `broadcaster_user_id`), kept when Keiko subscribes, and at each start for an account that has none (Twitch's `TwitchIds` pass, YouTube's start renewal, Kick's resync), so an event that names only the id is told by the followed name (`find_account`), and Kick's subscription id |
 | `keiko` | `schedules` | thing set for a time | a reminder on the reminders API, or a job due on Keiko's own loop at its `due_at` (a YouTube hub renewal, a live's next check, the roles by time daily pass) |
-| `guild` | `settings` | server | `options`: language, time zone, prefix, the Tutores do Keiko's roles (`managers`); `state`: owner, Keiko present, joined, left |
+| `guild` | `settings` | server | `options`: language, time zone, prefix, the Tutores do Keiko's roles (`managers`); `state`: owner, Keiko present, joined, left; it and everything else a server has goes 400 days after Keiko left it |
 | `guild` | `cogs` | server and cog | `enabled`, `options` (what the form saved), `state` (what Keiko learned, `schema_version` included) |
 | `guild` | `members` | server and member | `options`: the birthday; `state`: what Keiko keeps about the member |
 | `guild` | `messages` | message Keiko posted and will edit | the cog, the subject, the channel, the message id |
@@ -87,10 +91,10 @@ key. How the change then reaches the database is in `docs/migrations.md`.
 | `guild` | `logs` | log record | the debug logs of before Loki, no longer written; its 30-day TTL empties it, and a later release drops it (`docs/releasing.md`, "Reading the logs") |
 | `guild` | `logs_files` | one mark (`_id: "retention"`) | how far back the logs files channel holds none of Keiko's files past their age (`docs/releasing.md`, "What the logs files channel keeps") |
 | `guild` | `analytics_archives` | month posted as a file (`_id` the month, `2026-09`) | `posted_at`, `events`, `files`; kept, twelve a year (below, "The monthly archive") |
-| `events` | `changes` | change | what changed in a config, in the server settings or in Keiko's presence; written at once, kept forever |
+| `events` | `changes` | change | what changed in a config, in the server settings or in Keiko's presence; written at once, 400 days |
 | `events` | `activity` | thing a command did | a blocked link, a delivery Discord refused, a greeting; written in the batch, 90 days |
 | `events` | `interactions` | thing someone asked for | a command, a button, a setup, a failure, every click; written in the batch, 90 days |
-| `events` | `commands` | one run of a command | `command.finished`: how the run started (`kind`, `source`, `action`), how it ended (`outcome`, `reason`, `error_type`) and, for a form session, where it stopped (`step_key`, `step_index`, `steps_total`, `ms_on_step`, `refusals`, `last_refusal`, `last_refusal_field`), never a value typed; written in the batch, kept for good, erased by Forget analytics on a server's `/admin` card (`schema/0010`) |
+| `events` | `commands` | one run of a command | `command.finished`: how the run started (`kind`, `source`, `action`), how it ended (`outcome`, `reason`, `error_type`) and, for a form session, where it stopped (`step_key`, `step_index`, `steps_total`, `ms_on_step`, `refusals`, `last_refusal`, `last_refusal_field`), never a value typed; written in the batch, 400 days, erased by Forget analytics on a server's `/admin` card (`schema/0010`) |
 | `analytics` | `counts` | server and month | how many of each event type, day by day; 400 days after its last update |
 | `analytics` | `lifetime` | server | setups, value delivered, errors, size; 365 days after Keiko left the server |
 | `analytics` | `keiko` | Keiko-wide counter | totals across every server; kept, since they name no server and no member |
@@ -346,12 +350,12 @@ events.changes | events.activity | events.interactions | events.commands
 
 One call writes every event: `analytics.record(type, guild_id=, cog=, actor=,
 props=, session_id=)` (`app/core/analytics.py`, `docs/analytics.md` §1).
-A change is written at once and kept; activity and interactions are written in
-the analytics writer's batch and expire 90 days after `ts`; a run
+A change is written at once and kept 400 days; activity and interactions are written
+in the analytics writer's batch and expire 90 days after `ts`; a run
 (`command.finished`) is written in the same batch to `events.commands` and kept
-for good, one document a run, so a server's whole life of runs is read without
-the 90-day events; a type whose collection is `none` (`value.delivered`) has no
-document and is only counted.
+400 days, one document a run, so a server's last year of runs is read without
+the 90-day events; a type whose collection is `none` (`value.delivered`,
+`guild.forgotten`) has no document and is only counted.
 `app/data/events/{changes,activity,interactions,commands}.py` read and delete them by
 server, cog, type, time and actor, every read with its Mongo limit, and never
 name a command: a command's prop paths (`props.host` for the sites block links
@@ -402,7 +406,7 @@ erased. A guild whose member count Discord does not report is left as it was.
 ### The monthly archive
 
 Activity and interactions live 90 days, then only the daily counts remain, so each
-month also leaves as a file a funnel can be rebuilt from (changes are kept for good
+month also leaves as a file a funnel can be rebuilt from (changes are kept 400 days
 and not archived). The `Analytics` cog (`Analytics.archive_months`,
 `app/core/logs_archive.py`) runs a pass every day at the same hour and keeps, oldest
 first, every complete month no pass has posted whose first day the raw events still
@@ -420,7 +424,7 @@ went out posts the whole month again on the next pass. Both copies hold the same
 the sessions under its own key (below), so read one copy, never the two together.
 
 Keiko keeps for good only what names no server and no member; anything that
-does keeps a TTL. So the archive leaves without identity
+does is erased in time (below). So the archive leaves without identity
 (`archive.without_identity`): of each activity and interaction, merged oldest
 first, it keeps `_id`, `ts`, `type`, `cog`, the actor's `kind` (never its id),
 `session_id` (hashed, see below), `props` and `v`
@@ -453,6 +457,59 @@ never takes the archive for log records. A month over the channel's upload limit
 once sealed (`logs_archive.plaintext_limit`) is split in halves of the month, as
 many times as it takes, into `keiko_events_<YYYY-MM>_<n>-of-<total>.jsonl.gz.age`.
 Opening one is `docs/releasing.md`, "Backup and restore".
+
+## How long Keiko keeps it
+
+| What | Kept |
+|---|---|
+| A server's settings, features, members' birthdays and messages, and the copies v0.9 left of them | while Keiko is in the server, then 400 days (`Commands.RETENTION_DAYS`) |
+| A change (`events.changes`) and a run (`events.commands`) | 400 days after it happened, and the audits and errors of v0.9 (`events.{cog}`, `audit.errors`) with them |
+| A server's XP | while Keiko is in the server and the member wrote in the last 365 days (above) |
+| Activity, interactions, traces, a server's counts and lifetime | the TTL of each ("The layout") |
+| `analytics.keiko`, the monthly archive, the ledger | for good: a count, an event without identity and an applied file |
+
+The `Analytics` cog erases it once a night (`Analytics.erase_expired_data`,
+`app/core/retention.py`), at the archive's hour, half an hour after the backup:
+
+- **A server Keiko left.** `state.left_at` starts the 400 days, and a server Keiko is in
+  again is never erased: `present` is true, or the bot sees itself in it, asked again
+  when its turn comes. For each one,
+  the longest gone first and at most `RETENTION_SERVERS_PER_NIGHT` a night: the
+  commands let go of what they keep outside Mongo (the `guild_forgotten` hook: a
+  birthday's reminder no other server uses), its schedules go, then its documents in
+  every place (below), and `guild.settings` last. A pass that stops halfway finds
+  the server again the next night and repeats what is left; one server that fails is
+  logged, never holds the others and is tried again. A reminder its API refuses to
+  delete is logged and stays there: it holds a date and names no server.
+- **A change or a run too old**, `RETENTION_DELETE_BATCH` at a time until none is left.
+
+A backup restored brings back what was erased since it was made, and the next night
+erases it again; a sealed backup itself lasts 31 days (`docs/releasing.md`).
+
+It is a pass and not a TTL because a server's documents carry no date that says when it
+left, and the two event collections would need an index each and would lose the past
+before `data/0019` counted it.
+
+Discord sends no event for a server that removed Keiko while it was off, nor for one
+that added it back: `on_ready` compares the servers recorded as present with the ones
+Keiko is in (`presence_changes`, one query), and a leave found so is dated then.
+
+`places` (`app/core/retention.py`) is the one answer to where a server's documents live:
+every collection of `guild` and `events`, and of the two databases v0.9 left, by
+`guild_id`, with `analytics.counts`, `analytics.lifetime` and `traces.runs`. Forget
+analytics (`docs/analytics.md`) erases the part of it that is analytics. A new collection
+of `guild` is in it with nothing to add; one that names a server another way, or in
+another database, fails `tests/core/test_retention.py` until `places` finds it.
+
+**What stays is the count.** `analytics.keiko` has, by day and for good, how many servers
+joined (`guild_joined`) and left (`guild_removed`) and how many times each feature was
+turned on (`feature_enabled|<cog>`); `data/0019` counted there what happened before the
+counters existed, from the events and the dates of the documents. How many different
+servers passed through Keiko is the documents of `guild.settings` plus `guild_forgotten`,
+one for each server erased, written just before its `guild.settings` goes and not
+through the analytics queue, so a count that fails keeps the server for the next night.
+`make data ARGS="totals"` reads both. A server that comes
+back after it was erased is a new one: it starts with no settings and counts again.
 
 ## Redis
 
@@ -503,8 +560,9 @@ commands answer yes to two or three of them.
 | 7 | Did something happen? | `events.changes`, `events.activity` or `events.interactions`, with its type in the catalog; the number comes from it, in `analytics` |
 
 Then, for every new collection or query: a schema file declares the collection and
-its indexes (`docs/migrations.md`), and the query-plan test proves every query of
-`app/data/` uses an index.
+its indexes (`docs/migrations.md`), the query-plan test proves every query of
+`app/data/` uses an index, and `tests/core/test_retention.py` that a server's documents
+in it go with the server ("How long Keiko keeps it").
 
 ### Examples
 

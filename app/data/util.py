@@ -42,6 +42,25 @@ class Databases:
         )
         return result.deleted_count
 
+    async def delete_before(
+        self,
+        database: str,
+        collection: str,
+        field: str,
+        moment: datetime.datetime,
+        limit: int,
+    ) -> int:
+        """Delete at most `limit` documents whose `field` is before `moment`, and
+        count them."""
+        documents = self._client[database][collection]
+        found = documents.find({field: {"$lt": moment}}, {"_id": True}).limit(limit)
+        old = [document["_id"] async for document in found]
+        if not old:
+            return 0
+
+        result = await documents.delete_many({"_id": {"$in": old}})
+        return result.deleted_count
+
     async def iter_documents(
         self, database: str, collection: str
     ) -> AsyncGenerator[Document, None]:

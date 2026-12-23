@@ -15,6 +15,7 @@ from statistics import median
 from typing import Any
 
 from app.core.analytics import events_catalog
+from app.core.analytics_writer import metric_key
 from app.core.commands import PARENT_GROUPS, setup_features
 from app.data import Data
 from app.data.events import grouped, selection
@@ -28,14 +29,17 @@ ENABLED = "feature.enabled"
 INVOKED = "command.invoked"
 FAILED = "command.failed"
 REFUSED = "setup.validation_failed"
+FORGOTTEN = "guild.forgotten"
 OPENED = ("feature.setup_opened", "feature.manager_opened")
-TYPES_READ = (JOINED, REMOVED, ENABLED, INVOKED, FAILED, REFUSED, *OPENED)
+TYPES_READ = (JOINED, REMOVED, FORGOTTEN, ENABLED, INVOKED, FAILED, REFUSED, *OPENED)
 """Every event type a question names, each one the catalog declares."""
 
 WRITING_STAGES = frozenset({"$out", "$merge"})
 KEPT = {
     "events.activity": "90 days",
     "events.interactions": "90 days",
+    "events.changes": "400 days",
+    "events.commands": "400 days",
     "traces.runs": "30 days",
     "guild.cogs": "now",
 }
@@ -142,6 +146,89 @@ def writing_stages(node: Any) -> set[str]:
     if isinstance(node, list):
         return set().union(set(), *(writing_stages(item) for item in node))
     return set()
+
+
+async def totals(reader: Reader, ask: Ask) -> list[Block]:
+    """How many servers passed through Keiko, how many joined and left and how many
+    features were turned on, by month and by feature: read from the counts, which name
+    no server, so they outlive what is erased and the operator's server is in them."""
+    counts = await reader.aggregate("analytics.keiko", daily_counts_pipeline())
+    recorded = await reader.aggregate("guild.settings", presence_pipeline())
+
+    forgotten = _summed(counts, metric_key(FORGOTTEN, None))
+    present = sum(row["servers"] for row in recorded if row["_id"] is True)
+    passed = sum(row["servers"] for row in recorded) + forgotten
+    servers = {"servers": passed, "in": present, "left": passed - present}
+
+    first = f"{ask.since:%Y-%m}" if ask.since else ""
+    since = [row for row in counts if row["month"] >= first]
+    months = [
+        {
+            "month": row["month"],
+            "joined": _summed([row], metric_key(JOINED, None)),
+            "left": _summed([row], metric_key(REMOVED, None)),
+            "turned_on": sum(_turned_on([row]).values()),
+        }
+        for row in since
+    ]
+    features = [
+        {"feature": feature, "turned_on": times}
+        for feature, times in sorted(
+            _turned_on(since).items(), key=lambda item: (-item[1], item[0])
+        )
+    ]
+    return [
+        Block("Servers that passed through Keiko", [servers], _passed_line),
+        Block("Joined, left and turned on, by month", months, _month_line),
+        Block("Features turned on", features, _turned_on_line),
+    ]
+
+
+def daily_counts_pipeline() -> Pipeline:
+    """Every month of Keiko's own counts by day, oldest first."""
+    return [
+        {"$match": {"_id": {"$gte": "day:", "$lt": "day;"}}},
+        {"$sort": {"_id": 1}},
+    ]
+
+
+def presence_pipeline() -> Pipeline:
+    """How many servers Keiko recorded, the ones it is in apart."""
+    return [{"$group": {"_id": "$state.present", "servers": {"$sum": 1}}}]
+
+
+def _summed(months: list[Row], metric: str) -> int:
+    return sum(day.get(metric, 0) for month in months for day in _days(month))
+
+
+def _days(month: Row) -> list[dict[str, int]]:
+    return list((month.get("days") or {}).values())
+
+
+def _turned_on(months: list[Row]) -> Counter[str]:
+    found: Counter[str] = Counter()
+    prefix = metric_key(ENABLED, None) + "|"
+    for month in months:
+        for day in _days(month):
+            for metric, times in day.items():
+                if metric.startswith(prefix):
+                    found[metric.removeprefix(prefix)] += times
+    return found
+
+
+def _passed_line(row: Row) -> str:
+    return f"{plural(row['servers'], 'server')}: {row['in']} now, {row['left']} left"
+
+
+def _month_line(row: Row) -> str:
+    return (
+        f"{row['month']}  {row['joined']} joined, {row['left']} left, "
+        f"{plural(row['turned_on'], 'feature')} turned on"
+    )
+
+
+def _turned_on_line(row: Row) -> str:
+    return f"{row['feature']}  {plural(row['turned_on'], 'time')}"
 
 
 async def features_on(reader: Reader, ask: Ask) -> list[Block]:
@@ -847,6 +934,11 @@ class Question:
 QUESTIONS = {
     question.name: question
     for question in (
+        Question(
+            "totals",
+            "servers that passed, joined and left, features turned on, all time",
+            totals,
+        ),
         Question(
             "features-on",
             "servers with the most features of a kind on now",

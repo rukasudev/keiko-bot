@@ -101,6 +101,16 @@ async def persist(batch: list[dict[str, Any]]) -> None:
     )
 
 
+async def count_at_once(event_type: str) -> None:
+    """Add one event of no server to Keiko's own totals at once, outside the queue that
+    may drop it; a failed write raises."""
+    from app.core.analytics import events_catalog
+
+    moment = now()
+    numbers = derive([{"type": event_type, "ts": moment}], events_catalog())
+    await data().analytics_keiko.increment(numbers.keiko, moment, numbers.keiko_labels)
+
+
 async def persist_runs(closed: Iterable[Mapping[str, Any]]) -> None:
     """The traces the trace sink queued: each command's latency, and the runs kept."""
     closed = list(closed)

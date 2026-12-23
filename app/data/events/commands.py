@@ -1,5 +1,5 @@
-"""One document per run of any command, kept for good: how it started and how it
-ended.
+"""One document per run of any command, kept 400 days (`app/core/retention.py`): how
+it started and how it ended.
 
 Written in the analytics writer's batch, erased by Forget analytics on a server's
 /admin card.
@@ -13,7 +13,7 @@ from app.data.events import BatchedEvents, counted, grouped, newest_first, selec
 
 
 class Commands(BatchedEvents):
-    """events.commands: one document per run, kept for good."""
+    """events.commands: one document per run, kept 400 days."""
 
     async def find_runs(
         self, guild_id: Any, since: datetime, until: datetime

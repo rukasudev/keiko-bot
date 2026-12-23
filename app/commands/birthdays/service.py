@@ -1107,10 +1107,11 @@ def _parse_form_birthday_item(item: Mapping[str, Any]) -> FormBirthday | None:
 
 async def disable_birthdays(guild_id: str) -> None:
     """Forget every birthday, reminder and the configuration of the guild."""
-    dates = {item["date"] for item in await find_birthdays_by_guild(guild_id)}
+    schedules = await data().keiko_schedules.find_schedules_of("birthday", guild_id)
     await data().guild_members.unset_option_in_guild(guild_id, "reminders_birthday")
     await data().guild_cogs.delete_cog_by_guild_id(guild_id, "reminders_birthday")
-    for mm_dd in sorted(dates):
+    for schedule in schedules:
+        _guild_id, mm_dd = schedules_data.schedule_subject(schedule)
         await release_birthday_date(guild_id, mm_dd)
 
 

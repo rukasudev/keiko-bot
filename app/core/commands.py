@@ -149,6 +149,7 @@ PrefixHook = Callable[[MessageSent], Awaitable[bool]]
 EditHook = Callable[[MessageEdited], Awaitable[None]]
 GuildJoinHook = Callable[[GuildJoined], Awaitable[None]]
 GuildLeaveHook = Callable[[GuildLeft], Awaitable[None]]
+GuildForgottenHook = Callable[[str], Awaitable[None]]
 ReactionHook = Callable[[ReactionChanged], Awaitable[None]]
 ViewsHook = Callable[[], Iterable[Any]]
 ItemsHook = Callable[[], Iterable[type[Any]]]
@@ -232,6 +233,7 @@ class Hooks:
     message_edited: EditHook | None = None
     guild_joined: GuildJoinHook | None = None
     guild_left: GuildLeaveHook | None = None
+    guild_forgotten: GuildForgottenHook | None = None
     reaction_changed: ReactionHook | None = None
     persistent_views: ViewsHook | None = None
     dynamic_items: ItemsHook | None = None
@@ -745,6 +747,16 @@ def guild_leave_hooks() -> tuple[tuple[str, GuildLeaveHook], ...]:
         (command.key, command.hooks.guild_left)
         for command in commands()
         if command.hooks.guild_left is not None
+    )
+
+
+def guild_forgotten_hooks() -> tuple[tuple[str, GuildForgottenHook], ...]:
+    """The hooks a server about to be erased reaches, in the declared order: what a
+    command keeps outside Keiko's collections goes with it."""
+    return tuple(
+        (command.key, command.hooks.guild_forgotten)
+        for command in commands()
+        if command.hooks.guild_forgotten is not None
     )
 
 
