@@ -32,6 +32,7 @@ files = [
     "app/decorators.py",
     "app/types/cogs.py",
     "app/ui/pagination.py",
+    "app/ui/control_card.py",
     "app/ui/embed.py",
     "app/ui/records.py",
     "app/ui/step_strip.py",

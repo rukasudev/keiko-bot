@@ -19,3 +19,12 @@ bot's help command, its profile or its website:
 
 The attribution must not be removed or made less visible than the other
 information the program shows about itself.
+
+This repository also holds third-party material under its own license:
+
+Twemoji graphics
+  rooms/public/assets/twemoji/ (the emoji of the screen-share rooms' chat and share chooser)
+  scripts/keiko/templates/designdoc/twemoji/ (the emoji of the design site)
+  Copyright Twitter, Inc and other contributors, continued by jdecked/twemoji
+  (https://github.com/jdecked/twemoji)
+  Licensed under CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/

@@ -151,3 +151,13 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 .claude/worktrees/
+
+# The rooms service's toolchain and local state.
+rooms/node_modules
+rooms/.wrangler/
+rooms/.dev.vars
+rooms/public/*.js
+rooms/public/*.js.map
+rooms/public/fonts/
+rooms/test-results/
+rooms/playwright-report/

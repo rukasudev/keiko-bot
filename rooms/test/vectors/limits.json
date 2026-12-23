@@ -1,0 +1,12 @@
+{
+  "free": {
+    "viewers": 10,
+    "quality": "1080p60",
+    "hours": 6
+  },
+  "premium": {
+    "viewers": null,
+    "quality": "1440p30",
+    "hours": null
+  }
+}

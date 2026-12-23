@@ -32,7 +32,7 @@ FAST = tests/forms tests/behavioral/scenarios tests/behavioral/golden tests/beha
 test-fast:
 	$(ACTIVATE_VENV) && python -m pytest $(FAST) -m "not slow and not soak" -x -q
 
-.PHONY: logs data repair-birthdays soak command docs yaml-docs test-guard test test-fast lint fix
+.PHONY: logs data repair-birthdays soak command docs yaml-docs test-guard test test-fast lint fix rooms rooms-room rooms-test rooms-deploy
 
 logs:
 	$(ACTIVATE_VENV) && python -m scripts.keiko logs $(ARGS)
@@ -58,12 +58,28 @@ docs:
 yaml-docs: docs
 
 lint:
-	$(ACTIVATE_VENV) && ruff check app/data app/forms app/core/app_commands.py app/core/calendar.py app/core/commands.py app/core/conditions.py app/core/design.py app/core/emoji.py app/core/markdown.py app/core/facts.py app/core/flows.py app/core/tokens.py app/core/dispatch.py app/core/i18n.py app/core/copy_schema.py app/core/groups.py app/core/mentions.py app/core/lives.py app/core/locks.py app/core/posted.py app/core/replies.py app/core/retention.py app/core/ladder.py app/core/tallies.py app/core/cooldowns.py app/core/presence.py app/core/log_cards.py app/integrations/loki.py app/integrations/r2.py app/integrations/youtube/hub.py app/integrations/kick app/integrations/twitch/accounts.py app/commands app/decorators.py app/types/cogs.py app/ui/pagination.py app/ui/embed.py app/ui/records.py app/ui/step_strip.py app/ui/message_actions.py app/ui/painting.py app/migrations tests/forms tests/core && ruff check --select F401,F821 app && ruff format --check app/data app/forms app/core/app_commands.py app/core/calendar.py app/core/commands.py app/core/conditions.py app/core/design.py app/core/emoji.py app/core/markdown.py app/core/facts.py app/core/flows.py app/core/tokens.py app/core/dispatch.py app/core/i18n.py app/core/copy_schema.py app/core/groups.py app/core/mentions.py app/core/lives.py app/core/locks.py app/core/posted.py app/core/replies.py app/core/retention.py app/core/ladder.py app/core/tallies.py app/core/cooldowns.py app/core/presence.py app/core/log_cards.py app/integrations/loki.py app/integrations/r2.py app/integrations/youtube/hub.py app/integrations/kick app/integrations/twitch/accounts.py app/commands app/decorators.py app/types/cogs.py app/ui/pagination.py app/ui/embed.py app/ui/records.py app/ui/step_strip.py app/ui/message_actions.py app/ui/painting.py app/migrations tests/forms tests/core && ruff format --check app scripts tests && ruff check --select I,UP006,UP007,UP035,UP045,F401,C901 app scripts tests && mypy
+	$(ACTIVATE_VENV) && ruff check app/data app/forms app/core/app_commands.py app/core/calendar.py app/core/commands.py app/core/conditions.py app/core/design.py app/core/emoji.py app/core/markdown.py app/core/facts.py app/core/flows.py app/core/tokens.py app/core/dispatch.py app/core/i18n.py app/core/copy_schema.py app/core/groups.py app/core/mentions.py app/core/lives.py app/core/locks.py app/core/posted.py app/core/replies.py app/core/retention.py app/core/ladder.py app/core/tallies.py app/core/cooldowns.py app/core/presence.py app/core/log_cards.py app/integrations/loki.py app/integrations/r2.py app/integrations/youtube/hub.py app/integrations/kick app/integrations/twitch/accounts.py app/commands app/decorators.py app/types/cogs.py app/ui/pagination.py app/ui/control_card.py app/ui/embed.py app/ui/records.py app/ui/step_strip.py app/ui/message_actions.py app/ui/painting.py app/migrations tests/forms tests/core && ruff check --select F401,F821 app && ruff format --check app/data app/forms app/core/app_commands.py app/core/calendar.py app/core/commands.py app/core/conditions.py app/core/design.py app/core/emoji.py app/core/markdown.py app/core/facts.py app/core/flows.py app/core/tokens.py app/core/dispatch.py app/core/i18n.py app/core/copy_schema.py app/core/groups.py app/core/mentions.py app/core/lives.py app/core/locks.py app/core/posted.py app/core/replies.py app/core/retention.py app/core/ladder.py app/core/tallies.py app/core/cooldowns.py app/core/presence.py app/core/log_cards.py app/integrations/loki.py app/integrations/r2.py app/integrations/youtube/hub.py app/integrations/kick app/integrations/twitch/accounts.py app/commands app/decorators.py app/types/cogs.py app/ui/pagination.py app/ui/control_card.py app/ui/embed.py app/ui/records.py app/ui/step_strip.py app/ui/message_actions.py app/ui/painting.py app/migrations tests/forms tests/core && ruff format --check app scripts tests && ruff check --select I,UP006,UP007,UP035,UP045,F401,C901 app scripts tests && mypy
 
 fix:
 	$(ACTIVATE_VENV) && ruff check --fix-only --select I,UP006,UP007,UP035,UP045,F401 app scripts tests \
 	  && python -m scripts.keiko style fix app scripts tests \
 	  && ruff format app scripts tests
+
+rooms/node_modules: rooms/package-lock.json
+	cd rooms && npm ci
+	@touch rooms/node_modules
+
+rooms: rooms/node_modules
+	cd rooms && node scripts/local.mjs $(if $(filter 1 yes,$(TUNNEL)),--tunnel)
+
+rooms-room:
+	cd rooms && node scripts/room.mjs $(ARGS)
+
+rooms-test: rooms/node_modules
+	cd rooms && npm run typecheck && npm test && npx playwright install chromium && npm run e2e
+
+rooms-deploy: rooms/node_modules
+	cd rooms && npm run deploy
 
 clean:
 	rm -rf __pycache__
