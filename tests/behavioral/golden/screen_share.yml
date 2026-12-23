@@ -1,0 +1,908 @@
+screens:
+  screen:
+    ephemeral: true
+  limit:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨screen_share.ui.cards.limit.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.cards.limit.description: free_at=«<t:1797649200:R>»; hours=«6»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: '⟨screen_share.ui.cards.limit.rows.premium.description: premium=«⟨texts.premium⟩»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨screen_share.ui.buttons.history.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  limit+command:
+    from: limit
+    changes:
+    - add components.1.children.1: {type: button, label: ⟨screen_share.ui.buttons.reset.label⟩, style: secondary, disabled: false}
+  history:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨screen_share.ui.records.history.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.records.history.description: hours=«6»; used=«0 min»⟩'}
+        - {type: thumbnail, media: KEIKO_NERD.png}
+      - {type: text, content: '⟨screen_share.ui.records.history.lines.open: date=«<t:1797606000:f>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  history+Minhas_salas:
+    from: history
+    changes:
+    - set components.0.children.0.children.1.content: '⟨screen_share.ui.records.history.description: hours=«6»; used=«6 h»⟩'
+    - set components.0.children.1.content: '⟨screen_share.ui.records.history.lines.over: date=«<t:1797580800:f>»; duration=«6 h 30 min»; peak=«3 pessoas»⟩'
+  reset:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨screen_share.ui.responses.reset.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.responses.reset.description: hours=«6»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  owner:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨screen_share.ui.cards.owner.title⟩'}
+        - {type: text, content: ⟨screen_share.ui.cards.owner.description⟩}
+        - {type: text, content: '-# ⟨screen_share.ui.cards.owner.overrides.3.note: room=«k7fq2m6xwd3p»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            ### ⟨screen_share.ui.texts.settings⟩
+            ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩
+            ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Até 10 pessoas»⟩
+            ⟨screen_share.ui.cards.owner.rows.password.description: value=«⟨screen_share.ui.texts.no_password⟩»⟩
+            ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨screen_share.ui.buttons.start.label⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨screen_share.ui.buttons.history.label⟩, style: secondary, disabled: false}
+    components_v2: true
+    rendered:
+      pt-br:
+      - '## 🖥️ Configure sua sala!'
+      - Eu só posto o convite no canal quando você tocar em **Iniciar sala**! 🐶
+      - '-# ID da sala: k7fq2m6xwd3p'
+      - |-
+        ### Configurações da sala
+        🚪 **Quem entra:** Você aprova cada pessoa
+        👥 **Lugares:** Até 10 pessoas
+        🔑 **Senha:** Sem senha
+        ⏳ **Encerra:** às 18:00
+      - Editar
+      - -# • Use o comando `/reportar` para me contar um bug
+      - Iniciar sala
+      - Minhas salas
+  owner+screen_share:start:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨screen_share.ui.cards.owner.overrides.0.title⟩'}
+        - {type: text, content: ⟨screen_share.ui.cards.owner.overrides.2.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - type: section
+        children:
+        - type: text
+          content: |-
+            ### ⟨screen_share.ui.texts.settings⟩
+            ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩
+            ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Até 10 pessoas»⟩
+            ⟨screen_share.ui.cards.owner.rows.password.description: value=«⟨screen_share.ui.texts.no_password⟩»⟩
+            ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: text
+        content: |-
+          ### ⟨screen_share.ui.texts.live⟩
+          ⟨screen_share.ui.cards.owner.rows.room.description: value=«k7fq2m6xwd3p»⟩
+      - type: section
+        children:
+        - {type: text, content: '⟨screen_share.ui.cards.owner.rows.link.description: value=«https://tela.keiko.test/k7fq2m6xwd3p»⟩'}
+        - {type: button, label: ⟨screen_share.ui.buttons.copy.label⟩, style: secondary, disabled: false}
+      - {type: text, content: ⟨screen_share.ui.cards.owner.rows.people.overrides.0.description⟩}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨screen_share.ui.buttons.go.label⟩, style: link, disabled: false}
+      - {type: button, label: ⟨screen_share.ui.buttons.history.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨screen_share.ui.buttons.end.label⟩, style: danger, disabled: false}
+    components_v2: true
+  owner+command:
+    from: owner
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Up to 10 people»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«||gatinhos123||»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+    rendered:
+      en-us:
+      - '## 🖥️ Set up your room!'
+      - I only post the invite in the channel once you tap **Start room**! 🐶
+      - '-# Room ID: k7fq2m6xwd3p'
+      - |-
+        ### Room settings
+        🚪 **Who gets in:** You approve each person
+        👥 **Seats:** Up to 10 people
+        🔑 **Password:** ||gatinhos123||
+        ⏳ **Ends:** at 18:00
+      - Edit
+      - -# • Use the `/report` command to tell me a bug
+      - Start room
+      - My rooms
+  owner+screen_share:confirm:
+    from: owner
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.invite⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Up to 10 people»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«||gatinhos123||»⟩
+        ⟨screen_share.ui.cards.owner.rows.subject.description: value=«Minecraft»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+  owner+screen_share:start@open_configure_and_end:
+    from: owner+screen_share:start
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.invite⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Up to 10 people»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«||gatinhos123||»⟩
+        ⟨screen_share.ui.cards.owner.rows.subject.description: value=«Minecraft»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+    - set components.0.children.2.content: |-
+        ### ⟨screen_share.ui.texts.live⟩
+        ⟨screen_share.ui.cards.owner.rows.room.description: value=«k7fq2m6xwd3p»⟩
+        ⟨screen_share.ui.cards.owner.rows.people.overrides.0.description⟩
+    - drop components.0.children.3: null
+    - drop components.0.children.3: null
+  owner+screen_share:confirm@open_configure_and_end:
+    from: owner+screen_share:start
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.invite⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Up to 10 people»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«⟨screen_share.ui.texts.password_set⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.subject.description: value=«Minecraft»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+    - set components.0.children.2.content: |-
+        ### ⟨screen_share.ui.texts.live⟩
+        ⟨screen_share.ui.cards.owner.rows.room.description: value=«k7fq2m6xwd3p»⟩
+        ⟨screen_share.ui.cards.owner.rows.people.overrides.0.description⟩
+    - drop components.0.children.3: null
+    - drop components.0.children.3: null
+  owner+command@open_configure_and_end:
+    from: owner
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Até 10 pessoas»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«||gatinhos123||»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+  owner+screen_share:confirm@open_configure_and_end#2:
+    from: owner
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.invite⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Até 10 pessoas»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«||gatinhos123||»⟩
+        ⟨screen_share.ui.cards.owner.rows.subject.description: value=«Minecraft»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+  owner+screen_share:start@open_configure_and_end#2:
+    from: owner+screen_share:start
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.invite⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Até 10 pessoas»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«||gatinhos123||»⟩
+        ⟨screen_share.ui.cards.owner.rows.subject.description: value=«Minecraft»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+    - set components.0.children.2.content: |-
+        ### ⟨screen_share.ui.texts.live⟩
+        ⟨screen_share.ui.cards.owner.rows.room.description: value=«k7fq2m6xwd3p»⟩
+        ⟨screen_share.ui.cards.owner.rows.people.overrides.0.description⟩
+    - drop components.0.children.3: null
+    - drop components.0.children.3: null
+  owner+screen_share:confirm@open_configure_and_end#3:
+    from: owner+screen_share:start
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.invite⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Até 10 pessoas»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«⟨screen_share.ui.texts.password_set⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.subject.description: value=«Minecraft»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+    - set components.0.children.2.content: |-
+        ### ⟨screen_share.ui.texts.live⟩
+        ⟨screen_share.ui.cards.owner.rows.room.description: value=«k7fq2m6xwd3p»⟩
+        ⟨screen_share.ui.cards.owner.rows.people.overrides.0.description⟩
+    - drop components.0.children.3: null
+    - drop components.0.children.3: null
+  owner+screen_share:confirm@owner_lets_a_member_in:
+    from: owner+screen_share:start
+    changes:
+    - set components.0.children.0.children.1.content: ⟨screen_share.ui.cards.owner.overrides.0.description⟩
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.invite⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Até 10 pessoas»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«⟨screen_share.ui.texts.no_password⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+    - set components.0.children.2.content: |-
+        ### ⟨screen_share.ui.texts.live⟩
+        ⟨screen_share.ui.cards.owner.rows.room.description: value=«k7fq2m6xwd3p»⟩
+        ⟨screen_share.ui.cards.owner.rows.people.overrides.0.description⟩
+    - drop components.0.children.3: null
+    - drop components.0.children.3: null
+  owner+command@reports_until_the_end:
+    from: owner
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Até 10 pessoas»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«||pipoca||»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+  owner+screen_share:start@reports_until_the_end:
+    from: owner+screen_share:start
+    changes:
+    - set components.0.children.1.children.0.content: |-
+        ### ⟨screen_share.ui.texts.settings⟩
+        ⟨screen_share.ui.cards.owner.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩
+        ⟨screen_share.ui.cards.owner.rows.seats.description: value=«Até 10 pessoas»⟩
+        ⟨screen_share.ui.cards.owner.rows.password.description: value=«||pipoca||»⟩
+        ⟨screen_share.ui.cards.owner.rows.ends.description: value=«18:00»⟩
+  owner+card_confirm:
+    from: owner+screen_share:start
+    changes:
+    - set components.0.children.0.children.0.content: '## ⟨screen_share.ui.cards.owner.overrides.1.title⟩'
+    - set components.0.children.0.children.1.content: ⟨screen_share.ui.cards.owner.overrides.1.description⟩
+  owner+card_cancel:
+    from: owner
+    changes:
+    - set components.0.children.0.children.2.content: '-# ⟨screen_share.ui.cards.owner.overrides.3.note: room=«w4b6tq2nya7c»⟩'
+  owner+screen_share:start@second_room_asks_first:
+    from: owner+screen_share:start
+    changes:
+    - set components.0.children.2.content: |-
+        ### ⟨screen_share.ui.texts.live⟩
+        ⟨screen_share.ui.cards.owner.rows.room.description: value=«w4b6tq2nya7c»⟩
+    - set components.0.children.3.children.0.content: '⟨screen_share.ui.cards.owner.rows.link.description: value=«https://tela.keiko.test/w4b6tq2nya7c»⟩'
+  link:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨screen_share.ui.responses.link.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.responses.link.description: host=«<@555>»; link=«https://tela.keiko.test/k7fq2m6xwd3p»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+    components_v2: true
+  guest:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨screen_share.ui.responses.guest.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.responses.guest.overrides.1.description: host=«<@555>»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨screen_share.ui.buttons.enter.label⟩, style: link, disabled: false}
+    components_v2: true
+  guest+click_custom_id:
+    from: guest
+    changes:
+    - set components.0.children.0.children.1.content: '⟨screen_share.ui.responses.guest.description: host=«<@555>»⟩'
+  guest+click_custom_id@owner_taps_entrar:
+    from: guest
+    changes:
+    - set components.0.children.0.children.0.content: '### ⟨screen_share.ui.responses.guest.overrides.0.title⟩'
+    - set components.0.children.0.children.1.content: ⟨screen_share.ui.responses.guest.overrides.0.description⟩
+    - set components.1.children.0.label: ⟨screen_share.ui.buttons.go.label⟩
+  not_invited:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - {type: text, content: '### 🚨 ⟨screen_share.ui.errors.not_invited.title⟩'}
+      - {type: text, content: '⟨screen_share.ui.errors.not_invited.message: host=«<@555>»⟩'}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨screen_share.ui.buttons.ask.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  asked:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨screen_share.ui.responses.asked.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.responses.asked.description: host=«<@555>»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+    components_v2: true
+  settings:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨screen_share.ui.cards.settings.title⟩'}
+        - {type: text, content: ⟨screen_share.ui.cards.settings.overrides.0.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: '⟨screen_share.ui.cards.settings.rows.access.description: value=«⟨screen_share.ui.texts.access.invite⟩»⟩'}
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨screen_share.ui.cards.settings.rows.access.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: ⟨screen_share.ui.texts.access.approval⟩, value: approval, default: false}
+          - {label: ⟨screen_share.ui.texts.access.invite⟩, value: invite, default: true}
+      - type: actionrow
+        children:
+        - {type: user_select, placeholder: ⟨screen_share.ui.texts.choose.members⟩, min: 0, max: 25, disabled: false}
+      - type: actionrow
+        children:
+        - {type: role_select, placeholder: ⟨screen_share.ui.texts.choose.roles⟩, min: 0, max: 25, disabled: false}
+      - type: section
+        children:
+        - {type: text, content: '⟨screen_share.ui.cards.settings.rows.subject.description: value=«Minecraft»⟩'}
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - type: section
+        children:
+        - {type: text, content: '⟨screen_share.ui.cards.settings.rows.password.description: value=«||gatinhos123||»⟩'}
+        - {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+      - {type: text, content: '⟨screen_share.ui.cards.settings.rows.seats.description: value=«Up to 10 people»⟩'}
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨screen_share.ui.cards.settings.rows.seats.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: '⟨screen_share.ui.texts.seats.limited: count=«5»⟩', value: '5', default: false}
+          - {label: '⟨screen_share.ui.texts.seats.limited: count=«10»⟩', value: '10', default: true}
+          - {label: ⟨screen_share.ui.texts.durations.endless⟩ (✨Premium), value: endless, default: false}
+      - {type: text, content: '⟨screen_share.ui.cards.settings.rows.duration.description: value=«6 hours, ends at 18:00»⟩'}
+      - type: actionrow
+        children:
+        - type: select
+          placeholder: ⟨screen_share.ui.cards.settings.rows.duration.placeholder⟩
+          min: 1
+          max: 1
+          disabled: false
+          options:
+          - {label: '⟨screen_share.ui.texts.durations.hours: hours=«6»⟩', value: hours, default: true}
+          - {label: ⟨screen_share.ui.texts.durations.endless⟩ (✨Premium), value: endless, default: false}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨buttons.confirm.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+    rendered:
+      en-us:
+      - '## ⚙️ Setting up your room'
+      - Change whatever you like before you start the room!
+      - |-
+        🚪 **Who gets in**
+        > Only the people you pick
+      - Choose who gets in
+      - You approve each person
+      - Only the people you pick
+      - Choose members
+      - Choose roles
+      - |-
+        📝 **Subject** (optional)
+        > Minecraft
+      - Edit
+      - |-
+        🔑 **Password** (optional)
+        > ||gatinhos123||
+      - Edit
+      - |-
+        👥 **Seats**
+        > Up to 10 people
+      - Choose how many
+      - Up to 5 people
+      - Up to 10 people
+      - No limit (✨Premium)
+      - |-
+        ⏳ **Duration**
+        > 6 hours, ends at 18:00
+      - Choose how long
+      - 6 hours
+      - No limit (✨Premium)
+      - -# • Use the `/report` command to tell me a bug
+      - Confirm
+      - Back
+  settings+Edit:
+    from: settings
+    changes:
+    - set components.0.children.0.children.1.content: ⟨screen_share.ui.cards.settings.description⟩
+    - set components.0.children.6.children.0.content: '⟨screen_share.ui.cards.settings.rows.password.description: value=«⟨screen_share.ui.texts.password_set⟩»⟩'
+  settings+invite:
+    from: settings
+    changes:
+    - set components.0.children.7.content: '⟨screen_share.ui.cards.settings.rows.seats.description: value=«Até 10 pessoas»⟩'
+    - set components.0.children.9.content: '⟨screen_share.ui.cards.settings.rows.duration.description: value=«6 horas, encerra às 18:00»⟩'
+    rendered:
+      pt-br:
+      - '## ⚙️ Configurando a sua sala'
+      - Mude o que quiser antes de iniciar a sala!
+      - |-
+        🚪 **Quem entra**
+        > Só quem você escolher
+      - Escolha quem entra
+      - Você aprova cada pessoa
+      - Só quem você escolher
+      - Escolha membros
+      - Escolha cargos
+      - |-
+        📝 **Assunto** (opcional)
+        > Minecraft
+      - Editar
+      - |-
+        🔑 **Senha** (opcional)
+        > ||gatinhos123||
+      - Editar
+      - |-
+        👥 **Lugares**
+        > Até 10 pessoas
+      - Escolha quantos
+      - Até 5 pessoas
+      - Até 10 pessoas
+      - Sem limite (✨Premium)
+      - |-
+        ⏳ **Duração**
+        > 6 horas, encerra às 18:00
+      - Escolha quanto tempo
+      - 6 horas
+      - Sem limite (✨Premium)
+      - -# • Use o comando `/reportar` para me contar um bug
+      - Confirmar
+      - Voltar
+  settings+Editar:
+    from: settings
+    changes:
+    - set components.0.children.0.children.1.content: ⟨screen_share.ui.cards.settings.description⟩
+    - set components.0.children.6.children.0.content: '⟨screen_share.ui.cards.settings.rows.password.description: value=«⟨screen_share.ui.texts.password_set⟩»⟩'
+    - set components.0.children.7.content: '⟨screen_share.ui.cards.settings.rows.seats.description: value=«Até 10 pessoas»⟩'
+    - set components.0.children.9.content: '⟨screen_share.ui.cards.settings.rows.duration.description: value=«6 horas, encerra às 18:00»⟩'
+  settings+invite@owner_lets_a_member_in:
+    from: settings
+    changes:
+    - set components.0.children.0.children.1.content: ⟨screen_share.ui.cards.settings.description⟩
+    - set components.0.children.5.children.0.content: '⟨screen_share.ui.cards.settings.rows.subject.description: value=«⟨texts.empty_value⟩»⟩'
+    - set components.0.children.6.children.0.content: '⟨screen_share.ui.cards.settings.rows.password.description: value=«⟨texts.empty_value⟩»⟩'
+    - set components.0.children.7.content: '⟨screen_share.ui.cards.settings.rows.seats.description: value=«Até 10 pessoas»⟩'
+    - set components.0.children.9.content: '⟨screen_share.ui.cards.settings.rows.duration.description: value=«6 horas, encerra às 18:00»⟩'
+  settings+Edit@open_configure_and_end:
+    from: settings
+    changes:
+    - set components.0.children.1.content: '⟨screen_share.ui.cards.settings.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩'
+    - set components.0.children.2.children.0.options.0.default: true
+    - set components.0.children.2.children.0.options.1.default: false
+    - set components.0.children.3.type: section
+    - drop components.0.children.3.children.0.placeholder: null
+    - drop components.0.children.3.children.0.min: null
+    - drop components.0.children.3.children.0.max: null
+    - drop components.0.children.3.children.0.disabled: null
+    - set components.0.children.3.children.0.type: text
+    - set components.0.children.3.children.0.content: '⟨screen_share.ui.cards.settings.rows.subject.description: value=«⟨texts.empty_value⟩»⟩'
+    - add components.0.children.3.children.1: {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+    - drop components.0.children.4: null
+    - drop components.0.children.4: null
+  settings+modal_submit:
+    from: settings
+    changes:
+    - set components.0.children.1.content: '⟨screen_share.ui.cards.settings.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩'
+    - set components.0.children.2.children.0.options.0.default: true
+    - set components.0.children.2.children.0.options.1.default: false
+    - drop components.0.children.3: null
+    - drop components.0.children.3: null
+  settings+Editar@open_configure_and_end:
+    from: settings
+    changes:
+    - set components.0.children.1.content: '⟨screen_share.ui.cards.settings.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩'
+    - set components.0.children.2.children.0.options.0.default: true
+    - set components.0.children.2.children.0.options.1.default: false
+    - set components.0.children.3.type: section
+    - drop components.0.children.3.children.0.placeholder: null
+    - drop components.0.children.3.children.0.min: null
+    - drop components.0.children.3.children.0.max: null
+    - drop components.0.children.3.children.0.disabled: null
+    - set components.0.children.3.children.0.type: text
+    - set components.0.children.3.children.0.content: '⟨screen_share.ui.cards.settings.rows.subject.description: value=«⟨texts.empty_value⟩»⟩'
+    - add components.0.children.3.children.1: {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+    - drop components.0.children.4: null
+    - drop components.0.children.4: null
+    - set components.0.children.5.content: '⟨screen_share.ui.cards.settings.rows.seats.description: value=«Até 10 pessoas»⟩'
+    - set components.0.children.7.content: '⟨screen_share.ui.cards.settings.rows.duration.description: value=«6 horas, encerra às 18:00»⟩'
+  settings+modal_submit@open_configure_and_end:
+    from: settings
+    changes:
+    - set components.0.children.1.content: '⟨screen_share.ui.cards.settings.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩'
+    - set components.0.children.2.children.0.options.0.default: true
+    - set components.0.children.2.children.0.options.1.default: false
+    - drop components.0.children.3: null
+    - drop components.0.children.3: null
+    - set components.0.children.5.content: '⟨screen_share.ui.cards.settings.rows.seats.description: value=«Até 10 pessoas»⟩'
+    - set components.0.children.7.content: '⟨screen_share.ui.cards.settings.rows.duration.description: value=«6 horas, encerra às 18:00»⟩'
+  settings+Editar@owner_lets_a_member_in:
+    from: settings
+    changes:
+    - set components.0.children.0.children.1.content: ⟨screen_share.ui.cards.settings.description⟩
+    - set components.0.children.1.content: '⟨screen_share.ui.cards.settings.rows.access.description: value=«⟨screen_share.ui.texts.access.approval⟩»⟩'
+    - set components.0.children.2.children.0.options.0.default: true
+    - set components.0.children.2.children.0.options.1.default: false
+    - set components.0.children.3.type: section
+    - drop components.0.children.3.children.0.placeholder: null
+    - drop components.0.children.3.children.0.min: null
+    - drop components.0.children.3.children.0.max: null
+    - drop components.0.children.3.children.0.disabled: null
+    - set components.0.children.3.children.0.type: text
+    - set components.0.children.3.children.0.content: '⟨screen_share.ui.cards.settings.rows.subject.description: value=«⟨texts.empty_value⟩»⟩'
+    - add components.0.children.3.children.1: {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+    - set components.0.children.4.type: section
+    - drop components.0.children.4.children.0.placeholder: null
+    - drop components.0.children.4.children.0.min: null
+    - drop components.0.children.4.children.0.max: null
+    - drop components.0.children.4.children.0.disabled: null
+    - set components.0.children.4.children.0.type: text
+    - set components.0.children.4.children.0.content: '⟨screen_share.ui.cards.settings.rows.password.description: value=«⟨texts.empty_value⟩»⟩'
+    - add components.0.children.4.children.1: {type: button, label: ⟨buttons.edit.label⟩, style: secondary, disabled: false}
+    - drop components.0.children.5.children: null
+    - set components.0.children.5.type: text
+    - set components.0.children.5.content: '⟨screen_share.ui.cards.settings.rows.seats.description: value=«Até 10 pessoas»⟩'
+    - drop components.0.children.6: null
+    - drop components.0.children.6: null
+    - set components.0.children.7.content: '⟨screen_share.ui.cards.settings.rows.duration.description: value=«6 horas, encerra às 18:00»⟩'
+  subject_modal:
+    modal:
+      title: ⟨screen_share.ui.texts.subject_modal.title⟩
+      fields:
+      - {label: ⟨screen_share.ui.texts.subject_modal.label⟩, required: false, style: short, max_length: 80, default: ''}
+  room:
+    ephemeral: false
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨screen_share.ui.cards.room.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.cards.room.description: host=«<@555>»⟩'}
+        - {type: thumbnail, media: fake.png}
+      - {type: text, content: ⟨screen_share.ui.cards.room.rows.headcount.overrides.0.description⟩}
+      - {type: text, content: '-# ⟨screen_share.ui.cards.room.rows.expires.description: time=«18:00»; zone=«UTC-3»⟩'}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨screen_share.ui.buttons.enter.label⟩, style: secondary, disabled: false}
+      - {type: button, label: ⟨screen_share.ui.buttons.copy.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  room+screen_share:start:
+    from: room
+    changes:
+    - set components.0.children.0.children.1.content: '⟨screen_share.ui.cards.room.overrides.4.description: host=«<@555>»⟩'
+    - set components.0.children.1.content: |-
+        ⟨screen_share.ui.cards.owner.rows.subject.description: value=«Minecraft»⟩
+        ⟨screen_share.ui.cards.room.rows.headcount.overrides.0.description⟩
+    - drop components.1.children.1: null
+  room+card_confirm:
+    ephemeral: false
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨screen_share.ui.cards.room.overrides.0.title⟩'}
+        - {type: text, content: ⟨screen_share.ui.cards.room.overrides.2.description⟩}
+        - {type: thumbnail, media: fake.png}
+      - {type: text, content: '⟨screen_share.ui.cards.room.rows.duration.description: duration=«0 min»⟩'}
+      - {type: text, content: '-# ⟨screen_share.ui.cards.room.rows.closed.description: time=«12:00»; zone=«UTC-3»⟩'}
+    components_v2: true
+  room+screen_share:confirm:
+    from: room
+    changes:
+    - set components.0.children.0.children.1.content: '⟨screen_share.ui.cards.room.overrides.4.description: host=«<@555>»⟩'
+    - drop components.1.children.1: null
+  room+screen_share:start@reports_until_the_end:
+    from: room
+    changes:
+    - set components.0.children.1.content: |-
+        ⟨screen_share.ui.cards.room.rows.headcount.overrides.0.description⟩
+        ⟨screen_share.ui.cards.room.rows.password.description: host=«<@555>»⟩
+  room+screen_share:start@reports_until_the_end#2:
+    from: room
+    changes:
+    - set components.0.children.0.children.1.content: '⟨screen_share.ui.cards.room.overrides.5.description: host=«<@555>»⟩'
+    - set components.0.children.1.content: |-
+        ⟨screen_share.ui.cards.room.rows.headcount.description: in_room=«3 pessoas na sala»⟩
+        ⟨screen_share.ui.cards.room.rows.password.description: host=«<@555>»⟩
+  room+screen_share:start@reports_until_the_end#3:
+    from: room+card_confirm
+    changes:
+    - set components.0.children.1.content: '⟨screen_share.ui.cards.room.rows.duration.description: duration=«1 h 20 min»⟩'
+    - set components.0.children.2.content: '-# ⟨screen_share.ui.cards.room.rows.closed.description: time=«13:20»; zone=«UTC-3»⟩'
+  room+screen_share:start@room_closes_idle:
+    from: room+card_confirm
+    changes:
+    - set components.0.children.0.children.1.content: ⟨screen_share.ui.cards.room.overrides.1.description⟩
+    - set components.0.children.1.content: '⟨screen_share.ui.cards.room.rows.duration.description: duration=«20 min»⟩'
+    - set components.0.children.2.content: '-# ⟨screen_share.ui.cards.room.rows.closed.description: time=«12:20»; zone=«UTC-3»⟩'
+  room+screen_share:start@second_room_asks_first:
+    from: room+card_confirm
+    changes:
+    - set components.0.children.0.children.1.content: '⟨screen_share.ui.cards.room.overrides.0.description: host=«<@555>»⟩'
+  premium_option:
+    ephemeral: true
+    content: '⟨errors.premium_option.message: option=«⟨screen_share.ui.texts.durations.endless⟩»⟩'
+    components: []
+    components_v2: false
+  end:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨screen_share.ui.responses.end.title⟩'}
+        - {type: text, content: ⟨screen_share.ui.responses.end.description⟩}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨screen_share.ui.buttons.end.label⟩, style: danger, disabled: false}
+      - {type: button, label: ⟨buttons.back.label⟩, style: secondary, disabled: false}
+    components_v2: true
+  ended:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨screen_share.ui.responses.ended.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.responses.ended.description: duration=«0 min»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    components_v2: true
+  ask:
+    ephemeral: false
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '### ⟨screen_share.ui.responses.ask.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.responses.ask.description: channel=«<#870>»; user=«<@603>»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨screen_share.ui.buttons.admit.label⟩, style: success, disabled: false}
+      - {type: button, label: ⟨screen_share.ui.buttons.deny.label⟩, style: danger, disabled: false}
+    components_v2: true
+  ask+Aprovar:
+    from: ask
+    changes:
+    - set components.0.children.0.children.0.content: '### ⟨screen_share.ui.responses.ask.overrides.0.title⟩'
+    - set components.0.children.0.children.1.content: '⟨screen_share.ui.responses.ask.overrides.1.description: user=«<@603>»⟩'
+    - drop components.1: null
+  again:
+    ephemeral: true
+    components:
+    - type: container
+      children:
+      - type: section
+        children:
+        - {type: text, content: '## ⟨screen_share.ui.responses.again.title⟩'}
+        - {type: text, content: '⟨screen_share.ui.responses.again.description: channel=«<#870>»⟩'}
+        - {type: thumbnail, media: KEIKO_DEFAULT.png}
+      - {type: text, content: -# ⟨vocabulary.fallbacks.footer⟩}
+    - type: actionrow
+      children:
+      - {type: button, label: ⟨screen_share.ui.responses.again.answers.now⟩, style: primary, disabled: false}
+      - {type: button, label: ⟨screen_share.ui.responses.again.answers.later⟩, style: secondary, disabled: false}
+    components_v2: true
+flows:
+  day_used_up.pt-br:
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M1 limit
+  - click Minhas salas:
+    - send M2 history+Minhas_salas
+  day_used_up_on_the_admin_server.pt-br:
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M1 limit+command
+  - click Resetar tempo de sala:
+    - edit M1 reset
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M2 owner
+  link_and_own_link.pt-br:
+  - click_custom_id:
+    - send M1 link
+  - click_custom_id:
+    - defer screen (thinking true)
+    - send M2 guest
+  - click_custom_id:
+    - defer screen (thinking true)
+    - send M3 guest+click_custom_id
+  member_asks_to_watch.pt-br:
+  - click_custom_id:
+    - defer screen (thinking true)
+    - send M1 not_invited
+  - click Pedir para assistir:
+    - edit M1 asked
+  open_configure_and_end.en-us:
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M1 owner+command
+  - click Edit:
+    - edit M1 settings+Edit@open_configure_and_end
+  - click screen_share:subject:
+    - modal subject_modal
+  - 'modal_submit {"Subject": "Minecraft"}':
+    - edit M1 settings+modal_submit
+  - select Choose who gets in ["invite"]:
+    - edit M1 settings
+  - select Choose members ["Caio"]:
+    - edit M1 settings
+  - click screen_share:confirm:
+    - edit M1 owner+screen_share:confirm
+  - click screen_share:start:
+    - channel_send M2 room+screen_share:start
+    - edit M1 owner+screen_share:start@open_configure_and_end
+  - click Edit:
+    - edit M1 settings+Edit
+  - select Choose how many ["endless"]:
+    - edit M1 settings+Edit
+    - send M3 premium_option
+  - click screen_share:confirm:
+    - edit M1 owner+screen_share:confirm@open_configure_and_end
+  - click My rooms:
+    - send M4 history
+  - click End room:
+    - edit M1 end
+  - click card_confirm:
+    - edit M2 room+card_confirm
+    - edit M1 ended
+  open_configure_and_end.pt-br:
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M1 owner+command@open_configure_and_end
+  - click Editar:
+    - edit M1 settings+Editar@open_configure_and_end
+  - click screen_share:subject:
+    - modal subject_modal
+  - 'modal_submit {"Assunto": "Minecraft"}':
+    - edit M1 settings+modal_submit@open_configure_and_end
+  - select Escolha quem entra ["invite"]:
+    - edit M1 settings+invite
+  - select Escolha membros ["Caio"]:
+    - edit M1 settings+invite
+  - click screen_share:confirm:
+    - edit M1 owner+screen_share:confirm@open_configure_and_end#2
+  - click screen_share:start:
+    - channel_send M2 room+screen_share:start
+    - edit M1 owner+screen_share:start@open_configure_and_end#2
+  - click Editar:
+    - edit M1 settings+Editar
+  - select Escolha quantos ["endless"]:
+    - edit M1 settings+Editar
+    - send M3 premium_option
+  - click screen_share:confirm:
+    - edit M1 owner+screen_share:confirm@open_configure_and_end#3
+  - click Minhas salas:
+    - send M4 history
+  - click Encerrar sala:
+    - edit M1 end
+  - click card_confirm:
+    - edit M2 room+card_confirm
+    - edit M1 ended
+  owner_lets_a_member_in.pt-br:
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M1 owner
+  - click screen_share:start:
+    - channel_send M2 room
+    - edit M1 owner+screen_share:start
+  - click Editar:
+    - edit M1 settings+Editar@owner_lets_a_member_in
+  - select Escolha quem entra ["invite"]:
+    - edit M1 settings+invite@owner_lets_a_member_in
+  - select Escolha membros ["Caio"]:
+    - edit M1 settings+invite@owner_lets_a_member_in
+  - click screen_share:confirm:
+    - edit M2 room+screen_share:confirm
+    - edit M1 owner+screen_share:confirm@owner_lets_a_member_in
+    - channel_send M3 ask
+  - click Aprovar:
+    - edit M3 ask+Aprovar
+  owner_taps_entrar.pt-br:
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M1 owner
+  - click screen_share:start:
+    - channel_send M2 room
+    - edit M1 owner+screen_share:start
+  - click_custom_id:
+    - defer screen (thinking true)
+    - send M3 guest+click_custom_id@owner_taps_entrar
+  reports_until_the_end.pt-br:
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M1 owner+command@reports_until_the_end
+  - click screen_share:start:
+    - channel_send M2 room+screen_share:start@reports_until_the_end
+    - edit M1 owner+screen_share:start@reports_until_the_end
+    - edit M2 room+screen_share:start@reports_until_the_end#2
+    - edit M2 room+screen_share:start@reports_until_the_end#3
+  room_closes_idle.pt-br:
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M1 owner
+  - click screen_share:start:
+    - channel_send M2 room
+    - edit M1 owner+screen_share:start
+    - edit M2 room+screen_share:start@room_closes_idle
+  second_room_asks_first.pt-br:
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M1 owner
+  - click screen_share:start:
+    - channel_send M2 room
+    - edit M1 owner+screen_share:start
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M3 again
+  - click card_confirm:
+    - edit M3 owner+card_confirm
+  - command /sharescreen:
+    - defer screen (thinking true)
+    - send M4 again
+  - click card_cancel:
+    - edit M4 owner+card_cancel
+  - click screen_share:start:
+    - channel_send M5 room
+    - edit M2 room+screen_share:start@second_room_asks_first
+    - edit M4 owner+screen_share:start@second_room_asks_first
