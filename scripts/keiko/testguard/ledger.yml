@@ -2264,3 +2264,10 @@ entries:
     image, so a version that failed the ready check left nothing to go back to; and a run
     cancelled during the check skipped the fallback, leaving the unchecked version running
     and the checked one stopped.
+- id: pb-328
+  test: tests/behavioral/regressions/test_logging.py::test_a_new_days_thread_archives_the_threads_of_the_days_before
+  guarantee: when a day's thread opens, the earlier day's thread is archived, and today's and
+    one someone else opened are not; a day's thread hides after a day without runs; a run of
+    the earlier day that ends later still lands in its thread.
+  broke: every day card opened a "Commands on ..." thread that stayed open as long as the
+    channel's default allowed, so the admin server's channel list grew one line per day.

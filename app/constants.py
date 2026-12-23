@@ -661,6 +661,7 @@ class LogChannels:
     DAY_CARD_LINES: Final[int] = 5  # the runs a group of the day card lists
     REPORT_PROBLEMS: Final[int] = 5  # the problems an item of the daily report quotes
     DAY_CARD_KEPT_DAYS: Final[int] = 90  # how long a day card's message id is kept
+    DAY_THREAD_ARCHIVE_MINUTES: Final[int] = 1440  # hides a thread after a quiet day
     ERROR_REPEAT_WINDOW_SECONDS: Final[int] = 3600
     ERROR_CARDS_HELD: Final[int] = 256  # error signatures held for their repeats
     ERROR_FRAMES: Final[int] = 4  # the last frames of a traceback the error card shows

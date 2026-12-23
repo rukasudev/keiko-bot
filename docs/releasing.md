@@ -750,7 +750,10 @@ card as an analytics observer, so the thread and the day card read the same even
 The day card is posted at the day's first run, kept in `guild.messages` (subject
 `day:<YYYY-MM-DD>`, expiring after 90 days) so a restart edits the same card, and
 drawn again from `events.commands` at most every `DAY_CARD_EDIT_SECONDS`; an edit
-Discord refuses (30046) waits for the next window. A form session's run card tells
+Discord refuses (30046) waits for the next window. Its thread hides after
+`DAY_THREAD_ARCHIVE_MINUTES` (a day) without a run, and opening a day's thread
+archives the threads of the days before, so the channel list shows today's alone; a
+run that ends late still posts in its day's thread, which reopens it. A form session's run card tells
 its story (`app/core/journey.py`): where it was opened from, each step by its English
 name (Intro, Review, Settings, a step's title, `List › Item`) with its time, and how it
 ended. The story reads nothing and posts nothing until the session ends, and its lines

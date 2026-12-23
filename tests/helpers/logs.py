@@ -6,6 +6,7 @@ past its limit (30046), and what reached the stored-log sink."""
 import asyncio
 import itertools
 import logging
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -19,6 +20,7 @@ from app.core import trace as trace_service
 from tests.helpers.components import card_texts
 
 MESSAGE_IDS = itertools.count(1_400_000_000_000_000_000)
+BOT_ID = 99
 
 
 class _Done:
@@ -76,11 +78,15 @@ class FakeMessage:
             raise too_many_edits()
         self.edits.append(changes)
 
-    async def create_thread(self, name, **_options):
-        """Start the thread of this message, which takes its id."""
+    async def create_thread(self, name, **options):
+        """Start the thread of this message, which takes its id and hides after
+        `auto_archive_duration` minutes without a post."""
         self.thread = FakeChannel(name, self.channel.sends, self.channel.routed)
         self.thread.id = self.id
-        self.channel.threads[self.id] = self.thread
+        self.thread.auto_archive_duration = options.get("auto_archive_duration")
+        self.thread.owner_id = BOT_ID
+        self.thread.created_at = datetime.now(timezone.utc)
+        self.channel.started[self.id] = self.thread
         return self.thread
 
     async def add_reaction(self, emoji):
@@ -97,20 +103,34 @@ class FakeChannel:
         self.sends = [] if sends is None else sends
         self.routed = [] if routed is None else routed
         self.messages = []
-        self.threads = {}
+        self.started = {}
         self.refusing_edits = False
+        self.archived = False
+        self.auto_archive_duration = None
 
     def send(self, **posted):
-        """Post a message: a card (`view`) or an embed."""
+        """Post a message: a card (`view`) or an embed; a post in an archived thread
+        reopens it, as Discord does."""
+        self.archived = False
         message = FakeMessage(self, posted)
         self.messages.append(message)
         self.sends.append(posted)
         self.routed.append(self.name)
         return _Done(message)
 
+    async def edit(self, **changes):
+        """Change a thread: `archived=True` takes it out of the channel list."""
+        self.archived = changes.get("archived", self.archived)
+
+    @property
+    def threads(self):
+        """The channel's open threads, as discord.py's cache lists them."""
+        return [thread for thread in self.started.values() if not thread.archived]
+
     def get_thread(self, thread_id):
-        """The thread started from one of this channel's messages."""
-        return self.threads.get(thread_id)
+        """The open thread started from one of this channel's messages; discord.py's
+        cache drops a thread once it is archived."""
+        return next((one for one in self.threads if one.id == thread_id), None)
 
     async def fetch_message(self, message_id):
         """A message of this channel by its id, as Discord answers it."""
@@ -179,7 +199,7 @@ def log_bot(channels, loop=None, **config):
     ids = {1: "logs", 2: "errors", 3: "calls", 4: "actions", 5: "files"}
     return SimpleNamespace(
         loop=loop or MagicMock(),
-        user=SimpleNamespace(id=99, name="Keiko"),
+        user=SimpleNamespace(id=BOT_ID, name="Keiko"),
         guilds=[],
         config=SimpleNamespace(
             ADMIN_GUILD_ID=1000,
@@ -200,8 +220,8 @@ def log_bot(channels, loop=None, **config):
 def _fetch_channel(channels):
     async def fetch(channel_id):
         for channel in channels.values():
-            if channel_id in channel.threads:
-                return channel.threads[channel_id]
+            if channel_id in channel.started:
+                return channel.started[channel_id]
         response = SimpleNamespace(status=404, reason="Not Found")
         raise discord.NotFound(response, {"code": 10003, "message": "Unknown Channel"})
 
