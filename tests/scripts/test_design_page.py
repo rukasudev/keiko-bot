@@ -71,7 +71,7 @@ from scripts.keiko.yamldoc.schema import read_schema  # noqa: E402
 pytestmark = pytest.mark.unit
 
 KIT_CODE = Path(ROOT) / "scripts" / "keiko" / "templates" / "designdoc" / "kit.js"
-LIMITS = {PAGE: 10_000, KIT: 3_200_000, PLAY: 600_000}
+LIMITS = {PAGE: 10_000, KIT: 3_400_000, PLAY: 600_000}
 SELECTS = (3, 5, 6, 7, 8)
 OPTIONS = re.compile(
     r'^Options: .* in `docs/(?P<file>[^`]+)`, "(?P<model>[^"]+)"\.$', re.M

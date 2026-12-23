@@ -183,9 +183,254 @@ them (`AppConfig.get_ssm_configs`).
   client is its own (`app/integrations/r2.py`), apart from the SSM one, so neither
   provider's keys reach the other. The laptop reads R2 with a read-only token of its
   own (`R2_READ_*`, "Reading the logs" below), never the bot's.
+- Two optional parameters open the screen-share rooms of `/tela` (below, "Screen-share
+  rooms"). Without either, `/tela` answers that rooms are closed and the bot starts as
+  before. The secret is the one the rooms service holds as its Worker secret
+  `ROOMS_SECRET`: both sides sign with it, so rotating it means putting the new value in
+  both places and restarting the bot; personal links posted before stop working, the
+  public links keep working.
+
+  | Parameter | Locally | Type |
+  |---|---|---|
+  | `/keiko/rooms/url` | `ROOMS_URL` | String, the service's address with no trailing slash (`http://localhost:8787` locally, `https://tela.keikobot.com` in production) |
+  | `/keiko/rooms/secret` | `ROOMS_SECRET` | SecureString, at least 32 random bytes in base64 (`local-dev-only` locally) |
 - The nginx access log on the VPS keeps query strings, so it holds those tokens; keep the log
   private. On the way in they travel encrypted, because the callback is built from
   `WEBHOOK_URL`, which is https: Twitch EventSub already refuses any other callback.
+
+## Screen-share rooms
+
+`/tela` (`/sharescreen` in English) opens a room on the rooms service, a Cloudflare
+Worker in `rooms/` with its own deploy (`make rooms`, `make rooms-test`,
+`make rooms-deploy`), and posts the room's invite in the channel. The bot and the
+service share one secret and talk only through their contract, which both sides test
+against the same vectors (`rooms/test/vectors/`): the bot creates, changes, reads and
+ends a room on `{ROOMS_URL}/api/admin` (`app/integrations/rooms/client.py`, timed as
+the `rooms` dependency), signs the personal links of a room's owner and of the members
+it lets in, and the Discord sign-in of a member who taps Entrar on a room whoever asks
+may enter (below), and takes the service's reports on `/v1/webhooks/rooms`
+(`app/integrations/rooms/webhook.py`: signature and clock checked, each report claimed
+once in Redis, handed to `screen_share`), which draw the invite again and keep each
+room in `guild.rooms` (`docs/data-model.md`).
+
+Locally, `make rooms` serves the service on port 8787 and reports to the
+`BOT_WEBHOOK_URL` of `rooms/.dev.vars`; the bot's webhook API listens on
+`WEBHOOK_API_PORT` (5000 unless set; on a Mac whose AirPlay holds 5000, 5055 in both).
+`ROOMS_TEST_URL=http://localhost:8787 WEBHOOK_API_PORT=5055 pytest -m rooms` runs
+`/tela` against that service, its reports included.
+
+A room nobody uses closes by itself, as `idle`, so an open tab never spends a member's
+day of room time (`rooms/src/room.ts`, `closeIfIdle`). After `IDLE_SECONDS` (900) with
+nobody sharing, the owner's page warns, with the ending sound, that the room closes in
+`IDLE_WARNING_SECONDS` (300) because nobody is sharing, with Manter aberta; with no
+answer the room ends. With nobody in it at all (no owner, viewer or knock) for
+`EMPTY_SECONDS` (600) it ends with no warning. A share, or Manter aberta, starts the
+count again, and nothing counts while the screen is shared. A connection that said
+nothing for 3 minutes (`SILENT_FOR`), not even the ping its page sends every 30 seconds
+(at least once a minute in a hidden tab), counts as gone, so a computer that vanished
+while it shared does not keep the room open; the room looks each time its alarm rings,
+every minute while the screen is shared, and a page that wakes up comes back on its own.
+The idle, warning and empty times are `[vars]` of
+`rooms/wrangler.toml`, like `KNOCK_SECONDS`; the bot counts the room's time until the
+`at` of its `room.ended`. On Keiko's admin server, the day's limit card also offers
+Resetar tempo de sala, which counts the member's day again from that moment
+(`window:rooms:day:`, `docs/data-model.md`), for testing; no other server shows it.
+
+Who comes in, and who comes back (`rooms/src/guests.ts`, one record per person in the
+room's own storage, erased with the room):
+
+- The room hands each guest's browser a random key for that room, which the page keeps in
+  localStorage and sends with every join. No one else sees it: not the other people, not
+  the owner, not the bot, not the logs. A person is their Discord id, when they have one,
+  and that browser. A visitor who typed a name is only the browser, so a private window is
+  a new person, who still needs the owner's yes.
+- A person is in the room on one device at a time. The last one that opens it stays, and the
+  other says that the room opened somewhere else, with a button to bring it back. So a
+  personal link passed on takes the seat of whoever it belongs to.
+- Once the owner says yes, that browser comes back in directly while the room lives: after
+  a reload, a dropped connection or Sair da sala, with no password and whatever the room's
+  access is by then. The return takes the place of the connection the room still holds, so
+  nobody shows up twice. Only a room that filled up meanwhile turns them away.
+- Someone the owner removes, a member with a personal link included, enters again only with
+  a new yes: the page shows the join screen and they ask, in an invite-only room too.
+- So does someone who leaves the picks on Discord, with the link they already had; whoever
+  is inside at that moment stays until they leave. The room does not know who has a role,
+  so when a role leaves the picks, every link signed until then asks, unless its member is
+  picked by name or the owner said yes to them; a link the bot signs afterwards comes
+  straight in. Picking the person again gives the straight entry back. The bot sends the
+  whole list as `invitees`, or one person as `invite`, which the room adds to the list it
+  holds, so two yeses at once keep both.
+- A person asks at most `MAX_ASKS` (3, `rooms/src/protocol.ts`) times without a yes; then
+  the page says they can't ask again in that room and shows no ask button. An ask the owner
+  refused and one the person cancelled count. One nobody answered in `KNOCK_SECONDS`, one
+  closed because the room became invite only and the return of a dropped connection do
+  not. A yes, or the owner picking the member on Discord, starts the count again.
+
+The waiting room has no limit. From 20 people on, the owner's list shows a search by name,
+with no care for case or accents. Each arrival and each departure is one message, to the
+owner alone (`knock` and `knock-left`); the people inside hear nothing of the line.
+
+The rest of the `[vars]`, and of `[env.production.vars]`, which a deploy reads:
+
+| Key | Value | Effect |
+|---|---|---|
+| `TURN_CAP_GB` | `500` | the GB of TURN relay the service allows itself a month: at the cap, whoever joins gets no relay, so a guest whose network needs one cannot watch |
+| `TURN_REVOKE_AT` | `1.1` | how many times the cap the month reaches before every relay credential handed out in it is revoked, which cuts the connections still using one |
+| `UPDATE_SECONDS` | `15` | the least time between two `room.updated` reports of a room, each of which draws its invite again |
+| `STUN_URL` | `stun:stun.cloudflare.com:3478` | the STUN server a browser asks for its public address when it gets no relay (no TURN key, or the cap reached); empty hands none |
+| `ICE_SERVERS` | empty | `none` hands the browsers neither STUN nor TURN, as the browser tests do |
+| `DISCORD_URL` | `https://discord.com` | the address "Entrar com Discord" goes through; the browser tests point it at a stand-in |
+
+The relay is counted by what the browsers at both ends of each connection say it carried,
+and the larger of the two counts, since the service never sees the video. Three limits hold
+a false number: a connection counts at most `RELAY_BYTES_PER_SECOND` (400,000, the 2.5 Mb/s
+of a relayed viewer, the sound and some overhead) for the time it has lasted, a room at most
+`RELAY_ROOM_BYTES` (20 GB, about 17 hours of one relayed viewer), and the month
+`TURN_CAP_GB`. A room at its own ceiling adds nothing else to the month, gets no more relay
+and has its credentials revoked; the other rooms go on. All of them are in
+`rooms/src/room.ts` and `rooms/src/budget.ts`. Known limit: nothing compares the count with
+the usage Cloudflare bills, so a browser that says less than it carried is not noticed;
+the Cloudflare budget alert (step 6 below) is what covers that.
+
+`make rooms` starts the service with `TEST_TOOLS=1`, a `--var` of
+`rooms/scripts/local.mjs` and never a line of `rooms/wrangler.toml`, and only then the
+room's Configurações end with a Testes group: the owner's "Mostrar aviso de sala parada"
+asks the room for the idle warning at once (the same warning, sound and Manter aberta,
+and the room ends 5 minutes later), and "Simular conexão lenta" makes a slow connection
+out of a good one. It shows Conexão lenta at once in the top bar of whoever turns it on
+(a viewer, or the owner sharing or not), and holds the video at 400 kb/s with every
+reading counted as held back by the network, so the rule below runs with its real waits:
+about 6 seconds to go down and about 12 to come back once it is turned off. The owner's
+switch slows every viewer; a viewer's slows only their own picture, through a signal the
+owner's page obeys only with the test tools. Frames give way only where there is movement,
+as on a real slow connection, and a second round within a minute takes twice as long to
+come back. Only then, too, the owner's browser writes to its console, every 2 seconds,
+what it captures and what it sends each viewer.
+
+The owner's Testes also compare how the video goes out, on the share that is on, with no
+need to share again:
+
+- "Formato do vídeo": H264 (as production sends it), VP8, and VP9 and AV1 where the browser
+  sends them. It puts that format first in each connection's list and drops none, so a
+  viewer without it stays on another format, and the group says for how many.
+- "O que cai quando o computador não aguenta": the frame rate (as production does), or the
+  resolution, which only applies at 60 fps and after a connection's first 10 seconds
+  (`SETTLE_MS`), because holding the resolution is what keeps the picture from starting at
+  360p.
+- "O que está saindo agora": the format, size and frame rate the browser reports sending,
+  to how many people, and whether the graphics card encodes it. A browser only says the
+  last one during a real screen capture.
+
+Without the variable the group does not show and the room ignores the request, so
+production, whose `[env.production.vars]` leave it out, never offers them.
+
+On a slow connection the owner's browser sends that viewer a smaller picture, each
+connection on its own (`Fit`, in `rooms/src/page/quality.ts`): after a connection's first
+10 seconds, three readings in a row (6 seconds) held back by the network take 1080p to
+720p, and 1440p to 1080p and then to 720p. Held back means the browser says so and the
+connection has less than 55% of the bitrate that size asks for: a game with too much
+movement for the mode's own bitrate loses frames at 1080p, and is no slow connection.
+From 720p on, the size stays and the frame rate gives way, so a room at 720p a 60 fps
+only ever loses frames. The size comes back after 10 seconds with room for it (70% of the
+mode's bitrate available, or a screen so still that it costs little); a return that does
+not hold for a minute doubles that wait, up to 160 seconds. The viewer reads "Conexão
+lenta" for as long as the picture is smaller than the one the owner chose.
+
+The room's sounds are notes the page makes (`SOUNDS`, in `rooms/src/page/sounds.ts`), never
+two at once. A share starts with two rising notes and ends with the same two falling, for
+everyone, under "Avisos com som": a viewer hears the start when the picture arrives, the
+owner as soon as they share, and switching the screen plays nothing. A sharer who leaves is
+heard once, as the end of the share. The end plays after the capture stopped; the start
+stays silent for an owner whose browser would send the page's own sounds along with the
+shared sound (a screen or a window, in a browser without `restrictOwnAudio`).
+
+While the owner shares with the preview hidden, the stage wears a red band under the
+bar, "Ao vivo para N pessoas" with a white live dot, over Keiko waving
+(`rooms/public/assets/keiko-acenando.png`) in place of Keiko sitting; the owner's tab
+says "Compartilhando: {assunto}" and its icon wears a red dot.
+
+The gate screens (the join screen, the waiting room, the room that ended...) show in a
+green label, top left, how many people share their screen in Keiko's rooms right now,
+and hide it at none. The count lives in one global Durable Object, `SharingCount`
+(`rooms/src/sharing.ts`, the `SHARING` binding, created by the `v2` migration at the
+first `make rooms-deploy` after it): a room tells it when its owner starts and stops
+sharing and when it ends, and renews a lease every minute while it shares; a lease not
+renewed for 3 minutes falls out, so a room that crashed never leaves the count stuck.
+`GET /api/sharing` answers the number alone, held 15 seconds by each Worker and by the
+browser; the page asks on every gate screen and again every minute while one is open.
+
+The join screen of a public link offers "Entrar com Discord" first, above the name
+field, when the service holds the three Discord values below; without any of them the
+button does not show and typing a name works as before. The sign-in asks Discord for the
+`identify` scope alone (`rooms/src/discord.ts`): `/auth/discord?room=<id>` sends the
+person to Discord's authorize page with `prompt=none`, so a returning person skips the
+consent screen, and a `state` signed with `ROOMS_SECRET` that carries the room and a
+nonce, also kept in an
+HttpOnly, SameSite=Lax cookie on `/auth/discord` (Secure on https) for 10 minutes: a
+callback from another browser, or after those minutes, is turned away before any call to
+Discord. `/auth/discord/callback` trades the code for a token with the client secret, reads
+`/users/@me` (id, display name or username, avatar hash) and drops the token; no email, no
+guilds, nothing stored. It sends the person back to `/<room>#discord=<session>`, a
+15-minute sign-in for that one room signed with `ROOMS_SECRET` under its own purpose, so it
+never passes for a personal link. The page keeps it in the tab's sessionStorage, like a
+personal link's token, and joins with it; the room treats it as a typed name (the knock,
+the password and the seats apply) with the Discord picture from `cdn.discordapp.com`,
+unless it names the room's owner, who enters as the owner. The callback asks the room
+whether the account is its owner and, when it is, adds `owner: true` to the sign-in,
+signed with the rest and never the owner's id, so the page skips the join screen, shows
+"Entrando na sua sala..." and enters as the owner; the room still checks the id, and when
+it refuses (the room ended, a sign-in signed before the secret changed) the page shows
+that case's screen. The bot signs the same
+sign-in (`mint_login`, its own vectors in `rooms/test/vectors/token.json`) for a member
+who taps Entrar on the invite of a room whoever asks may enter, and answers with the
+room's link carrying it in `#discord=`, so the page shows their name and picture without
+a trip to Discord; the room's owner who taps Entrar gets the owner's link instead. A
+browser that entered a room as its owner keeps the owner's link for that room in
+localStorage until it expires, so the room's public link, opened there later, enters as
+the owner. An owner who came in through the sign-in gets that link from the room, in the
+`welcome` only they receive: signed like the bot's and good for as long (an hour past the
+room's end, 7 days in a room with no end), so a connection that drops after the 15 minutes
+of the sign-in still comes back on its own.
+
+How it shows on the bot's side:
+
+- the run of each `/tela` and of each button of its cards is one `command.finished`,
+  and the report route runs in the webhook trace, silent when clean;
+- a room whose screen started is one `value.delivered` of `screen_share`;
+- the `keiko_screen_room` and `keiko_relay` metrics ("Operational metrics" below), and
+  the relay alert.
+
+Steps before the release, in order (until they are done `/tela` answers that rooms are
+closed, so the bot can ship first):
+
+1. Cloudflare: the keikobot.com zone active in the account (its nameservers already moved
+   there), because `rooms/wrangler.toml` serves the rooms on `tela.keikobot.com`, a custom
+   domain the deploy creates in that zone and refuses without it; then
+   `cd rooms && npx wrangler login`.
+2. Realtime TURN key: dashboard, Realtime, TURN Server, Create; then
+   `npx wrangler secret put TURN_KEY_ID --env production` and
+   `npx wrangler secret put TURN_KEY_API_TOKEN --env production`.
+3. The shared secret: `openssl rand -base64 32`; `npx wrangler secret put ROOMS_SECRET
+   --env production`; the same value in SSM, `/keiko/rooms/secret` (SecureString,
+   `sa-east-1`).
+4. nginx on the VPS forwards `https://api.keikobot.com/v1/webhooks/rooms` like
+   `/v1/webhooks/kick`: an unsigned `curl -X POST` answers 403.
+5. `make rooms-deploy`, then `https://tela.keikobot.com` in SSM as `/keiko/rooms/url`
+   (String). Check: `https://tela.keikobot.com/healthz` answers 200.
+6. A Cloudflare budget alert, as a second warning beside the relay alert.
+7. "Entrar com Discord", once: in the Discord Developer Portal, the Keiko app, OAuth2:
+   under Redirects add `https://tela.keikobot.com/auth/discord/callback` and
+   `http://localhost:8787/auth/discord/callback` (for local tests), then Save Changes;
+   copy the Client ID; under Client Secret, Reset Secret and copy the value (Discord shows
+   it once; the bot does not use it). Then `npx wrangler secret put DISCORD_CLIENT_SECRET
+   --env production`, and in `rooms/wrangler.toml`, `[env.production.vars]`,
+   `DISCORD_CLIENT_ID` = the Client ID (`DISCORD_REDIRECT_URI` is already the address
+   above), then `make rooms-deploy`. Check: a public link shows the button, and signing
+   in comes back with the picture. Locally, the same id and secret go in `rooms/.dev.vars`
+   with the localhost redirect.
+
+At the deploy the bot reads both parameters at start, and the slash command reaches
+Discord at the command sync.
 
 ## The platforms' emojis and logos
 
@@ -391,6 +636,11 @@ process is scraped. Keiko's own:
 | `keiko_setups_total` | `outcome` (`finished`: a setup that ended `saved`, `turned_on` or `changed`; `given_up`: one left idle, sent back from its intro or replaced by a newer one; `failed`: one whose save raised) | the same observer, from a `command.finished` whose `kind` is `setup`; a panel never counts here |
 | `keiko_server_changes_total` | `change` (`joined`, `left`) | the same observer, from `guild.joined` and `guild.removed` |
 | `keiko_subscription_failures_total` | `platform` (the service, one of `Dependencies.NAMES`, the names `keiko_dependency_latency_seconds` uses: `twitch`, `youtube`, `kick` record it), `reason` (the reasons `subscription.failed` records: `refused`, `not_found`, `rate_limited`, `server_error`, `unreachable`, `unconfigured`, `expiring`, `denied`, and Twitch's `authorization_revoked`, `user_removed`, `notification_failures_exceeded`, `version_removed`, `revoked`); `other` for a value outside either list | the same observer, from `subscription.failed`; the account is never a label, the daily report names it |
+| `keiko_screen_rooms_total` | `command` (a command's key: `screen_share`), `stage` (`opened`, `limited`: refused by the day's room time, `started`: its screen was first shared, `ended`), `plan` (`free`, `premium`) | `metrics.record_screen_room`, from `/tela` and the rooms service's reports |
+| `keiko_screen_room_ends_total` | `command`, `reason` (`expired`, `owner`, `replaced`, `idle`), `relayed` (`yes` when a connection of the room needed the TURN relay) | `metrics.record_screen_room_end`, from each `room.ended` report |
+| `keiko_screen_room_asks_total` | `command`, `answer` (`asked`, `admitted`, `denied`) | `metrics.record_screen_room_ask`: a member asking to watch a room of picked people, and the owner's answer |
+| `keiko_screen_room_peak_people` and `keiko_screen_room_minutes` (histograms, buckets `Commands.ROOMS_PEOPLE_BUCKETS` and `Commands.ROOMS_MINUTE_BUCKETS`) | `command` | each `room.ended` report: the most people at once and the minutes its screen was shared |
+| `keiko_relay_month_gigabytes` and `keiko_relay_cap_gigabytes` (gauges) | none | each `room.ended` report: what the rooms service relayed through TURN this month and its cap |
 | `keiko_log_delivery_failures_total` | `part` (`loki_push`: a push Loki refused or never answered, counted at each try; `r2_upload`: a pass of the hourly upload to R2 that failed; `log_card`: a card Discord refused, the join and leave cards included; `other` for a part outside the list) | `debug_logs.report_flush_failure`, the one report those three parts already wrote to stderr |
 
 The two interaction probes read, per route, the requests one interaction sends,
@@ -402,9 +652,9 @@ The launch counters read what analytics records, so they add no call to a comman
 and a product event stays the record: Prometheus gets a count by closed labels,
 never the event's ids (`docs/analytics.md`, boundary rules). The observer runs only
 while analytics does: `ANALYTICS_ENABLED=false` stops the four counters that read
-events, and `keiko_log_delivery_failures_total` goes on. They hold 367 series:
+events, and `keiko_log_delivery_failures_total` goes on. They hold 381 series:
 176 runs (11 outcomes by 16 sources, `other` included in both), 3 setups, 2 server
-changes, 182 subscription failures (13 services by 14 reasons, though only three
+changes, 196 subscription failures (14 services by 14 reasons, though only three
 services subscribe) and 4 log deliveries. The heartbeat cog creates every one of
 them at 0 when it loads (`metrics.watch_launch`), so the first count after a restart
 shows in `increase()` and `rate()`.
@@ -460,6 +710,7 @@ others are created by hand, with a first threshold to tune against real traffic:
 | Webhook sender refused | `sum by (route) (increase(keiko_webhook_refusals_total{status=~"40[13]"}[1h])) > 0` | 0m | a request was refused for its signature or its credentials in the last hour: one forged request, or a secret that no longer matches, which stops every real notice of that route without a word |
 | Webhook refusal flood | `sum by (route, status) (increase(keiko_webhook_refusals_total[15m])) > 20` | 0m | a route refusing in bulk: someone is flooding it |
 | Memory growing | `(deriv(process_resident_memory_bytes[6h]) and on (instance, job) keiko_build_info) * 86400 > 10e6` | 6h | the process gained more than 10 MB a day for six hours; `keiko_held_entries` says which structure grows, or none does and the growth is outside Python's objects |
+| Relay near its cap | `max(keiko_relay_month_gigabytes) / max(keiko_relay_cap_gigabytes) > 0.8` | 0m | the rooms service relayed 80% of the TURN it allows itself this month; past the cap, a guest whose network needs the relay cannot watch |
 | Dependency slow | `histogram_quantile(0.95, sum by (le, dependency) (rate(keiko_dependency_latency_seconds_bucket[10m]))) > 5 and sum by (dependency) (rate(keiko_dependency_latency_seconds_count[10m])) > 0.02` | 10m | one call in twenty to one dependency took more than five seconds for ten minutes: it is on its way to its timeout, and every feature behind it with it; the `dependency` label names which, and the second half keeps a dependency called a few times an hour from paging on one slow call |
 
 `discord_event_on_interaction_total` without autocomplete is the denominator of

@@ -88,6 +88,7 @@ key. How the change then reaches the database is in `docs/migrations.md`.
 | `guild` | `members` | server and member | `options`: the birthday; `state`: what Keiko keeps about the member |
 | `guild` | `messages` | message Keiko posted and will edit | the cog, the subject, the channel, the message id |
 | `guild` | `levels` | server and member | XP, the level reached, the last milestone and its day, the role by level last given and its day, the messages and seconds in a call, the chat and call days and streaks, the XP of the week and of the month, what the member wrote about themselves; TTL 365 days on `updated_at` | new | XP and levels (`schema/0009`) |
+| `guild` | `rooms` | screen-share room a member opened (`_id` the room id) | the server, the owner, the channel and message of its invite, the plan, when it opened, until when it lasts (none for a room with no end), when its screen started, when and why it ended, how many minutes the screen was shared and the most people at once, `state` `open` or `over`; no name, no password, no guest; TTL 90 days on `opened_at` (`schema/0014`) |
 | `guild` | `logs` | log record | the debug logs of before Loki, no longer written; its 30-day TTL empties it, and a later release drops it (`docs/releasing.md`, "Reading the logs") |
 | `guild` | `logs_files` | one mark (`_id: "retention"`) | how far back the logs files channel holds none of Keiko's files past their age (`docs/releasing.md`, "What the logs files channel keeps") |
 | `guild` | `analytics_archives` | month posted as a file (`_id` the month, `2026-09`) | `posted_at`, `events`, `files`; kept, twelve a year (below, "The monthly archive") |
@@ -372,6 +373,40 @@ every document.
 inside it: `{_id: "{guild}|2026-11", guild_id, month, days: {"10": {"link_blocked|block_links": 4}}}`
 (the type loses its dots, which an update path would read as nesting).
 
+`guild.rooms` is one document per screen-share room, `_id` the room id the bot chose
+(12 characters of `[a-z2-7]`), written by `/tela` (`app/commands/screen_share/`):
+
+```
+guild.rooms
+{
+  _id: "k7fq2m6xwd3p",
+  guild_id, owner_id, channel_id, message_id,   where the room's invite was posted
+  plan: "free",                                 free or premium
+  opened_at, expires_at,                        expires_at null for a room with no end (Premium)
+  started_at,                                   when its screen was first shared, set once by the service's room.started
+  ended_at, reason, minutes, peak,              set when it ends: the first end it was given, expired, owner, replaced or idle,
+                                                the minutes its screen was shared and the most people at once (from room.ended)
+  state: "open"                                 open, or over once it ended
+}
+```
+
+`insert_room` keeps it when it opens; `start_room` and `end_room` follow the service's
+reports, and `end_room` also runs when the bot ends the room itself (the owner's
+Encerrar sala, or a new room replacing it), so a room the service never reports on
+still ends here. A room whose `expires_at` passed counts as over even while its
+`state` says open (`find_open_rooms`). `find_rooms_since` reads a member's rooms of
+the day for the day's room time (six hours a day on the free plan, every room counted
+from its opening to its end within the server's day, or from the moment Resetar tempo
+de sala gave the day back on Keiko's admin server, `window:rooms:day:` below; the
+rooms stay as they were). A room opened with part of that time used ends when the rest
+does, unless that is past midnight, when the next day's time begins; with less than a
+minute left `/tela` opens nothing. `find_rooms_by_owner` reads the
+latest ten for Minhas salas, all on the index `guild_id, owner_id, -opened_at`; the TTL
+deletes a room 90 days after it opened (`schema/0014`). The rooms service keeps the
+room's live state (who is in it, its password, its waiting room, who was let in or removed
+and how many times each asked) and forgets it an hour after it ends; neither side keeps a
+guest's name after that.
+
 ## Analytics storage
 
 `analytics.keiko` holds, per month, `day:YYYY-MM` (every server summed, by day) and
@@ -531,6 +566,9 @@ that starts again.
 | | | `claim:youtube:live:{video_id}` (`Commands.REDIS_YOUTUBE_LIVE_CLAIM`), whichever of the hub's notice and the due pass sees the live first | 7 d |
 | | | `claim:kick:live:{streamer}:{started_at}` (`Commands.REDIS_KICK_LIVE_CLAIM`) | 24 h |
 | | | `claim:kick:event:{message_id}` (`Commands.REDIS_KICK_EVENT_CLAIM`), one message Kick may deliver again, given back when the command could not take it | 24 h |
+| | | `claim:rooms:{room}:{event}:{at}` (`Commands.REDIS_ROOMS_REPORT_CLAIM`), one report of the rooms service, each change at its own moment, given back when the command could not take it | 24 h |
+| | | `claim:rooms:ask:{room}:{user_id}` (`Commands.REDIS_SCREEN_SHARE_ASK_CLAIM`), a member's ask to watch a room of picked people, so the owner gets one direct message per ask; given back when the owner's messages are closed | 10 min |
+| | | `window:rooms:day:{guild_id}:{user_id}` (`Commands.REDIS_SCREEN_SHARE_DAY_WINDOW`), the moment a member's room time of the day is counted from after Resetar tempo de sala, which only Keiko's admin server shows on the day's limit | until the server's day ends |
 | `throttle:` | do not try again yet | `throttle:stream_elements:channel:{streamer}` (`Commands.REDIS_STREAM_ELEMENTS_CHANNEL_THROTTLE`) | 5 min |
 | | | `throttle:stream_elements:warned:{streamer}` (`Commands.REDIS_STREAM_ELEMENTS_WARNED_THROTTLE`) | 30 min |
 | `window:` | a count over a fixed period | `window:report:{user_id}` (`Commands.REDIS_REPORT_WINDOW`), the reports a member sent that reached the team: counted before the post, given back (`INCRBY -1`) when the send is refused or nothing is posted | 24 h from the first count |
@@ -574,6 +612,7 @@ in it go with the server ("How long Keiko keeps it").
 | XP and levels (`levels`, `app/commands/levels/`) | `guild.cogs`: what earns more XP (`weight`), how calls earn it (`voice_mode`), when and where a milestone is announced (`announce_every`: `at_once` or `daily`, `announce_where`, `levelup_channel`) and its message (`levelup_message`), the channels and roles without XP, and the roles by level in `options.level_roles` (up to 6, one level range of `Commands.LEVELS_BRACKETS`, stored as its lowest level, and one role each, the lowest first, each with its `state.since` as the roles by time keep it); the XP a message earns and the curve are Keiko's own (`Commands.LEVELS_*`), never a setting | `guild.levels` (hot, below) | `activity`: `level.reached` (`props.level`), once per level up | the XP gathered in a `Tallies` and written every `Commands.TALLIES_FLUSH_SECONDS` in bulk; the once-a-minute cooldown of a member in a server in a `Cooldowns` of `Commands.LEVELS_COOLDOWNS_CEILING` keys (`app/core/cooldowns.py`), never Redis, and the cooldown of `/perfil` and `/ranking`, one public answer of a member every `ViewConstants.ACTION_COOLDOWN_SECONDS`, in another; the settings the message and voice hooks read kept in the process between two saves (`cache.remembered_cog_data`, `DBConfigs.COG_CACHE_TTL_SECONDS`, dropped by every save), so a message costs no Redis round trip; who is in each call and the day each member was last in one with someone in `Calls` and `CallDays` (above), the time of a call credited when the member leaves it, every `Commands.LEVELS_VOICE_CHECKPOINT_SECONDS` while they stay and once more on stop, before the last write; `keiko.schedules`: `levels_digest:{guild_id}`, due at the server's next midnight while it announces once a day |
 | Word Blocking (`block_words`, `app/commands/block_words/`) | `guild.cogs`: the blocked words in `options.words` (one per line, in lower case, never a `*`), how a word matches in `options.match` (`exact`, `prefix` or `anywhere`, the wildcards Keiko adds when it writes the rule), the response in `options.answer`, the allowed channels and roles; `state.rule_id`, the id of the one AutoMod keyword rule Keiko keeps for the server, written on the setup and again when Discord lost the rule | none: Discord's AutoMod holds the rule and blocks the messages | none: AutoMod blocks them, and Keiko listens to no AutoMod event | none |
 | Message cleanup (`clear_messages`, `/limpar`, `app/commands/clear_messages/`) | none: the filters live on the card while it is open | none | `activity`: `messages.cleared`, one per cleanup (the admin as actor, the channel, how many went, the pinned that stayed, whether it stopped for time, the filters: how many it read or which period, the kind, the member; that a text was asked, never the text), read back newest first by its history, which sums this month's in the server's time zone; 90 days, like every activity | none |
+| Screen-share rooms (`screen_share`, `/tela`, `app/commands/screen_share/`) | none: a room's settings live in the rooms service while it is open, changed on the owner's cards | `guild.rooms` (below): one document per room, written when it opens, when its screen starts and when it ends (three writes), read for the member's open room, the day's room time and Minhas salas, all on `guild_id, owner_id, -opened_at` | the run of each `/tela` and of each button, through the shared seams; `value.delivered` once per room whose screen started | the password typed through Discord only on the card that shows it, never stored; a member's ask to watch claimed in Redis for 10 minutes |
 | Server blacklist | `guild.cogs`: words, members, the action | none | `activity`: `message.blocked` | the rules compiled in memory, as Block Links does |
 | Keiko blacklist | none | `keiko.blocklist`: `user:{id}` or `guild:{id}`, the reason, until when | `changes`: who blocked | the whole list in memory, reloaded every minute |
 | Role by time (inside Auto Roles, `default_roles`) | `guild.cogs`: the rungs in `options.role_ladder` (up to 5, a time and one role each, the time an amount of days, weeks, months or years stored as the span `time` (`P7D`, `P3W`, `P5M`, `P1Y`), kept shortest first and one per calendar span), each with its own start in the item's `state.since`, the moment from which a member who reaches it counts: written as the rung is saved (a setup, an Add, or an edit that changes its time, kept by any other edit), cleared when the admin says yes to giving it at once, kept when they say no; a rung with no start counts every member, and `data/0009` gives a document from before the ladder its empty `role_ladder`; whether a member stacks every time role reached in `options.role_ladder_accumulate` (`{style: "boolean", values: bool}`, off by default: only the highest stays, the others are taken), which `data/0014` gives a document from before the choice, off | none: the time counts calendar days, weeks, months and years from Discord's `joined_at` in the server's zone (a month too short for the day ending on its last day), so a member who leaves and comes back starts again | `activity`: `value.delivered` per member moved to a rung | `keiko.schedules`: `role_ladder:{guild_id}`, due at the server's next midnight in its time zone, moved there by each pass and on every save (a save keeps a pass already due, so one just after midnight never puts off the day's pass), dropped when paused, deleted or left without rungs; the passes due together run `Commands.DEFAULT_ROLES_LADDER_SERVERS_AT_ONCE` servers at a time |

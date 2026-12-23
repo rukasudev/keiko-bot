@@ -43,6 +43,7 @@ In code: Which filters there are, their options and what Avançar counts come fr
 Drawn by:
 
 - `app/commands/clear_messages/service.py:FiltersCard`
-- `app/commands/clear_messages/service.py:TextModal`
+- `app/ui/control_card.py:ControlCard`
+- `app/ui/control_card.py:TextModal`
 - `app/ui/embed.py:card_header`
 - `app/ui/embed.py:card_row`
