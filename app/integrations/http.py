@@ -14,6 +14,7 @@ from typing import Any
 import boto3
 from dotenv import load_dotenv
 from flask import Blueprint, Flask, current_app, g, redirect, request
+from redis.exceptions import RedisError
 
 from app import logger
 from app.config import AppConfig
@@ -112,7 +113,7 @@ def handle_webhook_api(config: AppConfig) -> None:
         return
 
     webhook_api = create_api(config.ENVIRONMENT)
-    run_api_lambda = lambda: run_api(webhook_api, 5000)
+    run_api_lambda = lambda: run_api(webhook_api, config.webhook_api_port())
 
     api_thread = Thread(target=run_api_lambda)
     return api_thread.start()
@@ -158,6 +159,35 @@ def schedule_webhook_job(coroutine: Any, name: str):
         if handed is not None:
             request.take_back()
         raise
+
+
+def first_delivery(claim: str, seconds: int, named: str) -> bool:
+    """Whether this delivery is the first of its event, kept under `claim` for
+    `seconds`; True when Redis cannot say, `named` telling the log which event it is."""
+    from app.core.cache import claim_redis_key
+
+    try:
+        return claim_redis_key(claim, seconds)
+    except RedisError as error:
+        logger.warn(
+            f"the {named} is handled without its claim — Redis: {type(error).__name__}",
+            log_type=logconstants.COMMAND_WARN_TYPE,
+        )
+        return True
+
+
+def give_back(claim: str, named: str) -> None:
+    """Free the claim of an event its command could not handle, for the next delivery."""
+    from app.core.cache import release_redis_key
+
+    try:
+        release_redis_key(claim)
+    except RedisError as error:
+        logger.warn(
+            f"the claim of the {named} stays until it expires "
+            f"— Redis: {type(error).__name__}",
+            log_type=logconstants.COMMAND_WARN_TYPE,
+        )
 
 
 _INVITE_CLICKS = Quota(

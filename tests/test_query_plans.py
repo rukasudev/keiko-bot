@@ -37,6 +37,7 @@ from app.data import Data, build, data
 from app.data.analytics.counts import count_id
 from app.data.analytics.lifetime import admin_operation, lifetime_operation
 from app.data.guild.levels import Gain, ProfileChoices, period_on
+from app.data.guild.rooms import OpenedRoom
 from app.data.keiko.schedules import schedule_id
 from app.migrations import runner
 
@@ -316,6 +317,7 @@ async def drive() -> None:
     await drive_guild_settings(now)
     await drive_members()
     await drive_levels(now)
+    await drive_rooms(now)
     await drive_schedules(now)
     await drive_subscriptions_and_messages(now)
     await drive_analytics(now)
@@ -430,6 +432,28 @@ async def drive_members() -> None:
     await members.restore_member_state(GUILD, MEMBER, cog, field, 2026, None)
     await members.unset_member_option(GUILD, MEMBER, cog)
     await members.unset_option_in_guild(GUILD, cog)
+
+
+async def drive_rooms(now: datetime) -> None:
+    rooms = data().guild_rooms
+    opened = OpenedRoom(
+        room="k7fq2m6xwd3p",
+        guild_id=GUILD,
+        owner_id=MEMBER,
+        channel_id="100",
+        message_id="1000",
+        plan="free",
+        opened_at=now,
+        expires_at=now + timedelta(hours=6),
+    )
+    await rooms.insert_room(opened)
+    await rooms.find_room(opened.room)
+    await rooms.start_room(opened.room, now)
+    await rooms.change_room(opened.room, None)
+    await rooms.find_open_rooms(GUILD, MEMBER, now)
+    await rooms.find_rooms_since(GUILD, MEMBER, now - timedelta(hours=6))
+    await rooms.find_rooms_by_owner(GUILD, MEMBER, 10)
+    await rooms.end_room(opened.room, now, "owner", 5, 2)
 
 
 async def drive_levels(now: datetime) -> None:

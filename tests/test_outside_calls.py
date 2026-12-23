@@ -13,6 +13,7 @@ dependency, from a closed list, never an id.
 """
 
 import ast
+import asyncio
 import os
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -36,6 +37,7 @@ from app.integrations import loki, r2
 from app.integrations.kick import KickClient
 from app.integrations.notion import NotionIntegration
 from app.integrations.reminders.client import ReminderWebhook
+from app.integrations.rooms.client import RoomsClient
 from app.integrations.twitch.client import TwitchClient
 from app.integrations.youtube.client import YoutubeClient
 from app.migrations import runner
@@ -124,6 +126,8 @@ def config():
         TWITCH_HMAC_SECRET="hmac",
         KICK_CLIENT_ID="kick-client-id",
         KICK_CLIENT_SECRET="kick-secret",
+        ROOMS_URL="https://tela.keiko.test",
+        ROOMS_SECRET="rooms-secret",
         YOUTUBE_API_KEY="key",
         YOUTUBE_HUB_SECRET="hub-secret",
         REMINDER_APPLICATION_ID="1",
@@ -191,8 +195,9 @@ def test_a_dependency_keiko_does_not_name_is_refused_before_anything_is_sent(web
             ),
         ),
         ("kick", lambda bot: KickClient(bot).channels(["xqcow"])),
+        ("rooms", lambda bot: asyncio.run(RoomsClient(bot).get("k7fq2m6xwd3p"))),
     ],
-    ids=["twitch", "youtube", "reminders", "notion", "notion-status", "kick"],
+    ids=["twitch", "youtube", "reminders", "notion", "notion-status", "kick", "rooms"],
 )
 def test_every_integration_sends_through_the_shared_client(
     web, config, dependency, call

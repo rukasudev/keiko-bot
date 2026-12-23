@@ -28,6 +28,7 @@ from app.data import bind_loop, data
 from app.integrations.kick import KickClient
 from app.integrations.notion import NotionIntegration
 from app.integrations.reminders.client import ReminderWebhook
+from app.integrations.rooms.client import RoomsClient
 from app.integrations.twitch.client import TwitchClient
 from app.integrations.youtube.client import YoutubeClient
 from app.translator import Translator
@@ -140,6 +141,7 @@ class DiscordBot(Bot):
         self.twitch = TwitchClient(self)
         self.youtube = YoutubeClient(self)
         self.kick = KickClient(self)
+        self.rooms = RoomsClient(self)
         self.reminder = ReminderWebhook(self)
         self.app_commands: list[
             app_commands.Command[Any, ..., Any] | app_commands.Group

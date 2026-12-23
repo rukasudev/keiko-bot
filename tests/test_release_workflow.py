@@ -65,6 +65,7 @@ def test_every_github_hosted_job_runs_on_the_same_pinned_ubuntu():
     assert set(hosted) == {
         "ci.yml check",
         "ci.yml mongo",
+        "ci.yml rooms",
         "release.yml check",
         "release.yml build",
     }

@@ -1,14 +1,13 @@
 """The route Kick posts its signed events to: one live start or end per message."""
 
 from flask import request
-from redis.exceptions import RedisError
 
 from app import logger
 from app.constants import Commands
 from app.constants import LogTypes as logconstants
 from app.core import dispatch
 from app.core.commands import WebhookEvent
-from app.integrations.http import webhooks
+from app.integrations.http import first_delivery, give_back, webhooks
 from app.integrations.kick.client import KickAPIError
 
 
@@ -59,7 +58,8 @@ def kick_webhook() -> tuple[str, int]:
         return "Webhook processed", 200
 
     claim = Commands.REDIS_KICK_EVENT_CLAIM.format(message_id=message_id)
-    if not _first_delivery(claim, slug):
+    named = f"kick message of **{slug}**"
+    if not first_delivery(claim, Commands.KICK_EVENT_TTL_SECONDS, named):
         logger.info(
             f"kick message {message_id} was already handled. No action taken.",
             log_type=logconstants.COMMAND_INFO_TYPE,
@@ -70,38 +70,11 @@ def kick_webhook() -> tuple[str, int]:
     try:
         reply = dispatch.webhook(WebhookEvent(f"kick.stream.{status}", slug, payload))
     except Exception:
-        _give_back(claim, slug)
+        give_back(claim, named)
         raise
     if reply is None:
         return "Webhook processed", 200
 
     if reply.status >= 500:
-        _give_back(claim, slug)
+        give_back(claim, named)
     return reply.body, reply.status
-
-
-def _first_delivery(claim: str, slug: str) -> bool:
-    from app.core.cache import claim_redis_key
-
-    try:
-        return claim_redis_key(claim, Commands.KICK_EVENT_TTL_SECONDS)
-    except RedisError as error:
-        logger.warn(
-            f"the kick message of **{slug}** is handled without its claim — Redis: "
-            f"{type(error).__name__}",
-            log_type=logconstants.COMMAND_WARN_TYPE,
-        )
-        return True
-
-
-def _give_back(claim: str, slug: str) -> None:
-    from app.core.cache import release_redis_key
-
-    try:
-        release_redis_key(claim)
-    except RedisError as error:
-        logger.warn(
-            f"the claim of the kick message of **{slug}** stays until it expires "
-            f"— Redis: {type(error).__name__}",
-            log_type=logconstants.COMMAND_WARN_TYPE,
-        )
