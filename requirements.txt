@@ -23,7 +23,7 @@ requests==2.32.4
 s3transfer==0.10.2
 six==1.16.0
 urllib3==2.6.3
-Werkzeug==3.1.6
+Werkzeug==3.1.9
 
 # Discord dependencies
 # 1. Install prometheus extension first (it will pull discord.py stable)
