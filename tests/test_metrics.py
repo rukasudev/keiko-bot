@@ -260,6 +260,8 @@ async def test_each_structure_that_can_grow_is_a_series_of_its_own(deps):
         "looked_up_accounts",
         "tallies",
         "cooldowns",
+        "flow_links",
+        "flow_cards",
         "levels_calls",
         "levels_call_days",
     }

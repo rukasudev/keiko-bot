@@ -381,7 +381,7 @@ process is scraped. Keiko's own:
 | `keiko_form_*` | see `observability.py` | the form adapter |
 | `keiko_interaction_first_answer_age_seconds` (a histogram, buckets `Dependencies.FIRST_ANSWER_AGE_BUCKETS`) | `kind` (`command`, `component`, `modal`, `other`) | the form adapter's first answer (`Answering.first`), once it came back from Discord: how much of Discord's three seconds the interaction had used, measured from its snowflake time (`interaction.created_at`) |
 | `keiko_interaction_discord_requests` (a histogram, buckets `Dependencies.INTERACTION_REQUESTS_BUCKETS`) | `route` (`Dependencies.DISCORD_ROUTES`: `callback`, `original_get`, `followup_send`, `followup_edit`, `followup_delete`, `channel_send`, `attachments_refresh`, else `other`; read from the method and the path's shape, never an id) | `metrics.counting_discord_requests` around each form interaction (`open_feature`, a click), fed by `discord_latency`; every route is observed once per interaction, 0 when unused, so `_sum / _count` reads requests per interaction |
-| `keiko_held_entries` (a gauge read at every scrape) | `structure` (`form_sessions`, `looked_up_accounts`, `journeys`, `settings_cache`, `images`, `analytics_queue`, `debug_logs_queue`, `discord_messages`, `discord_members`, `recent_members`, `tallies`: the keys every counter buffer of `app/core/tallies.py` holds, `cooldowns`: the keys every cooldown of `app/core/cooldowns.py` holds; `levels_calls`: the members XP follows in a call, `levels_call_days`: the members it counted in a call lately, both registered by `app/commands/levels/service.py` when it is imported) | `watch_held_entries` in `app/core/monitoring.py`, when the heartbeat cog loads; a count that cannot be read is NaN |
+| `keiko_held_entries` (a gauge read at every scrape) | `structure` (`form_sessions`, `looked_up_accounts`, `journeys`, `settings_cache`, `images`, `analytics_queue`, `debug_logs_queue`, `discord_messages`, `discord_members`, `recent_members`, `tallies`: the keys every counter buffer of `app/core/tallies.py` holds, `cooldowns`: the keys every cooldown of `app/core/cooldowns.py` holds, `flow_links`: the messages and interactions `app/core/flows.py` knows the flow of, `flow_cards`: the flows the log channels' handler holds for their next action; `levels_calls`: the members XP follows in a call, `levels_call_days`: the members it counted in a call lately, both registered by `app/commands/levels/service.py` when it is imported) | `watch_held_entries` in `app/core/monitoring.py`, when the heartbeat cog loads; a count that cannot be read is NaN |
 | `keiko_hook_messages_total` | `command` (a command's key), `outcome` (`seen`: a message its hook read in a server where it is on, `counted`: one it counted, for XP a message that earned XP) | `metrics.record_hook_message`, from the command's message hook (`earn_from_message` of `levels`) |
 | `keiko_voice_members` (a gauge read at every scrape) | `command` (a command's key) | the members in a call the command's voice hook follows, bots left out: `app/commands/levels/service.py`, when it is imported |
 | `keiko_voice_credited_total` | `command` (a command's key), `unit` (`xp`, `seconds`) | `metrics.record_voice_credit`, each time the voice hook of `levels` credits a member: the XP of the day, the XP by the minute and the seconds in a call with someone |
@@ -739,21 +739,49 @@ start, opened privately from those, name it.
 
 | Channel | Gets |
 |---|---|
-| Commands | one **day card** per UTC day (the day's runs grouped by how they ended, at most `LogChannels.DAY_CARD_LINES` per group, a select of the day's servers), and its thread, with one **run card** per run posted when the run ends |
+| Commands | one **day card** per UTC day (the flows that began that day grouped by how they ended, at most `LogChannels.DAY_CARD_LINES` per group, each with who, the server, when and how many actions when more than one; a select of the day's servers), and its thread, with one **flow card** per flow, posted when its first run ends and edited at each action after it |
 | Errors | one **error card** per error signature, edited with ×N while it repeats within `ERROR_REPEAT_WINDOW_SECONDS`, naming the last run's `trace_id` |
 | System | the **start card**, once per process, edited when the same process reconnects; the **daily report** at 00:05 UTC for the day before; the weekly digest; a record logged outside any trace that is not an error |
 | Bot actions | the **join and leave cards** (the system channel while none is set), and the birthday reconciliation |
 
 Every run (a slash command, a context menu, a prefix command, a routed action, a
-form session) records one `command.finished`, and the handler turns it into its run
-card as an analytics observer, so the thread and the day card read the same events.
+form session) records one `command.finished`, and the handler tells it on the card of
+its flow as an analytics observer, so the thread and the day card read the same events.
+
+A **flow** is a command and everything pressed afterwards on the messages it produced
+(`app/core/flows.py`), one card with one timed line per action (`18:52 Pressed End
+room`), a press by someone else naming that person. Its id is the interaction that
+began it, found from the message pressed: Discord writes on a message which
+interaction it answered (`interaction_metadata`), so nothing names a command and a new
+one groups with no work of its own. A message sent with `channel.send` says of no
+interaction: the command that sends one while answering calls
+`flows.posted(interaction, message)`, and without it the presses on that message are a
+flow of their own. How a flow behaves:
+
+- It takes actions for `LogChannels.FLOW_HOURS` (24) after it began and belongs to the
+  day it began, past midnight too; a later press begins another one.
+- A form opened from a button keeps its own story card and its own line of the day,
+  since it has steps, refusals and an ending of its own.
+- The first run posts the card at once; after that it is edited at most once every
+  `FLOW_CARD_EDIT_SECONDS`, what waits being drawn by the loop of the day card. An edit
+  or a post Discord refuses waits `DAY_CARD_EDIT_SECONDS`, a card someone deleted is
+  posted again whole, and one in an archived thread opens it for the edit alone.
+- A card holds `RUN_CARD_LINES` lines: the first ones, how many are left out, and the
+  latest.
+- The process holds `FLOWS_HELD` flows and `FLOW_LINKS_HELD` messages and
+  interactions, the ones used longest ago leaving first. A flow it no longer holds, a
+  restart included, finds its card in `guild.messages` (subject `flow:<id>`, forgotten
+  when the flow ends) and its lines in `events.commands`. After a restart only the
+  messages that answered the command itself are known to be of its flow: a press on a
+  message a button had opened, or on one sent with `channel.send`, begins another.
+
 The day card is posted at the day's first run, kept in `guild.messages` (subject
 `day:<YYYY-MM-DD>`, expiring after 90 days) so a restart edits the same card, and
 drawn again from `events.commands` at most every `DAY_CARD_EDIT_SECONDS`; an edit
 Discord refuses (30046) waits for the next window. Its thread hides after
 `DAY_THREAD_ARCHIVE_MINUTES` (a day) without a run, and opening a day's thread
 archives the threads of the days before, so the channel list shows today's alone; a
-run that ends late still posts in its day's thread, which reopens it. A form session's run card tells
+run that ends late still posts in its day's thread, which reopens it. A form session's card tells
 its story (`app/core/journey.py`): where it was opened from, each step by its English
 name (Intro, Review, Settings, a step's title, `List › Item`) with its time, and how it
 ended. The story reads nothing and posts nothing until the session ends, and its lines

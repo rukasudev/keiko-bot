@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from app.data.collection import Document
-from app.data.events import BatchedEvents, counted, grouped, newest_first, selection
+from app.data.events import BatchedEvents, newest_first, selection
 
 
 class Commands(BatchedEvents):
@@ -29,12 +29,3 @@ class Commands(BatchedEvents):
             {"ts": {"$gte": since, "$lt": until}}, {"_id": False}
         )
         return await found.sort("ts", 1).to_list()
-
-    async def count_by_outcome(
-        self, since: datetime, until: datetime
-    ) -> list[tuple[Any, int]]:
-        """Every server's runs from `since` up to `until`, counted by outcome."""
-        query = {"ts": {"$gte": since, "$lt": until}}
-        return await counted(
-            await self._collection.aggregate(grouped(query, "props.outcome"))
-        )

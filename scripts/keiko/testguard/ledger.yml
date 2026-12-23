@@ -2266,8 +2266,26 @@ entries:
     and the checked one stopped.
 - id: pb-328
   test: tests/behavioral/regressions/test_logging.py::test_a_new_days_thread_archives_the_threads_of_the_days_before
-  guarantee: when a day's thread opens, the earlier day's thread is archived, and today's and
-    one someone else opened are not; a day's thread hides after a day without runs; a run of
-    the earlier day that ends later still lands in its thread.
+  guarantee: when a day's thread opens, the earlier day's thread is archived, and today's
+    and one someone else opened are not; a day's thread hides after a day without runs; a
+    run of the earlier day that ends later still lands in its thread.
   broke: every day card opened a "Commands on ..." thread that stayed open as long as the
     channel's default allowed, so the admin server's channel list grew one line per day.
+- id: pb-329
+  test: tests/behavioral/contracts/test_command_flows.py::test_a_flow_is_one_card_with_one_timed_line_per_action
+  guarantee: a command and what is pressed on its messages are one card, one timed line per
+    action, a press by someone else naming that person.
+  broke: every button pressed on a command's answer posted a card of its own in the day's
+    thread, so one use of a command read as many and nothing told them together.
+- id: pb-330
+  test: tests/behavioral/regressions/test_analytics.py::test_a_log_card_counts_the_steps_of_a_form_from_1
+  guarantee: a log card that tells where a form stopped counts its steps from 1, the first
+    and the last too.
+  broke: the cards wrote the recorded index, which counts from 0, so a form left on its
+    last step read "step 2 of 3" and one left on its first said no number.
+- id: pb-331
+  test: tests/behavioral/contracts/test_command_flows.py::test_no_card_of_the_thread_says_the_name_of_a_server
+  guarantee: with the names known to Discord and to the database, the thread, its title and
+    the day's card say a server by its ID alone.
+  broke: a flow's card and the day's card wrote the server's name, which is private to its
+    owner, in a channel others may read.

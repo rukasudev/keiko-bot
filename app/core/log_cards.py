@@ -1,5 +1,5 @@
 """The cards of the admin log channels, each built from plain data: the day's
-commands, one run, one error, the start, the daily report, the night's files, a
+commands, one flow, one error, the start, the daily report, the night's files, a
 server joined or left. A card names a server by its ID alone and carries the button
 that inspects it; only the views that inspect a server name it."""
 
@@ -8,8 +8,8 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 from urllib.parse import quote
@@ -20,6 +20,7 @@ from app.constants import Commands as commands_constants
 from app.constants import DiscordLimits, LogChannels, Observability, ViewConstants
 from app.core import design, markdown
 from app.core.commands import message_action
+from app.core.flows import began
 from app.core.utils import ml
 from app.ui.embed import (
     CardMessage,
@@ -106,7 +107,8 @@ NUMBER_LIKE = re.compile(r"[\w-]*\d[\w-]*")
 class Run:
     """One run as the cards read it: who ran what where, how it ended and, when it
     stopped short, where and why; `started_with` is the first line of its card when
-    a control on a message started it."""
+    a control on a message started it, `flow_id` the flow it is part of and `lines`
+    what it told on its way, each with its time."""
 
     name: str
     outcome: str
@@ -120,6 +122,19 @@ class Run:
     steps_total: int | None = None
     error_type: str | None = None
     started_with: str = ""
+    flow_id: str | None = None
+    lines: tuple[tuple[datetime, str], ...] = field(default=(), compare=False)
+
+
+@dataclass(frozen=True)
+class Flow:
+    """A command and what was pressed afterwards on the messages it produced: its runs,
+    oldest first, how many its card has no room for, left out of the middle, and the
+    first that failed."""
+
+    runs: tuple[Run, ...] = ()
+    hidden: int = 0
+    failed: Run | None = None
 
 
 @dataclass(frozen=True)
@@ -262,8 +277,7 @@ def run_of(envelope: dict[str, Any]) -> Run:
         else props.get("command")
         or (control_name(str(action)) if action else feature_name(cog))
     )
-    ended = envelope.get("ts") or datetime.now(timezone.utc)
-    ended = ended if ended.tzinfo else ended.replace(tzinfo=timezone.utc)
+    ended = as_stored(envelope.get("ts") or datetime.now(timezone.utc))
     step_key = props.get("step_key")
     return Run(
         name=name or "A command",
@@ -278,7 +292,61 @@ def run_of(envelope: dict[str, Any]) -> Run:
         steps_total=props.get("steps_total"),
         error_type=props.get("error_type"),
         started_with=control_line(str(action)) if action else "",
+        flow_id=props.get("flow_id"),
     )
+
+
+def as_stored(moment: datetime) -> datetime:
+    """A moment in UTC to the millisecond, as Mongo gives it back, so a run reads the
+    same from its event and from its document."""
+    return as_aware(moment.replace(microsecond=moment.microsecond // 1000 * 1000))
+
+
+def flow_with(flow: Flow, *runs: Run) -> Flow:
+    """`flow` with `runs` in it, each once, within the lines its card has: the first
+    ones and the latest."""
+    ordered = sorted(dict.fromkeys((*flow.runs, *runs)), key=lambda run: run.started_at)
+    extra = max(0, len(ordered) - LogChannels.RUN_CARD_LINES)
+    half = LogChannels.RUN_CARD_LINES // 2
+    failed = [run for run in ordered if run.outcome == "failed"]
+    return Flow(
+        runs=(*ordered[:half], *ordered[half + extra :]),
+        hidden=flow.hidden + extra,
+        failed=flow.failed or next(iter(failed), None),
+    )
+
+
+def flows_of(runs: Iterable[Run]) -> list[Flow]:
+    """The flows `runs` are part of, a run of none a flow of its own, in the order
+    given."""
+    grouped: dict[str | int, list[Run]] = {}
+    for place, run in enumerate(runs):
+        grouped.setdefault(run.flow_id or place, []).append(run)
+    return [flow_with(Flow(), *found) for found in grouped.values()]
+
+
+def day_of(run: Run) -> date:
+    """The UTC day whose card lists a run: the day its flow began, or its own."""
+    return (began(run.flow_id) if run.flow_id else run.started_at).date()
+
+
+def told_as(flow: Flow) -> Run:
+    """The run a flow reads as: its first, failed when one of its runs did, where that
+    one did, and plain once any of them did what it was asked."""
+    first = flow.runs[0]
+    if flow.failed is not None and flow.failed != first:
+        return replace(
+            first,
+            outcome="failed",
+            reason=None,
+            error_type=flow.failed.error_type,
+            step=flow.failed.name,
+        )
+
+    did = any(run.outcome == "ran" for run in flow.runs)
+    if first.outcome == "stopped" and did:
+        return replace(first, outcome="ran", reason=None)
+    return first
 
 
 def control_name(action: str) -> str:
@@ -318,6 +386,17 @@ def first_line(run: Run) -> str:
         return "Denied"
 
     return run.started_with or f"Ran {run.name}"
+
+
+def action_line(run: Run, opener: str | None) -> str:
+    """One later action of a flow: what was pressed or ran, by whom when it was not who
+    began the flow, and how it ended when not as asked."""
+    who = f" by <@{run.user_id}>" if run.user_id and run.user_id != opener else ""
+    ended = {
+        "stopped": ", denied",
+        "failed": f", failed with {run.error_type}" if run.error_type else ", failed",
+    }.get(run.outcome, "")
+    return f"{run.started_with or f'Ran {run.name}'}{who}{ended}"
 
 
 def feature_name(cog: str | None) -> str:
@@ -415,12 +494,12 @@ ENDINGS = {
 """How a session that stopped on its own ends its run card, by why it stopped."""
 
 
-def day_card(day: date, runs: Sequence[Run], *, grafana: str = "") -> CardMessage:
-    """The card of the commands one UTC day ran, grouped by how they ended, the
-    servers they ran in to pick under it."""
+def day_card(day: date, flows: Sequence[Flow], *, grafana: str = "") -> CardMessage:
+    """The card of the commands one UTC day ran, each with what was pressed after it,
+    grouped by how they ended, the servers they ran in to pick under it."""
     card = component_frame(COMPONENT)
-    servers = Counter(run.guild_id for run in runs if run.guild_id)
-    count = plural(len(runs), "command") + " ran"
+    servers = Counter(flow.runs[0].guild_id for flow in flows if flow.runs[0].guild_id)
+    count = plural(len(flows), "command") + " ran"
     if len(servers) > 1:
         count += f" in {len(servers)} servers"
     card_header(
@@ -430,14 +509,8 @@ def day_card(day: date, runs: Sequence[Run], *, grafana: str = "") -> CardMessag
         design.picture("nerd"),
         note="Times in UTC",
     )
-
-    for emoji, title, outcomes in GROUPS:
-        chosen = sorted(
-            (run for run in runs if run.outcome in outcomes),
-            key=lambda run: run.started_at,
-        )
-        if chosen:
-            card_row(card.container, group_text(emoji, title, chosen))
+    for text in group_texts(flows):
+        card_row(card.container, text)
 
     rows: list[discord.ui.Item[Any]] = []
     if servers:
@@ -454,30 +527,56 @@ def day_card(day: date, runs: Sequence[Run], *, grafana: str = "") -> CardMessag
     return CardMessage(card, *rows)
 
 
-def group_text(emoji: str, title: str, runs: Sequence[Run]) -> str:
-    """One group of the day card: its title with the day's count, then a line per run
-    up to `DAY_CARD_LINES`, the reason a run stopped short muted under it, a denial
-    saying it in its line."""
-    lines = [f"{emoji} {markdown.label(f'{title} ({len(runs)})')}"]
-    for run in runs[: LogChannels.DAY_CARD_LINES]:
-        lines.append(run_line(run))
-        muted = stop_line(run) if run.outcome != "stopped" else ""
+def group_texts(flows: Sequence[Flow]) -> list[str]:
+    """The groups of the day card, in order, each with as many lines up to
+    `DAY_CARD_LINES` as let them all fit one message."""
+    ordered = sorted(flows, key=lambda flow: flow.runs[0].started_at)
+    groups = [
+        (emoji, title, [flow for flow in ordered if told_as(flow).outcome in outcomes])
+        for emoji, title, outcomes in GROUPS
+    ]
+    texts: list[str] = []
+    for lines in range(LogChannels.DAY_CARD_LINES, 0, -1):
+        texts = [
+            group_text(emoji, title, chosen, lines)
+            for emoji, title, chosen in groups
+            if chosen
+        ]
+        if sum(map(len, texts)) <= LogChannels.DAY_CARD_TEXT:
+            break
+    return texts
+
+
+def group_text(emoji: str, title: str, flows: Sequence[Flow], lines: int) -> str:
+    """One group of the day card: its title with the day's count, then a line per flow
+    up to `lines`, the reason one stopped short muted under it, a denial saying it in
+    its line."""
+    written = [f"{emoji} {markdown.label(f'{title} ({len(flows)})')}"]
+    for flow in flows[:lines]:
+        written.append(flow_line(flow))
+        told = told_as(flow)
+        muted = stop_line(told) if told.outcome != "stopped" else ""
         if muted:
-            lines.append(markdown.secondary(muted))
-    hidden = len(runs) - LogChannels.DAY_CARD_LINES
+            written.append(markdown.secondary(muted))
+    hidden = len(flows) - lines
     if hidden > 0:
-        lines.append(markdown.secondary(f"And {hidden} more in the thread"))
-    return "\n".join(lines)
+        written.append(markdown.secondary(f"And {hidden} more in the thread"))
+    return "\n".join(written)
 
 
-def run_line(run: Run) -> str:
-    """A run as the day card lists it: what ran, by whom and when it started."""
+def flow_line(flow: Flow) -> str:
+    """A flow as the day card lists it: what ran, by whom, in which server, when it
+    started and how many actions it took when more than one."""
+    run = told_as(flow)
     verb = DONE_VERBS.get(run.outcome) if run.feature else None
     what = f"{run.name} {verb}" if verb else run.name
     who = f" by <@{run.user_id}>" if run.user_id else ""
     if run.outcome == "stopped":
         who = f" denied to <@{run.user_id}>" if run.user_id else " denied"
-    return f"{what}{who} at {clock(run.started_at)}"
+    where = f" in `{run.guild_id}`" if run.guild_id else ""
+    count = len(flow.runs) + flow.hidden
+    actions = f", {plural(count, 'action')}" if count > 1 else ""
+    return f"{what}{who}{where} at {clock(run.started_at)}{actions}"
 
 
 def stop_line(run: Run) -> str:
@@ -510,14 +609,15 @@ def step_place(run: Run) -> str:
     if not run.step:
         return ""
 
-    if run.step_index and run.steps_total:
-        return f"{run.step}, step {run.step_index} of {run.steps_total}"
+    if run.step_index is not None and run.steps_total:
+        return f"{run.step}, step {run.step_index + 1} of {run.steps_total}"
     return run.step
 
 
-def run_card(run: Run, lines: Sequence[tuple[datetime, str]] = ()) -> CardMessage:
-    """The card of one run in its day's thread: how it ended, by whom in which server,
-    and one timed line per step it went through."""
+def flow_card(flow: Flow) -> CardMessage:
+    """The card of one flow in its day's thread: how it ended, by whom in which server,
+    and one timed line per action, or per step of the form it was."""
+    run = told_as(flow)
     emoji, title, tone = RUN_TITLES.get(run.outcome, RUN_TITLES["ran"])
     card = component_frame(COMPONENT, tone)
     muted = "Turned on" if run.outcome == "saved" else stop_line(run)
@@ -528,15 +628,25 @@ def run_card(run: Run, lines: Sequence[tuple[datetime, str]] = ()) -> CardMessag
         note=muted,
         small=True,
     )
-
-    timed = list(lines) or [(run.started_at, first_line(run))]
-    shown = [f"`{clock(moment)}` {text}" for moment, text in timed]
-    hidden = len(shown) - LogChannels.RUN_CARD_LINES
-    if hidden > 0:
-        shown = shown[: LogChannels.RUN_CARD_LINES]
-        shown.append(markdown.secondary(f"And {hidden} more"))
-    card_row(card.container, "\n".join(shown))
+    card_row(card.container, "\n".join(flow_lines(flow)))
     return CardMessage(card, *inspect_row(run.guild_id))
+
+
+def flow_lines(flow: Flow) -> list[str]:
+    """The timed lines of a flow's card, the first and the latest ones when it has more
+    than `RUN_CARD_LINES`, with how many are left out between them."""
+    first, *later = flow.runs
+    timed = [
+        *(first.lines or ((first.started_at, first_line(first)),)),
+        *((run.started_at, action_line(run, first.user_id)) for run in later),
+    ]
+    shown = [f"`{clock(moment)}` {text}" for moment, text in timed]
+    hidden = flow.hidden + max(0, len(shown) - LogChannels.RUN_CARD_LINES)
+    if not hidden:
+        return shown
+
+    half = LogChannels.RUN_CARD_LINES // 2
+    return [*shown[:half], markdown.secondary(f"And {hidden} more"), *shown[-half:]]
 
 
 def by_line(user_id: str | None, guild_id: str | None) -> str:
@@ -821,7 +931,7 @@ def left_card(change: ServerChange) -> CardMessage:
 
 
 def server_line(change: ServerChange) -> str:
-    """Who added Keiko, or the owner when nobody is known, the server by its ID and its
+    """Who added Keiko, or the owner when nobody is known, the server and its
     members."""
     who = (
         f"Added by <@{change.inviter_id}>"

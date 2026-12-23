@@ -396,7 +396,6 @@ async def drive_events(now: datetime) -> None:
     await runs.find_by_guild(GUILD)
     await runs.find_runs(GUILD, since, now)
     await runs.find_day(since, now)
-    await runs.count_by_outcome(since, now)
     await read_all(runs.iter_between(since, now))
     await runs.delete_by_guild(OTHER_GUILD)
 

@@ -94,7 +94,7 @@ key. How the change then reaches the database is in `docs/migrations.md`.
 | `events` | `changes` | change | what changed in a config, in the server settings or in Keiko's presence; written at once, 400 days |
 | `events` | `activity` | thing a command did | a blocked link, a delivery Discord refused, a greeting; written in the batch, 90 days |
 | `events` | `interactions` | thing someone asked for | a command, a button, a setup, a failure, every click; written in the batch, 90 days |
-| `events` | `commands` | one run of a command | `command.finished`: how the run started (`kind`, `source`, `action`), how it ended (`outcome`, `reason`, `error_type`) and, for a form session, where it stopped (`step_key`, `step_index`, `steps_total`, `ms_on_step`, `refusals`, `last_refusal`, `last_refusal_field`), never a value typed; written in the batch, 400 days, erased by Forget analytics on a server's `/admin` card (`schema/0010`) |
+| `events` | `commands` | one run of a command | `command.finished`: how the run started (`kind`, `source`, `action`), how it ended (`outcome`, `reason`, `error_type`) and, for a form session, where it stopped (`step_key`, `step_index`, `steps_total`, `ms_on_step`, `refusals`, `last_refusal`, `last_refusal_field`), never a value typed, and `flow_id`, the interaction that began the flow it is part of, absent on a form session, a prefix command and a run from before the field; written in the batch, 400 days, erased by Forget analytics on a server's `/admin` card (`schema/0010`) |
 | `analytics` | `counts` | server and month | how many of each event type, day by day; 400 days after its last update |
 | `analytics` | `lifetime` | server | setups, value delivered, errors, size; 365 days after Keiko left the server |
 | `analytics` | `keiko` | Keiko-wide counter | totals across every server; kept, since they name no server and no member |
@@ -309,7 +309,10 @@ that does not answer leaves every due entry for the next pass.
 `guild.messages` is read by `_id` to edit one message, and counted by `cog, subject`
 (`count_messages`, the index of `schema/0007`) to know whether a command posted
 anything about a subject in any server: a YouTube live's end edits only the notices
-of a live Keiko announced, saved under its video id.
+of a live Keiko announced, saved under its video id. The log channels keep their cards
+there too, of the cog `logs`: a day's (`day:<YYYY-MM-DD>`) for 90 days, and a flow's
+(`flow:<the interaction that began it>`) until the flow ends, 24 hours after it began;
+`expires_at` deletes both (`schema/0012`).
 
 A reaction roles menu is a `guild.messages` document too, its subject the menu's id, a
 hex string Keiko writes in the saved menu's own `state` (`{menu_id}`, never an answer

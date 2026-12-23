@@ -4,6 +4,7 @@ reports that read stored configuration, and the numbers the reports, the /admin 
 the weekly digest and Forget analytics show."""
 
 import re
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -15,7 +16,7 @@ from app.commands.admin import analytics as admin_analytics
 from app.commands.admin import digest as admin_digest
 from app.commands.admin import service as admin
 from app.commands.setup.service import GreetingsView, guild_history, history_fields
-from app.core import analytics, analytics_reports, analytics_writer, cache
+from app.core import analytics, analytics_reports, analytics_writer, cache, log_cards
 from app.core.utils import ml
 from app.data import wait
 from tests.behavioral.flows.block_links import ENABLED, type_link
@@ -787,6 +788,35 @@ async def test_an_abandoned_setup_leaves_one_run_that_says_where_it_stopped(
     assert run["steps_total"] == len(steps)
     assert run["step_index"] == steps.index(run["step_key"])
     assert run["cog"] == "block_links"
+
+
+async def test_a_log_card_counts_the_steps_of_a_form_from_1(
+    scenario_factory, deps, analytics_events
+):
+    """Broke as: the log cards wrote the recorded index as the step's number, so a form
+    left on its last step read "step 2 of 3" and one left on its first said no number.
+    Shared behaviour: `log_cards.step_place`, which every log card that tells where a
+    form stopped goes through.
+    Exposed by: welcome messages left on its review, on the day card.
+    Guaranteed: a card counts the steps of a form from 1, the first and the last too.
+    """
+    await open_and_stop_by_idle(scenario_factory, deps)
+
+    [event] = [one for one in analytics_events if one["type"] == "command.finished"]
+    left = log_cards.run_of(event)
+    total = event["props"]["steps_total"]
+
+    told = {
+        index: log_cards.step_place(replace(left, step_index=index))
+        for index in (0, total - 1)
+    }
+
+    place = f"{left.step}, step {event['props']['step_index'] + 1} of {total}"
+    assert log_cards.stop_line(left) == f"Stopped at {place}"
+    assert told == {
+        0: f"{left.step}, step 1 of {total}",
+        total - 1: f"{left.step}, step {total} of {total}",
+    }
 
 
 @pytest.mark.regression

@@ -452,11 +452,11 @@ def _left_line(event: Document) -> str:
 
 
 async def _commands_block(bot: Any, day: date) -> log_cards.Block:
-    start, end = log_cards.day_window(day)
-    counts = dict(await data().events_commands.count_by_outcome(start, end))
-    total = sum(counts.values())
-    if not total:
+    ran = await logger.day_flows(day)
+    if not ran:
         return log_cards.Block("📋", "No command ran")
+
+    counts = Counter(log_cards.told_as(flow).outcome for flow in ran)
 
     outcomes = [
         f"{counts[outcome]:,} {words}"
@@ -465,7 +465,7 @@ async def _commands_block(bot: Any, day: date) -> log_cards.Block:
     ]
     return log_cards.Block(
         "📋",
-        f"{log_cards.plural(total, 'command')} ran",
+        f"{log_cards.plural(len(ran), 'command')} ran",
         (", ".join(outcomes),) if outcomes else (),
         link=await _thread_link(bot.config, day),
     )

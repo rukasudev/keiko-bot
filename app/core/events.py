@@ -12,7 +12,15 @@ from app.bot import DiscordBot
 from app.constants import Commands as commands_constants
 from app.constants import LogTypes as logconstants
 from app.constants import ViewConstants
-from app.core import analytics, analytics_reports, dispatch, log_cards, members, trace
+from app.core import (
+    analytics,
+    analytics_reports,
+    dispatch,
+    flows,
+    log_cards,
+    members,
+    trace,
+)
 from app.core.app_commands import run_of
 from app.core.cogs import features_on
 from app.core.commands import (
@@ -330,6 +338,7 @@ class Events(Cog, name="events"):
         if isinstance(getattr(interaction, "command", None), app_commands.ContextMenu):
             analytics.mark_source(interaction, "context_menu")
         if interaction.type in CLICKS:
+            flows.flow_of(interaction)
             self._count_click(interaction)
         if interaction.type == discord.InteractionType.modal_submit:
             from app.forms.discord.callbacks import RUNTIME

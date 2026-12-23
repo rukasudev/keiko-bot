@@ -43,7 +43,15 @@ from tests.behavioral.harness.driver import FormScenario
 from tests.behavioral.harness.fake_interaction import FakeResponse
 from tests.generators.moderations import seed_cog
 from tests.helpers.components import card_texts
-from tests.helpers.logs import Deliveries, FakeChannel, FakeMessage, log_bot, shown
+from tests.helpers.logs import (
+    Deliveries,
+    FakeChannel,
+    FakeMessage,
+    day_card,
+    flow_card,
+    log_bot,
+    shown,
+)
 from tests.mocks.discord import (
     MockMember,
     MockMessage,
@@ -2236,16 +2244,14 @@ async def test_log_inspection_opens_the_server_a_card_names(
     run = log_cards.Run("/help", "ran", datetime.now(timezone.utc), "1001", "313")
     menu = Log(SimpleNamespace())
 
-    await menu.log_inspection(
-        scenario.interaction(), posted_card(log_cards.run_card(run))
-    )
+    await menu.log_inspection(scenario.interaction(), posted_card(flow_card(run)))
     assert card_texts(scenario.live_messages[-1].view)[0] == "## 🏠 Toca dos Corgis"
 
     several = [
         log_cards.Run("/help", "ran", datetime.now(timezone.utc), guild, "313")
         for guild in ("1001", "1003")
     ]
-    day = log_cards.day_card(datetime.now(timezone.utc).date(), several)
+    day = day_card(*several)
     await menu.log_inspection(scenario.interaction(), posted_card(day))
     texts = card_texts(scenario.live_messages[-1].view)
     assert texts == [

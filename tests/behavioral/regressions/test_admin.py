@@ -35,6 +35,7 @@ from tests.behavioral.flows.common import ADMIN_ID, seed_history
 from tests.generators.events import event
 from tests.generators.moderations import recorded_server, seed_cog
 from tests.helpers.components import card_texts, compared, payload
+from tests.helpers.logs import day_card, flow_card
 from tests.mocks.discord import create_guild, create_member
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.regression]
@@ -1098,7 +1099,7 @@ async def test_the_refusals_draw_their_approved_payloads(scenario_factory, opera
         log_cards.Run("/help", "ran", datetime.now(timezone.utc), guild, "313")
         for guild in ("1001", "1003")
     ]
-    day = log_cards.day_card(datetime.now(timezone.utc).date(), several)
+    day = day_card(*several)
     posted = SimpleNamespace(components=day.to_components(), embeds=[])
     operator.lucas.guild_permissions = discord.Permissions.all()
     await Log(operator.bot).log_inspection(scenario.interaction(), posted)
@@ -1138,7 +1139,7 @@ async def test_the_two_menus_open_nothing_for_anyone_who_is_not_an_operator(
     )
     operator.lucas.guild_permissions = discord.Permissions.none()
     run = log_cards.Run("/help", "ran", datetime.now(timezone.utc), str(CORGIS), "313")
-    card = log_cards.run_card(run)
+    card = flow_card(run)
     posted = SimpleNamespace(components=card.to_components(), embeds=[])
 
     await menu.callback(

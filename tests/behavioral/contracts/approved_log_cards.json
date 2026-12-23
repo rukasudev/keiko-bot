@@ -35,7 +35,7 @@
      },
      {
       "type": 10,
-      "content": "✅ **New commands saved (2)**\nBirthday Reminders by <@313482787149840394> at 03:29\nWelcome Messages by <@313482787149840394> at 04:05"
+      "content": "✅ **New commands saved (2)**\nBirthday Reminders by <@313482787149840394> in `921659827523051530` at 03:29\nWelcome Messages by <@313482787149840394> in `921659827523051530` at 04:05"
      },
      {
       "type": 14,
@@ -44,7 +44,7 @@
      },
      {
       "type": 10,
-      "content": "🛑 **Commands turned off (1)**\nLink Blocking by <@313482787149840394> at 04:24"
+      "content": "🛑 **Commands turned off (1)**\nLink Blocking by <@313482787149840394> in `921659827523051530` at 04:24"
      },
      {
       "type": 14,
@@ -53,7 +53,7 @@
      },
      {
       "type": 10,
-      "content": "⌛ **Commands given up (4)**\nBirthday Reminders by <@313482787149840394> at 03:29\n-# Stopped at Intro, step 1 of 4\nWelcome Messages by <@313482787149840394> at 03:31\n-# Stopped at Review, step 3 of 3\nReaction Roles by <@313482787149840394> at 04:20\n-# Stopped at Menus, step 2 of 3\nLink Blocking by <@313482787149840394> at 04:24\n-# Stopped at Allowed custom links, step 3 of 4, when Keiko restarted"
+      "content": "⌛ **Commands given up (4)**\nBirthday Reminders by <@313482787149840394> in `921659827523051530` at 03:29\n-# Stopped at Intro, step 1 of 4\nWelcome Messages by <@313482787149840394> in `921659827523051530` at 03:31\n-# Stopped at Review, step 3 of 3\nReaction Roles by <@313482787149840394> in `921659827523051530` at 04:20\n-# Stopped at Menus, step 2 of 3\nLink Blocking by <@313482787149840394> in `921659827523051530` at 04:24\n-# Stopped at Allowed custom links, step 3 of 4, when Keiko restarted"
      },
      {
       "type": 14,
@@ -62,7 +62,7 @@
      },
      {
       "type": 10,
-      "content": "▶️ **Other commands (1)**\n/setup by <@313482787149840394> at 03:31"
+      "content": "▶️ **Other commands (1)**\n/setup by <@313482787149840394> in `921659827523051530` at 03:31"
      }
     ]
    },
@@ -132,7 +132,7 @@
      },
      {
       "type": 10,
-      "content": "✅ **New commands saved (1)**\nLink Blocking by <@771000000000000001> at 21:14"
+      "content": "✅ **New commands saved (1)**\nLink Blocking by <@771000000000000001> in `1001` at 21:14"
      },
      {
       "type": 14,
@@ -141,7 +141,7 @@
      },
      {
       "type": 10,
-      "content": "⌛ **Commands given up (2)**\nBirthday Reminders by <@771> at 18:20\n-# Stopped at Settings, step 2 of 4\nLink Blocking by <@771000000000000001> at 21:02\n-# Stopped at Allowed custom links, step 3 of 4"
+      "content": "⌛ **Commands given up (2)**\nBirthday Reminders by <@771> in `1003` at 18:20\n-# Stopped at Settings, step 2 of 4\nLink Blocking by <@771000000000000001> in `1001` at 21:02\n-# Stopped at Allowed custom links, step 3 of 4"
      },
      {
       "type": 14,
@@ -150,7 +150,7 @@
      },
      {
       "type": 10,
-      "content": "▶️ **Other commands (3)**\n/help by <@772> at 10:05\n/ranking by <@772> at 10:06\n/profile by <@771> at 18:15"
+      "content": "▶️ **Other commands (3)**\n/help by <@772> in `1001` at 10:05\n/ranking by <@772> in `1001` at 10:06\n/profile by <@771> in `1003` at 18:15"
      }
     ]
    },
@@ -225,7 +225,7 @@
      },
      {
       "type": 10,
-      "content": "✅ **New commands saved (1)**\nWord Blocking by <@313482787149840394> at 02:51"
+      "content": "✅ **New commands saved (1)**\nWord Blocking by <@313482787149840394> in `921659827523051530` at 02:51"
      },
      {
       "type": 14,
@@ -234,7 +234,7 @@
      },
      {
       "type": 10,
-      "content": "⌛ **Commands given up (3)**\nWord Blocking by <@313482787149840394> at 02:52\n-# Closed the panel with no change\nWelcome Messages by <@313482787149840394> at 21:49\n-# Went back at Intro, step 1 of 3\nReaction Roles by <@313482787149840394> at 21:49\n-# Went back at Intro, step 1 of 3"
+      "content": "⌛ **Commands given up (3)**\nWord Blocking by <@313482787149840394> in `921659827523051530` at 02:52\n-# Closed the panel with no change\nWelcome Messages by <@313482787149840394> in `921659827523051530` at 21:49\n-# Went back at Intro, step 1 of 3\nReaction Roles by <@313482787149840394> in `921659827523051530` at 21:49\n-# Went back at Intro, step 1 of 3"
      },
      {
       "type": 14,
@@ -243,7 +243,7 @@
      },
      {
       "type": 10,
-      "content": "▶️ **Other commands (18)**\n/clear by <@313482787149840394> at 02:52\n/clear by <@313482787149840394> at 04:03\n/clear by <@313482787149840394> at 05:15\n/clear by <@313482787149840394> at 05:36\n/clear by <@313482787149840394> at 05:39\n-# And 13 more in the thread"
+      "content": "▶️ **Other commands (18)**\n/clear by <@313482787149840394> in `921659827523051530` at 02:52\n/clear by <@313482787149840394> in `921659827523051530` at 04:03\n/clear by <@313482787149840394> in `921659827523051530` at 05:15\n/clear by <@313482787149840394> in `921659827523051530` at 05:36\n/clear by <@313482787149840394> in `921659827523051530` at 05:39\n-# And 13 more in the thread"
      }
     ]
    },
@@ -271,6 +271,133 @@
       "style": 5,
       "label": "Open the day in Grafana",
       "url": "https://dashboard.keikobot.com/explore?day=2026-12-08"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "day_flows": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 9,
+      "components": [
+       {
+        "type": 10,
+        "content": "## 📋 Commands on December 9"
+       },
+       {
+        "type": 10,
+        "content": "3 commands ran in 3 servers"
+       },
+       {
+        "type": 10,
+        "content": "-# Times in UTC"
+       }
+      ],
+      "accessory": {
+       "type": 11,
+       "media": {
+        "url": "https://cdn.discordapp.com/attachments/927208560360820766/1246698993086627911/KEIKO_NERD.png?ex=665d566a&is=665c04ea&hm=bcfc30b8f00134ece0572b601edf2eaf3a2c556a270a554f716e242aa0cbfbb6&"
+       }
+      }
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "❌ **Commands with errors (1)**\n/ranking by <@772> in `1003` at 20:10, 2 actions\n-# Failed with NotFound at See profile button"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "▶️ **Other commands (2)**\n/sharescreen by <@313482787149840394> in `1001` at 18:39, 14 actions\n/ranking by <@313482787149840394> in `1004` at 21:00"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 3,
+      "placeholder": "See a server's commands",
+      "options": [
+       {
+        "label": "1001",
+        "value": "1001",
+        "description": "1 command today"
+       },
+       {
+        "label": "1003",
+        "value": "1003",
+        "description": "1 command today"
+       },
+       {
+        "label": "1004",
+        "value": "1004",
+        "description": "1 command today"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 5,
+      "label": "Open the day in Grafana",
+      "url": "https://dashboard.keikobot.com/explore?day=2026-12-09"
+     }
+    ]
+   }
+  ],
+  "flags": 32768
+ },
+ "flow": {
+  "components": [
+   {
+    "type": 17,
+    "accent_color": 5216249,
+    "components": [
+     {
+      "type": 10,
+      "content": "### ▶️ /sharescreen"
+     },
+     {
+      "type": 10,
+      "content": "By <@313482787149840394> in `1001`"
+     },
+     {
+      "type": 14,
+      "divider": true,
+      "spacing": 1
+     },
+     {
+      "type": 10,
+      "content": "`18:39` Ran /sharescreen\n`18:40` Pressed Edit the settings\n`18:41` Pressed Join by <@771>\n`18:44` Pressed End room by <@771>, denied\n`18:52` Pressed End room"
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "components": [
+     {
+      "type": 2,
+      "style": 2,
+      "label": "Inspect"
      }
     ]
    }

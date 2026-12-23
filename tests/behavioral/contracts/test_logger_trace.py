@@ -908,7 +908,7 @@ async def test_a_job_that_fails_is_named_as_the_command_that_runs_it_declares(
 
 def test_the_same_error_twice_within_the_hour_is_one_card_edited_to_x2(discord_logs):
     """A repeat edits the card of its error instead of posting a second one: the
-    count, the last time and the newest run, and the card names the server by ID."""
+    count, the last time and the newest run, and the card names every server."""
     with trace_scope("on_message", source="internal", guild_id="1001"):
         discord_logs.emit(make_record("lookup 4521 failed", level=logging.ERROR))
     with trace_scope("on_message", source="internal", guild_id="1003") as second:
