@@ -166,7 +166,9 @@ class MessageActionHandler:
     with what the message was about, for whoever configures Keiko alone when
     `for_admins`; its `label` and its `look` (what reads its look in the design
     catalog) where a log card draws it outside any copy, and, when it is no button,
-    the `control` a run card names it by and the `run_line` its run starts with."""
+    the `control` a flow card names it by and the `run_line` its run starts with; one
+    that is not `a_run` only turns what is on show, a click and no run unless it
+    fails."""
 
     opens: Opener
     for_admins: bool = False
@@ -174,6 +176,7 @@ class MessageActionHandler:
     look: Callable[[], Any] | None = None
     control: str = ""
     run_line: str = ""
+    a_run: bool = True
 
 
 _Child = TypeVar("_Child")

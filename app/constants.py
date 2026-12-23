@@ -658,8 +658,8 @@ class LogChannels:
 
     DAY_CARD_EDIT_SECONDS: Final[int] = 600
     DAY_CARD_LOOP_SECONDS: Final[int] = 60
-    DAY_CARD_LINES: Final[int] = 5  # the flows a group of the day card lists
-    DAY_CARD_TEXT: Final[int] = 3600  # what its groups may write, less its header
+    DAY_PAGE_FLOWS: Final[int] = 15  # the flows a page of the day card lists
+    DAY_CARD_TEXT: Final[int] = 3600  # what a page may write, less its header
     REPORT_PROBLEMS: Final[int] = 5  # the problems an item of the daily report quotes
     DAY_CARD_KEPT_DAYS: Final[int] = 90  # how long a day card's message id is kept
     DAY_THREAD_ARCHIVE_MINUTES: Final[int] = 1440  # hides a thread after a quiet day

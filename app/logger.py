@@ -396,13 +396,15 @@ class ErrorPost:
 
 @dataclass
 class DayPost:
-    """The card of one UTC day's commands and its thread, and when it was drawn."""
+    """The card of one UTC day's commands and its thread, when it was drawn and the
+    page it is on."""
 
     day: date
     message: Any = None
     thread: Any = None
     dirty: bool = False
     edited_at: float = 0.0
+    page: int = 1
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
 
@@ -833,7 +835,7 @@ class DiscordLogsHandler(logging.Handler):
     async def _find_flow(self, post: FlowPost, run) -> None:
         """The card a flow had before a restart, or before it left memory, with what
         the flow did until then."""
-        from app.core import log_cards
+        from app.core import analytics, log_cards
         from app.data import data
 
         saved = await data().guild_messages.find_message(
@@ -845,13 +847,14 @@ class DiscordLogsHandler(logging.Handler):
         if not saved:
             return
 
+        await analytics.flush()
         found = await data().events_commands.find_runs(
             run.guild_id, flows.began(run.flow_id), flows.ends(run.flow_id)
         )
         before = [
             one for one in map(log_cards.run_of, found) if one.flow_id == run.flow_id
         ]
-        post.flow = log_cards.flow_with(post.flow, *before)
+        post.flow = log_cards.flow_with(log_cards.Flow(), *post.flow.runs, *before)
         post.message = await found_message(post.day.thread, saved["message_id"])
 
     async def _keep_flow(self, flow_id: str, message_id: int) -> None:
@@ -893,6 +896,7 @@ class DiscordLogsHandler(logging.Handler):
             message = await found_message(channel, saved["message_id"])
             if message is not None:
                 post.message = message
+                post.page = log_cards.page_on_card(message.components)
                 post.thread = await found_thread(self.bot, channel, message)
                 return
 
@@ -926,15 +930,24 @@ class DiscordLogsHandler(logging.Handler):
         except Exception as error:
             debug_logs.report_flush_failure(error, "log_card")
 
-    async def day_view(self, day: date):
-        """The day card of `day`, drawn from the runs `events.commands` holds."""
+    async def turn_day(self, day: date, page: int, show) -> None:
+        """Draw the day card of `day` on its page `page` with `show`, which edits the
+        message, never under a redraw; its next edits keep the page once shown."""
+        post = self._day(day)
+        async with post.lock:
+            await show(await self.day_view(day, page))
+            post.page = page
+
+    async def day_view(self, day: date, page: int = 1):
+        """The day card of `day` on its page `page`, drawn from the runs
+        `events.commands` holds."""
         from app.core import analytics, log_cards
 
         await analytics.flush()
         ran = await day_flows(day)
         start, end = log_cards.day_window(day)
         grafana = log_cards.grafana_explore("", start, end, self.environment())
-        return log_cards.day_card(day, ran, grafana=grafana)
+        return log_cards.day_card(day, ran, grafana=grafana, page=page)
 
     def _start_editor(self) -> None:
         if self._editor is not None and not self._editor.done():
@@ -960,12 +973,18 @@ class DiscordLogsHandler(logging.Handler):
                 continue
 
             post.edited_at = now
-            try:
-                view = await self.day_view(post.day)
-                if await edited(post.message, view):
-                    post.dirty = False
-            except Exception as error:
-                debug_logs.report_flush_failure(error, "log_card")
+            async with post.lock:
+                await self._draw_day(post)
+
+    async def _draw_day(self, post: DayPost) -> None:
+        post.dirty = False
+        refused = True
+        try:
+            view = await self.day_view(post.day, post.page)
+            refused = not await edited(post.message, view)
+        except Exception as error:
+            debug_logs.report_flush_failure(error, "log_card")
+        post.dirty |= refused
 
     def post_startup(self, started) -> None:
         """Post the start card, once per process; a later call edits it."""

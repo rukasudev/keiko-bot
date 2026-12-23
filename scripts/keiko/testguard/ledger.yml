@@ -2281,11 +2281,18 @@ entries:
   test: tests/behavioral/regressions/test_analytics.py::test_a_log_card_counts_the_steps_of_a_form_from_1
   guarantee: a log card that tells where a form stopped counts its steps from 1, the first
     and the last too.
-  broke: the cards wrote the recorded index, which counts from 0, so a form left on its
-    last step read "step 2 of 3" and one left on its first said no number.
+  broke: the cards wrote the recorded index, which counts from 0, so a form left on its last
+    step read "step 2 of 3" and one left on its first said no number.
 - id: pb-331
   test: tests/behavioral/contracts/test_command_flows.py::test_no_card_of_the_thread_says_the_name_of_a_server
   guarantee: with the names known to Discord and to the database, the thread, its title and
     the day's card say a server by its ID alone.
   broke: a flow's card and the day's card wrote the server's name, which is private to its
     owner, in a channel others may read.
+- id: pb-332
+  test: tests/behavioral/contracts/test_log_cards.py::test_the_pages_of_a_day_list_every_command_and_every_server
+  guarantee: turning the pages of a day shows every command it ran and every server it ran
+    in.
+  broke: a group listed five commands and the rest was `And N more in the thread`, so on a
+    busy day some servers were on no line. Each command is on one page, once, under its server,
+    a group that goes on over a page titled again.

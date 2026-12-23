@@ -17,7 +17,7 @@ from urllib.parse import unquote
 import discord
 import pytest
 
-from app.constants import Observability
+from app.constants import LogChannels, Observability
 from app.core import analytics, log_cards
 from app.core.commands import commands, message_action
 from app.core.log_cards import Block, ErrorSeen, Run, Section, StoredFile
@@ -109,7 +109,7 @@ def day_of_two_servers():
     )  # fmt: skip
 
 
-def day_at_its_cap():
+def busy_runs():
     runs = [
         run("Word Blocking", "saved", "2026-12-08T02:51", feature=True),
         run("Word Blocking", "given_up", "2026-12-08T02:52", feature=True,
@@ -122,7 +122,13 @@ def day_at_its_cap():
     times = ["02:52:30", "04:03", "05:15", "05:36", "05:39"]
     times += [f"{hour:02d}:00" for hour in range(6, 19)]
     runs += [run("/clear", "ran", f"2026-12-08T{clock}") for clock in times]
-    return day_of(date(2026, 12, 8), runs)
+    return runs
+
+
+def busy_day(page):
+    """A page of a day that ran more commands than one page lists."""
+    day = date(2026, 12, 8)
+    return day_card(*busy_runs(), day=day, grafana=f"{GRAFANA}?day={day}", page=page)
 
 
 EDIT, END = "Pressed Edit the settings", "Pressed End room"
@@ -341,7 +347,8 @@ def since_start():
 CARDS = {
     "day": day_of_december_2,
     "day_several": day_of_two_servers,
-    "day_cap": day_at_its_cap,
+    "day_first_page": lambda: busy_day(1),
+    "day_last_page": lambda: busy_day(2),
     "day_flows": day_of_flows,
     "flow": flow_of_two_people,
     "run_saved": lambda: flow_of(
@@ -520,13 +527,144 @@ def test_the_day_card_lists_a_flow_once_with_its_actions():
     lines = every_text(CARDS["day_flows"]()).split("\n")
 
     assert "3 commands ran in 3 servers" in lines
-    assert f"/sharescreen by <@{RUKASU}> in `1001` at 18:39, 14 actions" in lines
     failed = lines.index("❌ **Commands with errors (1)**")
-    assert lines[failed + 1 : failed + 3] == [
-        f"/ranking by <@{BIA}> in `1003` at 20:10, 2 actions",
+    assert lines[failed + 1 : failed + 4] == [
+        "`1003`",
+        f"/ranking by <@{BIA}> at 20:10, 2 actions",
         "-# Failed with NotFound at See profile button",
     ]
-    assert f"/ranking by <@{RUKASU}> in `1004` at 21:00" in lines
+    others = lines.index("▶️ **Other commands (2)**")
+    assert lines[others + 1 : others + 6] == [
+        "`1001`",
+        f"/sharescreen by <@{RUKASU}> at 18:39, 14 actions",
+        "",
+        "`1004`",
+        f"/ranking by <@{RUKASU}> at 21:00",
+    ]
+
+
+def test_the_day_card_lists_the_commands_of_a_server_together():
+    """Within a group a server's ID is said once, over its flows in the order they
+    ran, the servers in the order they began with a blank line between them; what ran
+    in none comes first."""
+    ran = [
+        run("/help", "ran", "2026-12-02T10:00", guild_id="1001"),
+        run("/ranking", "ran", "2026-12-02T10:05", guild_id="1003"),
+        run("/profile", "ran", "2026-12-02T10:10", guild_id="1001"),
+        run("/ping", "ran", "2026-12-02T10:15", guild_id=None),
+    ]
+
+    [group] = card_texts(day_of(date(2026, 12, 2), ran))[3:]
+
+    assert group.split("\n") == [
+        "▶️ **Other commands (4)**",
+        f"/ping by <@{RUKASU}> at 10:15",
+        "",
+        "`1001`",
+        f"/help by <@{RUKASU}> at 10:00",
+        f"/profile by <@{RUKASU}> at 10:10",
+        "",
+        "`1003`",
+        f"/ranking by <@{RUKASU}> at 10:05",
+    ]
+
+
+def test_a_command_run_outside_a_server_stands_apart_from_a_server():
+    ran = [
+        run("/help", "ran", "2026-12-02T10:00", guild_id="1001"),
+        run("/ping", "ran", "2026-12-02T10:15", guild_id=None),
+    ]
+
+    [group] = card_texts(day_of(date(2026, 12, 2), ran))[3:]
+
+    assert group.split("\n")[1:] == [
+        f"/ping by <@{RUKASU}> at 10:15",
+        "",
+        "`1001`",
+        f"/help by <@{RUKASU}> at 10:00",
+    ]
+
+
+def turns(view):
+    """Previous and Next under a day card: the page each asks for, None when off."""
+    return {
+        child.item.label: None if child.item.disabled else child.custom_id
+        for child in view.walk_children()
+        if "_day_page:" in str(getattr(child, "custom_id", ""))
+    }
+
+
+def test_the_pages_of_a_day_list_every_command_and_every_server():
+    """Broke as: a group listed five commands and the rest was `And N more in the
+    thread`, so on a busy day some servers were on no line. Each command is on one
+    page, once, under its server, a group that goes on over a page titled again.
+    Shared behaviour: `log_cards.day_card`, the card of the commands channel.
+    Exposed by: a day of eleven commands in five servers.
+    Guaranteed: turning the pages of a day shows every command it ran and every server
+    it ran in."""
+    day, servers = date(2026, 12, 2), [str(1001 + index) for index in range(8)]
+    ran = [
+        run("/help", "ran", f"2026-12-02T{10 + index // 60}:{index % 60:02d}",
+            guild_id=servers[index % len(servers)])
+        for index in range(40)
+    ]  # fmt: skip
+
+    pages = [every_text(day_card(*ran, day=day, page=page)) for page in (1, 2, 3)]
+
+    lines = "\n".join(pages).split("\n")
+    assert sorted(line for line in lines if line.startswith("/help")) == sorted(
+        f"/help by <@{RUKASU}> at {log_cards.clock(one.started_at)}" for one in ran
+    )
+    assert {line.strip("`") for line in lines if line.startswith("`")} == set(servers)
+    for number, page in enumerate(pages, start=1):
+        assert f"-# Page {number} of 3, times in UTC" in page
+        assert "▶️ **Other commands (40)**" in page
+        assert "more in the thread" not in page
+
+
+def test_a_page_of_long_lines_lists_fewer_commands_to_fit_one_message():
+    """Discord takes 4,000 characters a card: failures with long names and reasons
+    share a page with fewer others, and none is left out."""
+    day = date(2026, 12, 2)
+    ran = [
+        run("Allowed custom links " * 5, "failed", f"2026-12-02T10:{index:02d}",
+            guild_id=str(10**17 + index), feature=True, error_type="E" * 60,
+            step="Birthday List " * 5, step_index=3, steps_total=4)
+        for index in range(30)
+    ]  # fmt: skip
+
+    first = card_texts(day_card(*ran, day=day))
+    pages = int(first[2].split(" of ")[1].split(",")[0])
+    drawn = [
+        "\n".join(card_texts(day_card(*ran, day=day, page=page))[3:])
+        for page in range(1, pages + 1)
+    ]
+
+    assert pages > 2, "fifteen of these lines do not fit one message"
+    assert max(map(len, drawn)) <= LogChannels.DAY_CARD_TEXT
+    listed = "\n".join(drawn)
+    assert all(listed.count(f"`{one.guild_id}`") == 1 for one in ran)
+
+
+def test_previous_and_next_turn_the_day_card_where_there_is_a_page():
+    middle = [run("/help", "ran", f"2026-12-02T10:{index:02d}") for index in range(40)]
+    day = date(2026, 12, 2)
+
+    assert turns(busy_day(1)) == {
+        "Previous": None,
+        "Next": "ka:next_day_page:2026-12-08:2",
+    }
+    assert turns(busy_day(2)) == {
+        "Previous": "ka:previous_day_page:2026-12-08:1",
+        "Next": None,
+    }
+    assert turns(day_card(*middle, day=day, page=2)) == {
+        "Previous": "ka:previous_day_page:2026-12-02:1",
+        "Next": "ka:next_day_page:2026-12-02:3",
+    }
+    assert turns(CARDS["day"]()) == {}
+    past_the_end = every_text(day_card(*middle, day=day, page=9))
+    assert "Page 3 of 3" in past_the_end, "a page that is gone shows the last one"
 
 
 def custom_ids(view):
@@ -590,7 +728,8 @@ def test_the_groups_keep_their_order_and_time_order_inside_each():
         "⌛ **Commands given up (2)**",
         "▶️ **Other commands (3)**",
     ]
-    assert texts[1][1].endswith("at 18:20") and texts[1][3].endswith("at 21:02")
+    given_up = [line[-8:] for line in texts[1] if " at " in line and "-#" not in line]
+    assert given_up == ["at 18:20", "at 21:02"]
 
 
 def test_a_member_keiko_refused_reads_as_denied_under_other_commands():
@@ -609,7 +748,8 @@ def test_a_member_keiko_refused_reads_as_denied_under_other_commands():
     assert card[-1] == "`04:10` Denied"
     assert group.split("\n") == [
         "▶️ **Other commands (1)**",
-        f"Link Blocking denied to <@{RUKASU}> in `{DEV}` at 04:10",
+        f"`{DEV}`",
+        f"Link Blocking denied to <@{RUKASU}> at 04:10",
     ]
     assert log_cards.today_line(denied) == f"⌛ Link Blocking denied to <@{RUKASU}>"
 

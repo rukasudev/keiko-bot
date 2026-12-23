@@ -1070,6 +1070,7 @@ def clicks(recorded):
     [
         ("ka:report_problem:/ping", ["action:report_problem"]),
         ("ks:server_day:2026-12-11", ["select:server_day"]),
+        ("ka:next_day_page:2026-12-11:2", ["action:next_day_page"]),
         ("journey:refresh:block_links-1", []),
         ("k:block_links-1:3:done:link_settings", []),
         ("3f2b0c1e9d8a7b6c5d4e3f2a1b0c9d8e", []),

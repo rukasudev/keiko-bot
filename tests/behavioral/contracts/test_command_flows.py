@@ -22,10 +22,12 @@ from app import logger as logger_module
 from app.constants import LogChannels
 from app.core import analytics, flows, log_cards
 from app.core.commands import MessageActionHandler, message_action
+from app.core.events import Events
 from app.data import data
 from app.ui import message_actions
 from tests.behavioral.harness import fake_interaction
-from tests.helpers.logs import Deliveries, FakeMessage, shown
+from tests.helpers.components import card_texts
+from tests.helpers.logs import Deliveries, FakeMessage, shown, too_many_edits
 
 pytestmark = [pytest.mark.behavioral, pytest.mark.shared_contract("logging")]
 
@@ -78,11 +80,22 @@ def alone(moment):
     return SimpleNamespace(id=snowflake(moment), interaction_metadata=None)
 
 
+class Yesterday(datetime):
+    """The clock of the day before, at six in the evening."""
+
+    @classmethod
+    def now(cls, tz=None):
+        day = super().now(tz) - timedelta(days=1)
+        return day.replace(hour=18, minute=0, second=0, microsecond=0)
+
+
 @pytest.fixture
-def now():
-    """Noon of today: every action of a test falls on one day, whatever the hour."""
-    today = datetime.now(timezone.utc)
-    return today.replace(hour=12, minute=0, second=0, microsecond=0)
+def now(monkeypatch):
+    """Noon of yesterday, and every run recorded that evening: the actions of a test
+    fall on one day that has passed and inside the day their flow takes actions,
+    whatever the hour it runs at."""
+    monkeypatch.setattr(analytics, "datetime", Yesterday)
+    return Yesterday.now(timezone.utc).replace(hour=12)
 
 
 def after(moment, minutes):
@@ -336,10 +349,10 @@ async def test_a_long_flow_keeps_its_first_and_its_latest_lines(thread_logs, now
     assert latest.startswith("`12:40` Pressed Edit the settings")
 
 
-async def day_card(logs):
-    """The day card once its window passed."""
+async def day_card(logs, windows=1):
+    """The day card once `windows` of its windows passed."""
     await logs.settled()
-    later = time.monotonic() + LogChannels.DAY_CARD_EDIT_SECONDS
+    later = time.monotonic() + windows * LogChannels.DAY_CARD_EDIT_SECONDS
     await logs.handler.edit_dirty_days(later)
     [day] = logs.calls.messages
     return shown(day.view)
@@ -388,8 +401,8 @@ async def test_the_day_card_counts_flows_and_lists_one_line_each(thread_logs, no
     assert "2 commands ran in 2 servers" in text
     assert text.count("<@") == 2
     assert "▶️ **Other commands (2)**" in text
-    assert f"/sharescreen by <@{RUKASU}> in `{SERVER}` at 12:00, 4 actions" in text
-    assert f"/ranking by <@{BIA}> in `{OTHER_SERVER}` at 12:20" in text
+    assert f"/sharescreen by <@{RUKASU}> at 12:00, 4 actions" in text
+    assert f"/ranking by <@{BIA}> at 12:20" in text
 
 
 async def test_the_events_older_than_flows_draw_one_line_each(thread_logs, now):
@@ -580,7 +593,9 @@ async def test_a_form_a_button_opens_keeps_its_own_card(thread_logs, now):
     )
     await drawn(thread_logs)
 
-    flow, form = cards_of(thread_logs)
+    flow, form = [
+        card for day in thread_logs.calls.messages for card in day.thread.messages
+    ]
     assert lines_of(flow) == ["Ran /setup"]
     assert "### ✅ Auto Roles saved" in shown(form.view)
 
@@ -639,3 +654,221 @@ async def test_no_card_of_the_thread_says_the_name_of_a_server(thread_logs, now)
     sent += [str(card.view.to_components()) for card in cards_of(thread_logs)]
     assert [text for text in sent if SERVER_NAME in text or OTHER_NAME in text] == []
     assert str(SERVER) in sent[1] and str(OTHER_SERVER) in sent[1]
+
+
+def busy_day(now):
+    """The commands of a day of two pages, one a minute."""
+    for minute in range(LogChannels.DAY_PAGE_FLOWS + 1):
+        ran(interaction(after(now, minute)), f"/command{minute}")
+
+
+def reads_that_wait(monkeypatch):
+    """The reads of the day card stop once they have what the database held, until the
+    event returned second is set; the first is set when one is waiting."""
+    waiting, released = asyncio.Event(), asyncio.Event()
+    read = logger_module.day_flows
+
+    async def slow(day):
+        found = await read(day)
+        waiting.set()
+        await released.wait()
+        return found
+
+    monkeypatch.setattr(logger_module, "day_flows", slow)
+    return waiting, released
+
+
+async def test_a_page_turned_while_the_card_is_redrawn_stays_turned(
+    thread_logs, monkeypatch, now
+):
+    """A redraw reads the page, then the database: a page turned meanwhile is drawn
+    after it, never under it."""
+    busy_day(now)
+    await day_card(thread_logs)
+    [day] = thread_logs.calls.messages
+    ran(interaction(after(now, 30)), "/later")
+    await thread_logs.settled()
+    waiting, released = reads_that_wait(monkeypatch)
+    window = time.monotonic() + 2 * LogChannels.DAY_CARD_EDIT_SECONDS
+
+    redraw = asyncio.ensure_future(thread_logs.handler.edit_dirty_days(window))
+    await waiting.wait()
+    turn = asyncio.ensure_future(
+        thread_logs.handler.turn_day(now.date(), 2, lambda view: day.edit(view=view))
+    )
+    await asyncio.sleep(0)
+    released.set()
+    await asyncio.gather(redraw, turn)
+
+    assert "Page 2 of 2, times in UTC" in shown(day.view)
+
+
+async def test_a_command_that_ends_while_the_card_is_redrawn_is_drawn_next(
+    thread_logs, monkeypatch, now
+):
+    ran(interaction(now), "/first")
+    await day_card(thread_logs)
+    ran(interaction(after(now, 1)), "/second")
+    await thread_logs.settled()
+    waiting, released = reads_that_wait(monkeypatch)
+    window = time.monotonic() + 2 * LogChannels.DAY_CARD_EDIT_SECONDS
+
+    redraw = asyncio.ensure_future(thread_logs.handler.edit_dirty_days(window))
+    await waiting.wait()
+    ran(interaction(after(now, 2)), "/third")
+    released.set()
+    await redraw
+
+    assert "/third by" in await day_card(thread_logs, windows=4)
+
+
+async def test_a_restart_keeps_the_page_of_the_day_card(thread_logs, now):
+    """The page is read from the buttons of the card a restart left."""
+    busy_day(now)
+    await day_card(thread_logs)
+    [day] = thread_logs.calls.messages
+    await thread_logs.handler.turn_day(now.date(), 2, lambda view: day.edit(view=view))
+    await analytics.flush()
+
+    after_restart = restarted(thread_logs)
+    ran(interaction(after(now, 30)), "/later")
+    redrawn = await day_card(after_restart, windows=2)
+    after_restart.handler.close()
+
+    assert "Page 2 of 2, times in UTC" in redrawn and "/later by" in redrawn
+
+
+async def test_a_flow_posted_again_late_counts_its_hidden_lines_once(thread_logs, now):
+    """Its card was deleted and Discord refused the new one at first: the flow is read
+    back from the database, and what it already held is not counted again."""
+    command = interaction(now)
+    message = answer(command)
+    ran(command)
+    presses = LogChannels.RUN_CARD_LINES + 5
+    for minute in range(1, presses):
+        pressed(interaction(after(now, minute), message=message), "edit_door")
+    await drawn(thread_logs)
+    [card] = cards_of(thread_logs)
+    card.delete()
+    send = card.channel.send
+
+    def refused(**_posted):
+        raise too_many_edits()
+
+    card.channel.send = refused
+    pressed(interaction(after(now, presses), message=message), "edit_door")
+    await drawn(thread_logs)
+    card.channel.send = send
+    await drawn(thread_logs, 3 * LogChannels.DAY_CARD_EDIT_SECONDS)
+
+    [again] = cards_of(thread_logs)
+    assert "And 6 more" in shown(again.view)
+
+
+async def test_a_flow_card_is_forgotten_when_its_flow_takes_no_more_actions(
+    thread_logs, deps, now
+):
+    """`guild.messages` drops a document at its `expires_at`; one without it stays for
+    good."""
+    command = interaction(now)
+    ran(command)
+    await thread_logs.settled()
+
+    kept = deps.mongo_client.guild.messages.find_one({"subject": f"flow:{command.id}"})
+
+    assert kept["expires_at"] == flows.ends(str(command.id))
+
+
+async def test_a_message_opened_by_a_press_that_is_no_run_stays_in_the_flow(
+    thread_logs, now
+):
+    """A press that only opens a form or turns a page records no run, and the message
+    it opened still belongs to the command."""
+    command = interaction(now)
+    ran(command)
+    quiet = interaction(after(now, 1), message=answer(command))
+    quiet.data = {"custom_id": "ka:edit_door:"}
+    await Events(SimpleNamespace()).on_interaction(quiet)
+    pressed(interaction(after(now, 2), message=answer(quiet)), "close_door")
+    await drawn(thread_logs)
+
+    [card] = cards_of(thread_logs)
+    assert lines_of(card) == ["Ran /sharescreen", "Pressed End room"]
+
+
+async def test_the_day_card_stays_on_the_page_an_operator_turned_to(
+    thread_logs, scenario_factory, deps, monkeypatch, now
+):
+    """The day card is one message everyone reads and a new command draws again: Next
+    turns it in place for an operator, a new command keeps its page, and anyone else
+    is refused and turns nothing."""
+    busy_day(now)
+    first = await day_card(thread_logs)
+    monkeypatch.setattr(logger_module, "delivery", lambda: thread_logs.handler)
+    scenario = scenario_factory(locale="en-us")
+    deps.bot.config.ADMIN_GUILD_ID = scenario.guild.id
+    drawn_now = await thread_logs.handler.day_view(now.date())
+    await scenario.interaction().response.send_message(view=drawn_now)
+    card = scenario.live_messages[-1]
+    following = f"ka:next_day_page:{now.date().isoformat()}:2"
+
+    scenario.user.guild_permissions = discord.Permissions.none()
+    await scenario.click_custom_id(following, on_message=card)
+    refused = card_texts(scenario.live_messages[-1].view)[0]
+    untouched = shown(card.view)
+    ran(interaction(after(now, 30)), "/later")
+    kept = await day_card(thread_logs, windows=2)
+
+    scenario.user.guild_permissions = discord.Permissions(administrator=True)
+    await scenario.click_custom_id(following, on_message=card)
+    ran(interaction(after(now, 31)), "/latest")
+    redrawn = await day_card(thread_logs, windows=3)
+
+    assert following in str(drawn_now.to_components())
+    assert "/command0 by" in first and "/command15 by" not in first
+    assert refused == "### 🔒 Only an Administrator opens /admin"
+    for page in (untouched, kept):
+        assert "Page 1 of 2, times in UTC" in page and "/command0 by" in page
+    for page in (shown(card.view), redrawn):
+        assert "Page 2 of 2, times in UTC" in page
+        assert "/command15 by" in page and "/command0 by" not in page
+    assert "/latest by" in redrawn
+
+
+async def test_a_page_turn_discord_refuses_is_a_failure_and_turns_nothing(
+    thread_logs, scenario_factory, deps, analytics_events, monkeypatch, now
+):
+    """The turn ends as a failed run, so its card says so, and the day card stays on
+    the page everyone was reading."""
+    busy_day(now)
+    await day_card(thread_logs)
+    [day] = thread_logs.calls.messages
+    scenario = scenario_factory(locale="en-us")
+    deps.bot.config.ADMIN_GUILD_ID = scenario.guild.id
+    scenario.user.guild_permissions = discord.Permissions(administrator=True)
+    turn = thread_logs.handler.turn_day
+
+    async def refused(day, page, _show):
+        def fails(view):
+            raise too_many_edits()
+
+        await turn(day, page, fails)
+
+    delivery = SimpleNamespace(turn_day=refused)
+    monkeypatch.setattr(logger_module, "delivery", lambda: delivery)
+    with pytest.raises(discord.HTTPException):
+        await scenario.click_custom_id(
+            f"ka:next_day_page:{now.date().isoformat()}:2",
+        )
+    ran(interaction(after(now, 30)), "/later")
+    await thread_logs.settled()
+    window = time.monotonic() + 2 * LogChannels.DAY_CARD_EDIT_SECONDS
+    await thread_logs.handler.edit_dirty_days(window)
+
+    [failed] = [
+        event["props"]
+        for event in analytics_events
+        if event["type"] == "command.finished" and event["props"].get("action")
+    ]
+    assert (failed["action"], failed["outcome"]) == ("next_day_page", "failed")
+    assert "17 commands ran" in shown(day.view) and "Page 1 of 2" in shown(day.view)

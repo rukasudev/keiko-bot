@@ -84,6 +84,11 @@ class FakeMessage:
         return (self.edits[-1] if self.edits else self.posted).get("view")
 
     @property
+    def components(self):
+        """The components of the card the message shows now."""
+        return self.view.to_components() if self.view else []
+
+    @property
     def embed(self):
         """The embed the message was posted with."""
         return self.posted.get("embed")
@@ -185,10 +190,10 @@ def flow_card(*runs):
     return log_cards.flow_card(log_cards.flow_with(log_cards.Flow(), *runs))
 
 
-def day_card(*runs, day=None, grafana=""):
+def day_card(*runs, day=None, grafana="", page=1):
     """The card of a day, today when not told, whose commands were `runs`."""
     day = day or datetime.now(timezone.utc).date()
-    return log_cards.day_card(day, log_cards.flows_of(runs), grafana=grafana)
+    return log_cards.day_card(day, log_cards.flows_of(runs), grafana=grafana, page=page)
 
 
 def shown(card):

@@ -7,7 +7,7 @@ from datetime import date
 import discord
 from discord import app_commands
 
-from app import bot
+from app import bot, logger
 from app.bot import DiscordBot
 from app.commands.admin.service import Screens, server_views, told_card
 from app.core import log_cards
@@ -92,6 +92,26 @@ async def server_day(interaction: discord.Interaction, about: str) -> None:
     views = await server_views(guild_id, name, date.fromisoformat(day), "today")
     await views.opened()
     await interaction.response.send_message(view=views, ephemeral=True)
+
+
+async def turn_day(interaction: discord.Interaction, about: str) -> None:
+    """Previous and Next under a day card: the page it asks for, in place, for an
+    operator alone."""
+    if not await is_operator(interaction):
+        await refuse_operator(interaction)
+        return
+
+    delivery = logger.delivery()
+    if delivery is None:
+        raise RuntimeError("a day card turned with no log channel to draw it")
+
+    await interaction.response.defer()
+    day, _, page = about.partition(":")
+    await delivery.turn_day(
+        date.fromisoformat(day),
+        int(page),
+        lambda view: interaction.edit_original_response(view=view),
+    )
 
 
 async def open_hub(interaction: discord.Interaction, _about: str) -> None:

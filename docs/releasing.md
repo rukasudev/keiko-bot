@@ -739,7 +739,7 @@ start, opened privately from those, name it.
 
 | Channel | Gets |
 |---|---|
-| Commands | one **day card** per UTC day (the flows that began that day grouped by how they ended, at most `LogChannels.DAY_CARD_LINES` per group, each with who, the server, when and how many actions when more than one; a select of the day's servers), and its thread, with one **flow card** per flow, posted when its first run ends and edited at each action after it |
+| Commands | one **day card** per UTC day (the flows that began that day grouped by how they ended, `LogChannels.DAY_PAGE_FLOWS` a page with **Previous** and **Next** under it, and in a group under the ID of the server they ran in, each with who, when and how many actions when more than one; a select of the day's servers), and its thread, with one **flow card** per flow, posted when its first run ends and edited at each action after it |
 | Errors | one **error card** per error signature, edited with ×N while it repeats within `ERROR_REPEAT_WINDOW_SECONDS`, naming the last run's `trace_id` |
 | System | the **start card**, once per process, edited when the same process reconnects; the **daily report** at 00:05 UTC for the day before; the weekly digest; a record logged outside any trace that is not an error |
 | Bot actions | the **join and leave cards** (the system channel while none is set), and the birthday reconciliation |
@@ -771,14 +771,17 @@ flow of their own. How a flow behaves:
 - The process holds `FLOWS_HELD` flows and `FLOW_LINKS_HELD` messages and
   interactions, the ones used longest ago leaving first. A flow it no longer holds, a
   restart included, finds its card in `guild.messages` (subject `flow:<id>`, forgotten
-  when the flow ends) and its lines in `events.commands`. After a restart only the
+  when the flow ends) and its runs in `events.commands`, a run whose card
+  told more (`Opened the help`) reading `Ran <command>` from then on. After a restart only the
   messages that answered the command itself are known to be of its flow: a press on a
   message a button had opened, or on one sent with `channel.send`, begins another.
 
 The day card is posted at the day's first run, kept in `guild.messages` (subject
 `day:<YYYY-MM-DD>`, expiring after 90 days) so a restart edits the same card, and
 drawn again from `events.commands` at most every `DAY_CARD_EDIT_SECONDS`; an edit
-Discord refuses (30046) waits for the next window. Its thread hides after
+Discord refuses (30046) waits for the next window. The card is one message for the
+whole channel, so its page is too: only an operator turns it, at once whatever the
+window, and it stays there when a run draws the card again or Keiko restarts. Its thread hides after
 `DAY_THREAD_ARCHIVE_MINUTES` (a day) without a run, and opening a day's thread
 archives the threads of the days before, so the channel list shows today's alone; a
 run that ends late still posts in its day's thread, which reopens it. A form session's card tells

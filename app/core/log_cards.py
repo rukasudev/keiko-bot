@@ -11,6 +11,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
+from itertools import groupby
 from typing import Any
 from urllib.parse import quote
 
@@ -30,13 +31,18 @@ from app.ui.embed import (
     card_row,
     component_frame,
 )
-from app.ui.message_actions import routed_button, routed_select
+from app.ui.message_actions import (
+    MessageActionButton,
+    routed_button,
+    routed_select,
+)
 
 COMPONENT = "records"
 INSPECT = "inspect_server"
 SERVER_DAY = "server_day"
 OPEN_HUB = "open_hub"
-CARD_ACTIONS = (INSPECT, SERVER_DAY, OPEN_HUB)
+PAGE_BEFORE, PAGE_AFTER = "previous_day_page", "next_day_page"
+CARD_ACTIONS = (INSPECT, SERVER_DAY, OPEN_HUB, PAGE_BEFORE, PAGE_AFTER)
 """The actions a log card's buttons and selects name, outside any copy."""
 
 GROUPS = (
@@ -61,7 +67,7 @@ RUN_TITLES: dict[str, tuple[str, str, design.ColourName | None]] = {
     "resumed": ("▶️", "{name} resumed", None),
     "ran": ("▶️", "{name}", None),
 }
-"""A run card's emoji, title and accent by the run's outcome; the house colour when
+"""A flow card's emoji, title and accent by the run's outcome; the house colour when
 none."""
 
 DONE_VERBS = {
@@ -98,7 +104,7 @@ OPENED_FROM = {
     "message_action": "Opened from a button on a message",
     "context_menu": "Opened from a menu",
 }
-"""The first line of a session's run card by where it started."""
+"""The first line of a session's flow card by where it started."""
 
 NUMBER_LIKE = re.compile(r"[\w-]*\d[\w-]*")
 
@@ -366,7 +372,7 @@ def control_name(action: str) -> str:
 
 
 def control_line(action: str) -> str:
-    """How a run card tells a message action's run began: `Pressed Inspect`, or the
+    """How a flow card tells a message action's run began: `Pressed Inspect`, or the
     line its command gives a control that is no button."""
     try:
         handler = message_action(action)
@@ -380,7 +386,7 @@ def control_line(action: str) -> str:
 
 
 def first_line(run: Run) -> str:
-    """The line a run card opens with when nothing else told the run: `Denied` for a
+    """The line a flow card opens with when nothing else told the run: `Denied` for a
     member Keiko refused, how a control on a message started it, else `Ran <name>`."""
     if run.outcome == "stopped":
         return "Denied"
@@ -418,7 +424,7 @@ def list_item_name(cog: str | None) -> str:
 
 
 def step_name(command_key: str, step_key: str) -> str:
-    """A step as a run card names it: Intro, Review, Settings for a step titled as its
+    """A step as a flow card names it: Intro, Review, Settings for a step titled as its
     feature, `List › Item` for a list's own step, else its English title."""
     from app.core.utils import describe_step, step_titles, walked_steps
     from app.forms.form.form_yaml import IntroStep, ReviewStep
@@ -448,7 +454,7 @@ def step_name(command_key: str, step_key: str) -> str:
 
 
 def story_line(event: str, props: dict[str, Any], feature: str | None) -> str | None:
-    """The line a session's event adds to its run card, None for an event it skips:
+    """The line a session's event adds to its flow card, None for an event it skips:
     where it was opened from, each step by its name and how it ended."""
     from app.core.app_commands import configure_path
 
@@ -491,12 +497,17 @@ ENDINGS = {
     "refused": "Closed after a refused answer",
     "superseded": "Closed when another session of it opened",
 }
-"""How a session that stopped on its own ends its run card, by why it stopped."""
+"""How a session that stopped on its own ends its flow card, by why it stopped."""
 
 
-def day_card(day: date, flows: Sequence[Flow], *, grafana: str = "") -> CardMessage:
+def day_card(
+    day: date, flows: Sequence[Flow], *, grafana: str = "", page: int = 1
+) -> CardMessage:
     """The card of the commands one UTC day ran, each with what was pressed after it,
-    grouped by how they ended, the servers they ran in to pick under it."""
+    grouped by how they ended and then by server, on its page `page`, the servers to
+    pick and the way to the other pages under it."""
+    pages = day_pages(flows)
+    page = min(max(page, 1), len(pages))
     card = component_frame(COMPONENT)
     servers = Counter(flow.runs[0].guild_id for flow in flows if flow.runs[0].guild_id)
     count = plural(len(flows), "command") + " ran"
@@ -507,9 +518,11 @@ def day_card(day: date, flows: Sequence[Flow], *, grafana: str = "") -> CardMess
         f"📋 Commands on {day_name(day)}",
         count,
         design.picture("nerd"),
-        note="Times in UTC",
+        note=f"Page {page} of {len(pages)}, times in UTC"
+        if len(pages) > 1
+        else "Times in UTC",
     )
-    for text in group_texts(flows):
+    for text in pages[page - 1]:
         card_row(card.container, text)
 
     rows: list[discord.ui.Item[Any]] = []
@@ -522,61 +535,90 @@ def day_card(day: date, flows: Sequence[Flow], *, grafana: str = "") -> CardMess
             SERVER_DAY, day.isoformat(), "See a server's commands", options
         )
         rows.append(discord.ui.ActionRow(select))
+    buttons = page_buttons(day, page, len(pages))
     if grafana:
-        rows.append(discord.ui.ActionRow(link("Open the day in Grafana", grafana)))
+        buttons.append(link("Open the day in Grafana", grafana))
+    if buttons:
+        rows.append(discord.ui.ActionRow(*buttons))
     return CardMessage(card, *rows)
 
 
-def group_texts(flows: Sequence[Flow]) -> list[str]:
-    """The groups of the day card, in order, each with as many lines up to
-    `DAY_CARD_LINES` as let them all fit one message."""
+def page_buttons(day: date, page: int, pages: int) -> list[discord.ui.Item[Any]]:
+    """Previous and Next under a day card of several pages, each naming the page it
+    turns to, off where there is none."""
+    if pages == 1:
+        return []
+
+    buttons: list[discord.ui.Item[Any]] = []
+    for name, turned in ((PAGE_BEFORE, page - 1), (PAGE_AFTER, page + 1)):
+        button = action_button(name, f"{day.isoformat()}:{turned}")
+        button.item.disabled = not 1 <= turned <= pages
+        buttons.append(button)
+    return buttons
+
+
+def day_pages(flows: Sequence[Flow]) -> list[list[str]]:
+    """The groups of the day card cut into pages of `DAY_PAGE_FLOWS` flows, fewer when
+    they would not fit one message, a group that goes on over a page titled again."""
     ordered = sorted(flows, key=lambda flow: flow.runs[0].started_at)
     groups = [
-        (emoji, title, [flow for flow in ordered if told_as(flow).outcome in outcomes])
+        (
+            f"{emoji} {markdown.label(f'{title} ({len(chosen)})')}",
+            [flow for _guild_id, ran in by_server(chosen) for flow in ran],
+        )
         for emoji, title, outcomes in GROUPS
+        if (chosen := [flow for flow in ordered if told_as(flow).outcome in outcomes])
     ]
-    texts: list[str] = []
-    for lines in range(LogChannels.DAY_CARD_LINES, 0, -1):
-        texts = [
-            group_text(emoji, title, chosen, lines)
-            for emoji, title, chosen in groups
-            if chosen
+    listed = [(heading, flow) for heading, chosen in groups for flow in chosen]
+    pages: list[list[str]] = [[]]
+    for size in range(LogChannels.DAY_PAGE_FLOWS, 0, -1):
+        cuts = [listed[first : first + size] for first in range(0, len(listed), size)]
+        pages = [
+            [
+                group_text(heading, [flow for _heading, flow in shown])
+                for heading, shown in groupby(cut, key=lambda one: one[0])
+            ]
+            for cut in cuts or [[]]
         ]
-        if sum(map(len, texts)) <= LogChannels.DAY_CARD_TEXT:
+        if max(sum(map(len, page)) for page in pages) <= LogChannels.DAY_CARD_TEXT:
             break
-    return texts
+    return pages
 
 
-def group_text(emoji: str, title: str, flows: Sequence[Flow], lines: int) -> str:
-    """One group of the day card: its title with the day's count, then a line per flow
-    up to `lines`, the reason one stopped short muted under it, a denial saying it in
-    its line."""
-    written = [f"{emoji} {markdown.label(f'{title} ({len(flows)})')}"]
-    for flow in flows[:lines]:
-        written.append(flow_line(flow))
-        told = told_as(flow)
-        muted = stop_line(told) if told.outcome != "stopped" else ""
-        if muted:
-            written.append(markdown.secondary(muted))
-    hidden = len(flows) - lines
-    if hidden > 0:
-        written.append(markdown.secondary(f"And {hidden} more in the thread"))
-    return "\n".join(written)
+def by_server(flows: Sequence[Flow]) -> list[tuple[str, list[Flow]]]:
+    """Flows by the ID of the server they ran in, the servers in the order they began,
+    what ran in none first."""
+    servers: dict[str, list[Flow]] = {"": []}
+    for flow in flows:
+        servers.setdefault(flow.runs[0].guild_id or "", []).append(flow)
+    return [(guild_id, ran) for guild_id, ran in servers.items() if ran]
+
+
+def group_text(heading: str, flows: Sequence[Flow]) -> str:
+    """One group of a page of the day card: its title, then its flows under the ID of
+    the server they ran in, a blank line between two servers."""
+    servers = [
+        "\n".join([*([f"`{guild_id}`"] if guild_id else []), *map(flow_line, ran)])
+        for guild_id, ran in by_server(flows)
+    ]
+    return f"{heading}\n" + "\n\n".join(servers)
 
 
 def flow_line(flow: Flow) -> str:
-    """A flow as the day card lists it: what ran, by whom, in which server, when it
-    started and how many actions it took when more than one."""
+    """A flow as the day card lists it under its server: what ran, by whom, when it
+    started and how many actions it took when more than one, the reason it stopped
+    short muted under it, a denial saying it in its line."""
     run = told_as(flow)
     verb = DONE_VERBS.get(run.outcome) if run.feature else None
     what = f"{run.name} {verb}" if verb else run.name
     who = f" by <@{run.user_id}>" if run.user_id else ""
     if run.outcome == "stopped":
         who = f" denied to <@{run.user_id}>" if run.user_id else " denied"
-    where = f" in `{run.guild_id}`" if run.guild_id else ""
     count = len(flow.runs) + flow.hidden
     actions = f", {plural(count, 'action')}" if count > 1 else ""
-    return f"{what}{who}{where} at {clock(run.started_at)}{actions}"
+    muted = stop_line(run) if run.outcome != "stopped" else ""
+    reason = f"\n{markdown.secondary(muted)}" if muted else ""
+    return f"{what}{who} at {clock(run.started_at)}{actions}{reason}"
 
 
 def stop_line(run: Run) -> str:
@@ -658,7 +700,7 @@ def by_line(user_id: str | None, guild_id: str | None) -> str:
 
 
 def opened_line(source: str | None, path: str, setup: str, panel: bool) -> str:
-    """The first line of a session's run card: where it was opened from."""
+    """The first line of a session's flow card: where it was opened from."""
     written = OPENED_FROM.get(
         source or "slash", f"Opened from the {(source or '').replace('_', ' ')}"
     )
@@ -1043,6 +1085,15 @@ def servers_on_card(components: Sequence[Any]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(found))
 
 
+def page_on_card(components: Sequence[Any]) -> int:
+    """The page a posted day card is on, the first for a card of one page."""
+    before = f"ka:{PAGE_BEFORE}:"
+    for custom_id, _values in routed_ids(components):
+        if custom_id.startswith(before):
+            return int(custom_id.rpartition(":")[2]) + 1
+    return 1
+
+
 def select_placeholder(components: Sequence[Any]) -> str:
     """The placeholder of the routed select a posted card carries, empty without one."""
     for child in walked(components):
@@ -1097,7 +1148,7 @@ def inspect_row(guild_id: str | None) -> tuple[discord.ui.ActionRow[Any], ...]:
     return (discord.ui.ActionRow(inspect_button(guild_id)),) if guild_id else ()
 
 
-def action_button(name: str, about: str) -> discord.ui.Item[Any]:
+def action_button(name: str, about: str) -> MessageActionButton:
     """The routed button of a log card's action `name`, labelled and looking as the
     command that owns it declares."""
     handler = message_action(name)

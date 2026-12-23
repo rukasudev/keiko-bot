@@ -1,4 +1,4 @@
-"""One configuration session, one story, told once on the run card it ends with.
+"""One configuration session, one story, told once on the flow card it ends with.
 
 A trace covers a single interaction. A journey covers everything the person did
 in one attempt at configuring a feature, which spans many interactions, so it is
