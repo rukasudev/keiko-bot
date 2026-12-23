@@ -104,7 +104,7 @@ is specific to it.
 | `observability.clicked`, from `Runtime._apply` for an event a component or a modal sent | `app/forms/discord/observability.py` | `form.clicked`, once per click, named by its control from the YAML's keys (`section:<key>`, `answer:<step>`, `edit:<target>`, `aside:<name>`, the event's name otherwise), never by its payload |
 | `Events.on_interaction`, with `analytics.resolve_control` | `app/core/events.py`, `app/core/analytics.py` | `component.clicked` for a routed button (`action:<name>`), a routed select (`select:<name>`) or a persistent item (its class in snake case); a form's id records nothing here, and a context menu is stamped `source: context_menu` |
 | `analytics.clicked`, in `PaginationView`, `CardPages`, `FilterPicker`, `ConfirmActionView`, `ConfirmActionCard`, `ReportBrowserView` and `MessagePreviewView` | `app/ui/` | `component.clicked` named after the button in the design catalog (`next_page`, `confirm`, `cancel`...), for the views whose items carry random ids |
-| `Events.on_app_command_completion`, `Errors.on_app_command_error`, `message_sent` (a prefix command), `MessageActionButton.callback`, `refuse_member` | `app/core/events.py`, `app/core/errors.py`, `app/core/dispatch.py`, `app/ui/message_actions.py` | `command.finished`, once per interaction (`analytics.finished`); a run that opened a form session is that session's (`analytics.taken_by_session`) |
+| `Events.on_app_command_completion`, `Errors.on_app_command_error`, `message_sent` (a prefix command), `MessageActionButton.callback`, `refuse_member` | `app/core/events.py`, `app/core/errors.py`, `app/core/dispatch.py`, `app/ui/message_actions.py` | `command.finished`, once per interaction (`analytics.finished`); a run that opened a form session is that session's (`analytics.taken_by_session`), and a button that only turns a page (`MessageActionHandler.a_run` off) is a click, and a run only when it fails |
 | `close_journey`, from `Runtime._close`, `expire_stale` and `interrupt` (the stop path, `DiscordBot.close`) | `app/forms/discord/observability.py`, `app/forms/discord/callbacks.py` | `command.finished` for a form session, with where and why it stopped |
 | `TwitchClient` (subscribe, unsubscribe, `record_revocation`), the YouTube hub (`follow_channel`, `unfollow_channel`, the renewals, `report_a_coming_lapse`, `record_denial` for the hub's denied verification), Kick's `subscribe_live_status` and `delete_subscription` | `app/integrations/twitch/client.py`, `app/integrations/youtube/hub.py`, `app/integrations/kick/client.py` | `subscription.added`, `subscription.removed`, `subscription.renewed`, `subscription.failed`, by the platform's id of the account (`account_id`) and never its name, the cause of a failure from the status it answered (`failure_reason`, `app/integrations/__init__.py`); a YouTube channel once per kind of notice it is followed for. The Daily report names the account at read time, from the id Keiko kept in `keiko.subscriptions` when it subscribed (`find_account`) |
 | `run_traced`, for a scheduled job (`source="job"`, `scheduled`) | `app/core/trace.py` | `job.finished`, with the servers its fan-outs served; a webhook's deferred work (`schedule_webhook_job`) is not a job and records none |
@@ -282,7 +282,12 @@ message action, or a form session (a setup or a panel). It says:
   `error_type`) and `no_permission` (the member may not configure);
 - for a form session, where it stopped: `step_key`, `step_index` (counted from 0
   among the steps the session walks), `steps_total`, `ms_on_step`, `refusals` (on
-  that step), `last_refusal` (the recorded error key) and `last_refusal_field`.
+  that step), `last_refusal` (the recorded error key) and `last_refusal_field`;
+- `flow_id`, for a run an interaction started: the flow it is part of, the command and
+  everything pressed on the messages it produced (`docs/releasing.md`, "The log
+  channels"). A run stays one document, and the flow only groups them: a command
+  followed by three presses is four runs of one `flow_id`. A form session, a prefix
+  command and a run from before version 2 have none, and each reads as a flow of one.
 
 `setup.abandoned` and `setup.discarded` carry the same place and reason, and
 `setup.completed` the place it was saved from. `guild.joined`'s actor is who added
@@ -347,8 +352,8 @@ one message per unit of work.
 `app/core/trace.py` holds a `Trace` in a `contextvars.ContextVar`. Every
 `logger.*` call underneath an open trace becomes a line of its timeline instead
 of a separate Discord message, stored with the trace's id. The log channels get
-one card per unit of work (`docs/releasing.md`, "The log channels"): a run's card
-from its `command.finished`, an error's card from its record, a join or a leave
+one card per unit of work (`docs/releasing.md`, "The log channels"): a flow's card
+from the `command.finished` of its runs, an error's card from its record, a join or a leave
 from its listener; a trace itself posts only when it failed without an error
 record of its own. A log call needs no trace parameter: the context variable
 reaches it where it already is.
@@ -357,8 +362,8 @@ Traces are opened at the boundaries:
 
 | Boundary | Where | Behavior |
 |---|---|---|
-| Slash commands | `keiko_command` (`app/decorators.py`) | one run card per invocation, from its `command.finished`, or the journey's when it opens a form |
-| Command errors | `Errors.on_app_command_error` (`app/core/errors.py`) | quiet: the error keeps its own message in the error channel, and the warnings of a refused answer or a slow record stay in `guild.logs`; the handler adds that one error card beside the run card of the failed command |
+| Slash commands | `keiko_command` (`app/decorators.py`) | one card per flow, a line of it per `command.finished`, or the journey's card when it opens a form |
+| Command errors | `Errors.on_app_command_error` (`app/core/errors.py`) | quiet: the error keeps its own message in the error channel, and the warnings of a refused answer or a slow record stay in `guild.logs`; the handler adds that one error card beside the flow card of the failed command |
 | Form events | `Runtime._apply`, `Runtime.expire_stale` (`app/forms/discord/callbacks.py`) | quiet: never a message of their own, even on failure; the journey tells the story |
 | Webhooks | `webhook_trace`, opened and closed around each request in `app/integrations/http.py` | silent unless the request failed, continued by its first job; `/healthcheck` opens none; a request refused with a 4xx never posts its trace, nor does a 503 without an error (the sender is asked to deliver again later) |
 | Deferred work | `schedule_webhook_job` → `Trace.handover` + `trace.run_traced` | the first job continues the request's message, which takes every line the request logs after the hand-over and is posted once both are done; a second job in the same request gets its own, under the same rule |
@@ -406,7 +411,7 @@ or `refused` instead of `success`, with one line per outcome and never the date.
 `tests/behavioral/contracts/test_logger_trace.py` pins the trace: seven records
 in one trace are one timeline and no message, the timeline preserves order, errors
 still get their own card, edited with ×N when they repeat, a clean silent trace and
-a clean job never reach Discord, a run posts its card in the day's thread, the
+a clean job never reach Discord, a run is told in the day's thread, the
 timeline is capped, and a sink that explodes never breaks the work being traced.
 
 ### Silent is not the same as clean
@@ -440,7 +445,7 @@ keep.
 
 A form session gets a **journey** (`app/core/journey.py`): the same `Trace` kept
 open until the session ends, grouped by the same `session_id` the session's events
-carry, and told once, on the session's run card. **Lines come from the events that are already
+carry, and told once, on the session's own card. **Lines come from the events that are already
 emitted:** `journey.record` is registered through `analytics.register_observer`.
 Nothing is instrumented twice, so a line in the log can never disagree with a number in a dashboard.
 What the card shows is `docs/releasing.md`, "The log channels".

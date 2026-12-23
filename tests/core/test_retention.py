@@ -40,7 +40,11 @@ from tests.generators.moderations import recorded_server, seed_cog
 
 pytestmark = [pytest.mark.unit, pytest.mark.shared_contract("retention")]
 
-GONE, NEIGHBOUR, THIRD = "7001", "7002", "7003"
+GONE, NEIGHBOUR, THIRD = (
+    "921659827523057001",
+    "921659827523057002",
+    "921659827523057003",
+)
 KEPT_DAYS = 400
 
 NAMES_NO_SERVER = {

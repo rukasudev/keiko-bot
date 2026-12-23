@@ -1028,9 +1028,9 @@ async def test_no_screen_of_any_recorded_path_draws_an_empty_text(
 
 
 def test_the_log_cards_at_their_largest_are_within_discord_limits():
-    """A day of 300 runs, an error of the longest title the logger keeps reaching 200
-    servers with a traceback past any frame limit, and a daily report with a failure
-    on every platform stay under Discord's limits."""
+    """A day of 300 flows, a flow of thousands of actions, an error of the longest title
+    the logger keeps reaching 200 servers with a traceback past any frame limit, and a
+    daily report with a failure on every platform stay under Discord's limits."""
     from datetime import date, datetime, timedelta, timezone
 
     from app.core import log_cards
@@ -1055,7 +1055,9 @@ def test_the_log_cards_at_their_largest_are_within_discord_limits():
         )
         for index in range(300)
     ]
-    day = log_cards.day_card(date(2026, 12, 2), runs, grafana="https://grafana/x")
+    flows = [log_cards.flow_with(log_cards.Flow(hidden=9999), run) for run in runs]
+    day = log_cards.day_card(date(2026, 12, 2), flows, grafana="https://grafana/x")
+    flow = log_cards.flow_card(log_cards.flow_with(log_cards.Flow(hidden=9999), *runs))
     error = log_cards.error_card(
         log_cards.ErrorSeen(
             error="HTTPException: " + "x" * 185,
@@ -1087,6 +1089,7 @@ def test_the_log_cards_at_their_largest_are_within_discord_limits():
         )
     )
 
-    for label, view in (("day", day), ("error", error), ("daily report", report)):
+    drawn = {"day": day, "flow": flow, "error": error, "daily report": report}
+    for label, view in drawn.items():
         assert_within_limits(view, label)
         assert_ids_are_unique(view, label)

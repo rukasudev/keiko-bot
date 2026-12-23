@@ -285,6 +285,7 @@ def both_handlers(monkeypatch):
             ADMIN_LOGS_COMMAND_CALL_ID=3,
             ADMIN_LOGS_BOT_ACTIONS_CHANNEL_ID=4,
         ),
+        get_guild=lambda _guild_id: None,
         get_channel=lambda _channel_id: channel,
     )
 

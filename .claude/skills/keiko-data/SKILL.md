@@ -148,6 +148,10 @@ and this tool does not read it. The daily backup in R2 is a copy for a restore, 
   - `kind`: `slash`, `context_menu`, `prefix`, `action`, `setup` or `panel`.
   - `source`: where it started (the vocabulary below).
   - `action`: the routed action's name, when `source` is `message_action`.
+  - `flow_id`: the interaction that began the flow the run is part of, a command and
+    what was pressed on its messages. Runs are counted by document; a question about
+    how many times something was used from start to end counts distinct `flow_id`s, a
+    run without one as its own.
   - `outcome`: `ran` (a plain command answered), `saved`, `turned_on`, `changed`,
     `turned_off`, `paused`, `resumed`, `given_up` (a session left), `stopped` (the
     member was refused) or `failed` (an error, with `error_type`).

@@ -89,12 +89,14 @@ def watch_held_entries(bot: DiscordBot) -> None:
         cache,
         cooldowns,
         debug_logs,
+        flows,
         images,
         journey,
         members,
         tallies,
     )
     from app.forms.discord.callbacks import RUNTIME
+    from app.logger import delivery
 
     counts = {
         "form_sessions": lambda: len(RUNTIME.store),
@@ -109,6 +111,8 @@ def watch_held_entries(bot: DiscordBot) -> None:
         "recent_members": members.held,
         "tallies": tallies.held,
         "cooldowns": cooldowns.held,
+        "flow_links": flows.held,
+        "flow_cards": lambda: delivery().flows_held(),
     }
     for structure, count in counts.items():
         metrics.watch_held_entries(structure, count)

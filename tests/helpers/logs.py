@@ -15,7 +15,7 @@ import pytest
 
 from app import logger as logger_module
 from app.constants import LogChannels, Style
-from app.core import analytics, debug_logs, journey
+from app.core import analytics, debug_logs, journey, log_cards
 from app.core import trace as trace_service
 from tests.helpers.components import card_texts
 
@@ -50,6 +50,21 @@ def too_many_edits():
     )
 
 
+def archived_thread():
+    """The refusal Discord answers an edit in an archived thread (50083)."""
+    response = SimpleNamespace(status=400, reason="Bad Request")
+    return discord.HTTPException(
+        response,
+        {"code": LogChannels.ARCHIVED_THREAD_CODE, "message": "Thread is archived"},
+    )
+
+
+def unknown_message():
+    """What Discord answers about a message that is gone (10008)."""
+    response = SimpleNamespace(status=404, reason="Not Found")
+    return discord.NotFound(response, {"code": 10008, "message": "Unknown Message"})
+
+
 class FakeMessage:
     """One message a fake channel holds: what it was posted with, edited to, the
     thread started from it and the reactions it got."""
@@ -61,6 +76,7 @@ class FakeMessage:
         self.edits = []
         self.reactions = []
         self.thread = None
+        self.gone = False
 
     @property
     def view(self):
@@ -68,15 +84,30 @@ class FakeMessage:
         return (self.edits[-1] if self.edits else self.posted).get("view")
 
     @property
+    def components(self):
+        """The components of the card the message shows now."""
+        return self.view.to_components() if self.view else []
+
+    @property
     def embed(self):
         """The embed the message was posted with."""
         return self.posted.get("embed")
 
     async def edit(self, **changes):
-        """Edit the message, unless the channel refuses edits as Discord does."""
+        """Edit the message, unless it is gone, its thread is archived or the channel
+        refuses edits, as Discord does."""
+        if self.gone:
+            raise unknown_message()
+        if self.channel.archived:
+            raise archived_thread()
         if self.channel.refusing_edits:
             raise too_many_edits()
         self.edits.append(changes)
+
+    def delete(self):
+        """Someone deleted the message by hand."""
+        self.gone = True
+        self.channel.messages.remove(self)
 
     async def create_thread(self, name, **options):
         """Start the thread of this message, which takes its id and hides after
@@ -137,8 +168,7 @@ class FakeChannel:
         for message in self.messages:
             if message.id == int(message_id):
                 return message
-        response = SimpleNamespace(status=404, reason="Not Found")
-        raise discord.NotFound(response, {"code": 10008, "message": "Unknown Message"})
+        raise unknown_message()
 
     @property
     def embeds(self):
@@ -153,6 +183,17 @@ class FakeChannel:
     def texts(self):
         """Every text of every card posted here, in order."""
         return [shown(card) for card in self.cards]
+
+
+def flow_card(*runs):
+    """The card the day's thread shows of one flow made of `runs`."""
+    return log_cards.flow_card(log_cards.flow_with(log_cards.Flow(), *runs))
+
+
+def day_card(*runs, day=None, grafana="", page=1):
+    """The card of a day, today when not told, whose commands were `runs`."""
+    day = day or datetime.now(timezone.utc).date()
+    return log_cards.day_card(day, log_cards.flows_of(runs), grafana=grafana, page=page)
 
 
 def shown(card):
@@ -212,6 +253,7 @@ def log_bot(channels, loop=None, **config):
             is_dev=lambda: True,
             **config,
         ),
+        get_guild=lambda _guild_id: None,
         get_channel=lambda channel_id: channels.get(ids.get(channel_id)),
         fetch_channel=_fetch_channel(channels),
     )

@@ -218,15 +218,17 @@ def notices_without_invite(monkeypatch):
 @pytest.fixture(autouse=True)
 def observability_isolation():
     """AUTOUSE: no event or log leaks from one test to the next."""
-    from app.core import analytics, debug_logs, trace
+    from app.core import analytics, debug_logs, flows, trace
 
     analytics.reset()
     debug_logs.reset()
+    flows.reset()
     trace.clear_sinks()
     trace.drain_runs()
     yield
     analytics.reset()
     debug_logs.reset()
+    flows.reset()
     trace.clear_sinks()
     trace.drain_runs()
 

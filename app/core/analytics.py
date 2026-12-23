@@ -35,6 +35,7 @@ from pydantic import (
 )
 
 from app.constants import Commands as constants
+from app.core import flows
 from app.core.commands import Open, strict_yaml
 from app.core.trace import current_trace, drain_runs
 
@@ -657,6 +658,7 @@ def finished(
             "reason": reason,
             "error_type": error_type,
             "duration_ms": elapsed,
+            "flow_id": flows.flow_of(interaction),
         },
     )
 

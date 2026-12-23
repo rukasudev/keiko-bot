@@ -2266,8 +2266,54 @@ entries:
     and the checked one stopped.
 - id: pb-328
   test: tests/behavioral/regressions/test_logging.py::test_a_new_days_thread_archives_the_threads_of_the_days_before
-  guarantee: when a day's thread opens, the earlier day's thread is archived, and today's and
-    one someone else opened are not; a day's thread hides after a day without runs; a run of
-    the earlier day that ends later still lands in its thread.
+  guarantee: when a day's thread opens, the earlier day's thread is archived, and today's
+    and one someone else opened are not; a day's thread hides after a day without runs; a
+    run of the earlier day that ends later still lands in its thread.
   broke: every day card opened a "Commands on ..." thread that stayed open as long as the
     channel's default allowed, so the admin server's channel list grew one line per day.
+- id: pb-329
+  test: tests/behavioral/contracts/test_command_flows.py::test_a_flow_is_one_card_with_one_timed_line_per_action
+  guarantee: a command and what is pressed on its messages are one card, one timed line per
+    action, a press by someone else naming that person.
+  broke: every button pressed on a command's answer posted a card of its own in the day's
+    thread, so one use of a command read as many and nothing told them together.
+- id: pb-330
+  test: tests/behavioral/regressions/test_analytics.py::test_a_log_card_counts_the_steps_of_a_form_from_1
+  guarantee: a log card that tells where a form stopped counts its steps from 1, the first
+    and the last too.
+  broke: the cards wrote the recorded index, which counts from 0, so a form left on its last
+    step read "step 2 of 3" and one left on its first said no number.
+- id: pb-331
+  test: tests/behavioral/contracts/test_command_flows.py::test_no_card_of_the_thread_says_the_name_of_a_server
+  guarantee: with the names known to Discord and to the database, the thread, its title and
+    the day's card say a server by its ID alone.
+  broke: a flow's card and the day's card wrote the server's name, which is private to its
+    owner, in a channel others may read.
+- id: pb-332
+  test: tests/behavioral/contracts/test_log_cards.py::test_the_pages_of_a_day_list_every_command_and_every_server
+  guarantee: turning the pages of a day shows every command it ran and every server it ran
+    in.
+  broke: a group listed five commands and the rest was `And N more in the thread`, so on a
+    busy day some servers were on no line. Each command is on one page, once, under its server,
+    a group that goes on over a page titled again.
+- id: pb-333
+  test: tests/behavioral/contracts/test_server_settings.py::test_a_server_joined_while_the_start_compares_them_is_not_one_that_left
+  guarantee: a server joined while the start compares them is not one that left
+  broke: Keiko's servers were listed before the query, so one that added it in between was
+    dated as left with Keiko in it.
+- id: pb-334
+  test: tests/behavioral/regressions/test_admin.py::test_since_the_start_dates_a_server_that_came_back_from_its_first_day
+  guarantee: the card says the day the server was first recorded and shows every change kept.
+  broke: the story began on the oldest join still kept, so once the first one was erased,
+    400 days on, a server that had left and come back read as new and the changes it made
+    before the return were hidden.
+- id: pb-335
+  test: tests/core/test_retention.py::test_a_server_back_while_the_night_runs_loses_nothing
+  guarantee: a server back while the night runs loses nothing
+  broke: the servers to erase were read once, so one that added Keiko back while the ones
+    before it were erased lost what it had and what it saved since.
+- id: pb-336
+  test: tests/core/test_retention.py::test_no_server_goes_uncounted
+  guarantee: no server goes uncounted
+  broke: the server went first and its count after it, through the queue that may drop an
+    event, so a failed write lost the server from the total for good.

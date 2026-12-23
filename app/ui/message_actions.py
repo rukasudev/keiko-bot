@@ -165,30 +165,9 @@ class MessageActionButton(
         )
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        """Open what the action names, refusing an admin's action to anyone else; the
-        click is one run, unless what it opens is a form session."""
+        """Open what the action names, as `_answer` answers it."""
         name, _, about = (self.custom_id or "").removeprefix("ka:").partition(":")
-        handler = message_action(name)
-        analytics.mark_source(interaction, "message_action")
-
-        if handler.for_admins and not await may_configure(interaction):
-            await refuse_member(interaction)
-            return
-
-        try:
-            await handler.opens(interaction, about)
-        except Exception as error:
-            analytics.finished(
-                interaction,
-                "action",
-                "failed",
-                action=name,
-                reason="failed",
-                error_type=type(error).__name__,
-            )
-            raise
-
-        analytics.finished(interaction, "action", "ran", action=name)
+        await _answer(interaction, name, about)
 
 
 def routed_select(
@@ -244,31 +223,38 @@ class MessageActionSelect(
         return cls(select.custom_id or "", select.placeholder, select.options)
 
     async def callback(self, interaction: discord.Interaction) -> None:
-        """Open what the action names with the value picked, refusing an admin's action
-        to anyone else; the pick is one run, unless what it opens is a form session."""
+        """Open what the action names with the value picked, as `_answer` answers it."""
         name, _, about = (self.custom_id or "").removeprefix("ks:").partition(":")
         values = (getattr(interaction, "data", None) or {}).get("values") or [""]
         picked = str(values[0])
-        handler = message_action(name)
-        analytics.mark_source(interaction, "message_action")
+        await _answer(interaction, name, f"{about}:{picked}" if about else picked)
 
-        if handler.for_admins and not await may_configure(interaction):
-            await refuse_member(interaction)
-            return
 
-        try:
-            await handler.opens(interaction, f"{about}:{picked}" if about else picked)
-        except Exception as error:
-            analytics.finished(
-                interaction,
-                "action",
-                "failed",
-                action=name,
-                reason="failed",
-                error_type=type(error).__name__,
-            )
-            raise
+async def _answer(interaction: discord.Interaction, name: str, about: str) -> None:
+    """Open what the action `name` names, refusing an admin's action to anyone else;
+    the click is one run, unless what it opens is a form session or it only turned a
+    page, whose failure is a run too."""
+    handler = message_action(name)
+    analytics.mark_source(interaction, "message_action")
 
+    if handler.for_admins and not await may_configure(interaction):
+        await refuse_member(interaction)
+        return
+
+    try:
+        await handler.opens(interaction, about)
+    except Exception as error:
+        analytics.finished(
+            interaction,
+            "action",
+            "failed",
+            action=name,
+            reason="failed",
+            error_type=type(error).__name__,
+        )
+        raise
+
+    if handler.a_run:
         analytics.finished(interaction, "action", "ran", action=name)
 
 

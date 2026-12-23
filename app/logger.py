@@ -19,7 +19,7 @@ from app.constants import DiscordLimits as limits
 from app.constants import LogChannels as channels
 from app.constants import LogTypes as constants
 from app.constants import Observability
-from app.core import debug_logs
+from app.core import debug_logs, flows
 from app.core import journey as journey_service
 from app.core import trace as trace_service
 from app.core.utils import format_traceback_message
@@ -396,14 +396,30 @@ class ErrorPost:
 
 @dataclass
 class DayPost:
-    """The card of one UTC day's commands and its thread, and when it was drawn."""
+    """The card of one UTC day's commands and its thread, when it was drawn and the
+    page it is on."""
 
     day: date
     message: Any = None
     thread: Any = None
     dirty: bool = False
     edited_at: float = 0.0
+    page: int = 1
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+@dataclass
+class FlowPost:
+    """The card of one flow in its day's thread: what it tells, whether something new
+    is still to draw, when it was last drawn and how long it waits for the next."""
+
+    flow: Any
+    day: DayPost
+    message: Any = None
+    dirty: bool = False
+    drawing: bool = False
+    drawn_at: float = float("-inf")
+    wait: float = channels.FLOW_CARD_EDIT_SECONDS
 
 
 @dataclass
@@ -425,7 +441,7 @@ def delivery() -> "DiscordLogsHandler | None":
 
 class DiscordLogsHandler(logging.Handler):
     """Posts to the admin log channels one card per unit of work: the day's commands
-    with a card per run in the day's thread, one card per error signature edited
+    with a card per flow in the day's thread, one card per error signature edited
     while it repeats, the start, and a server joined or left.
 
     While a trace is open its records become lines of its timeline; a record outside
@@ -442,6 +458,7 @@ class DiscordLogsHandler(logging.Handler):
         self._errors: OrderedDict[str, ErrorPost] = OrderedDict()
         self._checked: OrderedDict[int, bool] = OrderedDict()
         self._days: dict[date, DayPost] = {}
+        self._flows: OrderedDict[str, FlowPost] = OrderedDict()
         self._start: StartPost | None = None
         self._first_messages: OrderedDict[str, dict] = OrderedDict()
         self._said: OrderedDict[str, list[tuple[datetime, str]]] = OrderedDict()
@@ -724,17 +741,18 @@ class DiscordLogsHandler(logging.Handler):
         return "prod" if getattr(config, "is_prod", lambda: False)() else "dev"
 
     def post_run(self, envelope: dict) -> None:
-        """The card of a run that ended, in its day's thread, and its day marked to
-        be drawn again."""
+        """Tell a run that ended on the card of its flow, in the thread of the day the
+        flow began, and mark that day to be drawn again."""
         from app.core import log_cards
 
         run = log_cards.run_of(envelope)
         said = self._said.pop(str(envelope.get("trace_id")), [])
-        view = log_cards.run_card(run, run_lines(envelope, run, said))
-        day = run.started_at.date()
-        post = self._day(day)
-        post.dirty = True
-        self.schedule_send(self._deliver_run(post, view))
+        run = replace(run, lines=tuple(run_lines(envelope, run, said)))
+        day = self._day(log_cards.day_of(run))
+        day.dirty = True
+        self.schedule_send(
+            self._deliver_flow(self._flow_of(run, day), time.monotonic())
+        )
 
     def _day(self, day: date) -> DayPost:
         post = self._days.get(day)
@@ -745,15 +763,111 @@ class DiscordLogsHandler(logging.Handler):
                 self._days.pop(older, None)
         return post
 
-    async def _deliver_run(self, post: DayPost, view) -> None:
-        try:
-            async with post.lock:
-                await self._ensure_day(post)
-            if post.thread is not None:
-                await post.thread.send(view=view)
-        except Exception as error:
-            debug_logs.report_flush_failure(error, "log_card")
+    def _flow_of(self, run, day: DayPost) -> FlowPost:
+        from app.core import log_cards
+
+        post = self._flows.get(run.flow_id) or FlowPost(log_cards.Flow(), day)
+        post.flow = log_cards.flow_with(post.flow, run)
+        post.dirty = True
+        if run.flow_id:
+            self._flows[run.flow_id] = post
+            self._flows.move_to_end(run.flow_id)
+        while len(self._flows) > channels.FLOWS_HELD:
+            self._flows.popitem(last=False)
+        return post
+
+    def flows_held(self) -> int:
+        """How many flows are held for their next action."""
+        return len(self._flows)
+
+    async def edit_dirty_flows(self, now: float) -> None:
+        """Draw each flow's card that something new waits on, once its wait passed."""
+        for post in list(self._flows.values()):
+            await self._deliver_flow(post, now)
+
+    async def _deliver_flow(self, post: FlowPost, now: float) -> None:
         self._start_editor()
+        waiting = now - post.drawn_at < post.wait
+        if post.drawing or waiting or not post.dirty:
+            return
+
+        post.drawing, post.drawn_at = True, now
+        refused = False
+        try:
+            refused = not await self._draw_flow(post)
+        except Exception as error:
+            refused = True
+            debug_logs.report_flush_failure(error, "log_card")
+        post.drawing = False
+        post.dirty |= refused
+        post.wait = (
+            channels.DAY_CARD_EDIT_SECONDS
+            if refused
+            else channels.FLOW_CARD_EDIT_SECONDS
+        )
+
+    async def _draw_flow(self, post: FlowPost) -> bool:
+        """Edit a flow's card, or post it when it has none or the one it had is gone;
+        False when Discord or the day's thread did not take it."""
+        from app.core import log_cards
+
+        async with post.day.lock:
+            await self._ensure_day(post.day)
+        if post.day.thread is None:
+            return False
+
+        first = post.flow.runs[0]
+        if post.message is None and first.flow_id:
+            await self._find_flow(post, first)
+        post.dirty = False
+        view = log_cards.flow_card(post.flow)
+        if post.message is not None:
+            try:
+                return await edited_in_thread(post.day.thread, post.message, view)
+            except discord.NotFound:
+                post.message = None
+
+        post.message = await post.day.thread.send(view=view)
+        if first.flow_id:
+            await self._keep_flow(first.flow_id, post.message.id)
+        return True
+
+    async def _find_flow(self, post: FlowPost, run) -> None:
+        """The card a flow had before a restart, or before it left memory, with what
+        the flow did until then."""
+        from app.core import analytics, log_cards
+        from app.data import data
+
+        saved = await data().guild_messages.find_message(
+            self.bot.config.ADMIN_GUILD_ID,
+            self.bot.config.ADMIN_LOGS_COMMAND_CALL_ID,
+            channels.SUBJECT,
+            f"flow:{run.flow_id}",
+        )
+        if not saved:
+            return
+
+        await analytics.flush()
+        found = await data().events_commands.find_runs(
+            run.guild_id, flows.began(run.flow_id), flows.ends(run.flow_id)
+        )
+        before = [
+            one for one in map(log_cards.run_of, found) if one.flow_id == run.flow_id
+        ]
+        post.flow = log_cards.flow_with(log_cards.Flow(), *post.flow.runs, *before)
+        post.message = await found_message(post.day.thread, saved["message_id"])
+
+    async def _keep_flow(self, flow_id: str, message_id: int) -> None:
+        from app.data import data
+
+        await data().guild_messages.save_message(
+            self.bot.config.ADMIN_GUILD_ID,
+            self.bot.config.ADMIN_LOGS_COMMAND_CALL_ID,
+            channels.SUBJECT,
+            f"flow:{flow_id}",
+            message_id,
+            expires_at=flows.ends(flow_id),
+        )
 
     def commands_channel(self):
         """The channel of the day cards and their threads."""
@@ -782,6 +896,7 @@ class DiscordLogsHandler(logging.Handler):
             message = await found_message(channel, saved["message_id"])
             if message is not None:
                 post.message = message
+                post.page = log_cards.page_on_card(message.components)
                 post.thread = await found_thread(self.bot, channel, message)
                 return
 
@@ -815,19 +930,24 @@ class DiscordLogsHandler(logging.Handler):
         except Exception as error:
             debug_logs.report_flush_failure(error, "log_card")
 
-    async def day_view(self, day: date):
-        """The day card of `day`, drawn from the runs `events.commands` holds."""
+    async def turn_day(self, day: date, page: int, show) -> None:
+        """Draw the day card of `day` on its page `page` with `show`, which edits the
+        message, never under a redraw; its next edits keep the page once shown."""
+        post = self._day(day)
+        async with post.lock:
+            await show(await self.day_view(day, page))
+            post.page = page
+
+    async def day_view(self, day: date, page: int = 1):
+        """The day card of `day` on its page `page`, drawn from the runs
+        `events.commands` holds."""
         from app.core import analytics, log_cards
-        from app.data import data
 
         await analytics.flush()
+        ran = await day_flows(day)
         start, end = log_cards.day_window(day)
-        found = await data().events_commands.find_day(start, end + timedelta(days=1))
-        runs = [
-            run for run in map(log_cards.run_of, found) if start <= run.started_at < end
-        ]
         grafana = log_cards.grafana_explore("", start, end, self.environment())
-        return log_cards.day_card(day, runs, grafana=grafana)
+        return log_cards.day_card(day, ran, grafana=grafana, page=page)
 
     def _start_editor(self) -> None:
         if self._editor is not None and not self._editor.done():
@@ -841,6 +961,7 @@ class DiscordLogsHandler(logging.Handler):
     async def _edit_every_minute(self) -> None:
         while True:
             await asyncio.sleep(channels.DAY_CARD_LOOP_SECONDS)
+            await self.edit_dirty_flows(time.monotonic())
             await self.edit_dirty_days(time.monotonic())
 
     async def edit_dirty_days(self, now: float) -> None:
@@ -852,12 +973,18 @@ class DiscordLogsHandler(logging.Handler):
                 continue
 
             post.edited_at = now
-            try:
-                view = await self.day_view(post.day)
-                if await edited(post.message, view):
-                    post.dirty = False
-            except Exception as error:
-                debug_logs.report_flush_failure(error, "log_card")
+            async with post.lock:
+                await self._draw_day(post)
+
+    async def _draw_day(self, post: DayPost) -> None:
+        post.dirty = False
+        refused = True
+        try:
+            view = await self.day_view(post.day, post.page)
+            refused = not await edited(post.message, view)
+        except Exception as error:
+            debug_logs.report_flush_failure(error, "log_card")
+        post.dirty |= refused
 
     def post_startup(self, started) -> None:
         """Post the start card, once per process; a later call edits it."""
@@ -1164,8 +1291,36 @@ async def edited(message, view) -> bool:
     return True
 
 
+async def edited_in_thread(thread, message, view) -> bool:
+    """Edit a card of a day's thread; one in a thread that was archived opens the
+    thread for the edit alone, since Discord refuses to edit there."""
+    try:
+        return await edited(message, view)
+    except discord.HTTPException as error:
+        if error.code != channels.ARCHIVED_THREAD_CODE:
+            raise
+
+    await thread.edit(archived=False)
+    try:
+        return await edited(message, view)
+    finally:
+        await thread.edit(archived=True)
+
+
+async def day_flows(day: date) -> list:
+    """The flows that began on `day`, UTC, read from the runs `events.commands`
+    holds."""
+    from app.core import log_cards
+    from app.data import data
+
+    start, end = log_cards.day_window(day)
+    found = await data().events_commands.find_day(start, end + timedelta(days=1))
+    runs = map(log_cards.run_of, found)
+    return log_cards.flows_of([run for run in runs if log_cards.day_of(run) == day])
+
+
 async def found_message(channel, message_id):
-    """The message a day card was posted as, None once it is gone."""
+    """The message a card was posted as, None once it is gone."""
     try:
         return await channel.fetch_message(int(message_id))
     except (discord.HTTPException, ValueError):

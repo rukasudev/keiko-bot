@@ -65,8 +65,8 @@ From a pasted card, its raw payload or a print of it, read these, exactly as wri
 
 From a print, read the image for the same lines. A character you cannot read for sure
 is said to be unreadable, never guessed: run `find` with the part you can read
-instead. A run card or a day card carries no `trace_id`: use its server ID and its time
-with `server`. A pasted error message or traceback with no card: `find` its most
+instead. A flow card or a day card carries no `trace_id`: use its server ID and its time
+with `server` (the day card's select holds the IDs). A pasted error message or traceback with no card: `find` its most
 specific line.
 
 ## 2. With no key
