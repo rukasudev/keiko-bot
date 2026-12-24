@@ -10,7 +10,7 @@ import {
   NETWORK,
   OWNER,
   PICKER,
-  PLAIN_CAPTURE,
+  OWN_SOUND,
   PLATFORM,
   Recorder,
   SCREENS,
@@ -785,7 +785,10 @@ test("on a slow connection a 1080p picture is sent at 720p until the connection 
 
 test("a picture with more movement than the mode has bits for keeps 1080p on a good connection, and the sharer is not told theirs is slow", async ({ browser }) => {
   const room = await openRoom();
-  const owner = await ownerPage(browser, room, false, (page) => page.addInitScript(CANVAS_CAPTURE, { width: 1920, height: 1080, fps: 60, busy: 500 }));
+  const owner = await ownerPage(browser, room, false, async (page) => {
+    await page.addInitScript(CANVAS_CAPTURE, { width: 1920, height: 1080, fps: 60, busy: 500 });
+    await page.addInitScript(NETWORK, { relay: false, squeezed: false, available: 20_000_000 });
+  });
   await share(owner.page);
   const bia = await guestPage(browser, await link(room, "guest", "1500000000000000005", "Bia"), (page) => page.addInitScript(NETWORK, { relay: false, squeezed: false }));
   const received = await heights(bia.page, 28);
@@ -1360,9 +1363,8 @@ test("a sharer who leaves the room is heard once by a viewer, as the end of the 
 });
 
 test("the owner hears the start of a share only when the browser keeps the page's sounds out of it, and the end always, since nothing is captured by then", async ({ browser }) => {
-  const plain = (page: Page) => page.addInitScript(PLAIN_CAPTURE);
-  for (const [prepare, start] of [[async () => {}, notes("shared")], [plain, []]] as Array<[(page: Page) => Promise<unknown>, number[]]>) {
-    const owner = await ownerPage(browser, await openRoom(), false, prepare);
+  for (const [keptOut, start] of [[true, notes("shared")], [false, []]] as Array<[boolean, number[]]>) {
+    const owner = await ownerPage(browser, await openRoom(), false, (page) => page.addInitScript(OWN_SOUND, keptOut));
     await share(owner.page);
     await owner.page.waitForTimeout(500);
     expect(await heard(owner.page)).toEqual(start);

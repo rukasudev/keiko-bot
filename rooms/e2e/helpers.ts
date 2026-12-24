@@ -209,7 +209,7 @@ export const CANVAS_CAPTURE = (size: { width: number; height: number; fps?: numb
   };
 };
 
-export const NETWORK = (seen: { relay: boolean; squeezed: boolean }) => {
+export const NETWORK = (seen: { relay: boolean; squeezed: boolean; available?: number }) => {
   const peers: RTCPeerConnection[] = [];
   (window as unknown as { peers: RTCPeerConnection[] }).peers = peers;
   (window as unknown as { network: typeof seen }).network = seen;
@@ -228,6 +228,7 @@ export const NETWORK = (seen: { relay: boolean; squeezed: boolean }) => {
       const changed = { ...report };
       if (seen.relay && report.type === "local-candidate") changed.candidateType = "relay";
       if (seen.squeezed && report.type === "outbound-rtp" && report.kind === "video") changed.qualityLimitationReason = "bandwidth";
+      if (seen.available && report.type === "candidate-pair" && report.availableOutgoingBitrate) changed.availableOutgoingBitrate = seen.available;
       if (seen.squeezed && report.type === "candidate-pair" && report.availableOutgoingBitrate) changed.availableOutgoingBitrate = 1_000_000;
       if (seen.squeezed && report.type === "inbound-rtp" && report.kind === "video") {
         changed.frameHeight = Math.round(Number(report.frameHeight) / 3);
@@ -243,10 +244,10 @@ export async function squeeze(page: Page, squeezed: boolean): Promise<void> {
   await page.evaluate((on) => ((window as unknown as { network: { squeezed: boolean } }).network.squeezed = on), squeezed);
 }
 
-export const PLAIN_CAPTURE = () => {
+export const OWN_SOUND = (keptOut: boolean) => {
   const native = MediaStreamTrack.prototype.getSettings;
   MediaStreamTrack.prototype.getSettings = function () {
-    return { ...native.call(this), restrictOwnAudio: undefined };
+    return { ...native.call(this), restrictOwnAudio: keptOut };
   };
 };
 
