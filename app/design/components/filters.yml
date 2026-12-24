@@ -131,7 +131,8 @@ interface:
     entry: The `/limpar` slash command, and Voltar on its question.
     files:
     - app/commands/clear_messages/service.py:FiltersCard
-    - app/commands/clear_messages/service.py:TextModal
+    - app/ui/control_card.py:ControlCard
+    - app/ui/control_card.py:TextModal
     - app/ui/embed.py:card_header
     - app/ui/embed.py:card_row
     content:

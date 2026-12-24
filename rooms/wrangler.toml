@@ -1,0 +1,85 @@
+name = "keiko-rooms"
+main = "src/worker.ts"
+compatibility_date = "2026-12-16"
+send_metrics = false
+
+[build]
+command = "npm run build"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/auth/*", "/healthz"]
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "TurnBudget"
+
+[[durable_objects.bindings]]
+name = "SHARING"
+class_name = "SharingCount"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "TurnBudget"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["SharingCount"]
+
+[vars]
+STUN_URL = "stun:stun.cloudflare.com:3478"
+TURN_CAP_GB = "500"
+TURN_REVOKE_AT = "1.1"
+UPDATE_SECONDS = "15"
+KNOCK_SECONDS = "600"
+IDLE_SECONDS = "900"
+IDLE_WARNING_SECONDS = "300"
+EMPTY_SECONDS = "600"
+ICE_SERVERS = ""
+BOT_WEBHOOK_URL = ""
+DISCORD_CLIENT_ID = ""
+DISCORD_REDIRECT_URI = ""
+DISCORD_URL = "https://discord.com"
+
+[observability]
+enabled = true
+
+[observability.logs]
+invocation_logs = false
+
+[env.production]
+name = "keiko-rooms"
+routes = [{ pattern = "tela.keikobot.com", custom_domain = true }]
+
+[[env.production.durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[env.production.durable_objects.bindings]]
+name = "BUDGET"
+class_name = "TurnBudget"
+
+[[env.production.durable_objects.bindings]]
+name = "SHARING"
+class_name = "SharingCount"
+
+[env.production.vars]
+STUN_URL = "stun:stun.cloudflare.com:3478"
+TURN_CAP_GB = "500"
+TURN_REVOKE_AT = "1.1"
+UPDATE_SECONDS = "15"
+KNOCK_SECONDS = "600"
+IDLE_SECONDS = "900"
+IDLE_WARNING_SECONDS = "300"
+EMPTY_SECONDS = "600"
+ICE_SERVERS = ""
+BOT_WEBHOOK_URL = "https://api.keikobot.com/v1/webhooks"
+DISCORD_CLIENT_ID = ""
+DISCORD_REDIRECT_URI = "https://tela.keikobot.com/auth/discord/callback"
+DISCORD_URL = "https://discord.com"

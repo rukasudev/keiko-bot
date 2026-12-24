@@ -11,3 +11,6 @@ venv/
 
 # Developer tooling never ships in the deploy image.
 scripts/
+
+# The rooms service is a Cloudflare Worker, deployed on its own.
+rooms/

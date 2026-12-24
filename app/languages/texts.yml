@@ -342,6 +342,9 @@ permission_names:
   send_messages:
     en-us: Send Messages
     pt-br: Enviar mensagens
+  send_messages_in_threads:
+    en-us: Send Messages in Threads
+    pt-br: Enviar mensagens em tópicos
   embed_links:
     en-us: Embed Links
     pt-br: Inserir links

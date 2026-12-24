@@ -515,6 +515,17 @@ class TestDirectMessagesAndUploads:
         assert await send_dm(SimpleNamespace(send=send), embed, view=view) is True
         assert sent == [{"embed": embed, "view": view}]
 
+    async def test_a_dm_of_a_card_carries_the_card_alone(self):
+        sent = []
+
+        async def send(**kwargs):
+            sent.append(kwargs)
+
+        card = discord.ui.LayoutView()
+
+        assert await send_dm(SimpleNamespace(send=send), view=card) is True
+        assert sent == [{"view": card}]
+
     async def test_an_upload_is_posted_again_only_within_the_channels_cap(self):
         async def read():
             return b"picture"

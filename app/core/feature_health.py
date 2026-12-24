@@ -16,7 +16,7 @@ from app.core.analytics_writer import metric_key
 from app.core.commands import Command, Open, setup_feature
 from app.core.i18n import CopyBlock, CopyError, CopyText, Plural
 from app.core.servers import may_configure
-from app.core.utils import command_text, fill, ml, parse_locale
+from app.core.utils import command_text, fill, join_names, ml, parse_locale
 from app.data import data
 from app.ui.embed import base_embed, standard_footer
 from app.ui.message_actions import Said, action_items, carrying, said
@@ -102,6 +102,20 @@ def feature_problems(spec: Command, views: Any, guild: Any, locale: str) -> list
                 problems.append(fill(ml(f"{base}.role_above", locale), role=role_id))
 
     return problems
+
+
+def missing_permissions(
+    interaction: discord.Interaction, locale: str, permissions: Sequence[str]
+) -> str:
+    """Which of `permissions` Keiko misses in the channel of `interaction`, by
+    Discord's names in one phrase, empty when it holds them all."""
+    granted = interaction.app_permissions
+    names = [
+        ml(f"texts.permission_names.{permission}", locale)
+        for permission in permissions
+        if not getattr(granted, permission)
+    ]
+    return join_names(names, locale)
 
 
 def _ids_by_style(views: Any, style: str) -> list[str]:

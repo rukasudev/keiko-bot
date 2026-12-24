@@ -53,6 +53,10 @@ SubscriptionFailure = Literal[
     "revoked",
 ]
 LogDelivery = Literal["loki_push", "r2_upload", "log_card"]
+RoomStage = Literal["opened", "limited", "started", "ended"]
+RoomPlan = Literal["free", "premium"]
+RoomEnd = Literal["expired", "owner", "replaced", "idle"]
+RoomAsk = Literal["asked", "admitted", "denied"]
 
 INTERACTIONS = Counter(
     "keiko_interactions_total",
@@ -140,6 +144,43 @@ VOICE_CREDITS = Counter(
     "keiko_voice_credited_total",
     "What a command's voice hook credited the members of its calls, by unit",
     ["command", "unit"],
+)
+
+SCREEN_ROOMS = Counter(
+    "keiko_screen_rooms_total",
+    "Screen-share rooms a command opened, refused by the daily time, started and "
+    "ended, by plan",
+    ["command", "stage", "plan"],
+)
+SCREEN_ROOM_ENDS = Counter(
+    "keiko_screen_room_ends_total",
+    "Screen-share rooms that ended, by why and by whether a connection needed the relay",
+    ["command", "reason", "relayed"],
+)
+SCREEN_ROOM_ASKS = Counter(
+    "keiko_screen_room_asks_total",
+    "Members who asked to watch a room only its owner's picks enter, and the answers",
+    ["command", "answer"],
+)
+SCREEN_ROOM_PEAK = Histogram(
+    "keiko_screen_room_peak_people",
+    "The most people at once in a screen-share room that ended",
+    ["command"],
+    buckets=constants.ROOMS_PEOPLE_BUCKETS,
+)
+SCREEN_ROOM_MINUTES = Histogram(
+    "keiko_screen_room_minutes",
+    "How many minutes a screen-share room's screen was shared before it ended",
+    ["command"],
+    buckets=constants.ROOMS_MINUTE_BUCKETS,
+)
+RELAY_MONTH = Gauge(
+    "keiko_relay_month_gigabytes",
+    "Gigabytes the rooms service relayed this month, as its last report said",
+)
+RELAY_CAP = Gauge(
+    "keiko_relay_cap_gigabytes",
+    "Gigabytes a month the rooms service relays before it stops, as it reports",
 )
 
 RUNS = Counter(
@@ -285,6 +326,38 @@ def record_voice_credit(command: str, unit: VoiceUnit, amount: int) -> None:
     """Count what the voice hook of `command` credited, in XP or in seconds."""
     if amount > 0:
         VOICE_CREDITS.labels(command=command, unit=unit).inc(amount)
+
+
+def record_screen_room(command: str, stage: RoomStage, plan: str) -> None:
+    """Count one room of `command` at `stage`, its plan closed."""
+    SCREEN_ROOMS.labels(
+        command=command, stage=stage, plan=_closed(plan, get_args(RoomPlan))
+    ).inc()
+
+
+def record_screen_room_end(
+    command: str, reason: str, relayed: bool, peak: int, minutes: float
+) -> None:
+    """Count one room of `command` that ended: why, whether it needed the relay, the
+    most people at once and how long its screen was shared."""
+    SCREEN_ROOM_ENDS.labels(
+        command=command,
+        reason=_closed(reason, get_args(RoomEnd)),
+        relayed="yes" if relayed else "no",
+    ).inc()
+    SCREEN_ROOM_PEAK.labels(command=command).observe(max(0, peak))
+    SCREEN_ROOM_MINUTES.labels(command=command).observe(max(0.0, minutes))
+
+
+def record_screen_room_ask(command: str, answer: RoomAsk) -> None:
+    """Count one ask to watch a room of `command`, or its owner's answer."""
+    SCREEN_ROOM_ASKS.labels(command=command, answer=answer).inc()
+
+
+def record_relay_month(month_gigabytes: float, cap_gigabytes: float) -> None:
+    """Expose the relay's use this month and its cap, as the rooms service reported."""
+    RELAY_MONTH.set(max(0.0, month_gigabytes))
+    RELAY_CAP.set(max(0.0, cap_gigabytes))
 
 
 def record_tallies_flush(tally: str, keys: int, seconds: float) -> None:

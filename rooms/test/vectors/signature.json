@@ -1,0 +1,20 @@
+{
+  "secret": "local-dev-only",
+  "signed": [
+    {
+      "timestamp": "1766000000",
+      "body": "{\"op\":\"create\",\"room\":\"k7fq2m6xwd3p\",\"owner\":{\"id\":\"1400000000000000004\",\"name\":\"Ana\"},\"g\":\"1100000000000000002\",\"ch\":\"1200000000000000003\",\"lc\":\"pt-br\",\"plan\":\"free\",\"limits\":{\"viewers\":5,\"quality\":\"1080p30\",\"hours\":4},\"expires_at\":1766007200,\"password\":\"pipoca\",\"access\":\"open\"}",
+      "signature": "sha256=eb03cea05d93480c4f8bdc3c229dca62eda0e1dcf13d405e5fa9e34b6c326778"
+    },
+    {
+      "timestamp": "1766000600",
+      "body": "{\"event\":\"room.updated\",\"room\":\"k7fq2m6xwd3p\",\"g\":\"1100000000000000002\",\"ch\":\"1200000000000000003\",\"lc\":\"pt-br\",\"plan\":\"free\",\"at\":1766000600,\"people\":4,\"waiting\":1,\"sharing\":true,\"expires_at\":1766007200,\"password\":true,\"access\":\"approval\"}",
+      "signature": "sha256=39774ec14e81aa78c9e0fe45a534cda72cc4af6cb38b1a19bf9054bd244f3c6d"
+    },
+    {
+      "timestamp": "1766007200",
+      "body": "{\"event\":\"room.ended\",\"room\":\"k7fq2m6xwd3p\",\"g\":\"1100000000000000002\",\"ch\":\"1200000000000000003\",\"lc\":\"pt-br\",\"plan\":\"free\",\"at\":1766007200,\"reason\":\"expired\",\"minutes\":118,\"peak\":5,\"relayed\":false,\"relay_month_gb\":12.5,\"relay_cap_gb\":500}",
+      "signature": "sha256=9418be890ed8b1525dfcef9582a04f57ec1f4580c7eb9c56c935dd951c81b12f"
+    }
+  ]
+}

@@ -22,6 +22,7 @@ from app.data.guild.cogs import Cogs
 from app.data.guild.levels import Levels
 from app.data.guild.members import Members
 from app.data.guild.messages import Messages
+from app.data.guild.rooms import Rooms
 from app.data.guild.settings import Settings as GuildSettings
 from app.data.keiko.integrations import Integrations
 from app.data.keiko.schedules import Schedules
@@ -46,6 +47,7 @@ class Data:
     guild_members: Members
     guild_messages: Messages
     guild_levels: Levels
+    guild_rooms: Rooms
     guild_logs_files: LogsFiles
     guild_analytics_archives: Archives
     keiko_settings: KeikoSettings
@@ -79,6 +81,7 @@ def build(client: Client) -> Data:
         guild_members=Members(guild["members"]),
         guild_messages=Messages(guild["messages"]),
         guild_levels=Levels(guild["levels"]),
+        guild_rooms=Rooms(guild["rooms"]),
         guild_logs_files=LogsFiles(guild["logs_files"]),
         guild_analytics_archives=Archives(guild["analytics_archives"]),
         keiko_settings=KeikoSettings(keiko["settings"]),

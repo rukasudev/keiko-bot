@@ -29,6 +29,8 @@ make repair-birthdays                      # dry run of scripts/keiko/birthdays/
 make soak         # the memory soak, through scripts/keiko/soak.py
 make command name=x [form=yes]   # scaffold a command folder (docs/commands.md)
 make docs         # regenerate every generated doc (below, "What to read")
+make rooms        # the screen-share rooms service of /tela, locally (rooms/, Node)
+make rooms-test   # the rooms service's type check, unit tests and end-to-end test
 make clean        # clean cache and venv
 ```
 
@@ -93,6 +95,10 @@ repository (`tests/test_docs_index.py` fails on one).
   and its CLI (`docs/migrations.md`).
 - `app/languages/*.yml` — the shared copy only; a command's own copy is its `copy.yml`.
 - `app/analytics/catalog.yml` — every analytics event name (`docs/analytics.md`).
+- `rooms/` — the screen-share rooms service of `/tela`, a Cloudflare Worker in
+  TypeScript with its own tests and deploy; the bot reaches it only through
+  `app/integrations/rooms/`, both sides pinned by `rooms/test/vectors/`
+  (`docs/releasing.md`, "Screen-share rooms").
 - `scripts/keiko/` — developer tooling (`python -m scripts.keiko ...`, `make logs`,
   `make command`, `make docs`); a new internal tool is born here, never in `app/`;
   never imported by `app/`, left out of the image.

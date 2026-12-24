@@ -92,3 +92,34 @@ jobs:
           docker exec mongo mongosh --quiet --eval \
             'db.adminCommand({listDatabases: 1}).databases.forEach(d => { if (!["admin", "config", "local"].includes(d.name)) db.getSiblingDB(d.name).dropDatabase() })'
           .venv/bin/python -m pytest -m mongo -q
+
+  rooms:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: rooms
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: rooms/.nvmrc
+          cache: npm
+          cache-dependency-path: rooms/package-lock.json
+
+      - name: Install the rooms service
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Run the Worker and Durable Object tests
+        run: npm test
+
+      - name: Install Chromium for the end-to-end test
+        run: npx playwright install --with-deps chromium
+
+      - name: Run the end-to-end test
+        run: npm run e2e

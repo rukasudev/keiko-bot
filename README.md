@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://api.keikobot.com/v1/invite">🎂 Add Keiko to your server!</a> |
+  <a href="https://api.keikobot.com/v1/invite?source=readme-en">🎂 Add Keiko to your server!</a> |
   <a href="https://keikobot.com">🐶 keikobot.com</a> |
   <a href="https://discord.gg/Hdg239Cvbd">💬 Support server</a>
 </p>

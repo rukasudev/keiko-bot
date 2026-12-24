@@ -37,6 +37,7 @@
   "guild.notifications_twitch": ["one_per(guild_id)"],
   "guild.notifications_youtube_video": ["one_per(guild_id)"],
   "guild.reminders_birthday": ["one_per(guild_id)"],
+  "guild.rooms": ["index(guild_id, owner_id, -opened_at)", "ttl(opened_at, days=90)"],
   "guild.settings": ["index(state.added_by)", "index(state.owner_id)"],
   "guild.stream_elements_commands": ["one_per(guild_id)"],
   "guild.welcome_messages": ["one_per(guild_id)"],

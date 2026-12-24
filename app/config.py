@@ -95,6 +95,8 @@ class AppConfig:
         self.R2_BUCKET = os.getenv("R2_BUCKET", "")
         self.R2_ACCESS_KEY_ID = os.getenv("R2_ACCESS_KEY_ID", "")
         self.R2_SECRET_ACCESS_KEY = os.getenv("R2_SECRET_ACCESS_KEY", "")
+        self.ROOMS_URL = os.getenv("ROOMS_URL", "")
+        self.ROOMS_SECRET = os.getenv("ROOMS_SECRET", "")
 
     def get_ssm_configs(self):
         ssm = ssm_client()
@@ -169,6 +171,8 @@ class AppConfig:
         self.R2_SECRET_ACCESS_KEY = self.get_optional_parameter(
             ssm, "/keiko/r2/secret_access_key"
         )
+        self.ROOMS_URL = self.get_optional_parameter(ssm, "/keiko/rooms/url")
+        self.ROOMS_SECRET = self.get_optional_parameter(ssm, "/keiko/rooms/secret")
 
     def get_optional_parameter(self, ssm, name: str) -> str:
         """A parameter the bot runs without: empty when it is missing or cannot be read."""
@@ -230,3 +234,6 @@ class AppConfig:
 
     def run_local_webhook_api(self) -> bool:
         return self.RUN_LOCAL_WEBHOOK_API.lower() == "true"
+
+    def webhook_api_port(self) -> int:
+        return int(os.getenv("WEBHOOK_API_PORT") or 5000)

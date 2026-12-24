@@ -161,6 +161,7 @@ class Dependencies:
         "kick",
         "loki",
         "r2",
+        "rooms",
     )
     LATENCY_BUCKETS: Final[tuple[float, ...]] = (
         0.001,
@@ -427,6 +428,37 @@ class Commands:
     )
     CLEAR_MESSAGES_TOP_AUTHORS: Final[int] = 3
     CLEAR_MESSAGES_TEXT_LENGTH: Final[int] = 100
+
+    # screen share
+    SCREEN_SHARE_HOURS: Final[int] = 6  # every free room ends this long after it opens
+    SCREEN_SHARE_DAILY_HOURS: Final[int] = 6  # a member's room time a day, free plan
+    SCREEN_SHARE_SEATS: Final[tuple[int, ...]] = (5, 10)
+    SCREEN_SHARE_DEFAULT_SEATS: Final[int] = 10
+    SCREEN_SHARE_FREE_QUALITY: Final[str] = "1080p60"
+    SCREEN_SHARE_PREMIUM_QUALITY: Final[str] = "1440p30"
+    SCREEN_SHARE_ENDLESS_TOKEN_SECONDS: Final[int] = 60 * 60 * 24 * 7
+    SCREEN_SHARE_TOKEN_GRACE_SECONDS: Final[int] = 60 * 60
+    SCREEN_SHARE_PASSWORD_LENGTH: Final[tuple[int, int]] = (4, 32)
+    SCREEN_SHARE_SUBJECT_LENGTH: Final[int] = 80
+    SCREEN_SHARE_NAME_LENGTH: Final[int] = 32
+    SCREEN_SHARE_HISTORY_SHOWN: Final[int] = 10
+    SCREEN_SHARE_ASK_SECONDS: Final[int] = 60 * 10
+    REDIS_SCREEN_SHARE_ASK_CLAIM: Final[str] = "claim:rooms:ask:{room}:{user_id}"
+    REDIS_SCREEN_SHARE_DAY_WINDOW: Final[str] = "window:rooms:day:{guild_id}:{user_id}"
+    ROOMS_PEOPLE_BUCKETS: Final[tuple[float, ...]] = (1, 2, 3, 5, 8, 10, 20)
+    ROOMS_MINUTE_BUCKETS: Final[tuple[float, ...]] = (
+        5,
+        15,
+        30,
+        60,
+        120,
+        240,
+        360,
+        720,
+    )
+    ROOMS_REPORT_SKEW_SECONDS: Final[int] = 300
+    ROOMS_REPORT_CLAIM_SECONDS: Final[int] = 60 * 60 * 24
+    REDIS_ROOMS_REPORT_CLAIM: Final[str] = "claim:rooms:{room}:{event}:{at}"
 
     # community
     LEVELS_MESSAGE_XP: Final[tuple[int, int]] = (15, 25)

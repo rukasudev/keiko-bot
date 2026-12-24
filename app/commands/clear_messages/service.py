@@ -20,6 +20,7 @@ from app.core import analytics, design
 from app.core.app_commands import english_path
 from app.core.dates import full_date_label, get_month_label, utc_now
 from app.core.facts import Facts, facts
+from app.core.feature_health import missing_permissions
 from app.core.locks import KeyedLocks
 from app.core.servers import interaction_language, may_moderate, server_zone
 from app.core.trace import settle, trace_scope
@@ -35,10 +36,9 @@ from app.core.utils import (
 )
 from app.data import data
 from app.forms import question_card
-from app.ui.buttons import GenericButton, button_style
 from app.ui.confirm_action import answer_with, take_away
+from app.ui.control_card import ControlCard, TextModal
 from app.ui.embed import (
-    CardMessage,
     NamedCard,
     card_copy,
     card_footer,
@@ -46,7 +46,6 @@ from app.ui.embed import (
     card_row,
     card_row_text,
     card_rows_shown,
-    component_frame,
     error_line,
     response_card,
     response_error_card,
@@ -54,7 +53,6 @@ from app.ui.embed import (
 )
 from app.ui.message_actions import action_row, error_items
 from app.ui.records import RecordsBrowser
-from app.ui.select import select_option
 
 
 def command_facts(**values: Any) -> Facts:
@@ -486,18 +484,6 @@ def history_fields(records: Sequence[Mapping[str, Any]], locale: str) -> dict[st
     return fields
 
 
-def missing_permissions(interaction: discord.Interaction, locale: str) -> str:
-    """The permissions Keiko misses in the channel of `interaction` to clear it, by
-    Discord's names in one phrase, empty when it holds them all."""
-    granted = interaction.app_permissions
-    names = [
-        ml(f"texts.permission_names.{permission}", locale)
-        for permission in ("manage_messages", "read_message_history")
-        if not getattr(granted, permission)
-    ]
-    return join_names(names, locale)
-
-
 async def ask(interaction: discord.Interaction) -> None:
     """Open the card of filters, or tell why the channel cannot be cleared now, by
     them or by Keiko."""
@@ -524,7 +510,9 @@ def _refusal(
     if not moderates:
         return response_error_embed("clear_messages.ui.errors.member_lacks", locale)
 
-    missing = missing_permissions(interaction, locale)
+    missing = missing_permissions(
+        interaction, locale, ("manage_messages", "read_message_history")
+    )
     if missing:
         return response_error_embed(
             "clear_messages.ui.errors.keiko_lacks",
@@ -539,7 +527,7 @@ def _refusal(
     return None
 
 
-class FiltersCard(CardMessage):
+class FiltersCard(ControlCard):
     """The card of /clear's filters, drawn as the catalog's `filters`: how many
     messages Keiko reads, whose, which kind and which text, each with its control,
     then Avançar, Histórico and Cancelar; after an Avançar that found nothing, its
@@ -551,25 +539,24 @@ class FiltersCard(CardMessage):
         self, asking: Asking, filters: Filters, scan: Scan | None = None
     ) -> None:
         super().__init__(
-            component_frame("filters"), timeout=ViewConstants.SHORT_TIMEOUT_SECONDS
+            "filters",
+            "clear_messages.ui.cards.filters",
+            asking.locale,
+            ViewConstants.SHORT_TIMEOUT_SECONDS,
         )
         self.asking = asking
         self.filters = filters
         self._draw(scan)
 
     def _draw(self, scan: Scan | None) -> None:
-        locale = self.asking.locale
-        frame = next(
-            child for child in self.children if isinstance(child, discord.ui.Container)
-        )
-        card = "clear_messages.ui.cards.filters"
+        locale, frame = self.locale, self.frame
         shown = command_facts(
             channel=self.asking.channel.mention,
             scope=scope_text(self.filters, locale, scan is not None and scan.capped),
             nothing=scan is not None,
             by=self.filters.by,
         )
-        copy = card_copy(card, locale, shown)
+        copy = card_copy(self.block, locale, shown)
         card_header(
             frame, copy.title, copy.description, design.component_picture("filters")
         )
@@ -580,20 +567,27 @@ class FiltersCard(CardMessage):
             "member": self._member_select,
             "kind": self._kind_select,
         }
-        for name in card_rows_shown(card, shown):
+        for name in card_rows_shown(self.block, shown):
             row = card_row_text(
-                f"{card}.rows.{name}", locale, {**shown, **self._value(name)}
+                f"{self.block}.rows.{name}", locale, {**shown, **self._value(name)}
             )
             if name in controls:
                 card_row(frame, row)
                 frame.add_item(discord.ui.ActionRow(controls[name]()))
             else:
-                card_row(frame, row, accessory=self._edit_button())
+                look = design.look("filters", "inside", "edit")
+                edit = self.edit_button(name, look, self._typing)
+                card_row(frame, row, accessory=edit)
         card_footer(frame, copy.footer)
-        self.add_item(discord.ui.ActionRow(*self._buttons()))
+        answers = self.answers(
+            ("done", design.look("filters", "below", "done"), self._counted),
+            ("history", design.look("filters", "below", "history"), self._history),
+            ("cancel", design.look("filters", "below", "cancel"), self._cancelled),
+        )
+        self.add_item(answers)
 
     def _value(self, name: str) -> Facts:
-        locale = self.asking.locale
+        locale = self.locale
         texts = "clear_messages.ui.texts"
         filters = self.filters
         values = {
@@ -608,13 +602,6 @@ class FiltersCard(CardMessage):
         }
         return command_facts(value=values[name])
 
-    def _id(self, name: str) -> str:
-        return f"clear_messages:{name}:{self.id}"
-
-    def _placeholder(self, name: str) -> str:
-        rows = "clear_messages.ui.cards.filters.rows"
-        return ml(f"{rows}.{name}.placeholder", self.asking.locale)
-
     def _choice(
         self,
         name: str,
@@ -622,23 +609,13 @@ class FiltersCard(CardMessage):
         current: str,
         picked: Callable[[str], Filters],
     ) -> discord.ui.Select[Any]:
-        select: discord.ui.Select[Any] = discord.ui.Select(
-            custom_id=self._id(name),
-            placeholder=self._placeholder(name),
-            options=[
-                select_option(label, value, hint, default=value == current)
-                for value, label, hint in options
-            ],
-        )
+        async def chosen(interaction: discord.Interaction, value: str) -> None:
+            await self.redraw(interaction, picked(value))
 
-        async def chosen(interaction: discord.Interaction) -> None:
-            await self.redraw(interaction, picked(select.values[0]))
-
-        select.callback = chosen  # type: ignore[method-assign]
-        return select
+        return self.choice(name, options, current, chosen)
 
     def _by_select(self) -> discord.ui.Select[Any]:
-        locale = self.asking.locale
+        locale = self.locale
         texts = "clear_messages.ui.texts"
         options = [
             (by, ml(f"{texts}.by.{by}", locale), ml(f"{texts}.by_hints.{by}", locale))
@@ -649,7 +626,7 @@ class FiltersCard(CardMessage):
         )
 
     def _window_select(self) -> discord.ui.Select[Any]:
-        locale = self.asking.locale
+        locale = self.locale
         options = [
             (str(window), scope_label("amount", window, None, locale), None)
             for window in Commands.CLEAR_MESSAGES_WINDOWS
@@ -662,7 +639,7 @@ class FiltersCard(CardMessage):
         )
 
     def _period_select(self) -> discord.ui.Select[Any]:
-        locale = self.asking.locale
+        locale = self.locale
         hints = "clear_messages.ui.texts.period_hints"
         dates = period_dates(utc_now().astimezone(self.asking.zone), locale)
         options = [
@@ -681,7 +658,7 @@ class FiltersCard(CardMessage):
         )
 
     def _kind_select(self) -> discord.ui.Select[Any]:
-        locale = self.asking.locale
+        locale = self.locale
         texts = "clear_messages.ui.texts"
         options = [
             (
@@ -701,8 +678,8 @@ class FiltersCard(CardMessage):
     def _member_select(self) -> discord.ui.UserSelect[Any]:
         member = self.filters.member_id
         select: discord.ui.UserSelect[Any] = discord.ui.UserSelect(
-            custom_id=self._id("member"),
-            placeholder=self._placeholder("member"),
+            custom_id=self.control_id("member"),
+            placeholder=self.placeholder("member"),
             min_values=0,
             default_values=(
                 [discord.SelectDefaultValue.from_user(discord.Object(id=member))]
@@ -718,40 +695,18 @@ class FiltersCard(CardMessage):
         select.callback = chosen  # type: ignore[method-assign]
         return select
 
-    def _edit_button(self) -> discord.ui.Button[Any]:
-        shown = design.look("filters", "inside", "edit")
+    async def _typing(self, interaction: discord.Interaction) -> None:
+        async def typed(interaction: discord.Interaction, text: str) -> None:
+            await self.redraw(interaction, replace(self.filters, text=text))
 
-        async def opened(interaction: discord.Interaction) -> None:
-            await interaction.response.send_modal(TextModal(self))
-
-        return GenericButton(
-            ml("buttons.edit.label", self.asking.locale),
-            opened,
-            button_style(shown.style),
-            emoji=shown.emoji or None,
-            custom_id=self._id("text"),
+        modal = TextModal(
+            "clear_messages.ui.texts.text_modal",
+            self.locale,
+            self.filters.text,
+            typed,
+            max_length=Commands.CLEAR_MESSAGES_TEXT_LENGTH,
         )
-
-    def _buttons(self) -> list[discord.ui.Button[Any]]:
-        locale = self.asking.locale
-        answers = (
-            ("done", self._counted),
-            ("history", self._history),
-            ("cancel", self._cancelled),
-        )
-        buttons: list[discord.ui.Button[Any]] = []
-        for name, answered in answers:
-            shown = design.look("filters", "below", name)
-            buttons.append(
-                GenericButton(
-                    ml(f"buttons.{name}.label", locale),
-                    answered,
-                    button_style(shown.style),
-                    emoji=shown.emoji or None,
-                    custom_id=self._id(name),
-                )
-            )
-        return buttons
+        await interaction.response.send_modal(modal)
 
     async def redraw(self, interaction: discord.Interaction, filters: Filters) -> None:
         """Draw the card again over itself with `filters`."""
@@ -759,7 +714,7 @@ class FiltersCard(CardMessage):
         await interaction.response.edit_message(view=FiltersCard(self.asking, filters))
 
     async def _history(self, interaction: discord.Interaction) -> None:
-        await show_history(interaction, self.asking.locale)
+        await show_history(interaction, self.locale)
 
     async def _cancelled(self, interaction: discord.Interaction) -> None:
         self.stop()
@@ -813,38 +768,6 @@ class FiltersCard(CardMessage):
             settle("counted")
             question = _question(asking, filters, scan)
             await click.edit_original_response(view=question)
-
-
-class TextModal(discord.ui.Modal):
-    """The modal where the admin types the text the messages must hold; an empty one
-    takes the filter out."""
-
-    def __init__(self, card: FiltersCard) -> None:
-        locale = card.asking.locale
-        words = "clear_messages.ui.texts.text_modal"
-        super().__init__(
-            title=ml(f"{words}.title", locale),
-            timeout=ViewConstants.SHORT_TIMEOUT_SECONDS,
-        )
-        self.card = card
-        self.text: discord.ui.TextInput[Any] = discord.ui.TextInput(
-            placeholder=ml(f"{words}.placeholder", locale),
-            default=card.filters.text,
-            required=False,
-            max_length=Commands.CLEAR_MESSAGES_TEXT_LENGTH,
-        )
-        self.add_item(
-            discord.ui.Label(
-                text=ml(f"{words}.label", locale),
-                description=ml(f"{words}.description", locale),
-                component=self.text,
-            )
-        )
-
-    async def on_submit(self, interaction: discord.Interaction) -> None:
-        """Draw the card again with the text typed, or without one when empty."""
-        typed = " ".join(self.text.value.split())
-        await self.card.redraw(interaction, replace(self.card.filters, text=typed))
 
 
 def _question(asking: Asking, filters: Filters, scan: Scan) -> Any:

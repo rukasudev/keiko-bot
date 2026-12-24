@@ -1,8 +1,15 @@
 """The stories of what Keiko posts in a server's channels and answers outside the
-forms: the live notices, the role menus, the level up, the profile, the ranking and
-the filters of /limpar."""
+forms: the live notices, the role menus, the level up, the profile, the ranking, the
+filters of /limpar and the rooms of /tela."""
 
-from tests.behavioral.flows import clear_messages, kick, levels, reaction_roles, youtube
+from tests.behavioral.flows import (
+    clear_messages,
+    kick,
+    levels,
+    reaction_roles,
+    screen_share,
+    youtube,
+)
 from tests.behavioral.flows.common import open_manager
 from tests.behavioral.flows.roles import server_where_keiko_gives_every_role
 from tests.behavioral.stories import golden, walk
@@ -98,6 +105,53 @@ golden(
     "filters+clear_messages:done",
 )
 golden("filters", "by_period", clear_messages.FORM, "this_week", "filters+week")
+golden(
+    "screen_room",
+    "live",
+    screen_share.FORM,
+    "reports_until_the_end",
+    "room+screen_share:start@reports_until_the_end#2",
+)
+golden(
+    "screen_room",
+    "invite",
+    screen_share.FORM,
+    "owner_lets_a_member_in",
+    "room+screen_share:confirm",
+)
+golden(
+    "screen_room",
+    "over",
+    screen_share.FORM,
+    "reports_until_the_end",
+    "room+screen_share:start@reports_until_the_end#3",
+)
+golden("screen_room", "start", screen_share.FORM, "second_room_asks_first", "owner")
+golden(
+    "screen_room",
+    "owner",
+    screen_share.FORM,
+    "second_room_asks_first",
+    "owner+screen_share:start",
+)
+golden(
+    "screen_room",
+    "settings",
+    screen_share.FORM,
+    "open_configure_and_end",
+    "settings+Editar@open_configure_and_end",
+)
+golden("screen_room", "limit", screen_share.FORM, "day_used_up", "limit")
+golden("screen_room", "link", screen_share.FORM, "link_and_own_link", "link")
+golden("screen_room", "guest", screen_share.FORM, "link_and_own_link", "guest")
+
+
+@walk("screen_room", "waiting", screen_share.FORM)
+async def screen_room_waiting(walk):
+    scenario = await screen_share.room_scenario(walk.factory, walk.deps, walk.locale)
+    with screen_share.steady():
+        await screen_share.opens_a_room(scenario, walk.deps.bot, "pipoca")
+    walk.shoot(scenario, message=screen_share.invite(scenario))
 
 
 @walk("level_up", "at_once", levels.FORM)

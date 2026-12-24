@@ -552,7 +552,7 @@ def test_the_launch_counters_carry_only_their_closed_labels(observed):
 
 def test_every_launch_series_exists_at_zero_before_its_first_count():
     """A restart leaves no series missing, so the first failure after it shows in
-    `increase()` and `rate()`; at most 367 series, one per combination of labels."""
+    `increase()` and `rate()`; at most 381 series, one per combination of labels."""
     metrics.watch_launch()
 
     found = launch_series()
@@ -560,7 +560,7 @@ def test_every_launch_series_exists_at_zero_before_its_first_count():
         math.prod(len(values) for values in labels.values())
         for labels in LAUNCH_LABELS.values()
     )
-    assert len(set(found)) == combinations == 367
+    assert len(set(found)) == combinations == 381
     nobody_counts = {"platform": "mongo", "reason": "denied"}
     assert (
         REGISTRY.get_sample_value("keiko_subscription_failures_total", nobody_counts)

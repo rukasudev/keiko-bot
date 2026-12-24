@@ -1,0 +1,7 @@
+# Copied to .dev.vars by `make rooms` when missing. The bot's .env must carry the same ROOMS_SECRET.
+ROOMS_SECRET=local-dev-only
+BOT_WEBHOOK_URL=http://localhost:5000/v1/webhooks
+# Entrar com Discord on the join screen: the Keiko app's OAuth2 client id and secret. Empty hides the button.
+DISCORD_CLIENT_ID=
+DISCORD_CLIENT_SECRET=
+DISCORD_REDIRECT_URI=http://localhost:8787/auth/discord/callback

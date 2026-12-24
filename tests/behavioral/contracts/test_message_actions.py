@@ -34,10 +34,15 @@ DRAWN_BY_THEIR_MESSAGE = {"support": "a link", "invite": "a link"}
 
 
 def test_every_button_a_message_may_name_has_its_answer():
-    owned = {name for command in commands() for name in command.actions}
+    owned = {
+        name
+        for command in commands()
+        for name, handler in command.actions.items()
+        if not (handler.label or handler.control)
+    }
 
     assert owned <= set(get_args(MessageAction)) | set(log_cards.CARD_ACTIONS), (
-        "an owner answers a name no copy and no log card may write"
+        "an owner answers a name no copy, no log card and no screen of its own names"
     )
     for name in set(get_args(MessageAction)) - set(DRAWN_BY_THEIR_MESSAGE):
         assert callable(message_action(name).opens), name
