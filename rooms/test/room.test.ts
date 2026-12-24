@@ -575,7 +575,7 @@ describe("the end of a room", () => {
     await alarmAt(room, (warned + 300) * 1000);
     expect(await owner.next("over")).toEqual({ t: "over", reason: "idle" });
     expect(await bia.next("over")).toEqual({ t: "over", reason: "idle" });
-    expect(reportsOf(recorded, "room.ended").map((report) => report.body)).toEqual([expect.objectContaining({ reason: "idle", at: warned + 300 })]);
+    expect(reportsOf(recorded, room, "room.ended").map((report) => report.body)).toEqual([expect.objectContaining({ reason: "idle", at: warned + 300 })]);
   });
 
   it("counts the 15 minutes again when its owner keeps it open or shares, and never while sharing", async () => {
@@ -661,10 +661,7 @@ describe("the end of a room", () => {
     const empty = await create();
     await alarmAt(empty, Date.now() + 10 * 60_000 + 1000);
     expect((await admin({ op: "get", room: empty })).status).toBe(404);
-    expect(reportsOf(recorded, "room.ended").map((report) => [report.body.room, report.body.reason])).toEqual([
-      [left, "idle"],
-      [empty, "idle"],
-    ]);
+    for (const room of [left, empty]) expect(reportsOf(recorded, room, "room.ended").map((report) => report.body.reason)).toEqual(["idle"]);
   });
 
   it("takes an owner who has said nothing for 3 minutes, not even a ping, as gone, and lets them back in when they return", async () => {
@@ -697,7 +694,7 @@ describe("the end of a room", () => {
     owner.send({ t: "sharing", on: true });
     await owner.settle();
     for (const minutes of [4, 14]) await alarmAt(room, start + minutes * 60_000, ["Ana"]);
-    expect(reportsOf(recorded, "room.ended").map((report) => report.body)).toEqual([expect.objectContaining({ reason: "idle", minutes: 14 })]);
+    expect(reportsOf(recorded, room, "room.ended").map((report) => report.body)).toEqual([expect.objectContaining({ reason: "idle", minutes: 14 })]);
   });
 
   it("keeps the place in the line of a visitor whose connection went silent", async () => {
@@ -746,7 +743,7 @@ describe("the end of a room", () => {
     owner.send({ t: "end" });
     expect(await bia.next("over")).toEqual({ t: "over", reason: "owner" });
     await runDurableObjectAlarm(stubOf(room));
-    expect(reportsOf(recorded, "room.ended")).toHaveLength(1);
+    expect(reportsOf(recorded, room, "room.ended")).toHaveLength(1);
   });
 
   it("forgets everything an hour after the end", async () => {
@@ -779,7 +776,7 @@ describe("the reports to the bot", () => {
     owner.send({ t: "sharing", on: true });
     await owner.settle();
     await delivered(room);
-    const started = reportsOf(recorded, "room.started");
+    const started = reportsOf(recorded, room, "room.started");
     expect(started).toHaveLength(1);
     expect(started[0]!.body).toMatchObject({ room, lc: "pt-br", plan: "free" });
     expect(Object.keys(started[0]!.body)).toEqual(["event", "room", "g", "ch", "lc", "plan", "at"]);
@@ -799,7 +796,7 @@ describe("the reports to the bot", () => {
     owner.send({ t: "admit", ticket, allow: false });
     await visitor.next("denied");
     await delivered(room, start + 40_000);
-    expect(reportsOf(recorded).map((report) => report.body)).toEqual([]);
+    expect(reportsOf(recorded, room).map((report) => report.body)).toEqual([]);
   });
 
   it("sends room.updated only when something changed, at most once per window", async () => {
@@ -811,22 +808,22 @@ describe("the reports to the bot", () => {
     owner.send({ t: "settings", subject: "Raide", seats: 5 });
     await owner.next("saved");
     await delivered(room);
-    const first = reportsOf(recorded, "room.updated");
+    const first = reportsOf(recorded, room, "room.updated");
     expect(first).toHaveLength(1);
     expect(first[0]!.body).toMatchObject({ people: 2, sharing: false, password: false, access: "approval", seats: 5, subject: "Raide" });
 
     await guestOf(room, "1600000000000000006", "Caio");
     await delivered(room);
-    expect(reportsOf(recorded, "room.updated")).toHaveLength(1);
+    expect(reportsOf(recorded, room, "room.updated")).toHaveLength(1);
     await delivered(room, start + 15_000);
-    const second = reportsOf(recorded, "room.updated");
+    const second = reportsOf(recorded, room, "room.updated");
     expect(second).toHaveLength(2);
     expect(second[1]!.body.people).toBe(3);
 
     owner.send({ t: "settings", subject: "Raide" });
     await owner.next("saved");
     await delivered(room, start + 40_000);
-    expect(reportsOf(recorded, "room.updated")).toHaveLength(2);
+    expect(reportsOf(recorded, room, "room.updated")).toHaveLength(2);
   });
 
   it("sends room.ended once with the minutes and the peak", async () => {
@@ -842,24 +839,24 @@ describe("the reports to the bot", () => {
     await owner.next("over");
     await admin({ op: "end", room });
     await delivered(room);
-    const ended = reportsOf(recorded, "room.ended");
+    const ended = reportsOf(recorded, room, "room.ended");
     expect(ended).toHaveLength(1);
     expect(ended[0]!.body).toMatchObject({ reason: "owner", minutes: 30, peak: 2, relayed: false, relay_cap_gb: 500 });
     expect(typeof ended[0]!.body.relay_month_gb).toBe("number");
   });
 
   it("retries a report the bot failed with a 500, then delivers it", async () => {
+    const room = await create();
     vi.restoreAllMocks();
     let failures = 1;
-    recorded = recordFetches((url) => (url.endsWith("/rooms") && failures-- > 0 ? 500 : 200));
-    const room = await create();
+    recorded = recordFetches((url, told) => (url.endsWith("/rooms") && told === room && failures-- > 0 ? 500 : 200));
     await started(room);
     await delivered(room);
-    expect(reportsOf(recorded, "room.started")).toHaveLength(1);
+    expect(reportsOf(recorded, room, "room.started")).toHaveLength(1);
     await delivered(room, Date.now() + 31_000);
-    expect(reportsOf(recorded, "room.started")).toHaveLength(2);
+    expect(reportsOf(recorded, room, "room.started")).toHaveLength(2);
     await delivered(room, Date.now() + 200_000);
-    expect(reportsOf(recorded, "room.started")).toHaveLength(2);
+    expect(reportsOf(recorded, room, "room.started")).toHaveLength(2);
   });
 
   it("never delivers how the room was after how it is, nor after its end", async () => {
@@ -875,7 +872,7 @@ describe("the reports to the bot", () => {
     await guestOf(room, "1500000000000000005", "Bia");
     await delivered(room, start + 15_000);
     await delivered(room, start + 31_000);
-    expect(reportsOf(recorded, "room.updated").map((report) => report.body.people)).toEqual([1, 2]);
+    expect(reportsOf(recorded, room, "room.updated").map((report) => report.body.people)).toEqual([1, 2]);
 
     down = true;
     await guestOf(room, "1600000000000000006", "Caio");
@@ -885,7 +882,7 @@ describe("the reports to the bot", () => {
     await owner.next("over");
     await delivered(room, start + 47_000);
     await delivered(room, start + 120_000);
-    const order = reportsOf(recorded).map((report) => report.body.event);
+    const order = reportsOf(recorded, room).map((report) => report.body.event);
     expect(order.slice(-2)).toEqual(["room.updated", "room.ended"]);
   });
 
@@ -904,7 +901,7 @@ describe("the reports to the bot", () => {
     vi.restoreAllMocks();
     recorded = recordFetches();
     await delivered(room, Date.now() + 31_000);
-    expect(reportsOf(recorded, "room.started")).toHaveLength(1);
+    expect(reportsOf(recorded, room, "room.started")).toHaveLength(1);
   });
 
   it("drops a report the bot refused with a 400", async () => {
@@ -914,7 +911,7 @@ describe("the reports to the bot", () => {
     await started(room);
     await delivered(room);
     await delivered(room, Date.now() + 700_000);
-    expect(reportsOf(recorded, "room.started")).toHaveLength(1);
+    expect(reportsOf(recorded, room, "room.started")).toHaveLength(1);
   });
 });
 

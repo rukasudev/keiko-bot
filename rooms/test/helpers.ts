@@ -154,24 +154,25 @@ export interface Recorded {
   raw: string;
 }
 
-export function recordFetches(status: (url: string, count: number) => number = () => 200): Recorded[] {
+export function recordFetches(status: (url: string, room?: string) => number = () => 200): Recorded[] {
   const recorded: Recorded[] = [];
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
     const headers = new Headers(init?.headers);
     const raw = typeof init?.body === "string" ? init.body : "";
+    const body = raw ? JSON.parse(raw) : {};
     recorded.push({
       url,
       timestamp: headers.get("Keiko-Rooms-Timestamp") ?? "",
       signature: headers.get("Keiko-Rooms-Signature") ?? "",
-      body: raw ? JSON.parse(raw) : {},
+      body,
       raw,
     });
-    return new Response(null, { status: status(url, recorded.length) });
+    return new Response(null, { status: status(url, body.room) });
   });
   return recorded;
 }
 
-export function reportsOf(recorded: Recorded[], event?: string): Recorded[] {
-  return recorded.filter((entry) => entry.url.endsWith("/v1/webhooks/rooms") && (!event || entry.body.event === event));
+export function reportsOf(recorded: Recorded[], room: string, event?: string): Recorded[] {
+  return recorded.filter((entry) => entry.url.endsWith("/v1/webhooks/rooms") && entry.body.room === room && (!event || entry.body.event === event));
 }
